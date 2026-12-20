@@ -1,4 +1,5 @@
 import nodes from './data.js';
+import {handClass} from './hand-classes.js';
 import {lessonExample,lessonSequence} from './learning.js';
 import {lessonEquity} from './equity-lines.js';
 import {featuredStrategy} from './strategy-panel.js';
@@ -6,6 +7,13 @@ import {turnContext} from './turn-context.js';
 import {compareLesson} from './families.js';
 import {bountyPath} from './knockout-lab.js';
 import {reportHash} from './links.js';
+
+// The inline curve and the shared article must start on the same two cards.
+export function dealLesson(id,combo,refs,{sections,...text}){
+  const [start,...rest]=sections;
+  return {...text,dealStudy:{id,combo},spectrum:id,focus:handClass(combo),
+    nodeIds:[id,...refs],sections:[{...start,followCombo:combo},...rest]};
+}
 
 // Resolve the author's decisions once per publication. Keep the rendered
 // links separate from the small set of controls the browser must restore.

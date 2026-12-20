@@ -1,0 +1,327 @@
+"""Explicit four-bet flop contrasts. No access to a live solver or a real cache."""
+
+import json
+from copy import deepcopy
+from pathlib import Path
+
+import pytest
+
+from scripts.study_equity import _cache_path
+from scripts.study_family_points import _reader_sources, main
+from src.hands.position_constants import POSITION_ORDER
+from src.solver.strategy import _CLASS_INDICES, HAND_TO_169
+from src.study.course import postflop_params
+from src.study.nodes import extract
+
+PARENT = "d80-HJ-CO-4"
+SELECTION = [
+    PARENT + "=Qh8d7h",
+    PARENT + "=Kh8d7h",
+    "d80-LJ-BTN-4=9h8d7h",
+    "d80-LJ-BTN-4=AhKhQd",
+]
+
+
+@pytest.fixture(scope="module")
+def base():
+    folder = Path(__file__).parents[1] / "cloudflare/study"
+    return _reader_sources(folder, include_families=True)
+
+
+def test_request_only_named_boards_on_the_correct_nonjam_four_bet(base):
+    from src.study.selected_flops import selected_plan
+
+    plan = selected_plan(base, SELECTION)
+    assert len(plan) == 4
+    for (root, checked), spec in zip(plan, SELECTION, strict=True):
+        parent, board = spec.split("=")
+        hj = parent == PARENT
+        line = "F-F-F-R2.3-R8-F-F-F-R21.8-C" if hj else "F-F-R2.3-F-F-R8-F-F-R21-C"
+        prefix = "f80-hj-co-" if hj else "f80-lj-btn-"
+        assert (root.key, checked.key) == (prefix + board, prefix + board + "-X")
+        assert (root.node["actor"], checked.node["actor"]) == (
+            ("HJ", "CO") if hj else ("LJ", "BTN")
+        )
+        assert root.node["parent"] == parent and checked.node["parent"] == root.key
+        for p in (root, checked):
+            assert p.node["pot"] == (46.1 if hj else 44.5)
+            assert postflop_params(p.node) == {
+                "gametype": "MTTGeneral",
+                "depth": 80.125,
+                "board": board,
+                "preflop_actions": line,
+                "flop_actions": "X" if p is checked else "",
+                "turn_actions": "",
+            }
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        "d80-HJ-CO-4jam=Kh8d7h",
+        "d80-HJ-CO-3=Kh8d7h",
+        "d80-CO-BTN-4=Ad6s2h",
+        "d80-CO-BTN-4=Ks7s2s",
+        "no-such-parent=Qh8d7h",
+        PARENT + "=KhKh7h",
+        PARENT + "=Kx8d7h",
+        PARENT + "=Kh8d7h9s",
+        PARENT,
+        SELECTION[0],
+        PARENT + "=7h8dQh",
+    ],
+)
+def test_invalid_parent_or_repeated_physical_board_is_not_a_new_request(base, spec):
+    from src.study.selected_flops import selected_plan
+
+    with pytest.raises(ValueError):
+        selected_plan(base, [SELECTION[0], spec])
+
+
+@pytest.mark.parametrize("change", ["dead", "size", "tree", "actor", "seat", "chain"])
+def test_reject_a_different_history_before_requesting(base, change):
+    from src.study.selected_flops import selected_plan
+
+    parent = deepcopy(base[PARENT])
+    if change == "dead":
+        next(a for a in parent["actions"] if a["code"] == "C")["freq"] = 0
+    elif change == "size":
+        parent["line"][0] = parent["line"][0].replace("R21.8", "R21")
+    elif change == "tree":
+        parent["gametype"] = "MTTGeneralPKO"
+    elif change == "actor":
+        parent["actor"] = "HJ"
+    elif change == "seat":
+        parent["stacks"][0] = 60
+    else:
+        parent["parent"] = "d80-LJ-BTN-3"
+    with pytest.raises(ValueError):
+        selected_plan({**base, PARENT: parent}, [SELECTION[0]])
+
+
+def sample(board="", checked=False, check=0.25):
+    """Two live classes. The CO continues only half its prior JJ weight."""
+    actor = "CO" if not board or checked else "HJ"
+    next_seat = "CO" if actor == "HJ" else "HJ"
+    size = 1326 if board else 169
+    pot = 46.1 if board else 32.3
+    game = {
+        "board": board,
+        "pot": pot,
+        "active_position": actor,
+        "is_hand_spot_substitute": False,
+        "current_street": {
+            "type": "FLOP" if board else "PREFLOP",
+            "start_pot": pot,
+            "end_pot": pot,
+        },
+        "players": [
+            {
+                "position": seat,
+                "is_folded": seat not in ("HJ", "CO"),
+                "is_active": seat == actor,
+                "stack": "80.125",
+                "current_stack": 58.2,
+                "chips_on_table": 0,
+                "bounty_in_bb": None,
+            }
+            for seat in POSITION_ORDER
+        ],
+    }
+    players = []
+    for seat, hand in [("CO", "JJ"), ("HJ", "AA")]:
+        reach = [0.0] * size
+        equity = [None] * size
+        if not board:
+            reach[HAND_TO_169[hand]] = 1
+        else:
+            for i in _CLASS_INDICES[hand]:
+                reach[i] = 0.5 if seat == "CO" else check if checked else 1
+                equity[i] = 0.5
+        players.append(
+            {
+                "player": {"position": seat},
+                "range": reach,
+                "hand_eqs": equity,
+                "relative_postflop_position": "IP" if seat == "CO" else "OOP",
+                "total_eq": 0.5 if board else None,
+            }
+        )
+    choices = {"X": check, "R11.5": 1 - check} if board else {"F": 0.5, "C": 0.5}
+    actions = []
+    for code, freq in choices.items():
+        action = {
+            "code": code,
+            "position": actor,
+            "allin": False,
+            "next_position": next_seat,
+            "type": "CHECK" if code == "X" else "RAISE",
+            "next_street": checked and code == "X",
+            "betsize": 11.5 if code == "R11.5" else 0,
+            "is_hand_end": False,
+            "is_showdown": False,
+        }
+        actions.append(
+            {
+                "action": action,
+                "total_frequency": freq,
+                "strategy": [freq] * size,
+                "evs": [0.0] * size,
+            }
+        )
+    return {
+        "game": game,
+        "warning": None,
+        "action_solutions": actions,
+        "players_info": players,
+        "private": "skip-private-data",
+    }
+
+
+@pytest.fixture
+def preview(tmp_path, base):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    parent = base[PARENT]
+    old = sample()
+    query = postflop_params(parent)
+    _cache_path(cache, query).write_text(
+        json.dumps({"is_null": False, "response": old})
+    )
+    revised = {**parent, **extract(old, query, parent["parent"])}
+    keep = [PARENT, parent["parent"], "d80-HJ-CO-2", "c80-HJ"]
+    nodes = {k: base[k] for k in keep}
+    nodes[PARENT] = revised
+    for name in ("nodes", "fourbet", "foundations", "duels", "blinds", "family-points"):
+        (tmp_path / (name + ".json")).write_text(
+            json.dumps(nodes if name == "duels" else {})
+        )
+    return [
+        "--cache-dir",
+        str(cache),
+        "--study-dir",
+        str(tmp_path),
+        "--point",
+        SELECTION[0],
+        "--point",
+        SELECTION[1],
+    ], cache
+
+
+@pytest.mark.e2e
+def test_custom_preview_never_bootstraps_and_a_resume_only_requests_the_reachable_sides(
+    preview, tmp_path, capsys
+):
+    args, _cache = preview
+    requests, waits = [], []
+    target = tmp_path / "extra.json"
+
+    def offline():
+        pytest.fail("unwanted GTOW initialization")
+
+    def provide(params):
+        requests.append((params["board"], params["flop_actions"]))
+        return sample(
+            params["board"],
+            bool(params["flop_actions"]),
+            0 if params["board"][0] == "K" else 0.25,
+        )
+
+    main(args + ["--details"], provider=offline)
+    assert "conditional" in capsys.readouterr().out
+    for flags in (["--interval", "19"], ["--line", "c30-BTN"], ["--family", "king"]):
+        with pytest.raises(SystemExit):
+            main(args + ["--fill", "--limit", "1", *flags], provider=offline)
+    main(args + ["--fill", "--limit", "1"], provider=lambda: provide, wait=waits.append)
+    assert requests == [("Qh8d7h", "")]
+    with pytest.raises(ValueError):
+        main(args + ["--output", str(target)], provider=offline)
+    assert not target.exists()
+    main(args + ["--fill", "--limit", "3"], provider=lambda: provide, wait=waits.append)
+    assert requests == [("Qh8d7h", ""), ("Qh8d7h", "X"), ("Kh8d7h", "")]
+    assert waits[-1] == 20
+    main(args + ["--output", str(target)], provider=offline)
+    assert "skip-private-data" not in target.read_text()
+    nodes = json.loads(target.read_text())
+    first = "f80-hj-co-Qh8d7h"
+    assert list(nodes) == [first, first + "-X", "f80-hj-co-Kh8d7h"]
+    assert nodes[first]["parent"] == PARENT
+    assert nodes[first + "-X"]["hands"]["JJ"]["reach"] == 3
+    from scripts.study_equity import SOURCES, read_sources
+
+    (tmp_path / "selected-flops.json").write_text(target.read_text())
+    for name in ("priced-replies", "turn-followups"):
+        (tmp_path / f"{name}.json").write_text("{}")
+    _, merged = read_sources(tmp_path, SOURCES)
+    assert all(merged[key] == value for key, value in nodes.items())
+    main(args + ["--output", str(target)], provider=offline)
+    nodes[first]["hands"]["AA"]["reach"] += 1
+    target.write_text(json.dumps(nodes))
+    with pytest.raises(ValueError):
+        main(args + ["--output", str(target)], provider=offline)
+    assert json.loads(target.read_text()) == nodes
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("bad", ["preflop", "menu", "reach", "checked", "deal"])
+def test_reject_drift_before_cache_or_downstream_requests(preview, bad):
+    args, cache = preview
+    if bad == "preflop":
+        path = next(cache.glob("*.json"))
+        altered = sample()
+        altered["action_solutions"][0]["total_frequency"] = 0.2
+        path.write_text(json.dumps({"is_null": False, "response": altered}))
+    observed = []
+
+    def provide(params):
+        observed.append(params)
+        raw = sample(params["board"], bool(params["flop_actions"]))
+        if bad == "menu":
+            raw["action_solutions"][1]["action"]["betsize"] = 10
+        elif bad == "reach" or (bad == "checked" and len(observed) == 2):
+            raw["players_info"][0]["range"][_CLASS_INDICES["JJ"][0]] = 0.1
+        elif bad == "deal":
+            raw["players_info"][0]["total_eq"] = 0.4
+            raw["players_info"][1]["total_eq"] = 0.6
+        return raw
+
+    with pytest.raises(ValueError):
+        main(
+            args + ["--fill", "--limit", "4"],
+            provider=lambda: provide,
+            wait=lambda _: None,
+        )
+    assert len(observed) == {"preflop": 0, "checked": 2}.get(bad, 1)
+    assert len(list(cache.glob("*.json"))) == (2 if bad == "checked" else 1)
+
+
+@pytest.mark.integration
+def test_explicit_oop_only_keeps_a_rare_check_and_never_requests_or_exports_ip(
+    preview, tmp_path
+):
+    args, cache = preview
+    args = args[:-4] + ["--oop-only", SELECTION[0]]
+    observed = []
+
+    def fake(params):
+        observed.append(params["flop_actions"])
+        return sample(params["board"], check=0.0001)
+
+    main([*args, "--fill", "--limit", "2"], provider=lambda: fake, wait=lambda _: None)
+    assert observed == [""]
+    export = tmp_path / "first.json"
+    main([*args, "--output", str(export)])
+    first = json.loads(export.read_text())
+    assert list(first) == ["f80-hj-co-Qh8d7h"]
+    node = next(iter(first.values()))
+    assert next(a["freq"] for a in node["actions"] if a["code"] == "X") == 0.0001
+    checked = dict(postflop_params(node), flop_actions="X")
+    bad = sample(checked["board"], True, 0.0001)
+    bad["warning"] = "ZERO_RANGE"
+    _cache_path(cache, checked).write_text(
+        json.dumps({"is_null": False, "response": bad})
+    )
+    main([*args, "--output", str(export)])
+    with pytest.raises(ValueError):
+        main([*args[:-2], "--point", SELECTION[0], "--output", str(export)])
+    assert json.loads(export.read_text()) == first

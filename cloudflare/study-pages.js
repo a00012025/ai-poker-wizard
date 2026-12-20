@@ -33,7 +33,7 @@ export function* publication(sheet){
     const doc=lesson?articleText(entry,study):studyText(path);
     const {html,title}=documentContent(doc);
     const state=lesson?readerData(lesson,study):{chapters:chapters.map((_,i)=>syllabus(i))};
-    const json=JSON.stringify({...state,doc,preload:{panels:preload.reader(state).panels}}).replaceAll('<','\\u003c');
+    const json=JSON.stringify({...state,doc,preload:{panels:preload.reader(state,study?.report).panels}}).replaceAll('<','\\u003c');
     const reader='<script type="application/json" id="reader-data">'+json+'</script>';
     const view=lesson?readingPage(lesson,entry,study):courseMap();
     const summary=lesson?'圖表數值與解庫來源':'全部課程文字索引';

@@ -17,7 +17,8 @@ from src.study.replayed_equity import replay_reviewed
 # Each generator reads only its predecessors. The final equity/deals replay
 # consumes the whole chain, including the new 9c decisions.
 FAMILY_INPUTS = ("nodes", "fourbet", "foundations")
-PRICE_INPUTS = (*FAMILY_INPUTS, "family-points")
+SELECT_INPUTS = (*FAMILY_INPUTS, "family-points")
+PRICE_INPUTS = (*SELECT_INPUTS, "selected-flops")
 SOURCES = (*PRICE_INPUTS, "priced-replies", "turn-followups")
 
 

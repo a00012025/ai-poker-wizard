@@ -1,7 +1,8 @@
 import nodes from './data.js';
 import matches from './matchups.json' with {type:'json'};
 import {families} from './flops.js';
-import {callerIndex} from './report-routes.js';
+import {callerIndex,spreadId} from './report-routes.js';
+import spreads from './report-spread.json' with {type:'json'};
 
 // The complete report carries its backlink. Raw snapshots and preflop-only
 // menus resolve it with the same rule used to build the browser asset.
@@ -23,13 +24,24 @@ export function reportFor(id){
 }
 
 export const reportMetrics={bet:'下注率',small:'小注率',eq:'Equity'};
+export const spreadNames={low:'最低',mean:'接近平均',high:'最高',matched:'只換一張'};
+export function hasSpread(m,role){
+  const key=spreadId(m,role);
+  return !!matches.$spreads?.[key]||Object.hasOwn(spreads,key);
+}
+
 export function reportPreset(hash){
-  const [page,d,pot,opener,defender,role,family,metric='bet',...extra]=hash.split('/');
+  const parts=hash.split('/');
+  const spread=parts.at(-2)==='spread'?parts.splice(-2)[1]:undefined;
+  if(spread!==undefined&&!Object.hasOwn(spreadNames,spread))return;
+  const [page,d,pot,opener,defender,role,family,metric='bet',...extra]=parts;
   if(page!=='matchups'||extra.length||!Object.hasOwn(reportMetrics,metric)||!['ip','oop'].includes(role))return;
   if(family!=='all'&&!Object.hasOwn(families,family))return;
   const depth=Number(d);
-  if(routes().some(m=>m.depth===depth&&m.pot===pot&&m.opener===opener&&m.defender===defender))
-    return {depth,pot,opener,defender,role,family,metric};
+  const match=routes().find(m=>m.depth===depth&&m.pot===pot&&m.opener===opener&&m.defender===defender);
+  if(!match||String(depth)!==d||spread&&!hasSpread(match,role))return;
+  return {depth,pot,opener,defender,role,family,metric,...(spread?{spread}:{})};
 }
-export const reportHash=(m,role='oop',family='all',metric='bet')=>
-  ['#matchups',m.depth,m.pot,m.opener,m.defender,role,family,...(metric==='bet'?[]:[metric])].join('/');
+export const reportHash=(m,role='oop',family='all',metric='bet',spread)=>
+  ['#matchups',m.depth,m.pot,m.opener,m.defender,role,family,...(metric==='bet'?[]:[metric]),
+    ...(spread?['spread',spread]:[])].join('/');

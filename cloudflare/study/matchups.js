@@ -3,7 +3,8 @@ import {historyText} from './notation.js';
 import {actionColors,raiseShade} from './action-colors.js';
 import {share} from './share.js';
 import matches from './matchups.json' with {type:'json'};
-import {pathFor,reportHash,reportMetrics as metrics} from './links.js';
+import {pathFor,reportHash,reportMetrics as metrics,hasSpread} from './links.js';
+import {spreadPanel,mountSpread} from './report-outliers.js';
 import {sampleCounts} from './report-routes.js';
 import samples from './flops-data.json' with {type:'json'};
 import {families} from './flops.js';
@@ -111,6 +112,9 @@ export function matchups(el,preset){
     const coverage=matches.filter(x=>x.depth===s.depth&&x.pot===s.pot&&x[s.role].groups).length;
     const value=(a,b)=>get(s,a,b)?.[s.role].groups?.[s.family]?.[s.metric];
     const chart=error?'':positionPanel(s,m);
+    const available=!error&&hasSpread(m,s.role);
+    if(!available)s.spread=undefined;
+    const link=()=>share(reportHash(m,s.role,s.family,s.metric,s.spread).replace('#matchups/','report/'));
     const grid=matrix(s,value,s.role.toUpperCase()+' 的'+metrics[s.metric],palette(s.metric));
     el.innerHTML=`<section class="atlas"><div class="eyebrow">單挑翻牌　/　ChipEV</div>
       <h1>單挑翻牌的位置比較</h1>
@@ -124,7 +128,21 @@ export function matchups(el,preset){
       ${note('報表怎麼算？',`已收錄 ${coverage} / ${seats.length*(seats.length-1)/2} 組。每格從 1,755 類翻牌中挑出符合的牌面，按花色組合數加權，未再依手牌移除或過牌率調整。換位置或碼量時，加注尺寸和兩家的範圍都可能改變。OOP 先行與 IP 面對過牌是兩個決策，頻率不能直接相加。`)}</div>
       <aside>${error?`<h3>${s.opener} vs ${s.defender} · ${s.pot}</h3><p>${error}。若翻前已全下，翻後也就沒有下注決策。</p>
       ${matches.filter(x=>x.opener===s.opener&&x.defender===s.defender&&x[s.role].groups).map(x=>`<button class="secondary" data-pot="${x.pot}" data-depth="${x.depth}">${x.depth}bb · ${x.pot}</button>`).join('')}`:explain(s,m)}</aside></div>
-      ${error?'':share(reportHash(m,s.role,s.family,s.metric).replace('#matchups/','report/'))+contrast(s,m)}</section>`;
+      ${error?'':link()+contrast(s,m)}
+      ${available?spreadPanel(s.spread):''}</section>`;
+    const panel=el.querySelector?.('[data-spread-panel]');
+    if(!panel)return;
+    mountSpread(panel,m,s,family=>{
+      s.family=family;
+      paint();
+      el.querySelector('[data-spread-family]').focus({preventScroll:true});
+      el.querySelector('[data-spread-panel]').scrollIntoView({block:'start'});
+    },mark=>{
+      if(!el.contains(panel)||s.spread===mark)return;
+      s.spread=mark;
+      el.querySelector('[data-link]').outerHTML=link();
+      panel.dispatchEvent(new Event('study-hand',{bubbles:true}));
+    });
   }
   el.onchange=e=>{
     if(e.target.matches("[data-labels]"))s.labels=e.target.checked;

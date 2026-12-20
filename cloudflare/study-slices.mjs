@@ -6,13 +6,14 @@ import {firstLadder} from './study/tool-starts.js';
 import {isPayoutDecision} from './study/payout-decisions.js';
 import {classes,gridCoverage} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
-import {callerIndex,matchupRoutes,sampleCounts} from './study/report-routes.js';
+import {callerIndex,matchupRoutes,sampleCounts,spreadIndex,spreadRoute} from './study/report-routes.js';
+import {reportArrivals} from './study/report-arrivals.js';
 import {priorDecision} from './study/seat-history.js';
 import {suitRows,suitOutcome} from './study/suit-rows.js';
 
 const exact=['deals.json','suit-decisions.json','reply-equity.json','thin-replies.json'];
 const deferred=['hands','mass','mixes','costs','grid'];
-const equity='equity.json';
+const equity='equity.json',spreadName='report-spread.json';
 // On the published preflop trees this keeps a typical request under 100 KB
 // compressed. Separate first responses from later actions on large trees.
 const cellsPerSlice=38000;
@@ -241,7 +242,24 @@ export function sliceStudy(files){
   const meta={files:{},decisions,deferred,ordered:[],chunks,related:{},dealKeys:{}};
   const boards={files:{},decisions,deferred,ordered:[],chunks,related,dealKeys,positions:{}};
   const matches=files['matchups.json'];
-  const callers=matches?.map(callerIndex(decisions.map(name=>files[name])));
+  const spreads={},spreadMenu={};
+  if(Object.keys(files[spreadName]??{}).length){
+    spreadMenu.spreads=spreadIndex(matches??[],files[spreadName]);
+    for(const [id,key] of Object.entries(spreadMenu.spreads)){
+      (spreads[key]??={})[id]=files[spreadName][id];
+    }
+  }
+  const tables=decisions.map(name=>files[name]);
+  const callers=matches?.map(callerIndex(tables));
+  const decision=id=>tables.find(t=>Object.hasOwn(t,id))?.[id];
+  const arrivals={};
+  if(spreadMenu.spreads)matches.forEach((m,i)=>{
+    const route=spreadRoute(m);
+    const key=spreadMenu.spreads[route+'/ip']??spreadMenu.spreads[route+'/oop'];
+    if(!key)return;
+    const caller=decision(callers[i]);
+    (arrivals[key]??={})[route]=reportArrivals(m,caller,decision(caller?.parent));
+  });
   if(matches){
     meta.routes=matchupRoutes(matches);
     // Compare-flops needs only the routes with a solved flop. Resolve the
@@ -254,6 +272,7 @@ export function sliceStudy(files){
     const solver=decisions.includes(name),ordered=exact.includes(name);
     meta.files[name]=Array.isArray(source)?[]:{};
     boards.files[name]=Array.isArray(source)?[]:{};
+    if(name===spreadName)continue;
     if(!solver&&!ordered&&name!==equity){
       const key=name.replace(/\.json$/,'');
       if(key==='meta'||key==='meta-boards'||/^[pb]-/.test(key))throw new Error('Reserved study slice name '+name);
@@ -285,7 +304,7 @@ export function sliceStudy(files){
     // Only mixed tables need interleaving. Store offsets, not a second ID list.
     if(positions.length&&positions.length<count)boards.positions[name]=positions;
   }
-  const parts=[],index={},paths={},versions={},rootPaths={},menus={meta,'meta-boards':boards};
+  const parts=[],index={},paths={},versions={},rootPaths={},menus={meta,'meta-boards':boards,matchups:spreadMenu};
   let offset=0;
   function append(key,text){
     const version=versions[key]=createHash('sha256').update(text).digest('hex');
@@ -297,9 +316,12 @@ export function sliceStudy(files){
     index[key]=[offset,offset+text.length];
     offset+=text.length;
   }
+  // Only the report menu advertises its distribution URLs. Neither the
+  // site shell nor a decision catalogue needs these charts on first paint.
+  for(const [key,rows] of Object.entries(spreads))append(key,packStudy({[spreadName]:rows},{arrivals:arrivals[key]}));
   for(const [key,body] of Object.entries(bodies)){
     const report=body['matchups.json']&&{
-      callers,
+      callers,...spreadMenu,
       counts:sampleCounts(files['flops-data.json']),
     };
     append(key,packStudy(body,{actionCounts,report}));
@@ -309,7 +331,7 @@ export function sliceStudy(files){
   // retains every path for direct preloads, the shell needs only the roots.
   append('meta',packStudy({},{meta}));
   if(boards.paths)append('meta-boards',packStudy({},{meta:boards}));
-  return {data:parts.join(''),index,manifest,chunks,related,paths,versions,rootPaths};
+  return {data:parts.join(''),index,manifest,chunks,related,paths,versions,rootPaths,reportSpreads:spreadMenu.spreads};
 }
 
 // Both functions are embedded by bundle-site. Merge only existing containers
@@ -344,7 +366,9 @@ export function applySlice(files,chunk){
     }
   }
   fill(files,chunk);
-  if(importsFirst)moveToEnd(files,Object.keys(chunk));
+  // Only imported data files participate in source order. A report can
+  // already own the shared, non-configurable $paths URL map.
+  if(importsFirst)moveToEnd(files,Object.keys(chunk).filter(name=>!name.startsWith('$')));
   if(joining){
     const {decisions,positions}=files.$boardOrder;
     for(const [name,offsets] of Object.entries(positions)){
@@ -370,11 +394,12 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
   const decode=(key,cache)=>unpackStudy(text.slice(...index[key]),cache);
   const files=decode('meta'),slices=new Map();
   if(index['meta-boards'])applySlice(files,decode('meta-boards'));
+  if(index.matchups)applySlice(files,decode('matchups',memo));
   // The two menus already list all independently stored decision slices.
   // Read a table only when a render actually needs one of its hand fields.
   const paths=files.$paths??{};
   for(const key of Object.keys(index)){
-    if(key==='meta'||key==='meta-boards')continue;
+    if(key==='meta'||key==='meta-boards'||key==='matchups')continue;
     if(!Object.hasOwn(paths,key)){
       applySlice(files,decode(key,memo));
       continue;
@@ -411,6 +436,10 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
         }
       }
     }
+  }
+  const spreads=files['matchups.json']?.$spreads;
+  for(const [id,key] of Object.entries(spreads??{})){
+    defer(files['report-spread.json'],id,()=>slices.get(key)()['report-spread.json'][id]);
   }
   const sources=Object.fromEntries(manifest.map(name=>[name,files[name]]));
   return Object.defineProperties(sources,{

@@ -24,6 +24,10 @@ import {suitlineLessons} from './suitline-lessons.js';
 import {suits} from './suits.js';
 import {textureCourse} from './texture-course.js';
 import {threeBoundaryLessons} from './three-boundary-lessons.js';
+import {utgThreebetLessons} from './utg-threebet-lessons.js';
+import {second20Lessons} from './second20-lessons.js';
+import {fourbetPositionLessons} from './fourbet-position-lessons.js';
+import {fourbetTextures} from './fourbet-textures.js';
 
 export const route={key:'flop',label:'翻牌',hint:'牌面、權益與尺寸',art:'cards',
   title:'同一張翻牌，誰更想下注？',intro:'先辨認牌面家族，再固定三張牌，換位置和底池，比較兩家帶到翻牌的範圍。'};
@@ -77,6 +81,14 @@ export const topics=[
     name:'同一組翻牌，換個位置',summary:'從兩盲到前位交手，先還原翻前的組合，再對照 SRP、3bet 和 4bet 底池裡的下注頻率。'},
   {key:'report-first-size',list:reportCourse,
     name:'跨碼量讀翻牌報表',summary:'固定位置和牌面家族，對照不同深度的範圍與下注。從盲注戰看到 4bet 底池。'},
+  {key:'utg-threebet-nines',list:utgThreebetLessons,
+    name:'20bb，UTG 跟完 3bet 之後',summary:'從 UTG+1 到兩個盲位，同一家族只換一張翻牌，對照翻前的手牌選擇、下注大小與誰會想跟。'},
+  {key:'second20-aces',list:second20Lessons,
+    name:'20bb，UTG+1 面對 3bet',summary:'跟進來的牌有幾組？固定翻牌和再加注位置，對照 UTG 和 UTG+1，再看只換一張牌時哪些組合改變了用途。'},
+  {key:'fourbet-position-aces',list:fourbetPositionLessons,
+    name:'80bb 非盲位的 4bet 底池',summary:'從 UTG+1 對 CO 到 CO 對 BTN。跟著兩家把翻前的牌分完，再看一樣的下注率怎麼藏著不同的尺寸。'},
+  {key:'fourbet-texture-queen',list:fourbetTextures,
+    name:'80bb，翻牌只換一張',summary:'從兩種頂對開始，跟著 KQo、K9s 拆開每個花色，再看三連面上拿到最大順子之前，誰更有本錢下注。'},
   {key:'four-range',list:fourbet,
     name:'4bet 底池',summary:'在還有後手的 4bet pot，追到兩家各自帶了什麼牌走到 Turn。'},
 ];

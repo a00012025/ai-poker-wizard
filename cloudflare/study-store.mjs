@@ -7,7 +7,8 @@ export function decisionAssets({chunks,related},id,mode){
   return keys;
 }
 
-export const decisionMenu=key=>key?.startsWith('b-')?'meta-boards':key?.startsWith('p-')?'meta':null;
+export const decisionMenu=key=>key?.startsWith('b-')?'meta-boards':key?.startsWith('p-')?'meta':
+  key?.startsWith('spread-')?'matchups':null;
 
 // A store belongs to one document. HTTP handles reuse between visits, while
 // this map coalesces simultaneous selections and keeps a cache hit synchronous.

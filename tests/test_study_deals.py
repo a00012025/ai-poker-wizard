@@ -186,6 +186,7 @@ def test_cli_reads_only_the_chosen_cache_and_keeps_the_last_good_export(spot, tm
         "nodes": {},
         "fourbet": {},
         "family-points": {},
+        "selected-flops": {},
         "foundations": {},
         "priced-replies": sources["foundations"],
         "turn-followups": turns,
