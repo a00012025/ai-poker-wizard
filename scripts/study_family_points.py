@@ -13,15 +13,16 @@ from requests import HTTPError
 from scripts.study_equity import (
     FAMILY_INPUTS,
     PRICE_INPUTS,
+    _verified_cache_entry,
     cached_solution,
     for_study,
     read_sources,
-    _verified_cache_entry,
 )
 from src.gtow.cache import _sanitize_json
 from src.study.course import postflop_params
 from src.study.family_points import family_plan, scan
 from src.study.report_pacing import paced
+from src.study.selected_flops import selected_checks, selected_plan
 
 
 def _provider():
@@ -155,7 +156,7 @@ def _batch_options(parser, argv, *, minimum_interval=5):
         type=Path,
         help="Private progress directory; defaults under the cache",
     )
-    parser.add_argument("--interval", type=int, default=minimum_interval)
+    parser.add_argument("--interval", type=int)
     parser.add_argument(
         "--details",
         action="store_true",
@@ -176,8 +177,18 @@ def _batch_options(parser, argv, *, minimum_interval=5):
         help="Replay only. Write verified extra nodes to this file",
     )
     args = parser.parse_args(argv)
-    if args.fill and (not args.limit or args.limit < 1 or args.interval < minimum_interval):
-        parser.error(f"--fill requires a positive --limit and --interval >= {minimum_interval}")
+    if getattr(args, "point", None):
+        minimum_interval = 20
+        if args.line or args.family:
+            parser.error("--point cannot be combined with --line or --family")
+    if args.interval is None:
+        args.interval = minimum_interval
+    if args.fill and (
+        not args.limit or args.limit < 1 or args.interval < minimum_interval
+    ):
+        parser.error(
+            f"--fill requires a positive --limit and --interval >= {minimum_interval}"
+        )
     if not args.fill and args.limit is not None:
         parser.error("--limit requires --fill")
     if not args.cache_dir.is_dir():
@@ -186,7 +197,16 @@ def _batch_options(parser, argv, *, minimum_interval=5):
 
 
 def _options(argv):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument(
+        "--point",
+        action="append",
+        default=[],
+        metavar="PARENT=FLOP",
+        help="Exact HU four-bet call and flop, e.g. d80-HJ-CO-4=Qh8d7h. "
+        "Repeat for additional pairs. Requires the cached preflop response. "
+        "Offline --output writes the complete selection separately.",
+    )
     parser.add_argument(
         "--line",
         action="append",
@@ -226,26 +246,43 @@ def _reader_sources(folder, *, include_families):
 
 def main(argv=None, *, provider=_provider, wait=time.sleep):
     args = _options(argv)
-    plan = family_plan(_reader_sources(args.study_dir, include_families=False))
+    base = _reader_sources(args.study_dir, include_families=bool(args.point))
+
+    def cached(node):
+        return cached_solution(args.cache_dir, **postflop_params(node))
 
     def read(point):
-        return cached_solution(args.cache_dir, **postflop_params(point.node))
+        return cached(point.node)
 
-    filters = dict(lines=args.line, families=args.family)
+    filters = {"lines": args.line, "families": args.family}
+    if args.point:
+        plan = selected_plan(base, args.point)
+        filters["check"] = selected_checks(plan, base, cached)
+    else:
+        plan = family_plan(base)
     states, nodes = scan(plan, read, **filters)
     _summary(plan, states, args.details)
     if args.output:
-        if (
-            args.output.exists()
-            and json.loads(args.output.read_text()).keys() - nodes.keys()
-        ):
+        if args.point and "missing" in states.values():
+            raise ValueError("Incomplete selected flop pairs")
+        previous = json.loads(args.output.read_text()) if args.output.exists() else {}
+        if previous.keys() - nodes.keys():
             raise ValueError("Refusing to remove previous family points")
+        if args.point and previous and any(nodes[k] != v for k, v in previous.items()):
+            raise ValueError("Refusing to change a previously exported selected flop")
         _write(args.output, nodes)
         print(f"Exported {len(nodes)} additional nodes")
     if args.fill and "missing" in states.values():
         batch = _Batch(args, provider, wait)
         try:
-            scan(plan, read, fetch=batch.fetch, persist=batch.persist, **filters)
+            scan(
+                plan,
+                read,
+                fetch=batch.fetch,
+                persist=batch.persist,
+                reject=batch.reject,
+                **filters,
+            )
         except _BudgetReached:
             print("Request limit reached. Resume with the same filters.")
         print(f"Requests this run: {batch.count}", flush=True)
