@@ -1,0 +1,127 @@
+// The prize-pressure screen can follow a wager past the first defence.
+// Keep only verified parents and group by amount paid, including all-ins.
+import {events,seatOrder} from './notation.js';
+import {decisionKey} from './strategy-profile.js';
+
+const round=x=>+x.toFixed(5);
+const bb=x=>round(x)+'bb';
+const amount=(n,m)=>m.code==='C'?1:m.code==='RAI'?n.stacks[n.positions.indexOf(m.seat)]:+m.code.slice(1);
+
+function branch(n){
+  const {actor,line}=n;
+  if(n.board||n.street!=='preflop'||!['SB','CO','BTN'].includes(actor)||
+    !line[0]?.includes('R')||String(n.positions)!==String(seatOrder))return;
+  const moves=events(n).filter(e=>e.code!=='F');
+  if(!moves.length||moves.length>2)return;
+  const [first,last]=moves;
+  const {seat}=first;
+  const bet=last||first;
+  if(!bet.code.startsWith('R'))return;
+  const size=amount(n,bet),price=size+(bet.jam?'-jam':'');
+  const action=(bet.jam?'推 ':'加到 ')+bb(size);
+  if(!last){
+    if(!(seat==='CO'&&['BTN','SB'].includes(actor)||seat==='BTN'&&actor==='SB')||
+      !first.jam&&size!==14.9)return;
+    return {group:'面對後位大額開池',spot:actor+'-vs-'+seat+'-'+price,first:true,shove:first.jam,seat,size,
+      title:actor+' 對 '+seat+' '+action};
+  }
+  if(actor!==seat||!['CO','SB'].includes(actor)||last.seat!=='BB')return;
+  const limp=first.code==='C';
+  if(limp&&seat!=='SB'||!limp&&(!first.code.startsWith('R')||first.jam))return;
+  const start=limp?'limp':amount(n,first);
+  return {group:actor==='CO'?'CO 面對大盲再加注':'盲位戰回到小盲',
+    spot:actor+'-reply-'+start+'-'+price,
+    title:actor+(limp?' 補盲':' 開 '+bb(start))+'，BB '+action};
+}
+
+function connected(node,nodes){
+  // The source can omit intermediate folds on earlier streets of the tree,
+  // but the final response has a direct parent, even for BTN folding to CO.
+  let direct=true;
+  while(true){
+    const p=nodes[node.parent];
+    if(!p||p.board||p.mode!==node.mode||p.stage!==node.stage||p.gametype!==node.gametype||
+      String(p.stacks)!==String(node.stacks)||String(p.positions)!==String(node.positions))return false;
+    const prior=p.line[0],prefix=prior?prior+'-':'';
+    if(!node.line[0].startsWith(prefix))return false;
+    const [action,...pass]=node.line[0].slice(prefix.length).split('-');
+    if(!action||direct&&pass.length||pass.some(c=>c!=='F')||
+       !p.actions.some(a=>a.code===action&&a.freq>0))return false;
+    if(!prior||prior.split('-').every(code=>code==='F'))return true;
+    direct=false;
+    node=p;
+  }
+}
+
+export function returnIndex(nodes){
+  const points=new Map(),index=new Map();
+  for(const [id,node] of Object.entries(nodes)){
+    const extra=branch(node);
+    if(!extra||!connected(node,nodes))continue;
+    const key=decisionKey(node);
+    points.set(key,points.has(key)?null:{id,node,extra});
+  }
+  for(const p of points.values()){
+    if(!p)continue;
+    const path=p.node.gametype+'/'+p.node.stacks;
+    if(!index.has(path))index.set(path,[]);
+    index.get(path).push(p);
+  }
+  return index;
+}
+
+export function* returnsAt(index,tables,steps){
+  const lines=new Map();
+  for(const step of steps){
+    const table=tables.find(t=>String(t.remaining)===step);
+    if(!table&&step!=='chip')continue;
+    const tree=table?'MTTGeneral_ICM8m1000PT'+table.stage:'MTTGeneral_8m';
+    for(const {id,node,extra} of index.get(tree+'/'+tables[0].stacks)||[]){
+      if(table?(node.stage!==table.stage||node.mode!=='ICM'):(node.stage||node.mode!=='ChipEV'))continue;
+      if(!lines.has(extra.spot))lines.set(extra.spot,{extra,points:[]});
+      lines.get(extra.spot).points.push({id,node,step,table});
+    }
+  }
+  for(const line of lines.values()){
+    // Refuse a second strategy offered as the same price at the same step.
+    if(new Set(line.points.map(p=>p.step)).size===line.points.length)yield line;
+  }
+}
+
+export function priceToContinue(node){
+  const moves=events(node).filter(e=>e.code!=='F');
+  const bet=moves.at(-1),size=amount(node,bet),actor=node.actor;
+  const first=moves.length===1;
+  const behind=first?node.positions.slice(node.positions.indexOf(actor)+1):[];
+  const paid=first?(actor==='SB'?.5:0):amount(node,moves[0]);
+  const cost=round(Math.min(size,node.depth)-paid);
+  const refund=round(Math.max(0,size-node.depth));
+  return {cost,refund,final:round(node.pot+cost-refund),behind,closed:bet.jam||size>=node.depth};
+}
+
+// Cross only to a different opener at this exact stage. Do not mix a
+// covering raise with a shove, even if both put the small blind all in.
+export function equalPrice(row,point,lines){
+  if(!row.extra?.shove)return;
+  const a=priceToContinue(point.node),peer=[];
+  for(const other of lines.values()){
+    if(!other.extra?.shove||other.extra.seat===row.extra.seat)continue;
+    const p=other.points.find(p=>p.step===point.step);
+    if(!p||p.node.actor!==point.node.actor)continue;
+    const b=priceToContinue(p.node);
+    if(a.cost===b.cost&&a.final===b.final&&a.closed===b.closed&&String(a.behind)===String(b.behind)){
+      peer.push({...p,spot:other.spot,extra:other.extra});
+    }
+  }
+  return peer.length===1?peer[0]:undefined;
+}
+
+export function priceReading({price,current}){
+  const {behind,refund,cost,final,closed}=price;
+  const {opponent,node}=current;
+  const setup=behind.length?'假設身後的 '+behind.join('、')+' 都棄牌，':'';
+  const back=refund?opponent+' 超過有效碼量的 '+bb(refund)+' 退回，':'';
+  const why=closed?'以籌碼計算，勝率達 '+(100*cost/final).toFixed(2)+'% 就能打平。':
+    '雙方還有籌碼，跟注後能實現多少勝率，還要看翻後的行動。';
+  return setup+node.actor+' 再補 '+bb(cost)+'，'+back+'底池共 '+bb(final)+'。'+why;
+}

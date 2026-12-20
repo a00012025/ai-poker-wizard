@@ -96,10 +96,10 @@ export const thirdStyle=`
 }
 @media(max-width:959px){.third-table>button[aria-expanded=false]+div{display:none}}
 @media(max-width:680px){
-  .third-filters{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px 12px;margin-top:12px}
+  .third-filters{grid-template-columns:minmax(0,1fr) minmax(84px,.41fr);gap:8px;margin-top:12px}
   .third-filters label:first-child{grid-column:1/-1}
   .third-filters label{min-width:0}
-  .third .third-filters select{padding:6px;margin-top:1px}
+  .third .third-filters select{padding:6px 4px;margin-top:1px}
   .third-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:11px 0 15px;padding-bottom:10px}
   .third-flow:is([data-count="2"],[data-count="4"]){grid-template-columns:repeat(2,minmax(0,1fr))}
   .third-flow[data-count="7"]{grid-template-columns:repeat(4,minmax(0,1fr))}

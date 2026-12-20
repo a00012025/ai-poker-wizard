@@ -7,6 +7,7 @@ import {actionOverlap} from './action-overlap.js';
 import {pair} from './pressure-pair.js';
 import {events} from './notation.js';
 import {defenceIndex,firstResponses} from './approach-defences.js';
+import {returnIndex,returnsAt,priceToContinue,equalPrice} from './approach-returns.js';
 
 export const tracks={near:'碼量相近',equal:'全桌 30bb',far:'盲位短碼'};
 export const metrics={raise:'非全下加注',jam:'全下',call:'跟注',fold:'棄牌'};
@@ -34,17 +35,17 @@ let index;
 function allTracks(){
   if(index)return index;
   const tables=strategyTables();
-  const replies=defenceIndex(nodes);
+  const replies=defenceIndex(nodes),returns=returnIndex(nodes);
   const result=new Map();
   for(const track of Object.keys(tracks)){
     const set=tables.filter(t=>t.track===track&&t.field===1000&&stages.includes(String(t.remaining)));
     const first=set[0];
     if(!first)continue;
     const lines=new Map();
-    function addLine(spot,points,defence=false){
+    function addLine(spot,points,defence=false,extra){
       const actions=Object.keys(metrics).filter(k=>points.some(p=>p.node.actions.some(a=>actionKind(a)===k)));
-      const missing=defence?[...core].filter(k=>!points.some(p=>p.step===k)):[];
-      lines.set(spot,{spot,points,actions,defence,missing,title:lineName(spot)});
+      const missing=defence||extra?[...core].filter(k=>!points.some(p=>p.step===k)):[];
+      lines.set(spot,{spot,points,actions,defence,extra,missing,title:extra?.title||lineName(spot)});
     }
     const keys=new Set(set.flatMap(t=>Object.keys(t.lines)));
     for(const spot of [...keys].sort((a,b)=>order(a)-order(b))){
@@ -61,6 +62,7 @@ function allTracks(){
       addLine(spot,points);
     }
     for(const {spot,points} of firstResponses(replies,set,core))addLine(spot,points,true);
+    for(const {extra,points} of returnsAt(returns,set,core))addLine(extra.spot,points,false,extra);
     if(lines.size)result.set(track,lines);
   }
   if(result.size===Object.keys(tracks).length)index=result;
@@ -78,10 +80,10 @@ export function approachState(parts=start){
   if(!row||(byHand&&!row.defence)||!classes.includes(hand)||!row.actions.includes(metric)||ref===step)return null;
   const current=row.points.find(p=>p.step===step);
   // A link saved before a second observation was added stays usable.
-  const single=row.defence&&ref==='only'&&!changes;
+  const single=(row.defence||row.extra)&&ref==='only'&&!changes;
   const reference=row.points.find(p=>single?p.step!==step:p.step===ref);
   if(!current||(!reference&&!single))return null;
-  const absent=row.defence?Object.keys(tracks).filter(k=>!index.get(k)?.has(spot)):[];
+  const absent=row.defence||row.extra?Object.keys(tracks).filter(k=>!index.get(k)?.has(spot)):[];
   const openers=[];
   if(row.defence)for(const other of lines.values()){
     if(!other.defence)continue;
@@ -89,7 +91,8 @@ export function approachState(parts=start){
     if(point?.node.actor!==current.node.actor)continue;
     openers.push({...point,spot:other.spot,opener:other.spot.split('-')[1]});
   }
-  return {track,lines,...row,absent,step,hand,metric,ref:reference?.step??ref,current,reference,changes,byHand,openers};
+  const match=metric==='call'?equalPrice(row,current,lines):undefined;
+  return {track,lines,...row,absent,step,hand,metric,match,ref:reference?.step??ref,current,reference,changes,byHand,openers};
 }
 
 export function approachPath({track,spot,step,hand,metric,ref,changes,byHand}){
@@ -99,7 +102,7 @@ export function approachPath({track,spot,step,hand,metric,ref,changes,byHand}){
 export function moveApproach(state,update){
   const next={...state,...update};
   const lines=allTracks().get(next.track);
-  if(state.defence&&!lines.has(next.spot))return state;
+  if((state.defence||state.extra)&&!lines.has(next.spot))return state;
   const row=lines.get(next.spot)||lines.get('BTN');
   next.spot=row.spot;
   if(!row.defence)next.byHand=false;
@@ -137,8 +140,9 @@ export function approachIds(parts){
 
 // Range bars use metadata only. Exact hands need one point per opener,
 // never the other openers' entire stage sequences.
-export function approachDecisions({points,openers,byHand}){
+export function approachDecisions({points,openers,byHand,match}){
   const ids=points.map(p=>p.id);
+  if(match)ids.push(match.id);
   return byHand?[...new Set(ids.concat(openers.map(p=>p.id)))]:ids;
 }
 
@@ -192,6 +196,8 @@ export function inspectApproach(state){
   const priceChange=reference?prices(current.node)!==prices(reference.node):null;
   const primary=points.filter(p=>core.has(p.step));
   const overlap=reference?actionOverlap(reference.node,current.node,state.metric):null;
-  const exposure=state.defence?exposureToOpen(current):undefined;
-  return {...state,current,reference,points,primary,priceChange,overlap,exposure};
+  const exposure=state.defence||state.extra?.first?exposureToOpen(current):undefined;
+  const price=state.extra?priceToContinue(current.node):undefined;
+  const parallel=state.match?measure(state.match,state.hand,state.metric):undefined;
+  return {...state,current,reference,points,primary,priceChange,overlap,exposure,price,parallel};
 }

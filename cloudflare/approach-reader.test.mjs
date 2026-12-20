@@ -30,7 +30,7 @@ test('the ICM opening chapter distinguishes the first crossover from the later Q
   }
 });
 
-test('the main ICM lesson and its follow-on chapters have a working 25 percent comparison with a priced action',()=>{
+test('ICM chapters link to ChipEV and 25% or, on return decisions, strictly the published pair at one price',()=>{
   const courses=library.filter(l=>l.id.startsWith('approach-'));
   assert.ok(courses.length>=18);
   for(const role of ['jacks','blockers','short'])assert.ok(courses.some(l=>l.id==='approach-four-'+role));
@@ -39,8 +39,19 @@ test('the main ICM lesson and its follow-on chapters have a working 25 percent c
     const settings=readerData(lesson).lesson;
     const state=approachState(settings.approachStudy?.split('/')||[]);
     assert.ok(state,lesson.id);
-    assert.ok(state.points.some(p=>p.step==='250'));
-    assert.ok(state.points.some(p=>p.step==='chip'));
+    if(lesson.id.startsWith('approach-blind-return-')){
+      assert.ok(state.extra&&state.reference,lesson.id);
+      assert.notEqual(state.step,state.ref);
+      for(const {node} of state.points){
+        assert.deepEqual(node.stacks,state.current.node.stacks);
+        assert.equal(node.line[0],state.current.node.line[0]);
+        assert.equal(node.actor,'SB');
+        assert.equal(node.pot,state.current.node.pot);
+      }
+    }else{
+      assert.ok(state.points.some(p=>p.step==='250'),lesson.id);
+      assert.ok(state.points.some(p=>p.step==='chip'),lesson.id);
+    }
     assert.equal(state.hand,lesson.focus);
     const md=studyText('/study/lesson/'+lesson.id);
     assert.ok(md.includes('/study/'+settings.approachStudy));

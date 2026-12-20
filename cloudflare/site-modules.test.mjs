@@ -347,7 +347,15 @@ test('each published lesson keeps one canonical HTML page and its exact source M
     assert.ok(doc===studyText(url),id);
     assert.ok(body.includes('href="https://ai-poker-wizard.app'+url+'"'),id);
     assert.ok(body.includes('type="text/markdown" href="'+url+'.md"'),id);
-    assert.ok(JSON.parse(body.match(/id="reader-data">([^<]+)<\/script>/)[1]).doc===doc,id);
+    const state=JSON.parse(body.match(/id="reader-data">([^<]+)<\/script>/)[1]);
+    assert.ok(state.doc===doc,id);
+    const article=body.split('<article class="reader">')[1].split('</article>')[0];
+    for(const [,path] of article.matchAll(/href="(\/study\/(?!lesson\/)[^"]+)"/g)){
+      assert.ok(doc.includes(path+'.md)'),id+' '+path);
+    }
+    for(const [,name] of article.matchAll(/data-material="([^"]+)"/g)){
+      assert.ok(state.preload.panels[name],id+' '+name);
+    }
   }
 });
 
