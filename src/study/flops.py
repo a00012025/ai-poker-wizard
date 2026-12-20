@@ -6,6 +6,7 @@ from itertools import permutations
 
 from src.gtow.solution_url import build_solution_url
 from src.hands.position_constants import POSITION_ORDERS
+from src.post_session.aggregate_report import _flop_key
 from src.post_session.live_gtow import ReportSpot
 
 RANKS = "23456789TJQKA"
@@ -51,6 +52,40 @@ def family(board: str) -> str:
     if max(ranks) >= 12:
         return "king"
     return "jack" if max(ranks) >= 10 else "small"
+
+
+def paired_frequencies(oop_checks, ip_checks):
+    """Per 100 uniformly dealt flops, with each seat playing its own node.
+
+    The IP report averages every flop, even where OOP checks very rarely.
+    Only the paths starting with a check use the OOP check weight. This is
+    not card-removal-weighted for a player's particular starting hand.
+    """
+
+    def index(checks):
+        out = {_flop_key(board): rate for board, rate in checks.items()}
+        if len(out) != len(checks):
+            raise ValueError("duplicate suit-equivalent boards")
+        return out
+
+    ip = index(ip_checks)
+    if ip.keys() != index(oop_checks).keys():
+        raise ValueError("different flop sets")
+    groups = defaultdict(list)
+    for board, check in oop_checks.items():
+        ip_bet = 1 - ip[_flop_key(board)]
+        groups[family(board)].append(
+            (multiplicity(board), 1 - check, ip_bet, check * ip_bet)
+        )
+
+    out = {}
+    for name, rows in groups.items():
+        n = sum(row[0] for row in rows)
+        out[name] = {
+            label: round(100 * sum(r[0] * r[i] for r in rows) / n, 6)
+            for i, label in enumerate(("lead", "ip", "after"), 1)
+        }
+    return out
 
 
 def labels(board: str) -> list[str]:
