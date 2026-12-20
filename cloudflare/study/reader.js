@@ -12,6 +12,7 @@ import {tableMarkup} from './table.js';
 import {openingState,openingMap,depthFigure,exampleRows} from './opening.js';
 import {figure} from './figures.js';
 import {bookDepths,openingID,stems} from './opening-book.js';
+import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
 import {lessonExample} from './learning.js';
 import {lessonEquity} from './equity-lines.js';
@@ -114,8 +115,7 @@ function openingData(l){
   const samples={};
   for(const book of ['multi','single'])for(const d of bookDepths(book))for(const seat of seats){
     const id=openingID(book,d,seat),n=nodes[id];
-    const {hands,actions,pot}=n;
-    samples[id]={...replayNode(n),actions,pot,frequencies:keys.map(key=>hands[key].freq)};
+    samples[id]={...replayNode(n),actions:n.actions,pot:n.pot,...packOpening(n,keys)};
   }
   return {nodes:samples,keys,stems};
 }

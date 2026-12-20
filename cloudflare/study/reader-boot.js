@@ -81,11 +81,6 @@ function attachLesson({lesson,rows,boards,opening}){
   if(boards)enableBoardLesson(view,boards);
   const lab=view.querySelector('.lab');
   if(lab)experiment(lab,lesson.id);
-  // All opening snapshots use the same ordered keys. Reuse the regular
-  // hands[key].freq interface so the grid and ladder share one set of rules.
-  if(opening)for(const node of Object.values(opening.nodes)){
-    node.hands=Object.fromEntries(opening.keys.map((key,i)=>[key,{freq:node.frequencies[i]}]));
-  }
   const state=openingState(lesson,opening);
   const example=state?.seats?state:undefined;
   let refreshHands;
