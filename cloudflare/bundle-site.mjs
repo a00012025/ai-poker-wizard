@@ -1,6 +1,7 @@
 import {compileFunction} from 'node:vm';
 import {unpackStudy} from './study-wire.mjs';
 import {applySlice,readSlices,sliceStudy} from './study-slices.mjs';
+import {decisionMenu} from './study-store.mjs';
 import {census} from './study/coverage.js';
 import {build} from "esbuild";
 import {browserPrograms} from "./browser-programs.mjs";
@@ -38,20 +39,20 @@ async function renderIndex(source,files,paths,layout,coverage,hash){
   return {bodies,tags,order,client};
 }
 
-// Public URLs always describe the original text. Internally, address the
-// plain slices by JS string offsets, followed by independent gzip members
-// addressed by byte offsets. Preserve the public catalogue order.
+// Public URLs always describe the original text. Keep directories and
+// reference tables as text. Every preflop and board slice occupies one
+// independent gzip member in the existing binary module.
 function storeSlices({data,index,paths,versions}){
   const slices=Object.entries(index).map(([key,range])=>({
-    key,raw:data.slice(...range),board:key.startsWith('b-'),
+    key,raw:data.slice(...range),compressed:!!decisionMenu(key),
   }));
-  const text=slices.filter(s=>!s.board).map(s=>s.raw).join('');
-  const boards=[],bounds={},registry={};
+  const text=slices.filter(s=>!s.compressed).map(s=>s.raw).join('');
+  const members=[],bounds={},registry={};
   let plain=0,packed=text.length;
-  for(const {key,raw,board} of slices){
-    if(board){
+  for(const {key,raw,compressed} of slices){
+    if(compressed){
       const member=gzipSync(raw);
-      boards.push(member);
+      members.push(member);
       bounds[key]=[packed,packed+member.length];
       packed+=member.length;
     }else{
@@ -60,7 +61,7 @@ function storeSlices({data,index,paths,versions}){
     }
     registry[paths[key]]=[...bounds[key],'W/"'+versions[key]+'"'];
   }
-  return {text,boards:Buffer.concat(boards),bounds,registry};
+  return {text,boards:Buffer.concat(members),bounds,registry};
 }
 
 // Embedded in both lazy Worker modules. Workers give us an ArrayBuffer,

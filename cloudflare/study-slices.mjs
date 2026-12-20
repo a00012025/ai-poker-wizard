@@ -368,18 +368,26 @@ export function applySlice(files,chunk){
 
 export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
   const decode=(key,cache)=>unpackStudy(text.slice(...index[key]),cache);
-  const files=decode('meta'),boards=new Map();
+  const files=decode('meta'),slices=new Map();
   if(index['meta-boards'])applySlice(files,decode('meta-boards'));
+  // The two menus already list all independently stored decision slices.
+  // Read a table only when a render actually needs one of its hand fields.
+  const paths=files.$paths??{};
   for(const key of Object.keys(index)){
     if(key==='meta'||key==='meta-boards')continue;
-    // Preflop tables recur across articles. A board and all of its prices
-    // usually serve one drill, so only that request should retain the data.
-    if(!key.startsWith('b-')){
+    if(!Object.hasOwn(paths,key)){
       applySlice(files,decode(key,memo));
       continue;
     }
+    if(key.startsWith('p-')){
+      // Reuse the packed hand index across lessons sharing the same seats.
+      // Only the render's memo may retain decoded rows, ranges and URLs.
+      let table;
+      slices.set(key,()=>table??=decode(key,memo));
+      continue;
+    }
     const load=()=>decode(key);
-    boards.set(key,()=>{
+    slices.set(key,()=>{
       if(!memo.has(load))memo.set(load,load());
       return memo.get(load);
     });
@@ -388,23 +396,23 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
     Object.defineProperty(target,key,{enumerable:true,configurable:true,get:read});
   }
   // The permanent catalogue only points to a loader. Never mount a decoded
-  // board here: memo.clear() must release even a previously read combo list.
+  // hand here: memo.clear() must release even a previously read combo list.
   for(const name of manifest){
     const table=files[name];
     for(const id of Object.keys(table)){
       const key=files.$chunks[id];
-      const board=boards.get(name==='deals.json'?(files.$dealKeys[id]??key):key);
-      if(!board)continue;
+      const load=slices.get(name==='deals.json'?(files.$dealKeys[id]??key):key);
+      if(!load)continue;
       const node=table[id];
       if(node===undefined){
-        defer(table,id,()=>board()[name][id]);
+        defer(table,id,()=>load()[name][id]);
       }else if(name==='equity.json'){
         for(const [seat,p] of Object.entries(node.players)){
-          defer(p,'rows',()=>board()[name][id].players[seat].rows);
+          defer(p,'rows',()=>load()[name][id].players[seat].rows);
         }
       }else if(node&&Object.hasOwn(node,'hands')){
         for(const [field,value] of Object.entries(node)){
-          if(value===undefined)defer(node,field,()=>board()[name][id][field]);
+          if(value===undefined)defer(node,field,()=>load()[name][id][field]);
         }
       }
     }

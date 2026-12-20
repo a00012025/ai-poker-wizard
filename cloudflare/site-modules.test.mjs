@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {registerHooks} from 'node:module';
-import {gunzipSync} from 'node:zlib';
+import {gunzipSync,gzipSync} from 'node:zlib';
 import {bundleSite,bundleSiteModules} from './bundle-site.mjs';
 import {sliceStudy} from './study-slices.mjs';
 
@@ -123,16 +123,16 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
   const dir=new URL('./study/',import.meta.url);
   const files=readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b));
   const {data,index}=sliceStudy(Object.fromEntries(files.map(f=>[f,JSON.parse(readFileSync(new URL(f,dir),'utf8'))])));
-  const complete=createHash('sha256'),boards=createHash('sha256'),text=createHash('sha256');
+  const complete=createHash('sha256'),decisions=createHash('sha256'),text=createHash('sha256');
   let boardBytes=0;
   for(const [key,bounds] of Object.entries(index)){
     const raw=data.slice(...bounds),version=hash(raw);
     const path='/study/assets/'+key+'/'+version.slice(0,24)+'.txt';
     const paths=key.startsWith('b-')?boardPaths:key.startsWith('p-')?pre:root;
     assert.equal(paths.shift(),path);
-    if(key.startsWith('b-')){
-      boards.update(raw);
-      boardBytes+=Buffer.byteLength(raw);
+    if(paths!==root){
+      decisions.update(raw);
+      if(paths===boardPaths)boardBytes+=Buffer.byteLength(raw);
     }else text.update(raw);
     const tag='W/"'+version+'"';
     const head=await open(path,'HEAD');
@@ -161,7 +161,7 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
   assert.equal(hash(parts['study-data.txt']),text.digest('hex'));
   const packed=parts['study-boards.bin'];
   assert.ok(Buffer.isBuffer(packed)&&packed.length<boardBytes);
-  assert.equal(hash(gunzipSync(packed)),boards.digest('hex'));
+  assert.equal(hash(gunzipSync(packed)),decisions.digest('hex'));
   assert.ok(!loaded.includes('study-pages.js'));
   assert.equal(two.headers.get('etag'),'W/"'+digest.digest('hex')+'"');
   const pages=await Promise.all([open('/study'),open('/study/lesson/core-rfi.md')]);
@@ -169,22 +169,30 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
   assert.deepEqual(loaded.sort(),Object.keys(parts).sort());
 });
 
-test('an unreadable first gzip member affects only its board, never another slice or cache hit',async t=>{
+test('an unreadable preflop or board gzip member affects only its slice, never a sibling or cache hit',async t=>{
+  const original=await install(t);
+  const {boards,pre}=await assetDirectories(original.open);
   const damaged=Buffer.from(parts['study-boards.bin']);
-  damaged[0]^=255;
+  for(const [path] of [boards,pre]){
+    const raw=await (await original.open(path)).text();
+    const offset=damaged.indexOf(gzipSync(raw));
+    assert.notEqual(offset,-1,'missing independent gzip member for '+path);
+    damaged[offset]^=255;
+  }
   const {open}=await install(t,undefined,damaged);
-  const {boards:paths}=await assetDirectories(open);
-  const first=paths[0],last=paths.at(-1);
-  assert.notEqual(first,last);
-  const head=await open(first,'HEAD');
-  assert.equal(head.status,200);
-  assert.equal((await open(first,'GET',{'If-None-Match':head.headers.get('etag')})).status,304);
-  const failed=await open(first);
-  assert.equal(failed.status,503);
-  assert.equal(failed.headers.get('cache-control'),'no-store');
-  const next=await open(last);
-  assert.equal(next.status,200);
-  assert.equal(next.headers.get('etag'),'W/"'+hash(await next.text())+'"');
+  for(const paths of [boards,pre]){
+    const first=paths[0],last=paths.at(-1);
+    assert.notEqual(first,last);
+    const head=await open(first,'HEAD');
+    assert.equal(head.status,200);
+    assert.equal((await open(first,'GET',{'If-None-Match':head.headers.get('etag')})).status,304);
+    const failed=await open(first);
+    assert.equal(failed.status,503);
+    assert.equal(failed.headers.get('cache-control'),'no-store');
+    const next=await open(last);
+    assert.equal(next.status,200);
+    assert.equal(next.headers.get('etag'),'W/"'+hash(await next.text())+'"');
+  }
 });
 
 test('multipart and self-contained Workers agree on public responses and UTF-8 bytes',async t=>{
