@@ -58,12 +58,41 @@ export const spreadCss=`
 .rsp [data-spread-sizes]{margin-top:6px;border:none}
 .rsp [data-spread-sizes] summary{margin:0;padding:6px 0}
 .rsp [data-spread-sizes] div+div{margin-top:6px}
+.rsp-flow{
+  --oop:var(--mint);--ip:var(--coral);--xx:var(--call-light);
+  grid-column:1/-1;display:grid;gap:14px 36px;border-top:1px solid var(--line);
+  padding:16px 0;color:var(--copy)
+}
+.rsp-flow h3{margin:0 0 16px;font-size:17px;color:var(--fg)}
+.rsp-segments{height:17px;display:flex;overflow:hidden;border-radius:5px}
+.rsp-segments i:nth-child(1){background:var(--oop)}
+.rsp-segments i:nth-child(2){background:var(--ip)}
+.rsp-segments i:nth-child(3){background:var(--xx)}
+.rsp-counts{display:flex;justify-content:space-between;gap:4px;font-size:13px;margin-top:8px;color:var(--dim)}
+.rsp-counts div:nth-child(1){--seat:var(--oop)}
+.rsp-counts div:nth-child(2){--seat:var(--ip)}
+.rsp-counts div:nth-child(3){--seat:var(--xx)}
+.rsp-counts span{display:block;color:var(--seat);font-size:14px;white-space:nowrap}
+.rsp-counts b{font:650 clamp(18px,2cqw,22px) var(--code);color:var(--fg)}
+.atlas .rsp-flow p{font-size:15px;margin:0;line-height:1.75}
+.rsp-each{display:grid;gap:7px;font-size:14px;margin-top:12px}
+.rsp-each>div{display:grid;grid-template-columns:5.8em minmax(0,1fr) 5em;gap:8px;align-items:center}
+.rsp-each>div:first-child{display:flex;justify-content:space-between;color:var(--dim);font-size:13px}
+.rsp-each>div:first-child span:last-child,.rsp-each b{color:var(--ip)}
+.rsp-each b{text-align:right;white-space:nowrap;font:600 13px var(--code)}
+.rsp-each .rsp-segments{height:10px}
+.rsp .rsp-warning{border-left:2px solid var(--coral);color:var(--copy);padding-left:10px}
+.rsp-flow .rsp-warning{margin-top:10px}
+.rsp-insight .rsp-warning{margin-bottom:10px}
 @container(min-width:730px){
-  .rsp-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.06fr)}
+  .rsp-grid,.rsp-flow{grid-template-columns:minmax(0,1fr) minmax(0,1.06fr)}
+  .rsp-flow>div:first-child{padding-right:32px}
+  .rsp-counts span{font-size:16px}
   .rsp-plot{border-right:1px solid var(--line);padding-right:32px}
 }
 @container(max-width:335px){
   .rsp-size{gap:12px}
+  .rsp-counts span{font-size:13px}
   .rsp-size strong{font-size:17px}
   .rsp-key,.rsp-label,.rsp-picks button{font-size:13px}
   .rsp-plot output{font-size:14px}

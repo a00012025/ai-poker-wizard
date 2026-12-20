@@ -46,6 +46,10 @@ test('opening a mobile report defers the spread, follows the family and shares o
   await summary.press('Enter');
   await check(path+'aceDry/spread/matched');
   assert.deepEqual(chunks,['spread-80-4bet']);
+  const flow=panel.locator('[data-first-bettor]');
+  assert.equal(await flow.count(),1);
+  assert.match(await flow.innerText(),/47\.17%/);
+  assert.ok((await flow.innerText()).includes('4.34'));
   const peak=panel.locator('[data-bin][aria-pressed=true]');
   assert.equal(await peak.getAttribute('data-bin'),'8');
   const price=panel.locator('[data-spread-sizes]');
@@ -57,6 +61,8 @@ test('opening a mobile report defers the spread, follows the family and shares o
   assert.equal(await page.evaluate(()=>document.activeElement.dataset.bin),'9');
   await panel.locator('[data-spread-pick=low]').click();
   await check(path+'aceDry/spread/low');
+  assert.ok((await flow.innerText()).includes('14.06'));
+  assert.ok(!(await flow.innerText()).includes('4.34'));
   await page.keyboard.press('End');
   await check(path+'aceDry/spread/matched');
   await panel.locator('[data-spread-family]').selectOption('gap1');
@@ -71,11 +77,20 @@ test('opening a mobile report defers the spread, follows the family and shares o
   const ip=path.replace('/oop/','/ip/')+'gap1';
   await check(ip+'/spread/matched');
   assert.ok((await panel.innerText()).includes('38.29'));
+  // Both boards in this pair can reach IP more than 1% of the time.
+  assert.equal(await panel.locator('.rsp-warning').count(),0);
   await page.context().grantPermissions(['clipboard-read','clipboard-write']);
   await page.locator('[data-copy-article]').click();
   await page.getByText('已複製 ✓',{exact:true}).waitFor({timeout:5000});
   const saved=await site.fetch(new Request(origin+ip+'/spread/matched.md'));
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await saved.text());
+  await panel.locator('[data-spread-pick=low]').click();
+  await check(ip+'/spread/low');
+  assert.ok((await flow.innerText()).includes('0.03 次'));
+  assert.equal(await panel.locator('.rsp-warning').count(),1);
+  // The caveat must already be visible next to the conditional strategy,
+  // even when the joint chart is more than a phone screen below it.
+  assert.ok((await panel.locator('.rsp-insight').innerText()).includes('不到 1%'));
   await summary.click();
   await check(ip);
   assert.deepEqual(chunks,['spread-80-4bet']);

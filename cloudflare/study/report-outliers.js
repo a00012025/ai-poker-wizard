@@ -9,6 +9,7 @@ import {rankDraws} from './postcombo.js';
 import {withDecisions} from './on-demand.js';
 import {actionColors,raiseShade} from './action-colors.js';
 import {spreadCss} from './report-outliers-style.js';
+import {flowMarkup,flowText,flowMethod} from './report-flow.js';
 
 const pct=n=>+n.toFixed(2)+'%';
 const delta=n=>+Math.abs(n).toFixed(2);
@@ -43,6 +44,7 @@ export function distribution(m,role,selected,mark){
   const peer=focus==='matched'?group.examples[matched.anchor]:focus==='mean'?rows[far]:mean;
   const peak=bins.indexOf(Math.max(...bins));
   return {family,average,count,bins,peak,picks,focus,rows,item,peer,flat,selected,role,flow:group.flow,
+    oopSeat:m.oop.actor,ipSeat:m.ip.actor,
     context:m.depth+'bb '+m.pot+' · '+m.opener+' 對 '+m.defender,
     position:role==='ip'?m.oop.actor+' 過牌後，'+m.ip.actor+' 行動':m.oop.actor+' 先行'};
 }
@@ -120,7 +122,7 @@ export function spreadText(d,linkFor){
     method,
     d.bins.map((n,i)=>'- '+binLabel(d,i)).join('\n'),
     examples.join('\n'),
-    ...reading(d),caveat
+    ...reading(d),...flowText(d),caveat
   ].join('\n\n');
 }
 
@@ -165,6 +167,7 @@ function compareExamples(d,expanded=false){
   const picks=d.picks.map(k=>`<button type="button" data-spread-pick="${k}"
     aria-pressed="${k===d.focus}" tabindex="${k===d.focus?0:-1}">${title(d,k)}</button>`).join('');
   const [headline,...details]=reading(d);
+  const {chart,warning}=flowMarkup(d);
   return `<div class="rsp-examples">
     <div role="group" aria-label="選一張翻牌比較，方向鍵可切換" class="rsp-picks">${picks}</div>
     <div class="rsp-pair" style="--small:${raiseShade(0,2)};--large:${actionColors.raise};--pass:${actionColors.call}">
@@ -174,12 +177,14 @@ function compareExamples(d,expanded=false){
     </div>
   </div>
   <div class="rsp-insight" aria-live="polite">
+    ${warning}
     <strong>${inlineCards(headline)}</strong>
     ${details.map(t=>`<p>${inlineCards(t)}</p>`).join('')}
     <details data-spread-sizes class="compare-note"${expanded?' open':''}><summary>查看各尺寸的比例</summary>
       ${boards.map(x=>`<div>${inlineCards(boardText(x.board))}　${sizeText(x)}。</div>`).join('')}
     </details>
-  </div>`;
+  </div>
+  ${chart}`;
 }
 
 function content(d){
@@ -196,6 +201,7 @@ function content(d){
     高度代表落在這段下注率的翻牌數。點長條或用方向鍵查看占比。${method}
     「接近平均」選的是最接近家族平均下注率的牌面。
     ${d.rows.matched?'「只換一張」從最低或最高下注率的例子出發，保留兩張牌與花色關係，換一張點數，挑出下注率相差最大的一組。':''}
+    ${d.flow?flowMethod:''}
   </details>`;
 }
 
