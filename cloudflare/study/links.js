@@ -2,6 +2,7 @@ import nodes from './data.js';
 import matches from './matchups.json' with {type:'json'};
 import {families} from './flops.js';
 import {callerIndex,spreadId} from './report-routes.js';
+import {thinRaise} from './report-arrivals.js';
 import spreads from './report-spread.json' with {type:'json'};
 
 // The complete report carries its backlink. Raw snapshots and preflop-only
@@ -11,6 +12,11 @@ export function pathFor(m){
   if(m.$caller)return m.$caller;
   findCaller??=callerIndex([nodes]);
   return findCaller(m);
+}
+export function rareRaise(m){
+  if(Object.hasOwn(m,'$thinRaise'))return m.$thinRaise;
+  const caller=nodes[pathFor(m)];
+  return thinRaise(m,caller,nodes[caller?.parent]);
 }
 const routes=()=>matches.length?matches:matches.$routes??matches.$boardRoutes??matches;
 let indexed,byCaller;

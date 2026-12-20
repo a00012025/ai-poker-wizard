@@ -15,6 +15,8 @@ export const compareStyle=`
 .duo p,.compare-pots p,#range-view .duo p,.branch-path p{margin:10px 0;font-size:15px;line-height:1.75;color:var(--dim)}
 .duo aside a,.compare-pots a{display:block;color:var(--mint);margin-top:12px}
 .duo aside .mini{padding:0}
+.duo p.report-caution{border-inline-start:3px solid var(--coral);padding:2px 0 2px 14px;margin:16px 0 20px;font-size:14px}
+.report-caution b{display:block;color:var(--coral);font-size:15px;margin-bottom:4px}
 .duo .secondary{font-size:14px;padding:8px 11px;margin:2px}
 .duo small,#range-view small,.compare-pots small{display:block;font-size:13px;line-height:1.65;color:var(--dim)}
 .line-code{font:13px/1.6 var(--code);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin:10px 0;overflow-wrap:anywhere}

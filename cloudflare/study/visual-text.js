@@ -17,7 +17,7 @@ import {replyViewText} from './reply-flow.js';
 import {priorPrice,replySizes,trailPrice} from './reply-sizes.js';
 import {suitText} from './suit-action.js';
 import {equityInsight} from './spectrum.js';
-import {initiative,lookup,spr,reportSample,reportTrend} from './matchups.js';
+import {initiative,lookup,spr,reportSample,reportTrend,raiseNote} from './matchups.js';
 import {hasSpread,reportHash,reportMetrics,reportPreset} from './links.js';
 import {distribution,spreadText} from './report-outliers.js';
 
@@ -150,7 +150,7 @@ function reportText(parts){
   const url=mark=>site+reportHash(m,role,family,metric,mark).replace('#matchups/','/report/');
   const extra=view?[spreadText(view,mark=>url(mark)+'.md')]:
     hasSpread(m,role)?['[比較同一家族的下注率分布與實際牌面]('+url('mean')+'.md)']:[];
-  const trend=reportTrend(m,role,family,metric);
+  const trend=reportTrend(m,role,family,metric),warning=raiseNote(m);
   const p=m[role],g=p.groups[family];
   const group=reportSample(family);
   const title=family==='all'?'全部翻牌':families[family];
@@ -162,6 +162,7 @@ function reportText(parts){
     }));
   return [
     `# 翻牌報表 · ${title} · ${depth}bb ${opener} × ${defender} ${pot}`,
+    ...(warning?[warning]:[]),
     `${p.actor} 的${reportMetrics[metric]}為 ${g[metric]}%，全部翻牌平均為 ${p.groups.all[metric]}%。`,
     `${chips}${order}ChipEV。翻後單挑，翻前最後加注者為 ${initiative(m)}。${historyText(m)}，${role==='ip'?m.oop.actor+' 過牌，':''}輪到 ${p.actor}（${role.toUpperCase()}）。`,
     `這組有 ${group.n.toLocaleString('en-US')} 類、${group.count.toLocaleString('en-US')} 種實體翻牌。每份完整報表使用 1,755 類，還原花色組合數加權，未按手牌移除或 OOP 過牌率加權。OOP 先行，IP 只看面對過牌的節點。`,

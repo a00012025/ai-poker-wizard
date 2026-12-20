@@ -12,6 +12,7 @@ import {flopFourLessons} from './flop-four-lessons.js';
 import {flopHjLessons} from './flop-hj-lessons.js';
 import {fourBoundaryLessons} from './four-boundary-lessons.js';
 import {fourbet} from './fourbet.js';
+import {ljThreebetLessons} from './lj-threebet-lessons.js';
 import {leadResponseLessons} from './lead-response-lessons.js';
 import {openBoundaryLessons} from './open-boundary-lessons.js';
 import {pairedResponseLessons} from './paired-response-lessons.js';
@@ -85,6 +86,8 @@ export const topics=[
     name:'20bb，UTG 跟完 3bet 之後',summary:'從 UTG+1 到兩個盲位，同一家族只換一張翻牌，對照翻前的手牌選擇、下注大小與誰會想跟。'},
   {key:'second20-aces',list:second20Lessons,
     name:'20bb，UTG+1 面對 3bet',summary:'跟進來的牌有幾組？固定翻牌和再加注位置，對照 UTG 和 UTG+1，再看只換一張牌時哪些組合改變了用途。'},
+  {key:'lj-3bet-draws',list:ljThreebetLessons,
+    name:'20bb，LJ 開池後的五種 3bet 底池',summary:'從 HJ 拿超對能收多少，看到 CO 的強牌怎麼被一張 K 擋掉。再比較兩個盲位的價格，哪些牌碰到更貴的 3bet 反而留下更多？'},
   {key:'fourbet-position-aces',list:fourbetPositionLessons,
     name:'80bb 非盲位的 4bet 底池',summary:'從 UTG+1 對 CO 到 CO 對 BTN。跟著兩家把翻前的牌分完，再看一樣的下注率怎麼藏著不同的尺寸。'},
   {key:'fourbet-texture-queen',list:fourbetTextures,

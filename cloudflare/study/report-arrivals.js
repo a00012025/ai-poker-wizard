@@ -12,7 +12,7 @@ function weight(node,hand,column){
 // Both seats are sampled immediately after the final preflop action of each.
 // Include intervening and closing folds when matching the report. A 3bet
 // caller is the opener, while in a 4bet pot it is the original 3bettor.
-export function reportArrivals(m,caller,raiser){
+function actionPair(m,caller,raiser){
   const exact=n=>n?.street==='preflop'&&!n.board&&n.mode==='ChipEV'&&n.hands&&
     n.gametype===m.gametype&&n.depth===m.depth&&n.stacks.every(s=>s===m.depth);
   if(!exact(caller)||!exact(raiser))return null;
@@ -29,14 +29,44 @@ export function reportArrivals(m,caller,raiser){
   if(actions.join('-')!==raiser.line[0])return null;
   const selected=(n,code)=>n.actions.findIndex(a=>a.code===code&&!a.jam&&a.freq>0);
   const call=selected(caller,'C'),raise=selected(raiser,last);
-  if(call===-1||raise===-1)return null;
+  return call===-1||raise===-1?null:{call,raise,price:last.slice(1)};
+}
+
+// Flag the stated action at its own decision. Its frequency does not include
+// the probability of the opener reaching this point or the next seat calling.
+export function thinRaise(m,caller,raiser){
+  const pair=actionPair(m,caller,raiser);
+  if(!pair)return null;
+  const {raise,price}=pair,rate=raiser.actions[raise].freq;
+  if(rate>=.01)return null;
+  const jam=raiser.actions.find(a=>a.jam&&a.code.startsWith('R'))?.freq;
+  const result={seat:raiser.actor,price,rate,jam};
+  let combos=0;
+  const active=[];
+  for(const hand of classes){
+    const mass=weight(raiser,hand,raise);
+    if(mass==null)return result;
+    if(mass>0){
+      active.push(hand);
+      combos+=mass;
+    }
+  }
+  if(active.length===1)result.hand=active[0];
+  if(combos)result.combos=combos;
+  return result;
+}
+
+export function reportArrivals(m,caller,raiser){
+  const pair=actionPair(m,caller,raiser);
+  if(!pair)return null;
+  const {call,raise,price}=pair;
   const result=[];
   for(const hand of classes){
     const a=weight(raiser,hand,raise),b=weight(caller,hand,call);
     if(a==null||b==null||a+b<=0)continue;
-    result.push(aggressor===seats[0]?[hand,a,b]:[hand,b,a]);
+    result.push(raiser.actor===m.oop.actor?[hand,a,b]:[hand,b,a]);
   }
-  return result.length?{rows:result,price:last.slice(1),aggressor:raiser.actor,caller:caller.actor}:null;
+  return result.length?{rows:result,price,aggressor:raiser.actor,caller:caller.actor}:null;
 }
 
 // Apply only the three public blockers, assuming interchangeable suits
