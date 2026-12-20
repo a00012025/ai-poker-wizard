@@ -152,31 +152,55 @@ def _behind(node):
     return behind
 
 
-def _verify_table(node, raw, paid):
+def _street_line(node):
+    return node["line"][1 if node["street"] == "flop" else 2]
+
+
+def _raise_size(code, stack, target):
+    if not re.fullmatch(r"R(?:AI|[0-9]+(?:\.[0-9]+)?)", code):
+        raise ValueError("Invalid raise code")
+    amount = stack if code == "RAI" else _money(code[1:])
+    if not target < amount <= stack or (amount == stack) != (code == "RAI"):
+        raise ValueError("Unexpected raise size")
+    return amount
+
+
+def _investments(node, stack):
+    """Current actor then opponent. A raise replaces that player's street total."""
+    own = other = Decimal(0)
+    line = _street_line(node)
+    if line not in ("", "X"):
+        for code in line.removeprefix("X-").split("-"):
+            own, other = other, _raise_size(code, stack, other)
+    return own, other
+
+
+def _verify_table(node, raw):
     game = raw["game"]
     street = game["current_street"]
     stack = _behind(node)
+    own, paid = _investments(node, stack)
     pot = _money(node["pot"])
     seats = {p["position"]: p for p in game["players"]}
     if (
         seats.keys() != set(POSITION_ORDER)
         or _money(street["end_pot"]) != pot
-        or _money(street["start_pot"]) != pot - paid
+        or _money(street["start_pot"]) != pot - own - paid
     ):
         raise ValueError("Mismatched seats or pot")
     for pos in node["equity"]:
         seat = seats[pos]
-        amount = 0 if pos == node["actor"] else paid
+        amount = own if pos == node["actor"] else paid
         if (
             _money(seat["chips_on_table"]) != amount
             or _money(seat["current_stack"]) != stack - amount
         ):
             raise ValueError(f"Incorrect investment at {pos}")
-    return stack
+    return stack, paid
 
 
-def _verify_menu(node, raw, paid=Decimal(0)):
-    stack = _verify_table(node, raw, paid)
+def _verify_menu(node, raw):
+    stack, paid = _verify_table(node, raw)
     seat = node["actor"]
     oop, ip = sorted(node["equity"], key=POSTFLOP_ORDER.index)
     other = ip if seat == oop else oop
@@ -187,11 +211,7 @@ def _verify_menu(node, raw, paid=Decimal(0)):
         amount = _money(a["betsize"])
         codes.add(code)
         if code.startswith("R"):
-            if not re.fullmatch(r"R(?:AI|[0-9]+(?:\.[0-9]+)?)", code):
-                raise ValueError("Invalid raise code")
-            price = stack if code == "RAI" else _money(code[1:])
-            if not paid < price <= stack or (price == stack) != (code == "RAI"):
-                raise ValueError("Unexpected raise size")
+            price = _raise_size(code, stack, paid)
             kind = "RAISE"
         elif code in ("F", "C", "X"):
             price = paid if code == "C" else 0
@@ -265,9 +285,9 @@ def _bet_line(parent, code):
     return line
 
 
-def _quote(base, paths, parent_id, wager, tier, primary, weight, thin):
-    parent = base[parent_id]
+def _quote(base, paths, parent_id, parent, wager, tier, primary, weight, thin):
     code = wager["code"]
+    own, _ = _investments(parent, _behind(parent))
     node = {
         field: parent[field]
         for field in ("mode", "gametype", "depth", "board", "street")
@@ -276,7 +296,7 @@ def _quote(base, paths, parent_id, wager, tier, primary, weight, thin):
         parent=parent_id,
         actor=wager["next_position"],
         line=_bet_line(parent, code),
-        pot=float(_money(parent["pot"]) + _money(wager["betsize"])),
+        pot=float(_money(parent["pot"]) + _money(wager["betsize"]) - own),
         equity=dict.fromkeys(parent["equity"]),
     )
     existing = paths.get(_path(node))
@@ -309,18 +329,14 @@ def _quote(base, paths, parent_id, wager, tier, primary, weight, thin):
     )
 
 
-def _candidates(base, paths, key, raw, previous, prior):
-    node = base[key]
-    point = Point(key, key, family(node["board"][:6]), node, True)
-    verify_point(point, raw, previous=previous)
-    _verify_menu(node, raw)
+def _wagers(base, paths, key, node, raw, prior):
     weights = _weights(raw)
     bets = [
         a
         for a in raw["action_solutions"]
         if a["action"]["code"].startswith("R") and weights[a["action"]["code"]][0] > 0
     ]
-    check = weights["X"][0]
+    check = weights["X"][0] if "X" in weights else None
     if not bets:
         return [], check
     main = max(bets, key=lambda a: a["total_frequency"])
@@ -331,7 +347,9 @@ def _candidates(base, paths, key, raw, previous, prior):
         code = price["code"]
         conditional, thin = weights[code]
         weight = prior * conditional
-        if (key in _LESSONS and row is main) or _ALSO.get(key) == code:
+        if check is None:
+            tier = "raise"
+        elif (key in _LESSONS and row is main) or _ALSO.get(key) == code:
             tier = "lessons"
         elif row is main:
             tier = "high" if weight >= 0.05 else "mid" if weight >= 0.01 else "rare"
@@ -339,8 +357,26 @@ def _candidates(base, paths, key, raw, previous, prior):
             tier = "cross"
         else:
             tier = "alternate"
-        entries.append(_quote(base, paths, key, price, tier, row is main, weight, thin))
+        entries.append(
+            _quote(base, paths, key, node, price, tier, row is main, weight, thin)
+        )
     return entries, check
+
+
+def _candidates(base, paths, key, raw, previous, prior):
+    node = base[key]
+    point = Point(key, key, family(node["board"][:6]), node, True)
+    verify_point(point, raw, previous=previous)
+    _verify_menu(node, raw)
+    return _wagers(base, paths, key, node, raw, prior)
+
+
+def _has_cached_price(node, cached):
+    return cached and any(
+        cached(dict(node, line=_bet_line(node, a["code"])))
+        for a in node["actions"]
+        if a["code"].startswith("R")
+    )
 
 
 def _turn_sources(base, turns, needed, expand, cached):
@@ -353,15 +389,52 @@ def _turn_sources(base, turns, needed, expand, cached):
     # caches. Probe only the file names of potential same-street responses.
     selected = turns.keys() & needed
     for key, node in turns.items():
-        if cached and any(
-            cached(dict(node, line=_bet_line(node, a["code"])))
-            for a in node["actions"]
-            if a["code"].startswith("R")
-        ):
+        if _has_cached_price(node, cached):
             selected.add(key)
         if key in selected and node["line"][2] == "X":
             selected.add(node["parent"])
     return base | {k: n for k, n in turns.items() if k in selected}
+
+
+def _raise_parents(sources, required, cached):
+    """Trace only named raises and replays back to the original betting decision."""
+    pending = required & sources.keys()
+    if cached:
+        pending.update(
+            k
+            for k, n in sources.items()
+            if n["board"] and "R" in _street_line(n) and _has_cached_price(n, cached)
+        )
+    parents = set()
+    while pending:
+        key = pending.pop()
+        node = sources[key]
+        if key in parents or not node["board"] or "R" not in _street_line(node):
+            continue
+        parents.add(key)
+        if node["parent"] not in sources:
+            raise ValueError(f"Missing prior wager at {key}")
+        pending.add(node["parent"])
+    return parents
+
+
+def _walk_prices(base, paths, sources, parents, choices, previous, read):
+    """A published response is usable as an aggressor only after full replay."""
+    for bet in choices:
+        yield bet
+        key = bet.key
+        if key not in parents:
+            continue
+        parents.remove(key)
+        node = sources[key]
+        try:
+            raw = read(node)
+        except FileNotFoundError:
+            raise ValueError(f"Missing published cache entry: {key}") from None
+        if verify_reply(bet, raw, previous) != node:
+            raise ValueError(f"Published response changed at {key}")
+        raises, _ = _wagers(base, paths, key, node, raw, bet.weight)
+        yield from _walk_prices(base, paths, sources, parents, raises, raw, read)
 
 
 def reply_plan(
@@ -392,8 +465,11 @@ def reply_plan(
     if turns:
         expand = street == "turn" or (not street and "alternate" in tiers)
         base = _turn_sources(base, turns, keys | replay, expand, include_cached)
-    if published.keys() & base.keys() or replay - base.keys():
+    sources = base | published
+    if published.keys() & base.keys() or replay - sources.keys():
         raise ValueError("Duplicate response IDs or missing published parent")
+    parents = _raise_parents(sources, keys | replay, include_cached)
+    replay.update(sources[k]["parent"] for k in parents)
     paths = _source_ids(base)
     selected, closed = [], []
     for root, checked in opening_pairs(base, origins=published):
@@ -425,14 +501,15 @@ def reply_plan(
             previous = raw
             if not choices and key in active:
                 closed.append(key)
-            for p in choices:
-                if key not in active and p.key not in published:
+            for p in _walk_prices(base, paths, sources, parents, choices, raw, read):
+                opening = p.tier != "raise"
+                if opening and key not in active and p.key not in published:
                     continue
-                exact = key + "=" + p.code
-                pinned = key in active and exact in wanted
+                exact = p.label + "=" + p.code
+                pinned = exact in wanted and (not street or street == p.node["street"])
                 if pinned:
                     wanted.remove(exact)
-                eligible = (
+                eligible = opening and (
                     p.tier in tiers
                     or ("alternate" in tiers and not p.primary)
                     or (not limited and p.tier != "alternate")
@@ -444,12 +521,14 @@ def reply_plan(
                     or (include_cached and not p.published and include_cached(p.node))
                 ):
                     selected.append((not pinned, p))
+    if parents:
+        raise ValueError(f"Unreplayable raise parents: {sorted(parents)}")
     if wanted:
         raise ValueError(f"Unknown or unreachable price: {sorted(wanted)}")
     selected.sort(
         key=lambda item: (
             item[0],
-            TIERS.index(item[1].tier),
+            (*TIERS, "raise").index(item[1].tier),
             -item[1].weight,
             item[1].key,
         )
@@ -465,8 +544,7 @@ def verify_reply(quote, raw, previous):
         _solution(quote.parent, lambda **_: previous)
         _verify_menu(quote.parent, previous)
         node = verify_point(quote, raw, previous=previous)
-        paid = _money(node["pot"]) - _money(quote.parent["pot"])
-        _verify_menu(node, raw, paid)
+        _verify_menu(node, raw)
         _weights(raw)
         verify_deal(node, raw)
         return node

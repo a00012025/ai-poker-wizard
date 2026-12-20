@@ -5,7 +5,12 @@ import json
 import time
 from collections import Counter, defaultdict
 
-from scripts.study_equity import PRICE_INPUTS, _cache_path, cached_solution, read_sources
+from scripts.study_equity import (
+    PRICE_INPUTS,
+    _cache_path,
+    cached_solution,
+    read_sources,
+)
 from scripts.study_family_points import (
     _Batch,
     _batch_options,
@@ -46,8 +51,9 @@ def _options(argv):
         action="append",
         default=[],
         metavar="PARENT=CODE",
-        help="Exact bet at a published street opening, e.g. c30-BTN-7d6c5c-X=R3.15. "
-        "Repeatable. Explicit prices take precedence.",
+        help="Exact bet or raise at a published decision, e.g. c30-BTN-7d6c5c-X=R3.15 "
+        "or f80-hj-co-Qh8d7h-vs-R11p5=RAI. Repeatable. New raises require "
+        "an explicit price; tiers select only opening bets.",
     )
     args = _batch_options(parser, argv, minimum_interval=20)
     if not 0 <= args.min_weight <= 1:
