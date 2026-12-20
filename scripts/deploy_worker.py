@@ -186,9 +186,18 @@ def main():
         return
 
     def upload(path, **options):
-        response = httpx.put(base + path, headers=headers, timeout=60, **options)
-        if not response.is_success or not response.json()["success"]:
-            print("Cloudflare error codes", [e["code"] for e in response.json()["errors"]])
+        # Metadata can contain short-lived asset tokens as well as bindings.
+        # Don't echo the response, request, or transport exception.
+        try:
+            response = httpx.put(base + path, headers=headers, timeout=60, **options)
+            data = response.json()
+        except (httpx.HTTPError, ValueError):
+            raise RuntimeError(f"Cloudflare upload failed: {path}") from None
+        if not response.is_success or not isinstance(data, dict) or data.get("success") is not True:
+            errors = data.get("errors") if isinstance(data, dict) else None
+            if isinstance(errors, list):
+                print("Cloudflare error codes", [e["code"] for e in errors
+                                                if isinstance(e, dict) and type(e.get("code")) is int])
             raise RuntimeError(f"Cloudflare upload failed: {response.status_code}")
         print(path, response.status_code)
 
@@ -236,6 +245,9 @@ def main():
         {"type": "queue", "name": "EVENTS", "queue_name": QUEUE},
         {"type": "secret_text", "name": "TELEGRAM_WEBHOOK_SECRET", "text": secret},
     ])
+    # Finish staging before publishing any Worker. A failed upload must not
+    # leave a partial rollout or attach a previous version's asset manifest.
+    site = deploy_site.prepare(EDGE, base, headers)
     for name, files in services:
         upload("/scripts/" + name, files=files)
         private = httpx.post(base + f"/scripts/{name}/subdomain", headers=headers,
@@ -252,7 +264,7 @@ def main():
                                  "service": NAME, "environment": "production"})
     attach_consumer(queue, headers)
     upload("/scripts/" + NAME + "/schedules", json=[{"cron": cron} for cron in jobs])
-    upload("/scripts/apw-site", files=deploy_site.bundle(EDGE))
+    upload("/scripts/apw-site", files=site.files)
     if args.bootstrap:
         upload("/domains", json={"hostname": "ai-poker-wizard.app",
                                  "zone_id": cfg["CLOUDFLARE_ZONE_ID"],

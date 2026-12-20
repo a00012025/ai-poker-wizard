@@ -1,14 +1,31 @@
-"""Build the public site's Worker modules with no bindings or private files."""
+"""Build and stage only the public study assets. Publishing stays in deploy_worker."""
 import base64
+from dataclasses import dataclass, field
 import gzip
+from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+import re
 import subprocess
 import zlib
 
+import httpx
+
 _BOARDS = "study-boards.bin"
-_FILES = ("site.js", "study-index.js", "study-pages.js", "study-program.js", "study-data.txt", _BOARDS)
+_FILES = ("site.js", "study-pages.js", "study-program.js", "study-data.txt", _BOARDS)
+_INDEX = {"/study.html", "/study.md", "/study/search.json", "/study/topics.json"}
+_MIME = {"html": "text/html", "md": "text/markdown", "json": "application/json", "css": "text/css"}
+_MAX_ASSET = 25 * 1024 * 1024  # Workers Static Assets, bytes per file
+
+
+@dataclass(frozen=True)
+class PreparedSite:
+    asset_count: int
+    upload_count: int
+    bucket_count: int
+    # Includes a short-lived completion JWT. Only the Worker PUT needs it.
+    files: dict = field(repr=False)
 
 
 def _board_bytes(body: str) -> bytes:
@@ -24,13 +41,19 @@ def _board_bytes(body: str) -> bytes:
     return packed
 
 
-def bundle(edge: Path) -> dict:
+def _unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate apw-site entry")
+    return obj
+
+
+def _bundle(edge):
     output = subprocess.check_output(["node", "bundle-site.mjs", "--modules"], cwd=edge)
-    modules = json.loads(output.decode("utf-8"))
-    if not isinstance(modules, dict) or set(modules) != set(_FILES):
+    modules = json.loads(output.decode("utf-8"), object_pairs_hook=_unique)
+    if not isinstance(modules, dict) or set(modules) != {*_FILES, "assets"}:
         raise ValueError("Unexpected apw-site module list")
-    metadata = {"main_module": "site.js", "compatibility_date": "2026-10-01"}
-    files = {"metadata": (None, json.dumps(metadata), "application/json")}
+    files = {}
     for name in _FILES:
         body = modules[name]
         if not isinstance(body, str) or not body.strip():
@@ -40,4 +63,111 @@ def bundle(edge: Path) -> dict:
             continue
         kind = "text/plain" if name.endswith(".txt") else "application/javascript+module"
         files[name] = (name, body.encode("utf-8"), kind)
-    return files
+    return files, modules["assets"]
+
+
+def _check_assets(assets):
+    if not isinstance(assets, dict) or not _INDEX.issubset(assets):
+        raise ValueError("Missing apw-site study index")
+    if any(not isinstance(body, str) or not body.strip() for body in assets.values()):
+        raise ValueError("Invalid apw-site asset body")
+    # Unlike the search directory, the Markdown index includes every lesson,
+    # including archived lessons. Missing *both* bodies must also fail.
+    lessons = re.findall(r"\]\(https://ai-poker-wizard\.app/study/lesson/([^)]*)\)", assets["/study.md"])
+    if not lessons or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9+-]*\.md", page) for page in lessons):
+        raise ValueError("Invalid apw-site lesson index")
+    pages = {"/study/lesson/" + page[:-3] + ext for page in lessons for ext in (".html", ".md")}
+    styles = assets.keys() - _INDEX - pages
+    if len(styles) != 1 or not pages.issubset(assets):
+        raise ValueError("Unexpected apw-site study asset list")
+    style = styles.pop()
+    version = sha256(assets[style].encode("utf-8")).hexdigest()[:24]
+    if style != f"/study/styles/book-{version}.css":
+        raise ValueError("Invalid apw-site stylesheet")
+    for name in ("/study/search.json", "/study/topics.json"):
+        if not isinstance(json.loads(assets[name], object_pairs_hook=_unique), dict):
+            raise ValueError("Invalid apw-site directory")
+
+
+def _manifest(assets):
+    _check_assets(assets)
+    manifest, payloads = {}, {}
+    for path, body in assets.items():
+        data = body.encode("utf-8")
+        if len(data) > _MAX_ASSET:
+            raise ValueError("Oversize apw-site asset")
+        encoded = base64.b64encode(data)
+        extension = path.rsplit(".", 1)[1]
+        # Cloudflare direct upload's SHA-256 example. Include the extension:
+        # identical bytes served with different MIME types are different files.
+        digest = sha256(encoded + extension.encode("ascii")).hexdigest()[:32]
+        part = (digest, encoded, _MIME[extension] + "; charset=utf-8")
+        if payloads.setdefault(digest, part) != part:
+            raise ValueError("Conflicting apw-site asset hashes")
+        manifest[path] = {"hash": digest, "size": len(data)}
+    return manifest, payloads
+
+
+def _post(client, url, status, **options):
+    # No response text or exception details: these may echo bearer tokens.
+    try:
+        response = client.post(url, **options)
+        data = response.json()
+    except (httpx.HTTPError, ValueError):
+        raise RuntimeError("Cloudflare asset request failed") from None
+    if (response.status_code != status or not isinstance(data, dict) or data.get("success") is not True
+            or data.get("errors") or not isinstance(data.get("result"), dict)):
+        raise RuntimeError(f"Cloudflare asset request failed (HTTP {response.status_code})")
+    return data["result"]
+
+
+def _token(result):
+    token = result.get("jwt")
+    if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
+        raise RuntimeError("Missing or invalid Cloudflare asset token")
+    return token
+
+
+def _buckets(session, payloads):
+    buckets = session.get("buckets")
+    if not isinstance(buckets, list):
+        raise RuntimeError("Missing Cloudflare asset buckets")
+    seen = set()
+    for bucket in buckets:
+        if not isinstance(bucket, list) or not bucket:
+            raise RuntimeError("Invalid Cloudflare asset bucket")
+        for digest in bucket:
+            if not isinstance(digest, str) or digest not in payloads or digest in seen:
+                raise RuntimeError("Unexpected Cloudflare asset request")
+            seen.add(digest)
+    return buckets
+
+
+def prepare(edge: Path, base: str, headers: dict) -> PreparedSite:
+    """Compile and POST the complete asset set. Never create or deploy a version."""
+    files, assets = _bundle(edge)
+    manifest, payloads = _manifest(assets)
+    with httpx.Client(timeout=120) as client:
+        session = _post(client, base + "/scripts/apw-site/assets-upload-session", 200,
+                        headers=headers, json={"manifest": manifest})
+        token = _token(session)
+        buckets = _buckets(session, payloads)
+        # Empty buckets means every file was already present. The session
+        # token is then the completion token, and no upload requests are made.
+        for i, bucket in enumerate(buckets, 1):
+            final = i == len(buckets)
+            result = _post(client, base + "/assets/upload?base64=true", 201 if final else 202,
+                           headers={"Authorization": "Bearer " + token},
+                           files={key: payloads[key] for key in bucket})
+            if final:
+                token = _token(result)
+            elif "jwt" in result:
+                raise RuntimeError("Premature Cloudflare asset completion")
+
+    metadata = {
+        "main_module": "site.js", "compatibility_date": "2026-10-01",
+        "bindings": [{"type": "assets", "name": "STUDY_PUBLIC"}],
+        "assets": {"jwt": token, "config": {"run_worker_first": True, "html_handling": "none"}},
+    }
+    files["metadata"] = (None, json.dumps(metadata), "application/json")
+    return PreparedSite(len(manifest), sum(map(len, buckets)), len(buckets), files)
