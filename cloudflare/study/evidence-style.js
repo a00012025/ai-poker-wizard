@@ -88,45 +88,18 @@ export const evidenceStyle=`
 .ev-note{padding:8px 0}
 .ev-note small{margin-top:10px}
 .ev-lab .ev-tabs{gap:6px;margin:12px 0}
-.ev-hands{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:5px;margin-top:12px}
-.ev-lab .ev-hands:not(.ev-matrix) button{padding:6px 4px}
-.ev-hands .ev-bar,.ev-compare .ev-bar{height:5px;margin:5px 0 2px}
-.ev-lab .ev-matrix{
-  grid-template-columns:repeat(13,1fr);gap:2px;
-  container:matrix / inline-size;
-  margin-inline:auto;
-  max-width:620px;
-}
-.ev-lab .ev-matrix button[data-hand]{
-  border:0;min-height:32px;padding:0;aspect-ratio:1/1.02;min-width:0;
-  border-radius:4px;
-  color:var(--fg);
-  background:color-mix(in srgb,var(--ink) 49%,var(--well));
-  font:650 clamp(12px,2.75cqi,15px)/1.2 Arial,sans-serif;
-  letter-spacing:0;white-space:nowrap;
-}
-.ev-lab .ev-matrix button.ev-missing[data-hand]{
-  color:var(--dim);
-  background:repeating-linear-gradient(135deg,var(--paper) 0 6px,var(--line) 6px 8px);
-  font-weight:400;
-}
-.ev-lab .rank-filter{display:none}
+.ev-compare .ev-bar{height:5px;margin:5px 0 2px}
+.ev-lab .ev-matrix{max-width:588px;margin:13px auto 0}
+.ev-lab .rank-filter{display:flex;gap:8px;align-items:center;margin-top:16px;font-size:14px;color:var(--dim)}
+.ev-lab .rank-filter select{flex:1;padding:6px 9px;color:var(--fg);max-width:260px}
 .post-tendency{display:grid;gap:4px;margin-block:14px;border-left:2px solid var(--line);padding-left:12px;font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums}
 .post-tendency strong{margin-bottom:3px;font-size:15px}
 .post-tendency>div{display:grid;align-items:center;grid-template-columns:52px 1fr 68px;color:var(--dim)}
 .post-tendency i{display:block;border-radius:4px;height:7px;background:var(--line)}
 .post-tendency i i{background:var(--ink)}
 .post-tendency b{text-align:right;color:var(--fg)}
-.ev-lab .post-grid button[data-hand]{position:relative;padding-bottom:5px}
-.post-grid [data-absent]{display:block;border-radius:4px;background:repeating-linear-gradient(135deg,var(--bg) 0 6px,var(--paper) 6px 8px)}
-.post-grid .post-mix{display:flex;height:5px;position:absolute;bottom:2px;inset-inline:2px;border-radius:3px;overflow:hidden}
-.ev-lab .ev-matrix button[data-full=true]{box-shadow:inset 0 -3px var(--ink)}
-.ev-lab .ev-matrix button[data-hand]:is(:hover,[aria-pressed=true]){
-  color:var(--on-accent);background:var(--mint);outline:2px solid var(--mint);z-index:1;
-  box-shadow:inset 0 -4px var(--ink,var(--muted))
-}
-.ev-lab .ev-matrix button[data-hand]:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
-.ev-lab .ev-shapes,.ev-lab .ev-peek{display:none}
+.post-grid [data-absent]{background:repeating-linear-gradient(135deg,var(--bg) 0 5px,var(--paper) 5px 7px)}
+.ev-lab .ev-peek{display:none}
 .ev-lab .ev-compare{display:grid;gap:6px;margin-top:10px}
 .ev-lab .ev-compare button[data-node]{
   display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5px 18px;
@@ -155,17 +128,8 @@ export const evidenceStyle=`
   .ev-lab select[data-ev-node]{width:100%;order:-1;margin-bottom:6px}
 }
 @container ev (max-width:439px){
-  .ev-lab .rank-filter{display:flex;gap:8px;align-items:center;margin-top:16px;font-size:14px;color:var(--dim)}
-  .ev-lab .rank-filter select{flex:1;padding:6px 9px;color:var(--fg)}
-  .post-grid [data-absent],.post-grid:not([data-rank=all]) button[data-rank-match=false]{display:none}
-  .ev-lab .post-grid button[data-hand]{padding-bottom:6px}
-  .ev-lab .ev-shapes{display:flex;gap:4px;flex-wrap:wrap;margin:16px 0 10px}
-  .ev-lab .ev-shapes button[data-shape-filter]{flex:1;white-space:nowrap;padding:6px 4px;font-size:14px}
-  .ev-lab .ev-matrix{grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:4px}
-  .ev-lab .ev-matrix button[data-hand]{font-size:14px;min-height:40px;aspect-ratio:auto}
-  .ev-matrix[data-show=p] button:not([data-shape=p]),
-  .ev-matrix[data-show=s] button:not([data-shape=s]),
-  .ev-matrix[data-show=o] button:not([data-shape=o]){display:none}
+  .ev-lab .ev-grid{padding-inline:7px;margin-inline:-7px}
+  .ev-lab .ev-matrix{margin-inline:-7px}
 }
 
 .ev-lab h3{font-size:18px;color:var(--fg);margin-top:12px}

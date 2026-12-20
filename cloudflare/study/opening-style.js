@@ -39,14 +39,7 @@ export const openingStyle=`
 .open-positions{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .open-positions button{min-height:42px;font-size:clamp(12px,3.45cqi,16px);font-weight:600;padding:0}
 .open-positions [aria-pressed=true]{background:var(--mint);color:var(--on-accent);border-color:var(--mint)}
-.open-range{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px}
-.open-range button{font:600 clamp(11px,3.2cqi,15px)/1 var(--code);aspect-ratio:1.1;border:none;border-radius:4px;position:relative;background:var(--main);color:white;padding:0}
-.open-range [data-mix=fold]{background:#1c293b;color:#c1cfe2}
-.open-range [data-mix=mixed]{background:color-mix(in srgb,var(--main) 52%,var(--well));color:var(--fg)}
-.open-range [data-mix=mixed]>span{display:flex;position:absolute;bottom:0;left:0;width:100%;height:15%;border-radius:3px;overflow:hidden}
-.open-range i,.depth-ribbon i{background:var(--tone)}
-.open-range button[aria-pressed=true]{outline:3px solid var(--mint);box-shadow:inset 0 0 0 2px white;z-index:1}
-.open-range button:hover,.open-range button:focus-visible{outline:2px solid var(--mint);outline-offset:0;z-index:2}
+.depth-ribbon i{background:var(--tone)}
 .open-legend,.ribbon-legend{display:flex;flex-wrap:wrap;gap:5px 16px;margin:13px 0;font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums}
 .open-legend span,.ribbon-legend span{white-space:nowrap}
 .open-legend span:before,.ribbon-legend span:before{content:'';display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:3px;background:var(--chip)}
@@ -55,9 +48,6 @@ export const openingStyle=`
 .opening-key,.ribbon-body output b{font-weight:700;color:var(--mint)}
 .opening-map small{display:block;color:var(--dim);font-size:14px;margin-top:10px;line-height:1.6}
 @container opening (max-width:420px){
-  .open-range{gap:1px}
-  .open-range button{border-radius:2px;letter-spacing:-.04em;aspect-ratio:auto;min-height:30px}
-  .open-range button[aria-pressed=true]{outline-width:2px;box-shadow:inset 0 0 0 1px white}
   .open-positions{gap:2px;grid-template-columns:.95fr 1.32fr .76fr .76fr .84fr .99fr .78fr}
   .opening-tools{font-size:14px;gap:3px}
   .opening-tools button{padding-inline:7px;font-size:13px}

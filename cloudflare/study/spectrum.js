@@ -249,7 +249,7 @@ function shell(mode,cut){
       </div>
       <div class="eq-picker">
         <div class="eq-head"><div class="eq-sides"></div><select aria-label="手牌" data-eq="hand"></select></div>
-        <div class="eq-cells"></div>
+        <div class="eq-cells hand-matrix" role="group" aria-label="手牌勝率分布"></div>
         <small>底色越亮，勝率越高。底線越長，留下的組合越多。灰格無樣本。右上同花，左下不同花。</small>
       </div>
     </div>

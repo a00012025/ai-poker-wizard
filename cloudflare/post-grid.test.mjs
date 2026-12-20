@@ -16,7 +16,9 @@ test('the flop range map covers exactly the reaching classes with the real actio
       assert.ok(button.includes('--ink:'+actionColor(node.actions[freq.indexOf(Math.max(...freq))],node)));
       assert.ok(button.includes('aria-pressed="'+(name===key)+'"'));
     }
-    assert.equal((html.match(/data-rank-match="true"/g)||[]).length,Object.keys(node.hands).filter(h=>h.includes('A')).length);
+    const counts=[...html.matchAll(/<option value="(.)" [^>]*>[^<]*?([0-9]+)[^0-9]*?<\/option>/g)];
+    assert.equal(counts.length,new Set(Object.keys(node.hands).join('').replace(/[so]/g,'')).size);
+    for(const [,rank,count] of counts)assert.equal(Number(count),Object.keys(node.hands).filter(h=>h.includes(rank)).length);
     assert.ok(html.includes('data-post-rank'));
     assert.doesNotMatch(html,/undefined|NaN/);
   }

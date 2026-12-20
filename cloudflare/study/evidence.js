@@ -1,4 +1,5 @@
 import {classes as cellNames,initialClass} from './hand-classes.js';
+import {rangeMix,nextCell} from './hand-matrix.js';
 import {postGrid,tendency} from './post-grid.js';
 import {pct,frequencyText,events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
 import {share} from './share.js';
@@ -127,42 +128,32 @@ export function costCell(node,choice,key){
   return Number.isFinite(band)?{band,description:actionLabel(node.actions[choice],node)+" 損失 "+lossBands[band]+" bb"}:null;
 }
 
-const shape=k=>k[2]||'p';
-
-function matrix(node,key,choice,filter) {
+function matrix(node,key,choice) {
   const costs=node.costs?.[choice];
   const controls=node.costs?`<div class="ev-tabs" role="group" aria-label="選擇矩陣指標">
     <button data-cost="-1" aria-pressed="${!costs}">最高頻行動</button>
     ${node.actions.map((a,i)=>`<button data-cost="${i}" aria-pressed="${choice===i}">都${actionLabel(a,node)}</button>`).join('')}</div>`:'';
+  const colors=node.actions.map(a=>actionColor(a,node));
+  const partial=Object.keys(node.hands).length<cellNames.length;
   const buttons=matrixCells(node).map(({name,action},i)=>{
     const tint=costs?lossColors[costs[i]]:action&&actionColor(action,node);
     const text=costs?lossBands[costs[i]]&&'損失 '+lossBands[costs[i]]+' bb':action&&actionLabel(action,node);
     const label=name+' · '+(text||'無資料')+(node.hands[name]?' · 含 EV':'');
-    return `<button data-hand="${name}" data-shape="${shape(name)}" data-full="${!!node.hands[name]}" tabindex="${name===key?0:-1}"
-      ${tint?`style="--ink:${tint}"`:'class="ev-missing"'} aria-label="${label}" title="${label}" aria-pressed="${name===key}">${name}</button>`;
+    const frequency=node.hands[name]?.freq||approximate(node,name);
+    const strip=action&&!costs?rangeMix(frequency,colors):'';
+    const fold=action?.code==='F'&&!costs?' data-fold':'';
+    const ev=partial&&node.hands[name]?' data-exact':'';
+    return `<button data-hand="${name}" type="button"${fold}${ev} tabindex="${name===key?0:-1}"
+      ${tint?`style="--ink:${tint}"`:'class="ev-missing"'} aria-label="${label}" title="${label}" aria-pressed="${name===key}">${name}${strip}</button>`;
   });
-  const legend=costs?lossBands.map((b,i)=>`<span><i style="--ink:${lossColors[i]}"></i>${b}</span>`):
-    node.actions.map(a=>`<span><i style="--ink:${actionColor(a,node)}"></i>${actionLabel(a,node)}</span>`);
+  const legend=costs?lossBands.map((b,i)=>`<span><i style="--ink:${lossColors[i]}"></i>${b}</span>`):[];
+  const evHint=partial?'有圓點的牌另附 EV。':'';
   const hint=costs?'固定選這個行動，比各手最高 EV 少幾個 bb？區間含下界、不含上界。未重算對手的反制。':
-    '底色顯示這手牌最常用的行動。點選看混合頻率，有底線的牌另附 EV。';
-  const types=[['p','口袋對'],['s','同花'],['o','不同花'],['all','全部']];
+    '對角線是口袋對，右上同花，左下不同花。底色代表最常用的行動，色條顯示混合比例。'+evHint;
   return `<div class="ev-head">翻前手牌表</div>${controls}
     <small>${hint}${node.grid.includes('-')?'斜線格沒有資料。':''}</small>
-    <div class="ev-legend">${legend.join('')}</div>
-    <div class="ev-shapes" role="group" aria-label="篩選牌型">${types.map(([id,name])=>
-      `<button data-shape-filter="${id}" aria-pressed="${filter===id}">${name}</button>`).join('')}</div>
-    <div class="ev-hands ev-matrix" data-show="${filter}">${buttons.join('')}</div>`;
-}
-
-function handPicker(node,key,choice,filter,rank) {
-  if(node.board&&Object.keys(node.hands).length>30)return postGrid(node,key,rank);
-  if(node.grid)return matrix(node,key,choice,filter);
-  return `<div class="ev-head">選擇手牌</div>
-    <div class="ev-hands">${Object.entries(node.hands).map(([name,hand])=>{
-      const label=name+' · '+actionMix(node,hand.freq);
-      return `<button data-hand="${name}" aria-pressed="${key===name}" title="${label}" aria-label="${label}">
-        ${name}${bar(node,hand.freq)}</button>`;
-    }).join('')}</div>`;
+    ${legend.length?`<div class="ev-legend">${legend.join('')}</div>`:''}
+    <div class="ev-hands ev-matrix hand-matrix range-actions" role="group" aria-label="翻前起手牌範圍">${buttons.join('')}</div>`;
 }
 
 function handSelect(node,key) {
@@ -250,24 +241,9 @@ function shell(){
   </section>`;
 }
 
-function bindPicker(root,setHand,chooseCost,chooseShape){
+function bindPicker(root,setHand,chooseCost){
   root.onkeydown=event=>{
-    const matrix=event.target.closest('.ev-matrix');
-    if(!matrix)return;
-    const width=getComputedStyle(matrix).gridTemplateColumns.split(' ').length;
-    const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-width,ArrowDown:width}[event.key];
-    if(!step)return;
-    event.preventDefault();
-    // A full range has vacant slots. A filtered phone grid packs visible hands together.
-    const full=matrix.classList.contains('post-grid')&&getComputedStyle(root.querySelector('.rank-filter')).display==='none';
-    const cells=full?matrix.children:[...matrix.querySelectorAll('button')].filter(b=>b.offsetWidth);
-    const start=full?Number(event.target.dataset.cell):cells.indexOf(event.target);
-    let slot=start;
-    do{
-      slot+=step;
-      if(Math.abs(step)===1&&Math.floor(slot/width)!==Math.floor(start/width))return;
-    }while(cells[slot]?.hasAttribute('data-absent'));
-    const next=cells[slot];
+    const next=nextCell(event);
     next?.focus();
     if(next)setHand(next.dataset.hand);
   };
@@ -275,7 +251,6 @@ function bindPicker(root,setHand,chooseCost,chooseShape){
     const b=event.target.closest('button');
     if(!b)return;
     if(b.dataset.cost!=null)chooseCost(+b.dataset.cost);
-    if(b.dataset.shapeFilter)chooseShape(b.dataset.shapeFilter);
     if(b.dataset.hand)setHand(b.dataset.hand);
     if(b.hasAttribute('data-ev-show'))root.querySelector('.ev-detail').scrollIntoView({block:'center'});
   };
@@ -293,7 +268,7 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
 function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
   let index=0,choice=-1,raw=false;
   let suggest=typeof initialHand==='function'?initialHand:null;
-  let key=suggest?null:initialHand||initialClass(group[0]),filter,rank=key?.[0];
+  let key=suggest?null:initialHand||initialClass(group[0]),rank=key?.[0];
   el.innerHTML=shell();
   const root=el.querySelector('.ev-lab'),get=s=>root.querySelector(s);
   // Captions use the public metadata. Only an expanded comparison needs
@@ -309,7 +284,6 @@ function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
     index=i;
     if(suggest){key=suggest(group[index],index);rank=key[0];}
     choice=-1;
-    if(filter!=='all')filter=shape(key);
     const node=group[index];
     get('.ev-top').innerHTML=heading(group,index);
     get('.ev-links').innerHTML=`${inTree?'':`<a href="#line/${nodeIds[index]}">沿著行動樹看 →</a>`}
@@ -328,7 +302,7 @@ function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
     });
   }
   function picker(){
-    get('.ev-picker').innerHTML=handPicker(group[index],key,choice,filter,rank)+'<div class="ev-peek"></div>';
+    get('.ev-picker').innerHTML=(group[index].board?postGrid(group[index],key,rank):matrix(group[index],key,choice))+'<div class="ev-peek"></div>';
   }
   function focusDetail(name){
     setHand(name);
@@ -338,15 +312,12 @@ function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
   function setHand(name){
     suggest=null;
     key=name;
-    if(get('[data-post-rank]')){
-      if(rank==='all')get('.post-tendency').innerHTML=tendency(group[index],name[0]);
-      else if(!name.includes(rank))chooseRank(name[0]);
-    }else if(filter!=='all'&&shape(name)!==filter)chooseShape(shape(name));
+    if(get('[data-post-rank]')&&!name.includes(rank))chooseRank(name[0]);
     get('[data-ev-hand]').value=key;
     for(const b of root.querySelectorAll('[data-hand]')){
       const selected=b.dataset.hand===key;
       b.setAttribute('aria-pressed',String(selected));
-      if(b.dataset.shape||b.hasAttribute('data-cell'))b.tabIndex=selected?0:-1;
+      if(b.closest('.ev-matrix'))b.tabIndex=selected?0:-1;
     }
     onHand?.(key);
     refresh();
@@ -373,34 +344,15 @@ function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
   }
   function chooseRank(value){
     rank=value;
-    const matrix=get('.post-grid');
     get('[data-post-rank]').value=value;
-    matrix.dataset.rank=value;
-    get('.post-tendency').innerHTML=tendency(group[index],value==='all'?key[0]:value);
-    const cells=[...matrix.querySelectorAll('button')];
-    const visible=cells.filter(b=>value==='all'||b.dataset.hand.includes(value));
-    const active=visible.find(b=>b.dataset.hand===key)||visible[0];
-    for(const b of cells){
-      b.dataset.rankMatch=b.dataset.hand.includes(value);
-      b.tabIndex=b===active?0:-1;
-    }
-  }
-  function chooseShape(id){
-    filter=id;
-    const matrix=get('.ev-matrix');
-    if(!matrix)return;
-    matrix.dataset.show=filter;
-    for(const b of root.querySelectorAll('[data-shape-filter]'))b.setAttribute('aria-pressed',String(b.dataset.shapeFilter===filter));
-    const buttons=[...matrix.querySelectorAll('button')].filter(b=>b.offsetWidth);
-    const active=buttons.find(b=>b.dataset.hand===key)||buttons[0];
-    for(const b of buttons)b.tabIndex=b===active?0:-1;
+    get('.post-tendency').innerHTML=tendency(group[index],value);
   }
   bindPicker(root,setHand,i=>{
     choice=i;
     picker();
     get(`[data-cost="${choice}"]`).focus({preventScroll:true});
     refresh();
-  },chooseShape);
+  });
   root.onchange=event=>{
     if(event.target.matches('[data-post-rank]'))chooseRank(event.target.value);
     if(event.target.matches('[data-ev-hand]'))setHand(event.target.value);

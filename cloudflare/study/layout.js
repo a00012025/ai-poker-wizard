@@ -1,4 +1,6 @@
-export const layout=`
+import {rangeStyle} from './range-style.js';
+
+export const layout=rangeStyle+`
 :root{
   color-scheme:dark;
   --bg:#0b1019;--paper:#131d2c;--line:#293a52;--fg:#f1f5fc;--dim:#a8bad1;

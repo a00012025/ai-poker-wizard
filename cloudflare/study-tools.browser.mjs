@@ -49,6 +49,7 @@ const examples=[
   ['tree/c30-BTN/A5s/0',320,['.tree-heading select','.tree-actions button span','.tree-group button b']],
   ['tree/c30-BB-limp/AA',1280,['.tree-actions button span']],
   ['tree/c30-BTN-Ad6s2h-X/AA',390,['.tree-demo summary span']],
+  ['spot/limp-Ad6s2h-X/A2o',390,['.ev-matrix button','.post-tendency strong']],
   ['spot/d30-CO-SB-2/66',1280,['.ev-active strong','.ev-hands button','.ev-tabs button'],['.ev-legend i','.ev-scale i']],
   ['spot/c30-BTN-Ad6s2h-X/AA',390,['.ev-card'],['.ev-legend i']],
   ['pair/30/CO/SB/2/opener/shove/66',390,['.pair-grid button','.sweep-series strong']],
