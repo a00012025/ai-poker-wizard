@@ -44,6 +44,59 @@ async function checkCopy(page){
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),expected);
 }
 
+for(const width of [320,1280])for(const chart of ['equity','flop']){
+  test(`${chart} at ${width}px keeps a stalled selection and its retry visible without scrolling`,async t=>{
+    const equity=chart==='equity';
+    const path=equity?'equity/c30-BTN-Ks7s2s/QQ/80':'compare-flops/board/c30-BTN/aceDry/ip/all';
+    const {page,pause,errors}=await open(t,path);
+    await page.setViewportSize({width,height:width===320?640:850});
+    const control=page.locator(equity?'[data-eq=board]':'[data-fx-hand=QQ]');
+    await control.evaluate(el=>el.scrollIntoView({block:'center'}));
+    await control.focus();
+    const position=()=>control.evaluate(el=>[scrollY,el.getBoundingClientRect().top,document.body.scrollHeight]);
+    const start=await position();
+    const fail=pause();
+    if(equity)await control.selectOption('c30-BTN-7d6c5c');
+    else await control.press('Enter');
+    const visible=el=>{
+      const r=el.getBoundingClientRect();
+      return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth;
+    };
+    const notice=page.locator('.study-loading[role=status]');
+    await notice.waitFor();
+    assert.ok(await notice.evaluate(visible),'loading message is outside the viewport');
+    assert.deepEqual(await position(),start);
+    const other=page.locator('[data-eq=hand]');
+    if(equity)await other.evaluate(el=>el.focus({preventScroll:true}));
+    fail(503);
+    const retry=page.getByRole('button',{name:'重新載入'});
+    await retry.waitFor();
+    assert.ok(await retry.evaluate(visible),'retry button is outside the viewport');
+    const blocked=await retry.evaluate(el=>{
+      const r=el.parentElement.getBoundingClientRect();
+      const content=document.querySelectorAll('.eq-controls select,.eq-cells,.fx-row[aria-pressed=true],.fx-title h1');
+      return [...content].filter(node=>{
+        const b=node.getBoundingClientRect();
+        return b.top<r.bottom&&b.bottom>r.top&&b.left<r.right&&b.right>r.left;
+      }).map(node=>node.className||node.tagName);
+    });
+    assert.deepEqual(blocked,[]);
+    assert.ok(await retry.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
+    assert.deepEqual(await position(),start);
+    assert.ok(await (equity?other:retry).evaluate(el=>el===document.activeElement));
+    assert.equal(page.url(),base+path);
+    const resume=pause();
+    await retry.press('Enter');
+    resume();
+    await page.waitForURL(base+(equity?path.replace('Ks7s2s','7d6c5c'):path.replace('/all','/QQ')));
+    assert.equal(await page.locator('.study-loading').count(),0);
+    assert.deepEqual(errors,[]);
+  });
+}
+
 test('the Q8 equity grid keeps keyboard focus on a rank and refreshes ranges when switching seats',async t=>{
   const {page,assets,errors}=await open(t,'equity/xr-call/Q8s/80/curve/0/Qc8c');
   const aces=page.locator('.eq-cells [data-rank=AA]');
