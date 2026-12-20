@@ -1,7 +1,7 @@
 import nodes from './data.js';
 import published from './third.json' with {type:'json'};
 import {thirdStyle} from './third-style.js';
-import {amount,connectReplies,openers,replyNote,replySteps,stack} from './third-replies.js';
+import {amount,buttonReturn,coldIndex,connectReplies,openers,replyNote,replySteps,stack} from './third-replies.js';
 import {movesText,showMoves} from './range-moves.js';
 import {blindOptions} from './blind-options.js';
 import {events,historyText,pct} from './notation.js';
@@ -22,6 +22,7 @@ const groupKey=n=>[n.positions,n.stacks].join('/');
 const model=n=>[n.mode,stages[n.stage]].filter(Boolean).join(' · ');
 const blinds=n=>new Set(n.stacks).size===1?'等碼 '+n.depth+'bb':n.stacks.slice(-2).join('/')+'bb';
 const handName=hand=>hand==='all'?'全範圍':hand;
+const coldFloor=slot=>(slot==='cold-CO'||buttonReturn(slot))&&'到達權重低於 0.5%';
 const known=(n,key)=>Object.hasOwn(n.hands,key)&&n.hands[key].reach>0;
 const segment=(n,key)=>key==='all'?n.actions.map(a=>a.freq):known(n,key)?n.hands[key].freq:null;
 
@@ -30,7 +31,7 @@ const segment=(n,key)=>key==='all'?n.actions.map(a=>a.freq):known(n,key)?n.hands
 let registry;
 function tables(){
   if(registry)return registry;
-  const seen=new Map();
+  const seen=new Map(),index=coldIndex(nodes);
   for(const [key,slots] of Object.entries(published)){
     const rows=new Map();
     for(const [slot,id] of Object.entries(slots)){
@@ -38,7 +39,7 @@ function tables(){
       if(!n)continue;
       rows.set(slot,{key,slot,id,n,moves:events(n)});
     }
-    connectReplies(rows,nodes);
+    connectReplies(rows,nodes,index);
     if(rows.size)seen.set(key,rows);
   }
   return registry=seen;
@@ -167,7 +168,7 @@ export function thirdLinks(){
   const links=[];
   for(const [key,steps] of tables())for(const [slot,row] of steps){
     if(slot!==row.slot)continue; // Reused short-stack jam, already indexed.
-    const axis=['model','opener'].find(a=>choices(row,a).length);
+    const axis=buttonReturn(slot)?'model':['model','opener'].find(a=>choices(row,a).length);
     if(axis)links.push({path:['third',key,slot,'all',axis].join('/'),id:row.id});
   }
   return links;
@@ -188,6 +189,8 @@ function paths(key){
     const valid=code==='first'?steps.length:steps.some(r=>r.slot.startsWith(code+'-'));
     const title=code==='CO'&&!rows.has('CO-SB')?'CO 開池':label;
     if(!valid)return [];
+    if(code==='cold')return [{code,label,steps},...[...rows.values()].filter(r=>buttonReturn(r.slot))
+      .map(r=>({code:r.slot,label:condition(r),steps:[...steps,r]}))];
     const catchSB=rows.get(code+'-catch');
     if(catchSB)steps.push(catchSB);
     const big=rows.get(code+'-jam-BB');
@@ -209,7 +212,9 @@ function destination(state,next,via=state.route.code,peer=state.peer){
   const target=['third',next.key,next.slot,state.hand,axis];
   if(peer&&choices(next,axis).some(r=>peerKey(r,axis)===peer))target.push(peer);
   const valid=paths(next.key).filter(l=>l.steps.includes(next));
-  if(valid[0]?.code!==via&&valid.some(l=>l.code===via))target.push('via-'+via);
+  const branch=valid.find(l=>l.code===via);
+  if(branch&&branch!==valid[0]&&(!buttonReturn(via)||
+    signature(state.route.steps.at(-1))===signature(branch.steps.at(-1))))target.push('via-'+via);
   return target;
 }
 
@@ -265,7 +270,7 @@ function reason({row,other,axis,hand}){
   const note=different?'換開池位置時，開池者的碼量也跟著換，不能把差距全算在位置上。':'';
   const options=blindOptions(n,active);
   if(options)return options+note;
-  const reply=openerStep(slot)&&replyNote(row);
+  const reply=(openerStep(slot)||buttonReturn(slot))&&replyNote(row);
   if(reply)return reply+note;
   if(note)return note;
   if(slot==='sq-SB')return 'BTN 已經跟了 2bb，現在 SB 再加注就是 squeeze。多了跟注的籌碼可爭，也多一家可能繼續，BB 還沒表態。';
@@ -318,7 +323,8 @@ function takeaway(state,info){
       const who=absent.length===2?'兩組的':name(r,axis)+' 的';
       const seat=absent.some(s=>s.row.n.actor!==r.n.actor)?'開池者':r.n.actor;
       const cue=previous?'請先看 '+seat+' 拿這手牌會不會'+previous.verb+'。':'這手牌在前面的行動就已經很少出現。';
-      notes.push(who+' '+hand+' 在這一步的到達組數四捨五入後為 0，'+cue);
+      const why=coldFloor(r.slot)||'在這一步的到達組數四捨五入後為 0';
+      notes.push(who+' '+hand+' '+why+'。'+cue);
     }
     return notes.join('');
   }
@@ -358,7 +364,7 @@ function branches(state){
   const {row,routes}=state;
   if(row.slot!=='CO-BTN')return [];
   return routes.flatMap(r=>{
-    if(r.code.endsWith('-jam'))return [];
+    if(r.code.endsWith('-jam')||buttonReturn(r.code))return [];
     const i=r.steps.indexOf(row);
     const next=i>=0&&r.steps[i+1];
     if(!next||next.n.actor!=='SB')return [];
@@ -370,13 +376,20 @@ function branches(state){
 
 function replies(state){
   const {row}=state;
-  if(!openerStep(row.slot))return [];
+  if(!openerStep(row.slot)&&row.slot!=='cold-CO')return [];
   return replySteps(row,tables().get(row.key)).map(({title,next})=>({
     title,path:next&&destination(state,next),
   }));
 }
 
 const reverse=state=>destination(state,state.other,state.route.code,peerKey(state.row,state.axis));
+
+// Show the range overlap, but don't turn a below-threshold hand into 0%.
+function moveSelection(state){
+  const {row,other,hand}=state;
+  if(other&&hand!=='all'&&(!known(row.n,hand)||!known(other.n,hand)))return {...state,hand:'all'};
+  return state;
+}
 
 export function thirdText(parts){
   const state=resolve(parts);
@@ -398,7 +411,7 @@ export function thirdText(parts){
     hand==='all'?examples(state).map(({hand,old,now})=>link(hand,[...state.parts.slice(0,3),hand,...state.parts.slice(4)])+' '+old.title+' → '+now.title).join(' · '):
       both.filter(s=>s.values).map(s=>name(s.row,axis)+' 的 '+hand+'　'+evText(s,hand)).join('\n\n'),
     hand!=='all'&&'EV 限同一桌的行動間比較，極小的差距可能受解算收斂精度影響。',
-    movesText(state),
+    movesText(moveSelection(state)),
     '## '+route.label,
     route.steps.map(s=>link('輪到 '+s.n.actor+' · '+condition(s),destination(state,s))).join(' · '),
     branches(state).map(b=>link(b.title+'，看 SB 回應',b.path)).join(' · '),
@@ -413,6 +426,11 @@ const opt=(key,value,active)=>`<option value="${key}" ${key===active?'selected':
 const input=(key,title,options)=>`<label>${title}<select data-third-${key} aria-label="${title}">${options}</select></label>`;
 function entry(steps,row){
   const [opener]=row.slot.split('-');
+  if(buttonReturn(row.slot)){
+    const same=steps.get(row.slot);
+    if(same&&signature(same)===signature(row))return same;
+    return steps.get('cold-CO')||steps.get('cold-BB')||steps.get('cold-SB')||steps.get('CO-BTN')||steps.get('CO');
+  }
   if(openerStep(row.slot)){
     // On a 10bb table the original -BB and -back already follow a shove.
     // If the other table has no such decision, return to SB's choices.
@@ -457,8 +475,9 @@ function summary(state){
   const switcher=openerStep(row.slot)?`<div class="third-axis">${['model','opener'].map(a=>
     `<button data-third-axis="${a}" aria-pressed="${axis===a}">${a==='model'?'換賽制或階段':'換開池位置'}</button>`).join('')}</div>`:'';
   const peer=options.length>1?input('peer','對照',options.map(o=>opt(peerKey(o,axis),name(o,axis),peerKey(other,axis))).join('')):'';
+  const empty=coldFloor(row.slot)||'到達組數約 0';
   const side=s=>`<div class="third-side">${s.row===other&&peer?peer:'<strong><small>'+(s.row===other?'對照':'目前')+'</small><b>'+name(s.row,axis)+'</b></strong>'}
-    ${s.values?bar(s.row.n,s.values):s.row.n.mass?.[classes.indexOf(hand)]===0?'<small>到達組數約 0</small>':'<small>未收錄 '+hand+' 明細</small>'}</div>`;
+    ${s.values?bar(s.row.n,s.values):s.row.n.mass?.[classes.indexOf(hand)]===0?'<small>'+empty+'</small>':'<small>未收錄 '+hand+' 明細</small>'}</div>`;
   const grid=lines.map(t=>`<tr><th scope="row"><i style="background:${t.color}"></i>${t.title}</th>
     ${other?'<td>'+rate(t.a,hand)+'</td>':''}<td>${rate(t.b,hand)}</td>
     ${other?`<td style="color:var(--${t.kind}-light)">${shift(t.delta,hand)}</td>`:''}</tr>`).join('');
@@ -506,7 +525,7 @@ export function third(el,parts,embedded=false){
     function update(){
       get('.third-config').innerHTML=controls(state);
       get('.third-summary').innerHTML=summary(state);
-      mode=showMoves(get('.range-moves'),state,mode);
+      mode=showMoves(get('.range-moves'),moveSelection(state),mode);
       const path=state.parts.join('/');
       get('.third-link').innerHTML=share(path)+(embedded?
         '<a class="back" href="/study/'+path+'">單獨開啟這個比較 →</a>':'');
@@ -528,7 +547,7 @@ export function third(el,parts,embedded=false){
       if(!b)return;
       const {thirdStep:step,thirdAxis:a,thirdPick:h,thirdNext:via,moveMode,moveHand}=b.dataset;
       if(moveMode){
-        mode=showMoves(get('.range-moves'),state,moveMode);
+        mode=showMoves(get('.range-moves'),moveSelection(state),moveMode);
         get('[data-move-mode="'+mode+'"]').focus({preventScroll:true});
       }
       if(moveHand){
@@ -548,7 +567,7 @@ export function third(el,parts,embedded=false){
       if(input.matches('[data-third-table]'))open(destination(state,entry(tables().get(v),row)),'[data-third-table]');
       if(input.matches('[data-third-route]')){
         const {steps}=state.routes.find(l=>l.code===v);
-        const next=steps.find(r=>r.n.actor==='SB'&&r.slot!=='SB')||steps.find(r=>r.slot.startsWith(v+'-'))||steps[0];
+        const next=buttonReturn(v)?steps.at(-1):steps.find(r=>r.n.actor==='SB'&&r.slot!=='SB')||steps.find(r=>r.slot.startsWith(v+'-'))||steps[0];
         open(destination(state,next,v),'[data-third-route]');
       }
       if(input.matches('[data-third-hand]'))open([...state.parts.slice(0,3),v,...state.parts.slice(4)],'[data-third-hand]');
