@@ -83,3 +83,15 @@ test('the initial article markup places each possible decision maker in the bott
     assert.equal(fixed[2],n.actor);
   }
 });
+
+test('the opening frame shows only this street, including the capped call and the two dead blinds',()=>{
+  const n={...nodes['c30-UTG'],stacks:[30,8,30,30,30,30,30,30],actor:'LJ',line:['RAI-C','',''],pot:40.5};
+  const stacks=node=>[...tableMarkup([node]).matchAll(/<i class="wager [^"]*posted" data-paid="([\d.]+)"[^>]*>(.*?)<\/i>/g)]
+    .map(([,bb,pile])=>({paid:Number(bb),layers:pile.match(/class="token /g)?.length}));
+  const opening=stacks(n);
+  assert.deepEqual(opening.map(s=>s.paid),[30,8,.5,1]);
+  const heights=opening.sort((a,b)=>a.paid-b.paid).map(s=>s.layers);
+  assert.ok(heights.every((h,i)=>h>0&&(!i||h>heights[i-1])));
+  assert.deepEqual(stacks(nodes['xr-2h']),[]);
+  assert.match(tableMarkup([n]),/UTG\+1<\/b><span>跟到8bb/);
+});

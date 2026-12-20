@@ -1,3 +1,4 @@
+import {stackDrop} from './chip-stack.js';
 import {boardText,replay} from './notation.js';
 import {actionColor} from './action-colors.js';
 
@@ -85,7 +86,7 @@ export function tableMotion(root,places,backs,chips,cards){
   const pot=root.querySelector('.pot-size');
   const community=root.querySelector('.community');
   const flying=[...root.querySelectorAll('.flying-chip')];
-  let seats,bets,centre,active,phase;
+  let seats,bets,centre,active,phase,drop;
 
   // The table can change size while a chip is frozen in flight. Repaint
   // that same instant in the new coordinates without restarting playback.
@@ -139,21 +140,6 @@ export function tableMotion(root,places,backs,chips,cards){
     el.style.opacity=1-part(t,.51,1);
   }
 
-  function toss(i,p){
-    const [x,y]=seats[i], [bx,by]=bets[i];
-    const horizontal=Math.abs(bx-x)>Math.abs(by-y);
-    flying.forEach((chip,j)=>{
-      const t=1-(1-part(p-j*.065,.13,.54))**3;
-      chip.style.visibility=t===0||t===1?'hidden':'visible';
-      // Start just outside the acting seat, including a rotated chip at the bottom rail.
-      const travel=.90+.10*t;
-      const side=(x<centre[0]?1:-1)*(23+3*j)*(1-t);
-      const dx=horizontal?0:side,dy=horizontal?side:0;
-      chip.style.transform=move(x+(bx-x)*travel+dx,y+(by-y)*travel+dy-2*j*t)+' rotate('+(t*90)+'deg)';
-    });
-    chips[i].style.transform='scale('+(.92+.08*ease(part(p,.56,.74)))+')';
-  }
-
   function deal({from,to,action},p){
     const turn=action.street===2;
     const pull=ease(part(p,0,turn?.43:.30));
@@ -198,8 +184,8 @@ export function tableMotion(root,places,backs,chips,cards){
     }
     active=beat;
     if(!beat.action.deal&&!['X','F'].includes(beat.action.code)){
-      const color=actionColor(beat.action);
-      for(const chip of flying)chip.style.setProperty('--move',color);
+      const i=beat.from.seats.findIndex(s=>s.name===beat.action.seat);
+      drop=stackDrop(flying,beat.from.seats[i].paid,beat.to.seats[i].paid,actionColor(beat.action));
     }
     return restore;
   }
@@ -209,7 +195,7 @@ export function tableMotion(root,places,backs,chips,cards){
     const i=beat.from.seats.findIndex(s=>s.name===beat.action.seat);
     focus(beat,p,i);
     if(beat.action.code==='F')discard(i,p);
-    else if(beat.action.code!=='X')toss(i,p);
+    else if(beat.action.code!=='X')drop(chips[i],...bets[i],p);
   }
   return {begin,draw,clear};
 }

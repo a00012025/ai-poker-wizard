@@ -17,7 +17,7 @@ export const tableStyle=`
   --seat-w:clamp(66px,16cqi,96px);--seat-h:clamp(46px,11cqi,57px);--card-w:clamp(25px,10.8cqi,48px);
   --side:calc(var(--seat-w)/2 + 4px);--row:calc(var(--seat-h)/2 + 17px);
   --drop:clamp(25px,8cqi,39px);--gap:clamp(2px,1cqi,6px);
-  width:100%;max-width:620px;margin:auto;position:relative;height:clamp(265px,38cqi + 135px,332px);isolation:isolate
+  width:100%;max-width:620px;margin:auto;position:relative;height:clamp(306px,42cqi + 177px,378px);isolation:isolate
 }
 .cloth{position:absolute;inset:12% 7%;border-radius:160px;
   background:radial-gradient(ellipse at 50% 30%,#17666b,#0a4049 76%,#08363e);
@@ -68,16 +68,30 @@ export const tableStyle=`
 .turn-spark{display:none;position:absolute;pointer-events:none;left:0;top:0;translate:-50% -50%;
   width:10px;height:10px;background:#bdddff;border-radius:50%;box-shadow:0 0 10px #73b2ff;opacity:0}
 .in-motion :is(.turn-light,.turn-spark){display:block;will-change:transform,opacity}
-.chip-layer i{position:absolute;width:clamp(13px,3cqi,17px);aspect-ratio:1;translate:-50% -50%;
-  border-radius:50%;border:2px dashed #f7fbff;background:var(--move);visibility:hidden;
-  box-shadow:0 0 0 1px var(--move),0 2px 0 1px #0c2338,0 4px 6px #04192370}
+.chip-layer{--coin:clamp(20px,4.6cqi,26px);--step:clamp(2.65px,.61cqi,3.6px);--face:calc(var(--coin)*.53)}
+.chip-layer i{position:absolute;width:var(--coin);translate:-50% -50%;visibility:hidden}
 .chip-layer .posted{visibility:visible}
-.chip-layer i:after{content:"";position:absolute;border-radius:50%;inset:1px;border:1px solid #ffffff8f}
-.flying-chip{left:0;top:0;will-change:transform}
-.w0,.w1,.w2{top:calc(var(--row) + var(--seat-h)/2 + 18px)}
-.w4,.w5,.w6{top:calc(100% - var(--row) - var(--seat-h)/2 - 18px)}
+.tower,.flying-chip{display:block;height:calc(var(--face) + var(--steps)*var(--step))}
+.tower{border-radius:50%;box-shadow:0 4px 5px -1px #001426b3}
+.token{position:absolute;bottom:calc(var(--z)*var(--step));left:0;width:100%;height:var(--face);
+  border-radius:50%;background-color:var(--edge);box-shadow:0 1px 0 #03162280;
+  background-image:linear-gradient(95deg,#020c245e,transparent 38%,#fff3 53%,transparent 62%,#03103663),
+  linear-gradient(90deg,transparent 8%,#fbffff 9% 17%,transparent 18% 40%,#ffffffe0 41% 54%,transparent 55% 82%,#fff 83% 91%,transparent 92%)}
+.token:before{content:"";position:absolute;inset:calc(-1 * var(--step)) 0 var(--step);border-radius:50%;color:var(--edge);
+  background:repeating-conic-gradient(from -12deg,#fff5e1 0 21deg,currentColor 22deg 60deg);
+  box-shadow:0 0 0 .55px #03112c70,inset 0 1px 0 #fff8}
+.token:after{content:"";position:absolute;inset:calc(2px - var(--step)) 16% calc(2px + var(--step));border-radius:50%;background:var(--edge);box-shadow:0 0 0 .65px #fff9}
+:is(.tower>.token:last-child,.cap>.token):before{color:var(--move)}
+:is(.tower>.token:last-child,.cap>.token):after{background:var(--move)}
+.t0{--edge:#ffcf86}.t1,.t2{--edge:#359dff}.t3,.t4{--edge:#fe5a35}
+.t5,.t6{--edge:#ffcc39}.t7,.t8{--edge:#2feed2}
+.flying-chip{left:0;top:0;will-change:transform,opacity}
+.table-scene :is(.places,.pot-size,.pocket,.community,.turn-light,.turn-spark){z-index:1}
+.table-scene .place{z-index:2}
+.w0,.w1,.w2{top:calc(var(--row) + var(--seat-h)/2 + 29px)}
+.w4,.w5,.w6{top:calc(100% - var(--row) - var(--seat-h)/2 - 23px)}
 .w0,.w6{left:26%}.w1,.w5{left:50%}.w2,.w4{left:74%}
-.w3,.w7{top:50%}.w3{left:calc(100% - var(--seat-w) - 22px)}.w7{left:calc(var(--seat-w) + 22px)}
+.w3,.w7{top:50%}.w3{left:calc(100% - var(--seat-w) - 31px)}.w7{left:calc(var(--seat-w) + 31px)}
 .pot-nav{display:flex;align-items:center;gap:4px;margin-top:7px;border-bottom:1px solid var(--line);padding-bottom:5px}
 .pot-nav button,.pot-history button{background:none;font-size:14px;min-height:44px;color:var(--dim);border:0;font-weight:600}
 .pot-nav button{display:flex;align-items:center;justify-content:center;gap:3px;padding:4px 9px;white-space:nowrap}
@@ -156,8 +170,8 @@ export const tableStyle=`
   .replay-head:has(select) .table-note{display:none}
   .table-scene{--seat-w:clamp(64px,22cqi,82px)}
   .place span{font-size:12px;letter-spacing:-.04em}
-  .w3,.w7{top:calc(50% + var(--seat-h)/2 + 16px)}
-  .w7{left:calc(var(--side) + 9px)}.w3{left:calc(100% - var(--side) - 9px)}
+  .w3,.w7{top:calc(50% + var(--seat-h)/2 + 35px)}
+  .w7{left:calc(26% - 25px)}.w3{left:calc(74% + 25px)}
   .playback{gap:7px;font-size:14px}
   .table-caption{font-size:14px}
 }
