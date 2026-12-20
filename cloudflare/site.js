@@ -207,7 +207,7 @@ function studyResponse(body,type,status=200,etag,immutable=false){
       ...(etag?{ETag:etag}:{}),
       "Content-Type":type+"; charset=utf-8",
       "Cache-Control":status>=400?"no-store":immutable?"public, max-age=31536000, immutable":"public, max-age=60",
-      "Content-Security-Policy":"default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      "Content-Security-Policy":"default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
       "Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
     },
   });

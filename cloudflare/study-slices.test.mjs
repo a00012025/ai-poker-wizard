@@ -153,7 +153,7 @@ test('stringified Worker functions restore complete snapshots and discard decode
   assert.equal(JSON.stringify(files),JSON.stringify(source));
 });
 
-test('a Worker reuses only the selected preflop index and releases its hand rows between renders',()=>{
+test('one render shares each selected preflop table, the next releases both index and decoded hands',()=>{
   const source=sample(),table=source['nodes.json'];
   table.same={...table.pre,url:'另一個座位',actor:'CO',grid:'0'.repeat(169)};
   const {data,index,manifest,chunks}=sliceStudy(source);
@@ -180,7 +180,8 @@ test('a Worker reuses only the selected preflop index and releases its hand rows
   assert.notEqual(pre.mixes,mixes);
   assert.deepEqual(pre,table.pre);
   assert.deepEqual(first,table.first);
-  assert.deepEqual(calls,[chunks.pre,chunks.first]);
+  assert.deepEqual(same.hands,table.same.hands);
+  assert.deepEqual(calls,[chunks.pre,chunks.pre,chunks.first]);
 });
 
 test('every published decision and all exact rows survive the independent slices',()=>{

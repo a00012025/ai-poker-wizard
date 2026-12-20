@@ -355,7 +355,12 @@ test('individual lessons share a single immutable stylesheet without a copy of e
   const {open,loaded}=await install(t);
   const styles=new Set();
   for(const lesson of ['core-rfi','branch-turn-movement-flush']){
-    const html=await (await open('/study/lesson/'+lesson)).text();
+    const page=await open('/study/lesson/'+lesson);
+    const csp=page.headers.get('content-security-policy');
+    const stylesAllowed=csp.split(';').map(p=>p.trim().split(/\s+/)).find(t=>t[0]==='style-src');
+    assert.ok(stylesAllowed.includes("'self'"),'required for the shared reader stylesheet');
+    assert.ok(!stylesAllowed.includes('*'));
+    const html=await page.text();
     const path=html.match(/<link id="reader-style" rel="stylesheet" href="([^"]+)"/)?.[1];
     assert.ok(path,lesson);
     styles.add(path);
