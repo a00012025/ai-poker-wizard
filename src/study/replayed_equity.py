@@ -7,11 +7,18 @@ from src.study.deals import _verify_total
 
 # Each entry locks the unaltered source and the independently enumerated
 # probability. Unknown discrepancies continue to fail the normal validation.
-# BB vs BTN on this flop has 66,798 compatible hands and 990 runouts per pair.
+# Both audits use all 990 runouts per compatible pair, including split pots.
 _REVIEWED = {
+    # 66,798 compatible pairs before the button acts.
     ("MTTGeneral", 30.125, "F-F-F-F-F-R2.1-F-R8.2-C", "Ah6d4h", "X", ""): (
         {"BB": 0.53352279, "BTN": 0.466464943},
         {"BB": 0.533522784629127, "BTN": 0.466477215370873},
+    ),
+    # 66,419 compatible pairs after BTN bets 1.8bb. The reported equities
+    # sum to 1.000001473. Keep the exact action line and both original values.
+    ("MTTGeneral", 30.125, "F-F-F-F-F-R2.1-F-R8.2-C", "KhTd5h", "X-R1.8", ""): (
+        {"BB": 0.394985746, "BTN": 0.605015727},
+        {"BB": 0.39498424224897327, "BTN": 0.6050157577510262},
     ),
 }
 _FIELDS = ("gametype", "depth", "preflop_actions", "board", "flop_actions", "turn_actions")
