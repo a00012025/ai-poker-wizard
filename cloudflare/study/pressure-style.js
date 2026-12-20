@@ -11,17 +11,23 @@ export const pressureStyle=`
 }
 .risk-controls,.risk-both,.risk-pair,.chip-sky{display:grid;align-items:start}
 .risk-controls{gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin:18px 0 12px}
-.risk-controls.final{grid-template-columns:1fr 1.25fr 2fr 1.25fr}
+.risk-controls.final{grid-template-columns:1fr 1.45fr 1.1fr 2.25fr 1.25fr}
 .risk-controls.lines{grid-template-columns:2fr 1fr 1.6fr}
-.risk-controls label,.risk-side label,.risk-check{font-size:13px;color:var(--dim);min-width:0;display:block}
+.risk-controls label,.risk-side label{font-size:13px;color:var(--dim);min-width:0;display:block}
 .risk-controls select,.risk-side select{
   display:block;width:100%;min-width:0;max-width:100%;margin-top:5px;border-radius:9px;
   background:var(--well);border:1px solid var(--stroke);padding:9px 8px;color:var(--fg);font-size:15px;line-height:1.4;
   min-height:42px;text-overflow:ellipsis;
 }
 .risk-controls select:focus,.risk-side select:focus{border-color:var(--mint)}
-.risk-check{grid-column:1/-1;cursor:pointer;width:fit-content}
-.risk-check input{vertical-align:middle;width:17px;height:17px;margin:0 5px 2px 0}
+.ft-shortcut{display:block;background:transparent;border:none;padding:10px 0 2px;color:var(--mint);font-size:14px;line-height:1.6;min-height:44px;text-align:left}
+.ft-shortcut:hover{text-decoration:underline}
+.risk-strategy h2{scroll-margin-top:88px}
+.ft-contrast{padding:14px 16px;margin:16px 0 0;border-radius:12px;background:var(--paper);line-height:1.7}
+.ft-contrast strong,.ft-contrast b{display:block;font-size:16px;color:var(--fg)}
+.ft-contrast b{color:var(--mint)}
+.ft-contrast p,.ft-contrast small{display:block;margin:8px 0 0;font-size:14px}
+.ft-contrast small{color:var(--dim)}
 .risk-stage,.risk-links,.phase-legend,.risk-key{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .risk-stage,.phase-legend{font-size:13px;color:var(--dim)}
 .risk-stage{margin:24px 0 10px}
@@ -130,8 +136,6 @@ export const pressureStyle=`
   .risk-pair{grid-template-columns:1fr;gap:14px}
   .risk-controls.final{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .risk-controls.final label:has([data-filter=id]){grid-column:1/-1;grid-row:3}
-  .risk-controls.final .risk-check{grid-column:2;grid-row:2;align-self:end;line-height:42px}
-  .risk-controls.final:not(:has(.risk-check)) label:has([data-filter=metric]){grid-column:1/-1}
   .chip-sky button{padding:8px 6px;font-size:12px}
 }
 @container(max-width:600px){
@@ -152,6 +156,8 @@ export const pressureStyle=`
   .icm-row b{grid-row:1;grid-column:2}
 }
 @container(max-width:360px){
+  .risk-key{gap:5px 11px;font-size:12px}
+  .risk-key i{width:9px;height:9px;margin-right:4px}
   .risk-controls select,.risk-side select{padding-inline:5px;font-size:13px}
   .risk-controls{gap:7px}
   .risk-both{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);gap:3px}
