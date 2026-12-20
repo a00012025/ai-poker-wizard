@@ -84,6 +84,22 @@ test('A8o gets slightly more folds than A9o but worse equity against both the fl
   assert.deepEqual(['A9o','A8o'].map(h=>btn.hands[h].ev[2]),[.01118,.00008]);
 });
 
+test('a nine on the board removes three additional Q9o combinations after holding A9o',()=>{
+  const {freq}=nodes['cold-11601-cold-CO'].hands.Q9o;
+  const available=['h','c'].flatMap(s=>[...'shdc'].filter(q=>q!==s));
+  const onFlop=round(available.length*freq[1]);
+  assert.equal(onFlop,4.77);
+  assert.ok(read('nine').sections.some(s=>s.paragraphs.some(p=>p.includes(onFlop+' 組'))));
+});
+
+test('a tiny K6o open remains possible at 152 even when the later reply is missing',()=>{
+  const open=nodes['t11601-BTN'];
+  const k6=open.hands.K6o.freq[open.actions.findIndex(a=>a.code==='R2')];
+  assert.equal(k6,.0015);
+  const example=read('jack').sections.at(-1).paragraphs.join(' ');
+  assert.ok(example.includes(round(k6*100)+'%'));
+});
+
 test('the smallest pairs face essentially the same calls and an increasingly asymmetric risk to the opener',()=>{
   assert.deepEqual(figures('pairs'),[
     [.01,100,98.93,14.84,0],[90.53,69.18,44.55,43.01],

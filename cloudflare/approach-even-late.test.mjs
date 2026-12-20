@@ -117,12 +117,30 @@ test('BTN facing two blinds must invest 2bb while SB pays 1.5bb and faces just B
     assert.equal(n.actor,'SB');
     assert.equal(n.pot,6.5);
   }
-  const [mix,chip,squeeze,series,boundary]=figures('deuces');
+  const [mix,chip,squeeze,series,,boundary]=figures('deuces');
   assert.deepEqual(mix,[100,0,99.99,26.63]);
   assert.deepEqual(chip,[.04619,.29664,.60789,1.00523]);
+  const atQuarter=nodes['od-9648-CO-BTN'].hands['22'].ev;
+  assert.equal(round(atQuarter[1]-atQuarter[0],5),-.02596);
+  const price=lesson('deuces').sections[1].paragraphs.join(' ');
+  assert.ok(price.includes('ChipEV')&&price.includes('0.02596'));
   assert.deepEqual(squeeze,sq.flatMap(n=>n.actions.slice(2).map(a=>round(100*a.freq))));
   assert.deepEqual(series,[99.99,26.63,0,22.72,98]);
   assert.deepEqual(boundary,[0,0,2.69,66.44,99.88]);
+});
+
+test('on 853 the sixes outpair fours but run into a flopped set against fives',()=>{
+  const open=nodes['i15-CO'];
+  const price=open.actions.findIndex(a=>a.code==='R2');
+  for(const h of ['A5s','44','55'])assert.equal(open.hands[h].freq[price],1);
+  const equity=lesson('deuces').sections.find(s=>s.chart?.label.includes('8♠️5❤️3🔷'));
+  assert.ok(equity);
+  // Shares out of the 990 possible turn-river pairs, with half-pot ties.
+  for(const [i,share] of [83,891,33,136].entries()){
+    const [label,value]=equity.chart.rows[i];
+    assert.ok(label.includes(i%2?'66':'22')&&label.includes(i<2?'44':'55'));
+    assert.equal(value,round(share*100/990));
+  }
 });
 
 test('nearly equal overall folds hide opposite movements for 98s and JTo against the two openers',()=>{

@@ -77,6 +77,12 @@ test('KQ suited and offsuit leave the same 24 AK/AQ combinations after UTG opens
   const [calls,raises,eq,ev,shape,trend]=values('queen');
   assert.deepEqual(calls,[44.1,1.6,31.2,41.94,51.56]);
   assert.deepEqual(raises,[98.93,61.94,100,90.16]);
+  const example=lesson('queen').resolution;
+  for(const hand of ['AQs','KQs']){
+    const [fold,call,raise]=nodes['od-9648-UTG-UTG+1'].hands[hand].ev;
+    assert.equal(fold,0);
+    for(const ev of [call,raise])assert.ok(example.includes(ev.toFixed(5)),hand+' '+ev);
+  }
   const hands=['KQo','KQs'];
   const all=hands.map(h=>matchup(nodes['i25-UTG'],'R2',h));
   const part=hands.map(h=>matchup(nodes['i25-UTG'],'R2',h,k=>/^A[KQ]/.test(k)));

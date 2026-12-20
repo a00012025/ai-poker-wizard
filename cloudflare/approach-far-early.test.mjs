@@ -76,7 +76,11 @@ test('two overcards exclude pocket pairs and equal ranks, with the T hands chang
   assert.equal(two(count),58.8);
   assert.equal(two(opposition(open,'TT')[1].kept.filter(r=>tens.includes(r.name)).reduce((s,r)=>s+r.w,0)),29.4);
   assert.equal(nodes['od-11601-UTG-HJ'].hands['99'].ev[2],.00025);
-  assert.equal(nodes['od-11601-UTG-CO'].hands['99'].ev[1],.19692);
+  const co=nodes['od-11601-UTG-CO'];
+  assert.equal(co.hands['99'].ev[1],.19692);
+  assert.ok(co.stacks[0]>co.stacks[4]&&Math.max(...co.stacks.slice(5))<co.stacks[4]);
+  const coverage=lesson('nines').sections.at(-1).paragraphs.join(' ');
+  assert.match(coverage,/UTG.{0,8}45bb/);
 });
 
 // On an unpaired rainbow flop, a higher made straight must use both hole
