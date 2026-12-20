@@ -7,7 +7,7 @@ export const rangeStyle=`
   gap:1px;isolation:isolate;
 }
 .hand-matrix[role=group]>:is(button,[data-absent]){
-  min-width:0;min-height:24px;aspect-ratio:1;align-self:stretch;justify-self:stretch;
+  min-width:0;min-height:max(24px,calc((100cqi - 12px)/13));align-self:stretch;justify-self:stretch;
   margin:0;padding:0;border:0;border-radius:clamp(2px,.75cqi,4px);
   display:grid;place-items:center;position:relative;white-space:nowrap;
   font:650 clamp(10px,3.55cqi,15px)/1 Arial,sans-serif;

@@ -10,7 +10,7 @@ async function expectRange(el,width){
     const column=r=>Math.round(r.left),row=r=>Math.round(r.top);
     const invalid=all.flatMap((n,i)=>{
       const r=rects[i];
-      if(!r.width||!r.height||column(r)!==column(rects[i%13])||row(r)!==row(rects[i-i%13]))return [i];
+      if(!r.width||Math.abs(r.height-Math.max(24,r.width))>1||column(r)!==column(rects[i%13])||row(r)!==row(rects[i-i%13]))return [i];
       if(n.tagName!=='BUTTON')return [];
       if(parseFloat(getComputedStyle(n).fontSize)<10)return ['size '+n.textContent];
       const ranks='AKQJT98765432',a=Math.floor(i/13),b=i%13;
