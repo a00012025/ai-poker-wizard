@@ -223,16 +223,28 @@ def _availability(ranges, actor):
     return status
 
 
-def _same_monotone_deal(origin, code, current, turn):
-    # Ks7s2s fixes spades. Remove the heart of the correct rank before
-    # translating to clubs. 30bb swaps clubs and hearts (AcTs), 50bb can
-    # cycle the three off suits (Qh7d). Both players must use one map.
-    expected = _ranges(origin, "Ks7s2s" + turn[0] + "h", code)
+# Only use suit changes reproduced across both complete ranges. Each
+# permutation fixes the flop as an unordered set and maps every card,
+# including the newly blocked turn card, in the same direction.
+_TURN_SWAPS = {
+    "Ks7s2s9c": ("hdcs", "dhcs"),  # AcTs at 30bb, Qh7d at 50bb
+    "Ks7s2s7c": ("hdcs", "dhcs"),
+    "Ah6d4h6c": ("sdhc",),  # Qh9c becomes Qh9s
+    "KhKdKc9c": ("hdcs",),  # 8h8s becomes 8c8s
+}
+
+
+def _same_deal(origin, code, current, turn):
+    board = origin["game"]["board"]
     caller = origin["game"]["active_position"] if code == "C" else None
-    return expected.keys() == current.keys() and any(
-        _same_ranges(expected, current, str.maketrans("chd", order), caller)
-        for order in ("hcd", "dch")
-    )
+    for order in _TURN_SWAPS.get(board + turn, ()):
+        inverse = str.maketrans(order, "cdhs")
+        expected = _ranges(origin, board + turn.translate(inverse), code)
+        if expected.keys() == current.keys() and _same_ranges(
+            expected, current, str.maketrans("cdhs", order), caller
+        ):
+            return True
+    return False
 
 
 def _same_ranges(expected, current, swap, caller):
@@ -257,12 +269,7 @@ def _same_ranges(expected, current, swap, caller):
 
 
 def _verify_crossing(expected, current, *, origin=None, code=None, turn=None):
-    if (
-        origin
-        and origin["game"]["board"] == "Ks7s2s"
-        and turn in ("9c", "7c")
-        and _same_monotone_deal(origin, code, current, turn)
-    ):
+    if origin and turn and _same_deal(origin, code, current, turn):
         return
     for seat, before in expected.items():
         _verify_weights(seat, before, current[seat])
@@ -377,10 +384,13 @@ def _verify_turn(point, raw, origin, code, projected):
     # weights have already passed verify_point's stricter per-combo test.
     # The off-suit exchange happens at the street boundary only. The
     # checked-to response must still reproduce this exact turn's ranges.
-    reviewed = (
-        not node["line"][2]
-        and node["board"][:6] == "Ks7s2s"
-        and Route(point.label, "Ks7s2s", node["line"][1]) in routes(tiers=["kings"])
+    board = node["board"][:6]
+    reviewed = not node["line"][2] and (
+        (
+            board == "Ks7s2s"
+            and Route(point.label, board, node["line"][1]) in routes(tiers=["kings"])
+        )
+        or (point.label == "c30-BTN" and board in ("KhKdKc", "Ah6d4h"))
     )
     _verify_crossing(
         projected,

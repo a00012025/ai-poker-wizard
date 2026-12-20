@@ -212,6 +212,48 @@ def test_monotone_turn_requires_one_exact_suit_mapping_over_both_ranges(rank):
         verify(swapped, raw_node("X", board="Ks7d2h"))
 
 
+@pytest.mark.parametrize(
+    "board,turn,old,new,blocked,retained,after",
+    [
+        # 30bb BTN after two checks. A64 fixes hearts and diamonds. KKK
+        # permits exchanging clubs and hearts while fixing the fourth king.
+        ("Ah6d4h", "6c", "Qh9c", "Qh9s", "Ts6s", "Tc6c", "Ts6s"),
+        ("KhKdKc", "9c", "8h8s", "8c8s", "Th9h", "Tc9c", "Th9h"),
+    ],
+)
+def test_off_suit_relabel_preserves_both_seats_and_removes_the_right_card(
+    board,
+    turn,
+    old,
+    new,
+    blocked,
+    retained,
+    after,
+):
+    from src.study.turn_followups import _ranges, _verify_crossing
+
+    flop = raw_node("X", board=board)
+    bb, ip = flop["players_info"]
+    for seat in (bb, ip):
+        seat["range"] = [0] * 1326
+    ip["range"][index(old)] = 1
+    flop["action_solutions"][0]["strategy"][index(old)] = 0.0010000000475
+    bb["range"][index(blocked)] = 0.2
+    bb["range"][index(retained)] = 0.7
+    before = _ranges(flop, board + turn, "X")
+    current = {"BB": {after: 0.7}, "LJ": {new: 0.0010000000475}}
+    _verify_crossing(before, current, origin=flop, code="X", turn=turn)
+    for broken in [
+        current | {"BB": before["BB"]},
+        current | {"LJ": {new: 0.0010001}},
+        current | {"BB": current["BB"] | {retained: 0.2}},
+    ]:
+        with pytest.raises(ValueError):
+            _verify_crossing(before, broken, origin=flop, code="X", turn=turn)
+    with pytest.raises(ValueError):
+        _verify_crossing(before, current, turn=turn)  # no relabeling inside one street
+
+
 def test_50bb_monotone_flop_can_rotate_all_three_off_suits_but_not_one_row():
     from src.study.turn_followups import _ranges, _verify_crossing
 
