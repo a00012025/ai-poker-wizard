@@ -12,6 +12,8 @@ import {
   rowLabel,spectrumLink,turnInsight,
 } from './turn-reading.js';
 import {turnStyle} from './turn-style.js';
+import {flowStyle} from './turn-flow-style.js';
+import {enableTurnFlow} from './turn-flow-view.js';
 import {turnShapeHTML} from './turn-shape-reading.js';
 import {turnShapeStyle} from './turn-shape-style.js';
 
@@ -100,7 +102,7 @@ function focus(v){
 function markup(v){
   const r=v.current,{title,body,pair}=turnInsight(v);
   const lock=v.axis==='line'?'固定四張公牌，先看兩條路線留下的牌有何不同。':'固定翻牌行動　'+r.history;
-  return `<style>${turnStyle}${turnShapeStyle}</style>
+  return `<style>${turnStyle}${turnShapeStyle}${flowStyle}</style>
     <section class="turn-explorer">
       <div class="turn-heading"><div><span class="eyebrow">ChipEV · 單挑</span><h1>轉牌對照</h1></div>
         <div class="turn-board">${faceCards(r.flop)}<span aria-hidden="true">→</span>${faceCards(r.turn)}</div>
@@ -131,6 +133,7 @@ export function turnExplorer(el,parts){
     return withDecisions(el,turnIds(path),()=>{
       const v=measureTurns(state);
       el.innerHTML=markup(v);
+      enableTurnFlow(el.querySelector('.turn-flow'));
       const panel=el.querySelector('.turn-replay');
       if(panel)panel.addEventListener('toggle',()=>{
         if(panel.open&&!panel.querySelector('.replay'))table(panel.querySelector('div'),[nodes[v.current.id]]);

@@ -4,13 +4,14 @@ import deals from './deals.json' with {type:'json'};
 import decisions from './suit-decisions.json' with {type:'json'};
 import {jointDeal} from './deal-mass.js';
 import {suitDecisions} from './suit-decisions.js';
+import {bandLabels,bandIndex} from './turn-shape-codec.js';
 import {madeCategory} from './runout.js';
 
 const made=[
   ['high','高牌'],['pair','一對'],['twoPair','兩對'],['trips','三條'],
   ['straight','順子'],['flush','同花'],['fullPlus','葫蘆以上'],
 ];
-const bands=[['lt25','＜25%'],['25to50','25–50%'],['50to75','50–75%'],['gte75','≥75%']];
+const bands=['lt25','25to50','50to75','gte75'].map((key,i)=>[key,bandLabels[i]]);
 
 function groups(labels){
   return labels.map(([key,label])=>({key,label,mass:0,p:0,points:0,covered:0,bets:0,rep:null}));
@@ -40,7 +41,7 @@ function partition(seat,board,acting,rates){
     // Quads and straight flushes share the last bin with full houses.
     include(byMade[Math.min(6,madeCategory(board,row.combo))],row,bet);
     // Do not use the rounded percentages from the plotted curve.
-    include(byEquity[Math.min(3,Math.max(0,Math.floor(4*row.equity)))],row,bet);
+    include(byEquity[bandIndex(row.equity)],row,bet);
   }
   function finish({key,label,mass,p,points,covered,bets,rep}){
     return {key,label,mass,p,equity:p?Math.min(1,Math.max(0,points/p)):null,

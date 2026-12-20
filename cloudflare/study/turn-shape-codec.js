@@ -1,3 +1,7 @@
+// Both the range bars and the per-combination flow use full solver equity.
+export const bandLabels=['＜25%','25–50%','50–75%','≥75%'];
+export const bandIndex=equity=>Math.min(3,Math.max(0,Math.floor(4*equity)));
+
 // At most two URL-safe characters per tenths-of-a-point value. The first
 // 40 characters stand alone. The remaining 24 introduce a base-64 digit.
 // 0..1001 covers proportions and the rounded-up tail. 1002..1501 stores
