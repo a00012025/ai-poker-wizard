@@ -13,11 +13,13 @@ import {thirdFinalLessons} from './study/third-final-lessons.js';
 import {thirdFinalShort} from './study/third-final-short.js';
 import {thirdFinalEven} from './study/third-final-even.js';
 
+import {returnEven} from './study/return-even.js';
 import {returnCover} from './study/return-cover.js';
 import {returnBounty} from './study/return-bounty.js';
 import {returnFinal} from './study/return-final.js';
 
 const topics=[
+  ['ICM 與賞金',returnEven],
   ['ICM 與賞金',returnCover],
   ['ICM 與賞金',returnBounty],
   ['ICM 與賞金',returnFinal],

@@ -4,6 +4,7 @@ import {jamLessons} from './jam-lessons.js';
 import {returnCover} from './return-cover.js';
 import {returnBounty} from './return-bounty.js';
 import {returnFinal} from './return-final.js';
+import {returnEven} from './return-even.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
 import {thirdStageLessons} from './third-stage-lessons.js';
 import {thirdFinalLessons} from './third-final-lessons.js';
@@ -169,6 +170,7 @@ const tournamentTopics=[
   {name:'PKO 等碼對抗',list:equalKnockouts,summary:'200 人賽，從開賽的 100bb 看到剩 33 人的 20bb 和 30bb。拿同一手牌，拆開全下、平跟與小加注的價值。'},
   {name:'PKO 的泡沫與決賽桌',list:[...knockoutPatterns,...knockoutCourse],summary:'固定八家籌碼，從賽事前段看到決賽桌。把賞金賽和一般錦標賽的範圍放在一起看。'},
   {name:'逼近泡沫',list:[...bubble,...bubbleStrategy],summary:'固定八個位置，對照千人賽 11 個階段。從 180、160、152 人的變化看誰的風險上升。'},
+  {name:'小盲推回來，30bb 怎麼接？',list:returnEven,summary:'從 55、AKo 到 99 跟 AJo，先分清兩家誰要先決定，再看小盲直接推和小加後接推有什麼不同。'},
   {name:'泡沫期，小盲比 CO、BTN 和大盲都深',list:thirdCoverLessons,summary:'先看小盲對 CO 和 BTN 都推 8% 時，換掉了哪些牌。再跟著 ATo 和 KJs，看看能淘汰對手時，為什麼敢先推卻不想接推。'},
   {name:'從剩 250 人到剩 152 人，哪些牌先換打法？',list:thirdStageLessons,summary:'先看 30bb 小盲拿 KQs 和 A3s，全下與平跟怎麼對調。再從大盲看一次同樣的加注，最後回到 CO，對照 9.9bb 和 10bb 兩個不同的決定。'},
   {name:'小盲與開池者，誰在接全下？',list:returnCover,summary:'小盲蓋住開池者，先算退回多少籌碼。再把大盲放回牌局，看 99、AQo 和 KQo 如何回應。'},
