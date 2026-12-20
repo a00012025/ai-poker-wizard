@@ -1,4 +1,5 @@
 import {decisionNote} from './equity-note.js';
+import {approachText} from './approach-text.js';
 import {thirdText} from './third.js';
 import {jamText} from './jam-text.js';
 import {actorChart,lessonEquity} from './equity-lines.js';
@@ -27,7 +28,7 @@ import {visualText} from './visual-text.js';
 import {actionLabel,approximate,matrixCells,strategyRows,frequencyText as pct} from './evidence.js';
 import {opposition,paths,reconstructionWarning} from './opposition.js';
 import {boardText} from './board.js';
-import {initialClass} from './hand-classes.js';
+import {handFrequency,initialClass} from './hand-classes.js';
 import {lessonExample} from './learning.js';
 import {potText} from './pot-history.js';
 import tables from './icm.json' with {type:'json'};
@@ -109,6 +110,7 @@ function article(l){
       '### 各席位的資料',nodes[l.nodeIds[0]].positions.slice(0,-1).map(s=>'- ['+s+' 的開池頻率與尺寸]('+base+'/ladder/'+s+'/30/all.md)').join('\n'));
   }
   if(l.jamStudy)parts.push('## 跟棄分界的試算',jamText(l.jamStudy.split('/')).replace(/^#/gm,'##'));
+  if(l.approachStudy)parts.push(approachText(l.approachStudy.split('/')).replace(/^#/gm,'##'));
   if(l.thirdStudy)parts.push(thirdText(l.thirdStudy.split('/')).replace(/^#/gm,'##'));
   if(l.bountyStudy)parts.push('[對照同一決策在 PKO 與一般賽的頻率]('+base+'/'+bountyPath(l.bountyStudy)+'.md)');
   if(l.source)parts.push('[實戰復盤原文]('+l.source+')');
@@ -119,7 +121,7 @@ function article(l){
       const n=nodes[id];
       const key=suggest(n);
       parts.push('- ['+source(n)+']('+base+'/spot/'+id+(key?'/'+key:'')+'.md)　'+n.actions.map((a,i)=>
-        actionLabel(a,n)+' '+pct(a.freq)+(key?'（'+key+' '+pct(n.hands[key].freq[i])+'，EV '+n.hands[key].ev[i]+' '+n.unit+'）':'')).join('、'));
+        actionLabel(a,n)+' '+pct(a.freq)+(key?'（'+key+' '+pct((n.board?n.hands[key].freq:handFrequency(key,n.hands[key]))[i])+'，EV '+n.hands[key].ev[i]+' '+n.unit+'）':'')).join('、'));
     }
   }
   const m=l.matchup,p=l.pressurePreset;
@@ -157,13 +159,14 @@ export function studyText(path){
         c.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')]),
       '## 進階專題',
       ...[...tracks,{name:'翻牌家族',list:familyLessons}].flatMap(t=>['## '+t.name,t.list.map(l=>'- ['+l.title+']('+base+'/lesson/'+l.id+'.md)').join('\n')]),
-      '## 依位置、碼量與賽制查資料','[解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md)',directory,
+      '## 依位置、碼量與賽制查資料','[從剩 25% 到泡沫期]('+base+'/approach/near/HJ/250/33/raise/chip.md) · [解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md)',directory,
       '限賽後研究。非盲位開池採 no limp。ICM 和 PKO 只看翻前，翻後限 ChipEV 單挑。'].join('\n\n');
   }
   const parts=path.slice('/study/'.length).split('/');
   const [kind,key,hand]=parts;
   if(kind==='index'&&parts.length===2)return listing(key);
   if(kind==='compare-flops')return familyExplorerText(parts);
+  if(kind==='approach')return approachText(parts);
   if(kind==='third')return thirdText(parts);
   if(kind==='jam')return jamText(parts);
   if(kind==='bounty')return bountyText(parts);

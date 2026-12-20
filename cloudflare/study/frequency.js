@@ -1,15 +1,19 @@
+import {handFrequency} from './hand-classes.js';
 import nodes from "./data.js";
 
 export function pct(id, include, hand) {
   const n = nodes[id];
+  const frequencies=hand&&(n.board?n.hands[hand].freq:handFrequency(hand,n.hands[hand]));
   const total = n.actions.reduce((sum, a, i) =>
-    include(a) ? sum + (hand ? n.hands[hand].freq[i] : a.freq) : sum, 0);
+    include(a) ? sum + (hand ? frequencies[i] : a.freq) : sum, 0);
   return Number((100 * total).toFixed(1));
 }
 
 function handValue(id,hand,code,key) {
   const n=nodes[id];
-  const value=n?.hands[hand]?.[key]?.[n.actions.findIndex(a=>a.code===code)];
+  const h=n?.hands[hand];
+  const values=key==='freq'&&!n?.board?handFrequency(hand,h):h?.[key];
+  const value=values?.[n.actions.findIndex(a=>a.code===code)];
   if(!Number.isFinite(value))throw new Error('Missing '+key+' for '+[id,hand,code].join(' '));
   return value;
 }

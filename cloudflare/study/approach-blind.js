@@ -1,16 +1,23 @@
 import nodes from './data.js';
 import {gap,handCombos,pct} from './frequency.js';
+import {handFrequency} from './hand-classes.js';
 import {chart} from './lesson-chart.js';
 
-const stages=['c30','i25','t10237','t11594','i15'];
+const icm=['i25','t10237','t11594','i15'];
 const labels=['ChipEV','剩 25%','剩 18%','剩 16%','剩 15.2%'];
-const at=seat=>stages.map(p=>p+'-BB-'+seat);
+const at=seat=>['ap-7979-'+seat+'-BB-R'+(seat==='SB'?3:2),...icm.map(p=>p+'-BB-'+seat)];
 const hj=at('HJ'),co=at('CO'),sb=at('SB');
 const call=a=>a.code==='C';
 const open=a=>a.code==='R2';
 const raise=a=>a.code.startsWith('R')&&!a.jam;
 const shove=a=>a.code.startsWith('R')&&a.jam;
-const timeline=(ids,read)=>ids.map((id,i)=>[labels[i],read(id)]);
+function timeline(ids,read){
+  return ids.map((id,i)=>{
+    const n=nodes[id],price=n.line[0].split('-').find(c=>c.startsWith('R')).slice(1);
+    const size=n.actions.find(raise).code.slice(1);
+    return [labels[i]+' · '+price+'→'+size+'bb',read(id)];
+  });
+}
 const middle=[['180 人','t10237'],['160 人','t11594']];
 const late=[middle[1],['152 人','i15']];
 
@@ -21,16 +28,17 @@ function compare(stops,names,read){
 // Keep small actions such as the 0.03% shove distinct from a genuine zero.
 function frequency(id,action,hand){
   const n=nodes[id],index=n.actions.findIndex(action);
-  return hand?n.hands[hand].freq[index]:n.actions[index].freq;
+  return hand?handFrequency(hand,n.hands[hand])[index]:n.actions[index].freq;
 }
 const precise=(id,action,hand)=>+(100*frequency(id,action,hand)).toFixed(2);
 
 export const approachBlind=[
   {
+    approachStudy:'approach/equal/BB-HJ/152/96o/call/160',
     id:'approach-blind-nine',title:'HJ 開到 2bb，BB 的 96o 到了泡沫期反而能跟？',
     tags:['ICM','泡沫','等碼','30bb','BB','HJ','LJ'],focus:'96o',
     pressurePreset:{track:'equal',remaining:152,hero:7,villain:3},
-    nodeIds:[hj[4],hj[3],'i15-BB-LJ',...hj.slice(0,3),'i15-HJ','t11594-HJ','i15-LJ'],
+    nodeIds:[hj[4],hj[3],'i15-BB-LJ',...hj.slice(0,3),'c30-BB-HJ','i15-HJ','t11594-HJ','i15-LJ'],
     intro:'千人賽剩 160 人，八家都是 30bb。HJ 開 2bb，其他人都蓋到 BB。拿到 96o，這裡大多可以放掉。再淘汰八個人，假設桌上碼量沒變，同一手牌卻幾乎都會防守。',
     question:'是 HJ 趁大家怕出局，開始拿更多牌偷盲嗎？',
     feedback:'這兩組解，HJ 開到 2bb 的比例從 29.0% 變成 28.8%，還略低一點。要看懂 BB 在調整什麼，可以先算補這 1bb 買到什麼，再回頭看雙方進池的牌。',
@@ -39,11 +47,12 @@ export const approachBlind=[
         title:'最後一個說話，補完就有翻牌看',
         paragraphs:[
           'BB 前面有 4.5bb，補 1bb 就能看 5.5bb 的底池。假設接下來一路過牌，用籌碼算，拿回底池的 18.2% 就打平。實戰還得在沒位置的情況下，決定哪幾手有辦法看到攤牌。',
-          '先看整段範圍。ChipEV 這欄，HJ 開到 2.1bb，要補 1.1bb，BB 能再加到 8.2bb。後四欄都開 2bb，BB 的非全下 3bet 依序是 7.5、8、10、10bb。最後兩欄連尺寸都對得上。',
-          '單看 96o，ChipEV 願意多花那 0.1bb，全數跟注。換到剩 25%、18%，跟注雖然便宜了一點，96o 卻全蓋了。整段 BB 跟得愈來愈多，這一手到底要等到什麼時候？'
+          '先拿只算籌碼的解（ChipEV）跟剩 25% 比。HJ 都開 2bb，BB 都能加到 7.5bb。原本 96o 和 65o 全跟，換到剩 25%，96o 全蓋，65o 仍然全跟。兩手價錢一樣，卻只有一手付得起。',
+          '如果把開池加大一點呢？另一組 ChipEV 是 HJ 開 2.1bb，BB 可以加到 8.2bb，整體跟注率降到 64.8%。這次 96o 仍全跟，先撐不住的是 Q2o，跟注從賺約 0.012bb 變成虧 0.005bb。開池範圍和再加注尺寸也換了，不能說每多付 0.1bb 就該少跟哪些牌。',
+          '再看千人賽。剩 18% 時 BB 改成能加到 8bb，96o 還是全蓋。最後兩站都能加到 10bb，這時才看得到同一個價格下，跟或蓋的分界怎麼移動。'
         ],
-        chart:chart('HJ 開池後，BB 整體跟注率',()=>timeline(hj,id=>pct(id,call)),
-          '以剩 25% 為起點，BB 一路跟得更寬。拿 ChipEV 當參照時，連跟注價格都換了，兩欄的差距不能全算在獎金壓力上。','call')
+        chart:chart('BB 的跟注率（HJ 開池 → BB 的 3bet 尺寸）',()=>timeline(hj,id=>pct(id,call)),
+          '第一列和最後一列都跟了將近 69%。ChipEV 的 Q2o 幾乎全跟，QQ 全加。剩 15.2% 卻是 Q2o 全蓋，QQ 全跟。只看總跟注率，連範圍兩端換了什麼牌都看不出來。','call','%',2)
       },
       {
         title:'96o 過了哪一道門檻？',
@@ -94,24 +103,26 @@ export const approachBlind=[
     resolution:'兩家等碼打光，風險溢價衡量的是打平所需勝率提高多少。補 1bb 之後還有 28bb 能決定怎麼用，不能把這個數字直接加在 18.2% 上。換位置時，會和你一起看翻牌的手牌也換了。'
   },
   {
+    approachStudy:'approach/equal/BB-CO/160/AKo/jam/180',
     id:'approach-blind-shove',title:'BB 對 CO 多推了一點，換成 BTN 怎麼反而少推？',
     tags:['ICM','泡沫','等碼','30bb','BB','CO','BTN','3bet'],focus:'AKo',
     pressurePreset:{track:'equal',remaining:160,hero:7,villain:4},
-    nodeIds:[co[3],co[2],'t11594-BB-BTN','t10237-BB-BTN',co[4],co[1],co[0],
+    nodeIds:[co[3],co[2],'t11594-BB-BTN','t10237-BB-BTN',co[4],co[1],co[0],'c30-BB-CO',
       't11594-CO','t10237-CO','t11594-BTN','t10237-BTN','t11594-BTN-BB3-jam','t10237-BTN-BB3-jam'],
     intro:'八人桌各有 30bb。CO 開到 2bb，BTN、SB 都蓋。BB 拿 AKo，能加到 8bb，也能直接推。假設換成開得更寬的 BTN，其他條件不變，這手牌會更想推嗎？',
     question:'千人賽剩 160 人，BB 拿 AKo，哪個位置開池時比較常直接推？',
     feedback:'對 CO 有三成半直接推，對 BTN 卻全加到 8bb。回到剩 180 人，把所有手牌加起來，BB 卻是對 BTN 推得多。這裡要分開看一手牌想做什麼，以及整段範圍裡有哪些牌在推。',
     sections:[
       {
-        title:'先看全下這條路還有多常走',
+        title:'整段牌幾乎不推，怎麼拿到 JTs 還會推四成？',
         paragraphs:[
-          'ChipEV 的 CO 開 2.1bb，BB 可以加到 8.2bb 或推。換成考慮獎金的四組解，CO 都開 2bb，非全下的 3bet 依序加到 7.5、8、8、10bb。從第一欄跳到第二欄，能選的尺寸也換了。',
-          '只看後四欄，BB 先是很少推，接著稍微回升，最後幾乎消失。剩 160 人那欄雖然是四個時間點裡最高的，每一百次面對 CO 開池，平均也只推一次左右。',
-          '想知道這次回升值不值得調整，先把剩 180、160 人的兩欄挑出來。BB 跟注都補 1bb，3bet 都加到 8bb，直接推都要再放 29bb。'
+          '先固定 CO 開 2bb、BB 能加到 7.5bb。從只算籌碼的 ChipEV 換到剩 25%，整體推牌率少了九成左右。偏偏 JTs 原本只會平跟或加到 7.5bb，現在卻有四成直接推。怎麼算才對？',
+          '先不指定 CO 的底牌。JTs 只有四組，乘上 40.82% 約有 1.63 組全下。把 BB 所有手牌的全下加起來，也才約 6.05 組。所以這裡很少看見 BB 推，但一旦他推了，光是 JTs 就占約 27%。推比跟只多 0.00227 GTOW EV，實戰不必硬抓這個比例。',
+          '再看 AKo。圖上的 ChipEV 全部加到 7.5bb。若拿另一組 ChipEV，CO 開 2.1bb，BB 可加到 8.2bb，整體推牌率是 7.64%，AKo 也有四成多直接推。這一格裡兩個動作只差約 0.001bb，連開池範圍都不同，光靠那 0.1bb 解釋不了混合比例。',
+          '最值得並排的是剩 180、160 人。這兩次 BB 都補 1bb 就能看翻牌，非全下 3bet 都加到 8bb，直接推都要再放 29bb。到剩 152 人，可選的 3bet 已換成 10bb。'
         ],
-        chart:chart('CO 開池，BB 全範圍直接推的比例',()=>timeline(co,id=>precise(id,shove)),
-          '剩 25% 到 16%，全下率增加了一倍多，實際只多約 0.7 個百分點。先算每百次決策多幾次，才知道該花多少心力練這個例外。','jam')
+        chart:chart('BB 的全下率（CO 開池 → BB 可選的小 3bet 尺寸）',()=>timeline(co,id=>precise(id,shove)),
+          '圖上每列都算 BB 拿到的全部牌。剩 25% 到 16%，全下率增加一倍多，每一百次面對 CO 開池卻只多推約 0.7 次。要看哪些手牌改了打法，得把範圍再拆開。','jam')
       },
       {
         title:'同樣是 2bb，換個開池位置就反過來了',
@@ -149,7 +160,8 @@ export const approachBlind=[
         title:'BTN 接得更少，哪一對卻開始多跟？',
         paragraphs:[
           '最後換到 BTN。已經開了 2bb，現在面對 BB 直接推，還要補 28bb。從剩 180 人到 160 人，BTN 整體接推從 14.8% 降到 12.9%。把 AJo 和 77 分開看，方向卻相反。',
-          '試著把 BB 的 TT 換成兩張高牌。77 原本被大對壓住，現在至少以一對領先。AJo 如果遇到的是 AQ、AK，反而常常連中 A 都不夠。這是比較對手牌型的練習，不能據此推定 BB 實際多推了哪些高牌。',
+          '把 BB 推的牌拆開。還沒扣掉 BTN 底牌前，TT 從約 2.85 組降到幾乎沒有，AQo 也從約 10.52 組降到 3.20 組。可是整段全下從約 49.3 組縮到 10.6 組，AQo 占比反而從約 21% 升到 30%。',
+          '同樣撞上 AQo，77 有一對在前，攤牌約有 54.5% 權益。AJo 中了 A 仍然輸踢腳，只剩約 26.1%。這只是全下範圍中的一手牌，不能拿這兩個數字直接決定跟不跟。要看總勝率，還要扣掉自己擋住的組合，再把剩下每一手的勝率按權重平均。',
           '剩 160 人，77 跟注比蓋牌多 0.28302，原解卻只跟了不到一半。BB 在這裡整體只有 0.8% 直接推，這個回應很少走到，頻率和 EV 也有落差。值得記的是兩種牌怎麼受對手範圍影響，精確比例留在這組解裡看就好。'
         ],
         chart:chart('已經開池的 BTN 面對 BB 推，跟注多少？',()=>compare(middle,['AJo','77'],(p,h)=>
@@ -162,10 +174,11 @@ export const approachBlind=[
     resolution:'先看他遇到 3bet 願不願意拿較差的 A 或 K 繼續。這些牌如果願意多付一次錢，直接推就可能趕走取價對象。只知道開得寬，還不夠決定要把底池打到多大。'
   },
   {
+    approachStudy:'approach/equal/BB-SB/160/QQ/raise/180',
     id:'approach-blind-queens',title:'SB 開到 4.5bb，為什麼 BB 的 QQ 改跟，K8o 還會再加？',
     tags:['ICM','泡沫','等碼','30bb','盲位戰','SB','BB','3bet'],focus:'QQ',
     pressurePreset:{track:'equal',remaining:160,hero:7,villain:6},
-    nodeIds:[sb[3],sb[2],'t11594-SB','t10237-SB',sb[4],sb[1],sb[0],'i15-SB'],
+    nodeIds:[sb[3],sb[2],'t11594-SB','t10237-SB',sb[4],sb[1],sb[0],'c30-BB-SB','i15-SB','c30-SB'],
     intro:'千人賽剩 160 人，八家各 30bb，前面一路蓋到 SB。他沒補盲，直接開到 4.5bb。BB 拿 QQ，看起來好像很適合加到 9bb，讓對手拿一手比較小的口袋對子付錢。',
     question:'如果期待的是 JJ 跟注，得先確認哪一件事？',
     feedback:'先看 SB 的 JJ 有沒有開到 4.5bb。這組解幾乎把 JJ 全留在補盲裡。BB 手上還是那對 Q，想找的取價對象卻已經走了另一條路。',
@@ -175,10 +188,11 @@ export const approachBlind=[
         paragraphs:[
           '和 SB 單挑，BB 到了翻後每條街都最後說話。面對 4.5bb，補 3.5bb 形成 10bb 底池，後手 25.5bb。改加到 9bb，假設 SB 跟，底池變成 19bb，後手只剩 21bb。',
           '兩條路都有位置，差別是跟進去還有兩倍半底池的後手，能多看一兩張牌再決定要不要打大。再加被跟，翻牌只剩一倍池多一點，下一注就可能要決定打不打光。願意把底池做這麼大，得先想清楚對方哪些牌會進來。',
-          '圖裡 SB 的開池尺寸依序是 3.5、3、4.5、4.5、3.5bb，BB 則能加到 9、7.5、9、9、8bb。要比較 QQ 的轉折，最值得並排看的是剩 18% 和 16%，連可選尺寸都相同。'
+          '先比同一個價格。只算籌碼的單一尺寸解（ChipEV Single）和剩 25% 都是 SB 開 3bb，BB 可以加到 7.5bb。QQ 兩次都全加。換成 AJo 就不同了，ChipEV 有約四分之三直接推，剩 25% 卻全加到 7.5bb。只盯著 QQ 會以為策略沒變，翻到 AJo 才看得出哪些牌開始改用這個尺寸。',
+          '剩 18% 跟 16% 的兩列同樣能配成一組。SB 都開到 4.5bb，BB 都能加到 9bb，這次換成 QQ 從全加變成幾乎全跟。要找原因，先回頭看 SB 會拿哪些牌開這麼大。'
         ],
-        chart:chart('面對 SB 直接開池，BB 的 QQ 非全下再加注率',()=>timeline(sb,id=>precise(id,raise,'QQ')),
-          'ChipEV 和剩 15.2% 都面對 3.5bb，BB 能加的價錢卻差 1bb。剩 18% 和 16% 同樣能加到 9bb，QQ 從全加變成幾乎全跟，這次可以先排除價差。','raise','%',2)
+        chart:chart('BB 拿 QQ 不推滿的 3bet 頻率（SB 開池 → BB 再加）',()=>timeline(sb,id=>precise(id,raise,'QQ')),
+          '再找另一組 ChipEV，SB 開 3.5bb，BB 的 QQ 有 71% 加到 9bb。最後一列也開 3.5bb，QQ 卻幾乎全跟。這兩次 BB 可加到的金額差了 1bb，SB 拿 JJ 也從全開變成只開一成。','raise','%',3)
       },
       {
         title:'開池範圍縮了一半，KK 卻多了',

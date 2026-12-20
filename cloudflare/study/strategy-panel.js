@@ -16,10 +16,11 @@ const numeric=x=>(x*100).toFixed(1)+'%';
 const labels={fold:'蓋牌',call:'跟注／補盲／過牌',raise:'非全下加注',jam:'全下'};
 // The tool can be imported while the pressure table array is still empty.
 // Join each exact table only after the selected route has supplied the data.
-let exact;
+let exact,singleSize;
 export function strategyTables(){
   if(!exact&&tables.length){
     exact=new Map();
+    singleSize=new Map();
     const index=new Map(tables.map(t=>['MTTGeneral_ICM8m'+t.field+'PT'+t.stage+'/'+t.stacks,t]));
     for(const [id,n] of Object.entries(nodes)){
       if(n.board||n.mode==='PKO')continue;
@@ -32,6 +33,7 @@ export function strategyTables(){
       // Keep the equal-stack Multi reference when Single adds the same depth.
       // A Single-only depth (e.g. 15bb) still has a valid comparison.
       const path=n.stacks+'/'+key;
+      if(book==='single'&&!singleSize.has(path))singleSize.set(path,id);
       if(book==='multi'&&!n.stacks.every(d=>d===n.depth))continue;
       if(book==='multi'||!exact.has(path))exact.set(path,id);
     }
@@ -39,9 +41,10 @@ export function strategyTables(){
   return tables;
 }
 
-export function baseline(t,key){
+export function baseline(t,key,preferSingle=false){
   strategyTables();
-  return exact?.get(t.stacks+'/'+key);
+  const path=t.stacks+'/'+key;
+  return (preferSingle&&singleSize?.get(path))||exact?.get(path);
 }
 
 function variants(t,final,key){

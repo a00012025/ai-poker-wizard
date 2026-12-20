@@ -1,3 +1,4 @@
+import {handFrequency} from './hand-classes.js';
 import catalogue from './solutions.json' with {type:'json'};
 import nodes from './data.js';
 import {actionShares,actionKind,decisionKey,lineKey,lineName,handOptions} from './strategy-profile.js';
@@ -220,7 +221,7 @@ function observation({current,hand,action,metric,n,line}){
 function amounts(s,hand){
   if(!s?.parts)return [];
   const {n}=s;
-  const freq=hand&&(n.hands[hand]?.freq||approximate(n,hand));
+  const freq=hand&&(handFrequency(hand,n.hands[hand])||approximate(n,hand));
   return n.actions.map((a,i)=>({
     name:actionLabel(a,n),key:actionKind(a),mix:hand?freq[i]:a.freq,ev:hand?n.hands[hand]?.ev[i]:undefined
   }));

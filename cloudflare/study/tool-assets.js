@@ -4,6 +4,7 @@ export function toolGroup(name){
   if(['ranges','pair','extra'].includes(name))return 'preflop';
   if(['depth','ladder','payout'].includes(name))return 'opening';
   if(name==='jam')return 'jam';
+  if(name==='approach')return 'approach';
   if(name==='third')return 'third';
   if(name==='solutions')return 'catalogue';
   if(['icm','final','pressure','strategy','bounty'].includes(name))return 'events';
@@ -14,6 +15,7 @@ export function toolGroup(name){
 }
 
 export function toolAssets(name){
+  if(name==='approach')return ['meta','icm'];
   if(name==='third')return ['meta','third'];
   if(name==='solutions')return ['solutions'];
   if(name==='equity')return ['meta-boards'];

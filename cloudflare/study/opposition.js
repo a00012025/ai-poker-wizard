@@ -1,3 +1,4 @@
+import {handFrequency,classSize} from './hand-classes.js';
 import nodes from './data.js';
 import eq from './showdown.json' with {type:'json'};
 import {historyText} from './notation.js';
@@ -35,7 +36,6 @@ export function paths(parent){
   return list;
 }
 
-const combos=k=>k.length===2?6:k[2]==='s'?4:12;
 export function available(hero,k){
   const [a,b]=k;
   const remaining=r=>4-Number(hero[0]===r)-Number(hero[1]===r);
@@ -52,8 +52,8 @@ function holdingRows(n){
   const hands=n.hands;
   if(!cache.has(hands)){
     const mass=n.mass;
-    const rows=matrixCells(n).map(({name},i)=>({name,i,mass:mass[i]/100,
-      freq:hands[name]?.freq||approximate(n,name)}));
+    const rows=matrixCells(n).map(({name},i)=>({name,i,mass:hands[name]?.reach??mass[i]/100,
+      freq:handFrequency(name,hands[name])||approximate(n,name)}));
     cache.set(hands,rows);
   }
   return cache.get(hands);
@@ -68,7 +68,7 @@ export function opposition(n,hero){
   let before=0,after=0;
   for(const {name,i,mass,freq} of rows){
     if(!mass||!freq)continue;
-    const w=mass*available(hero,name)/combos(name);
+    const w=mass*available(hero,name)/classSize(name);
     before+=mass;after+=w;
     freq.forEach((p,j)=>{
       if(!p)return;
@@ -160,7 +160,7 @@ export function renderOpposition(el,node,hero){
       ${warning?`<p class="ev-warning">${warning}</p>`:''}
       <div class="op-groups">${groups.map(g=>evidence(g,hero,n)).join('')}</div>
       <details><summary>勝率、組合數怎麼算？</summary>
-      <p>保留對手在這一步的到達權重與各牌打法，移除跟 ${hero} 衝突的組合，再按餘下組合數重算。例子取各段權重最大的四類。代表牌以外按 5 個百分點一格估算，組數先取整到 0.01，沒有重建其他玩家蓋掉的暗牌分布。這是單一對手的條件估計，不能當全桌蓋牌率。</p>
+      <p>保留對手在這一步的到達權重與各牌打法，移除跟 ${hero} 衝突的組合，再按餘下組合數重算。例子取各段權重最大的四類。有明細的牌按各手的權重與頻率計算。缺明細時才以 5 個百分點一格估算，組數取到 0.01。計算沒有重建其他玩家蓋掉的暗牌分布。這是單一對手的條件估計，不能當全桌蓋牌率。</p>
       <p>權益另用 eval7 模擬，每對不同起手牌抽 ${eq.trials.toLocaleString()} 次合法花色與五張公牌，平手分半，單一對局最大標準誤約 0.1 個百分點。只估兩家一路攤牌，沒有計入第三家或翻後下注。這是獨立估計，不能代替上方解庫的 EV。對手仍在對抗整個範圍，並未針對這一手牌重新求解。</p></details>
     `;
   }

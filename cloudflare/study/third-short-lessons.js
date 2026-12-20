@@ -4,6 +4,7 @@ import {pair} from './pressure-pair.js';
 import {gap,pct} from './frequency.js';
 import {opposition} from './opposition.js';
 import {chart} from './lesson-chart.js';
+import {comboWeight} from './third-weights.js';
 
 const chip='s17636',bubble='t11601';
 const positions=['UTG','CO','BTN'];
@@ -102,8 +103,7 @@ const samples=[
 function fourCombos(){
   const n=nodes[against('CO')],index=n.actions.findIndex(smallThree);
   return samples.map(([label,keys])=>[label,round(keys.reduce((s,key)=>{
-    const hand=n.hands[key];
-    return s+hand.reach*hand.freq[index];
+    return s+comboWeight(key,n.hands[key],index);
   },0))]);
 }
 
@@ -111,8 +111,8 @@ function acesInFour(hero){
   const n=nodes[against('CO')];
   if(!hero){
     const index=n.actions.findIndex(smallThree);
-    const weight=h=>h.reach*h.freq[index];
-    return percent(weight(n.hands.AA)/Object.values(n.hands).reduce((s,h)=>s+weight(h),0));
+    const weight=h=>comboWeight(h,n.hands[h],index);
+    return percent(weight('AA')/Object.keys(n.hands).reduce((s,h)=>s+weight(h),0));
   }
   const group=opposition(n,hero).find(smallThree);
   return percent(group.kept.find(r=>r.name==='AA').w/group.weight);

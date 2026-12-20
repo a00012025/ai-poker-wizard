@@ -37,10 +37,11 @@ function smallBlindPairs(){
 }
 
 const blind={
+  approachStudy:'approach/far/SB/152/TT/jam/160',
   id:'approach-short-sb',title:'小盲 10bb 整體少推了，TT 怎麼反而從不推變全推？',
   tags:[...tags,'10bb','15bb','盲注戰','TT','76s'],focus:'TT',
   pressurePreset:{track:'far',remaining:152,hero:6,villain:7},
-  nodeIds:[...line('SB'),...line('BB-SB',late),...line('BB-SB-jam',late)],
+  nodeIds:['t11601-SB',...line('SB',stages.slice(0,-1)),...line('BB-SB',late),...line('BB-SB-jam',late)],
   intro:'千人一般賽，八個位置從 UTG 到大盲依序是 45、50、35、25、40、20、10、15bb。前面六家蓋完，你在小盲有 10bb，全桌最短。大盲有 15bb，這一手只有你可能出局。',
   question:'剩 160 人，你拿 TT 幾乎都開到 2.25bb。換成剩 152 人，八個座位的籌碼分布維持不變，你會更想把底池留小嗎？',
   feedback:'小盲確實變保守了。蓋牌率從約四成增加到一半以上，原本用來小開的 TT，卻幾乎全部改成直接推。要看懂這個變化，先把兩個問題分開。哪些牌還值得打？決定要打以後，願不願意留給大盲便宜看翻牌的機會？',
@@ -98,10 +99,11 @@ function buttonPrices(){
 }
 
 const button={
+  approachStudy:'approach/far/BTN/180/77/raise/160',
   id:'approach-short-btn',title:'按鈕拿 66、88 都開大，夾在中間的 77 怎麼開小？',
   tags:[...tags,'BTN','20bb','15bb','口袋對','77'],focus:'77',
   pressurePreset:{track:'far',remaining:180,hero:7,villain:5},
-  nodeIds:[...line('BTN'),...line('BB-BTN-jam'),almost,...line('BB-BTN',stages.slice(2))],
+  nodeIds:['t9524-BTN',...line('BTN',stages.filter(k=>k!=='t9524')),...line('BB-BTN-jam'),almost,...line('BB-BTN',stages.slice(2))],
   intro:'千人賽，八個位置從 UTG 到大盲是 45、50、35、25、40、20、10、15bb。前面都蓋了，輪到你在按鈕先開。後面小盲只剩 10bb，大盲 15bb。自己雖然有 20bb，加到 15bb 就能把兩家都打光。',
   question:'剩 180 人，66 和 88 都常常一次把大盲的籌碼要完，77 卻有將近七成開到 2bb。這個例外值得在實戰另外記嗎？',
   feedback:'先查 77 開小能多賺多少，再換到大盲的位置，看看對手拿著另一手 77，面對這幾個價格會怎麼選。這一桌剛好多了一個很容易看錯的選項，按鈕可以加到 14.9bb，留給大盲最後 0.1bb。',
@@ -111,7 +113,7 @@ const button={
       '只算籌碼的 ChipEV 解，77 全推。推比小開多約 0.027bb。千人賽剩 250 人，原解也全推。剩 180 人，77 突然改成多數小開，剩 160 人更有九成開到 2bb。這幾份解固定了同桌八家的籌碼，其他桌的籌碼分布也會影響獎金壓力。',
       '最後從 160 人走到 152 人，小開比例又掉了十七個百分點。要判斷這次轉彎重不重要，先回到剩 180 人，看看把不同加注尺寸拆開之後，77 的兩邊究竟差多少。',
     ],chart:chart('按鈕拿 77，開到 2bb 的頻率',()=>series(k=>rate(k+'-BTN','R2','77')),
-      '這五份解裡 77 都沒有蓋牌。少掉的小開全部改用更大的尺寸，但有一張桌的大尺寸還得分成兩種。','raise')},
+      '這五份解裡 77 都沒有蓋牌。這張圖只看 2bb。下方範圍圖的非全下加注還包括 14.9bb，所以剩 180 人時，77 會從 68.29% 加上 9.25%，合計 77.54%。','raise')},
     {title:'14.9bb 跟 15bb，先合起來看一次',paragraphs:[
       '剩 180 人，按鈕的 77 約 9% 加到 14.9bb，另有 22% 推到 15bb。兩種打法都讓大盲幾乎要拿整疊來玩。暫時把它們加起來，看看哪幾手口袋對最常用這麼大的尺寸。',
       '88 用大尺寸的比例接近百分之百，其中約 47% 加到 14.9bb。如果只勾選全下，這一大塊就會消失。但就算補回來，77 跟上下兩手的差距還是很明顯。到了 99，又變成全部開小。',
@@ -120,7 +122,7 @@ const button={
       const n=nodes['t9524-BTN'];
       return [h,pct(n.actions.reduce((s,a,i)=>s+(['R14.9','R15'].includes(a.code)?n.hands[h].freq[i]:0),0))];
     }),'把兩種尺寸放在一起，只回答按鈕有多常向大盲要至少 14.9bb。要查大盲能怎麼回應，下一步得把它們分開。')},
-    {title:'大盲只跟半個百分點，其他牌都蓋了嗎？',paragraphs:[
+    {title:'大盲只跟 0.49%，其他牌都蓋了嗎？',paragraphs:[
       '假設小盲已蓋。按鈕推到 15bb，底池 17.5bb。大盲補 14bb 爭最後的 31.5bb，單看籌碼打平要 44.44% 勝率。按鈕只加到 14.9bb，底池變 17.4bb，大盲能補 13.9bb 看一個 31.3bb 的翻牌，還有 0.1bb 沒放進去。',
       '這個 0.1bb 也可以現在就放。原解裡大盲只跟約 0.49%，卻有約 12.22% 推回 15bb。若大盲這樣做，按鈕還要決定是否補最後 0.1bb。這條線沒收錄按鈕的下一步，不能直接算成已經攤牌。',
       '用大盲的 66 作例子。遇到 14.9bb，約 39% 跟，45% 推，合計約 84% 繼續。遇到 15bb 還有約 81% 跟。小一點的加注看起來沒人跟，只是其中很多手牌用另一個動作留下來。',
@@ -159,10 +161,11 @@ function kingEquity(){
 }
 
 const cutoff={
+  approachStudy:'approach/far/BB-CO-jam/152/KJs/call/160',
   id:'approach-short-cutoff',title:'CO 推得更寬，大盲怎麼從接 KQo 改成接 KJs？',
   tags:[...tags,'CO','40bb','15bb','KQo','KJs'],focus:'KJs',
   pressurePreset:{track:'far',remaining:152,hero:7,villain:4},
-  nodeIds:[...line('CO'),...line('BB-CO-jam',late),...line('BB-CO',late)],
+  nodeIds:['t11601-BB-CO-jam','t11588-BB-CO-jam',...line('CO'),...line('BB-CO',late)],
   intro:'千人一般賽，八個座位依序有 45、50、35、25、40、20、10、15bb。CO 有 40bb，前面四家都蓋了，後面三家沒人超過 20bb。這時加到 20bb，就能讓每個對手面對全下。',
   question:'按鈕跟小盲都蓋掉，輪到只剩 15bb 的大盲。剩 160 人時，KQo 全接，KJs 幾乎全蓋。再淘汰八個人，CO 推的牌多了一倍，這兩手都能接了嗎？',
   feedback:'KJs 確實開始接，KQo 卻從全接變成全蓋。先把 CO 的籌碼放回桌上，看看他實際冒多少風險，再把兩個階段的全下範圍攤開來比。',
@@ -190,7 +193,7 @@ const cutoff={
     {title:'把兩手牌都擋不到的那一批抽出來',paragraphs:[
       '固定剩 152 人，先挑出所有不成對、也不帶 K、Q、J 的推牌。像 A5o、T9s、87s、54s，不管大盲拿 KQo 或 KJs，這一批都不會跟大盲的牌撞到。按 CO 的各手推牌頻率加權，這批牌從剩 160 人的約 26 組增加到 88 組。',
       'CO 拿 A5o，兩手都要追過一張 A，KJs 有同花的機會，單挑攤牌約 46%，KQo 約 42%。換成 54s 也看得到這個差距。把剛才挑出的整批牌一起算，KJs 估計有 54.35%，KQo 有 51.36%。',
-      '現在先抽掉這一批。其餘每手牌都扣掉跟大盲衝突的組合，乘上 CO 的推牌率，再除以剩下的總組數。KQo 還領先 KJs 約一個百分點。把抽掉的牌全部放回來，排序就反過來了。',
+      '現在先抽掉這一批。其餘每手牌扣掉跟大盲衝突的組合，再乘上 CO 的推牌率，就是這手牌的權重。把各手權重乘上大盲對它的攤牌勝率，加總後除以總權重。KQo 還領先 KJs 約一個百分點。把抽掉的牌全部放回來，排序就反過來了。',
     ],chart:chart('剩 152 人，抽出這批牌前後，大盲對 CO 的估計攤牌勝率',kingEquity,
       '試算固定 CO 原本的打法，只改哪些組合納入平均。沒有重新求解，也沒有推估其他六家蓋掉的底牌。差距只有半個百分點，適合找影響方向，不能代替跟注決定。',null,'%',2)},
     {title:'哪幾手值得先記下來？',paragraphs:[

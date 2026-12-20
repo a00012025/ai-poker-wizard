@@ -1,4 +1,4 @@
-import {classes} from './hand-classes.js';
+import {classes,handFrequency} from './hand-classes.js';
 import {actionKind} from './strategy-profile.js';
 
 function actionWeights(node,kind){
@@ -14,7 +14,7 @@ function actionWeights(node,kind){
     if(!Number.isSafeInteger(mass[i])||mass[i]<0||!Number.isFinite(reach)||reach<0||
        Math.abs(mass[i]-reach*100)>.500001)return null;
     if(!reach)return {reach:0,count:0};
-    const freq=detail.freq;
+    const freq=handFrequency(hand,detail);
     if(!Array.isArray(freq)||freq.length!==actions.length)return null;
     let rate=0;
     for(let j=0;j<freq.length;j++){

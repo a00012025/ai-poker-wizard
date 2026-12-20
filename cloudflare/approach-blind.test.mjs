@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import tables from './study/icm.json' with {type:'json'};
 import {approachBlind as lessons} from './study/approach-blind.js';
+import {approachState} from './study/approach-model.js';
+import {classSize} from './study/hand-classes.js';
 
 const stages=['c30','i25','t10237','t11594','i15'];
 const cases=[
@@ -16,6 +18,32 @@ const hand=(id,h,code,key='freq')=>{
   const n=nodes[id];
   return n.hands[h][key][n.actions.findIndex(a=>a.code===code)];
 };
+
+test('each timeline starts at the same open and 7.5bb 3bet as the 25% table, retaining Multi as a separate price',()=>{
+  for(const [key,,,,seat] of cases){
+    const l=lesson(key),open=seat==='SB'?3:2,single='ap-7979-'+seat+'-BB-R'+open;
+    assert.ok(l.nodeIds.includes(single),key+' needs an equal-price ChipEV reference');
+    const n=nodes[single],icm=nodes['i25-BB-'+seat];
+    assert.equal(n.actor,'BB');
+    assert.equal(n.parent,'f7979-'+seat);
+    assert.equal(n.gametype,'MTTGeneral_8m');
+    assert.deepEqual(n.stacks,icm.stacks);
+    assert.equal(n.line[0],icm.line[0]);
+    assert.equal(n.pot,icm.pot);
+    assert.deepEqual(n.actions.map(a=>a.code),['F','C','R7.5','RAI']);
+    const compare=approachState(l.approachStudy.split('/'));
+    assert.equal(compare.points.find(p=>p.step==='chip').id,single);
+    const ids=[single,...stages.slice(1).map(p=>p+'-BB-'+seat)];
+    const rows=l.sections[0].chart.rows;
+    for(const [i,id] of ids.entries()){
+      const bb=nodes[id],r=bb.actions[2].code.slice(1);
+      const price=seat==='SB'?[3,3,4.5,4.5,3.5][i]:2;
+      assert.ok(rows[i][0].includes(price+'→'+r+'bb'),rows[i][0]);
+      const value=key==='nine'?bb.actions[1].freq:key==='shove'?bb.actions[3].freq:hand(id,'QQ',bb.actions[2].code);
+      assert.equal(rows[i][1],+(100*value).toFixed(key==='nine'?1:2),id);
+    }
+  }
+});
 
 test('each pressure view opens on the big blind facing an unopened raise and the same eight 30bb stacks',()=>{
   assert.deepEqual(lessons.map(l=>l.id),cases.map(([key])=>'approach-blind-'+key));
@@ -50,7 +78,14 @@ test('each pressure view opens on the big blind facing an unopened raise and the
 
 test('the same HJ price lets 96o cross zero while 65o calls even against LJ',()=>{
   const rates=values('nine');
-  assert.deepEqual(rates[0],[64.8,51.1,54.3,62,68.7]);
+  assert.deepEqual(rates[0],[68.9,51.1,54.3,62,68.7]);
+  const single='ap-7979-HJ-BB-R2',multi='c30-BB-HJ';
+  assert.equal(+(100*nodes[multi].actions[1].freq).toFixed(1),64.8);
+  assert.deepEqual([multi,single,'i25-BB-HJ','i15-BB-HJ'].map(id=>
+    ['Q2o','QQ','96o','65o'].map(h=>hand(id,h,'C'))),[
+    [0,0,1,1],[.9997,0,1,1],[0,0,0,1],[0,1,.7702,1],
+  ]);
+  assert.deepEqual([multi,single].map(id=>hand(id,'Q2o','C','ev')),[-.005,.01192]);
   assert.deepEqual(stages.map(p=>hand(p+'-BB-HJ','96o','C')),[1,0,0,0,0.7702]);
   const choices=['t11594','i15'].flatMap(p=>['C','R10'].map(c=>hand(p+'-BB-HJ','96o',c,'ev')));
   assert.deepEqual(rates[1],choices);
@@ -71,7 +106,21 @@ test('the same HJ price lets 96o cross zero while 65o calls even against LJ',()=
 
 test('the CO and BTN reversals separate total shoves, effective combinations and conditioning on a jam',()=>{
   const rates=values('shove');
-  assert.deepEqual(rates[0],[7.64,0.46,0.66,1.15,0.01]);
+  assert.deepEqual(rates[0],[4.77,0.46,0.66,1.15,0.01]);
+  const single='ap-7979-CO-BB-R2',multi='c30-BB-CO',quarter='i25-BB-CO';
+  assert.equal(+(100*nodes[multi].actions[3].freq).toFixed(2),7.64);
+  assert.deepEqual([single,multi].map(id=>hand(id,'AKo','RAI')),[0,.415]);
+  assert.deepEqual([single,quarter].map(id=>nodes[id].hands.JTs.freq),[
+    [0,.4481,.5519,0],[0,.5918,0,.4082],
+  ]);
+  // Each stored action already includes this class's reach per combination.
+  const jam=Object.entries(nodes[quarter].hands).reduce((s,[h,r])=>{
+    assert.ok(Math.abs(r.freq.reduce((a,b)=>a+b)*classSize(h)-r.reach)<1e-8,h);
+    return s+r.freq[3]*classSize(h);
+  },0);
+  assert.equal(+jam.toFixed(3),6.053);
+  assert.equal(+(100*4*hand(quarter,'JTs','R30')/jam).toFixed(1),27);
+  assert.equal(+(hand(quarter,'JTs','R30','ev')-hand(quarter,'JTs','C','ev')).toFixed(5),.00227);
   assert.deepEqual(rates[1],[0.66,1.15,3.72,0.8]);
   const weight=[['AKo',12],['QQ',6]].flatMap(([h,count])=>['t10237','t11594'].map(p=>
     +(count*hand(p+'-BB-CO',h,'R30')).toFixed(2)));
@@ -95,7 +144,12 @@ test('the CO and BTN reversals separate total shoves, effective combinations and
 
 test('in the blinds, both raises stay 4.5bb and 9bb while QQ and KK separate',()=>{
   const rates=values('queens');
-  assert.deepEqual(rates[0],[71,100,100,0.03,0.06]);
+  assert.deepEqual(rates[0],[100,100,100,0.03,0.06]);
+  assert.equal(hand('c30-BB-SB','QQ','R9'),.71);
+  assert.deepEqual(['ap-7979-SB-BB-R3','i25-BB-SB'].map(id=>
+    ['QQ','KK','AJo'].map(h=>hand(id,h,'R7.5'))),[[1,.6225,.1965],[1,1,1]]);
+  assert.equal(hand('ap-7979-SB-BB-R3','AJo','RAI'),.7592);
+  assert.deepEqual([hand('c30-SB','JJ','R3.5'),hand('i15-SB','JJ','R3.5')],[1,.0985]);
   assert.deepEqual(rates[1],[4.9866,5.7702,5.4846,0.0024]);
   const gaps=['QQ','KK'].flatMap(h=>['t10237','t11594'].map(p=>{
     const value=c=>hand(p+'-BB-SB',h,c,'ev');

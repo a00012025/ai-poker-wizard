@@ -10,6 +10,7 @@ const entries={
   jam:{'jam-lab':'jamLab'},
   equity:{spectrum:'spectrum,renderSpectrum'},
   flops:{'family-explorer':'familyExplorer',links:'reportPreset',matchups:'matchups',families:'familyIndex',flops:'renderFlops'},
+  approach:{approach:'approach'},
   third:{third:'third'},
   catalogue:{solutions:'solutions'},
   events:{'knockout-lab':'bountyLab',pressure:'explore,pressurePreset','strategy-panel':'strategyPreset'},

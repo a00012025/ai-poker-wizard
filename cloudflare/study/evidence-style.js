@@ -98,7 +98,6 @@ export const evidenceStyle=`
 .post-tendency i{display:block;border-radius:4px;height:7px;background:var(--line)}
 .post-tendency i i{background:var(--ink)}
 .post-tendency b{text-align:right;color:var(--fg)}
-.post-grid [data-absent]{background:repeating-linear-gradient(135deg,var(--bg) 0 5px,var(--paper) 5px 7px)}
 .ev-lab .ev-peek{display:none}
 .ev-lab .ev-compare{display:grid;gap:6px;margin-top:10px}
 .ev-lab .ev-compare button[data-node]{

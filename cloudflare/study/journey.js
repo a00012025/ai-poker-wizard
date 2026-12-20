@@ -7,6 +7,7 @@ import {table} from './table.js';
 import {actionColor} from './action-colors.js';
 import {indexStarts,treeControls} from './journey-select.js';
 import {reportHash,reportFor} from './links.js';
+import {handFrequency} from './hand-classes.js';
 import nodes from './data.js';
 import {actionLabel,renderEvidence,strategyRows,pct as rate} from './evidence.js';
 import {preview} from './families.js';
@@ -131,9 +132,11 @@ function lesson(n,key){
   const h=n.hands[key];
   const twin=key[2]&&key.slice(0,2)+(key[2]==='s'?'o':'s');
   if(n.hands[twin]){
-    const shifts=n.hands[twin].freq.map((p,i)=>Math.abs(p-h.freq[i]));
+    const first=n.board?h.freq:handFrequency(key,h);
+    const other=n.board?n.hands[twin].freq:handFrequency(twin,n.hands[twin]);
+    const shifts=other.map((p,i)=>Math.abs(p-first[i]));
     const i=shifts.indexOf(Math.max(...shifts));
-    if(shifts[i]>=.1)return {peer:twin,tip:(n.board?context(n,key).tip||'':'')+`只換花色搭配，${key} ${actionLabel(n.actions[i],n)}的比例是 ${rate(h.freq[i])}，${twin} 則是 ${rate(n.hands[twin].freq[i])}。`};
+    if(shifts[i]>=.1)return {peer:twin,tip:(n.board?context(n,key).tip||'':'')+`只換花色搭配，${key} ${actionLabel(n.actions[i],n)}的比例是 ${rate(first[i])}，${twin} 則是 ${rate(other[i])}。`};
   }
   return context(n,key);
 }

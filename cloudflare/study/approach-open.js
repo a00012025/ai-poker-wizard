@@ -6,18 +6,18 @@ import {classes} from './hand-classes.js';
 import {gap} from './frequency.js';
 import {chart} from './lesson-chart.js';
 
-const stages=['c30','i25','t10237','t11594','i15'];
-const labels=['ChipEV','剩 250 人','剩 180 人','剩 160 人','剩 152 人'];
+const stages=['f7979','i25','t10237','t11594','i15'];
+const labels=['ChipEV 2bb','剩 250 人','剩 180 人','剩 160 人','剩 152 人'];
 const tags=['翻前','開池','30bb','等碼','ICM','泡沫','BB'];
 const round=x=>+x.toFixed(2);
 const pct=x=>round(100*x);
 const ids=seat=>stages.map(p=>p+'-'+seat);
-const bb=(p,seat)=>p+'-BB-'+seat;
+const bb=(p,seat)=>p==='f7979'?'ap-7979-'+seat+'-BB-R2':p+'-BB-'+seat;
 const ev=' GTOW EV';
 
 function sources(seat,first){
   const series=ids(seat),id=first+'-'+seat;
-  return [id,...series.filter(k=>k!==id),'f7979-'+seat,...stages.map(p=>bb(p,seat))];
+  return [id,...series.filter(k=>k!==id),'c30-'+seat,...stages.map(p=>bb(p,seat))];
 }
 
 function opening(id,hand){
@@ -80,6 +80,7 @@ function risk(){
 
 export const approachOpen=[
   {
+    approachStudy:'approach/equal/UTG/180/A9o/raise/250',
     id:'approach-open-ace',title:'泡沫前的 UTG，為什麼 A9o 開得比 QJo 多？',
     focus:'A9o',tags:[...tags,'UTG','A9o','QJo','阻擋'],
     nodeIds:sources('UTG','t10237'),
@@ -89,9 +90,9 @@ export const approachOpen=[
     feedback:'先想像大盲拿到 AKo。你比較希望少碰到一次他的全下，還是少碰到一次他的跟注？拿一張 A，兩件事都有可能發生，要看他怎麼打 AKo。',
     sections:[
       {title:'先找出範圍在哪個階段最緊',paragraphs:[
-        '先從只計算籌碼期望值的 ChipEV 開始。底池有 2.5bb，UTG 開到 2.1bb，後面還有七家。改用把籌碼換成預期獎金的 ICM，四個階段都開到 2bb。圖裡只算這個小加注，直接推 30bb 的部分另計。',
-        '這場比賽從一千人開始，剩 250、180、160、152 人，分別是原本的 25%、18%、16%、15.2%。先看四個同樣開到 2bb 的點。最少開的時間反而在剩 250 人，接下來三次範圍都稍微變寬。',
-        '再換一套 ChipEV 解，把開池也固定為 2bb，頻率是 18.6%，仍比四個獎金階段高。這樣可以檢查結論對開池大小有多敏感。後面各家能選的加注尺寸還有差異，無法把整段落差都歸給 ICM。',
+        '底池有 2.5bb，UTG 後面還有七家。先把開池尺寸固定在 2bb。只算籌碼期望值的 ChipEV 解會開 18.6%。換成把籌碼換算成預期獎金的 ICM，這個數字會怎麼走？',
+        '這場比賽從一千人開始，剩 250、180、160、152 人，分別是原本的 25%、18%、16%、15.2%。把四個階段依序排開。最少開的時間反而在剩 250 人，接下來三次範圍都稍微變寬。',
+        '另一套 ChipEV 解開到 2.1bb，開池率是 19.0%。兩套都比四個獎金階段開得多。這個方向沒有因為多放 0.1bb 而改變。至於差了多少，還得看後面各家可以用哪些尺寸 3bet。',
       ],chart:chart('UTG 拿到所有起手牌時，小加注開池的頻率',()=>history('UTG'),
         '剩 250 人到剩 180 人，若只把原本那張表往外多圈幾格，原來就有在開、現在該減少的牌會全部漏掉。','raise','%',2)},
       {title:'手上這張 A，能少遇到幾組強牌？',paragraphs:[
@@ -105,7 +106,7 @@ export const approachOpen=[
         '假設中間六家都蓋到大盲。剩 180 人，他拿 JTs 全跟。翻牌 J♠️6🔷2❤️，兩家同時中 J，QJo 的踢腳領先。換成大盲拿 KJo，八成多也會跟，這次就輪到你被壓住。你手上這張 J，會一起減少這兩種對手。',
         '再看 Q。它能把大盲的 QQ 從六組擋到剩三組，聽起來很好。偏偏這一桌大盲拿 QQ 幾乎都跟，少掉三組 QQ，對你會不會在翻前被加注沒什麼幫助。',
       ],chart:chart('同樣有十二組，UTG 拿 QJo 小加注的頻率',()=>history('UTG','QJo'),
-        'ChipEV 若同樣開到 2bb，QJo 也只開約 48%，和開到 2.1bb 的結果差不少。沿著四個 ICM 階段往下讀，才看得出它一路減少。','raise','%',2)},
+        '把 2.1bb 的 ChipEV 解拿來比，QJo 從 66.5% 降到約 52%。固定 2bb，卻從約 48% 升到 52%。選哪一張表作基準，連最初調整的方向都會顛倒。','raise','%',2)},
       {title:'同樣能加到 7bb，大盲的 AKo 去哪了？',paragraphs:[
         '挑剩 180 人和剩 152 人兩桌。UTG 都開到 2bb，後面一路棄牌，大盲都可以跟、加到 7bb 或直接推 30bb。剩 160 人那一桌只能小加到 10bb，先留到旁邊。',
         '拿 A9o 最怕的情形之一，是開完被推，得拿剩下的 28bb 去跟才有機會攤牌。剩 180 人，大盲拿 AKo 有七成多直接推。你手上那張 A 拿掉三組 AKo，相當於少碰到 3 × 72.32%，約 2.17 組直接推的牌。',
@@ -130,6 +131,7 @@ export const approachOpen=[
     resolution:'還有約六成會開。這一桌大盲的 AKo 有 91% 平跟，另一個加注尺寸是 10bb。只用某一家少推幾組去預測 UTG 怎麼開，連相鄰的階段都可能猜錯。',
   },
   {
+    approachStudy:'approach/equal/HJ/152/87s/raise/160',
     id:'approach-open-connectors',title:'HJ 的 87s 回到開池範圍，76s 也能跟著開嗎？',
     focus:'87s',tags:[...tags,'LJ','HJ','CO','同花連張','87s','76s'],
     nodeIds:[...sources('HJ','i15'),...ids('LJ'),...ids('CO')],
@@ -139,7 +141,7 @@ export const approachOpen=[
     feedback:'先看兩手各自中一對能贏誰。假設大盲拿 96o，開出一張 6，76s 跟他一起中對。換成 87s，翻出一張 7 或 8，誰有一對？',
     sections:[
       {title:'從哪一個階段開始，這手又值得開了？',paragraphs:[
-        '先把五張表排在一起。ChipEV 只看籌碼，HJ 開到 2.1bb，四組 87s 都開。換一套同樣只算籌碼、開到 2bb 的解，也全部開。至少在這兩套解裡，少加 0.1bb 沒有改變 87s 的選擇。',
+        '先把五張表排在一起，每一張都開到 2bb。只算籌碼時，HJ 拿到四組 87s 全都開。把 ChipEV 解換成開到 2.1bb 的版本，四組也都開。多放 0.1bb，這手牌的選擇一樣。',
         '再固定開到 2bb，用 ICM 把籌碼換成預期獎金。千人賽剩 25% 和 18% 時，開池比棄牌都少了約 0.002 GTOW EV。打到剩 16%，開池才以 0.0007 反超棄牌。剩 15.2%，兩個行動又幾乎打平。',
         '從剩 180 人到剩 160 人，整個 HJ 的開池率只從 27.71% 變成 28.95%。一手同花牌只有四組，全部加回去也只占起手牌的 0.30%。所以整體看起來動得不多，落到自己手上的這一格，建議可能剛好相反。',
       ],chart:chart('輪到 HJ 首先入池，87s 小加注的頻率',()=>history('HJ','87s'),
@@ -174,6 +176,7 @@ export const approachOpen=[
     resolution:'76s 還有約 12% 會開，開池和棄牌只差 0.00013 GTOW EV。點數排在前面通常能中更高的對，碰到同一批會跟注的牌，卻不保證每一格都按點數排序。',
   },
   {
+    approachStudy:'approach/equal/BTN/152/22/raise/160',
     id:'approach-open-button',title:'BTN 又開到快一半，大盲明明更少棄牌，錢從哪裡來？',
     focus:'22',tags:[...tags,'BTN','22','98o','K5o','風險溢價'],
     nodeIds:sources('BTN','i15'),
@@ -183,9 +186,9 @@ export const approachOpen=[
     feedback:'大盲讓你花 2bb 拿著位置看翻牌，和他把價格抬到 10bb，要你再決定一次，對開池範圍最底下那幾手牌，差別很大。',
     sections:[
       {title:'哪一張開池表最像 ChipEV？',paragraphs:[
-        '前面五家棄牌，BTN 要不要先加注？只算籌碼的 ChipEV 解開到 2.1bb，頻率 48.84%。另一套開到 2bb 的 ChipEV 解是 48.70%。這裡只算小加注開池，先把接近一半當成比較的起點。',
+        '前面五家棄牌，BTN 要不要先加注？只算籌碼的 ChipEV 解開到 2bb，頻率是 48.70%。另一套開到 2.1bb 的解是 48.84%。這裡只算小加注開池，先把接近一半當成比較的起點。',
         '用 ICM 計算預期獎金，四個階段都開到 2bb。剩下原本的 25%，開池率先降到 45% 左右。剩 18% 時更緊，直到剩 16% 才開始增加。剩 15.2%，開池率又回到接近一半。',
-        '如果把第一張跟最後一張疊起來，面積相差不到一個百分點。拿 22 來看，兩套 ChipEV 分別是全蓋和約一成開。剩 152 人卻開到六成七。即使把開池尺寸改成一樣，兩張表裡的牌也不見得相同。',
+        '如果把第一張跟最後一張疊起來，面積相差不到一個百分點。拿 22 來看，ChipEV 開 2bb 時約一成開，開 2.1bb 時全蓋。剩 152 人卻開到六成七。即使把開池尺寸改成一樣，兩張表裡的牌也不見得相同。',
       ],chart:chart('一路蓋到 BTN，小加注開池的頻率',()=>history('BTN'),
         '剩 250 人打到剩 180 人，BTN 整體收緊，54s 卻從約 26% 增加到 82%。整張開池表在縮，個別手牌還是可能往外長。','raise','%',2)},
       {title:'先找出誰讓你多看了翻牌',paragraphs:[

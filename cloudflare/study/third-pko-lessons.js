@@ -2,6 +2,7 @@ import nodes from './data.js';
 import {gap,handCombos} from './frequency.js';
 import {opposition} from './opposition.js';
 import {chart} from './lesson-chart.js';
+import {rate} from './third-weights.js';
 
 const chip='cold-8026-',ordinary='cold-11601-',knockout='cold-11969-';
 const icm='cold-11617-',pko='cold-11943-';
@@ -11,11 +12,6 @@ const round=x=>+x.toFixed(2);
 const pct=p=>round(100*p);
 const model=['ChipEV','一般賽','PKO'];
 const short=[chip,ordinary,knockout];
-
-function rate(id,code,h){
-  const n=nodes[id],i=n.actions.findIndex(a=>a.code===code);
-  return pct(h?n.hands[h].freq[i]:n.actions[i].freq);
-}
 
 const range=(id,h,code)=>opposition(nodes[id],h).find(g=>g.code===code);
 const weight=(g,names)=>g.kept.reduce((s,r)=>s+(names.includes(r.name)?r.w:0),0);

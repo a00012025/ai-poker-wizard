@@ -56,7 +56,7 @@ test('after a squeeze the opener and the cold caller face different decisions an
 
 test('blind limp-jams account for the initial limp before applying hand-specific shove frequency',()=>{
   assert.deepEqual(values('bounty-blind-king',1),[0,4.69,1.37,0]);
-  assert.deepEqual(values('bounty-blind-king',2),[47.8,49.2,50.2,47.7]);
+  assert.deepEqual(values('bounty-blind-king',2),[47.7,49.2,50.5,47.7]);
   assert.deepEqual(values('bounty-blind-king',3),[.1745,.03398,.02339]);
   assert.deepEqual(values('blind-bounty',2),[5.96,0,2.24,4.69]);
   assert.deepEqual(values('blind-bounty',3),[36.9,38.5,40.2]);

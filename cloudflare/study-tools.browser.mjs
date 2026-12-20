@@ -45,6 +45,7 @@ function unreadable({labels,marks=[]}){
 }
 
 const examples=[
+  ['approach/near/UTG/chip/AQo/raise/750/changes',320,['.approach .hand-matrix button','.phase-timeline b']],
   ['jam/30/CO/BTN/AJo',320,['.jam-focus b','.jam-chip strong','.jam-chip small','.jam-cut span','.jam-edge b']],
   ['tree/c30-BTN/A5s/0',320,['.tree-heading select','.tree-actions button span','.tree-group button b']],
   ['tree/c30-BB-limp/AA',1280,['.tree-actions button span']],

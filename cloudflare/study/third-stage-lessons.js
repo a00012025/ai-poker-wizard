@@ -4,6 +4,7 @@ import {opposition} from './opposition.js';
 import {chart} from './lesson-chart.js';
 import tables from './icm.json' with {type:'json'};
 import {pair} from './pressure-pair.js';
+import {comboWeight,rate} from './third-weights.js';
 
 const even=[9648,11564],short=[9572,11601];
 const cold=(key,slot)=>'cold-'+key+'-'+slot;
@@ -15,11 +16,6 @@ const pct=p=>two(100*p);
 const ev=' GTOW EV';
 const byStage=(tables,label,value)=>tables.map((key,i)=>[label+(i?' 152 人':' 250 人'),value(key)]);
 
-function rate(id,code,h){
-  const n=nodes[id],i=n.actions.findIndex(a=>a.code===code);
-  return pct(h?n.hands[h].freq[i]:n.actions[i].freq);
-}
-
 function shoveEdge(id,h){
   const smaller=Math.max(handEV(id,h,'C'),handEV(id,h,'R6'));
   return +(handEV(id,h,'R30')-smaller).toFixed(5);
@@ -28,7 +24,7 @@ function shoveEdge(id,h){
 function bbShoves(key,ranks){
   const n=nodes[bb(key)],i=n.actions.findIndex(a=>a.code==='R30');
   return two(Object.entries(n.hands).filter(([h])=>ranks.test(h))
-    .reduce((s,[,r])=>s+r.reach*r.freq[i],0));
+    .reduce((s,[h,r])=>s+comboWeight(h,r,i),0));
 }
 
 function coldPrices(){

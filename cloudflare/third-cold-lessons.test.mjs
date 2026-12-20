@@ -105,7 +105,9 @@ test('the opener discounts A3o before counting the 12bb raise and uses directed 
   assert.equal(n.hands.A3o.reach,.2448);
   assert.equal(n.hands.A3o.freq[n.actions.findIndex(a=>a.code==='R12')],.5666);
   assert.deepEqual(risk,[14.93,4.81,13.91,2.59,15.97]);
-  assert.deepEqual(raise,[89.72,100,97.23,51.55,0]);
+  assert.deepEqual(raise,[89.72,100,97.23,51.56,0]);
+  const king=source(11601,'cold-CO').hands.K4o;
+  assert.equal(raise[3],round(100*.5155*12/king.reach));
   assert.deepEqual(equity,[30.6,33.75,19.74,28.82]);
   assert.equal(source(11601,'cold-CO').hands['43s'].freq[1],1);
   assert.equal(source(11601,'cold-CO').hands.K4o.ev[2],.00048);

@@ -1,7 +1,7 @@
 import {actionColor} from './action-colors.js';
 import {actionLabel,approximate,matrixCells} from './evidence.js';
 
-import {ranks} from './hand-classes.js';
+import {ranks,handFrequency} from './hand-classes.js';
 const guides={
   top:['QQ+','如果直接推，哪些原本願意跟小加注或再加注詐唬的牌會蓋掉？拿 QQ 打蓋 A 小踢腳，能省掉翻出 A 被反超的風險。換成 AA，通常更希望這些牌進來付錢。'],
   middle:['77–JJ','先數對手願意繼續的兩高張。例如 KT 對 77 有兩張高牌，對 JJ 卻只剩 K 比口袋對大。從 77 換成 JJ，讓 KT 跟進來的價值也會改變。'],
@@ -41,9 +41,9 @@ export function compose(n){
   const actionMass=n.actions.map(()=>0);
   let total=0;
   matrixCells(n).forEach(({name},i)=>{
-    const mass=n.mass[i]/100;
+    const mass=n.hands[name]?.reach??n.mass[i]/100;
     if(!(mass>0))return;
-    const freq=n.hands[name]?.freq||approximate(n,name);
+    const freq=handFrequency(name,n.hands[name])||approximate(n,name);
     if(!freq)return;
     const id=familyOf(name);
     if(!groups.has(id))groups.set(id,{id,mass:0,hands:[],actionMass:n.actions.map(()=>0)});

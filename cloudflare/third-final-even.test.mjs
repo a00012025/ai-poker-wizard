@@ -131,6 +131,14 @@ test('the overcard count removes the small blind cards, then the opener weighs t
   assert.equal(back.actor,'CO');
   assert.deepEqual(values(2,0),[54.38,17.22,13.01,22.13]);
   assert.deepEqual(values(2,1),[20.69,99.79,.16,99.86]);
+  const reference=at(chip,'CO-back').hands;
+  const rates=[['JJ',3],['QQ',1]].map(([hand,i])=>{
+    const r=reference[hand];
+    return round(100*r.freq[i]/r.freq.reduce((x,y)=>x+y));
+  });
+  assert.deepEqual(rates,[95.11,98.72]);
+  const comparison=thirdFinalEven[2].sections[1].paragraphs.join('');
+  for(const rate of rates)assert.ok(comparison.includes(rate+'%'),rate);
   const flop=['99','TT','JJ','QQ'].map(h=>versus('CO-SB',h,'R6')[2]);
   assert.deepEqual(flop,[77.54,67.02,53.85,37.78]);
   assert.deepEqual(values(2,2),flop);

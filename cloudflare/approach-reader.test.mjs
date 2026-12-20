@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {studyText} from './study/documents.js';
+import {library} from './study/catalog.js';
+import {readerData} from './study/reader.js';
+import {approachCases,approachIds,approachState} from './study/approach-model.js';
+import {tools} from './study/navigation.js';
+import {toolAssets} from './study/tool-assets.js';
+
+test('discoverable stage pages include the price, direction of RP, all eight stacks and the selected hand in copied text',()=>{
+  const path='/study/approach/near/HJ/250/33/raise/chip';
+  const text=studyText(path);
+  assert.ok(tools.some(([k])=>k==='approach'));
+  assert.deepEqual(toolAssets('approach'),['meta','icm']);
+  assert.deepEqual(approachIds(['approach']),approachIds(path.split('/').slice(2)));
+  for(const str of ['ChipEV','25%','18%','16%','15.2%','38bb','33','29.77','25.34','A5o','2bb','RP','86.3%','/study/spot/i25a-HJ/33'])assert.ok(text.includes(str),str);
+  assert.doesNotMatch(text,/F-F-|undefined|NaN/);
+  assert.ok(!studyText(path+'/extra'));
+  const list=studyText('/study/index/approach');
+  for(const path of approachCases())assert.ok(list.includes('/study/'+path),path);
+});
+
+test('the ICM opening chapter distinguishes the first crossover from the later Q9o switch',()=>{
+  const lesson=library.find(l=>l.id==='core-icm-rfi');
+  const seen=lesson.sections.map(s=>s.chart?.rows.map(([,x])=>x));
+  assert.ok(seen.some(s=>JSON.stringify(s)===JSON.stringify([28.9,31.4,32.1,26.8,35.2,22.6,38.9,19.9])));
+  assert.ok(seen.some(s=>JSON.stringify(s)===JSON.stringify([0,45.3,0,0,43.3,0,100,0])));
+  for(const p of ['i25a','t10246','t11623','t11617']){
+    assert.ok(lesson.nodeIds.includes(p+'-HJ')&&lesson.nodeIds.includes(p+'-CO'));
+  }
+});
+
+test('the main ICM lesson and its follow-on chapters have a working 25 percent comparison with a priced action',()=>{
+  const courses=library.filter(l=>l.id.startsWith('approach-'));
+  assert.ok(courses.length>=18);
+  for(const role of ['jacks','blockers','short'])assert.ok(courses.some(l=>l.id==='approach-four-'+role));
+  const core=library.find(l=>l.id==='core-icm-rfi');
+  for(const lesson of [core,...courses]){
+    const settings=readerData(lesson).lesson;
+    const state=approachState(settings.approachStudy?.split('/')||[]);
+    assert.ok(state,lesson.id);
+    assert.ok(state.points.some(p=>p.step==='250'));
+    assert.ok(state.points.some(p=>p.step==='chip'));
+    assert.equal(state.hand,lesson.focus);
+    const md=studyText('/study/lesson/'+lesson.id);
+    assert.ok(md.includes('/study/'+settings.approachStudy));
+  }
+});
+
+test('a pure JJ call can lose over four combos upstream, without fabricating a fold at the next stage',()=>{
+  const text=studyText('/study/approach/equal/BB-BTN4-jam/160/JJ/call/180');
+  for(const [stage,weight,value] of [['180','5.18','2.33346'],['160','0.55','1.84294']]){
+    const row=text.split('\n').find(s=>s.startsWith('- 剩 '+stage+' 人'));
+    assert.ok(row.includes('JJ 跟全下 100%'));
+    assert.ok(row.includes(weight+' 組'));
+    assert.ok(row.includes(value));
+  }
+  const absent=text.split('\n').find(s=>s.startsWith('- 剩 152 人'));
+  assert.ok(!absent.includes('JJ 棄牌'));
+  assert.ok(!absent.includes('JJ 跟注 0%'));
+  assert.doesNotMatch(absent,/\bEV\b/);
+});

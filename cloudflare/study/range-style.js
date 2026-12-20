@@ -14,6 +14,7 @@ export const rangeStyle=`
   letter-spacing:-.025em;font-variant-numeric:tabular-nums;
   touch-action:manipulation;
 }
+.hand-matrix [data-absent]{background:repeating-linear-gradient(135deg,var(--bg) 0 5px,var(--paper) 5px 7px)}
 .hand-matrix[role=group]>button:is([aria-pressed=true],:focus-visible){
   z-index:2;outline:2px solid var(--fg);outline-offset:-2px;
   box-shadow:0 0 0 1px var(--bg);

@@ -4,6 +4,8 @@ import {thirdFinalShort} from './study/third-final-short.js';
 import nodes from './study/data.js';
 import panels from './study/third.json' with {type:'json'};
 import {thirdIds} from './study/third.js';
+import {classes} from './study/hand-classes.js';
+import equities from './study/showdown.json' with {type:'json'};
 
 function lesson(name){
   const l=thirdFinalShort.find(l=>l.id==='third-final-short-'+name);
@@ -44,7 +46,20 @@ test('the 10bb small blind faces two 2bb opens with all intervening seats folded
 
 test('after the big blind folds KTo loses its equity lead over 22 against the button call range',()=>{
   const [,,,calls,gains]=values('button');
-  assert.deepEqual(calls,[32.63,34.4,38.82,39.23]);
+  assert.deepEqual(calls,[32.63,34.4,38.83,39.23]);
+  // No hand continuing from UTG contains a deuce. The small difference
+  // between 5.9994 and six combinations of 66 and KK crosses a rounding boundary.
+  const opener=nodes[panels[17636]['UTG-back']];
+  const matrix=equities.matrix[classes.indexOf('22')];
+  let mass=0,won=0;
+  for(const [h,r] of Object.entries(opener.hands)){
+    if(!r.freq[1])continue;
+    assert.ok(!h.includes('2'));
+    mass+=r.reach*r.freq[1];
+    won+=r.reach*r.freq[1]*matrix[classes.indexOf(h)];
+  }
+  assert.ok(Math.abs(mass-144.1908)<1e-10);
+  assert.equal(calls[2],+(won/mass/100).toFixed(2));
   assert.deepEqual(gains,[-.01693,.07003,.12472,.00591]);
   const back=nodes[panels[17636]['BTN-back']];
   assert.equal(back.line[0],'F-F-F-F-F-R2-R10-F');

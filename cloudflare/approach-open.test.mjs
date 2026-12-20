@@ -6,7 +6,7 @@ import pressure from './study/icm.json' with {type:'json'};
 import showdown from './study/showdown.json' with {type:'json'};
 import {classes} from './study/hand-classes.js';
 
-const route=['c30','i25','t10237','t11594','i15'];
+const route=['f7979','i25','t10237','t11594','i15'];
 const left=[250,180,160,152];
 const table=remaining=>pressure.find(t=>t.field===1000&&t.track==='equal'&&t.remaining===remaining);
 const lesson=key=>approachOpen.find(l=>l.id==='approach-open-'+key);
@@ -24,9 +24,9 @@ const evDiff=(id,hands)=>hands.map(h=>{
 test('the three openers compare unraised 30bb pots and the exact BB response after all intervening folds',()=>{
   assert.equal(approachOpen.length,3);
   for(const [key,seat,h,raises] of [
-    ['ace','UTG','A9o',[8.2,7.5,7,10,7]],
-    ['connectors','HJ','87s',[8.2,7.5,8,10,10]],
-    ['button','BTN','22',[8.2,7.5,8,8,10]],
+    ['ace','UTG','A9o',[7.5,7.5,7,10,7]],
+    ['connectors','HJ','87s',[7.5,7.5,8,10,10]],
+    ['button','BTN','22',[7.5,7.5,8,8,10]],
   ]){
     const l=lesson(key),{hero,villain,remaining,track}=l.pressurePreset;
     assert.equal(track,'equal');
@@ -37,7 +37,7 @@ test('the three openers compare unraised 30bb pots and the exact BB response aft
     assert.equal(new Set(l.nodeIds).size,l.nodeIds.length);
     for(const id of l.nodeIds)assert.deepEqual(nodes[id].stacks,Array(8).fill(30),id);
     for(const [i,p] of route.entries()){
-      const open=p+'-'+seat,bb=p+'-BB-'+seat,a=nodes[open],b=nodes[bb];
+      const open=p+'-'+seat,bb=i?p+'-BB-'+seat:'ap-7979-'+seat+'-BB-R2',a=nodes[open],b=nodes[bb];
       assert.ok(l.nodeIds.includes(open)&&l.nodeIds.includes(bb));
       assert.equal(a.positions[hero],seat);
       assert.equal(a.line[0],Array(hero).fill('F').join('-'));
@@ -46,9 +46,13 @@ test('the three openers compare unraised 30bb pots and the exact BB response aft
       assert.ok(a.hands[h].reach>0);
       assert.equal(b.actor,'BB');
       assert.equal(b.gametype,a.gametype);
-      assert.equal(b.line[0],Array.from({length:7},(_,j)=>j===hero?(i?'R2':'R2.1'):'F').join('-'));
+      assert.equal(b.line[0],Array.from({length:7},(_,j)=>j===hero?'R2':'F').join('-'));
       assert.equal(b.actions.find(v=>!v.jam&&v.code.startsWith('R')).code,'R'+raises[i]);
     }
+    const secondary=nodes['c30-'+seat];
+    assert.ok(l.nodeIds.includes('c30-'+seat));
+    assert.equal(secondary.actions[1].code,'R2.1');
+    assert.equal(secondary.hands[h].freq[1],seat==='HJ'?1:0);
     const matched='f7979-'+seat;
     assert.ok(l.nodeIds.includes(matched));
     assert.equal(nodes[matched].mode,'ChipEV');
@@ -68,7 +72,7 @@ test('UTG changes which offsuit hands it opens even while its overall range wide
   assert.deepEqual(ace,opening('UTG','A9o'));
   assert.deepEqual(jack,opening('UTG','QJo'));
   assert.deepEqual(ace,[0,26.9,60.79,60.54,49.49]);
-  assert.deepEqual(jack,[66.5,52.35,30.29,14.13,8.76]);
+  assert.deepEqual(jack,[47.59,52.35,30.29,14.13,8.76]);
   const bb=['t10237-BB-UTG','i15-BB-UTG'].map(id=>nodes[id]);
   assert.deepEqual(ak,bb.flatMap(n=>[1,3].map(i=>round(100*n.hands.AKo.freq[i]))));
   // A9o removes three AA, one AKs and three AKo. QJo removes none of these four classes.
@@ -79,7 +83,7 @@ test('UTG changes which offsuit hands it opens even while its overall range wide
     },0)))));
   assert.deepEqual(blocked,[20.62,27.49,11.52,16.03]);
   assert.deepEqual(bb.map(n=>round(100*n.hands.QQ.freq[1])),[99.99,100]);
-  assert.deepEqual(opening('UTG','A2s'),[0,100,100,100,100]);
+  assert.deepEqual(opening('UTG','A2s'),[26.13,100,100,100,100]);
   assert.equal(round(100*nodes['t11594-BB-UTG'].hands.AKo.freq[1]),91.04);
   assert.deepEqual(edges,evDiff('i15-UTG',['A9o','QJo','A2s','ATo']));
   assert.deepEqual(edges,[-.00007,-.0003,.01471,.02458]);
@@ -110,7 +114,7 @@ test('87s and 76s separate at HJ even with the same 10bb reraise size and revers
 test('BTN gains are weighted by physical combinations, including every class at both late stages',()=>{
   const [all,bb,risk,groups,leaders,edges]=values('button');
   assert.deepEqual(all,opening('BTN'));
-  assert.deepEqual(all,[48.84,44.76,43.41,46.29,48.92]);
+  assert.deepEqual(all,[48.7,44.76,43.41,46.29,48.92]);
   assert.deepEqual(bb,['t10237','t11594'].flatMap(p=>[1,3].map(j=>round(100*nodes[p+'-BB-BTN'].actions[j].freq))));
   assert.deepEqual(risk,left.map(m=>round(100*table(m).rp[5*8+7])));
   assert.deepEqual(risk,[9.04,12.67,13.89,13.91]);

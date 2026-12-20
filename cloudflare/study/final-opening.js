@@ -101,7 +101,8 @@ export function finalOpening(t,spot,hand,reference){
   const regular=entries[1],seat=seats.indexOf(spot);
   const cap=Math.min(regular.depth,Math.max(...t.stacks.slice(seat+1)));
   const rows=sizeRows(entries,hand,cap);
-  const shares=entries.map(n=>actionShares(n,hand));
+  // Keep the precision of the actual size rows for the rounding note.
+  const shares=entries.map(n=>actionShares(n,hand,true));
   const heading=spot+' '+regular.depth+'bb · '+(hand||'全範圍');
   const paths=ids.map(key=>'/study/spot/'+key+(hand?'/'+hand:''));
   const moves=shares.slice(1).map((s,i)=>[formats[i]+' → '+formats[i+1],insight(shares[i],s)]);

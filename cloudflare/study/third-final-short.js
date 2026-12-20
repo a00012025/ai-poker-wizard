@@ -4,6 +4,7 @@ import {opposition} from './opposition.js';
 import {chart} from './lesson-chart.js';
 import tables from './icm.json' with {type:'json'};
 import {pair} from './pressure-pair.js';
+import {comboWeight,rate} from './third-weights.js';
 
 const ft='cold-17636-',pko='cold-17128-',bubble='cold-11601-';
 const utg='t17636-UTG',co='t17636-CO',btn='t17636-BTN';
@@ -11,11 +12,9 @@ const round=x=>+x.toFixed(2);
 const pct=p=>round(100*p);
 const ev=' GTOW EV';
 
-const rate=(id,code)=>pct(nodes[id].actions.find(a=>a.code===code).freq);
-
 function combos(id,code,hands){
   const n=nodes[id],i=n.actions.findIndex(a=>a.code===code);
-  return round(Object.entries(n.hands).reduce((s,[h,r])=>s+(hands.test(h)?r.reach*r.freq[i]:0),0));
+  return round(Object.entries(n.hands).reduce((s,[h,r])=>s+(hands.test(h)?comboWeight(h,r,i):0),0));
 }
 
 const equity=(id,code,h)=>pct(opposition(nodes[id],h).find(g=>g.code===code).eq);

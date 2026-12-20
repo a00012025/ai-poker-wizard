@@ -1,5 +1,6 @@
 import nodes from './data.js';
 import {actionOverlap} from './action-overlap.js';
+import {comboWeight,rate} from './third-weights.js';
 import {gap} from './frequency.js';
 import {opposition} from './opposition.js';
 import {chart} from './lesson-chart.js';
@@ -14,11 +15,6 @@ const ev=' GTOW EV';
 const two=x=>+x.toFixed(2);
 const percentage=p=>two(100*p);
 
-function rate(id,code,hand){
-  const n=nodes[id],i=n.actions.findIndex(a=>a.code===code);
-  return percentage(hand?n.hands[hand].freq[i]:n.actions[i].freq);
-}
-
 function jamOverlap(){
   const {common,lost,added}=actionOverlap(nodes[chip.co],nodes[chip.btn],'jam');
   return [['兩邊都有',two(common)],['對 CO 多推',two(lost)],['對 BTN 多推',two(added)]];
@@ -29,7 +25,7 @@ function jamOverlap(){
 function countAces(id,code,ranks=/^A[2-9]/){
   const n=nodes[id],i=n.actions.findIndex(a=>a.code===code);
   const aces=Object.entries(n.hands).filter(([h])=>ranks.test(h));
-  return two(aces.reduce((s,[,r])=>s+.75*r.reach*r.freq[i],0));
+  return two(aces.reduce((s,[h,r])=>s+.75*comboWeight(h,r,i),0));
 }
 
 function aces(seat){
@@ -177,8 +173,8 @@ export const thirdCoverLessons=[
       ]),'四列都用小盲推的 EV 減去另一個選項。KJs 改走小加注，甚至比直接蓋牌還少 0.00338 GTOW EV。',null,ev)},
       {title:'被跟的時候，Q 還能算一張好牌嗎？',paragraphs:[
         '把 BTN 原本平跟的牌都攤開，小盲拿 KQo 跟這段牌單挑，估計有 45.8% 勝率，KJs 約 45.1%。但推完以後，願意再付 30bb 的還是這批人嗎？',
-        '讓大盲蓋掉。先看 CO 接小盲全下的範圍。再讓 CO 也蓋掉，改看 BTN 願意跟到底的牌。每手先乘上原本平跟的比例，再乘上接全下的比例，只剩約 3.87 組。還沒扣掉小盲的底牌，光 AQs 和 TT 就各占了約 1.66 組。',
-        '對 AQs，KQo 就算中 Q，對手也一起中，還贏你踢腳。KJs 則有 K、J 兩種對子可以超車，還有同花的機會。拿 KQo 能讓 BTN 的跟注降到約 3.4 組，比拿 KJs 的 3.84 組少。確實擋到更多跟注，真的被跟以後卻比較難贏。',
+        '先讓大盲蓋掉，看 CO 拿什麼跟。假設 CO 也蓋了，才輪到 BTN。以 AQs 為例，四組裡有 41.84% 先平跟，這部分全接，算起來約 1.67 組。TT 有六組，卻只拿 27.7% 平跟，最後接推的量也只有 1.66 組。把每手先平跟、後接推的組合加起來，扣掉小盲底牌前一共約 3.88 組。',
+        '對 AQs，KQo 就算中 Q，對手也一起中，還贏你踢腳。KJs 則有 K、J 兩種對子可以超車，還有同花的機會。拿 KQo 能讓 BTN 的跟注降到約 3.41 組，比拿 KJs 的 3.84 組少。確實擋到更多跟注，真的被跟以後卻比較難贏。',
       ],chart:chart('拿掉小盲的底牌，對各家跟全下範圍的單挑勝率',againstCallers,
         '扣掉和小盲撞牌的組合，再用每對起手牌 25 萬次模擬的勝率加權。沒推算蓋掉的暗牌，也沒算多人攤牌。下兩列還多了 CO 蓋牌這個條件。',null,'%',2)},
       {title:'小盲只加到 7bb，換 CO 拿 KJs',paragraphs:[

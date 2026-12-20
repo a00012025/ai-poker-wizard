@@ -5,6 +5,7 @@ import {opposition} from './opposition.js';
 import {gap,handCombos} from './frequency.js';
 import {chart} from './lesson-chart.js';
 import {ranks} from './hand-classes.js';
+import {comboWeight,rate} from './third-weights.js';
 
 const ft=17658,bubble=11564,chip=7979;
 const at=(key,slot)=>'cold-'+key+'-'+slot;
@@ -21,11 +22,6 @@ const weight=rows=>rows.reduce((s,row)=>s+row.w,0);
 const equity=rows=>pct(rows.reduce((s,row)=>s+row.w*row.eq,0)/weight(rows));
 const pairs=['99','TT','JJ','QQ'];
 
-function rate(id,code,h){
-  const n=nodes[id],j=n.actions.findIndex(a=>a.code===code);
-  return pct(h?n.hands[h].freq[j]:n.actions[j].freq);
-}
-
 function premiums(){
   return [['剩 152 人',bubble],['決賽桌',ft]].map(([label,key])=>{
     const table=tables.find(t=>t.id==='t'+key);
@@ -37,7 +33,7 @@ function portions(id,code,first,second){
   const n=nodes[id],i=n.actions.findIndex(a=>a.code===code);
   const parts={[first]:0,[second]:0,'其他手牌':0};
   for(const [h,v] of Object.entries(n.hands)){
-    parts[h===first||h===second?h:'其他手牌']+=v.freq[i]*v.reach;
+    parts[h===first||h===second?h:'其他手牌']+=comboWeight(h,v,i);
   }
   return Object.entries(parts).map(([h,w])=>[h,two(w)]);
 }
@@ -194,7 +190,7 @@ export const thirdFinalEven=[
       ],'底池和身後籌碼一樣，平跟的比例卻少了三十七個百分點。接下來要查的是，哪幾手反而更想留到翻後。',['call','call','jam','jam'],'%',2)},
       {title:'先把四個相鄰的口袋對排在一起',paragraphs:[
         '決賽桌拿 99，約兩成推，其他平跟。換成 TT，幾乎都推。下一手 JJ 卻幾乎全跟，再往上到 QQ 又幾乎都推。這四手沒有一手需要棄牌，連加到 12bb 都沒有用到。',
-        '只算籌碼時，JJ 有 95.11% 推，QQ 卻有 98.71% 平跟。原來換到決賽桌，CO 平跟的總量雖然少很多，單獨一手 JJ 卻往反方向跑。把「少跟一些」套在每一格，這一手會改反。',
+        '只算籌碼時，JJ 有 95.11% 推，QQ 卻有 98.72% 平跟。原來換到決賽桌，CO 平跟的總量雖然少很多，單獨一手 JJ 卻往反方向跑。把「少跟一些」套在每一格，這一手會改反。',
         '先從 TT 和 JJ 猜原因。跟到 6bb 之後，翻牌如果是 J、7、2，TT 已經遇到一張比自己大的牌，JJ 卻中了暗三條。即使不去期待中暗三條，兩手光是能不能保有超對，差距有多大？',
       ],chart:chart('決賽桌 CO 拿這四手牌回推 30bb 的頻率',()=>pairs.map(h=>[h,rate(back,'R30',h)]),
         '從 TT 換到 JJ，全下率掉了將近一百個百分點。這兩手都還是六組完整的口袋對，差別出在這一次決定。','jam','%',2)},
