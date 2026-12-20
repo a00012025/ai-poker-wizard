@@ -34,10 +34,10 @@ export const followUps = {
   icm_open:['late-flat','ft-resteal'],icm_bb:['bubble-defend','icm-price'],
   icm_threebet:['ft-four','edge-ace-king'],icm_squeeze:['squeeze-bounty','bounty-squeeze-ace'],
   icm_bvb_preflop:['bubble-complete','ft-blinds'],
-  ip_blinds:['post-price','equity-depth','postrange-spades'],blinds_ip:['blind-leads','postrange-connect','postrange-kicker','suitline-seven-club'],
+  ip_blinds:['post-price','equity-depth','postrange-spades','reply-faces'],blinds_ip:['blind-leads','postrange-connect','postrange-kicker','suitline-seven-club'],
   oop_field:['utg-caller','low-open'],ip_field:['wet-stab','suit-queens','equity-cold'],
-  bvb:['bvb-trips','post-blinds','equity-blinds'],three_ip:['mono-lead','blind-reraised','postrange-draw'],
-  three_oop:['post-initiative','four-range'],
+  bvb:['bvb-trips','post-blinds','equity-blinds','reply-blinds'],three_ip:['mono-lead','blind-reraised','postrange-draw','reply-in-position'],
+  three_oop:['post-initiative','four-range','reply-pair'],
   turn_xx:['turn-trap','turn-pair-draw','equity-middle'],turn_bc:['post-barrel','turn-air','postrange-ace','suitline-ace-kicker'],
-  turn_xrc:['turn-redraw','turn-club','postrange-reraise','suitline-queen-eight'],mixed_flop:['co-pots','equity-four','postrange-jacks']
+  turn_xrc:['turn-redraw','turn-club','postrange-reraise','suitline-queen-eight'],mixed_flop:['co-pots','equity-four','postrange-jacks','deep-reply-kings']
 };

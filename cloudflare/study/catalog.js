@@ -37,6 +37,8 @@ import {familyLessons} from './families.js';
 import {equalKnockouts} from './knockout-equal.js';
 import {knockoutPatterns} from './knockout-patterns.js';
 import {knockoutCourse} from './knockout-course.js';
+import {deepReplyLessons} from './deep-reply-lessons.js';
+import {replyLessons} from './reply-lessons.js';
 import {suitlineLessons} from './suitline-lessons.js';
 import {postrangeLessons} from './postrange-lessons.js';
 import {equityCourse} from './equity-course.js';
@@ -69,6 +71,8 @@ const postflopTopics=[
   {name:'位置與主動權',list:contrasts,summary:'固定開池者，追到冷跟、3bet 與 4bet 之後，誰還有理由繼續打？'},
   {name:'從權益到行動',list:postrangeLessons,summary:'翻牌中了對子，該收價值還是保留攤牌？看同一手牌換個花色、底池或轉牌，哪些組合改變了雙方的決定。'},
   {name:'拆開花色追到轉牌',list:suitlineLessons,summary:'從頂對的加注拆到轉牌的取價。沿著同一組底牌，區分多了哪些勝張、擋掉哪些跟注，以及這手牌到底還剩多少。'},
+  {name:'下注後，哪些牌會留下來',list:replyLessons,summary:'把對手的範圍分成棄牌、跟注和加注。看這一注能讓哪些牌放棄勝率，被跟以後還贏哪些牌，碰到加注又剩下多少機會。'},
+  {name:'80bb 4bet 底池，從小注到全下',list:deepReplyLessons,summary:'從 CO 和 BTN、LJ 和小盲兩條線出發。回到 A 高面和三連面，算出哪幾手牌能打第二槍，哪幾手能接轉牌的全下。'},
   {name:'同一組翻牌，換個位置',list:textureCourse,summary:'從兩盲到前位交手，先還原翻前的組合，再對照 SRP、3bet 和 4bet 底池裡的下注頻率。'},
   {name:'跨碼量讀翻牌報表',list:reportCourse,summary:'固定位置和牌面家族，對照不同深度的範圍與下注。從盲注戰看到 4bet 底池。'},
   {name:'4bet 底池',list:fourbet,summary:'在還有後手的 4bet pot，追到兩家各自帶了什麼牌走到 Turn。'},
