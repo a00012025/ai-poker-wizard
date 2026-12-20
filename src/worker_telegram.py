@@ -14,12 +14,13 @@ from src.telegram_webhook import dispatch_update
 
 
 class ScopedDatabase(Database):
-    async def get_analytics_metrics(self):
+    async def get_analytics_metrics(self, *, mcp=False):
         if self.pool.uid != self.admin_id:
             raise PermissionError("Administrator report only")
         async with self.pool.acquire() as conn:
             await conn.execute("SET LOCAL ROLE apw_report")
-            return dict(await conn.fetchrow("SELECT * FROM private.usage_report"))
+            sql = "SELECT * FROM private.mcp_usage_report" if mcp else "SELECT * FROM private.usage_report"
+            return dict(await conn.fetchrow(sql))
 
     async def get_user_gto_token(self, user_id):
         if self.provider:

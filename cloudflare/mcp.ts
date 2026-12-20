@@ -42,10 +42,10 @@ function failure(id:Id|null,code:number,message:string,status=200) {
   return Response.json({jsonrpc:'2.0',id,error:{code,message}},{status,headers});
 }
 
-function toolOutput(id:Id,value:object|string) {
+function toolOutput(value:object|string) {
   const content=[{type:'text',text:typeof value==='string'?value:JSON.stringify(value)}];
-  return success(id,typeof value==='string'?{content,isError:true}:
-    {content,structuredContent:value,isError:false});
+  return typeof value==='string'?{content,isError:true}:
+    {content,structuredContent:value,isError:false};
 }
 
 async function boundedBody(request:Request) {
@@ -108,13 +108,13 @@ async function searchArticles(id:Id,args:Record<string,unknown>,env:Env,uid:numb
   if (typeof query!=='string' || [...query].length>160 || (!query.trim() && tags===null) ||
       typeof limit!=='number' || !Number.isInteger(limit) || limit<1 || limit>8 ||
       (game_format!==null && game_format!=='cash' && game_format!=='mtt'))
-    return toolOutput(id,'Invalid article query');
+    return toolOutput('Invalid article query');
   // Validate against the same vocabulary that FastMCP publishes to clients.
   const spec=filters.tags.anyOf.find(s=>'items' in s);
   if (tags!==null && (!spec || !Array.isArray(tags) || tags.length<spec.minItems || tags.length>spec.maxItems ||
-      !tags.every(tag=>spec.items.enum.includes(tag)))) return toolOutput(id,'Invalid article tags');
+      !tags.every(tag=>spec.items.enum.includes(tag)))) return toolOutput('Invalid article tags');
   if (source!==null && (typeof source!=='string' || !filters.source.anyOf.some(s=>s.enum?.includes(source))))
-    return toolOutput(id,'Invalid article source');
+    return toolOutput('Invalid article source');
   const db=database(env);
   if (!db) return failure(id,-32603,'Article index unavailable',503);
   const term=query.trim();
@@ -124,19 +124,82 @@ async function searchArticles(id:Id,args:Record<string,unknown>,env:Env,uid:numb
     p_query:term,p_limit:limit,p_game_format:game_format,p_embedding:embedding,p_tags:tags,p_source:source,
   });
   if (error || !object(data)) return failure(id,-32603,'Article index unavailable',503);
-  return toolOutput(id,data);
+  return toolOutput(data);
 }
 
-async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
-                        catalog:Catalog) {
+type Context={waitUntil(work:Promise<void>):void};
+
+function queryTopics(name:string,args:Record<string,unknown>,catalog:Catalog) {
+  const topics=new Set<string>();
+  if (name===catalog.strategy?.tool.name) {
+    const tags=catalog.strategy.tool.inputSchema.properties.tags.anyOf.find(s=>'items' in s);
+    const words=typeof args.query==='string'?args.query.toLowerCase().split(/[^a-z0-9]+/).join(' '):'';
+    for (const tag of tags?.items.enum??[]) {
+      if ((Array.isArray(args.tags) && args.tags.includes(tag)) ||
+          (' '+words+' ').includes(' '+tag.replaceAll('-',' ')+' ')) topics.add(tag);
+      if (topics.size===6) break;
+    }
+    if (args.game_format==='cash' || args.game_format==='mtt') topics.add(args.game_format);
+  }
+  const query=name==='search_solver_solutions' && object(args.query)?args.query:null;
+  if (query && (query.format==='icm' || query.format==='pko' || query.format==='chipev'))
+    topics.add(query.format==='chipev'?'chip-ev':query.format);
+  const spot=object(args.spot)?args.spot:null;
+  const depth=(spot??query)?.effective_bb;
+  if (typeof depth==='number' && depth>0 && depth<=10000)
+    topics.add(depth<=20?'≤20bb':depth<=40?'(20,40]bb':depth<=80?'(40,80]bb':'>80bb');
+  if (spot) {
+    const board=spot.board??'';
+    if (typeof board==='string' && /^(?:[2-9TJQKA][cdhs]){0,5}$/.test(board)) {
+      const street=name==='query_aggregate_report'?(board?'turn':'flop'):
+        ['preflop','','','flop','turn','river'][board.length/2];
+      if (street) topics.add(street);
+    }
+    if (typeof spot.first_in_position==='string' && /^(UTG(\+1)?|LJ|HJ|CO|BTN|SB)$/.test(spot.first_in_position))
+      topics.add(spot.first_in_position+' RFI');
+  }
+  if (args.street==='preflop' || args.street==='flop' || args.street==='turn' || args.street==='river')
+    topics.add(args.street);
+  return [...topics].sort();
+}
+
+async function recordUsage(env:Env,uid:number,name:string,args:Record<string,unknown>,catalog:Catalog,failed:boolean) {
+  try {
+    const db=database(env);
+    if (db) {
+      const {error}=await db.rpc('record_mcp_usage',{
+        p_uid:uid,p_tool:name,p_topics:queryTopics(name,args,catalog),p_failed:failed,
+      }).abortSignal(AbortSignal.timeout(5000));
+      if (!error) return;
+    }
+  } catch {
+    // Never log request data or database exceptions.
+  }
+  console.warn('MCP usage write failed');
+}
+
+async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,catalog:Catalog,ctx?:Context) {
   const name=params.name;
   const args=params.arguments??{};
   if (typeof name!=='string' || !object(args)) return failure(id,-32602,'Invalid arguments');
+  if (catalog.strategy?.tool.name!==name && !catalog.tools.some(tool=>tool.name===name))
+    return success(id,toolOutput('Unknown tool'));
+  let failed=true;
+  try {
+    const result=await runTool(id,name,args,uid,env,catalog);
+    if (result instanceof Response) return result;
+    failed=result.isError===true;
+    return success(id,result);
+  } finally {
+    ctx?.waitUntil(recordUsage(env,uid,name,args,catalog,failed));
+  }
+}
+
+async function runTool(id:Id,name:string,args:Record<string,unknown>,uid:number,env:Env,catalog:Catalog) {
   const {strategy,guide}=catalog;
   if (strategy?.tool.name===name)
     return searchArticles(id,args,env,uid,strategy.tool.inputSchema.properties);
-  if (!catalog.tools.some(tool=>tool.name===name)) return toolOutput(id,'Unknown tool');
-  if (name==='get_coaching_guide') return toolOutput(id,strategy?
+  if (name==='get_coaching_guide') return toolOutput(strategy?
     {...guide,workflows:{...guide.workflows,strategy_articles:strategy.workflow}}:guide);
   let service=env.HANDS;
   let url='https://hands.internal/run';
@@ -145,20 +208,20 @@ async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
     if (!env.NODES || !catalog.nodeTools?.includes(name)) return failure(id,-32603,"Tool unavailable",503);
     if (name!=='normalize_preflop_node' && name!=='parse_hand_text') {
       access=await solverAccess(env,uid);
-      if (!access) return toolOutput(id,'請開啟 GTO Wizard 並登入，讓 Chrome Extension 同步帳號後再試。');
+      if (!access) return toolOutput('請開啟 GTO Wizard 並登入，讓 Chrome Extension 同步帳號後再試。');
     }
     service=env.NODES;
     url='https://nodes.internal/run';
   }
   const response=await service.fetch(url,privateRequest(env,uid,name,args,access));
   const data=await response.json() as {result?:object,error?:string};
-  if (response.status===400 && typeof data.error==='string') return toolOutput(id,data.error);
+  if (response.status===400 && typeof data.error==='string') return toolOutput(data.error);
   if (!response.ok || !object(data.result)) return failure(id,-32603,'Tool unavailable',503);
-  if (name==='query_range_chart') return success(id,data.result);
-  return toolOutput(id,data.result);
+  if (name==='query_range_chart') return data.result as {isError?:boolean};
+  return toolOutput(data.result);
 }
 
-async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number) {
+async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number,ctx?:Context) {
   if (request.method!=='POST') return new Response(null,{status:405,headers:{Allow:'POST'}});
   if (!request.headers.get('Accept')?.split(',').some(s=>s.trim().startsWith('application/json')))
     return failure(null,-32600,'Not Acceptable: Client must accept application/json',406);
@@ -208,16 +271,16 @@ async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number) {
       const {uri,mimeType}=resource;
       return success(id,{contents:[{uri,mimeType,text:catalog.contents[uri]}]});
     }
-    case 'tools/call': return callTool(id,params,uid,env,catalog);
+    case 'tools/call': return callTool(id,params,uid,env,catalog,ctx);
     default: return failure(id,-32601,'Method not found');
   }
 }
 
-export async function fetchMcp(request:Request,env:Env,catalog:Catalog):Promise<Response> {
+export async function fetchMcp(request:Request,env:Env,catalog:Catalog,ctx?:Context):Promise<Response> {
   try {
     const identity=await authorizeMcp(request,env);
     if (identity instanceof Response) return identity;
-    return await dispatch(request,env,catalog,identity);
+    return await dispatch(request,env,catalog,identity,ctx);
   } catch {
     return failure(null,-32603,'Service unavailable',503);
   }

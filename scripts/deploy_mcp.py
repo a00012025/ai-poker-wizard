@@ -35,7 +35,7 @@ def settings(path):
 def bundle(edge, config, key, database, catalog):
 
     source = ("import {fetchMcp} from './mcp.ts';\nconst catalog=" + json.dumps(catalog) +
-              ";\nexport default {fetch(req,env){return fetchMcp(req,env,catalog)}};")
+              ";\nexport default {fetch(req,env,ctx){return fetchMcp(req,env,catalog,ctx)}};")
     code = subprocess.check_output(
         ["node_modules/.bin/esbuild", "--bundle", "--format=esm", "--platform=browser", "--minify"],
         cwd=edge, input=source.encode())
