@@ -43,6 +43,19 @@ test('turn links group the betting line and the entire equity result at phone wi
   }
 });
 
+test('a missing continuation stays readable with enlarged phone text',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:820}});
+  const html=suitPanel('c30-BB3-Ad6s2h','AKs','BB','AcKc');
+  await page.setContent(`<style>${layout}${spectrumStyle}
+    .suit-leg small{font-size:24px!important}</style>
+    <div class="spectrum"><div class="eq-decision">${html}</div></div>`);
+  const notes=page.locator('.suit-leg small');
+  assert.equal(await notes.count(),2);
+  assert.deepEqual(await notes.evaluateAll(els=>els.map(el=>el.scrollWidth-el.clientWidth)),[0,0]);
+});
+
 test('suit cards align equities and keep mixed bars full-width with draws, tied bets and long sizes',async t=>{
   const browser=await chromium.launch();
   t.after(()=>browser.close());

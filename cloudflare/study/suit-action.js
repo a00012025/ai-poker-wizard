@@ -184,7 +184,8 @@ function phrases(text,separator){
 
 function onwardEntry(step){
   const path=phrases(continuation(step),'→');
-  const result=phrases(outcome(step)+(step.path?' →':''),'·');
+  const label=outcome(step)+(step.path?' →':'');
+  const result=step.row?phrases(label,'·'):'<span>'+inlineCards(label)+'</span>';
   const content=path+' '+result;
   return step.path?link(step,content):'<small>'+content+'</small>';
 }
