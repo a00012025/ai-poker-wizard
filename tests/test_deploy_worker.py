@@ -1,5 +1,7 @@
 """Exercise the deployment CLI without credentials, a network or Node."""
+import base64
 from email.parser import BytesParser
+import gzip
 import json
 import sys
 import time
@@ -12,12 +14,14 @@ from scripts import deploy_worker as worker
 pytestmark = pytest.mark.integration
 CRON = "0 21 * * *"
 MCP = "https://mcp.ai-poker-wizard.app/mcp"
+BOARDS = gzip.compress("♠️".encode(), mtime=0) + gzip.compress(b"\x00\xff", mtime=0)
 SITE = {
     "site.js": "export default {}",
     "study-index.js": "export default {'/study':'課程地圖'}",
     "study-pages.js": "export const title='決策樹'",
     "study-program.js": "export default ['牌面','♠️']",
     "study-data.txt": '{"name":"翻牌🔷"}\n7c6h',
+    "study-boards.bin": base64.b64encode(BOARDS).decode("ascii"),
 }
 
 
@@ -121,6 +125,10 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                 for name, source in SITE.items():
                     part = files[name]
                     assert part.get_filename() == name
+                    if name == "study-boards.bin":
+                        assert part.get_content_type() == "application/octet-stream"
+                        assert part.get_payload(decode=True) == BOARDS
+                        continue
                     kind = "text/plain" if name.endswith(".txt") else "application/javascript+module"
                     assert part.get_content_type() == kind
                     assert part.get_payload(decode=True) == source.encode("utf-8")
