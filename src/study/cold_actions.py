@@ -441,6 +441,8 @@ class ColdQueue:
 
     def _reply_slots(self, table, known):
         for opener in _OPENERS:
+            if opener + "-back" not in known:
+                continue
             sb, bb, back = (known[f"{opener}-{slot}"] for slot in ("SB", "BB", "back"))
             big, last, catch = (opener + s for s in ("-jam-BB", "-jam-back", "-catch"))
             # Some panels (notably the 10bb SB) already follow the shove.
@@ -460,17 +462,25 @@ class ColdQueue:
                 yield last, self._step(table, last, blind, "F")
                 yield catch, self._step(table, catch, back, "jam")
 
-    def _walk(self, table, *, check_all=False):
+    def _named_slots(self, table):
         known = {}
         for name, parent, edge in _slots(table):
             state = self._step(table, name, known.get(parent), edge)
+            known[name] = state
+            yield name, state
+
+    def _walk(self, table, *, check_all=False):
+        # The same queue also replays fixed opening and BTN v BB lines.
+        # Only tables with the SB three-bet path have the extra branches.
+        known = {}
+        for name, state in self._named_slots(table):
             known[name] = state
             yield False, name, state
         if self.replies or check_all:
             for name, state in self._reply_slots(table, known):
                 yield True, name, state
 
-    def _named_slots(self, table):
+    def _selected_slots(self, table):
         for reply, name, state in self._walk(table):
             if reply == self.replies:
                 yield name, state
@@ -482,7 +492,7 @@ class ColdQueue:
         )
 
     def panel(self, table):
-        for name, state in self._named_slots(table):
+        for name, state in self._selected_slots(table):
             if self._visible(table, name):
                 yield state
 
@@ -492,7 +502,7 @@ class ColdQueue:
         for table in tables:
             row = {
                 name: state.id
-                for name, state in self._named_slots(table)
+                for name, state in self._selected_slots(table)
                 if state.status in ("existing", "saved")
                 and (not state.via or state.via in self.nodes)
             }
@@ -570,7 +580,7 @@ class ColdQueue:
     def legacy(self):
         """Include existing first-in seats and CO replies that skip BB's fold."""
         for table in self.tables:
-            for _, state in self._named_slots(table):
+            for _, state in self._selected_slots(table):
                 if state.status != "existing":
                     continue
                 node = self.nodes[state.id]
