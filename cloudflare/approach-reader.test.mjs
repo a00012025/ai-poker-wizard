@@ -69,6 +69,7 @@ test('the response lesson reaches equal and asymmetric first defences, each pric
 for(const [opener,first,seats] of [
   ['UTG+1','approach-plus-lj',['LJ','HJ','CO','BTN','SB']],
   ['LJ','approach-lojack-hijack',['HJ','CO','BTN','SB']],
+  ['HJ','approach-hijack-cutoff',['CO','BTN','SB','SB']],
 ])test('readers can follow '+opener+' along the ICM first-response path to the small blind',()=>{
   const list=collections.flatMap(c=>c.topics).find(t=>t.list[0].id===first)?.list;
   assert.ok(list);
