@@ -65,8 +65,15 @@ export const approachStyle=`
 .phase-risk>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
 .phase-risk>div>section{background:var(--paper);border-left:3px solid var(--stroke);border-radius:4px 10px 10px 4px;padding:15px}
 .phase-risk>div>section+section{border-left-color:var(--mint)}
+.phase-risk>div>section:only-child{grid-column:1/-1}
 .phase-risk>div span{color:var(--coral);font-size:15px}
-.phase-risk a{display:inline-block;margin-top:10px}
+.phase-directions{width:100%;border-collapse:collapse;font-size:15px;line-height:1.6;color:var(--dim)}
+.phase-directions :is(th,td){text-align:right;font-weight:500;padding:3px 0}
+.phase-directions th:first-child{text-align:left}
+.phase-directions tbody tr:first-child{color:var(--mint)}
+.phase-directions tbody tr:last-child{color:var(--coral)}
+.phase-risk a{display:inline-block;margin:10px 16px 0 0}
+.phase-rail+small,.phase-config+small{margin-top:6px}
 @media(hover:hover){.approach :is(.phase-timeline,.phase-rail,.phase-shift,.phase-tabs) button:enabled:hover{color:var(--fg);background:var(--line)}}
 @container bubble-lab (max-width:790px){
   .phase-columns{grid-template-columns:1fr;gap:16px}
@@ -89,6 +96,7 @@ export const approachStyle=`
   .phase-legend-key span{gap:4px;font-size:13px}
 }
 @container bubble-lab (max-width:340px){
+  .phase-directions{font-size:14px}
   .approach .phase-rail button{font-size:12px}
   .phase-seats{gap:1px}
   .phase-seats span:nth-child(2){font-size:10px;letter-spacing:-.04em}

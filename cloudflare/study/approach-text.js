@@ -7,6 +7,14 @@ export const seatsOf=n=>n.positions.map((seat,i)=>seat+' '+n.stacks[i]+'bb');
 export const heroName=p=>p.node.actor+' '+p.node.stacks[p.hero]+'bb';
 export const priceMenu=p=>p.node.actions.map(a=>actionLabel(a,p.node)).join('、');
 export const rpValue=p=>p.rp==null?'缺資料':+(100*p.rp).toFixed(2)+' 個百分點';
+export const missingStages=d=>d.missing.length?'這條線尚未收錄 '+d.missing.map(stepName).join('、')+'。':'';
+export function riskRows(p,both){
+  const {node,opponent,reverse}=p;
+  const line=(actor,other,risk)=>[actor+' 對 '+other,risk.bf?.toFixed(3)??'—',rpValue(risk)];
+  const lines=[line(node.actor,opponent,p)];
+  if(both)lines.push(line(opponent,node.actor,reverse));
+  return lines;
+}
 export const caveat='RP 是兩人等額對押、不計底池死錢時，損益兩平需要多出的勝率。開池後能棄牌、跟注或再加注，不能把 RP 直接加在底池賠率上。';
 export const formatRate=r=>r.total==null?'無選項':r.rate==null?'—':(r.mix.approx?'約 ':'')+pct(r.rate);
 
@@ -29,6 +37,7 @@ export const evRule='各階段分開看。只比較同一行動點的 EV，ChipE
 export function changeLine(d){
   const {current:c,reference:r,hand,metric}=d;
   const name=metricName(metric,c.node);
+  if(!r)return hand+' 的'+name+'率是 '+formatRate(c)+'，整體範圍是 '+pct(c.total)+'。目前只收錄這個階段。';
   if(r.total==null||c.total==null){
     const missing=c.total==null?c:r;
     const where=r.total==null&&c.total==null?'這兩個階段都':'剩 '+stepName(missing.step)+' 時';
@@ -67,6 +76,7 @@ export function overlapNote(d){
 
 export function priceNote(d){
   const {current:c,reference:r}=d;
+  if(!r)return '';
   const a=stepName(r.step),b=stepName(c.step);
   return d.priceChange?a+' 和 '+b+' 的下注尺寸或可選行動不同。換了價格，對手繼續的範圍也會變。不能把整段差距都歸給 ICM。':
     '這兩個情境在這一步面對相同價格、也有相同的加注選項。桌外的籌碼分布和獎金壓力仍可能一起變動。';
@@ -78,7 +88,9 @@ export function approachText(parts){
   const d=inspectApproach(state),c=d.current,r=d.reference;
   const result=['# 從 ChipEV 到泡沫期 · '+d.title+' · '+d.hand,
     '千人賽 · '+tracks[d.track]+'。'+seatsOf(c.node).join('、')+'。',
-    '比較 '+stageLabel(r.step)+' → '+stageLabel(c.step)+'。'+changeLine(d),priceNote(d)];
+    (r?'比較 '+stageLabel(r.step)+' → ':'')+stageLabel(c.step)+'。'+changeLine(d)];
+  if(r)result.push(priceNote(d));
+  if(d.missing.length)result.push(missingStages(d));
   if(d.overlap){
     for(const s of switches(d.overlap)){
       const items=s.items.map(h=>h.hand+' '+h.count.toFixed(2)+' 組');
@@ -92,12 +104,12 @@ export function approachText(parts){
     const choices=evChoices(p).map(([a,v])=>a+' '+v).join('、');
     return (p.count==null?'':counts(p)+'。')+'EV（'+p.node.unit+'）'+choices+'。';
   };
-  result.push('## 固定位置與手牌，比較'+metric+'頻率',
+  result.push('## 固定位置與手牌，'+(r?'比較':'查看')+metric+'頻率',
     d.points.map(p=>'- '+stageLabel(p.step)+' · '+historyText(p.node)+'。可選 '+priceMenu(p)+'。'+
       '全範圍'+metric+' '+(p.total==null?'無此選項':pct(p.total))+'。'+d.hand+' '+mixLine(p)+'。'+detail(p)+
-      p.node.actor+' 對 '+p.opponent+' 的 BF '+(p.bf?.toFixed(3)??'—')+'，RP '+rpValue(p)+'。'+
+      riskRows(p,d.defence).map(([direction,bf,rp])=>direction+' 的 BF '+bf+'，RP '+rp+'。').join('')+
       '[逐手策略]('+base+'spot/'+p.id+(p.mix?'/'+d.hand:'')+')').join('\n'),caveat,evRule,
-      '同一桌以 ChipEV 為籌碼基準。各站百分比為剩餘人數占起始人數的比例。缺少的決策不作內插。');
+      (d.points.some(p=>p.step==='chip')?'同一桌以 ChipEV 為籌碼基準。':'')+'各站百分比為剩餘人數占起始人數的比例。缺少的決策不作內插。');
   if(d.points.some(p=>p.mix?.scaled))result.push('部分組合的行動權重另含到達率。這裡除以該手牌的總權重，顯示進入決策後的條件頻率。');
   result.push('[比較其他手牌]('+base+approachPath(d)+')');
   return result.join('\n\n');

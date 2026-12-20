@@ -6,6 +6,7 @@ import {approximate} from './evidence.js';
 import {actionOverlap} from './action-overlap.js';
 import {pair} from './pressure-pair.js';
 import {events} from './notation.js';
+import {defenceIndex,firstResponses} from './approach-defences.js';
 
 export const tracks={near:'碼量相近',equal:'全桌 30bb',far:'盲位短碼'};
 export const metrics={raise:'非全下加注',jam:'全下',call:'跟注',fold:'棄牌'};
@@ -33,12 +34,18 @@ let index;
 function allTracks(){
   if(index)return index;
   const tables=strategyTables();
+  const replies=defenceIndex(nodes);
   const result=new Map();
   for(const track of Object.keys(tracks)){
     const set=tables.filter(t=>t.track===track&&t.field===1000&&stages.includes(String(t.remaining)));
     const first=set[0];
     if(!first)continue;
     const lines=new Map();
+    function addLine(spot,points,defence=false){
+      const actions=Object.keys(metrics).filter(k=>points.some(p=>p.node.actions.some(a=>actionKind(a)===k)));
+      const missing=defence?[...core].filter(k=>!points.some(p=>p.step===k)):[];
+      lines.set(spot,{spot,points,actions,defence,missing,title:lineName(spot)});
+    }
     const keys=new Set(set.flatMap(t=>Object.keys(t.lines)));
     for(const spot of [...keys].sort((a,b)=>order(a)-order(b))){
       const chip=baseline(first,spot,true);
@@ -51,9 +58,9 @@ function allTracks(){
         return [{step,id,node,table}];
       });
       if(points.filter(p=>core.has(p.step)).length<2||!points.some(p=>p.step==='250'))continue;
-      const actions=Object.keys(metrics).filter(k=>points.some(p=>p.node.actions.some(a=>actionKind(a)===k)));
-      lines.set(spot,{spot,points,actions,title:lineName(spot)});
+      addLine(spot,points);
     }
+    for(const {spot,points} of firstResponses(replies,set,core))addLine(spot,points,true);
     if(lines.size)result.set(track,lines);
   }
   if(result.size===Object.keys(tracks).length)index=result;
@@ -64,13 +71,17 @@ export function approachState(parts=start){
   if(!Array.isArray(parts)||parts[0]!=='approach'||parts.some(x=>typeof x!=='string'))return null;
   if(parts.length!==7&&!(parts.length===8&&parts[7]==='changes'))return null;
   const [,track,spot,step,hand,metric,ref]=parts;
-  const lines=allTracks().get(track);
+  const index=allTracks();
+  const lines=index.get(track);
   const row=lines?.get(spot);
   if(!row||!classes.includes(hand)||!row.actions.includes(metric)||ref===step)return null;
   const current=row.points.find(p=>p.step===step);
-  const reference=row.points.find(p=>p.step===ref);
-  if(!current||!reference)return null;
-  return {track,lines,...row,step,hand,metric,ref,current,reference,changes:parts.length===8};
+  // A link saved before a second observation was added stays usable.
+  const single=row.defence&&ref==='only'&&parts.length===7;
+  const reference=row.points.find(p=>single?p.step!==step:p.step===ref);
+  if(!current||(!reference&&!single))return null;
+  const absent=row.defence?Object.keys(tracks).filter(k=>!index.get(k)?.has(spot)):[];
+  return {track,lines,...row,absent,step,hand,metric,ref:reference?.step??ref,current,reference,changes:parts.length===8};
 }
 
 export function approachPath({track,spot,step,hand,metric,ref,changes}){
@@ -80,14 +91,19 @@ export function approachPath({track,spot,step,hand,metric,ref,changes}){
 export function moveApproach(state,update){
   const next={...state,...update};
   const lines=allTracks().get(next.track);
+  if(state.defence&&!lines.has(next.spot))return state;
   const row=lines.get(next.spot)||lines.get('BTN');
   next.spot=row.spot;
   if(!row.actions.includes(next.metric))next.metric=row.actions[0];
-  if(!row.points.some(p=>p.step===next.step))next.step='250';
+  if(!row.points.some(p=>p.step===next.step)){
+    next.step=['250','152'].find(k=>row.points.some(p=>p.step===k))||
+      (row.points.find(p=>p.step!=='chip')??row.points[0]).step;
+  }
   if(next.step===next.ref)next.ref=state.step;
   if(next.step===next.ref||!row.points.some(p=>p.step===next.ref)){
-    next.ref=row.points.find(p=>p.step!==next.step).step;
+    next.ref=row.points.find(p=>p.step!==next.step)?.step??'only';
   }
+  if(next.ref==='only')next.changes=false;
   return approachState(approachPath(next).split('/'));
 }
 
@@ -95,6 +111,7 @@ export function approachCases(){
   const paths=[];
   for(const [track,lines] of allTracks()){
     for(const {spot,points,actions} of lines.values()){
+      if(points.length<2)continue;
       for(const {step} of points){
         const ref=points.find(p=>p.step!==step).step;
         paths.push(approachPath({track,spot,step,ref,hand:'AQo',metric:actions[0]}));
@@ -134,6 +151,7 @@ function measure(point,hand,metric){
   const opponent=live.at(-1)?.seat||'BB';
   const hero=node.positions.indexOf(node.actor),villain=node.positions.indexOf(opponent);
   const risk=table?pair(table,hero,villain):{rp:0,bf:1};
+  const reverse=table?pair(table,villain,hero):risk;
   const mix=conditionalMix(node,hand);
   const total=kindRate(node,node.actions.map(a=>a.freq),metric);
   const rate=kindRate(node,mix?.freq,metric);
@@ -141,15 +159,15 @@ function measure(point,hand,metric){
   const reach=mix&&handRow?handRow.reach:null;
   const count=reach==null||rate==null?null:reach*rate;
   const ev=reach&&handRow.ev?.every(Number.isFinite)?handRow.ev:null;
-  return {...point,hero,villain,opponent,...risk,mix,total,rate,reach,count,ev,metric};
+  return {...point,hero,villain,opponent,...risk,reverse,mix,total,rate,reach,count,ev,metric};
 }
 
 export function inspectApproach(state){
   const points=state.points.map(p=>measure(p,state.hand,state.metric));
   const current=points.find(p=>p.step===state.step);
   const reference=points.find(p=>p.step===state.ref);
-  const priceChange=prices(current.node)!==prices(reference.node);
+  const priceChange=reference?prices(current.node)!==prices(reference.node):null;
   const primary=points.filter(p=>core.has(p.step));
-  const overlap=actionOverlap(reference.node,current.node,state.metric);
+  const overlap=reference?actionOverlap(reference.node,current.node,state.metric):null;
   return {...state,current,reference,points,primary,priceChange,overlap};
 }

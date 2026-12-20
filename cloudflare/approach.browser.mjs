@@ -114,3 +114,59 @@ test('show the comparison before the controls and expose the original weight and
   assert.equal(await p.locator('.phase-tabs [data-mode="1"]').isEnabled(),true);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
 });
+
+test('choosing a first response preserves the actor, opponent and hand in both directions and in copied Markdown',async t=>{
+  const p=await browser.newPage({viewport:{width:320,height:900},permissions:['clipboard-read','clipboard-write']});
+  t.after(()=>p.close());
+  p.setDefaultTimeout(7000);
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.route('**/*',async r=>{
+    const res=await site.fetch(new Request(r.request().url()));
+    await r.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
+  });
+  const root='https://ai-poker-wizard.app/study/approach/';
+  await p.goto(root+'near/HJ/152/AQo/raise/chip');
+  const spots=p.locator('.phase-config [data-switch=spot]');
+  await spots.waitFor();
+  assert.equal(await spots.locator('optgroup:has(option[value="BTN-UTG"]) option').count(),5);
+  await spots.selectOption('BTN-UTG');
+  await p.waitForURL(root+'near/BTN-UTG/152/AQo/raise/chip');
+  assert.equal(await p.locator('.phase-cards [data-hand]').count(),169);
+  assert.match(await p.locator('[data-focus-mix]').innerText(),/31\.4%/);
+  await p.locator('[data-weights] summary').click();
+  assert.match(await p.locator('[data-weights]').innerText(),/-0\.54063/);
+  const risk=p.locator('.phase-risk');
+  assert.match(await risk.innerText(),/4\.09 個百分點/);
+  assert.match(await risk.innerText(),/15\.36 個百分點/);
+  const directions=risk.locator('section:last-child tbody tr');
+  assert.deepEqual(await directions.evaluateAll(rows=>rows.map(r=>[...r.cells].map(c=>c.textContent))),
+    [['BTN 對 UTG','1.178','4.09 個百分點'],['UTG 對 BTN','1.887','15.36 個百分點']]);
+  assert.ok(await directions.evaluateAll(rows=>rows.every(r=>r.clientHeight<=parseFloat(getComputedStyle(r).lineHeight)+8)));
+  for(const hand of ['5/0','0/5'])assert.equal(await risk.locator('a[href="/study/pressure/t11617/'+hand+'"]').count(),1);
+  const tracks=p.locator('.phase-config [data-switch=track]');
+  await tracks.selectOption('far');
+  await p.waitForURL(root+'far/BTN-UTG/152/AQo/raise/chip');
+  await spots.selectOption('BTN-UTG+1');
+  await p.waitForURL(root+'far/BTN-UTG+1/152/AQo/raise/chip');
+  await p.locator('.phase-cards [data-hand=AJs]').click();
+  await p.locator('[data-mode="1"]').click();
+  const url=root+'far/BTN-UTG+1/152/AJs/raise/chip/changes';
+  await p.waitForURL(url);
+  await p.locator('[data-copy-article]').click();
+  await p.locator('[data-copy-article]').filter({hasText:'已複製'}).waitFor();
+  const copied=await p.evaluate(()=>navigator.clipboard.readText());
+  assert.ok(copied.includes(url));
+  assert.equal(copied,await (await site.fetch(new Request(url+'.md'))).text());
+  await p.reload();
+  await spots.waitFor();
+  assert.equal(await spots.inputValue(),'BTN-UTG+1');
+  assert.equal(await p.locator('.phase-cards [data-hand=AJs]').getAttribute('aria-pressed'),'true');
+  assert.equal(await p.locator('[data-mode="1"]').getAttribute('aria-pressed'),'true');
+  for(const width of [320,390,768,1280]){
+    await p.setViewportSize({width,height:900});
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.ok(await directions.evaluateAll(rows=>rows.every(r=>r.clientHeight<=parseFloat(getComputedStyle(r).lineHeight)+8)));
+  }
+  assert.deepEqual(errors,[]);
+});
