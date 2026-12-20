@@ -209,9 +209,31 @@ export const evidenceStyle=`
 .ev-lab .op-result details[open]{padding-bottom:0}
 .ev-lab .variants a{color:var(--mint);text-decoration:none}
 .ev-lab .variants a:is(:hover,:focus-visible){border-color:var(--mint)}
-.ev-lab .variants a,.ev-lab .variants span{
+.ev-lab .variants>a,.ev-lab .variants>span{
   display:inline-block;background:var(--paper);border:1px solid var(--line);
   font:600 15px/1.5 var(--code);padding:6px 10px;border-radius:8px;
+}
+.ev-lab .variants[data-suit-mix]{
+  display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))
+}
+.ev-lab .variants[data-suit-mix]>a{
+  display:flex;flex-direction:column;gap:6px;padding:10px;
+  color:var(--fg);font:500 14px/1.5 var(--text);font-variant-numeric:tabular-nums
+}
+.ev-lab .variants[data-suit-mix]>a:hover{background:var(--pale)}
+.variant-hand,.variant-action{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 5px
+}
+.variant-hand b{font-size:15px;color:var(--mint);font-weight:650}
+.variant-hand span{color:var(--dim)}
+.variant-action{margin-top:auto}
+.variant-action b{font-weight:600}
+.variant-action strong{margin-left:auto}
+.ev-lab .variants .ev-bar{height:6px;margin:0}
+@container ev (min-width:320px) and (max-width:427px){
+  .ev-lab .variants[data-suit-mix]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ev-lab .variants[data-suit-mix]>a{padding:8px}
+  .variants[data-suit-mix=tagged] .variant-hand{flex-direction:column;align-items:start}
 }
 .ev-lab .post-combo small{max-width:45em}
 `;

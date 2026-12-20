@@ -1,3 +1,4 @@
+import {suitPanel} from './suit-action.js';
 import {share} from './share.js';
 import data from './equity.json' with {type:'json'};
 import {preview} from './families.js';
@@ -253,6 +254,7 @@ function shell(mode,cut){
       <strong>同一手牌，換個花色</strong>
       <small>點選一組底牌，在圖上追蹤它的位置。再點一次回到平均勝率。</small>
       <div class="eq-hands"></div>
+      <div class="eq-decision"></div>
       <button data-return>回到權益圖 ↑</button>
     </div>
     <details><summary>怎麼讀這張圖？</summary>
@@ -295,6 +297,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     $('.eq-picker').style.setProperty('--side',players[side].color);
     $('[data-eq=hand]').value=focus;
     $('.eq-hands').innerHTML=readout(players,focus,combo);
+    $('.eq-decision').innerHTML=suitPanel(id,focus,players[side].pos,combo);
     $('canvas').setAttribute('aria-label',mode==='bins'?'每 10 個百分點勝率區間的範圍占比':'兩家按到達權重排序的手牌勝率');
     threshold();
   }
@@ -338,6 +341,18 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     }
   };
   el.onclick=e=>{
+    const step=e.target.closest('a[data-suit-to]');
+    if(step){
+      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;
+      e.preventDefault();
+      id=step.dataset.suitTo;
+      combo=step.pathname.split('/').at(-1);
+      update();
+      el.dispatchEvent(new Event('study-hand',{bubbles:true}));
+      $('.eq-detail').scrollIntoView({block:'start'});
+      $('.suit-choice[aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
     const b=e.target.closest('button');
     if(!b||b.closest('.eq-share'))return;
     const d=b.dataset;
@@ -349,6 +364,8 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
       return;
     }
     if(d.rank){focus=d.rank;combo='';}
+    if(d.pickSuit)combo=d.pickSuit;
+    if('actorSide' in d)side=1-side;
     if(d.combo){combo=combo===d.combo?'':d.combo;side=+d.owner;}
     if(d.side)side=+d.side;
     if(d.mode){
@@ -356,6 +373,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
       el.querySelectorAll('[data-mode]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
     }
     redraw();
+    if(d.pickSuit||'actorSide' in d)($('.suit-choice[aria-pressed=true]')||$('.suit-choice'))?.focus({preventScroll:true});
     if(d.rank)$('[data-rank="'+focus+'"]').focus({preventScroll:true});
     if(d.side)$('[data-side="'+side+'"]').focus({preventScroll:true});
     if(d.combo)$('[data-owner="'+side+'"][data-combo="'+d.combo+'"]').focus({preventScroll:true});

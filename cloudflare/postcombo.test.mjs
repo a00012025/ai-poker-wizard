@@ -12,7 +12,9 @@ test('separate board-only possibilities from the exact suit weights that arrived
   assert.equal(shapes(base,'QJo').filter(s=>s.draw).length,6);
   const flop=shapes(nodes['c30-BTN-Ks7s2s-X'],'QQ');
   assert.equal(flop.find(s=>s.combo==='QhQs').equity,84);
-  const physical=shapes(nodes['f80-lj-sb-7d6c5c-X'],'QQ');
+  const deep=nodes['f80-lj-sb-7d6c5c-X'];
+  assert.equal(shapes(deep,'QQ').find(s=>s.combo==='QhQs').equity,71);
+  const physical=shapes({...deep,url:'unpublished'},'QQ');
   assert.ok(physical.length&&physical.every(s=>s.equity==null));
   assert.equal(shapes(nodes['c30-BTN-7d6c5c9c'],'QJs').length,1);
   assert.equal(shapes(nodes['c30-BTN-7d6c5c9c'],'98s').some(s=>s.combo==='9c8c'),false);
@@ -111,7 +113,9 @@ test('physical removal and weighted arrival stay separate, including an empty ta
     if(target==='AK')assert.deepEqual([d.weight,d.after],[4,3]);
     else assert.ok(d.weight<9);
   }
-  assert.equal(removal(nodes['f80-co-btn-7d6c5c-9c-B'],'5s5h').weight,null);
+  const allin=nodes['f80-co-btn-7d6c5c-9c-B'];
+  assert.equal(removal(allin,'5s5h').weight,0);
+  assert.equal(removal({...allin,url:'unpublished'},'5s5h').weight,null);
 });
 
 test('pocket pairs link by canonical suit order and every suit link focuses the acting seat',async()=>{
@@ -192,4 +196,30 @@ test('switching hands at the same board does not import the reference seat or an
   const left=breakdown(pre,hand),right=breakdown(after,hand);
   assert.notDeepEqual(left.combos,right.combos);
   assert.deepEqual(breakdown(pre,hand),left);
+});
+
+test('a rank playing the board is not a private straight out, unless the hole cards improve the high end',async()=>{
+  const {rankStory}=await import('./study/postcombo.js');
+  const board='7d6c5c9c';
+  const kings=rankDraws(board,'KK');
+  assert.deepEqual(kings.next,[]);
+  assert.deepEqual(kings.shared,['8']);
+  const tens=rankDraws(board,'TT');
+  assert.deepEqual(tens.next,['8']);
+  assert.deepEqual(tens.shared,[]);
+  assert.match(rankStory(board,'KK'),/8.*公牌.*平分/);
+  assert.doesNotMatch(rankStory(board,'TT'),/平分/);
+  assert.deepEqual(rankDraws('2h3s4c5h','KQs').shared,['A','6']);
+  assert.deepEqual(rankDraws('2h3s4c5h','77').shared,['A']);
+  assert.deepEqual(rankDraws('2h3s4c5h','77').next,['6']);
+});
+
+test('the turn suit comparison separates the shared straight from an actual club draw',async()=>{
+  const {suitPanel}=await import('./study/suit-action.js');
+  const id='f80-co-btn-7d6c5c-9c';
+  const html=suitPanel(id,'KK','CO','KdKc');
+  assert.match(html,/8.*公牌.*平分/);
+  assert.match(html,/同花聽牌/);
+  assert.doesNotMatch(html,/兩手都等 8/);
+  assert.match(suitPanel(id,'TT','CO','TdTc'),/等 8 成順/);
 });

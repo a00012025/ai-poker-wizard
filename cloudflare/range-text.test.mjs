@@ -25,7 +25,9 @@ test('QJs distinguishes measured spade equity from physical possibilities on nex
   assert.match(measured,/Q❤️J❤️ .*31%/);
   const checked=rangeText(nodes['c30-BTN-Ks7s2s-X'],'QQ');
   assert.match(checked,/Q❤️Q♠️ .*84%/);
-  const physical=rangeText(nodes['f80-lj-sb-7d6c5c-X'],'QQ');
+  const deep=nodes['f80-lj-sb-7d6c5c-X'];
+  assert.match(rangeText(deep,'QQ'),/Q❤️Q♠️ .*71%/);
+  const physical=rangeText({...deep,url:'unpublished'},'QQ');
   assert.match(physical,/Q♠️Q❤️|Q❤️Q♠️/);
   assert.doesNotMatch(physical,/Q♠️Q❤️ .*%|Q❤️Q♠️ .*%|undefined/);
 });

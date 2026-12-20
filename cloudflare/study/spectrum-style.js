@@ -1,4 +1,7 @@
+import {suitStyle} from './suit-style.js';
+
 export const spectrumStyle=`
+${suitStyle}
 .spectrum{
   container:equity / inline-size;
   font-variant-numeric:tabular-nums;

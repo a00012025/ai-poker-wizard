@@ -89,6 +89,46 @@ test('the compact equity representation avoids one JSON array per suit combinati
   assert.ok(packStudy({'equity.json':data}).length<full.length/2);
 });
 
+test('a Worker expands only the requested suit decision and releases it between requests',()=>{
+  const file='suit-decisions.json',source=JSON.parse(readFileSync(new URL(file,dir),'utf8'));
+  const wire=packStudy({[file]:source}),memo=new Map();
+  const data=unpackStudy(wire,memo)[file];
+  assert.deepEqual(Object.keys(data),Object.keys(source));
+  for(const [id,node] of Object.entries(data)){
+    assert.deepEqual(Object.keys(node),Object.keys(source[id]),id);
+    assert.equal(memo.size,0);
+    assert.equal(node.rows,source[id].rows,id);
+    assert.equal(memo.size,1,id);
+    assert.deepEqual(node,source[id],id);
+    memo.clear();
+    assert.equal(node.rows,source[id].rows,id);
+    assert.equal(memo.size,1,id);
+    memo.clear();
+  }
+  const size=JSON.stringify(source).length;
+  assert.ok(wire.indexOf('\n')<size/10);
+  assert.ok(wire.length<size/2);
+});
+
+test('suit rows retain decimal spelling, signed zero, missing data and unfamiliar shapes verbatim',()=>{
+  const file='suit-decisions.json',actions=['X','RAI'];
+  const rows='[["As2s",1.0,153,100000,0,-1,11],["2sAs",0.00000000001234567,152,0,100000,7,-3]]';
+  const source={[file]:{
+    regular:{rows,actions},
+    signed:{actions,rows:'[["As2s",-0.0,0,-0,100000,0,-0]]'},
+    nullable:{actions,rows:'[["KsJh",0.1,0,100000,0,null,0]]'},
+    custom:{actions,rows:'[ [ "As2s", 0.120, 44, 1.23e-4 ] ]'},
+    large:{actions,rows:'[["KsJh",1.0,0,100000,0,9007199254740992,0]]'},
+    empty:{actions,rows:'[]'},absent:{actions},missing:{actions,rows:null},
+    terminal:{actions:[],rows:'[["As2s",1,0]]'},
+  }};
+  const decoded=unpackStudy(packStudy(source));
+  const spot=decoded[file].regular;
+  assert.equal(typeof Object.getOwnPropertyDescriptor(spot,'rows').get,'function');
+  assert.deepEqual(decoded,source);
+  assert.equal(Object.getOwnPropertyDescriptor(spot,'rows').value,rows);
+});
+
 test('table URLs retain query order, empty fields and distinct action lines without repeating the full query',()=>{
   const prefix='https://app.gtowizard.com/solutions?gametype=MTTGeneral_ICM8m1000PTFT&depth=35.125'+
     '&stacks=35.125-23.125-26.125-75.125-12.125-20.125-17.125-32.125&gmfft_sort_key=0'+

@@ -53,7 +53,7 @@ export function actionLabel({code,jam},n){
   return (bet?'下注 ':'加到 ')+amount;
 }
 
-function bar(node, frequencies) {
+export function bar(node, frequencies) {
   const parts=node.actions.map((a,i)=>frequencies[i]?
     `<i style="flex:${frequencies[i]};background:${actionColor(a,node)}"></i>`:'');
   return `<span aria-hidden="true" class="ev-bar">${parts.join('')}</span>`;
