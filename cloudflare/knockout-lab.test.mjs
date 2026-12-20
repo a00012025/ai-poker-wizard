@@ -30,6 +30,24 @@ test('opening totals, isolated all-ins and off-path hands are three different co
   assert.equal(bountyView(['bounty','k17128-BTN-BB3','A5s','call']).current.knockout.value,null);
 });
 
+test('precision labels follow the selected hand, including a mixed-precision timeline',()=>{
+  const exact=['bounty','bp25-C-R3.25','ATo','jam'];
+  const current=bountyView(exact).current.knockout;
+  assert.equal(current.value,.3825);
+  assert.equal(current.approx,false);
+  assert.doesNotMatch(lab.bountyText(exact),/5 個百分點|（近似）/);
+  const mixed=['bounty','p25-BB-BTN','K2o','call'];
+  const {series,current:pair}=bountyView(mixed);
+  assert.equal(pair.knockout.value,.9984);
+  assert.equal(pair.knockout.approx,false);
+  for(const row of series.filter(r=>r.knockout)){
+    assert.equal(row.knockout.approx,!nodes[row.id].hands.K2o&&row.knockout.value!==null,row.id);
+  }
+  const text=lab.bountyText(mixed);
+  assert.equal(text.includes('5 個百分點'),series.some(r=>r.knockout?.approx||r.regular?.approx));
+  assert.doesNotMatch(text,/PKO · K2o（近似）/);
+});
+
 test('same actor, same 3bet category but different sizes are not matched, and the PCT25 historical ID still pairs',()=>{
   const missing=bountyView(['bounty','k17128-BTN-BB3','all','raise']).current;
   assert.equal(missing.regular,null);
