@@ -31,6 +31,7 @@ import {squeeze} from "./squeeze.js";
 import {preflop} from './preflop.js';
 import {postflop} from './postflop.js';
 import {turnCourse} from './turn-course.js';
+import {kingTurnLessons} from './king-turn-lessons.js';
 import {positionTurnLessons} from './position-turn-lessons.js';
 import {limpTurnLessons} from './limp-turn-lessons.js';
 import {hijackTurnLessons} from './hijack-turn-lessons.js';
@@ -125,6 +126,7 @@ const postflopTopics=[
   {name:'大盲跟到轉牌，先看是誰開池',list:positionTurnLessons,summary:'把開池者從 LJ 換成 BTN，看看同樣拿到 65、Q4，第二槍要不要繼續，哪張花色才有用。'},
   {name:'小盲補到 1bb 之後',list:limpTurnLessons,summary:'從大盲過牌和加注隔離兩條路，比較內聽順、口袋對和已經成順的牌，誰會希望轉牌打大。'},
   {name:'HJ 開池，BTN 跟注或 3bet',list:hijackTurnLessons,summary:'比較兩個底池的翻牌過牌範圍。轉牌領推代表哪些牌，為什麼連 K 高同花也可能跟著過？'},
+  {name:'K72 上的過牌與跟注',list:kingTurnLessons,summary:'先固定轉牌，再比較彩虹和單色翻牌。從聽順、暗三條和中對看哪些牌想打大，哪些希望留到河牌。'},
 ];
 const tournamentTopics=[
   {name:'獎金與賞金',list:payout,summary:'同一手牌放到泡沫、決賽桌和 PKO，誰能讓誰棄牌？'},
