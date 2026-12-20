@@ -31,10 +31,7 @@ test('a selected four-bet flop never replaces a complete 13-board series',async 
 
 test('the additional source uses one lazy decision slice per line and physical board',()=>{
   assert.ok(studySources.includes(selected));
-  // Exercise the same transport before the first custom set is published.
-  const ids=Object.keys(selected).length?Object.keys(selected):[
-    'f80-co-btn-Ad6s2h','f80-co-btn-Ad6s2h-X','f80-co-btn-7d6c5c','f80-lj-sb-7d6c5c'
-  ];
+  const ids=Object.keys(selected);
   const rows=table=>Object.fromEntries(ids.map(id=>[id,table[id]]));
   const source={'selected-flops.json':rows(nodes),'equity.json':rows(charts),
     'deals.json':rows(deals),'suit-decisions.json':rows(suits)};
@@ -66,8 +63,7 @@ test('the active player and reachable hand agree in the grid, Markdown and chart
   const {postGrid}=await import('./study/post-grid.js');
   const {suitDecisions}=await import('./study/suit-decisions.js');
   const {jointDeal}=await import('./study/deal-mass.js');
-  const published=Object.keys(selected);
-  for(const id of published.length?published:['f80-lj-sb-Ad6s2h','f80-lj-sb-Ad6s2h-X']){
+  for(const id of Object.keys(selected)){
     const n=nodes[id];
     assert.deepEqual(n.line,charts[id].line);
     if(n.line[1])assert.equal(n.line[1],'X');
@@ -86,5 +82,51 @@ test('the active player and reachable hand agree in the grid, Markdown and chart
     const path='/study/equity/'+id+'/'+hand+'/80/curve/'+side+'/'+combos[0].combo;
     assert.ok(detail.includes(path+'.md)'),id);
     assert.ok(studyText(path).includes(n.url),id);
+  }
+});
+
+test('the four public examples reproduce the same HU decisions and only two playable IP charts',async()=>{
+  const {studyText}=await import('./study/documents.js');
+  const {distribution}=await import('./study/report-outliers.js');
+  const {reportFor}=await import('./study/links.js');
+  const {suitDecisions}=await import('./study/suit-decisions.js');
+  const {jointDeal}=await import('./study/deal-mass.js');
+  for(const [id,family,mark,thin] of [
+    ['f80-hj-co-Qh8d7h','king','low'],
+    ['f80-hj-co-Kh8d7h','king','matched',14],
+    ['f80-lj-btn-9h8d7h','run','low'],
+    ['f80-lj-btn-AhKhQd','run','high',9],
+  ]){
+    const n=selected[id],ip=id+'-X';
+    const report=reportFor(n.parent);
+    const {item}=distribution(report,'oop',family,mark);
+    assert.equal(item.board,n.board);
+    assert.equal(report.line,n.line[0]);
+    assert.equal(report.potBb,n.pot);
+    assert.equal(report.oop.actor,n.actor);
+    assert.equal(charts[id]?.board,n.board,id);
+    const seats=jointDeal(id);
+    assert.ok(Math.abs(100*seats[1].equity-item.eq)<.0051,id);
+    const check=n.actions.findIndex(a=>a.code==='X');
+    assert.ok(n.actions[check].freq>0);
+    assert.ok(Math.abs(100*(1-n.actions[check].freq)-item.bet)<.0051);
+    const projected=suitDecisions(id).map(row=>row.reach*row.freq[check]);
+    if(thin){
+      // A very small check fraction does not turn the missing continuation
+      // into a zero-frequency strategy for the player in position.
+      assert.equal(projected.filter(x=>x>0).length,thin);
+      assert.ok(Math.max(...projected)<.005);
+      for(const table of [nodes,charts,suits,deals])assert.ok(!Object.hasOwn(table,ip));
+      assert.equal(studyText('/study/spot/'+ip),null);
+      assert.equal(studyText('/study/equity/'+ip+'/QQ/80'),null);
+    }else{
+      assert.ok(Math.max(...projected)>.005);
+      assert.equal(selected[ip].parent,id);
+      assert.equal(selected[ip].actor,report.ip.actor);
+      assert.deepEqual(charts[ip].line,[report.line,'X','']);
+      const freq=selected[ip].actions.find(a=>a.code==='X').freq;
+      assert.ok(Math.abs(100*(1-freq)-item.other)<.001);
+      assert.ok(studyText('/study/spot/'+ip+'/QQ').includes('/study/spot/'+id+'.md'));
+    }
   }
 });
