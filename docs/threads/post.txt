@@ -1,65 +1,37 @@
-1/4
+1/2
 
-我打完比賽最常卡住的，其實是這種牌。
+我開發了一個 MCP，讓 ChatGPT 跟 Claude 可以直接接入 GTO Wizard，查解庫回答你的撲克問題。
 
-BTN open 2bb，我在 BB 拿 A5s，25bb 深我選擇 call。
-回頭看，這手到底有沒有必要 jam？
+賽後復盤，先把帳號連起來 👇
 
-然後我又會想，那剩 15bb 呢？差這 10bb，答案會變多少？
-
-所以我把 AI Poker Wizard 接進 ChatGPT 跟 Claude 了。現在可以在同一個對話裡查自己的 GTO Wizard 解庫，改個條件繼續問。
-
-只想丟截圖問牌，用 Telegram 就夠了。想在 GPT 或 Claude 裡拆這手牌，再多接一步 MCP。
-
-下面放圖，照著做一次就好 👇
-僅供賽後復盤，打完再用。
-
-2/4
-
-先用電腦裝 Chrome Extension。
-
+① 用電腦下載 Extension
 https://github.com/a00012025/ai-poker-wizard/releases/latest
+在 Assets 下載 ai-poker-wizard-gtow-sync 開頭的 ZIP，解壓縮。
 
-往下滑到 Assets，下載 ai-poker-wizard-gtow-sync 開頭的 ZIP，解壓縮。Source code 那兩個可以跳過。
+② Chrome 網址列貼上 chrome://extensions
+開啟「開發人員模式」→「載入未封裝項目」→ 選剛解壓縮的資料夾。
 
-把這行貼到 Chrome 網址列
-chrome://extensions
+③ 私訊 https://t.me/ai_poker_wizard_bot
+傳 /pair，5 分鐘內把 12 碼貼到 Extension，閱讀並勾選授權說明，按「配對並自動同步」。
 
-打開右上角「開發人員模式」→ 點「載入未封裝項目」→ 選剛解壓縮的資料夾。
+登入自己的 GTO Wizard，確認「帳號與同步」有顯示最後同步時間。接著選 GPT 或 Claude 👇
 
-如果解壓縮後有好幾層，選打開就看得到 manifest.json 的那一層。
+2/2
 
-3/4
+兩邊擇一，填這組 👇
 
-接著私訊這個 TG Bot
-https://t.me/ai_poker_wizard_bot
-
-按「開始」，傳 /pair，會拿到一組 12 碼。5 分鐘內點 Chrome 右上角的拼圖 → AI Poker Wizard，貼上配對碼。這組碼自己用就好，別貼在留言區。
-
-擴充功能會把你本人的 GTO Wizard 登入憑證同步到 AI Poker Wizard 後端。看完說明、同意後勾選，按「配對並自動同步」。
-
-登入自己的 GTO Wizard，到「帳號與同步」看最後同步時間。有看到時間，就可以把剛打完的牌丟給 Bot 了。
-
-首次同步會開啟每日匯入、訓練同步跟週報。想自己手動來，在 TG 傳 /schedule off 就好。
-
-4/4
-
-接 MCP 讓 AI 查解庫，兩邊挑一個。
+名稱　AI Poker Wizard
+網址　https://mcp.ai-poker-wizard.app/mcp
+授權　OAuth，有問註冊方式就選 CIMD
 
 ChatGPT
-Plugins → ＋ → Add custom MCP server
+Plugins → ＋ → Add custom MCP server → 填好後按 Create as a plugin 並安裝。開新對話打 @ 選 AI Poker Wizard。
 
 Claude
-Connectors → ＋ Add → Add custom connector
+Connectors → ＋ Add → Add custom connector → 填好後按 Add → Connect。在對話裡點 ＋ → Connectors 啟用。
 
-兩邊都填
-AI Poker Wizard
-https://mcp.ai-poker-wizard.app/mcp
+用同一個 Telegram 帳號登入授權。
 
-選 OAuth，註冊方式選 CIMD，免填 ID 和 Secret。用同一個 TG 帳號授權。
+接好就能問 👇
 
-GPT 按 Create as a plugin 並安裝，開新對話打 @ 選 AI Poker Wizard。Claude 按 Add → Connect，在對話的 ＋ → Connectors 啟用。
-
-試問 👇
-
-「用 AI Poker Wizard 查 MTT 8 人桌 ChipEV，全桌 25bb，前面都 fold，BTN open 2bb，SB fold，我在 BB 拿 As5s。call 跟 jam 差多少 EV？全桌換成 15bb 呢？如果只有近似解，告訴我差在哪。」
+「用 AI Poker Wizard 查 MTT 8 人桌 ChipEV，全桌 25bb，BTN open 2bb，SB fold，我在 BB 拿 A5s，call 跟 jam 差多少 EV？換成全桌 15bb 呢？」
