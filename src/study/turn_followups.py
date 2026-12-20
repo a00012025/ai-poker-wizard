@@ -223,11 +223,11 @@ def _availability(ranges, actor):
     return status
 
 
-def _same_monotone_deal(origin, code, current):
-    # Ks7s2s fixes spades. Filter the turn blocker before renaming. A 9h
-    # branch becomes 9c in two ways. 30bb swaps clubs and hearts (AcTs),
-    # 50bb cycles all three off suits (Qh7d). Never choose by hand or seat.
-    expected = _ranges(origin, "Ks7s2s9h", code)
+def _same_monotone_deal(origin, code, current, turn):
+    # Ks7s2s fixes spades. Remove the heart of the correct rank before
+    # translating to clubs. 30bb swaps clubs and hearts (AcTs), 50bb can
+    # cycle the three off suits (Qh7d). Both players must use one map.
+    expected = _ranges(origin, "Ks7s2s" + turn[0] + "h", code)
     caller = origin["game"]["active_position"] if code == "C" else None
     return expected.keys() == current.keys() and any(
         _same_ranges(expected, current, str.maketrans("chd", order), caller)
@@ -256,11 +256,12 @@ def _same_ranges(expected, current, swap, caller):
     return True
 
 
-def _verify_crossing(expected, current, *, origin=None, code=None):
+def _verify_crossing(expected, current, *, origin=None, code=None, turn=None):
     if (
         origin
         and origin["game"]["board"] == "Ks7s2s"
-        and _same_monotone_deal(origin, code, current)
+        and turn in ("9c", "7c")
+        and _same_monotone_deal(origin, code, current, turn)
     ):
         return
     for seat, before in expected.items():
@@ -374,13 +375,20 @@ def _verify_turn(point, raw, origin, code, projected):
     actual = _ranges(raw, node["board"])
     # Check total discarded mass on the turn too. Same-street nonzero
     # weights have already passed verify_point's stricter per-combo test.
-    # Only the reviewed K72 monotone histories may use the 9h -> 9c map.
+    # The off-suit exchange happens at the street boundary only. The
+    # checked-to response must still reproduce this exact turn's ranges.
     reviewed = (
-        node["board"] == "Ks7s2s9c"
-        and not node["line"][2]
+        not node["line"][2]
+        and node["board"][:6] == "Ks7s2s"
         and Route(point.label, "Ks7s2s", node["line"][1]) in routes(tiers=["kings"])
     )
-    _verify_crossing(projected, actual, origin=origin if reviewed else None, code=code)
+    _verify_crossing(
+        projected,
+        actual,
+        origin=origin if reviewed else None,
+        code=code,
+        turn=node["board"][6:],
+    )
     _weights(raw)
     verify_deal(node, raw)
     return node, actual

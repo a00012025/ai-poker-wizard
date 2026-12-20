@@ -169,7 +169,8 @@ def test_flop_card_must_match_the_selector_even_if_all_flop_sources_agree():
         scan(base, raw)
 
 
-def test_ks7s2s_to_9c_requires_one_exact_suit_mapping_over_both_ranges():
+@pytest.mark.parametrize("rank", ["9", "7"])
+def test_monotone_turn_requires_one_exact_suit_mapping_over_both_ranges(rank):
     from src.study.turn_followups import _ranges, _verify_crossing
 
     # At 30bb after two checks, AcTs and AhTs exchange 0.111 and 0.112.
@@ -180,24 +181,30 @@ def test_ks7s2s_to_9c_requires_one_exact_suit_mapping_over_both_ranges():
     ip["range"][index("AcTs")] = ip["range"][index("AhTs")] = 1
     check = flop["action_solutions"][0]["strategy"]
     check[index("AcTs")], check[index("AhTs")] = 0.112000003457, 0.111000008881
-    for cards, w in [("Tc9c", 0.7), ("Th9h", 0.6), ("KcKh", 0.35)]:
+    # Both 9c and 7c require the corresponding heart to be removed
+    # before the swap, including when the new card pairs the board.
+    club, heart = f"Tc{rank}c", f"Th{rank}h"
+    for cards, w in [(club, 0.7), (heart, 0.6), ("KcKh", 0.35)]:
         bb["range"][index(cards)] = w
-    prior = _ranges(flop, "Ks7s2s9c", "X")
+    prior = _ranges(flop, "Ks7s2s" + rank + "c", "X")
     swapped = {
-        "BB": {"Th9h": 0.7, "KhKc": 0.35},
+        "BB": {heart: 0.7, "KhKc": 0.35},
         "LJ": {"AcTs": 0.111000008881, "AhTs": 0.112000003457},
     }
 
     def verify(observed, source=flop):
-        _verify_crossing(prior, observed, origin=source, code="X")
+        _verify_crossing(prior, observed, origin=source, code="X", turn=rank + "c")
 
     verify(swapped)
+    for other in ("9c" if rank == "7" else "7c", rank + "s"):
+        with pytest.raises(ValueError):
+            _verify_crossing(prior, swapped, origin=flop, code="X", turn=other)
     # A local exchange, altered total, extra card or non-isomorphic board
     # cannot be explained by the same change of suits.
     for bad in [
         swapped | {"BB": prior["BB"]},
-        swapped | {"BB": swapped["BB"] | {"Th9h": 0.70001}},
-        swapped | {"BB": swapped["BB"] | {"Tc9c": 0.6}},
+        swapped | {"BB": swapped["BB"] | {heart: 0.70001}},
+        swapped | {"BB": swapped["BB"] | {club: 0.6}},
     ]:
         with pytest.raises(ValueError):
             verify(bad)
@@ -223,10 +230,10 @@ def test_50bb_monotone_flop_can_rotate_all_three_off_suits_but_not_one_row():
         "BB": {"AhJc": 0.4},
         "LJ": {"Qd7c": 0.0562600019947, "Qc7h": 0.0552900036424},
     }
-    _verify_crossing(pre, post, origin=flop, code="X")
+    _verify_crossing(pre, post, origin=flop, code="X", turn="9c")
     post["BB"] = {"AdJc": 0.4}
     with pytest.raises(ValueError):
-        _verify_crossing(pre, post, origin=flop, code="X")
+        _verify_crossing(pre, post, origin=flop, code="X", turn="9c")
 
 
 def test_50bb_monotone_call_only_rounds_the_caller_after_one_shared_suit_map():
@@ -250,7 +257,7 @@ def test_50bb_monotone_call_only_rounds_the_caller_after_one_shared_suit_map():
     }
 
     def verify(current):
-        _verify_crossing(pre, current, origin=flop, code="C")
+        _verify_crossing(pre, current, origin=flop, code="C", turn="9c")
 
     verify(observed)
     for bad in [
