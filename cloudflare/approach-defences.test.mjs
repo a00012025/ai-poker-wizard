@@ -91,6 +91,7 @@ test('all supplied responses are reachable at their exact first turn and same-ta
   assert.equal(matchups.size,21);
   for(const id of Object.keys(added))assert.ok(ids.has(id),id);
   assert.equal(ids.size,Object.keys(added).length+42);
+  assert.equal(ids.size,21*3*5,'every first response has three tables and five matched stages');
 });
 
 test('a link copied before a second stage was published still opens the same decision and hand',()=>{
