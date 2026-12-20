@@ -1,9 +1,10 @@
-"""Replay first squeeze decisions with all 169 hands without replacing public files."""
+"""Replay first squeeze decisions with all 169 hands and safely merge them offline."""
 
 from collections import Counter
 from copy import deepcopy
 import json
 from itertools import combinations
+from shutil import copyfile
 
 import pytest
 
@@ -280,6 +281,121 @@ def test_depth_export_replays_signed_inputs_and_rejects_changed_saved_ev(
 
 
 @pytest.mark.e2e
+def test_merge_preserves_legacy_owner_and_can_resume_after_publication(
+    data, baseline, tmp_path, monkeypatch
+):
+    from scripts import study_squeeze
+    from src.study.branches import BranchQueue
+    from src.study.nodes import extract
+    from src.study.squeeze_depths import SqueezeDepths
+
+    public = tmp_path / "public"
+    public.mkdir()
+    for path in baseline.iterdir():
+        copyfile(path, public / path.name)
+    monkeypatch.setattr(study_squeeze, "FOLDER", public)
+    queue = SqueezeDepths(*data, [35])
+    first, raw = _first(queue)
+    second = next(t for t in queue.tasks() if t.line == "R2.2-C-F")
+    later = _response(queue.tables[35], "HJ", ["LJ"], {"UTG": 2.2, "UTG+1": 2.2})
+    owner = public / "continuations.json"
+    prior = json.loads(owner.read_bytes())
+    legacy = "x-MTTGeneral-35.0-R2.2-C"
+    prior[legacy] = extract(raw, first.params, first.parent)
+    owner.write_text(json.dumps(prior))
+    cache, stage = tmp_path / "cache", tmp_path / "stage"
+    cache.mkdir()
+    args = ["--depth", "35", "--cache-dir", str(cache), "--output-dir", str(stage)]
+
+    def run(mode):
+        def offline(**_):
+            pytest.fail("An offline merge must never initialize live access")
+
+        study_squeeze.main([*args, mode], provider=offline)
+
+    def source(task, replay):
+        path = cache / (_cache_key("spot_solution", task.params) + ".json")
+        path.write_text(json.dumps({"is_null": False, "response": replay}))
+
+    def snapshot(folder):
+        return {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+    source(first, raw)
+    run("--cache-only")
+    source(second, later)  # unverified cache entries must not be imported yet
+    untouched = snapshot(stage)
+    run("--merge")
+    assert snapshot(stage) == untouched
+    tables, base = read_sources(public, SOURCES)
+    assert not tables["branches"]
+    assert first.id not in base
+    assert set(tables["continuations"]) == set(prior)
+    assert len(base[legacy]["hands"]) == 169
+    assert prior[legacy]["hands"].items() <= base[legacy]["hands"].items()
+    assert base[legacy]["parent"] == first.parent
+
+    run("--cache-only")
+    path = stage / "squeeze-35.json"
+    expected = json.loads(path.read_bytes())
+    changed = deepcopy(expected)
+    changed[second.id]["hands"]["32o"]["ev"][0] = 999
+    path.write_text(json.dumps(changed))
+    before = snapshot(public)
+    with pytest.raises(ValueError):
+        run("--merge")
+    assert snapshot(public) == before
+
+    path.write_text(json.dumps(expected))
+    run("--merge")
+    after = snapshot(public)
+    assert {p.name for p in after if before[p] != after[p]} == {"branches.json"}
+    tables, base = read_sources(public, SOURCES)
+    assert set(tables["branches"]) == {second.id}
+    assert base[second.id]["parent"] == second.parent
+    assert {k: base[k] for k in (legacy, second.id)} == expected
+    original = {k: v for k, v in base.items() if k not in tables["branches"]}
+    checkpoint = BranchQueue(original, tables["branches"])
+    assert checkpoint.nodes[second.id] == expected[second.id]
+    run("--merge")
+    run("--verify")
+    assert snapshot(public) == after
+
+
+@pytest.mark.integration
+def test_continuation_scan_preserves_full_hands_and_does_not_clone_new_branch(
+    data, tmp_path, monkeypatch
+):
+    from scripts import study_continuations
+    from src.study.squeeze_depths import SqueezeDepths
+
+    queue = SqueezeDepths(*data, [35])
+    first, raw = _first(queue)
+    second = next(t for t in queue.tasks() if t.line == "R2.2-C-F")
+    later = _response(queue.tables[35], "HJ", ["LJ"], {"UTG": 2.2, "UTG+1": 2.2})
+    legacy = {"x-MTTGeneral-35.0-R2.2-C": queue.replay(first, raw)}
+    branch = {second.id: queue.replay(second, later)}
+    public = tmp_path / "cloudflare/study"
+    public.mkdir(parents=True)
+    files = {
+        "duels": {first.parent: data[0][first.parent]},
+        "continuations": legacy,
+        "branches": branch,
+    }
+    for name in (*SOURCES, "blinds"):
+        (public / f"{name}.json").write_text(json.dumps(files.get(name, {})))
+    monkeypatch.chdir(tmp_path)
+    cache = {first.line: raw, second.line: later}
+    monkeypatch.setattr(
+        study_continuations,
+        "cached",
+        lambda params: cache.get(params["preflop_actions"]),
+    )
+    study_continuations.main()
+    assert json.loads((public / "continuations.json").read_bytes()) == legacy
+    assert json.loads((public / "branches.json").read_bytes()) == branch
+
+
+@pytest.mark.e2e
 def test_limit_charges_only_missing_spots_and_stops_at_first_denial(
     data, tmp_path, cli
 ):
@@ -338,6 +454,8 @@ def test_limit_charges_only_missing_spots_and_stops_at_first_denial(
         ["--limit", "1"],
         ["--cache-only", "--output-dir", str(FOLDER)],
         ["--verify", "--cache-only"],
+        ["--merge", "--fill", "--limit", "1"],
+        ["--merge", "--cache-only"],
         ["--duels", "./x"],
     ],
 )

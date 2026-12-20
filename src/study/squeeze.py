@@ -62,15 +62,18 @@ def _line(nodes, fetch, tree, prefix, parent, initial, spot, *, expanded):
             add(label + "-F", line + "-F", caller, label)
 
 
-def build_squeeze(fetch, base, duels, *, previous=None):
-    nodes = {}
-    # A normal refresh must verify, not truncate, any expanded Multi Size
-    # decision. Tournament and downstream responses retain their own menus.
-    expanded = {
+def expanded_multi(previous):
+    """Legacy collectors must not truncate verified Multi Size hand details."""
+    return {
         key: node
         for key, node in (previous or {}).items()
         if node["gametype"] == "MTTGeneral" and len(node["hands"]) == 169
     }
+
+
+def build_squeeze(fetch, base, duels, *, previous=None):
+    nodes = {}
+    expanded = expanded_multi(previous)
     for depth in (30, 20, 50):
         spots = combinations(POSITION_ORDER, 3) if depth == 30 else SPOTS
         for spot in spots:

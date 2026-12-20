@@ -1,4 +1,4 @@
-"""Rebuild legacy lessons (no arguments) or preview exact --depth replays offline."""
+"""Rebuild legacy lessons (no arguments) or verify and merge exact --depth replays offline."""
 
 import argparse
 from collections import Counter
@@ -67,6 +67,11 @@ def _options(argv):
         action="store_true",
         help="Rebuild only from private replays and compare with the export",
     )
+    mode.add_argument(
+        "--merge",
+        action="store_true",
+        help="Verify all selected exports offline, then add hand details in place",
+    )
     args = parser.parse_args(argv)
     if args.duels or not (args.depth or args.all_depths):
         parser.error("Specify --depth or --all-depths without --duels")
@@ -88,11 +93,28 @@ def _options(argv):
     return args
 
 
+def _merge(sources, output):
+    # replay() has already compared every original field including hand-level
+    # EVs. Preserve legacy reader URLs and owners. New IDs follow BranchQueue.
+    owners = {key: name for name, rows in sources.items() for key in rows}
+    changed = set()
+    for rows in output.values():
+        for key, full in rows.items():
+            name = owners.get(key, "branches")
+            published = sources[name].get(key)
+            if not published or len(published["hands"]) < len(full["hands"]):
+                sources[name][key] = full
+                changed.add(name)
+    for name in sorted(changed):
+        _save(FOLDER / f"{name}.json", sources[name])
+
+
 def main(argv=None, *, provider=None):
     args = _options(sys.argv[1:] if argv is None else argv)
     if not hasattr(args, "depth"):
         return _legacy(args.duels or FOLDER / "duels.json")
-    _, base = read_sources(FOLDER, SOURCES)
+    sources, base = read_sources(FOLDER, SOURCES)
+    strict = args.verify or args.merge
     q = SqueezeDepths(
         base, json.loads((FOLDER / "solutions.json").read_bytes()), args.depth
     )
@@ -126,11 +148,7 @@ def main(argv=None, *, provider=None):
             raw = cached_preflop([replays], task.params, skipped)
             accept(task, raw, "saved")
             continue
-        raw = (
-            None
-            if args.verify
-            else cached_preflop(args.cache_dir, task.params, skipped)
-        )
+        raw = None if strict else cached_preflop(args.cache_dir, task.params, skipped)
         if raw is None:
             missing.append(task)
             stats["pending"] += 1
@@ -138,17 +156,20 @@ def main(argv=None, *, provider=None):
             accept(task, raw, "cache")
 
     for depth, path in paths.items():
-        if path.exists() or args.verify:
+        if path.exists() or strict:
             saved = json.loads(path.read_bytes())
             # A resumed run may have new cache hits or a replay saved immediately
             # before an interruption. Never silently lose or alter any saved row.
             expected = output[depth]
-            if not args.verify:
+            if not strict:
                 expected = {k: v for k, v in expected.items() if k in saved}
             if _exact(saved) != _exact(expected):
                 raise ValueError(f"Unverified or changed export: {path}")
         if write:
             _save(path, output[depth])
+
+    if args.merge:
+        _merge(sources, output)
 
     if args.fill and missing:
         if provider is None:
@@ -176,8 +197,9 @@ def main(argv=None, *, provider=None):
                 for name in ("existing", "saved", "cache", "live", "pending")
             ),
         )
+    status = "Verified" if strict else "Staged" if write else "Dry run"
     print(
-        "Verified" if args.verify else "Staged" if write else "Dry run",
+        "Merged" if args.merge else status,
         f"complete={sum(map(len,output.values()))}",
         f"pending={sum(c['pending'] for c in counts.values())}",
         f"skipped={dict(skipped)}",

@@ -22,7 +22,7 @@ def candidates(node):
             yield line + "-" + code + "-F" * i
 
 
-def expand(base, lookup):
+def expand(base, lookup, *, reserved=()):
     seen = set()
     work = []
     for key, node in base.items():
@@ -30,7 +30,8 @@ def expand(base, lookup):
             continue
         table = (node["gametype"], tuple(node["stacks"]))
         seen.add((table, node["line"][0]))
-        work.append((key, table, node))
+        if key not in reserved:
+            work.append((key, table, node))
     for parent, table, node in work:
         if not node["line"][0].strip("F-") and node["actor"] != "SB":
             continue  # First-in responses come from the no-limp syllabus.
