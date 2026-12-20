@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {thirdFinalLessons as lessons} from './study/third-final-lessons.js';
+import {thirdFinalLessons as lessons} from './study/content/final/third-final-lessons.js';
 import nodes from './study/data.js';
 import published from './study/third.json' with {type:'json'};
 import tables from './study/icm.json' with {type:'json'};

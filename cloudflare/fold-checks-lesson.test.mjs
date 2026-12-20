@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {foldChecksLesson as lesson} from './study/fold-checks-lesson.js';
+import {foldChecksLesson as lesson} from './study/content/preflop/fold-checks-lesson.js';
 import checks from './study/fold-checks.json' with {type:'json'};
 import nodes from './study/data.js';
 import {readJam} from './study/jam-pressure.js';

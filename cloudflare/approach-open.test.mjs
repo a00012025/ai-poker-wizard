@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachOpen} from './study/approach-open.js';
+import {approachOpen} from './study/content/icm/approach-open.js';
 import nodes from './study/data.js';
 import pressure from './study/icm.json' with {type:'json'};
 import showdown from './study/showdown.json' with {type:'json'};

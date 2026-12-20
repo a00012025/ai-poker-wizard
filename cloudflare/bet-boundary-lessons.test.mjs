@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {betBoundaryLessons} from './study/bet-boundary-lessons.js';
+import {betBoundaryLessons} from './study/content/flop/bet-boundary-lessons.js';
 import raw from './study/suit-decisions.json' with {type:'json'};
 import deals from './study/deals.json' with {type:'json'};
 import priced from './study/priced-replies.json' with {type:'json'};

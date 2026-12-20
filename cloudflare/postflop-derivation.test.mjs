@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {postflop} from './study/postflop.js';
-import {fourbet} from './study/fourbet.js';
-import {turnCourse} from './study/turn-course.js';
-import {turnCourseCore} from './study/core-turn.js';
+import {postflop} from './study/content/flop/postflop.js';
+import {fourbet} from './study/content/flop/fourbet.js';
+import {turnCourse} from './study/content/turn/turn-course.js';
+import {turnCourseCore} from './study/content/core/core-turn.js';
 import nodes from './study/data.js';
 import deals from './study/equity.json' with {type:'json'};
 import {boardText} from './study/notation.js';

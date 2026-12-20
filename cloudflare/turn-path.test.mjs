@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {familyLessons} from './study/family-lessons.js';
+import {familyLessons} from './study/content/flop/family-lessons.js';
 import {library,neighbors} from './study/catalog.js';
 import {advanced} from './study/browse.js';
 import {readingPage,readerData} from './study/reader.js';

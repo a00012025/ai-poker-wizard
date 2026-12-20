@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {postrangeLessons} from './study/postrange-lessons.js';
+import {postrangeLessons} from './study/content/flop/postrange-lessons.js';
 import nodes from './study/data.js';
 import equity from './study/equity.json' with {type:'json'};
 import deals from './study/deals.json' with {type:'json'};
@@ -17,7 +17,7 @@ test('listing titles does not materialise the precomputed chart combinations',as
   t.after(()=>Object.defineProperty(source,'rows',descriptor));
   let reads=0;
   Object.defineProperty(source,'rows',{get(){reads++;return descriptor.value;}});
-  const {postrangeLessons:lessons}=await import('./study/postrange-lessons.js?cold');
+  const {postrangeLessons:lessons}=await import('./study/content/flop/postrange-lessons.js?cold');
   const section=lessons.find(l=>l.id==='postrange-ace').sections.at(-1);
   assert.ok(section.chart.label);
   assert.equal(reads,0);

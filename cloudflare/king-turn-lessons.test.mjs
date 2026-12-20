@@ -29,7 +29,7 @@ function action(id,combo,code){
 const bet=(id,c)=>round(100-action(id,c,'X').freq);
 const diff=(id,c,code)=>round(action(id,c,code).ev-action(id,c,'X').ev,3);
 async function lesson(key){
-  const {kingTurnLessons}=await import('./study/king-turn-lessons.js');
+  const {kingTurnLessons}=await import('./study/content/turn/king-turn-lessons.js');
   return kingTurnLessons.find(l=>l.id==='king-turn-'+key);
 }
 async function values(key){

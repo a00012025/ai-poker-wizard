@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as values from './study/frequency.js';
 import nodes from './study/data.js';
-import {preflop} from './study/preflop.js';
-import {blinds} from './study/blinds.js';
-import {squeeze} from './study/squeeze.js';
-import {edges} from './study/edges.js';
-import {denial} from './study/denial.js';
+import {preflop} from './study/content/preflop/preflop.js';
+import {blinds} from './study/content/preflop/blinds.js';
+import {squeeze} from './study/content/preflop/squeeze.js';
+import {edges} from './study/content/edges/edges.js';
+import {denial} from './study/content/preflop/denial.js';
 
 test('action EV follows the action code and subtracts the local fold offset at five-digit precision',()=>{
   assert.equal(values.handEV('d80-CO-SB-4','JTs','C'),-.028);

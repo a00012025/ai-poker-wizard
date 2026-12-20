@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
-import {knockoutCourse} from './study/knockout-course.js';
+import {knockoutCourse} from './study/content/pko/knockout-course.js';
 
 function rowValues(id,section){
   const article=knockoutCourse.find(l=>l.id===id);

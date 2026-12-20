@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {reportCourse} from './study/report-course.js';
+import {reportCourse} from './study/content/flop/report-course.js';
 import {pathFor} from './study/links.js';
 import {families} from './study/flops.js';
 import matches from './study/matchups.json' with {type:'json'};

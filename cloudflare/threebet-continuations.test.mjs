@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {threebetContinuations} from './study/threebet-continuations.js';
+import {threebetContinuations} from './study/content/preflop/threebet-continuations.js';
 import nodes from './study/data.js';
 import {gap} from './study/frequency.js';
 

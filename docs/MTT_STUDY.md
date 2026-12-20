@@ -14,29 +14,47 @@
 - 例如[同一個翻前決策](https://ai-poker-wizard.app/study/spot/d30-CO-SB-2/66.md)可以更換最後一段手牌名稱。翻後僅能查詢節點已收錄的牌型。尚未收錄的組合回傳 404。所有查找皆使用隨版本發布的本地摘要。
 - `cloudflare/study/documents.js` 組合閱讀版，`directory.js` 列出資料，`app.js` 還原互動設定。新增圖表時一併驗證伺服器輸出和使用者在瀏覽器看到的分母、選牌、行動歷史相符。文章正文和圖表數值來自同一份課程資料。
 
-## 新增課文與進階系列
+## 新增課文、系列與章節
 
-在 `cloudflare/study/` 的系列陣列加入課文，陣列順序就是讀者按「下一篇」時的順序。每篇給一個固定的 `id`，指定要對照的完整決策和讀者要帶走的判斷。每段推進一個概念，圖表用 `lesson-chart.js` 的 `chart` 直接帶入資料計算、圖說和單位。已有系列加文章只需改該系列。
+正文都在 `cloudflare/study/content/`。在既有系列加一篇，將文章放進該系列匯出的陣列，順序就是「下一篇」的順序。新增系列時，在同一目錄建立課文檔，並在該目錄的 `index.js` 登記一次。各主題可以獨立編輯。
 
-新系列在 `series.js` 匯入文章陣列，並在預定閱讀位置宣告一次。以 CO 回應大盲再加注的系列為例，這組排在開池者面對 3bet 之後、面對 4bet 之前。
+| 主題目錄 | `index.js` 的登記位置 |
+| --- | --- |
+| `core/` 基礎課程 | `chapters` 排章節，`followUps` 指定各堂課的延伸閱讀 |
+| `preflop/` 翻前、`flop/` 翻牌、`turn/` 轉牌、`edges/` 反例 | 各自的 `topics` |
+| `icm/` | `approach` 接近泡沫、`bubblePlay` 泡沫前後與三家攻防、`lateRounds` 泡沫之後 |
+| `final/` 決賽桌 | `firstTable` 入門、`seats` 座位與碼量 |
+| `pko/` 賞金賽 | `formats` 賽制、`multiway` 多家攻防、`responses` 接推、`shortStacks` 短碼 |
+| `archive/` 歷史復盤 | `archive.list` 保留文章網址與文字目錄，隱藏於進階選單和搜尋 |
+
+每篇文章給一個固定的 `id`，指定完整決策和讀者要帶走的判斷。從主題目錄用 `../../data.js` 讀取決策，從 `../../lesson-chart.js` 匯入 `chart`。每節推進一個概念，圖表帶入資料計算、圖說和單位。`lesson-study.js` 依 `nodeIds`、`focus`、`matchup`、`approachStudy` 等欄位準備牌桌和研究入口，讓 HTML、讀者操作和 Markdown 共用同一個起點。
+
+### 新增進階系列
+
+以 `content/icm/index.js` 中的 CO 回應大盲再加注為例，這組排在開池者面對 3bet 之後、面對 4bet 之前。
 
 ```js
 import {cutoffReturn} from './cutoff-return.js';
 
-// tournamentTopics 陣列中的一筆
+// approach 陣列中的一筆
 {
-  key:'cutoff-return-ten',route:'icm',list:cutoffReturn,
+  key:'cutoff-return-ten',list:cutoffReturn,
   name:'CO 開到 2bb，大盲加回來了',
   summary:'先分清楚大盲推滿和留後手，再看 CO 的防守。'
 }
 ```
 
-- `key` 固定 [系列網址](https://ai-poker-wizard.app/study#advanced/cutoff-return-ten)，文章 `id` 固定各自的 `/study/lesson/<id>` 和 `.md`。換標題、調整首篇或在前面插入新課時保留原值。
-- `route` 選 `preflop`、`flop`、`turn`、`icm`、`final`、`pko` 或 `edges`。同一路徑的系列依宣告順序顯示。想另起一段，就在該段第一個系列填 `heading`，例如 `heading:'從 3bet 追到 5bet'`。其餘系列接在該段之下。
-- `catalog.js` 在建置時建立文章與系列索引。五章核心沿 `curriculum.js` 跨章接續，進階只在同系列接續。翻牌家族的入口保留 `#families`。歷史復盤保留文章網址與文字目錄，不出現在進階選單或搜尋。
-- `lesson-study.js` 依課文的 `nodeIds`、`focus`、`matchup`、`approachStudy` 等欄位準備牌桌和研究入口。HTML、讀者操作和 Markdown 共用同一個選擇。使用既有工具時，在文章指定實際手牌和行動線即可。
+- `key` 固定[系列網址](https://ai-poker-wizard.app/study#advanced/cutoff-return-ten)，文章 `id` 固定各自的 `/study/lesson/<id>` 和 `.md`。換標題、調整首篇或在前面插入新課時保留原值。翻牌家族保留 `#families` 入口。
+- 同一主題的路線由該目錄的 `route` 統一指定。想在選單另起一段，就在該段第一個系列填 `heading`，例如 `heading:'從 3bet 追到 5bet'`。下一篇只在系列內接續。要把幾個檔案合編成一組，可以像 `preflop/index.js` 一樣在 `list` 依序展開陣列。
+- `study/series.js` 決定主題順序，保留文字目錄中 ICM、決賽桌與 PKO 各段的交錯次序。新增系列沿用上表的一段即可。只有調整跨主題編排或新增整個主題時才需要改這個檔案。
 
-在 `cloudflare/` 執行系列測試，核對決策的身分、到達條件、圖表分母、研究連結和關鍵反例。再跑 `node --test advanced-paths.test.mjs path.test.mjs documents.test.mjs` 檢查課序與文字版，發布前核對 `site-modules.test.mjs`、`site.test.mjs` 和對應的瀏覽器案例。
+### 新增基礎章節
+
+在 `content/core/` 寫課文陣列，於同目錄的 `index.js` 匯入，將 `{name,subtitle,description,list}` 加入 `chapters`。章節網址使用 `#chapter/序號`，新增時在末尾接續能保留原有書籤。`catalog.js` 會接好跨章的上一篇和下一篇。
+
+每堂核心課指定 `topic` 和 `aim`，並在 `followUps[topic]` 放進階文章的 `id`。目前五章 32 堂對應 `src/training/daily_topics.json` 的每個 `/today` 情境各一次。新增練習情境時一起核對這份對照。如果章節數有變，更新 `documents.js` 的文字目錄說明及 `path.test.mjs` 的預期章節長度。
+
+在 `cloudflare/` 執行系列測試，核對決策、到達條件、圖表分母、研究連結和關鍵反例。執行 `node --test content.test.mjs advanced-paths.test.mjs path.test.mjs documents.test.mjs` 查漏登、錯分主題、課序及文字版。發布前再跑 `site-modules.test.mjs`、`site.test.mjs` 和相關瀏覽器案例。
 
 ## 發布與載入
 

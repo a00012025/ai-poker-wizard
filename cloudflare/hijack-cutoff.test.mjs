@@ -5,7 +5,7 @@ import {classes} from './study/hand-classes.js';
 import showdown from './study/showdown.json' with {type:'json'};
 import {readJam} from './study/jam-pressure.js';
 import {readerData,readingPage} from './study/reader.js';
-import {hijackCutoff} from './study/hijack-cutoff.js';
+import {hijackCutoff} from './study/content/preflop/hijack-cutoff.js';
 
 const lesson=slug=>hijackCutoff.find(l=>l.id==='hj-co-'+slug);
 const rows=(slug,i)=>lesson(slug).sections[i].chart.rows.map(([,v])=>v);

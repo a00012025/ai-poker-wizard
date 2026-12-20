@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachCover} from './study/approach-cover.js';
+import {approachCover} from './study/content/icm/approach-cover.js';
 import nodes from './study/data.js';
 import {opposition} from './study/opposition.js';
 import {classes,handClass,ranks} from './study/hand-classes.js';

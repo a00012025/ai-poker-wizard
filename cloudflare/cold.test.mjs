@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cold} from './study/cold.js';
+import {cold} from './study/content/preflop/cold.js';
 import nodes from './study/data.js';
 
 const values=(id,i)=>cold.find(l=>l.id===id).sections[i].chart.rows.map(([,v])=>v);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {returnFinal} from './study/return-final.js';
+import {returnFinal} from './study/content/final/return-final.js';
 import {thirdIds} from './study/third.js';
 import nodes from './study/data.js';
 import payout from './study/icm.json' with {type:'json'};

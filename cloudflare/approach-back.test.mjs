@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachBack} from './study/approach-back.js';
+import {approachBack} from './study/content/icm/approach-back.js';
 import nodes from './study/data.js';
 import tables from './study/icm.json' with {type:'json'};
 import {pair} from './study/pressure-pair.js';

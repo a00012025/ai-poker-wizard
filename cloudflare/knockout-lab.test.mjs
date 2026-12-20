@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {studyText} from './study/documents.js';
-import {knockoutCourse} from './study/knockout-course.js';
+import {knockoutCourse} from './study/content/pko/knockout-course.js';
 import {bountyPath,bountyView} from './study/knockout-lab.js';
 import * as lab from './study/knockout-lab.js';
 import catalogue from './study/solutions.json' with {type:'json'};

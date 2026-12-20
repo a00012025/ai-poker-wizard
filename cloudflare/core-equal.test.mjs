@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import daily from '../src/training/daily_topics.json' with {type:'json'};
 import nodes from './study/data.js';
-import {equalCourse} from './study/core-equal.js';
+import {equalCourse} from './study/content/core/core-equal.js';
 
 const topics = Object.keys(daily.preflop).filter(topic=>!topic.match(/^(chip|icm)_/));
 const chapter = topic=>equalCourse.find(l=>l.topic===topic);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachEvenLate as lessons} from './study/approach-even-late.js';
+import {approachEvenLate as lessons} from './study/content/icm/approach-even-late.js';
 import nodes from './study/data.js';
 import {approachState,inspectApproach} from './study/approach-model.js';
 import {classes} from './study/hand-classes.js';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dealLessons} from './study/deal-lessons.js';
+import {dealLessons} from './study/content/flop/deal-lessons.js';
 import nodes from './study/data.js';
 import {jointDeal} from './study/deal-mass.js';
 import {equityPath,lessonEquity} from './study/equity-lines.js';

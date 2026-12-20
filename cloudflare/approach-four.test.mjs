@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachFour} from './study/approach-four.js';
+import {approachFour} from './study/content/icm/approach-four.js';
 import {approachState,inspectApproach} from './study/approach-model.js';
 import nodes from './study/data.js';
 import {opposition} from './study/opposition.js';

@@ -6,7 +6,7 @@ import deals from './study/deals.json' with {type:'json'};
 import outcomes from './study/reply-equity.json' with {type:'json'};
 import {lessonEquity} from './study/equity-lines.js';
 import {replySizes} from './study/reply-sizes.js';
-import {drawResponseLessons} from './study/draw-response-lessons.js';
+import {drawResponseLessons} from './study/content/flop/draw-response-lessons.js';
 
 const ace='c30-BTN-Ah6d4h-X-vs-R3p15',big='c30-BTN-Ah6d4h-X-vs-R4p75';
 const connected='c30-BTN-Jh9d7c-X-vs-R1p9',hearts='c30-BTN-Jd5h3h-X-vs-R1p15';

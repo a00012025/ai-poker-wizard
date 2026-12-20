@@ -5,7 +5,7 @@ import {actorChart,equityPath,lessonEquity} from './study/equity-lines.js';
 import {replyEquity} from './study/reply-equity.js';
 import {suitDecision} from './study/suit-decisions.js';
 import {showdownRates} from './study/runout.js';
-import {deepReplyLessons} from './study/deep-reply-lessons.js';
+import {deepReplyLessons} from './study/content/flop/deep-reply-lessons.js';
 
 const dry='f80-co-btn-Ad6s2h-B',dryTurn='f80-lj-sb-Ad6s2h-9c-B';
 const flop='f80-co-btn-7d6c5c-B',jam='f80-co-btn-7d6c5c-9c-B',small='f80-lj-sb-7d6c5c-9c-B';

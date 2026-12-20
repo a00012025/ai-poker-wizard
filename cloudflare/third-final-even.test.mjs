@@ -6,7 +6,7 @@ import tables from './study/icm.json' with {type:'json'};
 import showdown from './study/showdown.json' with {type:'json'};
 import {classes,ranks,handClass} from './study/hand-classes.js';
 import {thirdIds} from './study/third.js';
-import {thirdFinalEven} from './study/third-final-even.js';
+import {thirdFinalEven} from './study/content/final/third-final-even.js';
 
 const ft=17658,bubble=11564,chip=7979;
 const at=(table,slot)=>nodes[spots[table][slot]];

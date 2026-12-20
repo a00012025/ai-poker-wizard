@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import nodes from "./study/nodes.json" with {type:"json"};
 import duels from "./study/duels.json" with {type:"json"};
 import sq from "./study/squeeze.json" with {type:"json"};
-import {squeeze} from "./study/squeeze.js";
+import {squeeze} from "./study/content/preflop/squeeze.js";
 
 const all = {...nodes,...duels,...sq};
 

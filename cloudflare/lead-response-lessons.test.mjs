@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {leadResponseLessons} from './study/lead-response-lessons.js';
+import {leadResponseLessons} from './study/content/flop/lead-response-lessons.js';
 import nodes from './study/data.js';
 import deals from './study/deals.json' with {type:'json'};
 import decisions from './study/suit-decisions.json' with {type:'json'};

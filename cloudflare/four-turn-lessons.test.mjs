@@ -29,7 +29,7 @@ function hand(id,combo){
 }
 
 async function lessons(){
-  return (await import('./study/four-turn-lessons.js')).fourTurnLessons;
+  return (await import('./study/content/turn/four-turn-lessons.js')).fourTurnLessons;
 }
 async function values(key){
   const article=(await lessons()).find(l=>l.id==='four-turn-'+key);

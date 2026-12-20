@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import nodes from "./study/nodes.json" with {type:"json"};
-import {payout} from "./study/payout.js";
+import {payout} from "./study/content/pko/payout.js";
 
 function cases(id, finding) {
   const lesson = payout.find(s => s.id === id);

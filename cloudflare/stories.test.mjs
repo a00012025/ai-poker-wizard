@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {stories} from "./study/stories.js";
+import {stories} from "./study/content/archive/stories.js";
 import {boardText} from "./study/notation.js";
 
 test("each case points to its original Threads post", () => {

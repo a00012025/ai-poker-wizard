@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {returnCover} from './study/return-cover.js';
+import {returnCover} from './study/content/icm/return-cover.js';
 import nodes from './study/data.js';
 import panels from './study/third.json' with {type:'json'};
 import tables from './study/icm.json' with {type:'json'};

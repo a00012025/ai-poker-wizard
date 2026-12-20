@@ -5,7 +5,7 @@ import pressure from './study/icm.json' with {type:'json'};
 import showdown from './study/showdown.json' with {type:'json'};
 import {classes,handFrequency} from './study/hand-classes.js';
 import {thirdIds} from './study/third.js';
-import {returnEven} from './study/return-even.js';
+import {returnEven} from './study/content/icm/return-even.js';
 
 const article=name=>returnEven.find(l=>l.id==='return-even-'+name);
 const rows=(name,i)=>article(name).sections[i].chart.rows.map(([,value])=>value);

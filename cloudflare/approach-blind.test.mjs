@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import tables from './study/icm.json' with {type:'json'};
-import {approachBlind as lessons} from './study/approach-blind.js';
+import {approachBlind as lessons} from './study/content/icm/approach-blind.js';
 import {approachState} from './study/approach-model.js';
 import {classSize} from './study/hand-classes.js';
 

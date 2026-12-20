@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {finalLessons} from './study/final-lessons.js';
+import {finalLessons} from './study/content/final/final-lessons.js';
 import nodes from './study/data.js';
 
 const chart=(key,i)=>finalLessons.find(l=>l.id===key).sections[i].chart.rows.map(([,v])=>v);

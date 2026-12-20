@@ -12,7 +12,7 @@ const round=(x,d=2)=>+x.toFixed(d);
 const sum=rows=>rows.reduce((s,[,weight])=>s+weight,0);
 
 async function lesson(id){
-  const {limpTurnLessons}=await import('./study/limp-turn-lessons.js');
+  const {limpTurnLessons}=await import('./study/content/turn/limp-turn-lessons.js');
   const found=limpTurnLessons.find(l=>l.id==='limp-turn-'+id);
   assert.ok(found,id);
   return found;

@@ -8,7 +8,7 @@ import results from './study/reply-equity.json' with {type:'json'};
 import thin from './study/thin-replies.json' with {type:'json'};
 import {lessonEquity} from './study/equity-lines.js';
 import {replySizes} from './study/reply-sizes.js';
-import {openBoundaryLessons} from './study/open-boundary-lessons.js';
+import {openBoundaryLessons} from './study/content/flop/open-boundary-lessons.js';
 
 const king=['c30-LJ-Ks7d2h-X-vs-R1p15','c30-BTN-Ks7d2h-X-vs-R1p15'];
 const queens=['c30-LJ-QhQd6h-X-vs-R1p15','c30-BTN-QhQd6h-X-vs-R1p15'];

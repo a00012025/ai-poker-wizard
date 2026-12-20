@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {bountyCourse} from './study/bounty-course.js';
+import {bountyCourse} from './study/content/pko/bounty-course.js';
 import nodes from './study/data.js';
 
 test('each bounty contrast holds the seat, stacks and action path fixed across tournament models',()=>{

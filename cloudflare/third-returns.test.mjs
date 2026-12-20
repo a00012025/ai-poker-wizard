@@ -4,10 +4,10 @@ import nodes from './study/data.js';
 import {classes,handClass,ranks} from './study/hand-classes.js';
 import showdown from './study/showdown.json' with {type:'json'};
 import {thirdIds} from './study/third.js';
-import {thirdFinalLessons} from './study/third-final-lessons.js';
-import {thirdFinalEven} from './study/third-final-even.js';
-import {thirdStageLessons} from './study/third-stage-lessons.js';
-import {thirdCoverLessons} from './study/third-cover-lessons.js';
+import {thirdFinalLessons} from './study/content/final/third-final-lessons.js';
+import {thirdFinalEven} from './study/content/final/third-final-even.js';
+import {thirdStageLessons} from './study/content/icm/third-stage-lessons.js';
+import {thirdCoverLessons} from './study/content/icm/third-cover-lessons.js';
 
 const round=n=>+n.toFixed(2);
 const values=l=>l.sections.at(-1).chart.rows.map(([,v])=>v);

@@ -6,7 +6,7 @@ import pressure from './study/icm.json' with {type:'json'};
 import showdown from './study/showdown.json' with {type:'json'};
 import {classes} from './study/hand-classes.js';
 import {thirdIds} from './study/third.js';
-import {thirdStageLessons} from './study/third-stage-lessons.js';
+import {thirdStageLessons} from './study/content/icm/third-stage-lessons.js';
 
 const at=(key,slot)=>nodes[spots[key][slot]];
 const article=name=>thirdStageLessons.find(l=>l.id==='third-stage-'+name);

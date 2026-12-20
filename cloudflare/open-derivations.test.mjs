@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {preflop} from './study/preflop.js';
-import {depthCourse} from './study/depth-course.js';
+import {preflop} from './study/content/preflop/preflop.js';
+import {depthCourse} from './study/content/preflop/depth-course.js';
 
 const lessons=new Map([...preflop,...depthCourse].map(l=>[l.id,l]));
 const comparisons=[

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defense} from './study/defense.js';
+import {defense} from './study/content/preflop/defense.js';
 import nodes from './study/data.js';
 
 const chart=(id,section=0)=>defense.find(l=>l.id===id).sections[section].chart.rows;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {suitlineLessons} from './study/suitline-lessons.js';
+import {suitlineLessons} from './study/content/flop/suitline-lessons.js';
 import {actorChart,equityPath,lessonEquity} from './study/equity-lines.js';
 import {suitDecision,suitDecisions} from './study/suit-decisions.js';
 import nodes from './study/data.js';

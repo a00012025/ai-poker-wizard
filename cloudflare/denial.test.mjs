@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
-import {denial} from './study/denial.js';
+import {denial} from './study/content/preflop/denial.js';
 
 const rows=(id,i)=>denial.find(l=>l.id===id).sections[i].chart.rows.map(r=>r[1]);
 test('branch examples include the relevant decision and its exact continuation',()=>{

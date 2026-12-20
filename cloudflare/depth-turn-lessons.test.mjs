@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {depthTurnLessons as lessons} from './study/depth-turn-lessons.js';
+import {depthTurnLessons as lessons} from './study/content/turn/depth-turn-lessons.js';
 import nodes from './study/data.js';
 import {jointDeal} from './study/deal-mass.js';
 import {lessonEquity} from './study/equity-lines.js';

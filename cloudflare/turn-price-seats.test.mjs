@@ -7,7 +7,7 @@ import {showdownRates} from './study/runout.js';
 import {jointDeal} from './study/deal-mass.js';
 import {replyEquity} from './study/reply-equity.js';
 import {lessonEquity} from './study/equity-lines.js';
-import {turnPriceSeats} from './study/turn-price-seats.js';
+import {turnPriceSeats} from './study/content/turn/turn-price-seats.js';
 
 const lead='c30-LJ-7d6c5c-vs-R1p9-C-9c-X-vs-R3p15';
 const barrel='hj-7d6c5c-X-vs-R2p2-C-9c-X-vs-R3p65';

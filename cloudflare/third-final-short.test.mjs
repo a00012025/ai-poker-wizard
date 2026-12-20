@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {thirdFinalShort} from './study/third-final-short.js';
+import {thirdFinalShort} from './study/content/final/third-final-short.js';
 import nodes from './study/data.js';
 import panels from './study/third.json' with {type:'json'};
 import {thirdIds} from './study/third.js';
