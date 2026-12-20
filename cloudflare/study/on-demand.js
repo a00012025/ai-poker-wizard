@@ -33,10 +33,10 @@ function clear(el) {
 
 // Every panel owns its current request. Switching back to a cached hand must
 // invalidate the earlier request even though the new render is synchronous.
-export function withDecisions(el, ids, ready, assets) {
+export function withDecisions(el, ids, ready, assets, mode) {
   if (!loadDecisions) return ready();
   clear(el);
-  const loading = loadDecisions(ids, assets);
+  const loading = loadDecisions(ids, assets, mode);
   if (!loading) return ready();
   const current = {};
   pending.set(el, current);
@@ -51,7 +51,7 @@ export function withDecisions(el, ids, ready, assets) {
   }, () => {
     if (pending.get(el) !== current) return;
     clear(el);
-    current.notice = status(el, '這組手牌載入失敗。', () => withDecisions(el,ids,ready,assets));
+    current.notice = status(el, '這組手牌載入失敗。', () => withDecisions(el,ids,ready,assets,mode));
     pending.set(el,current);
   });
 }

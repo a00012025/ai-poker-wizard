@@ -4,6 +4,7 @@ import {isPayoutDecision} from './study/payout-decisions.js';
 import {classes} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
 import {matchupRoutes} from './study/report-routes.js';
+import {priorDecision} from './study/seat-history.js';
 
 const exact=['deals.json','suit-decisions.json','reply-equity.json','thin-replies.json'];
 const deferred=['hands','mass','mixes','costs'];
@@ -14,7 +15,7 @@ const cellsPerSlice=38000;
 
 const firstIn=({actor,line})=>actor!=='BB'&&(!line[0]||/^F(?:-F)*$/.test(line[0]));
 
-// Group an entire board (including its turns), or an entire preflop table.
+// Start with an entire board (including turns), or an entire preflop table.
 // A depth comparison visits every opening in one book, across many tables.
 function family(node){
   const {mode,depth,board,line,stacks}=node;
@@ -30,13 +31,53 @@ function family(node){
   return ['p-equal',depth];
 }
 
+// Opening comparisons visit a dozen boards and only need the two opening
+// seats. In large trees keep those together, separate the responses, and
+// group turns that appear side by side in the same player's suit trail.
+function splitBoard(ids,nodes,charts,chunks,related){
+  const rows=ids.reduce((sum,id)=>sum+Object.values(charts?.[id]?.players??{})
+    .reduce((n,p)=>n+p.rows.length,0),0);
+  // Roughly 60 KB compressed. Keep small solves in a single round trip.
+  if(ids.length<3||rows<3600)return;
+  const base=chunks[ids[0]],groups=new Map(),lanes=new Map(),links=[];
+  for(const id of ids){
+    const n=nodes[id],flop=n.board.length===6,from=priorDecision(nodes,n);
+    const lane=flop?'flop':n.board+'/'+n.line[1];
+    if(!lanes.has(lane))lanes.set(lane,new Set());
+    links.push({id,lane,from});
+    // Even a response to a turn lead can be the first action by IP on
+    // this turn. Its previous decision belongs to the flop in that case.
+    let group=lane;
+    if(flop)group=n.line[1]&&n.line[1]!=='X'?'prices':'opening';
+    else if(nodes[from]?.board.length===6)group='from/'+from+'/'+n.line[1];
+    if(!groups.has(group))groups.set(group,base+'-'+groups.size);
+    chunks[id]=groups.get(group);
+    lanes.get(lane).add(chunks[id]);
+  }
+  // One hop only. The equity rail can change prices on the same street.
+  // The suit panel needs the previous and next decisions by the same seat,
+  // but it never recursively expands the next player's whole street.
+  const needs=new Map();
+  for(const {id,lane} of links)needs.set(id,new Set(lanes.get(lane)));
+  for(const {id,from} of links){
+    if(!needs.has(from))continue;
+    needs.get(id).add(chunks[from]);
+    needs.get(from).add(chunks[id]);
+  }
+  for(const [id,keys] of needs){
+    keys.delete(chunks[id]);
+    related[id]=[...keys];
+  }
+}
+
 function groupNodes(files,decisions){
-  const result={},families=new Map();
+  const chunks={},related={},boards={},families=new Map();
   for(const name of decisions){
     for(const [id,n] of Object.entries(files[name])){
-      if(Object.hasOwn(result,id))throw new Error('Duplicate study decision '+id);
+      if(Object.hasOwn(chunks,id))throw new Error('Duplicate study decision '+id);
       const [kind,table]=family(n);
-      result[id]=kind;
+      chunks[id]=kind;
+      if(kind==='b')boards[id]=n;
       if(table===undefined)continue;
       if(!families.has(kind))families.set(kind,new Map());
       const tables=families.get(kind),key=JSON.stringify(table);
@@ -45,7 +86,7 @@ function groupNodes(files,decisions){
       // Leave ChipEV in the shared opening/depth books. Payout can switch
       // seats and models without also downloading every stage's responses.
       if((kind==='p-icm'||kind==='p-pko')&&isPayoutDecision(id,n)){
-        result[id]=kind+'-payout';
+        chunks[id]=kind+'-payout';
         group.payout=true;
       }else group.ids.push([id,n]);
       // Count the whole cohort so extracting the payout rows does not
@@ -65,12 +106,13 @@ function groupNodes(files,decisions){
       // A timeline follows the same decision through the other stages.
       // Keep those stages together but defer responses on first-in visits.
       for(const [id,n] of ids){
-        result[id]=kind+'-'+index+(payout?(firstIn(n)?'-open':'-reply'):'');
+        chunks[id]=kind+'-'+index+(payout?(firstIn(n)?'-open':'-reply'):'');
       }
+      if(kind==='b')splitBoard(ids.map(([id])=>id),boards,files[equity],chunks,related);
       size+=Math.max(1,weight);
     }
   }
-  return result;
+  return {chunks,related};
 }
 
 function splitDecision(node,scene){
@@ -107,8 +149,8 @@ export function sliceStudy(files){
     const first=Object.values(files[name])[0];
     return first?.hands&&first.actions;
   });
-  const chunks=groupNodes(files,decisions),bodies={},actionCounts={};
-  const meta={files:{},decisions,deferred,ordered:[],chunks};
+  const {chunks,related}=groupNodes(files,decisions),bodies={},actionCounts={};
+  const meta={files:{},decisions,deferred,ordered:[],chunks,related};
   if(files['matchups.json'])meta.routes=matchupRoutes(files['matchups.json']);
   for(const [name,source] of Object.entries(files)){
     const solver=decisions.includes(name),ordered=exact.includes(name);
@@ -122,8 +164,9 @@ export function sliceStudy(files){
     if(ordered)meta.ordered.push(name);
     const catalogue=meta.files[name]=ordered?Object.keys(source):{};
     for(const [id,value] of Object.entries(source)){
-      const key=chunks[id];
+      let key=chunks[id];
       if(!key||(!solver&&!key.startsWith('b-')))throw new Error('Unmatched study board '+name+' / '+id);
+      if(name==='deals.json'&&related[id])key+='-d';
       const slice=bodies[key]??={};
       const out=slice[name]??={};
       if(ordered)out[id]=value;
@@ -141,7 +184,7 @@ export function sliceStudy(files){
     index[key]=[offset,offset+text.length];
     offset+=text.length;
   }
-  return {data:parts.join(''),index,manifest};
+  return {data:parts.join(''),index,manifest,chunks,related};
 }
 
 // Both functions are embedded by bundle-site. Merge only existing containers
@@ -189,7 +232,8 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
   for(const name of manifest){
     const table=files[name];
     for(const id of Object.keys(table)){
-      const board=boards.get(files.$chunks[id]);
+      const key=files.$chunks[id];
+      const board=boards.get(name==='deals.json'&&index[key+'-d']?key+'-d':key);
       if(!board)continue;
       const node=table[id];
       if(node===undefined){
@@ -205,5 +249,8 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
       }
     }
   }
-  return Object.fromEntries(manifest.map(name=>[name,files[name]]));
+  const sources=Object.fromEntries(manifest.map(name=>[name,files[name]]));
+  return Object.defineProperties(sources,{
+    $chunks:{value:files.$chunks},$related:{value:files.$related},$index:{value:index},
+  });
 }

@@ -285,10 +285,13 @@ function shell(mode,cut){
   </section>`;
 }
 
+function withScene(el,id,mode,ready){
+  return withDecisions(el,Object.hasOwn(data,id)?[id]:[],ready,[],mode);
+}
+
 export function renderSpectrum(el,start=firstBoard,...selection){
   // A pinned combo is validated against actual rows, after its flop has loaded.
-  const ids=Object.hasOwn(data,start)?[start]:[];
-  return withDecisions(el,ids,()=>openSpectrum(el,start,...selection));
+  return withScene(el,start,selection[2]??'curve',()=>openSpectrum(el,start,...selection));
 }
 
 function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide='0',combo='',price=''){
@@ -352,11 +355,13 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     threshold();
   }
   function choose(next){
-    mode=next;
-    update();
+    withScene(el,id,next,()=>{
+      mode=next;
+      update();
+    });
   }
   function changeScene(next,previous,after){
-    withDecisions(el,[next],()=>{
+    withScene(el,next,mode,()=>{
       id=next;
       update(previous);
       after?.();
@@ -425,7 +430,7 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     if(step){
       if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;
       e.preventDefault();
-      withDecisions(el,[step.dataset.suitTo],()=>{
+      withScene(el,step.dataset.suitTo,mode,()=>{
         id=step.dataset.suitTo;
         combo=step.pathname.split('/').at(-1);
         update();

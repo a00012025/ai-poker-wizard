@@ -335,6 +335,7 @@ export function unpackStudy(text,memo){
     for(const name of ordered)files[name]=Object.fromEntries(files[name].map(id=>[id,undefined]));
     if(meta.routes)Object.defineProperty(files['matchups.json'],'$routes',{value:meta.routes});
     files.$chunks=chunks;
+    files.$related=meta.related;
     return files;
   }
   const signed=n=>n%2?-(n+1)/2:n/2;
