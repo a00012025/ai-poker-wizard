@@ -137,12 +137,12 @@ test('a delayed flop preserves the displayed selection and loads its turn relati
   await page.waitForURL(/\/equity\/c30-BTN-7d6c5c9c\//);
   assert.equal(await board.inputValue(),'c30-BTN-7d6c5c9c');
   assert.equal(boards().size,2);
-  assert.equal(deals().length,0,'the curve should not request any dealing tables');
+  assert.equal(deals().length,1,'the complete curve needs only the current turn line');
   const count=assets.length;
   await page.locator('[data-mode="deal"]').click();
   await page.locator('[data-mode="deal"][aria-pressed=true]').waitFor();
   assert.equal(deals().length,1);
-  assert.equal(assets.length,count+1,'only the selected turn needs its deal table');
+  assert.equal(assets.length,count,'the pairing view reuses the current turn weights');
   assert.equal(new Set(assets).size,assets.length);
   await checkCopy(page);
   assert.deepEqual(errors,[]);

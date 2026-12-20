@@ -66,12 +66,12 @@ test('a curve includes both prices, the raise and the next decisions by the same
   for(const id of ['xr-Kd','xr-Kd-X','xx-2h']){
     assert.equal(files['suit-decisions.json'][id],undefined);
   }
-  assert.equal(files['deals.json'][bet],undefined);
+  for(const id of [root,bet,small,large,'xr-call'])assert.deepEqual(files['deals.json'][id],deals[id]);
   assert.ok(requests.length<=4);
   assert.ok(requests.reduce((sum,key)=>sum+gzipSync(part(key)).length,0)<375000);
   const before=requests.length;
   await decisions([bet],[],'joint');
-  assert.equal(requests.length,before+1);
+  assert.equal(requests.length,before);
   assert.deepEqual(files['deals.json'][bet],deals[bet]);
   assert.equal(files['deals.json'][turn],undefined);
   assert.equal(decisions([bet],[],'solo'),null);
@@ -81,7 +81,8 @@ test('on a turn, trace the previous flop decision and the current line, leaving 
   const {files,decisions,requests}=open();
   await decisions([turn],[],'deal');
   for(const id of [turn,'xx-2h',bet])assert.deepEqual(files['suit-decisions.json'][id],suits[id]);
-  assert.deepEqual(files['deals.json'][turn],deals[turn]);
+  for(const id of [turn,'xx-2h','xx-2h-X-vs-R7p1'])assert.deepEqual(files['deals.json'][id],deals[id]);
+  assert.equal(files['deals.json'][called],undefined);
   assert.equal(files['suit-decisions.json'][called],undefined);
   assert.equal(files['deals.json'][bet],undefined);
   assert.equal(requests.length,new Set(requests).size);
@@ -90,7 +91,7 @@ test('on a turn, trace the previous flop decision and the current line, leaving 
 test('preloads, a cold client and the Worker agree on dependencies without publishing extra files',async()=>{
   const memo=new Map();
   const server=readSlices(bundle.data,bundle.index,bundle.manifest,unpackStudy,memo);
-  const layout={chunks:server.$chunks,related:server.$related,index:server.$index};
+  const layout={chunks:server.$chunks,related:server.$related};
   assert.deepEqual(Object.keys(server),Object.keys(source));
   assert.equal(memo.size,0);
   for(const id of [bet,small,large,turn,called]){

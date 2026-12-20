@@ -10,7 +10,7 @@ import {selectJam} from './jam-pressure.js';
 // Runs only on the server. Resolve a validated route with the same indexes as
 // the controls. In particular, chip depth alone doesn't identify a table.
 export function initialAssets(paths,data){
-  const layout={chunks:data.$chunks,related:data.$related,index:data.$index};
+  const layout={chunks:data.$chunks,related:data.$related};
   const urls=keys=>[...new Set(keys)].filter(key=>Object.hasOwn(paths,key)).map(key=>paths[key]);
   const group=ids=>ids.map(id=>layout.chunks[id]);
   function selection(parts){

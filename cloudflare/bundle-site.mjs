@@ -17,7 +17,7 @@ const ascii=text=>text.replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString
 // compiled source is our own bundle, never lesson data or request input.
 function renderIndex(source,files,paths,layout,coverage,hash){
   const inputs=Object.defineProperties({...files},{
-    $chunks:{value:layout.chunks},$related:{value:layout.related},$index:{value:layout.index},
+    $chunks:{value:layout.chunks},$related:{value:layout.related},
   });
   const render=compileFunction(source+'\nreturn studyPages.renderStudy;',
     ['STUDY_PATHS','STUDY_COVERAGE','STUDY_DATA','STUDY_MEMO'])(paths,coverage,inputs,new Map());

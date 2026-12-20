@@ -34,7 +34,7 @@ function family(node){
 // Opening comparisons visit a dozen boards and only need the two opening
 // seats. In large trees keep those together, separate the responses, and
 // group turns that appear side by side in the same player's suit trail.
-function splitBoard(ids,nodes,charts,chunks,related){
+function splitBoard(ids,nodes,charts,chunks,related,deals,dealKeys){
   const rows=ids.reduce((sum,id)=>sum+Object.values(charts?.[id]?.players??{})
     .reduce((n,p)=>n+p.rows.length,0),0);
   // Roughly 60 KB compressed. Keep small solves in a single round trip.
@@ -53,6 +53,20 @@ function splitBoard(ids,nodes,charts,chunks,related){
     if(!groups.has(group))groups.set(group,base+'-'+groups.size);
     chunks[id]=groups.get(group);
     lanes.get(lane).add(chunks[id]);
+  }
+  // Plot all physical holdings on the current street. Flop curves always
+  // include the prices, so they can carry this data without another fetch.
+  // A turn opens its own deal table. Following a suit into another turn
+  // needs its strategy, not every opponent holding on that turn.
+  const byLane=new Map();
+  for(const {id,lane} of links){
+    if(!Object.hasOwn(deals,id))continue;
+    if(!byLane.has(lane)){
+      const prices=lane==='flop'&&groups.get('prices');
+      byLane.set(lane,prices||base+'-'+byLane.size+'-d');
+    }
+    dealKeys[id]=byLane.get(lane);
+    lanes.get(lane).add(dealKeys[id]);
   }
   // One hop only. The equity rail can change prices on the same street.
   // The suit panel needs the previous and next decisions by the same seat,
@@ -86,7 +100,7 @@ function preflopPart(kind,payout,node){
 }
 
 function groupNodes(files,decisions){
-  const chunks={},related={},boards={},families=new Map();
+  const chunks={},related={},dealKeys={},boards={},families=new Map();
   for(const name of decisions){
     for(const [id,n] of Object.entries(files[name])){
       if(Object.hasOwn(chunks,id))throw new Error('Duplicate study decision '+id);
@@ -119,11 +133,11 @@ function groupNodes(files,decisions){
       const {ids,weight,payout}=tables.get(key);
       if(size&&(kind==='b'||size+weight>cellsPerSlice)){index++;size=0;}
       for(const [id,n] of ids)chunks[id]=kind+'-'+index+preflopPart(kind,payout,n);
-      if(kind==='b')splitBoard(ids.map(([id])=>id),boards,files[equity],chunks,related);
+      if(kind==='b')splitBoard(ids.map(([id])=>id),boards,files[equity],chunks,related,files['deals.json']??{},dealKeys);
       size+=Math.max(1,weight);
     }
   }
-  return {chunks,related};
+  return {chunks,related,dealKeys};
 }
 
 function splitDecision(node,scene){
@@ -169,8 +183,8 @@ export function sliceStudy(files){
     const first=Object.values(files[name])[0];
     return first?.hands&&first.actions;
   });
-  const {chunks,related}=groupNodes(files,decisions),bodies={},actionCounts={};
-  const meta={files:{},decisions,deferred,ordered:[],chunks,related};
+  const {chunks,related,dealKeys}=groupNodes(files,decisions),bodies={},actionCounts={};
+  const meta={files:{},decisions,deferred,ordered:[],chunks,related,dealKeys};
   if(files['matchups.json'])meta.routes=matchupRoutes(files['matchups.json']);
   for(const [name,source] of Object.entries(files)){
     const solver=decisions.includes(name),ordered=exact.includes(name);
@@ -186,7 +200,7 @@ export function sliceStudy(files){
     for(const [id,value] of Object.entries(source)){
       let key=chunks[id];
       if(!key||(!solver&&!key.startsWith('b-')))throw new Error('Unmatched study board '+name+' / '+id);
-      if(name==='deals.json'&&related[id])key+='-d';
+      if(name==='deals.json')key=dealKeys[id]??key;
       const slice=bodies[key]??={};
       const out=slice[name]??={};
       if(ordered)out[id]=value;
@@ -253,7 +267,7 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
     const table=files[name];
     for(const id of Object.keys(table)){
       const key=files.$chunks[id];
-      const board=boards.get(name==='deals.json'&&index[key+'-d']?key+'-d':key);
+      const board=boards.get(name==='deals.json'?(files.$dealKeys[id]??key):key);
       if(!board)continue;
       const node=table[id];
       if(node===undefined){
@@ -271,6 +285,6 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
   }
   const sources=Object.fromEntries(manifest.map(name=>[name,files[name]]));
   return Object.defineProperties(sources,{
-    $chunks:{value:files.$chunks},$related:{value:files.$related},$index:{value:index},
+    $chunks:{value:files.$chunks},$related:{value:files.$related},
   });
 }
