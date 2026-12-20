@@ -23,6 +23,7 @@ import {approachOpen} from './approach-open.js';
 import {approachCover} from './approach-cover.js';
 import {approachBlind} from './approach-blind.js';
 import {approachShort} from './approach-short.js';
+import {approachPatterns} from './approach-patterns.js';
 import {approachEvenEarly} from './approach-even-early.js';
 import {approachNearEarly} from './approach-near-early.js';
 import {approachFarEarly} from './approach-far-early.js';
@@ -171,6 +172,7 @@ const tournamentTopics=[
   {name:'大盲防守 · 越靠近泡沫越緊嗎？',list:approachBlind,summary:'先看平跟的邊界，再換開池者，最後用盲注戰驗證。'},
   {name:'非等碼 · 誰能讓對手冒出局風險？',list:approachCover,summary:'從剩 25% 的 38bb HJ 開始。換成 22bb 的 UTG 和 24bb 的 CO 開池，再回到大盲看誰能推。'},
   {name:'短碼盲位 · 10bb、15bb 的全下與接推',list:approachShort,summary:'BTN 蓋住兩盲，大盲能淘汰小盲。比較同一手牌在 ChipEV、剩 25% 和泡沫前的去向。'},
+  {name:'剩 25% 時，哪些防守調整可以一起學？',list:approachPatterns,summary:'同樣面對 2bb 開池，先把 63 組防守放在一起看。再從小盲的 ATo 開始，拆開平跟、小 3bet 和全下，最後找出整體頻率看不出的換牌。'},
   {name:'全桌 30bb 對 UTG · 哪些牌值得進去？',list:approachEvenEarly,summary:'從 UTG+1 的 KQ 到小盲的 ATo，先看身後有幾家，再比較平跟和加注各自想遇到的牌。'},
   {name:'非等碼對 UTG · 誰承擔出局風險？',list:approachNearEarly,summary:'把 HJ 的 3bet 攤開看。加注頻率幾乎不動，K2s、K3s 和 KJs 卻在交換位置。'},
   {name:'盲位短碼對 UTG · 有人只剩 10bb',list:approachFarEarly,summary:'從 KJs 的兩個座位一路看到小盲推 ATo。被跟注時，把贏、輸和平分底池分開算。'},

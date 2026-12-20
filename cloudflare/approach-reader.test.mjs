@@ -49,6 +49,7 @@ test('the main ICM lesson and its follow-on chapters have a working 25 percent c
 
 test('the response lesson reaches equal and asymmetric first defences, each priced at all five stages',()=>{
   const {related}=neighbors(library.find(l=>l.topic==='icm_open'));
+  assert.equal(related[0]?.id,'approach-patterns-quarter');
   const study=l=>approachState(l?.approachStudy?.split('/')||[]);
   const routes=related.filter(l=>l?.approachStudy&&study(l)?.lines.get(study(l).spot).defence);
   assert.deepEqual(new Set(routes.map(l=>study(l).track)),new Set(['equal','near','far']));
