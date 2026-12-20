@@ -5,6 +5,7 @@ import defences from './open-defences.json' with {type:'json'};
 import cold from './cold-actions.json' with {type:'json'};
 import fields from './field-tables.json' with {type:'json'};
 import familyPoints from './family-points.json' with {type:'json'};
+import selectedFlops from './selected-flops.json' with {type:'json'};
 import branches from './branches.json' with {type:'json'};
 import knockouts from './knockouts.json' with {type:'json'};
 import foundations from "./foundations.json" with {type:"json"};
@@ -18,5 +19,5 @@ import fourbet from './fourbet.json' with {type:'json'};
 import blinds from './blinds.json' with {type:'json'};
 import squeeze from './squeeze.json' with {type:'json'};
 
-export const studySources=[base,duels,fourbet,blinds,squeeze,depths,continuations,tournament,benchmarks,foundations,knockouts,branches,fields,cold,approach,defences,familyPoints,prices,turnFollowups];
+export const studySources=[base,duels,fourbet,blinds,squeeze,depths,continuations,tournament,benchmarks,foundations,knockouts,branches,fields,cold,approach,defences,familyPoints,selectedFlops,prices,turnFollowups];
 export default Object.assign({},...studySources);
