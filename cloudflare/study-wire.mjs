@@ -76,16 +76,20 @@ function packNodes(name,data,append,actionCounts){
     // already live on the corresponding node in the catalogue.
     const count=node.actions?.length??actionCounts[id];
     if(widths)widths.push(count);
+    // Keep one offset per decision for lazy reads. Runs of identical
+    // reaches, strategies or fold EVs then compress independently of the
+    // varying values in neighbouring actions, even in small slices.
     const previous=Array(count).fill(0);
-    let text='';
+    const runs=Array(count+2).fill('');
     for(const hand of keys){
       const row=node.hands[hand];
       if(Object.keys(row).length!==3||row.freq.length!==count||row.ev.length!==count)
         throw new Error('Unexpected study hand shape '+name+' / '+id+' / '+hand);
-      text+=uint(reaches.index(row.reach))+uint(strategies.index(row.freq));
-      for(let a=0;a<row.ev.length;a++)text+=packEV(row.ev[a],a,previous,exceptions);
+      runs[0]+=uint(reaches.index(row.reach));
+      runs[1]+=uint(strategies.index(row.freq));
+      for(let a=0;a<count;a++)runs[a+2]+=packEV(row.ev[a],a,previous,exceptions);
     }
-    offsets.push(append(text));
+    offsets.push(append(runs.join('')));
   }
   // Adjacent links and mixes compress better together than between EV tables.
   for(const field of ['url','mixes']){
@@ -345,7 +349,11 @@ export function packStudy(files,{actionCounts,meta,report,trails}={}){
   // Reach tokens recur in both suit decisions and joint deals.
   const width=decimals.values.reduce((n,s)=>Math.max(n,s.length),0);
   const pool=append(decimals.values.map(s=>s.padEnd(width)).join(''));
-  const header=stringify({digits,cards,groups,plain,suits,replies,outcomes,pool,width,report,meta:meta&&packCatalogue(meta)})
+  // Route indexes and menus have no encoded stream. Preflop hand classes
+  // use numeric tokens, but never refer to an individual card by its suit.
+  const alphabet=offset?{digits}:{};
+  if(suits||replies||outcomes||plain['deals.json']||plain['equity.json'])alphabet.cards=cards;
+  const header=stringify({...alphabet,groups,plain,suits,replies,outcomes,pool,width,report,meta:meta&&packCatalogue(meta)})
     .replaceAll('`','\\u0060').replaceAll('$','\\u0024');
   return header+'\n'+chunks.join('');
 }
@@ -550,19 +558,23 @@ export function unpackStudy(text,memo,pause){
   }
   function readHands(group,index,keys,count){
     const {next}=reader(group.offsets[index]);
-    const previous=Array(count).fill(0),hands={};
-    for(const key of keys){
-      const reach=group.reaches[next()],freq=group.strategies[next()].slice(),ev=[];
-      for(let a=0;a<count;a++){
+    const hands={};
+    const rows=keys.map(()=>({reach:group.reaches[next()],freq:null,ev:[]}));
+    for(let i=0;i<rows.length;i++){
+      rows[i].freq=group.strategies[next()].slice();
+      hands[keys[i]]=rows[i];
+    }
+    for(let a=0;a<count;a++){
+      let previous=0;
+      for(const {ev} of rows){
         const code=next();
         if(code<3){
           ev.push(code===0?null:code===1?-0:group.exceptions[next()]);
           continue;
         }
-        previous[a]+=signed(code-3);
-        ev.push(previous[a]/100000);
+        previous+=signed(code-3);
+        ev.push(previous/100000);
       }
-      hands[key]={reach,freq,ev};
     }
     return hands;
   }
