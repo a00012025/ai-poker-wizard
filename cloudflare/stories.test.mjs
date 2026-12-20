@@ -69,3 +69,112 @@ test("the two squeeze candidates make second and top pair on 8-5-2",()=>{
   assert.match(board,/K8o[^。]*頂對/);
   assert.doesNotMatch(board,/底對/);
 });
+
+import {showdownRates} from "./study/runout.js";
+import {suitDecisions} from "./study/suit-decisions.js";
+
+function chartRows(id,index,unit) {
+  const chart=stories.find(x=>x.id===id).sections.filter(s=>s.chart)[index]?.chart;
+  assert.ok(chart,id+" missing comparison "+(index+1));
+  assert.equal(chart.unit,unit);
+  return chart.rows;
+}
+const percent=v=>+(100*v).toFixed(1);
+
+test("the opener compares a call to folding while BTN compares getting called to collecting 4.5bb",()=>{
+  const stacks=[9,14],pot=stack=>2*stack+2.5;
+  assert.deepEqual(chartRows("short-ace",1,"%"),stacks.flatMap(stack=>[
+    [stack+"bb · HJ 接",percent((stack-2)/pot(stack))],
+    [stack+"bb · BTN 想被接",percent((stack+4.5)/pot(stack))],
+  ]));
+  assert.deepEqual(chartRows("short-ace",2,"bb"),[
+    ["全蓋",2+2.5],...stacks.map(stack=>[stack+"bb 被接",+(.55*pot(stack)-stack).toFixed(3)]),
+  ]);
+});
+
+test("K8o versus the actual T♠️9♠️ counts each spade only once and removes the eight of spades",()=>{
+  const equity=board=>showdownRates(board,"Kh8s",["Ts9s"])[0];
+  assert.deepEqual(chartRows("squeeze",1,"%"),[["翻牌",percent(equity("5s8c2c"))],["轉牌",percent(equity("5s8c2c7s"))]]);
+  const riverCards=[..."23456789TJQKA"].flatMap(rank=>[..."cdhs"].map(s=>rank+s))
+    .filter(c=>!"5s8c2c7sKh8sTs9s".includes(c));
+  const spades=riverCards.filter(c=>c[1]==="s").length;
+  const nonSpade=ranks=>riverCards.filter(c=>c[1]!=="s"&&ranks.includes(c[0])).length;
+  assert.deepEqual(chartRows("squeeze",2," 張"),[
+    ["黑桃",spades],["其餘 6、J",nonSpade("6J")],["其餘 T、9",nonSpade("T9")],
+    ["K8 仍贏",44*equity("5s8c2c7s")],
+  ]);
+});
+
+test("a small squeeze precedes a possible fold, and one percentage point of showdown equity can reverse the result",()=>{
+  assert.deepEqual(chartRows("back-jam",1,"%"),[
+    ["45bb 小加",7.2],["45bb 推",2.1],["30bb 小加",.7],["30bb 推",8.8],
+  ]);
+  const paid=23,folds=12,calls=26;
+  const threshold=(calls*paid-folds*15.5)/(calls*55.5);
+  assert.ok(.2855<threshold&&threshold<.2856);
+  assert.deepEqual(chartRows("back-jam",2,"bb"),[28.55,29.55,30.55].map(q=>[
+    q+"%",+((folds*15.5+calls*(q/100*55.5-paid))/(folds+calls)).toFixed(3),
+  ]));
+});
+
+test("766 and 322 isolate individual showdowns on exact two-heart boards reachable at 50bb",()=>{
+  const hj=nodes["c50-HJ"],bb=nodes["c50-BB-HJ"];
+  assert.equal(bb.parent,"c50-HJ");
+  assert.equal(hj.gametype,reports["50-HJ-bb"].tree);
+  assert.equal(hj.hands.KQs.freq[hj.actions.findIndex(a=>a.code==="R2.3")],1);
+  for(const h of ["87s","98s","54s","A2s"])assert.ok(bb.hands[h].freq[bb.actions.findIndex(a=>a.code==="C")]>0);
+  const group=reports["50-HJ-bb"].groups.pairLow;
+  assert.equal(group.min.bet,0);
+  assert.deepEqual(chartRows("donk",2,"%"),["8c7c","9c8c"].flatMap(h=>{
+    const eq=showdownRates(group.max.board,h,["KsQs","KhQh"]);
+    return [[h[0]+h[2]+" 對黑桃",percent(eq[0])],[h[0]+h[2]+" 對紅心",percent(eq[1])]];
+  }));
+  assert.deepEqual(chartRows("donk",3,"%"),["Ac2c","5c4c","8c7c","9c8c"].map(h=>[
+    boardText(h),percent(showdownRates(group.min.board,h,["KsQs"])[0]),
+  ]));
+});
+
+test("remove both BB cards, then weight LJ's AK through AJ by the exact flop price",()=>{
+  const source="c30-LJ-Ad6s2h-X",index=nodes[source].actions.findIndex(a=>a.code==="R1.9");
+  const highA=suitDecisions(source).filter(x=>/^A.[KQJ]/.test(x.combo));
+  const response=nodes[source+"B"],small=response.actions.findIndex(a=>a.code==="R5.05");
+  const big=response.actions.findIndex(a=>a.code==="R7.1"),call=response.actions.findIndex(a=>a.code==="C");
+  const bottom=response.hands["62s"];
+  assert.equal(+(bottom.ev[small]-bottom.ev[big]).toFixed(3),.009);
+  const reverse=suitDecisions(source+"B","A6o").find(x=>x.combo==="Ac6d");
+  assert.ok(reverse.freq[small]>.88&&reverse.ev[small]<reverse.ev[call]);
+  assert.equal(+(reverse.ev[small]-reverse.ev[call]).toFixed(3),-.013);
+  const rows=["As6h","As2d","6c2c"].map((h,i)=>{
+    const remaining=highA.filter(x=>!x.combo.includes(h.slice(0,2))&&!x.combo.includes(h.slice(2)));
+    assert.equal(remaining.length,[24,24,36][i]);
+    return [boardText(h),+remaining.reduce((total,r)=>total+r.reach*r.freq[index],0).toFixed(2)];
+  });
+  assert.deepEqual(chartRows("two-pair",2," 組"),rows);
+});
+
+test("on the turn the frequency of a second barrel does not imply the frequency of 5.2bb",()=>{
+  const n=nodes["c30-LJ-Ad6s2h9c-X"];
+  assert.deepEqual([n.actor,n.line[1],n.line[2],n.pot],["LJ","X-R1.9-C","X",9.5]);
+  const hero="As2d",index=n.actions.findIndex(a=>a.code==="R5.2");
+  const exposure=["AKo","QJo"].map(h=>suitDecisions("c30-LJ-Ad6s2h9c-X",h)
+    .filter(x=>!x.combo.includes(hero.slice(0,2))&&!x.combo.includes(hero.slice(2)))
+    .reduce((sum,x)=>sum+x.reach*x.freq[index],0));
+  assert.deepEqual(exposure.map(x=>+x.toFixed(2)),[.61,1.60]);
+  assert.deepEqual(chartRows("two-pair",3,"%"),["AKo","QJo"].flatMap(h=>{
+    const rate=code=>n.hands[h].freq[n.actions.findIndex(a=>a.code===code)];
+    return [[h+" 全尺寸",percent(1-rate("X"))],[h+" 5.2bb",percent(rate("R5.2"))]];
+  }));
+});
+
+test("each Threads figure is reachable in the printed article and its Markdown copy",async()=>{
+  const {neighbors}=await import("./study/catalog.js");
+  const {readingPage}=await import("./study/reader.js");
+  const {studyText}=await import("./study/documents.js");
+  for(const lesson of stories){
+    const html=readingPage(lesson,neighbors(lesson)),md=studyText("/study/lesson/"+lesson.id);
+    const charts=lesson.sections.flatMap(s=>s.chart||[]);
+    assert.equal(html.match(/<figure\b/g)?.length,charts.length,lesson.id);
+    assert.ok(charts.every(chart=>md.includes(chart.label)&&md.includes(chart.insight)),lesson.id);
+    assert.ok(html.includes(lesson.source)&&md.includes(lesson.source),lesson.id);
+  }
+});
