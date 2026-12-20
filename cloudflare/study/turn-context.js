@@ -67,8 +67,12 @@ export function turnContext(lesson){
   const peer=rows=>rows.some(r=>r!==current&&lesson.nodeIds.includes(r.id));
   const axes=[['line',byRoute],['card',byTurn]];
   if(peer(byTurn)&&!peer(byRoute))axes.reverse();
-  const match=axes.find(([,rows])=>rows.some(r=>r!==current&&ready(r)));
-  if(!match)return;
-  const target={current,axis:match[0],hand,combo};
-  return {path:turnPath(target),label:labelFor(target,source.prior)};
+  const pinned=lesson.turnAgainst;
+  if(pinned&&!lesson.nodeIds.includes(pinned))return;
+  for(const [axis,rows] of axes){
+    const other=rows.find(r=>r!==current&&(!pinned||pinned===r.id)&&ready(r));
+    if(!other)continue;
+    const target={current,axis,hand,combo,against:pinned?other.rootId:undefined};
+    return {path:turnPath(target),label:labelFor(target,source.prior)};
+  }
 }

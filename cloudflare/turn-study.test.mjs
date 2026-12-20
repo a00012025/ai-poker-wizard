@@ -22,6 +22,7 @@ test('the reader and Markdown use the same ordered pair as the range insight, in
   const xx='c30-BTN-Ks7s2s-X-X-9c',call='c30-BTN-Ks7s2s-XB-C-9c',small='c30-BTN-Ks7s2s-X-vs-R1p15-C-9c';
   for(const [path,a,b] of [
     [defaults,xx,call],
+    [defaults.replace('line','card'),xx,'c30-BTN-Ks7s2s-X-X-7c'],
     [defaults.replace('oop','ip'),call+'-X',xx+'-X'],
     [defaults.replace(xx,small),xx,small],
     ['turns/c30-BTN-Ad6s2h9c/oop/card/all','c30-BTN-Ad6s2h9c','c30-BTN-Ad6s2h6c'],
@@ -37,7 +38,8 @@ test('the reader and Markdown use the same ordered pair as the range insight, in
 });
 
 test('a single hand, missing action or single route does not substitute a range comparison',()=>{
-  for(const path of [defaults.replace('all','TT'),defaults.replace('all','A5s/Ac5c'),defaults.replace('line','card'),
+  for(const path of [defaults.replace('all','TT'),defaults.replace('all','A5s/Ac5c'),
+    'turns/hj-Ad6s2h-X-X-9c/oop/card/all',
     'turns/c30-BTN-Ad6s2h-X-X-9c/ip/card/all']){
     assert.ok(!html(path).includes('class="turn-shapes"'),path);
     assert.ok(!study(path).includes('| 平均勝率 |'),path);
