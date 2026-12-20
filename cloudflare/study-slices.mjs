@@ -8,7 +8,7 @@ import {isPayoutDecision} from './study/payout-decisions.js';
 import {classes,gridCoverage} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
 import {callerIndex,matchupRoutes,sampleCounts,spreadIndex,spreadRoute} from './study/report-routes.js';
-import {reportArrivals} from './study/report-arrivals.js';
+import {reportArrivals,thinRaise} from './study/report-arrivals.js';
 import {priorDecision} from './study/seat-history.js';
 import {suitRows,suitOutcome} from './study/suit-rows.js';
 
@@ -262,13 +262,16 @@ export function sliceStudy(files){
   const tables=decisions.map(name=>files[name]);
   const callers=matches?.map(callerIndex(tables));
   const decision=id=>tables.find(t=>Object.hasOwn(t,id))?.[id];
-  const arrivals={};
-  if(spreadMenu.spreads)matches.forEach((m,i)=>{
+  const arrivals={},thinRaises={};
+  matches?.forEach((m,i)=>{
+    const caller=decision(callers[i]),raiser=decision(caller?.parent);
+    const info=thinRaise(m,caller,raiser);
+    if(info)thinRaises[i]=info;
+    if(!spreadMenu.spreads)return;
     const route=spreadRoute(m);
     const key=spreadMenu.spreads[route+'/ip']??spreadMenu.spreads[route+'/oop'];
     if(!key)return;
-    const caller=decision(callers[i]);
-    (arrivals[key]??={})[route]=reportArrivals(m,caller,decision(caller?.parent));
+    (arrivals[key]??={})[route]=reportArrivals(m,caller,raiser);
   });
   if(matches){
     meta.routes=matchupRoutes(matches);
@@ -331,7 +334,7 @@ export function sliceStudy(files){
   for(const [key,rows] of Object.entries(spreads))append(key,packStudy({[spreadName]:rows},{arrivals:arrivals[key]}));
   for(const [key,body] of Object.entries(bodies)){
     const report=body['matchups.json']&&{
-      callers,...spreadMenu,
+      callers,thinRaises,...spreadMenu,
       counts:sampleCounts(files['flops-data.json']),
     };
     append(key,packStudy(body,{actionCounts,report}));

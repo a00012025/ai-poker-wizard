@@ -1,4 +1,5 @@
 import nodes from '../../data.js';
+import {replyEquity} from '../../reply-equity.js';
 import {chart} from '../../lesson-chart.js';
 import {dealLesson} from '../../lesson-study.js';
 import {jointDeal} from '../../deal-mass.js';
@@ -10,6 +11,7 @@ import {spreadId} from '../../report-routes.js';
 const q='f80-hj-co-Qh8d7h',k='f80-hj-co-Kh8d7h',n='f80-lj-btn-9h8d7h',a='f80-lj-btn-AhKhQd';
 const qx=q+'-X',nx=n+'-X';
 const qb=q+'-vs-R11p5',kb=k+'-vs-R11p5';
+const qp=qb+'-vs-RAI',kp=kb+'-vs-RAI',nb=n+'-vs-R11p1';
 const jamIndex=id=>nodes[id].actions.findIndex(a=>a.code==='RAI');
 const jamRate=(id,combo)=>round(100*suitDecision(id,combo).freq[jamIndex(id)],1);
 const shoves=(id,key)=>round(sum(suitDecisions(id,key),r=>r.reach*r.freq[jamIndex(id)]),3);
@@ -120,7 +122,8 @@ export const fourbetTextures=[
     rule:'問「輪到我會打多常」時，先算每張牌有多少機會輪到你。問「手上這張要不要打」時，再看他用什麼過牌，哪些較差的牌會繼續。'
   }),
 
-  series('nine',king,'Kh9h',[qb,kb,q,k],['面對小注','後門同花','花色排除'],{
+  series('nine',king,'Kh9h',[qb,kb,q,k,qp,kp],['面對小注','後門同花','花色排除'],{
+    replyStudy:{id:qp,combo:'Kh9h'},
     title:'Q87 跟 K87 都會拿 K9s 推。把四個花色拆開，理由還一樣嗎？',
     intro:'80bb，HJ 開到 2.3bb，CO 加到 8bb，HJ 再加到 21.8bb，CO 跟。HJ 在 46.1bb 的底池裡打 11.5bb。拿 K9s 坐在 CO，先看 Q❤️8🔷7❤️，再把 Q❤️ 換成 K❤️。兩次都面對四分之一池。',
     question:'第一張翻牌，K9s 有些時候會推。如果把 Q 換成 K，原本那幾組會推得更積極嗎？',
@@ -136,7 +139,7 @@ export const fourbetTextures=[
       {title:'Q87，能不能把底池打光，看的是那兩張紅心',paragraphs:[
         'K♠️9♠️ 完全沒對，沒有直接聽花。手上有 9，想成順還得再發兩張合用的牌。面對 HJ 已經選擇下注的範圍，這手只剩約 14% 勝率。即使能免錢看到河牌，也低於補 11.5bb 所需的 16.6%。',
         'K❤️9❤️ 則已經在聽第二大的同花，還有後門順子。面對這一注，勝率約 43.3%。現在推滿 58.2bb，對方還要補 46.7bb。若他棄掉一些本來領先的 A 高或口袋對，直接拿走底池當然很好。碰到超對跟注，仍有一部分轉河能反超。',
-        '43.3% 是對下注範圍的勝率。拿這個數字去算被跟以後的 EV，就會把那些會棄的牌也算進來。要確認哪些牌真的被推掉，還得沿著 HJ 面對全下的下一個決策看。'
+        '43.3% 是對下注範圍的勝率。拿這個數字去算被跟以後的 EV，就會把那些會棄的牌也算進來。等一下換到 HJ，看看他面對全下時，哪些手牌真的會棄掉。'
       ],chart:chart('Q❤️8🔷7❤️，四個花色各自推多少？',()=>[
         ['K❤️9❤️',jamRate(qb,'Kh9h')],['K🔷9🔷',jamRate(qb,'Kd9d')],
         ['K♠️9♠️',jamRate(qb,'Ks9s')],['K☘️9☘️',jamRate(qb,'Kc9c')]],
@@ -152,14 +155,23 @@ export const fourbetTextures=[
         '看到 CO 全下，猜他拿 KJs 還是 KTs 比較常見？KJs 拿到頂對時約 96% 推，KTs 只推 54%。可是前者到達翻牌才 0.378 組，後者有 0.99 組。',
         '假設暫時不知道 HJ 的兩張底牌，單看 CO 自己的行動權重，KTs 對推牌範圍的貢獻反而最大。等你真的拿著 AK 要決定要不要接，還要再扣掉自己手裡那張 K 擋住的花色。'
       ],chart:chart('同一張 K87，三種同花頂對各貢獻幾組全下？',()=>['KTs','KJs','K9s'].map(h=>[h,shoves(kb,h)]),
-        '這裡比較的是三種頂對對全下範圍的貢獻。要算其中一種占全部推牌的比例，分母得再加回其他所有會推的牌。','jam',' 組')}
+        '這裡比較的是三種頂對對全下範圍的貢獻。要算其中一種占全部推牌的比例，分母得再加回其他所有會推的牌。','jam',' 組')},
+      {title:'兩次都能打掉三成左右，賺到的東西一樣嗎？',paragraphs:[
+        '先回到 Q❤️8🔷7❤️，固定 CO 拿 K❤️9❤️。把這兩張牌從 HJ 的範圍扣掉，再看他打完 11.5bb 怎麼接全下。棄掉的 5.26 組裡，光是 AJo 就有 2.53 組，另外還有約 0.90 組 AKo。現在 K 高落後，讓 A 高棄掉，整個 57.6bb 都可以直接拿走。',
+        '如果把這批棄牌留下來，一路發到河牌，K❤️9❤️ 對它們只有 49.5% 勝率。換成 K❤️8🔷7❤️ 上的 K♠️9♠️，對手也會棄掉不少 AJo 和 AQo，但這次頂對對整批棄牌已經有 84.7% 勝率。打掉一手 AQ，主要賺在它失去反超的機會。兩次看起來都打掉三成多，實際上讓對手放棄的勝率差很多。',
+        '再算一次 Q87。HJ 有 30.65% 棄牌，剩下 69.35% 跟注。被跟時我們有 40.58% 勝率，最後的底池是 162.5bb，從現在算起自己還得放進去 58.2bb。所以推的 EV 約為 30.65% × 57.6 ＋ 69.35% ×（40.58% × 162.5 − 58.2）＝ 23.02bb。接下來才有辦法跟平跟比較。'
+      ],chart:chart('上兩列看 HJ 棄多少，下兩列看 CO 被跟時的勝率',()=>{
+        const draw=replyEquity(qp,'Kh9h'),pair=replyEquity(kp,'Ks9s');
+        return [['Q87 · 棄牌',round(100*draw.fold.share)],['K87 · 棄牌',round(100*pair.fold.share)],
+          ['Q87 · 被跟',round(100*draw.call.equity)],['K87 · 被跟',round(100*pair.call.equity)]];
+      },'Q87 固定 K❤️9❤️，K87 固定 K♠️9♠️。下兩列只計算 HJ 願意把剩下的 46.7bb 放進去的牌。',['fold','fold','call','call'])}
     ],
     transfer:'回到 Q87，K❤️9❤️ 明明推了約 85%，跟注一定比較差嗎？',
     resolution:'這組的跟注 EV 約 23.037bb，推約 23.022bb。差約 0.015bb，比較接近的行動可能受收斂誤差影響。實戰更有價值的分界是，換成 K♠️9♠️，跟注約負 0.21bb，推約負 11.56bb。少了同花聽牌，才是這次真正昂貴的差別。',
     rule:'兩張翻牌的同一格都有紫色，先展開花色。上一張的半詐唬，可能在下一張全部被公牌擋住，換成一批想收價值、也想保護的成牌。'
   }),
 
-  series('run',run,'TsTd',[n,nx,a,'d80-LJ-BTN-4'],['三連','堅果優勢','慢打'],{
+  series('run',run,'TsTd',[n,nx,a,'d80-LJ-BTN-4',nb,nb+'-vs-RAI'],['三連','堅果優勢','慢打'],{
     title:'同樣有 JT 可以成順，987 跟 AKQ 為什麼差這麼多？',
     intro:'LJ 開到 2.3bb，BTN 加到 8bb，LJ 4bet 到 21bb，BTN 跟。兩個人一開始都 80bb，現在還有 59bb，底池 44.5bb。翻出 9❤️8🔷7❤️。換成 A❤️K❤️Q🔷，兩張翻牌都有同花聽牌，也都能用 JT 翻到最大的順子。',
     question:'如果跟 4bet 的 BTN 兩次都比 LJ 更常拿到 JT，LJ 在這兩張翻牌都要多過牌嗎？',
@@ -193,7 +205,17 @@ export const fourbetTextures=[
         '這些是選擇快打或慢打時值得估的因素。65s 過牌、打一成池、打四分之一池的平均 EV 在顯示精度下非常接近。比較穩定的觀察是兩條順用了不同方式保留對手的牌，精確混合比例可能受收斂誤差影響。'
       ],chart:chart('9❤️8🔷7❤️，LJ 過牌後 BTN 也過的比例',()=>['JTs','65s','99','TT'].map(hand=>
         [hand,pct(nx,x=>x.code==='X',hand)]),
-        'JTs 約三分之二過牌，65s 卻不到一成。遇到有人過回去，下一張安全牌也要保留他手上有最大順子的可能。','call')}
+        'JTs 約三分之二過牌，65s 卻不到一成。遇到有人過回去，下一張安全牌也要保留他手上有最大順子的可能。','call')},
+      {title:'如果改成 LJ 先打，哪一手更想現在就把錢放完？',paragraphs:[
+        '還是 9❤️8🔷7❤️，這次 LJ 先打 11.1bb。BTN 拿 K❤️T❤️，兩頭聽順又聽同花。拿 J🔷T🔷，已經是最大的順子。兩手牌都夠強，先各算一次，直接推 59bb 比跟注多賺多少？',
+        'K❤️T❤️ 推進去，LJ 約 77.4% 會接。光是 AA 就占跟注範圍裡的 0.87 組，總共也才 1.42 組。即使他這麼常接，這手聽牌對跟注範圍仍有 55% 勝率。現在推，既有機會直接贏下 55.6bb，被接也能保證兩張牌都看完。相較平跟，多賺約 0.8bb。',
+        '換成 J🔷T🔷，最大的順子已經在手上。讓沒中的兩張高牌多看一張，有機會讓它們補到一對，再付第二筆錢。這次推比跟少賺約 2.17bb。所以下次拿到最大順，先想一下對手現在願意打小注、卻接不了全下的牌，轉牌來什麼他才願意繼續？'
+      ],chart:chart('BTN 面對 11.1bb，跟注和全下的 EV',()=>[
+        ['K❤️T❤️','KhTh'],['J🔷T🔷','JdTd']
+      ].flatMap(([label,combo])=>{
+        const {ev}=suitDecision(nb,combo);
+        return [['跟 · '+label,round(ev[nodes[nb].actions.findIndex(a=>a.code==='C')])],['推 · '+label,round(ev[jamIndex(nb)])]];
+      }),'同一手的兩列放在一起讀。上面兩列是還在聽牌的 KT，下面兩列是已經成順的 JT。',['call','jam','call','jam'],'bb')}
     ],
     transfer:'LJ 在 987 過牌，BTN 跟著過。轉牌來 A♠️，拿 AK 現在中了頂對，能把 BTN 的順子直接排除嗎？',
     resolution:'要分是哪一條順。65s 只有少數會過回來，JTs 卻很常走這條線。A 讓 AK 變成能向一些口袋對收費的牌，也讓前一街慢打的 JTs 找到容易付費的對象。光憑這次過牌，還不足以決定 AK 應該打幾成池。',

@@ -76,3 +76,13 @@ test('a blocked king removes the high frequency heart shove, while the three rem
   assert.deepEqual(rows('nine',2),[11.4,43.5,43.5]);
   assert.deepEqual(rows('nine',3),[.534,.364,.429]);
 });
+
+test('K9s compares the folds it actually sees with equity only against the hands calling each shove',()=>{
+  const lesson=fourbetTextures.find(l=>l.id==='fourbet-texture-nine');
+  assert.deepEqual(rows('nine',4),[30.65,34.35,40.58,48.46]);
+  assert.equal(lessonEquity(lesson)[6],'f80-hj-co-Qh8d7h-vs-R11p5-vs-RAI');
+});
+
+test('the straight and combo draw face the same 11.1bb bet on 987 before the BTN chooses call or shove',()=>{
+  assert.deepEqual(rows('run',4),[35.28,36.08,83.8,81.62]);
+});

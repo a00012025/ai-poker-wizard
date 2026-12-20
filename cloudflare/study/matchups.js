@@ -3,7 +3,7 @@ import {historyText} from './notation.js';
 import {actionColors,raiseShade} from './action-colors.js';
 import {share} from './share.js';
 import matches from './matchups.json' with {type:'json'};
-import {pathFor,reportHash,reportMetrics as metrics,hasSpread} from './links.js';
+import {pathFor,rareRaise,reportHash,reportMetrics as metrics,hasSpread} from './links.js';
 import {spreadPanel,mountSpread} from './report-outliers.js';
 import {sampleCounts} from './report-routes.js';
 import samples from './flops-data.json' with {type:'json'};
@@ -31,12 +31,21 @@ export function reportSample(family){
 const palette=metric=>metric==='eq'?'eq':'raise';
 const shift=x=>Math.abs(x)<.05?'幾乎不變':(x>0?'上升':'下降')+' '+Math.abs(x).toFixed(1)+' 個百分點';
 
+const fineRate=n=>+(100*n).toFixed(4)+'%';
+export function raiseNote(m){
+  const r=rareRaise(m);
+  if(!r)return '';
+  const jam=r.jam>0?`，直接全下則有 ${+(100*r.jam).toFixed(2)}%`:'';
+  const mix=r.combos?`${r.hand?'逐手表裡只有 '+r.hand+' 走這條線，':'把每手牌的加注組數加起來，'}加權約 ${+r.combos.toFixed(3)} 組。`:'';
+  return `輪到 ${r.seat} 時，加到 ${r.price}bb 只占 ${fineRate(r.rate)}${jam}。${mix}這份翻牌策略只適用於這個加注尺寸。`;
+}
+
 export function reportTrend(m,role,family,metric){
   const line=x=>x.line.split('-').filter(code=>code.startsWith('R')).join('/');
   const comparable=matches.filter(x=>x.depth===m.depth&&x.pot===m.pot&&x[role].groups?.[family]
     &&line(x)===line(m)&&(initiative(x)===x[role].actor)===(initiative(m)===m[role].actor));
   const vary=(key,fixed)=>comparable.filter(x=>x[fixed]===m[fixed]).map(x=>({
-    key:x[key],label:x[key],g:x[role].groups[family],value:x[role].groups[family][metric]
+    key:x[key],label:x[key],rare:rareRaise(x),g:x[role].groups[family],value:x[role].groups[family][metric]
   })).sort((a,b)=>seats.indexOf(a.key)-seats.indexOf(b.key));
   const openers=vary('opener','defender'),defenders=vary('defender','opener');
   const axis=openers.length>1?'opener':'defender';
@@ -53,7 +62,9 @@ export function reportTrend(m,role,family,metric){
   let detail=metric==='eq'?`對照下注率，從 ${pct(a.g.bet)} 變成 ${pct(b.g.bet)}。${(a.g.bet-b.g.bet)*(a.value-b.value)<0?'整體勝率和下注頻率往相反方向移動。':''}`:
     `小注${shift(b.g.small-a.g.small)}，超過四成池的下注${shift(large(b)-large(a))}。`;
   if(metric==='small')detail=`總下注率 ${ratePair(a.g.bet,b.g.bet)}。超過四成池的下注${shift(large(b)-large(a))}。`;
-  const context=reversal?`從 ${first.key} 到 ${last.key}，整體是 ${ratePair(first.value,last.value)}。中間這兩個位置卻往另一邊走。`:
+  const thin=rows.filter(r=>r.rare).sort((x,y)=>x.rare.rate-y.rare.rate)[0];
+  const context=thin?`先看翻前。${thin.key} 這一組，${thin.rare.seat} 加到 ${thin.rare.price}bb 的頻率只有 ${fineRate(thin.rare.rate)}。同樣的尺寸，可能只剩極少數組合。`:
+    reversal?`從 ${first.key} 到 ${last.key}，整體是 ${ratePair(first.value,last.value)}。中間這兩個位置卻往另一邊走。`:
     metric==='eq'?'要判斷下注的誘因，還得看強牌集中在哪一方，哪些未成牌有機會逼出棄牌。':
     `同一組牌面上，${role.toUpperCase()} 的 Equity 為 ${ratePair(a.g.eq,b.g.eq)}。翻前尺寸相同，兩邊進到翻牌的範圍仍可能不同。`;
   return {rows,axis,title,headline,detail,context};
@@ -71,12 +82,14 @@ function explain(s,m){
   const {actor,groups,url}=m[role];
   const g=groups[family];
   const {n,count}=reportSample(family);
+  const warning=raiseNote(m);
   const play=initiative(m)===actor?'c-bet':role==='oop'?'donk bet':'面對過牌下注';
   const diff=g[metric]-groups.all[metric];
   const delta=Math.abs(diff)<.05?'相近':(diff>=0?'高':'低')+' '+Math.abs(diff).toFixed(1)+' 個百分點';
   const more=family!=='all'?`<a href="#family-${family}">回到${display[family]}的基礎課 →</a>`:'';
   const title=role==='ip'?m.oop.actor+' 過牌後，輪到 '+actor:actor+' 先行';
   return `<div class="eyebrow">${title} · ${play}</div>
+    ${warning?`<p class="report-caution"><b>翻前很少走到這一步</b>${warning}</p>`:''}
     <h3>${display[family]} · ${actor} 的${metrics[metric]}</h3>
     <strong class="report-figure">${pct(g[metric])}</strong>
     ${family==='all'?'':`<small>${delta==='相近'?'與':'比'}同一位置在所有牌面的平均值${delta}。</small>`}
