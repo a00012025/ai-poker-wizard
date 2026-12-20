@@ -62,6 +62,19 @@ test('irregular range strings, null fields and empty seats survive alongside com
   assert.deepEqual(unpackStudy(packStudy(input)),input);
 });
 
+test('a shared range keeps independent equity at each price, including a mixed decimal fallback',()=>{
+  const same=dense.replace('0.0169472098','0.74').replace('1.00000018','0.0');
+  const reordered='[["QhKs",0.120,0.03],["2d2c",1.0,0.024],["KsQh",1.56000014819e-07,1]]';
+  const data={small:point(dense,edge),big:point(same,reordered),jam:point(dense,edge)};
+  const memo=new Map();
+  const decoded=unpackStudy(packStudy({[file]:data}),memo)[file];
+  assert.equal(decoded.big.players.BTN.rows,same);
+  assert.equal(decoded.small.players.BTN.rows,dense);
+  assert.equal(decoded.big.players.BB.rows,reordered);
+  assert.equal(memo.size,3);
+  assert.deepEqual(decoded,data);
+});
+
 test('the shipped combinations stay out of the startup JSON and use less than a third of their escaped wire size',()=>{
   const data=JSON.parse(readFileSync(new URL('./study/deals.json',import.meta.url),'utf8'));
   const size=Buffer.byteLength(JSON.stringify(data));

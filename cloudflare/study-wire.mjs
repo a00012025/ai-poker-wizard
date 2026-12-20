@@ -120,7 +120,7 @@ function packRows(rows,append){
 // into thousands of strings at startup. Keep other spellings in plain JSON.
 const decimal=/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
-function packDealRows(rows,decimals,append){
+function packDealRows(rows,decimals,append,ranges){
   if(typeof rows!=='string'||!rows.startsWith('[[')||!rows.endsWith(']]'))return rows;
   const lines=rows.slice(2,-2).split('],[');
   let hands=uint(lines.length),reaches='',equities='',last=0,prev=0;
@@ -142,7 +142,11 @@ function packDealRows(rows,decimals,append){
       prev=units;
     }else equities+=uint(0)+uint(decimals.index(eq));
   }
-  return append(hands+reaches+equities);
+  // A bet narrows the bettor's range. The other player's cards and
+  // weights can recur at several prices, with different showdown equities.
+  const range=hands+reaches;
+  if(!ranges.has(range))ranges.set(range,append(range));
+  return append(uint(ranges.get(range))+equities);
 }
 
 function packEquity(data,encode){
@@ -341,7 +345,8 @@ export function packStudy(files,{actionCounts,meta,report,trails}={}){
         plain[name][id]={...node,rows:null};
       }
     }else if(name==='deals.json'){
-      plain[name]=packEquity(data,rows=>packDealRows(rows,decimals,append));
+      const ranges=new Map();
+      plain[name]=packEquity(data,rows=>packDealRows(rows,decimals,append,ranges));
     }else if(name==='equity.json'){
       plain[name]=packEquity(data,rows=>packRows(rows,append));
     }else plain[name]=data;
@@ -529,7 +534,8 @@ export function unpackStudy(text,memo,pause){
     return text.slice(i,i+width).trimEnd();
   }
   function readDealRows(offset){
-    const {next}=reader(offset),count=next(),rows=Array(count);
+    const equities=reader(offset);
+    const {next}=reader(equities.next()),count=next(),rows=Array(count);
     let key=0;
     for(let i=0;i<count;i++){
       key+=signed(next());
@@ -538,9 +544,9 @@ export function unpackStudy(text,memo,pause){
     for(let i=0;i<count;i++)rows[i]+=decimal(next())+',';
     let units=0;
     for(let i=0;i<count;i++){
-      const code=next();
+      const code=equities.next();
       if(code)units+=signed(code-1);
-      rows[i]+=(code?units/1e9:decimal(next()))+']';
+      rows[i]+=(code?units/1e9:decimal(equities.next()))+']';
     }
     return '['+rows.join(',')+']';
   }
