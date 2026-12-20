@@ -171,8 +171,14 @@ test('the shipped replay projection preserves every lesson scenario and all open
     const page=await (await open('/study/lesson/'+l.id)).text();
     const payload=page.match(/<script type="application\/json" id="reader-data">([^<]+)<\/script>/);
     assert.ok(payload,l.id);
-    const {rows,opening}=JSON.parse(payload[1]);
-    assert.deepEqual(rows.map(replay),l.nodeIds.map(id=>replay(nodes[id])),l.id);
+    const {rows,opening,lesson:{nodeIds}}=JSON.parse(payload[1]);
+    const [first,...rest]=nodeIds;
+    assert.equal(first,l.replayFrom??l.nodeIds[0],l.id);
+    const remaining=l.nodeIds.slice();
+    assert.ok(remaining.includes(first),l.id);
+    remaining.splice(remaining.indexOf(first),1);
+    assert.deepEqual(rest,remaining,l.id);
+    assert.deepEqual(rows.map(replay),nodeIds.map(id=>replay(nodes[id])),l.id);
     assert.ok(rows.every(n=>!n.hands),l.id);
     if(l.topic!=='rfi'&&!l.openingStudy)continue;
     const positions=l.openingStudy?[l.openingStudy.seat]:nodes['c30-UTG'].positions.slice(0,-1);
