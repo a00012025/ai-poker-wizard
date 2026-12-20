@@ -3,6 +3,7 @@ import nodes from './data.js';
 import data from './equity.json' with {type:'json'};
 import {jointDeal} from './deal-mass.js';
 import {inDeal} from './deal-projection.js';
+import {equityNote} from './equity-note.js';
 import {boardText,describe,replay,headsUpSeats} from './notation.js';
 
 const groups=new Map();
@@ -118,7 +119,7 @@ export function actorChart(id,hand,combo=''){
   return equityPath(id,hand,80,'curve',side,combo);
 }
 
-// Combo weights and equities are rounded to 1% in the public extract.
+// Use stored weights, including sub-percent weights from rare actions.
 // Keep an empty class distinct from an actual zero-equity hand.
 function example(rows,focus,combo){
   let w=0,eq=0;
@@ -151,7 +152,7 @@ function effectText({action,freq,actor,before,after}){
   const howOften=freq===1?'100%':freq>.9995?'超過 99.9%':freq<.0005?'不到 0.1%':percent(freq);
   const intro=`${action}，頻率${howOften.startsWith('超')||howOften.startsWith('不')?'':'是 '}${howOften}。`;
   if(freq>=.99)return intro+'幾乎整個範圍都走這條線，光看這個動作，還很難排除哪些牌。';
-  if(freq<.01)return intro+'只有極少數組合走到這裡。實戰先看最常出現的行動，再回頭看這個例外。';
+  if(freq<.01)return intro+'總頻率很低，也可能是很多手牌都偶爾這樣打。切到配牌推演，看看有哪些牌走到這裡。';
   const lead=`把 ${actor} 原本勝率達 70% 的牌放在一起看，`;
   if(Math.abs(after-before)<.01)return intro+lead+'做完這個動作，這些牌在範圍裡的占比變化不到一個百分點。';
   return intro+lead+`這些牌在範圍裡的占比從約 ${percent(before)} ${after>before?'升':'降'}到 ${percent(after)}。`;
@@ -192,5 +193,10 @@ export function equityTrail(id,focus,side,combo=''){
     const {rows,equity}=n.players[seat];
     return {id,action,next,equity,...example(rows,focus,combo)};
   });
-  return {seat,steps,branches,effect,next:active.next,previous:active.previous};
+  // The reader can see every step's equity, even with another step selected.
+  const notes=line.flatMap(({id,action})=>{
+    const {replay,thin}=equityNote(id);
+    return [replay&&action+'後，'+replay,thin].filter(Boolean);
+  });
+  return {seat,steps,branches,effect,notes,next:active.next,previous:active.previous};
 }

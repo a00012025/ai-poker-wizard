@@ -1,0 +1,229 @@
+"""Plan or replay HU family points offline. Only --fill permits owner-scoped reads."""
+
+import argparse
+import json
+import os
+import time
+from collections import Counter
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from requests import HTTPError
+
+from scripts.study_equity import SOURCES, cached_solution, for_study, _verified_cache_entry
+from src.gtow.cache import _sanitize_json
+from src.study.course import postflop_params
+from src.study.family_points import family_plan, scan
+from src.study.report_pacing import paced
+
+
+def _provider():
+    from src.gtow.owner_token import bootstrap_owner_db_token
+    from src.post_session.live_gtow import LiveGTOW
+
+    if not bootstrap_owner_db_token() or not os.getenv("GTOW_USER_ID"):
+        raise RuntimeError("Verified GTOW owner unavailable")
+    owner = int(os.environ["GTOW_USER_ID"])
+    source = LiveGTOW()
+    return lambda params: source.fetch(
+        owner, "spot-solution", dict(params, stacks="", river_actions="")
+    )
+
+
+def _write(path, data):
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
+            temporary = Path(f.name)
+            json.dump(data, f, separators=(",", ":"), allow_nan=False)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        temporary.replace(path)
+    finally:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+
+
+class _BudgetReached(Exception):
+    pass
+
+
+class _Batch:
+    """Persist the last rate-limit deadline even when it consumes the final attempt."""
+
+    def __init__(self, args, provider, wait):
+        self.cache = args.cache_dir
+        stage = args.stage_dir or self.cache / ".family-points"
+        stage.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.path = stage / "progress.json"
+        self.state = (
+            json.loads(self.path.read_text())
+            if self.path.exists()
+            else {"attempts": 0, "completed": {}}
+        )
+        self.limit = args.limit
+        self.count = 0
+        self.interval = args.interval
+        self.provider = provider
+        self.request = None
+        self.wait = wait
+        self.paced = paced(
+            self._attempt,
+            interval=self.interval,
+            wait=lambda delay: wait(max(delay, self.interval)),
+            notify=self._retry,
+        )
+
+    def _retry(self, delay):
+        delay = max(self.interval, delay)
+        self.state.update(status="throttled", not_before=time.time() + delay)
+        _write(self.path, self.state)
+        print(f"429, retry after {delay:g}s", flush=True)
+        if self.count >= self.limit:
+            raise _BudgetReached
+
+    def _attempt(self, point):
+        self.count += 1
+        self.state.update(
+            active=point.key,
+            attempts=self.state["attempts"] + 1,
+            status="requesting",
+            not_before=time.time() + self.interval,
+        )
+        _write(self.path, self.state)
+        return self.request(postflop_params(point.node))
+
+    def fetch(self, point):
+        if self.count >= self.limit:
+            raise _BudgetReached
+        if not self.request:
+            remaining = self.state.get("not_before", 0) - time.time()
+            if remaining > 0:
+                self.wait(remaining)
+            self.request = self.provider()
+        try:
+            self.raw = _sanitize_json(self.paced(point))
+        except _BudgetReached:
+            raise
+        except HTTPError as exc:
+            code = exc.response.status_code if exc.response is not None else "unknown"
+            raise RuntimeError(f"{point.key}: GTOW HTTP {code}") from None
+        except Exception as exc:
+            raise RuntimeError(f"{point.key}: GTOW {type(exc).__name__}") from None
+
+        return for_study(self.raw, postflop_params(point.node))
+
+    def persist(self, point, raw, node):
+        # Keep the upstream observation, including any discrepancy, byte-for-value.
+        _verified_cache_entry(self.cache, postflop_params(point.node), self.raw)
+        self.state["completed"][point.key] = node
+        self.state.update(active=None, status="verified")
+        _write(self.path, self.state)
+        print(f"{self.count}/{self.limit} verified {point.key}", flush=True)
+
+
+def _options(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--study-dir", type=Path, default=Path("cloudflare/study"))
+    parser.add_argument("--cache-dir", type=Path, required=True)
+    parser.add_argument(
+        "--stage-dir",
+        type=Path,
+        help="Private progress directory; defaults under the cache",
+    )
+    parser.add_argument(
+        "--line",
+        action="append",
+        default=[],
+        help="Reader prefix, e.g. c30-LJ (repeatable)",
+    )
+    parser.add_argument(
+        "--family",
+        action="append",
+        default=[],
+        help="e.g. mono, trips or aceWet (repeatable)",
+    )
+    parser.add_argument("--interval", type=int, default=5)
+    parser.add_argument(
+        "--details",
+        action="store_true",
+        help="List every selected node before the summary",
+    )
+    parser.add_argument(
+        "--limit", type=int, help="Maximum requests in this run, including retries"
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--fill",
+        action="store_true",
+        help="Check the local set before requesting missing points",
+    )
+    mode.add_argument(
+        "--output",
+        type=Path,
+        help="Replay only. Write verified extra nodes to this file",
+    )
+    args = parser.parse_args(argv)
+    if args.fill and (not args.limit or args.limit < 1 or args.interval < 5):
+        parser.error("--fill requires a positive --limit and --interval >= 5")
+    if not args.fill and args.limit is not None:
+        parser.error("--limit requires --fill")
+    if not args.cache_dir.is_dir():
+        parser.error("Provide the existing cache directory")
+    return args
+
+
+def _summary(plan, states, details):
+    groups = {}
+    for pair in plan:
+        for point in pair:
+            if point.key in states:
+                if details:
+                    print(
+                        point.family, point.key, point.node["actor"], states[point.key]
+                    )
+                groups.setdefault(point.label, Counter())[states[point.key]] += 1
+    for label, counts in groups.items():
+        print(label, dict(counts))
+    print("Total", len(states), dict(Counter(states.values())), flush=True)
+
+
+def main(argv=None, *, provider=_provider, wait=time.sleep):
+    args = _options(argv)
+    base = {}
+    for name in (*SOURCES, "duels", "blinds"):
+        # Keep the generated file reproducible even after the reader adopts it.
+        if name == "family-points":
+            continue
+        source = json.loads((args.study_dir / f"{name}.json").read_text())
+        if source.keys() & base.keys():
+            raise ValueError(f"Duplicate keys in {name}")
+        base.update(source)
+    plan = family_plan(base)
+
+    def read(point):
+        return cached_solution(args.cache_dir, **postflop_params(point.node))
+
+    filters = dict(lines=args.line, families=args.family)
+    states, nodes = scan(plan, read, **filters)
+    _summary(plan, states, args.details)
+    if args.output:
+        if (
+            args.output.exists()
+            and json.loads(args.output.read_text()).keys() - nodes.keys()
+        ):
+            raise ValueError("Refusing to remove previous family points")
+        _write(args.output, nodes)
+        print(f"Exported {len(nodes)} additional nodes")
+    if args.fill and "missing" in states.values():
+        batch = _Batch(args, provider, wait)
+        try:
+            scan(plan, read, fetch=batch.fetch, persist=batch.persist, **filters)
+        except _BudgetReached:
+            print("Request limit reached. Resume with the same filters.")
+        print(f"Requests this run: {batch.count}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

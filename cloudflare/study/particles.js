@@ -1,5 +1,6 @@
 import {dealLayout,drawRanges,blockedBy,drawGridPoint} from './deal-grid.js';
 import {fraction} from './deal-story.js';
+import {weightPercent} from './equity-note.js';
 import {boardText,inlineCards} from './notation.js';
 
 export function chartColors(canvas){
@@ -236,7 +237,7 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     }
     const bin=Math.min(9,Math.floor(hover.eq/10));
     tip.innerHTML=`${hover.seat}　${hand} · ${hover.eq}%　`+(mode==='bins'?
-      `${bin*10}–${bin*10+10}% 區間佔 ${(players[hover.side].bins[bin]*100).toFixed(1)}%`:`到達權重約 ${hover.w}%`);
+      `${bin*10}–${bin*10+10}% 區間佔 ${(players[hover.side].bins[bin]*100).toFixed(1)}%`:`到達權重 ${weightPercent(hover.w)}`);
     repaint();
   };
   canvas.onclick=e=>{const point=nearest(e);if(point)pick(point)};

@@ -170,7 +170,7 @@ def test_cli_reads_only_the_chosen_cache_and_keeps_the_last_good_export(spot, tm
     output = tmp_path / "deals.json"
     study.mkdir()
     cache.mkdir()
-    for name, data in {"nodes": {}, "fourbet": {}, **sources, **points}.items():
+    for name, data in {"nodes": {}, "fourbet": {}, "family-points": {}, **sources, **points}.items():
         (study / f"{name}.json").write_text(json.dumps(data))
     params = postflop_params(sources["foundations"]["example"])
     key = _cache_key("spot_solution", params)

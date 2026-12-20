@@ -11,6 +11,7 @@ import {pair,trajectory,pressurePreset} from './pressure.js';
 import {rotationText} from './seat-rotation.js';
 import {baseline} from './strategy-panel.js';
 import {equityPath,equityTrail,orderedPlayers,sceneChoices} from './equity-lines.js';
+import {comboMass,curveMethod,weightPercent} from './equity-note.js';
 import {inDeal,dealPhases,pairedView} from './deal-projection.js';
 import {dealText,fraction} from './deal-story.js';
 import {replyFlow,replyFlowText} from './reply-flow.js';
@@ -78,7 +79,7 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
   const path=equityPath(id,key,cut,mode,side,combo);
   if(!path)return null;
   const scene=equity[id];
-  const {steps,next,branches,effect}=equityTrail(id,key,side,combo);
+  const {steps,next,branches,effect,notes}=equityTrail(id,key,side,combo);
   const {lanes}=sceneChoices(id);
   const related=(k,label)=>{
     const path=equityPath(k,key,cut,mode,side,combo)||equityPath(k,key,cut,mode,side);
@@ -86,6 +87,7 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
   };
   const exact=inDeal(mode);
   const print=v=>exact?fraction(v/100,3):v+'%';
+  const reach=exact?print:weightPercent;
   const title=exact?dealPhases[mode]:mode==='bins'?'分布直方圖':'權益曲線';
   const players=exact?pairedView(id,mode).map(p=>({...p,name:p.pos,eq:p.equity})):orderedPlayers(scene).map(([name,p])=>{
     const list=points(p.rows);
@@ -93,27 +95,28 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
   });
   const names=players.map(p=>p.name);
   const selected=combo?players.flatMap(p=>p.list.filter(c=>c.combo===combo)
-    .map(c=>`${p.name} 勝率 ${print(c.eq)}，到達權重 ${print(c.w)}`)):[];
+    .map(c=>`${p.name} 勝率 ${print(c.eq)}，到達權重 ${reach(c.w)}`)):[];
   const output=[
     `# 權益光譜 · ${names.join(' × ')} · ${boardText(scene.board)} · ${key}`,
     `${title} · ${names[side]} 矩陣 · 勝率門檻 ${cut}%`,
     ...(combo?[`選取 **${boardText(combo)}** · 圖上約為 ${selected.join(' ／ ')}`]:[]),
     `${chips}${order}${scene.depth}bb，${scene.mode}，${families[scene.family]}。行動依街為 ${historyText({...scene,actor:next})}。`,
-    exact?dealText(id,mode,side,key,combo,md):'整體 equity 取自原解，含平分底池。曲線和直方圖剔除與公牌衝突或到達權重低於 0.5% 的組合，個別勝率與權重取整至 1%，各家按自己的到達權重歸一化。門檻只用於觀察分布。',
+    exact?dealText(id,mode,side,key,combo,md):curveMethod(id),
     ...(lanes.length>1?['固定轉牌，比較翻牌的行動　'+lanes.map(l=>related(l.id,l.label)).join(' ／ ')]:[]),
     ...(steps.length>1?[
       '## 固定公牌，觀察 '+names[side]+' 的範圍',
       md(['動作','接著輪到','範圍勝率', (combo?boardText(combo):key)+' 勝率','近似組合數'],
-        steps.map(s=>[related(s.id,s.action),s.next,s.equity+'%',s.hand==null?'—':s.hand+'%',s.mass.toFixed(2)])),
-      '範圍勝率取自原解，手牌勝率依到達權重加權。未收錄的花色以破折號表示。',
+        steps.map(s=>[related(s.id,s.action),s.next,s.equity+'%',s.hand==null?'—':s.hand+'%',comboMass(s.mass)])),
+      ...notes,
+      '手牌勝率依到達權重加權。未收錄的花色以破折號表示。',
       ...(effect?[effect.text]:[]),
       ...branches.map(b=>'另一條行動線　'+related(b.id,b.action))
-    ]:[]),
+    ]:notes),
     ...(exact?[]:[equityInsight(id,key,cut,side,combo)]),
     ...suitText(id,key,names[side],combo,site,md),
     ...[replyFlowText(replyFlow(id,names[side],combo))].filter(Boolean),
     exact?'占比依目前的配牌方式換算。': '阻擋比例以對手原本落在指定勝率區間的到達權重為分母，計算和所選底牌衝突的權重。各組勝率維持原值。未指定花色時，按手牌的到達權重平均，或明列兩種花色比較。',
-    md(['位置',exact&&mode!=='joint'?'各自的到達率平均':'原解整體勝率','花色組合數','勝率 ≥ '+cut+'% 的範圍佔比'],
+    md(['位置',exact&&mode!=='joint'?'各自的到達率平均':'整體勝率','花色組合數','勝率 ≥ '+cut+'% 的範圍佔比'],
       players.map(p=>[p.name,print(p.eq),p.list.length,pct(p.list.reduce((a,c)=>a+(c.eq>=+cut?c.p:0),0))])),
     '## 勝率直方圖',
     '區間含下界、不含上界，最後一格包含 100%。',
@@ -128,7 +131,7 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
     '— 表示沒有到達或可用樣本。百分位取該組合在曲線上的權重中點。',
     md(['位置','手牌','勝率','到達權重','範圍佔比','百分位'],players.flatMap(p=>{
       const seen=p.list.filter(c=>c.key===key);
-      return seen.length?seen.map(c=>[p.name,boardText(c.combo),print(c.eq),print(c.w),pct(c.p),pct(c.x)]):[[p.name,'—','—','—','—','—']];
+      return seen.length?seen.map(c=>[p.name,boardText(c.combo),print(c.eq),reach(c.w),pct(c.p),pct(c.x)]):[[p.name,'—','—','—','—','—']];
     })),
     `[GTO Wizard 原解](${scene.url}) · [互動權益光譜](${site}/${path})`
   ];

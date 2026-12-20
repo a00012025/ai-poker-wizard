@@ -12,6 +12,7 @@ import {shapes} from './postcombo.js';
 import {boardText as face,inlineCards,optionCards,historyText,replay} from './notation.js';
 import {classes,handClass} from './hand-classes.js';
 import {sceneChoices,orderedPlayers,sameRoute,equityTrail,equityPath} from './equity-lines.js';
+import {comboMass,curveMethod,weightPercent} from './equity-note.js';
 
 export function points(rows){
   const mass=rows.reduce((t,row)=>t+row[2],0);
@@ -49,7 +50,7 @@ function range(player,focus){
   return classes.map(key=>{
     const {w,equity}=aggregate(player.byClass[key]);
     const reach=w/(key.length===2?600:key.endsWith('s')?400:1200);
-    const desc=w?equity.toFixed(1)+'% · '+(w/100).toFixed(2)+' 組':'未到達或無樣本';
+    const desc=w?equity.toFixed(1)+'% · '+comboMass(w/100)+' 組':'未到達或無樣本';
     const style=`--strength:${8+equity*.31}%;--reach:${Math.min(100,100*reach)}%`;
     return `<button style="${style}" data-rank="${key}" aria-pressed="${focus===key}" title="${key} · ${desc}" aria-label="${key} · ${desc}" ${w?'':'disabled'}>${key}</button>`;
   }).join('');
@@ -57,16 +58,17 @@ function range(player,focus){
 
 function readout(players,focus,combo,exact){
   const print=n=>exact?fraction(n/100,3):n+'%';
+  const reach=exact?print:weightPercent;
   return players.map(({pos,byClass,color},i)=>{
     const list=byClass[focus]||[];
     const {w,equity}=aggregate(list);
     const selected=list.find(p=>p.combo===combo);
     const value=combo?selected&&print(selected.eq):equity.toFixed(1)+'%';
     const title=`<strong>${pos}　${combo?inlineCards(face(combo)):focus}</strong>`;
-    const count=selected?'到達權重約 '+print(selected.w):w&&w<.5?'不到 0.005 組':'約 '+(w/100).toFixed(2)+' 組';
+    const count=selected?'到達權重 '+reach(selected.w):comboMass(w/100)+' 組';
     const summary=value!=null&&w?`<b>${value}</b><small>${count}</small>`:'<small>無可用樣本</small>';
     return `<div style="--side:${color}"><div class="eq-class">${title}${summary}</div>
-      <div class="combos">${list.map(p=>`<button data-combo="${p.combo}" data-owner="${i}" aria-pressed="${p.combo===combo}" title="到達權重約 ${print(p.w)}">${inlineCards(face(p.combo))} <b>${exact?fraction(p.eq/100,1):print(p.eq)}</b></button>`).join('')}</div></div>`;
+      <div class="combos">${list.map(p=>`<button data-combo="${p.combo}" data-owner="${i}" aria-pressed="${p.combo===combo}" title="到達權重 ${reach(p.w)}">${inlineCards(face(p.combo))} <b>${exact?fraction(p.eq/100,1):print(p.eq)}</b></button>`).join('')}</div></div>`;
   }).join('');
 }
 const tailMass=(player,cut)=>player.list.reduce((s,p)=>p.eq>=cut?s+p.p:s,0);
@@ -204,7 +206,7 @@ function boardInfo(id,{cards}){
 }
 
 function rail(el,id,focus,side,combo){
-  const {seat,steps,next,previous,branches,effect}=equityTrail(id,focus,side,combo);
+  const {seat,steps,next,previous,branches,effect,notes}=equityTrail(id,focus,side,combo);
   const key=[steps.at(-1).id,focus,side,combo].join('/');
   if(el.railKey===key){
     for(const button of el.querySelectorAll('.eq-walk-track button')){
@@ -220,7 +222,8 @@ function rail(el,id,focus,side,combo){
   const title=combo?inlineCards(face(combo)):focus;
   const forks=branches.map(b=>`<button data-scene="${b.id}">改看 ${b.action} →</button>`).join('');
   const note=`<div class="eq-current"><small>${heading}${heading?'　·　':''}現在輪到 <span class="eq-next">${next}</span></small>${forks}</div>`;
-  el.innerHTML=steps.length<2?note:`${note}<div class="eq-walk" style="--player:var(--${+side?'coral':'mint'})">
+  const disclosures=notes.map(s=>`<p class="tree-caution">${s}</p>`).join('');
+  el.innerHTML=steps.length<2?note+disclosures:`${note}<div class="eq-walk" style="--player:var(--${+side?'coral':'mint'})">
     <div class="eq-walk-head"><strong>每多一個動作，${seat} 的勝率怎麼變？</strong>
     <small><i></i>整體範圍　<b></b>拿 ${title}</small></div>
     <div class="eq-walk-track" style="--steps:${steps.length}">
@@ -231,6 +234,7 @@ function rail(el,id,focus,side,combo){
       </button>`).join('')}
     </div>
     <div class="eq-effect" aria-live="polite">${effect?.text||''}</div>
+    ${disclosures}
   </div>`;
 }
 
@@ -271,8 +275,8 @@ function shell(mode,cut){
       <p>直方圖把 equity 每 10 個百分點分一組，比較兩邊有多少範圍落在裡面。最後一組含 100%。調整門檻只改變你觀察的區段，不會改變對手範圍或重新求解。80% 是方便比較的門檻，不能直接當作 nuts。</p>
       <p>行動比較裡的 70% 是方便觀察的分界。先依行動前的勝率圈出這批牌，接著用行動前後的到達權重比較它們占該家範圍的比例。</p>
       <p>門檻下方的分析固定每組牌原本的勝率，再看對手落在指定區間的牌裡，有多少組和你手上的牌衝突。門檻設在 50% 以上時看達標的牌，低於 50% 時改看門檻下方。比較花色時會挑出阻擋比例差距大的兩組，其餘情況按到達權重平均。這些牌面對下注會不會繼續，還要另外查行動策略。</p>
-      <p>權益曲線和直方圖的整體勝率取自原解。這兩張圖把手牌的到達率與勝率取整至 1%，並省略到達權重低於 0.5% 的組合。遇到很少採用的行動，省略的部分加起來可能占多數。切到配牌推演就能把它們算回來。</p>
-      <p>配牌推演怎麼算？${dealMethod}前兩步以各自的到達率計算占比，最後一步才一起配牌。行動比較和 EV 表仍使用 0.5% 的收錄門檻。</p>
+      <p class="eq-method"></p>
+      <p>配牌推演怎麼算？${dealMethod}前兩步以各自的到達率計算占比，最後一步才一起配牌。行動頻率和 EV 表仍使用 0.5% 的收錄門檻。</p>
       <div class="eq-origin"></div>
     </details>
     <div class="eq-share"></div>
@@ -341,6 +345,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
       combo='';
     }
     $('.eq-notice').innerHTML=inlineCards(notes.join(''));
+    $('.eq-method').textContent=curveMethod(id)+'若省略的低頻組合占了大部分權重，切到配牌推演就能把它們算回來。';
     const menu=sceneChoices(id);
     $('.eq-controls').innerHTML=controls(id,menu);
     $('.eq-line').innerHTML=boardInfo(id,menu);

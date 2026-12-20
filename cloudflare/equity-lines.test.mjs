@@ -82,7 +82,11 @@ test('changing lanes counts the same high-equity combinations before and after t
   assert.deepEqual(effects.map(e=>[e.before,e.after]),[[16336/51313,1818/15411],[2862/29316,2791/28856],[700/3122,176/1089]]);
   assert.equal(equityTrail('xx-2h-X','98o',1).effect.text,effects[0].text);
   assert.ok(studyText('/study/equity/xx-2h-X/QQ/80').includes(effects[0].text));
-  assert.equal(equityTrail('c30-BTN-KhKdKc','QQ',0).effect,null);
+  const kings=equityTrail('c30-BTN-KhKdKc','QQ',0);
+  assert.deepEqual(kings.steps.map(s=>s.id),['c30-BTN-KhKdKc','c30-BTN-KhKdKc-X']);
+  assert.equal(kings.effect.actor,'BB');
+  assert.equal(kings.effect.freq,.999996);
+  assert.deepEqual([kings.effect.before,kings.effect.after],[3725/76257,3725/76257]);
   for(const id of Object.keys(data)){
     const {steps,branches,effect}=equityTrail(id,'QQ',1);
     for(const s of steps.slice(1)){
@@ -92,6 +96,21 @@ test('changing lanes counts the same high-equity combinations before and after t
     }
     assert.ok(!branches.some(b=>steps.some(s=>s.id===b.id)),id);
     if(steps.length>1)assert.ok(effect?.text&&!/NaN|undefined|R\d|F-F-/.test(effect.text),id);
+  }
+});
+
+test('a board with only a first action cannot provide evidence about the next range',async()=>{
+  // Load the same data without this one continuation. The full catalogue can
+  // then grow to include every check without losing the sparse-data case.
+  const first='c30-BTN-KhKdKc',next=first+'-X',checked=data[next];
+  delete data[next];
+  try{
+    const {equityTrail:partial}=await import('./study/equity-lines.js?first-only');
+    const line=partial(first,'QQ',0);
+    assert.deepEqual(line.steps.map(s=>s.id),[first]);
+    assert.equal(line.effect,null);
+  }finally{
+    data[next]=checked;
   }
 });
 

@@ -20,12 +20,38 @@ def test_combo_order_blockers_reach_cutoff_and_sort():
         player_rows(dict(player, hand_eqs=eq[:-1]), "2cJh9c")
 
 
+def test_tiny_check_preserves_nonactor_weights_without_manufacturing_calls():
+    from src.study.equity import _ranges
+
+    # The CO check branch on Ks7d2h after an 80bb 4bet reaches only ~0.024%.
+    # Zeroing all of its combinations or promoting each one to 1% distorts it.
+    def player(pos, weights):
+        return dict(
+            player={"position": pos}, total_eq=0.5,
+            range=weights + [0.0] * (1326 - len(weights)),
+            hand_eqs=[0.6, 0.0, 0.0, 0.3] + [0.0] * 1322,
+        )
+
+    sample = {
+        "game": {"board": "Ks7d2h", "active_position": "BTN"},
+        "players_info": [player("BTN", [0.9]), player("CO", [0.001, 0.0, 0.0, 0.0002])],
+    }
+    assert _ranges(sample)["CO"]["rows"] == [["2s2c", 30, 0.02], ["2d2c", 60, 0.1]]
+    sample["game"]["active_position"] = "CO"
+    with pytest.raises(ValueError, match="Empty solver range"):
+        _ranges(sample)
+    sample["game"]["active_position"] = "BTN"
+    sample["players_info"][1] = player("CO", [])
+    with pytest.raises(ValueError, match="Empty solver range"):
+        _ranges(sample)
+
+
 def test_equity_covers_course_lines_and_13_flop_families_with_both_ranges():
     from urllib.parse import parse_qs, urlparse
 
     folder = Path(__file__).parents[1] / "cloudflare/study"
     entries = json.loads((folder / "equity.json").read_text())
-    for filename in ("nodes", "foundations", "fourbet"):
+    for filename in ("nodes", "foundations", "fourbet", "family-points"):
         for key, node in json.loads((folder / f"{filename}.json").read_text()).items():
             if not node["board"]:
                 continue
