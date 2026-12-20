@@ -3,7 +3,7 @@ import {boardText} from './notation.js';
 import {matrixCells,approximate,actionLabel,frequencyText as pct} from './evidence.js';
 import {compose,familyOf} from './composition.js';
 import {boundary} from './insights.js';
-import {shapes,rankStory,removalText,suitChart,suitGap} from './postcombo.js';
+import {shapes,rankStory,removalText,suitChart,suitGap,suitRows} from './postcombo.js';
 
 import {ranks} from './hand-classes.js';
 const block=lines=>['```text',...lines,'```'].join('\n');
@@ -71,6 +71,17 @@ function composition(node,key){
   return parts;
 }
 
+function decisions(node,key,rows){
+  const row=cells=>'| '+cells.join(' | ')+' |';
+  const exact=x=>Math.round(x*100000)/1000+'%';
+  const titles=['底牌','到達權重','勝率',...node.actions.map(a=>actionLabel(a,node))];
+  const body=rows.map(r=>row([boardText(r.cards),exact(r.reach),pct(r.equity),
+    ...r.freq.map((f,i)=>exact(f)+' / '+r.ev[i].toFixed(5))]));
+  return ['### '+node.actor+' 拿 '+key+' 的逐花色策略',
+    '行動欄依序列出頻率 / EV（bb）。勝率保留到 0.1 個百分點。即使解庫顯示某個行動的頻率為 0%，仍可比較它的 EV。',
+    [row(titles),row(titles.map(()=>'---')),...body].join('\n')];
+}
+
 function post(node,key){
   const combos=shapes(node,key);
   const measured=combos.some(c=>c.equity!=null);
@@ -79,12 +90,15 @@ function post(node,key){
   const group=rankText(node,key);
   if(group)parts.push(group);
   if(!combos.length)return [...parts,'沒有可列出的花色組合。'];
-  parts.push(measured?'各列依序列出底牌、到達權重和對當下對手範圍的攤牌勝率。只列到達權重至少 0.5% 的組合，勝率取整至 1%，對手繼續後得再重算。':
+  parts.push(measured?'各列依序列出底牌、到達權重和對當下對手範圍的攤牌勝率。只列到達權重至少 0.5% 的組合，長條圖中的百分比取整至 1%，對手繼續後得再重算。':
     '只排除與公牌衝突的組合。前面幾輪可能已經篩掉部分花色，無法由合併頻率回推各花色的策略。',
     block(combos.map(c=>boardText(c.combo)+'  '+(measured?(c.weight+'%').padStart(5)+'  '+bar(c.equity/100)+' '+(c.equity+'%').padStart(4)+'  ':'')+
       (c.sf?'同花順':c.flush?'同花':c.draw?'聽花':c.back?'後門花':'無花可追'))));
-  const note=node.hands[key]&&suitGap(node.hands[key]);
+  const rows=measured?suitRows(node,key,combos):[];
+  if(rows.length)parts.push(...decisions(node,key,rows));
+  const note=node.hands[key]&&suitGap(node,key,rows);
   if(note)parts.push(note);
+  else if(rows.length)parts.push('比較 EV 時，先固定同一列底牌。每個花色走到這一步的機率可能不同，合併策略要按到達權重取平均。若最高頻行動與最高 EV 不同，微小的 EV 差距可能來自解算收斂或取整誤差。');
   if(measured)parts.push('依花色看勝率曲線',combos.map(c=>
     '['+boardText(c.combo)+'](https://ai-poker-wizard.app/study/'+suitChart(node,key,c)+'.md)').join(' · '));
   parts.push('## 扣掉手上的兩張牌',removalText(node,combos));

@@ -1,19 +1,80 @@
-"""Expand heads-up hand classes and equity charts. --cache-dir replays offline."""
+"""Export HU classes, suit decisions and equity. Cache replay is offline by default."""
 
 import argparse
 import json
+import os
 from functools import partial
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
-from src.gtow.cache import _cache_key
-from src.study.equity import build_equity
+from src.gtow.cache import _cache_key, _sanitize_json, operation_cache
+from src.study.course import postflop_params
+from src.study.equity import build_equity, pending_fourbets
+
+SOURCES = ("nodes", "fourbet", "foundations")
+
+
+def _cache_path(directory, params):
+    return directory / (_cache_key("spot_solution", params) + ".json")
 
 
 def cached_solution(directory, **params):
     """Read only this replay directory, even on a miss or expired negative."""
-    path = directory / (_cache_key("spot_solution", params) + ".json")
+    path = _cache_path(directory, params)
     entry = json.loads(path.read_text())
     return None if entry["is_null"] else entry["response"]
+
+
+def _verified_cache_entry(directory, params, solution):
+    """Atomically add a private checkpoint without replacing a concurrent write."""
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory) as stream:
+        json.dump(
+            {"is_null": False, "response": solution},
+            stream,
+            allow_nan=False,
+            separators=(",", ":"),
+        )
+        stream.flush()
+        os.fsync(stream.fileno())
+        os.link(stream.name, _cache_path(directory, params))
+
+
+def _client():
+    from src.gtow.api import get_spot_solution
+    from src.gtow.owner_token import bootstrap_owner_db_token
+    from src.study.report_pacing import paced
+
+    if not bootstrap_owner_db_token():
+        raise RuntimeError("Local GTOW identity unavailable")
+    return paced(
+        get_spot_solution,
+        notify=lambda delay: print(f"429, waiting {delay}s", flush=True),
+    )
+
+
+def _verify_prior(folder, exports):
+    for name in ("equity", "suit-decisions", "suits", "thin-replies"):
+        path = folder / f"{name}.json"
+        if path.exists():
+            for key, value in json.loads(path.read_text()).items():
+                if exports[name].get(key) != value:
+                    raise ValueError(f"Missing or changed published {name} at {key}")
+
+
+def _fill(directory, targets):
+    request = _client()
+    for key, node in targets.items():
+        params = postflop_params(node)
+        # Keep the adapter's automatic reads and writes away from both the
+        # replay directory and the default cache until the response is proven.
+        with operation_cache():
+            solution = _sanitize_json(request(**params))
+        try:
+            build_equity({"fourbet": {key: node}}, lambda **_: solution)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Rejected solution at {key}: {exc}") from exc
+        _verified_cache_entry(directory, params, solution)
+        print(f"Verified and cached {key}", flush=True)
 
 
 def publish(folder, documents, *, check):
@@ -35,40 +96,48 @@ def publish(folder, documents, *, check):
         path.write_text(text)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--cache-dir", type=Path, help="Replay solver files without GTOW"
+        "--cache-dir",
+        type=Path,
+        help="Replay local solutions; offline unless --fill-missing",
     )
-    parser.add_argument(
-        "--check", action="store_true", help="Verify offline, no writes"
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Verify offline, no writes")
+    mode.add_argument(
+        "--fill-missing",
+        action="store_true",
+        help="Fetch only missing 80bb four-bet continuations and save verified responses in --cache-dir",
     )
-    args = parser.parse_args()
-    if args.check and not args.cache_dir:
-        parser.error("--check requires --cache-dir")
+    args = parser.parse_args(argv)
+    if (args.check or args.fill_missing) and not args.cache_dir:
+        parser.error("--check and --fill-missing require --cache-dir")
+    if args.fill_missing and not args.cache_dir.is_dir():
+        parser.error("--fill-missing needs an existing cache directory")
     missing = []
-    if args.cache_dir:
-        fetch = partial(cached_solution, args.cache_dir)
-    else:
-        from src.gtow.api import get_spot_solution
-        from src.gtow.owner_token import bootstrap_owner_db_token
-        from src.study.report_pacing import paced
-
-        if not bootstrap_owner_db_token():
-            raise RuntimeError("Local GTOW identity unavailable")
-        fetch = paced(get_spot_solution)
-
     folder = Path("cloudflare/study")
     sources = {
-        name: json.loads((folder / f"{name}.json").read_text())
-        for name in ("nodes", "fourbet", "foundations")
+        name: json.loads((folder / f"{name}.json").read_text()) for name in SOURCES
     }
+    fetch = partial(cached_solution, args.cache_dir) if args.cache_dir else _client()
     exports = build_equity(sources, fetch, missing=missing if args.cache_dir else None)
-    if missing:
+    if args.fill_missing:
+        _verify_prior(folder, exports)
+        if missing:
+            _fill(args.cache_dir, pending_fourbets(sources, missing))
+            exports = build_equity(sources, fetch)
+            _verify_prior(folder, exports)
+    elif missing:
         print(f"No cached solution for {len(missing)}: " + ", ".join(missing))
     publish(folder, exports, check=args.check)
+    count = sum(
+        len(exports["equity"][key]["players"][decision["actor"]]["rows"])
+        for key, decision in exports["suit-decisions"].items()
+    )
     print(
-        f"{'Verified' if args.check else 'Exported'} {len(exports['equity'])} equity comparisons"
+        f"{'Verified' if args.check else 'Exported'} {len(exports['equity'])} "
+        f"equity comparisons and {count} suit decisions"
     )
 
 

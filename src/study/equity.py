@@ -1,5 +1,8 @@
 """Suit-level teaching points from heads-up flop and turn ranges."""
 
+import json
+import math
+
 from src.solver.strategy import (
     _COMBO_INDEX,
     _get_board_cards,
@@ -11,21 +14,31 @@ from src.study.course import additional_flops, postflop_params
 from src.study.flops import family
 from src.study.nodes import extract
 
+DISPLAY_REACH = 0.005
 
-def player_rows(player, board):
+
+def _legal_combos(player, board):
     weights, eqs = player["range"], player["hand_eqs"]
     blocked = _get_board_cards(board)
-    rows = []
-    for (high, low), weight, eq in zip(_COMBO_INDEX, weights, eqs, strict=True):
+    for i, ((high, low), weight, eq) in enumerate(
+        zip(_COMBO_INDEX, weights, eqs, strict=True)
+    ):
         if high in blocked or low in blocked:
             continue
-        if weight is None or not 0 <= weight <= 1.000001:
+        if type(weight) not in (int, float) or not 0 <= weight <= 1.000001:
             raise ValueError("Invalid solver reach")
-        if weight < 0.005:
+        if weight:
+            yield i, high + low, weight, eq
+
+
+def player_rows(player, board):
+    rows = []
+    for _, combo, weight, eq in _legal_combos(player, board):
+        if weight < DISPLAY_REACH:
             continue
         if eq is None or not -1e-6 <= eq <= 1.000001:
             raise ValueError("Invalid solver equity")
-        rows.append([high + low, int(eq * 100 + 0.5), int(weight * 100 + 0.5)])
+        rows.append([combo, int(eq * 100 + 0.5), int(weight * 100 + 0.5)])
     if not rows:
         raise ValueError("Empty solver range")
     return sorted(rows, key=lambda row: row[1])
@@ -95,13 +108,12 @@ def extend_decision(published, replayed):
         raise ValueError(f"Decision changed at {published['board']}")
 
     hands = replayed["hands"]
-    # Eight original 80bb flop actions differ by a single last-place EV digit
+    # Legacy 80bb 4-bet flop actions can differ by a single last-place EV digit
     # on replay. Keep the published print, with no tolerance for strategy drift.
-    pre, flop, _ = published["line"]
+    pre = published["line"][0]
     old_fourbet = (
         published["depth"] == 80
         and published["street"] == "flop"
-        and not flop
         and pre.count("R") == 3
     )
     for name, old in published["hands"].items():
@@ -123,15 +135,19 @@ def extend_decision(published, replayed):
     return dict(published, hands=hands | published["hands"])
 
 
-def _equity_point(node, solution):
-    board = node["board"]
-    players = {
+def _ranges(solution):
+    board = solution["game"]["board"]
+    return {
         p["player"]["position"]: {
             "equity": round(100 * p["total_eq"], 1),
             "rows": player_rows(p, board),
         }
         for p in solution["players_info"]
     }
+
+
+def _equity_point(node, players):
+    board = node["board"]
     return {
         "board": board,
         "family": family(board[:6]),
@@ -158,7 +174,7 @@ def _suit_actions(key, actor, solution, hands):
     samples = {}
     for hand in hands:
         i = combo_index_for_hand(hand)
-        if p["range"][i] < 0.005:
+        if p["range"][i] < DISPLAY_REACH:
             raise ValueError(f"Unreachable example {key} {hand}")
         samples[hand] = {
             "equity": round(100 * p["hand_eqs"][i], 1),
@@ -174,11 +190,92 @@ def _suit_actions(key, actor, solution, hands):
     return samples
 
 
+def _strategy(actions, index):
+    freq = [a["strategy"][index] for a in actions]
+    if (
+        not all(type(x) in (int, float) and 0 <= x <= 1 for x in freq)
+        or abs(sum(freq) - 1) > 1e-6
+    ):
+        raise ValueError(f"Invalid suit strategy at {_COMBO_INDEX[index]}")
+    return freq
+
+
+def _thin_reply(solution, decision):
+    """Restore the responder's small positive weights for range calculations."""
+    actor = decision["actor"]
+    board = decision["board"]
+    player = _player_info(solution, actor)
+    rows = [
+        [combo, weight, *_strategy(solution["action_solutions"], i)]
+        for i, combo, weight, _ in _legal_combos(player, board)
+        if weight < DISPLAY_REACH
+    ]
+    return {
+        "actor": actor,
+        "board": board,
+        "actions": decision["actions"],
+        "rows": rows,
+    }
+
+
+def _suit_decisions(node, solution, players):
+    """One lazy JSON table per actor. Never expose blocked or unreached rows."""
+    seat = node["actor"]
+    player = _player_info(solution, seat)
+    actions = solution["action_solutions"]
+    codes = [a["action"]["code"] for a in actions]
+    if not codes or len(set(codes)) != len(codes):
+        raise ValueError("Expected distinct suit actions")
+    if "actions" in node and codes != [a["code"] for a in node["actions"]]:
+        raise ValueError("Inconsistent suit action order")
+    if any(len(a[k]) != 1326 for a in actions for k in ("strategy", "evs")):
+        raise ValueError("Unexpected suit decision dimensions")
+
+    rows = []
+    for combo, _, _ in players[seat]["rows"]:
+        i = combo_index_for_hand(combo)
+        freq = _strategy(actions, i)
+        ev = [a["evs"][i] for a in actions]
+        if not all(x is not None and math.isfinite(x) for x in ev):
+            raise ValueError(f"Invalid suit decision for {seat} {combo}")
+        # Same rounding as the printed classes. Preserve every EV, including
+        # actions with zero frequency. Rounded frequencies need not sum to one.
+        values = [round(round(value, 5) * 100_000) for value in freq + ev]
+        rows.append(
+            [combo, player["range"][i], round(player["hand_eqs"][i] * 1000), *values]
+        )
+
+    return {
+        "actor": seat,
+        "depth": node["depth"],
+        "board": node["board"],
+        "line": node["line"],
+        "actions": codes,
+        "rows": json.dumps(rows, separators=(",", ":"), allow_nan=False),
+    }
+
+
+def pending_fourbets(sources, missing):
+    """Permit a partial online fill only for 80bb four-bet continuations."""
+    targets = {}
+    for key in missing:
+        node = sources["fourbet"].get(key)
+        if node and node["depth"] == 80:
+            pre, flop, turn = node["line"]
+            if pre.count("R") == 3 and (turn if node["street"] == "turn" else flop):
+                targets[key] = node
+                continue
+        raise ValueError(f"{key} is outside the 80bb four-bet continuation set")
+    return targets
+
+
 def build_equity(sources, fetch, *, missing=None):
     """Use each exact solver response once for all affected teaching exports."""
     exports = {name: dict(nodes) for name, nodes in sources.items()}
     charts = {}
     suits = {}
+    decisions = {}
+    replies = {}
     examples = dict(_suit_examples())
     for name, nodes in sources.items():
         selected = {k: n for k, n in nodes.items() if n["board"]}
@@ -192,11 +289,22 @@ def build_equity(sources, fetch, *, missing=None):
                     raise
                 missing.append(key)
                 continue
+            players = _ranges(solution)
+            decisions[key] = _suit_decisions(node, solution, players)
+            codes = decisions[key]["actions"]
+            if "F" in codes and "C" in codes:
+                replies[key] = _thin_reply(solution, decisions[key])
             full = extract(solution, params, node["parent"])
             if key in nodes:
                 full = extend_decision(node, full)
             exports[name][key] = full
-            charts[key] = _equity_point(full, solution)
+            charts[key] = _equity_point(full, players)
             if key in examples:
                 suits[key] = _suit_actions(key, full["actor"], solution, examples[key])
-    return dict(exports, equity=charts, suits=suits)
+    return {
+        **exports,
+        "equity": charts,
+        "suits": suits,
+        "suit-decisions": decisions,
+        "thin-replies": replies,
+    }

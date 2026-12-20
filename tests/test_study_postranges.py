@@ -164,3 +164,26 @@ def test_missing_fourbet_cache_keeps_the_published_decision_without_inventing_an
     assert missing == [key]
     assert result["fourbet"][key] == node
     assert key not in result["equity"]
+
+
+@pytest.mark.parametrize(
+    "key,hand,idx,replayed_ev,printed_ev",
+    [
+        ("f80-co-btn-Ad6s2h-B", "77", -1, -9.32332, -9.32331),
+        ("f80-lj-sb-7d6c5c-X", "KK", 1, 51.39813, 51.39812),
+    ],
+)
+def test_fourbet_flop_continuations_keep_only_the_original_terminal_ev_digit(
+    nodes, key, hand, idx, replayed_ev, printed_ev
+):
+    from src.study.equity import extend_decision
+
+    original = nodes[key]
+    replayed = deepcopy(original)
+    row = replayed["hands"][hand]
+    row["ev"][idx] = replayed_ev
+    result = extend_decision(original, replayed)
+    assert result["hands"][hand]["ev"][idx] == printed_ev
+    row["freq"][idx] += 0.00001
+    with pytest.raises(ValueError):
+        extend_decision(original, replayed)

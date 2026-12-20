@@ -118,7 +118,7 @@ test('each worked example lets a reader follow its exact suits beside the releva
 test('the strategy and its document link to the same actor’s chart only when the deal is present',async()=>{
   const {renderPostcombo}=await import('./study/postcombo.js');
   const {default:nodes}=await import('./study/data.js');
-  for(const [id,hand,tail] of [['xx-2h-X','A6o',''],['c30-LJ-Ad6s2h-XB','54s','/curve/1'],['f80-lj-sb-7d6c5c-X','QQ',null]]){
+  for(const [id,hand,tail] of [['xx-2h-X','A6o',''],['c30-LJ-Ad6s2h-XB','54s','/curve/1'],['f80-lj-sb-7d6c5c-X','QQ',''],['d30-CO-SB-2','66',null]]){
     const el={querySelectorAll:()=>[]};
     renderPostcombo(el,nodes[id],hand,()=>{});
     const url='/study/equity/'+id+'/'+hand+'/80'+(tail||'');

@@ -2,7 +2,8 @@ import {blockerTarget} from './board-blockers.js';
 import {actorChart} from './equity-lines.js';
 import nodes from './data.js';
 import samples from './equity.json' with {type:'json'};
-import {actionLabel,pct} from './evidence.js';
+import {actionLabel,bar,pct,frequencyText} from './evidence.js';
+import {suitDecision,suitDecisions} from './suit-decisions.js';
 import {boardText,inlineCards} from './notation.js';
 
 const display=cards=>inlineCards(boardText(cards));
@@ -30,7 +31,14 @@ export function rankDraws(board,key){
   const missing=runs.map(s=>[...s].filter(r=>!all.includes(r)));
   const straightAt=missing.findLastIndex(a=>!a.length);
   const straight=straightAt!==-1;
-  const next=straight?[]:[...new Set(missing.filter(a=>a.length===1).flat())];
+  const completes=straight?[]:[...new Set(missing.filter(a=>a.length===1).flat())];
+  // If several straights complete on the same river, compare the highest
+  // one. On 7659 an eight plays the board for KK but gives TT a higher run.
+  const shared=board.length===8?completes.filter(r=>{
+    const best=missing.findLastIndex(a=>a.length===1&&a[0]===r);
+    return [...runs[best]].every(x=>x===r||publicRanks.includes(x));
+  }):[];
+  const next=completes.filter(r=>!shared.includes(r));
   const ordered=faces(all).sort((a,b)=>count(all,b)-count(all,a));
   const groups=ordered.map(r=>count(all,r));
   const pocket=key[0]===key[1];
@@ -40,7 +48,11 @@ export function rankDraws(board,key){
     groups[1]===2?'兩對':groups[0]===1?'高牌':
     pocket?ranks.indexOf(key[0])>ranks.indexOf(high)?'超對':'口袋對':
     key.slice(0,2).includes(high)?'頂對':publicRanks.some(r=>count(publicRanks,r)===2)?'公牌一對':'一對';
-  return {straight,next,made,ordered,top:straight?runs[straightAt].at(-1):null};
+  return {straight,next,shared,made,ordered,top:straight?runs[straightAt].at(-1):null};
+}
+
+export function sharedStraight({shared}){
+  return shared.length?'河牌出 '+shared.join(' 或 ')+'，五張公牌就能排成順子。如果最後只能用公牌的順子，最好的結果也只有平分底池。':'';
 }
 
 export function rankStory(board,key,kind=rankDraws(board,key)){
@@ -48,7 +60,7 @@ export function rankStory(board,key,kind=rankDraws(board,key)){
   const publicRanks=boardRanks(board);
   const high=faces(publicRanks)[0];
   const same=count(publicRanks,first);
-  const draw=next.length?'下一張出 '+next.join(' 或 ')+' 能成順。算勝張前，要再扣掉可能讓對手做出更大順子或同花的牌。':'';
+  const draw=sharedStraight(kind)+(next.length?'下一張出 '+next.join(' 或 ')+' 能用底牌成順。算勝張前，要再扣掉可能讓對手做出更大順子或同花的牌。':'');
   const hand='只看點數，'+key+' ';
   if(made==='順子')return hand+'已經有 '+top+' 高順。'+(board.length===8&&key.slice(0,2).split('').some(r=>runs.some(run=>[...run].every(x=>publicRanks.includes(x)||x===r)))?
     '一張底牌就能湊成順子，還得比較雙方順子最大的那張牌。':'');
@@ -124,20 +136,47 @@ export function breakdown(node,key){
   return {i,other,peer,choice:node.actions[i],gap:hand.ev[i]-hand.ev[other],combos,comboCount:combos.length,kind};
 }
 
-function texture(node,key,d){
+// Preserve the suit order used in the cards and links. Pocket pairs may be
+// listed in the opposite order in the solver snapshot.
+export function suitRows(node,key,combos){
+  const byCards=new Map(suitDecisions(idOf.get(node),key).map(row=>[row.combo,row]));
+  return combos.flatMap(c=>{
+    const row=byCards.get(c.sourceCombo);
+    return row?[{...row,cards:c.combo}]:[];
+  });
+}
+
+function variantCard(node,link,name,row){
+  const best=Math.max(...row.freq);
+  const labels=node.actions.map(a=>actionLabel(a,node));
+  const tied=labels.filter((_,i)=>row.freq[i]===best);
+  const moves=labels.flatMap((text,i)=>row.freq[i]?[text+' '+pct(row.freq[i])]:[]).join('、');
+  return `<a href="/study/${link}" title="${moves}">
+    <span class="variant-hand"><b>${name}</b><span>勝率 ${frequencyText(row.equity)}</span></span>
+    <span class="variant-action"><b>${tied.join('<br>')}</b><strong>${tied.length>1?'各 ':''}${pct(best)}</strong></span>
+    ${bar(node,row.freq)}
+  </a>`;
+}
+
+function texture(node,key,d,rows){
   const {kind,combos}=d;
   const title=rankStory(node.board,key,kind);
   const exact=combos.some(c=>c.equity!=null);
   const desc=c=>c.sf?'同花順':c.flush?'同花':c.draw?'聽花':c.back?'後門花':'';
-  const variants=combos.map(c=>{
+  const detailed=rows.length>0;
+  const variants=combos.map((c,i)=>{
     const name=display(c.combo)+' '+desc(c);
     const link=suitChart(node,key,c);
+    if(link&&detailed)return variantCard(node,link,name,rows[i]);
     return link?`<a href="/study/${link}">${name} ${c.equity}%</a>`:'<span>'+name+'</span>';
   }).join('');
   const thin=node.hands[key].reach<.1?`<p class="ev-warning">前面的行動過濾後，${key} 加權只剩約 ${+node.hands[key].reach.toFixed(5)} 組。這些花色的打法對整體影響很小。</p>`:'';
-  return `<p>${title}</p>${thin}<div class="variants">${variants}</div><small>${exact?
+  const guide=detailed?`卡片標出 ${node.actor} 最常採取的行動，色條顯示各行動比例。只列到達權重至少 0.5% 的花色。勝率以對手當前範圍計算，點選底牌可看雙方的勝率曲線。`:exact?
     '點一組底牌，看它在雙方勝率曲線上的位置。只列出到達權重至少 0.5% 的花色組合。勝率是對上對手目前的範圍計算，四捨五入到 1%。若下注被跟，還得改用跟注範圍重算。':
-    '這裡只排除與公牌衝突的組合。列出的花色，有些可能在先前的行動中就已經被篩掉。'}各動作的 EV 按每種花色實際走到這一步的權重平均。</small>`;
+    '這裡只排除與公牌衝突的組合。列出的花色，有些可能在先前的行動中就已經被篩掉。';
+  const mix=detailed?` data-suit-mix="${combos.some(desc)?'tagged':'plain'}"`:'';
+  return `<p>${title}</p>${thin}<div class="variants"${mix}>${variants}</div>
+    <small>${guide}${detailed?'':'各動作的 EV 按每種花色實際走到這一步的權重平均。'}</small>`;
 }
 
 export function interaction(board,combo){
@@ -217,20 +256,41 @@ function reaction(node,key){
   return `<details><summary>同一街對手怎麼回應？</summary>${rows.join('')}<small>這些比例反映對手面對整個範圍的回應，尚未依照手上的 ${key} 扣掉對手不可能持有的組合。</small></details>`;
 }
 
-export function suitGap(hand){
-  const most=Math.max(...hand.freq),best=Math.max(...hand.ev);
-  if(!hand.freq.some((f,i)=>f===most&&hand.ev[i]<best))return '';
-  return '最高頻行動和最高平均 EV 不完全一致。不同花色各有偏好，合併後的數字也可能受解算收斂誤差影響。';
+function splitChoice(node,hand,rows){
+  const best=most(hand.ev);
+  if(hand.ev.some((ev,i)=>i!==best&&ev===hand.ev[best])||
+     rows.some(r=>r.freq[best]===Math.max(...r.freq)))return '';
+  // Only illustrate a reversal with two clear majorities that both beat
+  // the class-average winner on their own physical combinations.
+  const picks=new Map();
+  for(const r of rows){
+    const i=most(r.freq);
+    if(r.freq[i]>.5&&r.ev[i]>r.ev[best]&&!picks.has(i))picks.set(i,boardText(r.cards||r.combo));
+    if(picks.size===2)break;
+  }
+  if(picks.size<2)return '';
+  const [[a,x],[b,y]]=picks;
+  const label=i=>actionLabel(node.actions[i],node);
+  return `${label(best)} 的平均 EV 最高，卻沒有一種花色最常選它。這個平均值假設所有花色都採取同一個行動。拿 ${x} 時，${label(a)} 的 EV 更高。換成 ${y}，則是${label(b)}更好。`;
 }
 
-function contrast(node,key,d){
+export function suitGap(node,key,rows){
+  const hand=node.hands[key],top=Math.max(...hand.freq),best=Math.max(...hand.ev);
+  if(!hand.freq.some((f,i)=>f===top&&hand.ev[i]<best))return '';
+  if(!rows.length)return '最高頻行動和最高平均 EV 不完全一致。不同花色各有偏好，合併後的數字也可能受解算收斂誤差影響。';
+  const split=splitChoice(node,hand,rows);
+  return (split||'最高頻行動和最高平均 EV 不完全一致。比較前，先確認不同花色各自適合什麼行動。')+
+    '若同一種花色的 EV 差距很小，也要考慮解算收斂與取整誤差。';
+}
+
+function contrast(node,key,d,rows){
   const h=node.hands[key],p=node.hands[d.peer];
   const action=actionLabel(d.choice,node),alternative=actionLabel(node.actions[d.other],node);
   const value=x=>Math.abs(x)<.0005?'幾乎相同':(x>0?'多 ':'少 ')+Math.abs(x).toFixed(3)+' '+node.unit;
   const tied=node.actions.filter((_,i)=>h.freq[i]===h.freq[d.i]);
   const decision=tied.length>1?tied.map(a=>actionLabel(a,node)).join('、')+' 各占 '+pct(h.freq[d.i])+'。'+action:
     '最常選 '+action+'（'+pct(h.freq[d.i])+'），';
-  return `<p>${key} ${decision}平均 EV 和 ${alternative} 比，${value(d.gap)}。${suitGap(h)}</p>
+  return `<p>${key} ${decision}平均 EV 和 ${alternative} 比，${value(d.gap)}。${inlineCards(suitGap(node,key,rows))}</p>
     ${p?`<button type="button" data-compare="${d.peer}">換成 ${d.peer} · ${action} ${pct(p.freq[d.i])} →</button>
     <p>${d.peer} 約 ${+p.reach.toFixed(2)} 組，${action} 比 ${alternative} ${value(p.ev[d.i]-p.ev[d.other])}。比較兩手牌各自能贏哪些牌、擋住哪些對手組合，再判斷能不能用同一個打法。</p>`:''}`;
 }
@@ -238,10 +298,12 @@ function contrast(node,key,d){
 export function renderPostcombo(el,node,key,onPick){
   if(!node.board||!node.hands[key]){el.innerHTML='';return;}
   const d=breakdown(node,key);
-  const chart=actorChart(idOf.get(node),key);
+  const id=idOf.get(node),chart=actorChart(id,key);
+  const records=d.combos.map(c=>c.sourceCombo&&suitDecision(id,c.sourceCombo));
+  const rows=records.every(Boolean)?records:[];
   el.innerHTML=`<section class="post-combo">
       <h3>拆開 ${key} 看　${display(node.board)}</h3>
-      ${texture(node,key,d)}${contrast(node,key,d)}
+      ${texture(node,key,d,rows)}${contrast(node,key,d,rows)}
       <details><summary>怎麼計算阻擋效果？</summary>${blocker(node,d)}</details>
       ${chart?`<a href="/study/${chart}">在勝率圖上追蹤 ${node.actor} 的 ${key} →</a>`:''}
       ${reaction(node,key)}

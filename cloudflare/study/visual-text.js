@@ -10,6 +10,7 @@ import {families} from './flops.js';
 import {pair,trajectory,pressurePreset} from './pressure.js';
 import {baseline} from './strategy-panel.js';
 import {equityPath,equityTrail,orderedPlayers,sceneChoices} from './equity-lines.js';
+import {suitText} from './suit-action.js';
 import {distribution,equityInsight,points} from './spectrum.js';
 import {initiative,lookup,spr,reportTrend} from './matchups.js';
 import {reportHash,reportMetrics} from './links.js';
@@ -87,9 +88,9 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
   const output=[
     `# 權益光譜 · ${names.join(' × ')} · ${boardText(scene.board)} · ${key}`,
     `${mode==='bins'?'分布直方圖':'權益曲線'} · ${names[side]} 矩陣 · 勝率門檻 ${cut}%`,
-    ...(combo?[`選取 **${boardText(combo)}** · ${selected.join(' ／ ')}`]:[]),
+    ...(combo?[`選取 **${boardText(combo)}** · 圖上約為 ${selected.join(' ／ ')}`]:[]),
     `${chips}${order}${scene.depth}bb，${scene.mode}，${families[scene.family]}。行動依街為 ${historyText({...scene,actor:next})}。`,
-    '整體 equity 取自原解，含平分底池。其餘圖表剔除與公牌衝突或到達權重低於 0.5% 的組合，個別勝率與權重取整至 1%，各家按自己的到達權重歸一化。門檻只用於觀察分布。',
+    '整體 equity 取自原解，含平分底池。曲線和直方圖剔除與公牌衝突或到達權重低於 0.5% 的組合，個別勝率與權重取整至 1%，各家按自己的到達權重歸一化。門檻只用於觀察分布。',
     ...(lanes.length>1?['固定轉牌，比較翻牌的行動　'+lanes.map(l=>related(l.id,l.label)).join(' ／ ')]:[]),
     ...(steps.length>1?[
       '## 固定公牌，觀察 '+names[side]+' 的範圍',
@@ -100,6 +101,7 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
       ...branches.map(b=>'另一條行動線　'+related(b.id,b.action))
     ]:[]),
     equityInsight(id,key,cut,side,combo),
+    ...suitText(id,key,names[side],combo,site,md),
     '阻擋比例以對手原本落在指定勝率區間的到達權重為分母，計算和所選底牌衝突的權重。各組勝率維持原值。未指定花色時，按手牌的到達權重平均，或明列兩種花色比較。',
     md(['位置','原解整體勝率','花色組合數','勝率 ≥ '+cut+'% 的範圍佔比'],
       players.map(p=>[p.name,p.eq+'%',p.list.length,pct(p.list.reduce((a,c)=>a+(c.eq>=+cut?c.p:0),0))])),

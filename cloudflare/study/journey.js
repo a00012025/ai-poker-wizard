@@ -1,5 +1,5 @@
 import {boundary,thinRange} from './insights.js';
-import {rankDraws} from './postcombo.js';
+import {rankDraws,sharedStraight} from './postcombo.js';
 import {events,boardText,historyText,stageText,inlineCards} from './notation.js';
 import {potText} from './pot-history.js';
 import {table} from './table.js';
@@ -124,8 +124,7 @@ function lesson(n,key){
   if(reach<.1)return {tip:`走到這一步，${key} 只剩約 ${+reach.toFixed(5)} 組。這裡的打法只適用於留下來的這一小部分。`};
   if(n.board){
     const kind=rankDraws(n.board,key);
-    const shared=n.board.length===8&&kind.next.find(r=>rankDraws(n.board,r+r).straight);
-    if(shared)return {tip:`河牌出 ${shared}，五張公牌就能排成順子。要是只能用公牌上的順子，最好的結果也只有平分底池。`};
+    if(kind.shared.length)return {tip:sharedStraight(kind)};
     if(kind.next.length)return {tip:`只看點數，${key} 目前是${kind.made}，下一張出 ${kind.next.join(' 或 ')} 可以成順。若同時完成對手的同花或更大順子，這張牌就未必能讓你贏。`};
   }
   const pair=boundary(n,key);

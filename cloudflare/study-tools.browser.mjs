@@ -249,3 +249,55 @@ test('tree controls do not jump after measuring a new desktop decision',{timeout
   await page.locator('.tree-demo > summary').click();
   await page.waitForSelector('.tree-demo .replay');
 });
+
+test('compare two suits and continue on the same seat only where the physical hand survives',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:780},permissions:['clipboard-read','clipboard-write']});
+  t.after(()=>page.close());
+  await page.route('**/*',async route=>{
+    const response=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/equity/';
+  await page.goto(base+'xr-call/Q8s/80/curve/0/Qc8c');
+  const view=page.locator('.eq-decision');
+  assert.equal(await view.count(),1);
+  const costs=view.locator('.suit-cost');
+  assert.match(await costs.textContent(),/0\.01222bb/);
+  assert.match(await costs.textContent(),/1\.14083bb/);
+  const bars=await costs.locator('.edge-scale').evaluateAll(list=>list.map(el=>{
+    const box=el.getBoundingClientRect(),bar=el.firstElementChild.getBoundingClientRect();
+    return [bar.x-box.x-box.width/2,bar.width,bar.right-box.x-box.width/2];
+  }));
+  assert.equal(bars.length,2);
+  assert.ok(Math.abs(bars[0][0])<1&&Math.abs(bars[1][2])<1);
+  assert.ok(bars[0][1]>0&&bars[1][1]>bars[0][1]*60);
+  assert.match(await costs.innerText(),/跟注.*全下/);
+  assert.match(await costs.innerText(),/−1\.141/);
+  assert.match(await view.innerText(),/0\.281%/);
+  assert.equal(await view.locator('[data-suit-to=xr-9c-X]').count(),0);
+  const peer=view.locator('[data-pick-suit=Qs8s]');
+  await peer.click();
+  assert.equal(page.url(),base+'xr-call/Q8s/80/curve/0/Qs8s');
+  assert.equal(await peer.getAttribute('aria-pressed'),'true');
+  assert.ok(await peer.evaluate(el=>el===document.activeElement));
+  assert.deepEqual(await page.evaluate(unreadable,{labels:['.suit-choice','.suit-cost','.suit-next']}),[]);
+  await view.locator('summary').first().click();
+  assert.match(await view.innerText(),/0\.78053/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await view.locator('[data-suit-to=xr-9c-X]').click();
+  assert.equal(page.url(),base+'xr-9c-X/Q8s/80/curve/0/Qs8s');
+  assert.match(await view.innerText(),/69\.1%/);
+  assert.match(await view.innerText(),/67\.7%/);
+  await page.locator('[data-copy-article]').click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await page.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text())));
+  await view.locator('[data-suit-to=xr-call]').click();
+  assert.equal(page.url(),base+'xr-call/Q8s/80/curve/0/Qs8s');
+  await page.locator('.eq-sides [data-side="1"]').click();
+  assert.match(await view.innerText(),/輪到 BTN/);
+  assert.equal(await view.locator('.suit-choice').count(),0);
+  await view.locator('[data-actor-side]').click();
+  assert.equal(page.url(),base+'xr-call/Q8s/80/curve/0/Qs8s');
+  await page.goto(base+'xr-9c-X/Q8s/80/curve/0/Qc8c');
+  assert.match(await view.innerText(),/0\.281%/);
+  assert.equal(await view.locator('.suit-choice').count(),0);
+});
