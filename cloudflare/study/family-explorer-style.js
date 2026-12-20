@@ -2,7 +2,7 @@ import {actionColors} from './action-colors.js';
 
 export const familyExplorerStyle=`
 .fx{padding-top:12px;font-variant-numeric:tabular-nums}
-.fx-title,.fx-tools,.fx-options,.fx-tabs,.fx-choose,.fx-quick,.fx-pin,.fx-lead,.fx-cards,.fx-stats,.fx-parts,.fx-links,.fx-legend,.fx-guide>div:first-child{display:flex;align-items:center}
+.fx-title,.fx-tools,.fx-options,.fx-tabs,.fx-choose,.fx-quick,.fx-pin,.fx-lead,.fx-stats,.fx-parts,.fx-links,.fx-legend,.fx-guide>div:first-child{display:flex;align-items:center}
 .fx-title{gap:18px;flex-wrap:wrap}
 .fx-title span{color:var(--mint);font-size:14px;font-weight:650}
 .fx-intro{margin-block:8px 24px;font-size:17px}
@@ -63,10 +63,6 @@ export const familyExplorerStyle=`
 .fx-lead small{font-size:14px;color:#c1d6ef}
 .fx-lead h2{font-size:clamp(17px,1.7vw,21px);margin:2px 0;line-height:1.35}
 .fx-lead p{font-size:15px;color:var(--fg)}
-.fx-cards{gap:4px;flex:none;padding-inline:5px}
-.fx-cards>span{display:grid;justify-items:center;align-content:center;background:var(--card);border-radius:6px;width:clamp(34px,3.3vw,44px);height:clamp(52px,4.9vw,66px);box-shadow:0 3px 0 #b9c8e0,0 7px 14px #050a1640}
-.fx-cards b{font:bold 24px/1.1 Georgia,serif}
-.fx-cards i{font:normal 17px/1.25 var(--text)}
 .fx-cards>span:first-child{transform:rotate(-6deg) translateY(3px)}
 .fx-cards>span:last-child{transform:rotate(6deg) translateY(3px)}
 .fx-stats{justify-content:space-between;flex-wrap:wrap;gap:8px 20px;margin:18px 0 9px;font-size:14px;color:var(--copy)}
