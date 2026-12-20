@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ljThreebetLessons} from './study/content/flop/lj-threebet-lessons.js';
+import {lateThreebetLessons} from './study/content/flop/late-threebet-lessons.js';
 import {reportFor,reportHash,reportPreset} from './study/links.js';
 import {reportArrivals} from './study/report-arrivals.js';
 import {rankDraws} from './study/postcombo.js';
@@ -9,7 +10,7 @@ import {boardText} from './study/notation.js';
 import {lessonSequence,lessonExample} from './study/learning.js';
 import nodes from './study/data.js';
 
-const articles=ljThreebetLessons;
+const articles=[...ljThreebetLessons,...lateThreebetLessons];
 const rows=key=>articles.find(l=>l.id===key).sections.map(s=>s.chart.rows.map(([,x])=>x));
 const cases=[
   ['lj-3bet-draws','LJ','HJ','ip','jack','Th9h5d','Th5d2h','KK','HJ',5,12.5],
@@ -17,6 +18,10 @@ const cases=[
   ['lj-3bet-trace','LJ','BTN','ip','pairHigh','KhKdTh','KhKd9h','A9s','BTN',5,12.5],
   ['lj-3bet-kicker','LJ','SB','oop','broad','KhTh7d','AhTh7d','ATo','LJ',5.5,13],
   ['lj-3bet-nines','LJ','BB','oop','aceDry','Ah9d8c','Ah8c5d','98s','LJ',6,13.5],
+  ['late-3bet-broadway','HJ','CO','ip','run','JhTh9d','QdJhTh','KQo','HJ',5,12.5],
+  ['late-3bet-fours','HJ','SB','oop','jack','Th9d5h','Th5h4d','44','HJ',5.5,13],
+  ['late-3bet-wheel','HJ','BB','oop','small','9h8h2d','8h5h2d','A2s','HJ',6,13.5],
+  ['late-3bet-jack-ten','BTN','BB','oop','gap2','AhKdTh','KdTh9h','JTs','BB',6,13.5],
 ];
 for(const [id,opener,defender,role,family,a,b,hand,seat,price,pot] of cases){
   test(id+' starts with the right hand and opens the priced heads-up comparison',()=>{
@@ -123,4 +128,88 @@ test('the dearer BB flat keeps suited 98 and the two A98 samples have different 
     assert.equal(n.pot,9.5);
     assert.equal(n.hands['98s'].ev[1],ev);
   }
+});
+
+test('KQ loses the nuts but is a heavily represented pair on QJT, with KK suits changing the live count',()=>{
+  assert.deepEqual(rows('late-3bet-broadway'),[
+    [951,206,26.2],[7.12,8.86,14.608],[14.608,10.956,7.304,5.58,5.376],
+    [0,0,4,10.956],[34.46,76.96,16.05,16.29]
+  ]);
+  const n=nodes['d20-HJ-CO-3'],r=nodes[n.parent];
+  const rarer=nodes['d20-HJ-BTN-3'].parent;
+  assert.ok(articles.find(l=>l.id==='late-3bet-broadway').nodeIds.includes(rarer));
+  assert.equal(nodes[rarer].actions.find(a=>a.code==='R5').freq,.000018);
+  assert.deepEqual(n.hands.KQo.ev,[0,.029,-.234]);
+  assert.deepEqual(n.hands.KQs.ev,[0,.725,.765]);
+  assert.deepEqual([n.hands.KQo.freq[1],n.hands.KQs.freq[1]],[.964,.76]);
+  assert.equal(r.hands.KK.freq[2],.016);
+  assert.equal(rankDraws('JhTh9d','KQo').made,'順子');
+  assert.deepEqual(rankDraws('QdJhTh','KQo').next,['9','A']);
+  assert.equal(rankDraws('QdJhTh','98s').made,'順子');
+  for(const h of ['AKo','AKs'])assert.deepEqual([n.hands[h].freq.at(-1),r.hands[h].freq.at(-1)],[1,1]);
+  const {peer,item}=distribution(reportFor('d20-HJ-CO-3'),'ip','run','matched');
+  assert.deepEqual([peer.other,item.other],[14.341,.002]);
+});
+
+test('HJ cannot recover either blind price from flopping a four alone, even if paid in full',()=>{
+  assert.deepEqual(rows('late-3bet-fours'),[
+    [37.4,100,8.56],[2.244,.192,4.176,3.828],[11.76,12.23,12.73,14.55],
+    [1.848,2.088,3,1.122],[22.14,94.23,46.67,5.29]
+  ]);
+  const sb=nodes['d20-HJ-SB-3'],bb=nodes['d20-HJ-BB-3'];
+  assert.deepEqual([sb.pot,bb.pot],[9.5,9.5]);
+  assert.deepEqual([sb.hands['44'].reach,bb.hands['44'].reach],[2.244,2.244]);
+  assert.deepEqual(sb.hands['44'].ev,[0,.217,-.848]);
+  assert.deepEqual(bb.hands['44'].ev,[0,-.005,-.838]);
+  const remaining=48;
+  const hit=(2*46*45/2+46)/(remaining*47*46/6);
+  assert.ok(hit*24-(1-hit)*3.5<-.13);
+  assert.equal(nodes['c20-HJ'].hands['44'].ev[1],0);
+  assert.equal(rankDraws('Th9d5h','44').made,'口袋對');
+  assert.deepEqual(rankDraws('Th9d5h','QJs').next,['8','K']);
+  assert.deepEqual(rankDraws('Th5h4d','76s').next,['3','8']);
+  assert.equal(nodes[sb.parent].hands.A7o.freq[2],.008);
+});
+
+test('A2s calls more at the worse price while 44 has higher raw showdown equity at both prices',()=>{
+  assert.deepEqual(rows('late-3bet-wheel'),[
+    [26.92,29.63,.4,99.6],[59.81,39.15,21.64,27.02],[35.8,39.14,39.79,40.24],
+    [2.85,2.844,0,3],[99.36,52.11,90.19,99.98]
+  ]);
+  const sb=nodes['d20-HJ-SB-3'],bb=nodes['d20-HJ-BB-3'];
+  for(const n of [sb,bb])assert.equal(Object.keys(nodes[n.parent].hands).length,169);
+  assert.deepEqual([sb.hands.A2s.ev,bb.hands.A2s.ev],[[0,-.033,-.273],[0,.036,.01]]);
+  assert.deepEqual([sb.hands.A2s.reach,bb.hands.A2s.reach],[4,4]);
+  assert.deepEqual(bb.hands.A5s.freq,[0,.152,.848]);
+  assert.deepEqual(bb.hands.A5s.ev,[0,.592,.589]);
+  assert.equal(nodes[bb.parent].hands.Q5o.freq[2],.016);
+  const older=distribution(reportFor('d20-LJ-BB-3'),'oop','small','mean');
+  assert.equal(older.item.board,'9h8h2d');
+  assert.equal(nodes['c20-LJ'].hands.A2s.freq[1],0);
+  assert.equal(nodes['c20-HJ'].hands['85s'].freq[1],0);
+  assert.equal(rankDraws('9h8h2d','98s').made,'兩對');
+  assert.equal(rankDraws('8h5h2d','98s').made,'頂對');
+});
+
+test('JTs changes side at the same 6bb price, with BB facing a 14bb call on the all-in fork',()=>{
+  assert.deepEqual(rows('late-3bet-jack-ten'),[
+    [4,.248,1.28,2.96],[1.954,1.202,1.062,1.099],[18,0,0,18],
+    [4,8.86,3,6.645],[80.76,16.65,82.81]
+  ]);
+  const c=nodes['d20-BTN-BB-3'],r=nodes[c.parent],push=nodes['d20-BTN-BB-4jam'];
+  assert.equal(push.parent,'d20-BTN-BB-3');
+  assert.deepEqual([push.actor,push.pot,push.hands.JTs.freq[1]],['BB',27.5,1]);
+  assert.deepEqual(nodes['c20-BTN'].hands.JTs.freq,[0,.32,.68]);
+  assert.deepEqual(r.hands.JTs.freq,[0,0,.74,.26]);
+  assert.deepEqual(r.hands.JTs.ev,[0,1.51,1.513,1.513]);
+  assert.equal(r.hands.J5o.freq[2],.15);
+  assert.equal(+(c.hands.AA.ev[1]-c.hands.AA.ev[2]).toFixed(3),.866);
+  assert.equal(distribution(reportFor('d20-HJ-BB-3'),'oop','gap2','mean').item.board,'AhKdTh');
+  for(const board of ['AhKdTh','KdTh9h']){
+    assert.equal(rankDraws(board,'QJo').made,'順子');
+    assert.deepEqual(rankDraws(board,'JTs').next,['Q']);
+  }
+  for(const h of ['QJs','QJo'])assert.equal(r.hands[h].freq[2],0);
+  assert.deepEqual(rankDraws('KdTh9h','87s').next,['6','J']);
+  assert.equal(rankDraws('KdTh9h','T9s').made,'兩對');
 });
