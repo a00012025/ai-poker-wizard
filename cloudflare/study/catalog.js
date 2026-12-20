@@ -1,6 +1,9 @@
 import {foldChecksLesson} from './fold-checks-lesson.js';
 import {bunchingLesson} from './bunching-lesson.js';
 import {jamLessons} from './jam-lessons.js';
+import {returnCover} from './return-cover.js';
+import {returnBounty} from './return-bounty.js';
+import {returnFinal} from './return-final.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
 import {thirdStageLessons} from './third-stage-lessons.js';
 import {thirdFinalLessons} from './third-final-lessons.js';
@@ -168,11 +171,14 @@ const tournamentTopics=[
   {name:'逼近泡沫',list:[...bubble,...bubbleStrategy],summary:'固定八個位置，對照千人賽 11 個階段。從 180、160、152 人的變化看誰的風險上升。'},
   {name:'泡沫期，小盲比 CO、BTN 和大盲都深',list:thirdCoverLessons,summary:'先看小盲對 CO 和 BTN 都推 8% 時，換掉了哪些牌。再跟著 ATo 和 KJs，看看能淘汰對手時，為什麼敢先推卻不想接推。'},
   {name:'從剩 250 人到剩 152 人，哪些牌先換打法？',list:thirdStageLessons,summary:'先看 30bb 小盲拿 KQs 和 A3s，全下與平跟怎麼對調。再從大盲看一次同樣的加注，最後回到 CO，對照 9.9bb 和 10bb 兩個不同的決定。'},
+  {name:'小盲與開池者，誰在接全下？',list:returnCover,summary:'小盲蓋住開池者，先算退回多少籌碼。再把大盲放回牌局，看 99、AQo 和 KQo 如何回應。'},
   {name:'泡沫期的三家攻防，多一份賞金會改變什麼？',list:thirdPkoLessons,summary:'10bb 的小盲拿 JJ 都蓋，20bb 的 BTN 卻接得下 QJs。換到大盲還有 34bb 的那桌，看看加到 7bb 的範圍和身後的短碼，會怎麼影響 99 和 A5s 的選擇。'},
   {name:'過了泡沫之後',list:lateCourse,summary:'從 152 人一路到最後 8 人。固定全桌籌碼，追蹤同一手牌怎麼進出策略。'},
   {name:'決賽桌的對抗',list:finalLessons,summary:'把八家的籌碼固定，再比較同一手牌在 ChipEV 和決賽桌的打法。'},
+  {name:'多了賞金，接全下的範圍怎麼變？',list:returnBounty,summary:'大盲拿 88 多接、AQo 卻少接。再看 CO 拿不到賞金時，KQs 為什麼也換了打法。'},
   {name:'決賽桌八人都拿 30bb，誰先承擔淘汰風險？',list:thirdFinalEven,summary:'從 UTG 開到 2bb，看小盲為什麼把全下集中在 AK。接著換 CO 開池，先看大盲拿 AQo 的冷 4bet，再找出小盲加到 6bb 時，CO 為什麼推 TT 和 QQ，卻留下 JJ。'},
   {name:'決賽桌上，誰會回擊小盲？',list:thirdFinalLessons,summary:'小盲拿 K9s 加注，能擋掉大盲和開池者的哪些牌？坐到 BTN 看 AJo 和 A3s 怎麼回應。最後加上賞金，看能淘汰兩家時 A4s 怎麼打。'},
+  {name:'決賽桌的接推順序',list:returnFinal,summary:'同一手 AQs，為什麼輪到 BB 全蓋、輪到 CO 卻全跟？再把短碼、4bet 和賞金放回來。'},
   {name:'決賽桌上，小盲剩 10bb',list:thirdFinalShort,summary:'BTN 小開時，小盲拿 KTo 對開池範圍還有一半勝率，為何寧可推 22？再往後看大盲爭的是哪一池，最後換到賞金賽，看 UTG 拿 A5s 怎麼接。'},
   {name:'誰的籌碼能淘汰誰',list:coverageLessons,summary:'讓 40 組決賽桌各打三次。同樣的位置和籌碼，從 ChipEV 換成一般賽、再加上賞金，哪些手牌值得改打？'},
   {name:'決賽桌換座位',list:rotationLessons,summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
