@@ -160,13 +160,13 @@ function details(rows,n,cost){
     <small>${precision}${mixNote}</small></details>`;
 }
 
-function link(step,text){
-  return `<a data-suit-to="${step.id}" href="/study/${step.path}">${inlineCards(text)}</a>`;
+function link(step,content){
+  return `<a data-suit-to="${step.id}" href="/study/${step.path}">${content}</a>`;
 }
 
 function earlier(step){
   if(!step)return '';
-  return `<div class="suit-before">${link(step,'← 回看 '+step.label)}<small>${inlineCards(previousStep(step))}</small></div>`;
+  return `<div class="suit-before">${link(step,inlineCards('← 回看 '+step.label))}<small>${inlineCards(previousStep(step))}</small></div>`;
 }
 
 function outcome(step){
@@ -174,17 +174,28 @@ function outcome(step){
   if(!row)return missing(step);
   return '勝率 '+frequencyText(row.equity)+' · '+dominant(nodes[id],row);
 }
+// Keep each separator with the preceding action if the whole route is too long.
+function phrases(text,separator){
+  const parts=text.split(' '+separator+' ');
+  return '<span>'+parts.map((part,i)=>
+    '<span>'+inlineCards(part)+(i===parts.length-1?'':' '+separator)+'</span>'
+  ).join(' ')+'</span>';
+}
+
+function onwardEntry(step){
+  const path=phrases(continuation(step),'→');
+  const result=phrases(outcome(step)+(step.path?' →':''),'·');
+  const content=path+' '+result;
+  return step.path?link(step,content):'<small>'+content+'</small>';
+}
+
 function onward({groups,n,v}){
   if(!groups.length)return '';
   return `<div class="suit-next">
     <b>${inlineCards(face(v.current.combo))} 還會走到哪裡？</b>
     <small>把原本的權重乘上行動頻率，就能估計有多少組會留下來。以下只列有後續資料的行動。</small>
     ${groups.map(g=>`<div class="suit-leg"><strong>${label(n,g.index)}</strong>　${g.ratio}
-      ${g.entries.map(step=>{
-        const name=continuation(step);
-        return step.path?link(step,name+'　'+outcome(step)+' →'):
-          '<small>'+inlineCards(name+'　'+outcome(step))+'</small>';
-      }).join('')}${g.notes.map(note=>'<p>'+inlineCards(note)+'</p>').join('')}</div>`).join('')}</div>`;
+      ${g.entries.map(onwardEntry).join('')}${g.notes.map(note=>'<p>'+inlineCards(note)+'</p>').join('')}</div>`).join('')}</div>`;
 }
 
 export function suitPanel(id,hand,seat,combo){

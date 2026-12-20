@@ -44,6 +44,11 @@ export const suitStyle=`
 .suit-leg{border-left:2px solid var(--stroke);padding:0 0 0 16px;margin:18px 0 0 5px;font-size:15px;line-height:1.8}
 .suit-leg a,.suit-before a{font-size:15px;color:var(--mint);text-underline-offset:4px}
 .suit-leg a+a{border-top:1px solid var(--line)}
+.eq-decision .suit-leg>:is(a,small){display:flex;flex-wrap:wrap;align-items:baseline;column-gap:1em}
+.suit-leg>:is(a,small)>span>span{white-space:nowrap}
+@container equity (max-width:510px){
+  .suit-leg>:is(a,small)>span{flex-basis:100%}
+}
 .suit-leg p{margin:4px 0}
 @container equity (max-width:350px){
   .eq-decision .suit-choice{padding:10px 12px;gap:6px}
