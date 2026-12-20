@@ -4,7 +4,7 @@ import {families} from './flops.js';
 import {classes,handClass} from './hand-classes.js';
 import {orderedPlayers,sceneChoices,equityPath} from './equity-lines.js';
 import {suitDecision,suitDecisions} from './suit-decisions.js';
-import {boardText,describe,events} from './notation.js';
+import {boardText,describe} from './notation.js';
 import {planReplay} from './replay-motion.js';
 import {reportFor,reportHash} from './links.js';
 import {actionLabel} from './evidence.js';
@@ -14,47 +14,76 @@ import {actionLabel} from './evidence.js';
 const anchor='c30-BTN-Ad6s2h';
 const signature=n=>[n.parent,n.gametype,n.depth,n.line[0]].join('/');
 const lineIndex=new Map();
-const roots=new Map(),checked=new Map();
+let decisions;
 
-export const familySpots=sceneChoices(anchor).matches.map(({id:key,label})=>{
-  const n=nodes[key],scene=charts[key];
-  const id=key.slice(0,-scene.board.length-1);
-  const [[ip],[oop]]=orderedPlayers(scene);
-  const history=events(n).filter(a=>a.street===0&&a.code!=='F').map(describe).join(' → ');
-  const final=planReplay(n).steps.at(-1);
-  const behind=final.seats.find(s=>s.name===oop).behind;
-  if(n.actor!==oop||n.line[1]||n.pot!==final.pot||lineIndex.has(signature(n))){
-    throw new Error('Inconsistent family anchor '+key);
-  }
-  const spot={id,label,ip,oop,kind:label.split(' · ').at(-1),depth:n.depth,pot:n.pot,
-    behind,history,parent:n.parent};
-  lineIndex.set(signature(n),spot);
-  return spot;
-});
-
-const representatives=[];
-for(const [id,scene] of Object.entries(charts)){
-  if(scene.board.length!==6||!['','X'].includes(scene.line[1]))continue;
-  const n=nodes[id],after=scene.line[1]==='X';
-  const root=after?nodes[n.parent]:n;
-  const spot=lineIndex.get(signature(root));
-  if(!spot||n.mode!=='ChipEV'||n.actor!==(after?spot.ip:spot.oop)||
-     n.board!==scene.board||root.board!==scene.board||root.line[1]||n.pot!==spot.pot||
-     n.depth!==spot.depth||n.gametype!==root.gametype||n.line[0]!==root.line[0]||
-     n.line.join('/')!==scene.line.join('/')||n.url!==scene.url){
-    throw new Error('Inconsistent family decision '+id);
-  }
-  const index=after?checked:roots;
-  const key=after?n.parent:spot.id+'/'+n.board;
-  if(index.has(key))throw new Error('Duplicate family decision '+id);
-  index.set(key,id);
-  if(!after&&spot.id==='c30-BTN'){
+// Keep the public arrays available to lesson authors. A preflop-only
+// visit needs neither replay plans nor the cross-board decision index.
+export const familySpots=[],familyBoards=[];
+for(const [key,scene] of Object.entries(charts)){
+  if(scene.board.length!==6||scene.line[1])continue;
+  if(scene.board===charts[anchor].board)familySpots.push(spotFor(key,scene));
+  if(nodes[key].parent===nodes[anchor].parent){
     const {family,board}=scene;
-    representatives.push({id:family,label:families[family],board,face:boardText(board)});
+    familyBoards.push({id:family,label:families[family],board,face:boardText(board)});
   }
 }
 
-export const familyBoards=representatives;
+let labels;
+function spotFor(key,scene){
+  const n=nodes[key],id=key.slice(0,-scene.board.length-1);
+  let details;
+  function read(){
+    if(details)return details;
+    labels??=new Map(sceneChoices(anchor).matches.map(m=>[m.id,m.label]));
+    const label=labels.get(key);
+    const [[ip],[oop]]=orderedPlayers(scene);
+    const {steps,beats}=planReplay(n);
+    const final=steps.at(-1);
+    if(!label||n.actor!==oop||n.line[1]||n.pot!==final.pot){
+      throw new Error('Inconsistent family anchor '+key);
+    }
+    const behind=final.seats.find(s=>s.name===oop).behind;
+    const history=beats.map(b=>b.action).filter(a=>a.street===0&&a.code!=='F').map(describe).join(' → ');
+    return details={label,ip,oop,kind:label.split(' · ').at(-1),behind,history};
+  }
+  const spot={
+    id,
+    get label(){return read().label},
+    get ip(){return read().ip},
+    get oop(){return read().oop},
+    get kind(){return read().kind},
+    depth:n.depth,pot:n.pot,
+    get behind(){return read().behind},
+    get history(){return read().history},
+    parent:n.parent,
+  };
+  const line=signature(n);
+  if(lineIndex.has(line))throw new Error('Inconsistent family anchor '+key);
+  lineIndex.set(line,spot);
+  return spot;
+}
+
+function indexDecisions(){
+  if(decisions)return decisions;
+  const roots=new Map(),checked=new Map();
+  for(const [id,scene] of Object.entries(charts)){
+    if(scene.board.length!==6||!['','X'].includes(scene.line[1]))continue;
+    const n=nodes[id],after=scene.line[1]==='X';
+    const root=after?nodes[n.parent]:n;
+    const spot=lineIndex.get(signature(root));
+    if(!spot||n.mode!=='ChipEV'||n.actor!==(after?spot.ip:spot.oop)||
+       n.board!==scene.board||root.board!==scene.board||root.line[1]||n.pot!==spot.pot||
+       n.depth!==spot.depth||n.gametype!==root.gametype||n.line[0]!==root.line[0]||
+       n.line.join('/')!==scene.line.join('/')||n.url!==scene.url){
+      throw new Error('Inconsistent family decision '+id);
+    }
+    const index=after?checked:roots;
+    const key=after?n.parent:spot.id+'/'+n.board;
+    if(index.has(key))throw new Error('Duplicate family decision '+id);
+    index.set(key,id);
+  }
+  return decisions={roots,checked};
+}
 
 // An actual IP decision proves the check can occur even when its printed
 // frequency has rounded down to zero. A missing OOP chart proves nothing.
@@ -104,6 +133,7 @@ function pickFor(row,hand,combo){
 }
 
 function decision(spot,family,role,hand,combo){
+  const {roots,checked}=indexDecisions();
   const first=roots.get(spot.id+'/'+family.board);
   const next=checked.get(first);
   const id=(role==='oop'?first:next)??null;

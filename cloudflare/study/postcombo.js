@@ -10,18 +10,32 @@ import {boardText,inlineCards} from './notation.js';
 const display=cards=>inlineCards(boardText(cards));
 const ranks='23456789TJQKA';
 const suits=['s','h','d','c'];
-const streets=n=>n.line.filter(Boolean).flatMap(s=>s.split('-'));
-const post=Object.entries(nodes).filter(([,n])=>n.board);
-const idOf=new Map(post.map(([id,n])=>[n,id]));
-const lines=new Map();
-for(const [id,n] of post){
-  if(nodes[n.parent]?.board!==n.board)continue;
-  const code=streets(n).at(-1);
-  if(!lines.has(n.parent))lines.set(n.parent,[]);
-  lines.get(n.parent).push({id,node:n,code});
+// Preflop pages use the strategy display, not postflop hand histories.
+// Materialise the node lookup only when a board hand or its replies are shown.
+let index;
+function postflop(){
+  if(index)return index;
+  const ids=new Map(),lines=new Map();
+  for(const id of Object.keys(nodes)){
+    const n=nodes[id];
+    if(!n.board)continue;
+    ids.set(n,id);
+    if(nodes[n.parent]?.board!==n.board)continue;
+    const line=n.line[n.board.length===6?1:2];
+    const code=line.slice(line.lastIndexOf('-')+1);
+    if(!lines.has(n.parent))lines.set(n.parent,[]);
+    lines.get(n.parent).push({id,node:n,code});
+  }
+  return index={ids,lines};
 }
 
-export const branches=node=>lines.get(idOf.get(node))||[];
+const idOf=node=>postflop().ids.get(node);
+export function branches(node){
+  if(!node?.board)return [];
+  const {ids,lines}=postflop();
+  return lines.get(ids.get(node))||[];
+}
+
 const boardRanks=b=>b.match(/../g).map(c=>c[0]);
 const runs=Array.from({length:10},(_,i)=>('A'+ranks).slice(i,i+5));
 const count=(a,r)=>a.filter(x=>x===r).length;
@@ -84,7 +98,7 @@ export function rankStory(board,key,kind=rankDraws(board,key)){
 
 // Filter suit-level samples by full board, history, position, and solution.
 export function shapes(node,key){
-  const deal=samples[idOf.get(node)];
+  const deal=samples[idOf(node)];
   const exact=deal?.board===node.board&&deal.mode===node.mode&&deal.depth===node.depth&&
     deal.line.every((s,i)=>s===node.line[i])?deal.players[node.actor]?.rows:null;
   const board=node.board.match(/../g);
@@ -140,7 +154,7 @@ export function breakdown(node,key){
 // Preserve the suit order used in the cards and links. Pocket pairs may be
 // listed in the opposite order in the solver snapshot.
 export function suitRows(node,key,combos){
-  const byCards=new Map(suitDecisions(idOf.get(node),key).map(row=>[row.combo,row]));
+  const byCards=new Map(suitDecisions(idOf(node),key).map(row=>[row.combo,row]));
   return combos.flatMap(c=>{
     const row=byCards.get(c.sourceCombo);
     return row?[{...row,cards:c.combo}]:[];
@@ -193,14 +207,14 @@ export function interaction(board,combo){
 }
 
 export function suitChart(node,key,c){
-  return c.sourceCombo?actorChart(idOf.get(node),key,c.sourceCombo):null;
+  return c.sourceCombo?actorChart(idOf(node),key,c.sourceCombo):null;
 }
 
 const opponents=new WeakMap();
 
 export function removal(node,combo){
   const d=interaction(node.board,combo);
-  const scene=samples[idOf.get(node)];
+  const scene=samples[idOf(node)];
   const opponent=Object.keys(scene?.players||{}).find(p=>p!==node.actor);
   const source=scene?.players[opponent]?.rows;
   if(!source)return {...d,combo,weight:null,after:null};
@@ -305,7 +319,7 @@ function contrast(node,key,d,rows){
 export function renderPostcombo(el,node,key,onPick){
   if(!node.board||!node.hands[key]){el.innerHTML='';return;}
   const d=breakdown(node,key);
-  const id=idOf.get(node),chart=actorChart(id,key);
+  const id=idOf(node),chart=actorChart(id,key);
   const records=d.combos.map(c=>c.sourceCombo&&suitDecision(id,c.sourceCombo));
   const rows=records.every(Boolean)?records:[];
   el.innerHTML=`<section class="post-combo">

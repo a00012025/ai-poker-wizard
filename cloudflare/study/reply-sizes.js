@@ -5,22 +5,38 @@ import {replyLine} from './reply-weights.js';
 import {suitDecision} from './suit-decisions.js';
 import {describe} from './notation.js';
 
-const choices=new Map();
-for(const id of Object.keys(nodes).filter(hasReplyEquity)){
+// Preserve publication order for old links. Index ids once on first use,
+// then replay only the wagers belonging to the selected decision.
+let choices;
+function prices(from){
+  if(!choices){
+    choices=new Map();
+    for(const id of Object.keys(nodes)){
+      if(!hasReplyEquity(id))continue;
+      const parent=nodes[id].parent;
+      if(!choices.has(parent))choices.set(parent,{ids:[]});
+      choices.get(parent).ids.push(id);
+    }
+  }
+  const group=choices.get(from);
+  if(!group)return [];
+  return group.lines??=group.ids.map(price);
+}
+
+function price(id){
   const {from,hero,index,last}=replyLine(id,nodes);
-  if(!choices.has(from))choices.set(from,[]);
   // Pot delta is the chips pushed on this action, including any call.
   // It remains well defined after a raise, unlike an inferred stack size.
   const added=nodes[id].pot-nodes[from].pot;
   const verb=last.jam&&added>0?'全下 '+(+added.toFixed(3))+'bb':last.verb;
-  choices.get(from).push({id,from,hero,index,code:last.code,move:describe({...last,verb}),verb,jam:last.jam});
+  return {id,from,hero,index,code:last.code,move:describe({...last,verb}),verb,jam:last.jam};
 }
 
 // At the response node the bettor is bound to the price already paid.
 // The other seat may be choosing a fresh raise from the very same node.
 function lines(id,seat){
-  if(nodes[id]?.actor===seat)return choices.get(id)??[];
-  return (choices.get(nodes[id]?.parent)??[]).filter(line=>line.id===id&&line.hero===seat);
+  if(nodes[id]?.actor===seat)return prices(id);
+  return prices(nodes[id]?.parent).filter(line=>line.id===id&&line.hero===seat);
 }
 const matches=(line,key)=>line.id===key||line.code===key;
 export function replyChild(id,seat,key){

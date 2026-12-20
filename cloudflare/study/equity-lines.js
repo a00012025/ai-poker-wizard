@@ -26,6 +26,7 @@ function groupFor(n){
   return {seats,label:n.depth+'bb · '+seats.join(' × ')+' · '+kind,items:[]};
 }
 export function orderedPlayers(n){
+  indexScenes();
   return groups.get(groupKey(n)).seats.map(pos=>[pos,n.players[pos]]);
 }
 
@@ -48,22 +49,29 @@ export function lessonEquity(lesson){
 }
 
 const routes={'X-X':'雙方過牌','X-R-C':'過牌跟注','X-R-R-C':'過牌加注被跟','R-C':'下注被跟'};
-function describeScene(n){
+// The selector needs board ids and street order. Resolving seats, action
+// verbs and the previous street is only necessary for the visible lines.
+function describeScene(item){
+  if(item.description)return item.description;
+  const {id,n}=item;
   const {events,next,street}=replay(n);
-  const prior=events.filter(e=>e.street===1).map(describe);
+  const prior=street===2?events.filter(e=>e.street===1).map(describe).join(' → '):'';
   const recent=events.filter(e=>e.street===street);
   const action=recent.length?describe(recent.at(-1)):(street===1?'剛發翻牌':'剛發轉牌');
-  return {action,next,previous:street===2?prior.join(' → '):'',
-    laneLabel:street===2?routes[signature(n.line[1])]||prior.join(' → '):'翻牌',
-    order:recent.length};
+  return item.description={id,n,action,next,previous:prior,
+    laneLabel:street===2?routes[signature(n.line[1])]||prior:'翻牌'};
 }
 
-for(const [id,n] of Object.entries(data)){
-  const key=groupKey(n);
-  if(!groups.has(key))groups.set(key,groupFor(n));
-  const item={id,n,...describeScene(n)};
-  groups.get(key).items.push(item);
-  sceneInfo.set(id,item);
+function indexScenes(){
+  if(sceneInfo.size)return;
+  for(const [id,n] of Object.entries(data)){
+    const key=groupKey(n);
+    if(!groups.has(key))groups.set(key,groupFor(n));
+    const line=actions(n);
+    const item={id,n,order:line?line.split('-').length:0};
+    groups.get(key).items.push(item);
+    sceneInfo.set(id,item);
+  }
 }
 
 function closest(items,n){
@@ -81,6 +89,7 @@ function closest(items,n){
 const cardName=n=>(n.board.length===6?'翻牌　':'轉牌　')+boardText(n.board);
 
 export function sceneChoices(id){
+  indexScenes();
   const scene=data[id];
   const matches=Array.from(groups.values(),({label,items})=>{
     const same=items.filter(x=>x.n.board===scene.board);
@@ -103,7 +112,7 @@ export function sceneChoices(id){
   const routes=[...new Set(candidates.map(x=>lane(x.n)))];
   const lanes=routes.map(k=>{
     const list=candidates.filter(x=>lane(x.n)===k);
-    const v=list.find(x=>actions(x.n)===actions(scene))||list[0];
+    const v=describeScene(list.find(x=>actions(x.n)===actions(scene))||list[0]);
     const multiple=routes.some(other=>other!==k&&signature(other)===signature(k));
     return {id:v.id,label:multiple?v.previous:v.laneLabel,description:v.previous};
   });
@@ -163,8 +172,8 @@ function streetPath(scene,items,child){
   const line=street.filter(x=>isPrefix(actions(x.n),actions(end.n))).sort((a,b)=>a.order-b.order);
   const onPath=new Set(line.map(x=>actions(x.n)));
   const branches=street.filter(({n})=>!onPath.has(actions(n))&&onPath.has(parentPath(actions(n))))
-    .map(({id,action})=>({id,action}));
-  return {line,branches};
+    .map(item=>({id:item.id,action:describeScene(item).action}));
+  return {line:line.map(describeScene),branches};
 }
 
 const percent=n=>(n*100).toFixed(1)+'%';
@@ -202,7 +211,8 @@ function actionEffect(previous,current){
 }
 
 export function equityTrail(id,focus,side,combo='',price=''){
-  const active=sceneInfo.get(id);
+  indexScenes();
+  const active=describeScene(sceneInfo.get(id));
   const scene=active.n;
   const {items,seats}=groups.get(groupKey(scene));
   const seat=seats[side];
