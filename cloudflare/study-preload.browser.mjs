@@ -162,3 +162,15 @@ for(const [failed,embedded] of [['preflop',false],['shared',false],['shared',tru
     assert.deepEqual(errors,[]);
   });
 }
+
+test('starting with the family report still populates the later board comparison',async t=>{
+  const {page,errors}=await visit(t,'#tools','a[href="#families"]');
+  await page.locator('#board-picker .deck [data-card]').first().waitFor();
+  await page.locator('.tool-crumb').click();
+  await page.locator('.hub a[href="#compare-flops"]').click();
+  await page.waitForFunction(()=>location.hash!=='#tools'&&!document.querySelector('[aria-busy=true]')&&
+    !document.querySelector('#board-picker'));
+  assert.deepEqual(errors,[]);
+  assert.equal(await page.locator('.fx-row').count(),12);
+  assert.equal(await page.locator('.fx-read a[href^="/study/report/"]').count(),1);
+});

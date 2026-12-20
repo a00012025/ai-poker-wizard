@@ -21,6 +21,7 @@ const initialY=fromReader||location.hash?0:window.scrollY;
 const style=document.createElement('style');
 style.textContent=css;
 document.head.append(style);
+document.getElementById('reader-style')?.remove();
 const pages={jam:'jam','compare-flops':'compare-flops',bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
 function route(){
   const nodes=files.$nodes;
@@ -153,7 +154,6 @@ async function toolText(path){
 
 export function start(aliases=[]){
   document.getElementById('paper')?.remove();
-  document.getElementById('reader-style')?.remove();
   lessonIDs=aliases;
   enableCopy(toolText);
   enableNavigation(navigate);
