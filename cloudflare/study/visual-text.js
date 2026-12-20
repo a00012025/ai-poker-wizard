@@ -8,7 +8,7 @@ import {seats} from './pair-grid.js';
 import {families} from './flops.js';
 import {pair,trajectory,pressurePreset} from './pressure.js';
 import {rotationText} from './seat-rotation.js';
-import {baseline} from './strategy-panel.js';
+import {baseline,selection,strategyLines,finalSeats} from './strategy-panel.js';
 import {equityPath,equityTrail,orderedPlayers,sceneChoices} from './equity-lines.js';
 import {comboMass,curveCaution,curveMethod,weightPercent} from './equity-note.js';
 import {inDeal,dealPhases,pairedView,tailMass} from './deal-projection.js';
@@ -59,7 +59,8 @@ function pressureText(parts){
         trajectory(tables,t).map(x=>[stageText(x),x.remaining,...values(x,h,v),...values(x,v,h)])));
   }
   const rows=[];
-  for(const [key,nodeId] of Object.entries(t.lines)){
+  const menu=strategyLines(t,final);
+  for(const [key,nodeId] of Object.entries(menu)){
     for(const k of [nodeId,baseline(t,key)]){
       if(!k)continue;
       const n=nodes[k];
@@ -68,8 +69,17 @@ function pressureText(parts){
     }
   }
   if(rows.length){
-    output.push('## 同桌翻前行動',chips+order+'全範圍頻率以到達該決策點為條件。僅列有解的節點和八家籌碼相符的 ChipEV 對照，允許的尺寸可能不同。',
+    output.push('## 同桌翻前行動',chips+order+'全範圍頻率以到達該決策點為條件。'+
+      (final?'ChipEV 採同一座位順序與籌碼的單一尺寸解，防守只比對相同的開池價格與全下類別。':'僅列有解的節點和八家籌碼相符的 ChipEV 對照，允許的尺寸可能不同。'),
       md(['計分','行動者','翻前歷史','行動分配','來源'],rows));
+    if(final){
+      const {spot}=selection(t,h,v);
+      const n=nodes[menu[spot]];
+      if(n.actor===seats[h]&&finalSeats(t,spot,v)?.[1]===v&&baseline(t,spot)){
+        const metric=h>v?'call':'raise';
+        output.push(`[比較這組對位的 ChipEV 和 ICM](${site}/strategy/${id}/${h}/${v}/${spot}/all/${metric}.md)`);
+      }
+    }
   }
   output.push('[互動壓力圖]('+[site,...parts].join('/')+')');
   return output.join('\n\n');

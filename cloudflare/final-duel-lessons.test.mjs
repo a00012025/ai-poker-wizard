@@ -1,0 +1,167 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import nodes from './study/data.js';
+import {library,tracks,neighbors} from './study/catalog.js';
+import {readingPage,readerData} from './study/reader.js';
+import {studyText} from './study/documents.js';
+import {strategyPreset,strategyTables,strategyLines,baseline} from './study/strategy-panel.js';
+import {seatRotations} from './study/seat-rotation.js';
+import {finalDuelLessons as series} from './study/final-duel-lessons.js';
+
+const examples=[
+  ['last-blind','f17530-BTN','as20-BTN','22','raise'],
+  ['leaders','ft-17528-UTG-CO-R2','ft-8049-UTG-CO-R2','A2s','raise'],
+  ['cover','ft-17636-HJ-CO-R2','od-8026-HJ-CO','AQo','call'],
+  ['attack','t17687-BB-LJ','s17687-BB-LJ','ATo','jam'],
+  ['catch','t17687-BB-SB-jam','s17687-BB-SB-jam','55','call'],
+  ['sizes','t17657-BB-UTG+1','s17657-BB-UTG+1','K4o','raise'],
+  ['switch','t17657-BB-CO','s17657-BB-CO','A4o','jam'],
+  ['button','ift-BB-BTN','ap-7979-BTN-BB-R2','K2s','jam'],
+  ['free','ift-BB-limp','ap-7979-SB-BB-C','32o','raise']
+];
+const seat=['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'];
+const lesson=name=>{
+  const selected=series.find(l=>l.id==='final-duel-'+name);
+  assert.ok(selected,'missing final-duel-'+name);
+  return selected;
+};
+
+test('a decision link starts on the exact seat, opening size and hand shown in the lesson',()=>{
+  assert.deepEqual(series.map(l=>l.id),examples.map(([name])=>'final-duel-'+name));
+  for(const [name,id,chip,hand,metric] of examples){
+    const a=lesson(name),d=nodes[id],c=nodes[chip];
+    const s=strategyPreset(a.strategyStudy.split('/')),t=strategyTables().find(t=>t.id===s.id);
+    assert.equal(t.field,1000);
+    assert.equal(s.final,true);
+    assert.deepEqual([s.hero,s.hand,s.metric],[seat.indexOf(d.actor),hand,metric],name);
+    if(name==='last-blind')assert.equal(s.villain,7);
+    else assert.equal(s.villain,d.line[0].split('-').findIndex(a=>a!=='F'),name);
+    assert.equal(strategyLines(t)[s.spot],id);
+    assert.equal(baseline(t,s.spot),chip);
+    assert.deepEqual(d.stacks,c.stacks);
+    assert.deepEqual(d.line,c.line);
+    assert.equal(d.pot,c.pot);
+    assert.deepEqual([a.focus,...a.nodeIds.slice(0,2)],[hand,id,chip]);
+    assert.ok(a.nodeIds.every(k=>nodes[k]&&!nodes[k].board),name);
+    assert.ok([id,chip].every(k=>nodes[k].hands[hand]?.reach>0),name);
+    const text=studyText('/study/'+a.strategyStudy);
+    for(const k of [id,chip])assert.ok(text.includes('/spot/'+k+'/'+hand+'.md'),k);
+  }
+});
+
+test('a link from the article and its Markdown reaches the identical price control',()=>{
+  // Supply a chapter for an isolated content module before catalogue registration.
+  const extra=series.filter(l=>!library.includes(l));
+  const chapter={list:extra,name:'決賽桌'};
+  if(extra.length){library.push(...extra);tracks.push(chapter)}
+  try {
+    for(const [name] of examples){
+      const l=lesson(name),path='/study/'+l.strategyStudy;
+      const html=readingPage(l,neighbors(l)),md=studyText('/study/lesson/'+l.id);
+      assert.ok(html.includes('href="'+path+'"'),name);
+      assert.equal(md.split(path+'.md)').length-1,1,name);
+      assert.equal((html.match(/<figure class="chart">/g)||[]).length,l.sections.length);
+      for(const s of l.sections)assert.ok(s.chart.insight&&md.includes(s.chart.insight));
+      assert.doesNotMatch(md.replace(/https?:\S+/g,''),/undefined|NaN|\bRAI\b|F-F-|\bR\d/);
+    }
+  }finally{
+    if(extra.length){library.splice(-extra.length);tracks.pop()}
+  }
+});
+
+const rows=(key,index)=>lesson(key).sections[index].chart.rows.map(r=>r[1]);
+const charts=(key,expect)=>{
+  assert.deepEqual(lesson(key).sections.map((_,i)=>rows(key,i)),expect,key);
+};
+
+test('the last blind is left behind, even though the 4bb big blind cannot call the entire raise',()=>{
+  const first=lesson('last-blind'),tables=strategyTables();
+  const current=tables.find(t=>t.id===first.rotation.id);
+  const moved=seatRotations(tables,current,5,7,'rp')[0];
+  assert.equal(moved.position.t.id,'t17531');
+  assert.equal(moved.tracked[0].live,false);
+  assert.equal(readerData(first).lesson.pressure.link,first.strategyStudy);
+  const a=nodes['f17530-BTN'],b=nodes['f17531-BTN'];
+  assert.deepEqual([...a.stacks].sort(),[...b.stacks].sort());
+  assert.deepEqual(a.actions.slice(1).map(x=>[x.code,x.jam]),[['R2',false],['R11',false],['R12',true]]);
+  assert.deepEqual(b.actions.slice(1).map(x=>[x.code,x.jam]),[['R2',false],['R12',true]]);
+  assert.equal(a.depth-11,1);
+  charts('last-blind',[
+    [39.71,37.65,37.96,37.29],[11.35,2.74,11.35,11.71],[15.95,21.7,.002],
+    [.00944,.01094,.00218,-.00411],[.34,99.66,8.08,0]
+  ]);
+});
+
+test('cover does not make the leaders equally willing to 3bet A2s, AQo and AKo',()=>{
+  charts('leaders',[
+    [1.94,2.15,1.74,1.2],[17.18,20.16,18.36,17.91],
+    [100,0,2.06,99.99],[44.06,43.76,44.95],[28,21,21]
+  ]);
+  charts('cover',[
+    [8.6,14.31,6.49,2.97],[4.49,4.88,10.34,0],[94.82,94.07,100,99.99],
+    [15,21,23.47,47.27],[.01578,.00003,.01687]
+  ]);
+});
+
+test('the big blind can jam more against the widest leader while flatting less',()=>{
+  charts('attack',[
+    [21.72,33.08,24.9,29.04],[13.02,3.21,11.38,6.09],
+    [69.86,17.45,10.94,14.33],[57.32,59.51,56.57,58.77],
+    [.03157,-.00141,-.001,-.03109]
+  ]);
+  charts('catch',[
+    [16.48,38.2,27.64,17.38],[10.63,7.49,8.04,8.72],
+    [57.02,60.13,55.28,56.58],[-.17957,.12122,.05164,.16956],
+    [48.62,50.8,47.81,58.16]
+  ]);
+});
+
+test('the two blind calls risk different amounts and the approximate equity ranking cannot predict the 55 fold',()=>{
+  const a=nodes['t17687-BB-SB-jam'],b=nodes['t17687-BB-CO-jam'];
+  assert.deepEqual([a.pot,b.pot],[19,17.5]);
+  assert.deepEqual([a.depth-a.stacks[6],b.depth-b.stacks[4]],[-9,2]);
+  assert.deepEqual([a.hands['55'].freq,a.hands.A5s.freq],[[1,0],[0,1]]);
+  assert.deepEqual([b.hands['66'].freq,b.hands.A5s.freq,b.hands['88'].freq],[[1,0],[1,0],[0,1]]);
+  for(const h of ['22','33','44']){
+    assert.equal(nodes[a.parent].hands[h].freq.at(-1),1);
+    assert.equal(nodes[b.parent].hands[h].freq[0],1);
+  }
+});
+
+test('two non-all-in sizes are separated before comparing fold, flat and shove alternatives',()=>{
+  charts('sizes',[
+    [3.41,2.55,.14],[0,69.52,70.03,0],[1.48,.74],
+    [54.76,0,59.48,2.04],[.00025,-.03988,-.12076]
+  ]);
+  charts('switch',[
+    [29.2,29.54,35.19,26.02],[14.94,9.07,13.39,12.05],
+    [55.8,44.81,1.97,8.16],[0,99.64,99.31,0],
+    [.00684,-.00304,.01396,.0016]
+  ]);
+});
+
+test('equal-stack responses follow the correct 3bet and isolation histories, with only positive-reach continuations',()=>{
+  charts('button',[
+    [100,0,0,98.58],[85.58,55.64],[68,61,54],
+    [.00501,-.08783,-.03627],[94.87,.01,99.99,0.1]
+  ]);
+  charts('free',[
+    [54.85,85.42,42.24,19.7],[.00456,-.01485,.00173,-.02507,-.07383],
+    [79.12,8.27,4.5,8.1],[99.99,.01,37.48,59.5],[88.53,12.26,0,100]
+  ]);
+  for(const [id,code] of [['bift-C-R7','C-R7'],['ift-BTN-BB3','R2-F-R7'],['ift-BTN-BB3-jam','R2-F-R30']]){
+    assert.ok(nodes[id].line[0].endsWith('-'+code));
+  }
+});
+
+test('a counterparty example points to a hand actually studied on the response, not a default pocket pair',()=>{
+  for(const [name,reply,hand] of [
+    ['button','ift-BTN-BB3','77'],['button','ift-BTN-BB3-jam','77'],
+    ['free','bift-C-R7','KQs'],['free','bift-C-R7-R30','AJo']
+  ]){
+    const l=lesson(name);
+    const doc=readerData(l).lesson;
+    assert.equal(doc.examples[doc.nodeIds.indexOf(reply)],hand,reply);
+    assert.ok(nodes[reply].hands[hand].reach>0);
+  }
+});

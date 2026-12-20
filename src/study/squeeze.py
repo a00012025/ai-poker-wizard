@@ -3,6 +3,7 @@
 from itertools import combinations
 
 from src.hands.position_constants import POSITION_ORDER
+from src.study.jam_pressure import enrich, task_for
 from src.study.lines import hu_path, raise_code
 from src.study.nodes import extract
 
@@ -23,13 +24,19 @@ def squeeze_path(start, caller, actor, code=None):
     return "-".join(path)
 
 
-def _line(nodes, fetch, tree, prefix, parent, initial, spot):
+def _line(nodes, fetch, tree, prefix, parent, initial, spot, *, expanded):
     opener, caller, actor = spot
 
     def add(key, line, seat, previous):
         params = dict(tree, preflop_actions=line)
         result = fetch(**params)
-        node = extract(result, params, previous)
+        if key in expanded:
+            prior = expanded[key]
+            if prior["parent"] != previous or task_for(key, prior).params != params:
+                raise ValueError(f"Changed squeeze path at {key}")
+            node = enrich(key, prior, result)
+        else:
+            node = extract(result, params, previous)
         if node["actor"] != seat:
             raise ValueError(f"Wrong actor at {key}")
         nodes[key] = node
@@ -55,14 +62,33 @@ def _line(nodes, fetch, tree, prefix, parent, initial, spot):
             add(label + "-F", line + "-F", caller, label)
 
 
-def build_squeeze(fetch, base, duels):
+def expanded_multi(previous):
+    """Legacy collectors must not truncate verified Multi Size hand details."""
+    return {
+        key: node
+        for key, node in (previous or {}).items()
+        if node["gametype"] == "MTTGeneral" and len(node["hands"]) == 169
+    }
+
+
+def build_squeeze(fetch, base, duels, *, previous=None):
     nodes = {}
+    expanded = expanded_multi(previous)
     for depth in (30, 20, 50):
         spots = combinations(POSITION_ORDER, 3) if depth == 30 else SPOTS
         for spot in spots:
             parent = f"d{depth}-{spot[0]}-{spot[1]}-2"
             tree = {"gametype": duels[parent]["gametype"], "depth": depth + 0.125}
-            _line(nodes, fetch, tree, f"sq{depth}", parent, duels[parent], spot)
+            _line(
+                nodes,
+                fetch,
+                tree,
+                f"sq{depth}",
+                parent,
+                duels[parent],
+                spot,
+                expanded=expanded,
+            )
     for prefix in ("i25a", "p25"):
         spot = ("BTN", "SB", "BB")
         opener = prefix + "-BTN"
@@ -78,5 +104,16 @@ def build_squeeze(fetch, base, duels):
         )
         parent = f"sq{prefix}-BTN-SB"
         nodes[parent] = extract(fetch(**params), params, opener)
-        _line(nodes, fetch, tree, f"sq{prefix}", parent, nodes[parent], spot)
+        _line(
+            nodes,
+            fetch,
+            tree,
+            f"sq{prefix}",
+            parent,
+            nodes[parent],
+            spot,
+            expanded=expanded,
+        )
+    if missing := expanded.keys() - nodes.keys():
+        raise ValueError(f"Missing expanded squeeze decisions: {sorted(missing)}")
     return nodes

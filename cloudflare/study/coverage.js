@@ -18,6 +18,18 @@ export function category(line){
   return active.length===2?'three':'four';
 }
 
+// Only the first squeeze after one non-all-in open and one flat. A return
+// to the opener or a later call is a different decision, even at equal depth.
+// Seat indexes are stable across prices, legacy IDs and new branch IDs.
+export function squeezeOpening(n){
+  if(n.board||n.mode!=='ChipEV'||n.gametype!=='MTTGeneral'||!n.stacks.every(d=>d===n.depth))return;
+  const codes=n.line[0].split('-');
+  const active=codes.filter(code=>code!=='F');
+  if(active.length!==2||!active[0].startsWith('R')||active[1]!=='C')return;
+  const price=Number(active[0].slice(1));
+  if(price>0&&price<n.depth)return {seats:codes.indexOf(active[0])+'-'+codes.indexOf('C'),price};
+}
+
 export function census(nodes){
   const rows=Object.fromEntries(Object.keys(labels).map(k=>[k,{ChipEV:0,ICM:0,PKO:0}]));
   const seen=new Set();

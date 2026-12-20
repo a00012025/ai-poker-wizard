@@ -65,6 +65,23 @@ export const compareStyle=`
 .pot-list span,.report-figure{display:block;font:650 26px/1.5 var(--code);color:var(--fg);margin:5px 0}
 .report-figure{font-size:clamp(30px,4vw,42px)}
 .branch-path{margin:18px 0}.branch-path .branches{margin-bottom:8px}.branch-path h3{overflow-wrap:anywhere}
+.sq-depths{border-block:1px solid var(--line);padding-block:16px 6px;margin:16px 0}
+.sq-depths .ladder-key{gap:5px 12px;font-size:13px;margin:8px 0 12px}
+.sq-depths .ladder-key span{gap:5px}
+.sq-depths .ladder-key i,.sq-moves i{width:9px;height:9px;border-radius:3px}
+.sq-switch{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:7px;max-width:750px}
+.sq-switch button{display:grid;gap:7px;padding:10px 6px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.sq-switch button:is([aria-pressed=true],:hover,:focus-visible){border-color:var(--mint);background:var(--pale)}
+.sq-switch b{font:650 15px/1.2 var(--code)}
+.sq-switch [aria-pressed=true] b{color:var(--mint)}
+.sq-switch .mix{height:10px}
+.sq-switch button>span:last-child{font:12px/1.4 var(--code);color:var(--dim);white-space:nowrap}
+.sq-depths summary{font-size:14px;padding:12px 0 6px;margin:0}
+.sq-moves{display:grid;gap:10px;margin:8px 0 12px;font-size:14px}
+.sq-moves>div{display:grid;grid-template-columns:6ch 1fr;gap:8px}
+.sq-moves b{font:650 14px/1.6 var(--code)}
+.sq-moves>div>span{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px}
+.sq-moves span span{display:inline-flex;gap:6px;align-items:center;line-height:1.6}
 @media(max-width:389px){
   #range-view select[data-filter=setup]{
     padding-inline:4px;

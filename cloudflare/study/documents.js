@@ -58,7 +58,9 @@ function article(l){
   if(l.jamStudy)parts.push('## 跟棄分界的試算',jamText(l.jamStudy.split('/')).replace(/^#/gm,'##'));
   if(l.approachStudy)parts.push(approachText(l.approachStudy.split('/')).replace(/^#/gm,'##'));
   if(l.thirdStudy)parts.push(thirdText(l.thirdStudy.split('/')).replace(/^#/gm,'##'));
+  if(l.squeezeStudy)parts.push('[追蹤 '+l.focus+' 的擠壓策略與可比較的碼量]('+base+'/'+l.squeezeStudy+'.md)');
   if(l.bountyStudy)parts.push('[對照同一決策在 PKO 與一般賽的頻率]('+base+'/'+bountyPath(l.bountyStudy)+'.md)');
+  if(l.strategyStudy)parts.push('[同桌對照 '+l.focus+' 的 ChipEV 與決賽桌策略]('+base+'/'+l.strategyStudy+'.md)');
   if(l.source)parts.push('[實戰復盤原文]('+l.source+')');
   if(l.nodeIds){
     parts.push('## 解庫證據','每一行連到完整決策說明。EV 僅限同節點比較。動機為教學推論。');
@@ -85,7 +87,7 @@ function article(l){
   if(l.spectrum)parts.push(visualText(['equity',...lessonEquity(l)]));
   if(l.rotation){
     const {hero,villain,metric}=l.rotation;
-    parts.push('[看 '+l.focus+' 在這桌的行動分配]('+base+'/'+featuredStrategy(l).link+'.md)');
+    if(!l.strategyStudy)parts.push('[看 '+l.focus+' 在這桌的行動分配]('+base+'/'+featuredStrategy(l).link+'.md)');
     parts.push(visualText(pressurePath(l.rotation,hero,villain,metric,true).split('/')));
   }
   if(p){
