@@ -8,6 +8,7 @@ const entries={
   preflop:{ranges:'ranges'},
   opening:{ladder:'ladder','payout-lab':'payoutLab'},
   jam:{'jam-lab':'jamLab'},
+  turns:{'turn-explorer':'turnExplorer'},
   equity:{spectrum:'spectrum,renderSpectrum'},
   flops:{'family-explorer':'familyExplorer',links:'reportPreset',matchups:'matchups',families:'familyIndex',flops:'renderFlops'},
   approach:{approach:'approach'},
@@ -19,7 +20,7 @@ const entries={
 const folder=fileURLToPath(new URL('.',import.meta.url));
 const prefix='/study/code/';
 
-export async function browserPrograms(files,links){
+export async function browserPrograms(files,links,shapes){
   const inputs={root:'study-client.js'};
   for(const name of Object.keys(entries))inputs[name]='entry:'+name;
   const output=await build({
@@ -37,6 +38,11 @@ export async function browserPrograms(files,links){
       // has to initialise the solver catalogue or the pressure matrices.
       ctx.onLoad({filter:/\/study\/solution-links\.js$/},()=>({
         contents:'export const solutionLinks=()=>('+JSON.stringify(links)+');',
+      }));
+      // Only the turns entry needs this compact projection. The Worker
+      // still reads just the two selected deals for its text document.
+      ctx.onLoad({filter:/\/study\/turn-shapes\.js$/},()=>({
+        contents:'const shapes='+JSON.stringify(shapes)+';export const turnShapes=()=>shapes;',
       }));
       ctx.onLoad({filter:/\/study\/data\.js$/},()=>({
         contents:"import {files} from './tool-files.js';export default files.$nodes"

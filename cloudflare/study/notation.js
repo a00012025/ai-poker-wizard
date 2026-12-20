@@ -3,6 +3,11 @@ export const seatOrder=['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'];
 export const suits={s:'♠️',d:'🔷',h:'❤️',c:'☘️'};
 export const boardText=(cards='')=>cards.replace(/[shdc]/g,s=>suits[s]);
 
+export function faceCards(board){
+  return `<span class="fx-cards" aria-label="${boardText(board)}">${board.match(/../g).map(c=>
+    `<span class="ink-${c[1]}" aria-hidden="true"><b>${c[0]}</b><i>${boardText(c[1])}</i></span>`).join('')}</span>`;
+}
+
 // Preserve the actual suit characters for selection and the text document.
 const cardRun=new RegExp('(?:[2-9TJQKA]?(?:'+Object.values(suits).join('|')+')){1,5}','gu');
 export function inlineCards(text){

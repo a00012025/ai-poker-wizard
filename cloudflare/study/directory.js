@@ -1,3 +1,4 @@
+import {turnRoots,turnCompare} from './turn-compare.js';
 import {historyText,stageText} from './notation.js';
 import {approachCases,approachState,stageLabel,tracks} from './approach-model.js';
 import {thirdLinks} from './third.js';
@@ -10,7 +11,7 @@ const base='https://ai-poker-wizard.app/study/';
 const group=n=>n.board?'postflop':n.mode==='ChipEV'?'ChipEV-'+n.depth:
   n.mode==='ICM'?n.gametype.replace('MTTGeneral_ICM8m','ICM-'):n.mode;
 const names=new Map([['approach','從 ChipEV 到泡沫期 · 固定牌桌看範圍變化'],['third','翻前三家攻防 · 位置與賽制對照'],['pressure','ICM 和決賽桌 · 逐桌 BF 與 RP'],['equity','權益光譜 · 各街與牌面'],
-  ['reports','翻牌報表 · SRP、3bet、4bet'],['postflop','翻牌與轉牌的決策點'],['PKO','賞金賽']]);
+  ['turns','轉牌對照 · 翻牌行動與轉牌變化'],['reports','翻牌報表 · SRP、3bet、4bet'],['postflop','翻牌與轉牌的決策點'],['PKO','賞金賽']]);
 for(const n of Object.values(nodes)){
   const key=group(n);
   if(!names.has(key))names.set(key,key.startsWith('ChipEV')?'ChipEV · 行動者 '+n.depth+'bb':(n.gametype.includes('8m200PT')?'':'千人賽 ')+stageText(n));
@@ -38,6 +39,12 @@ export function listing(key){
   }else if(key==='equity'){
     rows.push('打開圖表可更換手牌及勝率門檻。');
     for(const [id,s] of Object.entries(equity))rows.push(line([s.mode,s.depth+'bb',historyText(s)].join(' · '),'equity/'+id+'/QQ/80'));
+  }else if(key==='turns'){
+    rows.push('先行與過牌後的決策各自列出。點進去可固定四張牌比較翻牌路線，或固定完整的翻牌行動換轉牌。');
+    for(const id of turnRoots())for(const role of ['oop','ip']){
+      const row=turnCompare(id,role).current;
+      if(row.id)rows.push(line([row.spot.label,historyText(nodes[row.id])].join(' · '),'turns/'+id+'/'+role+'/line/all'));
+    }
   }else if(key==='reports'){
     rows.push('無位置的一方先行，有位置的一方只看對手過牌後的決策。');
     for(const m of reports)for(const r of ['oop','ip']){

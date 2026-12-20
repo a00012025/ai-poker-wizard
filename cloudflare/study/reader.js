@@ -16,6 +16,7 @@ import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
 import {lessonExample} from './learning.js';
 import {lessonEquity} from './equity-lines.js';
+import {turnContext} from './turn-context.js';
 import {featuredStrategy} from './strategy-panel.js';
 
 function support(id,name){
@@ -75,6 +76,7 @@ function references(l){
 export function readingPage(l,context){
   const {number}=context;
   const opening=openingState(l,{nodes,stems});
+  const turn=turnContext(l);
   return `<article class="reader">
     ${sidebar(l,context)}
     <div class="reading-column">
@@ -94,7 +96,7 @@ export function readingPage(l,context){
       ${l.flopStudy?`<a class="back" href="/study/${compareLesson(l)}">${icon('layers')} 延伸比較同一手牌在不同對局的策略 ${icon('next',16)}</a>`:''}
       ${l.family?`<a class="back" href="/study/${compareLesson(l)}">${icon('layers')} 固定 ${inlineCards(boardText(l.sections[0].followCombo))}，換個位置怎麼打？ ${icon('next',16)}</a>`:''}
       ${l.bountyStudy?`<a class="back" href="/study/${bountyPath(l.bountyStudy)}">${icon('wave')} 對照各階段的 PKO 與一般賽範圍 ${icon('next',16)}</a>`:''}
-      <div class="lesson-origin">
+      ${turn?`<a class="back" href="/study/${turn.path}">${icon('layers')} <span>${inlineCards(turn.label)}</span> ${icon('next',16)}</a>`:''}<div class="lesson-origin">
         ${l.source?`<a href="${l.source}" target="_blank" rel="noreferrer">查看 Threads 原文</a>`:
           '資料來自 GTO Wizard。圖表呈現指定解，策略原因是根據數據的推論。'}
       </div>

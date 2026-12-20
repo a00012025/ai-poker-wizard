@@ -1,3 +1,4 @@
+import {turnIds} from './turn-study.js';
 import {decisionAssets} from '../study-store.mjs';
 import {tools} from './navigation.js';
 import {toolAssets} from './tool-assets.js';
@@ -38,6 +39,7 @@ export function initialAssets(paths,data){
       const row=key?{seat,depth:+depth,hand:hand==='all'?'':hand,book:size==='single'?'single':'multi'}:firstLadder;
       return group(ladderDecisionIds(row));
     }
+    if(kind==='turns')return turnIds(parts).flatMap(id=>decisionAssets(layout,id,'deal'));
     if(kind==='equity')return decisionAssets(layout,key||firstBoard,parts[4]||'curve');
     if(kind==='line')return group([key||firstLine]);
     if(kind==='tree'||kind==='spot')return group([key]);

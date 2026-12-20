@@ -134,6 +134,26 @@ def reachable_check(raw):
     return _reachable(raw, _action(raw, "X"))
 
 
+def verify_turn_drift(seat, projected, deltas):
+    if fsum(deltas) > 0.0005 * fsum(projected):
+        raise ValueError(f"Excess aggregate turn drift at {seat}")
+
+
+def _turn_zero_allowed(previous, seat, action):
+    if len(previous["game"]["board"]) != 8:
+        return False
+    wager = action["action"]
+    # Four turn checks and the 80bb CO lead on Ad6s2h9c have omitted
+    # products below 1e-7. A bet after a check, a raise over a prior bet
+    # and an all-in are different branches with no such evidence.
+    return wager["code"] == "X" or (
+        seat["relative_postflop_position"] == "OOP"
+        and wager["code"].startswith("R")
+        and not wager["allin"]
+        and _action(previous, "X") is not None
+    )
+
+
 def _verify_transition(raw, previous, code):
     """Remove blocked hands. Only the player taking this same-street action changes reach."""
     old = previous["game"]
@@ -147,6 +167,8 @@ def _verify_transition(raw, previous, code):
         before = _player_info(previous, pos)["range"]
         conditioned = code and pos == old["active_position"]
         frequencies = action["strategy"] if conditioned else None
+        allow_zero = conditioned and _turn_zero_allowed(previous, seat, action)
+        projected, deltas = [], []
         for i, ((a, b), reach) in enumerate(
             zip(_COMBO_INDEX, seat["range"], strict=True)
         ):
@@ -155,16 +177,15 @@ def _verify_transition(raw, previous, code):
             expected = before[i]
             if conditioned and expected:
                 expected *= frequencies[i]
-                # At the turn check the library can omit a newly conditioned
-                # reach below its zero threshold. Keep every nonzero value,
-                # the idle seat and the flop on the original precision.
-                if (
-                    code == "X" and len(old["board"]) == 8
-                    and reach == 0 and 0 < expected <= TURN_ZERO_REACH
-                ):
+            if allow_zero and (expected or reach):
+                projected.append(expected)
+                deltas.append(abs(reach - expected))
+                if reach == 0 and 0 < expected <= TURN_ZERO_REACH:
                     continue
             if not isclose(reach, expected, rel_tol=0, abs_tol=1e-10):
                 raise ValueError(f"Unexpected range after card removal for {pos}")
+        if allow_zero:
+            verify_turn_drift(pos, projected, deltas)
 
 
 def _verify_game(node, raw):

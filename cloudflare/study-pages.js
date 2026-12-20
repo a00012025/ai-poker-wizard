@@ -1,6 +1,7 @@
 import {initialAssets} from './study/first-assets.js';
 import {preloadCode} from './study/tool-assets.js';
 export {solutionLinks} from './study/solution-links.js';
+export {turnShapes} from './study/turn-shapes.js';
 export {studySources} from './study/data.js';
 import {studyText} from './study/documents.js';
 import {frame} from './study/navigation.js';

@@ -25,7 +25,11 @@ export function equityNote(id,{inspectWeights=true}={}){
   if(scene?.reportedEquity){
     const sum=Object.values(scene.reportedEquity).reduce((a,b)=>a+b,0);
     const runouts=scene.board.length===6?'990 種轉河牌':'44 張河牌';
-    replay='原解兩家的攤牌權益合計 '+(100*sum).toFixed(5)+'%，與 100% 不符。枚舉每組合法配牌的 '+runouts+' 後，按到達權重重算整體與各手牌的權益。策略與 EV 沿用原解。';
+    const shown=(100*sum).toFixed(5);
+    const reason=shown==='100.00000'?
+      '兩家的攤牌權益合計顯示為 100%。個別玩家的總權益與逐手加權結果若落在四捨五入分界的兩側，末位就會不同。':
+      '原解兩家的攤牌權益合計 '+shown+'%，與 100% 不符。';
+    replay=reason+'枚舉每組合法配牌的 '+runouts+' 後，按到達權重重算整體與各手牌的權益。策略與 EV 沿用原解。';
   }
   if(inspectWeights&&scene&&node){
     const seat=Object.keys(scene.players).find(pos=>pos!==node.actor);

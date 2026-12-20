@@ -22,6 +22,7 @@
 - [翻前攻防](https://ai-poker-wizard.app/study#ranges) 與[行動樹](https://ai-poker-wizard.app/study#line) 顯示課程已取樣的分支。雙人攻防表以主要非全下尺寸及另列的全下為主。盲注戰、squeeze、第三家面對 3bet 分別展開。灰格與缺線不代表棄牌。
 - 翻前底色取最高頻行動。逐手明細不齊時，有圓點的牌型使用個別策略及 EV，其他牌型按最大餘數法把策略分到 20 份。ChipEV 熱圖每格取該手最佳行動 EV 減指定行動 EV，分界為 0.005、0.025、0.1、0.5、1bb。省略到達權重低於 0.5% 的牌。比較結果假設後續策略固定，未重新求解簡化策略。
 - [翻牌家族](https://ai-poker-wizard.app/study#families) 將所有實體翻牌分成 13 組。[翻牌報表](https://ai-poker-wizard.app/study#flops) 展開非盲位開池對 BB 的 SRP。[位置對抗](https://ai-poker-wizard.app/study#matchups) 包括 SRP、3bet 和 4bet pot，限翻後單挑。每份完整報表檢查 1,755 類翻牌，按等價花色組合還原 22,100 種。沒有額外按手牌移除或先手過牌率加權。兩個頁面有重疊資料，勿相加。缺解、回傳不全或位置與底池不符時，不推算缺格。
+- [轉牌對照](https://ai-poker-wizard.app/study/turns/c30-BTN-Ks7s2s-X-X-9c/oop/line/all) 固定四張公牌比較翻牌行動，或保留翻牌下注與跟注尺寸，只換轉牌。以各方到達範圍計算平均權益、四段權益分布、牌力和下注。可選單一牌型或實際兩張牌。沒有這條路線或尚未收到過牌後的決策時，該格留空。
 - [權益光譜](https://ai-poker-wizard.app/study#equity) 按攤牌勝率排序，依花色組合到達權重繪製。只保留到達機率至少 0.5% 的組合，個別點的勝率和權重取整到 1%，整體權益另取原解。若只有一方有這手牌的樣本，須主動切換位置。對手跟注或加注後要改用該分支的範圍，不能沿用下注前的勝率。
 - 翻後手牌矩陣的行動頻率與 EV 使用每個花色在原解的權重合併。手機和桌機的手牌範圍一律保留 13×13 格。選一個點數，可比較含這個點數的牌與全範圍，其餘手牌仍留在原位。單一點數涵蓋所有含該點數的牌型，不同組之間有重疊。沒有取樣的格子留空。阻擋效果先算物理組合數，再用對手到達權重估計實際留下的組合數。
 - 實戰復盤附原文。作者當時使用的近似解與實際牌局可能有不同尺寸、碼量或人數。文章中對動機的推論須能與數據分辨。
@@ -52,5 +53,6 @@ uv run python scripts/agent_change_guard.py --base origin/main
 4. `scripts.study_flops` 重建 BB 基準報表。`scripts.study_matchups /tmp/study-lines.json --pending` 離線列出尚未查詢的路徑。移除 `--pending` 才續抓並逐條保存。收到 HTTP 429 時遵循服務端 Retry-After。已記為不完整的回應須另行檢視。
 5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非等碼 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。
    - `scripts.study_expand_tables --approach` 檢查上述五個階段三組碼量的翻前逐手資料。`scripts.study_approach_actions` 核對等碼 2bb 的大盲回應、BTN 再行動及每桌 BB 面對 BTN 4bet 的原生分支。兩者預設離線，按需指定 `--cache-dir`。只在完整核對後以 `--write` 匯出。`--live` 會對缺少的翻前決策發出請求，間隔至少 20 秒。不要和其他取解程序並行。
+   - `scripts.study_turn_followups` 沿實際走到轉牌的路徑列出待補單挑解。`scripts.study_priced_replies` 查核每個下注尺寸對應的跟棄與加注。兩者預設只讀快取。補齊單一牌面後，用同一份快取依序重建 `scripts.study_equity`、`scripts.study_deals` 和 `node cloudflare/build-reply-equity.mjs`，比對下注前後的實體花色、權重、底池和行動者。
 6. 單挑勝率表由 `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt --with eval7==0.1.11 python -m scripts.study_showdown` 離線產生。有固定種子，每對不同牌型取 25 萬次，不必隨報表更新重跑。
 7. 更新後核對文章的參考數字、親子節點、報表涵蓋率和公開連結。執行離線驗證，透過既有 Cloudflare site Worker 部署。打包入口為 `cloudflare/bundle-site.mjs`，瀏覽器和伺服器共用同一份資料。

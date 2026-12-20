@@ -22,10 +22,10 @@ const style=document.createElement('style');
 style.textContent=css;
 document.head.append(style);
 document.getElementById('reader-style')?.remove();
-const pages={approach:'approach',third:'third',jam:'jam','compare-flops':'compare-flops',bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
+const pages={turns:'turns',approach:'approach',third:'third',jam:'jam','compare-flops':'compare-flops',bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
 function route(){
   const nodes=files.$nodes;
-  const {approach,third,jamLab,bountyLab,solutions,familyExplorer,reportPreset,pressurePreset,explore,
+  const {turnExplorer,approach,third,jamLab,bountyLab,solutions,familyExplorer,reportPreset,pressurePreset,explore,
     strategyPreset,spectrum,renderEvidence,ladder,payoutLab,journey,matchups,ranges,
     renderFlops,table,familyIndex}=program;
   const parts=location.hash?[]:location.pathname.replace(/\/$/,'').split('/').slice(2);
@@ -79,6 +79,7 @@ function route(){
   else if(kind==='equity') spectrum(el,key,hand,cut,...parts.slice(4));
   else if(kind==='board') familyIndex(el,key);
   else if(id==='tools')el.innerHTML=toolIndex();
+  else if(id==='turns')turnExplorer(el,kind?parts:undefined);
   else if(id==='compare-flops')familyExplorer(el,kind?parts:undefined);
   else if(id==='approach')approach(el,kind?parts:undefined);
   else if(id==='third')third(el,kind?parts:undefined);
@@ -113,7 +114,7 @@ function route(){
 let rendered,lessonIDs;
 function graphLinks(){
   const path=location.pathname;
-  if(!path.startsWith('/study/equity/'))return;
+  if(!/^\/study\/(equity|turns)\//.test(path))return;
   document.querySelector('link[rel=canonical]')?.setAttribute('href',location.origin+path);
   document.querySelector('link[rel=alternate]')?.setAttribute('href',path+'.md');
 }

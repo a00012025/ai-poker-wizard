@@ -1,4 +1,4 @@
-"""Replay HU 9c turns offline. Only an explicitly limited --fill may request them."""
+"""Replay HU turn cards offline. Only an explicitly limited --fill may request them."""
 
 import argparse
 import json
@@ -15,7 +15,7 @@ from scripts.study_family_points import (
     _write,
 )
 from src.study.course import postflop_params
-from src.study.turn_followups import FLOPS, KINGS, TIERS, scan
+from src.study.turn_followups import COMPARISONS, TIERS, scan
 
 
 def _options(argv):
@@ -25,12 +25,25 @@ def _options(argv):
         choices=TIERS,
         action="append",
         default=[],
-        help="First wave with existing flop parents, core A62/765 comparisons, "
-        "or paired K72 textures at BTN 20/30/50bb. Repeatable.",
+        help="Default: first/core/kings. Opt in to families (9c across all flops) "
+        "or compare (contrasting turn cards at c30-BTN). Repeatable.",
     )
     parser.add_argument("--line", action="append", default=[], help="e.g. c30-BTN")
-    parser.add_argument("--board", choices=FLOPS + KINGS, action="append", default=[])
+    parser.add_argument("--board", choices=COMPARISONS, action="append", default=[])
     parser.add_argument("--branch", choices=("xx", "call"))
+    parser.add_argument(
+        "--turn",
+        action="append",
+        default=[],
+        help="Override the families/compare card list, e.g. 6c. Repeatable.",
+    )
+    parser.add_argument(
+        "--flop-actions",
+        action="append",
+        default=[],
+        help="Override families/compare with an exact line, e.g. X-X, R1.9-C "
+        "or X-R1.9-C. Otherwise select the largest joint called branch. Repeatable.",
+    )
     args = _batch_options(parser, argv, minimum_interval=20)
     if args.fill and not args.tier:
         parser.error("--fill requires a --tier")
@@ -56,7 +69,15 @@ def _summary(states, details):
     if details:
         for s in states:
             stage = "flop-bet" if s.status == "needs-price" else "flop-complete"
-            print(s.status, s.key, s.actor, f"{stage}={s.flop_weight:.6%}", s.boundary)
+            route = s.route
+            print(
+                s.status,
+                s.key,
+                s.actor,
+                f"{stage}={s.flop_weight:.6%}",
+                f"{route.label}/{route.board}/{route.flop}/{route.turn}",
+                s.boundary,
+            )
     for s in states:
         if s.status == "thin":
             print(f"{s.key}: {s.actor} has no compatible holding >= 0.005")
@@ -71,19 +92,26 @@ def main(argv=None, *, provider=_provider, wait=time.sleep):
         "lines": args.line,
         "boards": args.board,
         "branch": args.branch,
+        "turns": args.turn,
+        "flop_actions": args.flop_actions,
     }
 
     def read(node):
         return cached_solution(args.cache_dir, **postflop_params(node))
 
-    states, nodes = scan(base, read, published=prior, **filters)
+    if args.output and args.output.exists():
+        saved = json.loads(args.output.read_text())
+        if any(prior[key] != saved[key] for key in prior.keys() & saved.keys()):
+            raise ValueError("Conflicting published turns")
+        prior.update(saved)
+    states, nodes = scan(
+        base, read, published=prior, replay_published=bool(args.output), **filters
+    )
     _summary(states, args.details)
     if args.output:
-        saved = json.loads(args.output.read_text()) if args.output.exists() else {}
-        for old in (prior, saved):
-            if old.keys() - nodes.keys() or any(nodes[k] != v for k, v in old.items()):
-                raise ValueError("Refusing to remove or change a published turn")
-        _write(args.output, nodes)
+        if not prior.items() <= nodes.items():
+            raise ValueError("Refusing to remove or change a published turn")
+        _write(args.output, prior | nodes)
         print(f"Exported {len(nodes)} additional turn decisions")
     if not args.fill or not any(s.status == "missing" for s in states):
         return
