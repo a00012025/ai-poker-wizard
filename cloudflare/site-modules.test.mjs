@@ -1,19 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFileSync,readdirSync} from 'node:fs';
 import {registerHooks} from 'node:module';
+import {gunzipSync} from 'node:zlib';
 import {bundleSite,bundleSiteModules} from './bundle-site.mjs';
+import {sliceStudy} from './study-slices.mjs';
 
 const parts=await bundleSiteModules();
+const hash=body=>createHash('sha256').update(body).digest('hex');
 
-// Node has no native text module loader. Model only that boundary, keeping
+// Model the Worker's text and ArrayBuffer module boundary, keeping
 // every production ESM import, export, URL and module cache key unchanged.
 let run=0;
-async function install(t,failure){
+async function install(t,failure,boards=parts['study-boards.bin']){
   const root='file:///test-site-'+(++run)+'/';
   const loaded=[];
   const hook=registerHooks({
     resolve(key,ctx,next){
+      if(key.startsWith('node:'))return next(key,ctx);
       if(key.startsWith(root)||ctx.parentURL?.startsWith(root))
         return {url:new URL(key,ctx.parentURL).href,shortCircuit:true};
       return next(key,ctx);
@@ -24,6 +29,7 @@ async function install(t,failure){
       assert.ok(Object.hasOwn(parts,name),name);
       loaded.push(name);
       const source=name===failure?'throw new Error("fixture detail")':
+        name.endsWith('.bin')?'export default Buffer.from("'+boards.toString('base64')+'","base64").buffer':
         name.endsWith('.txt')?'export default '+JSON.stringify(parts[name]):parts[name];
       return {format:'module',source,shortCircuit:true};
     },
@@ -36,7 +42,10 @@ async function install(t,failure){
 
 test('the entry can serve static pages, reader, HEAD and conditional requests without the study tables',async t=>{
   const {loaded,open}=await install(t);
-  assert.deepEqual(Object.keys(parts).sort(),['site.js','study-data.txt','study-index.js','study-pages.js','study-program.js']);
+  assert.deepEqual(Object.keys(parts).sort(),['site.js','study-boards.bin','study-data.txt','study-index.js','study-pages.js','study-program.js']);
+  for(const path of ['/study-boards.bin','/study/assets/study-boards.bin']){
+    assert.equal((await open(path)).status,404,path);
+  }
   for(const path of ['/','/privacy/','/support','/logo.png','/study.js?reader=1']){
     assert.equal((await open(path)).status,200,path);
   }
@@ -82,7 +91,7 @@ test('the course map, directories and LLM index open without the solver and matc
   assert.equal((await open('/study-index.js')).status,404);
 });
 
-test('streams and concurrent page requests reuse the same text module without decoding it for downloads',async t=>{
+test('streams and concurrent requests reuse one copy of the original snapshot across both stores',async t=>{
   const {loaded,open}=await install(t);
   const [one,two]=await Promise.all([open('/study.js'),open('/study.js?retry=1')]);
   assert.ok(!loaded.includes('study-pages.js'));
@@ -100,22 +109,72 @@ test('streams and concurrent page requests reuse the same text module without de
   // Every byte of the original snapshot still has to survive the public
   // transfer, including offsets following multibyte labels and suits.
   const program=await (await open('/study.js')).text();
-  const paths=program.match(/\/study\/assets\/[\w-]+\/[0-9a-f]+\.txt/g);
-  const complete=createHash('sha256');
-  for(const path of new Set(paths)){
+  const paths=[...new Set(program.match(/\/study\/assets\/[\w-]+\/[0-9a-f]+\.txt/g))];
+  const dir=new URL('./study/',import.meta.url);
+  const files=readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b));
+  const {data,index}=sliceStudy(Object.fromEntries(files.map(f=>[f,JSON.parse(readFileSync(new URL(f,dir),'utf8'))])));
+  const complete=createHash('sha256'),boards=createHash('sha256'),text=createHash('sha256');
+  let boardBytes=0;
+  for(const [key,bounds] of Object.entries(index)){
+    const raw=data.slice(...bounds),version=hash(raw);
+    const path='/study/assets/'+key+'/'+version.slice(0,24)+'.txt';
+    assert.equal(paths.shift(),path);
+    if(key.startsWith('b-')){
+      boards.update(raw);
+      boardBytes+=Buffer.byteLength(raw);
+    }else text.update(raw);
+    const tag='W/"'+version+'"';
+    const head=await open(path,'HEAD');
+    assert.equal(head.status,200,path);
+    assert.equal(head.headers.get('etag'),tag,path);
+    assert.equal(head.body,null,path);
+    const unchanged=await open(path,'GET',{'If-None-Match':tag});
+    assert.equal(unchanged.status,304,path);
+    assert.equal(unchanged.body,null,path);
     const slice=await open(path);
     assert.equal(slice.status,200,path);
+    assert.equal(slice.headers.get('etag'),tag,path);
+    const body=createHash('sha256');
+    let sent=0;
     for await(const chunk of slice.body){
       assert.ok(chunk.length>0&&chunk.length<=65536);
       complete.update(chunk);
+      body.update(chunk);
+      sent+=chunk.length;
     }
+    assert.equal(sent,Buffer.byteLength(raw),path);
+    assert.equal(body.digest('hex'),version,path);
   }
-  assert.equal(complete.digest('hex'),createHash('sha256').update(parts['study-data.txt']).digest('hex'));
+  assert.equal(paths.length,0);
+  assert.equal(complete.digest('hex'),hash(data));
+  assert.equal(hash(parts['study-data.txt']),text.digest('hex'));
+  const packed=parts['study-boards.bin'];
+  assert.ok(Buffer.isBuffer(packed)&&packed.length<boardBytes);
+  assert.equal(hash(gunzipSync(packed)),boards.digest('hex'));
   assert.ok(!loaded.includes('study-pages.js'));
   assert.equal(two.headers.get('etag'),'W/"'+digest.digest('hex')+'"');
   const pages=await Promise.all([open('/study'),open('/study/lesson/core-rfi.md')]);
   assert.deepEqual(pages.map(r=>r.status),[200,200]);
   assert.deepEqual(loaded.sort(),Object.keys(parts).sort());
+});
+
+test('an unreadable first gzip member affects only its board, never another slice or cache hit',async t=>{
+  const damaged=Buffer.from(parts['study-boards.bin']);
+  damaged[0]^=255;
+  const {open}=await install(t,undefined,damaged);
+  const program=await (await open('/study.js')).text();
+  const paths=program.match(/\/study\/assets\/b-[\w-]+\/[0-9a-f]+\.txt/g);
+  const first=paths[0],last=paths.at(-1);
+  assert.notEqual(first,last);
+  const head=await open(first,'HEAD');
+  assert.equal(head.status,200);
+  assert.equal((await open(first,'GET',{'If-None-Match':head.headers.get('etag')})).status,304);
+  const failed=await open(first);
+  assert.equal(failed.status,503);
+  assert.equal(failed.headers.get('cache-control'),'no-store');
+  const next=await open(last);
+  assert.equal(next.status,200);
+  assert.equal(next.headers.get('etag'),'W/"'+hash(await next.text())+'"');
 });
 
 test('multipart and self-contained Workers agree on public responses and UTF-8 bytes',async t=>{
@@ -125,7 +184,7 @@ test('multipart and self-contained Workers agree on public responses and UTF-8 b
   for(const path of ['/','/privacy','/support','/logo.png','/study','/study/lesson/core-rfi',
     '/study/spot/c30-BTN-Ad6s2h-XB.md','/study/equity/c30-BTN-Ad6s2h-XB/AA/80',
     '/study/topics.json','/study/search.json','/study.md','/llms.txt','/study/unknown',
-    '/study-data.txt','/study-pages.js','/study.js','/study.js?reader=1']){
+    '/study-data.txt','/study-boards.bin','/study-pages.js','/study.js','/study.js?reader=1']){
     const published=await open(path);
     const offline=await single.fetch(new Request('https://ai-poker-wizard.app'+path));
     assert.equal(published.status,offline.status,path);
