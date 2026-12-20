@@ -548,6 +548,7 @@ test('the opening lesson follows a depth in the article and another outside its 
   const hand=p.locator('[data-ev-hand]');
   const table=p.locator('.replay');
   const check=async d=>{
+    await p.locator('[data-material=hands] [aria-busy=true]').waitFor({state:'hidden'});
     assert.equal(await heading.innerText(),'UTG '+d+'bb');
     assert.equal(await hand.inputValue(),'98s');
     assert.ok((await table.locator('.table-note').innerText()).includes(d+'bb'));
@@ -584,6 +585,7 @@ test('Single Size study keeps the table, featured hand and EV selection together
   await track.locator('[data-bb="55"]').click();
   await p.locator('[data-material=hands]>summary').click();
   const check=async (book,d)=>{
+    await p.locator('[data-material=hands] [aria-busy=true]').waitFor({state:'hidden'});
     assert.equal(await track.locator('[data-book][aria-pressed=true]').getAttribute('data-book'),book);
     assert.equal(await track.locator('[data-bb][aria-pressed=true]').getAttribute('data-bb'),String(d));
     assert.equal(await p.locator('.ev-top strong').first().innerText(),'LJ '+d+'bb');

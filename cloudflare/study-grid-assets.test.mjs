@@ -18,6 +18,13 @@ test('the opening ladder can verify a full 169-cell table before loading its act
   assert.equal(indexSingleOpenings(entries).get(11),'f8024');
   assert.deepEqual(indexStarts(entries).starts,indexStarts(source['nodes.json']).starts);
   applySlice(menu,read(packed,menu.$chunks[key]));
+  assert.deepEqual(entries[key],table[key]);
+  assert.equal(entries['f8024-SB'].grid,undefined);
+  assert.equal(entries['f8024-BTN'].hands,undefined);
+  assert.equal(indexSingleOpenings(entries).get(11),'f8024');
+  const remaining=new Set(Object.keys(table).map(id=>menu.$chunks[id]));
+  remaining.delete(menu.$chunks[key]);
+  for(const slice of remaining)applySlice(menu,read(packed,slice));
   assert.equal(entries['c30-BTN'].grid,undefined);
   for(const id of Object.keys(table))assert.deepEqual(entries[id],table[id]);
   const ssr=readSlices(packed.data,packed.index,packed.manifest,unpackStudy);

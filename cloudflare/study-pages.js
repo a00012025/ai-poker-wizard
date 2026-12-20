@@ -57,7 +57,7 @@ function studyPage(path,doc){
     // before the interactive controls have their handlers.
     page=page.replace(/<(button|input|select)\b/g,'<$1 inert data-pending');
     const state=lesson?readerData(lesson):{chapters:chapters.map((_,i)=>syllabus(i))};
-    const json=JSON.stringify({...state,doc,preload:preload.reader(state.lesson),aliases:library.map(l=>l.id)}).replaceAll('<','\\u003c');
+    const json=JSON.stringify({...state,doc,preload:preload.reader(state),aliases:library.map(l=>l.id)}).replaceAll('<','\\u003c');
     payload='<script type="application/json" id="reader-data">'+json+'</script>';
   }
   return `<!doctype html><html lang="zh-Hant"><head>

@@ -12,7 +12,7 @@ before(async()=>{
 });
 after(()=>browser?.close());
 
-async function visit(t,url,trigger){
+async function visit(t,url,trigger,prepare){
   const page=await browser.newPage({reducedMotion:'reduce'});
   const pending=Promise.withResolvers(),started=Promise.withResolvers();
   const assets=[],errors=[];
@@ -33,6 +33,7 @@ async function visit(t,url,trigger){
   if(trigger){
     const target=page.locator(trigger);
     await target.waitFor();
+    await prepare?.(page);
     assert.equal(assets.length,0,'the reader and tool directory stay independent of research downloads');
     await target.click();
   }
@@ -44,7 +45,11 @@ async function visit(t,url,trigger){
 
 for(const [url,trigger,ready] of [
   ['#tools','a[href="#ranges"]','.atlas [data-hand],.atlas [data-ev-hand]'],
+  ['#tools','a[href="#line"]','[data-tree-hand]'],
+  ['#tools','a[href="#depth"]','.depth-row'],
   ['#tools','a[href="#payout"]','.model-view [data-model]'],
+  ['/ladder/UTG+1/50/A5s',null,'.depth-row'],
+  ['/ladder/SB/11/A9o/single',null,'.depth-row'],
   ['#tools','a[href="#matchups"]','.report-figure'],
   ['/lesson/jam-depth','[data-material=hands] summary','.ev-lab [data-ev-hand]'],
   ['/lesson/jam-jack','[data-material=jam] summary','[data-jam-equity]'],
@@ -66,8 +71,70 @@ for(const [url,trigger,ready] of [
     else assert.ok(keys.some(k=>k.startsWith('p-')),'the selected hand must arrive with the menu');
     assert.equal(new Set(assets).size,assets.length,'one transfer per needed slice');
     assert.deepEqual(early.sort(),assets.sort());
+    if(url==='#tools'&&/line|depth|payout/.test(trigger)){
+      const hand=page.locator(trigger.includes('line')?'[data-tree-hand]':'[data-ev-hand]');
+      const count=assets.length;
+      await hand.selectOption('KQo');
+      await page.locator('[aria-busy=true]').waitFor({state:'detached'});
+      assert.equal(await hand.inputValue(),'KQo');
+      assert.equal(assets.length,count,'the first hand is included in the opening selection');
+    }
   });
 }
+
+test('opening a lesson hand after changing stacks starts only the visible table alongside the module',async t=>{
+  const {page,early,assets,errors}=await visit(t,'/lesson/single-king-ten','[data-material=hands] summary',async page=>{
+    await page.locator('.opening-track [data-bb="55"]').click();
+  });
+  await page.locator('.ev-lab [data-ev-hand]').waitFor();
+  assert.equal(await page.locator('.ev-top strong').first().innerText(),'LJ 55bb');
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(early.sort(),assets.sort());
+  assert.equal(assets.filter(url=>url.includes('/p-')).length,1);
+  assert.ok(!assets.some(url=>url.includes('/p-open')));
+  const release=Promise.withResolvers();
+  const slow=page.waitForResponse(/\/study\/assets\/p-single\//);
+  await page.route('**/study/assets/p-single/**',async route=>{
+    await release.promise;
+    await route.fallback();
+  },{times:1});
+  const track=page.locator('.opening-track');
+  const panel=page.locator('[data-material=hands]');
+  const height=await panel.evaluate(el=>el.offsetHeight);
+  try{
+    await track.locator('[data-bb="16"]').click();
+    await panel.locator('[aria-busy=true]').waitFor();
+    assert.equal(await track.locator('[data-bb="16"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await panel.locator('.ev-lab:visible').count(),0,'the 55bb answer must not remain visible beside the 16bb table');
+    assert.equal(await panel.evaluate(el=>el.offsetHeight),height);
+    await track.locator('[data-bb="55"]').click();
+    assert.equal(await panel.locator('.ev-lab:visible').count(),1);
+  }finally{
+    release.resolve();
+  }
+  await (await slow).finished();
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  assert.equal(await panel.locator('.ev-top strong').first().innerText(),'LJ 55bb');
+  assert.deepEqual(errors,[]);
+});
+
+test('changing the opening replay while its EV panel is closed only downloads the table reopened',async t=>{
+  const {page,assets,errors}=await visit(t,'/lesson/single-king-ten','[data-material=hands] summary');
+  const panel=page.locator('[data-material=hands]');
+  const header=panel.locator('.ev-top strong').first();
+  assert.equal(await header.innerText(),'LJ 16bb');
+  await panel.locator('> summary').click();
+  const loaded=assets.length;
+  const choose=d=>page.locator('.opening-track [data-bb="'+d+'"]').click();
+  await choose(55);
+  await choose(11);
+  assert.equal(assets.length,loaded);
+  await panel.locator('> summary').click();
+  await panel.locator('.ev-lab:visible').waitFor();
+  assert.equal(await header.innerText(),'LJ 11bb');
+  assert.equal(assets.length,loaded+1);
+  assert.deepEqual(errors,[]);
+});
 
 test('entering either street first loads only that menu and reuses its code and data on a return visit',async t=>{
   for(const first of ['ranges','equity']){

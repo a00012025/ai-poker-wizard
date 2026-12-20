@@ -66,9 +66,45 @@ test('a locked hand compares first-in tables without downloading every response 
   await page.locator('[data-d="160"]').click();
   await page.locator('[data-ev-hand]').selectOption('KQo');
   await ready('ladder/BTN/160/KQo/single','KQo');
+  // The locked hand now compares all seats at 160bb. The short stacks
+  // at other seats and all defence trees remain out of the request.
+  assert.deepEqual(chunks.slice(2).sort(),['p-single-deep-early','p-single-deep-late']);
+  const loaded=chunks.slice();
   await page.locator('[data-book=multi]').click();
   await ready('ladder/BTN/17/KQo','KQo');
-  assert.deepEqual(chunks,['p-open','p-single']);
+  await page.locator('[data-book=single]').click();
+  await ready('ladder/BTN/160/KQo/single','KQo');
+  assert.deepEqual(chunks,loaded);
+});
+
+test('a pending 50bb comparison can return to 20bb and later follow SB without reloading a slice',async t=>{
+  const path='ladder/BTN/17/A5s';
+  const {page,chunks,ready}=await open(t,path);
+  await ready(path,'A5s');
+  const release=await holdAsset(page,'p-open-deep-late');
+  const busy=page.locator('[aria-busy=true]:has(.depth-view)');
+  try{
+    await page.locator('[data-d="50"]').click();
+    await busy.waitFor();
+    await page.locator('[data-d="20"]').click();
+    assert.equal(await busy.count(),0);
+    await ready('ladder/BTN/20/A5s','A5s');
+  }finally{
+    release();
+  }
+  await page.locator('[data-d="50"]').click();
+  await ready('ladder/BTN/50/A5s','A5s');
+  await page.locator('[data-seat="SB"]').click();
+  await ready('ladder/SB/50/A5s','A5s');
+  assert.equal(await page.locator('.ev-top strong').first().innerText(),'SB 50bb');
+  assert.deepEqual(chunks.slice().sort(),['p-open','p-open-deep-early','p-open-deep-late','p-open-short-late']);
+  const loaded=chunks.slice();
+  await page.locator('[data-ev-hand]').selectOption('KTs');
+  await page.locator('[data-d="30"]').click();
+  await ready('ladder/SB/30/KTs','KTs');
+  await page.locator('[data-d="50"]').click();
+  await ready('ladder/SB/50/KTs','KTs');
+  assert.deepEqual(chunks,loaded);
 });
 
 test('an entire depth sweep starts with the selected seat and its comparison, then follows a new stack',async t=>{

@@ -1,5 +1,6 @@
 import {packStudy} from './study-wire.mjs';
 import {chipBook} from './study/opening-strategy.js';
+import {firstLadder} from './study/tool-starts.js';
 import {isPayoutDecision} from './study/payout-decisions.js';
 import {classes,gridCoverage} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
@@ -15,8 +16,18 @@ const cellsPerSlice=38000;
 
 const firstIn=({actor,line})=>actor!=='BB'&&(!line[0]||/^F(?:-F)*$/.test(line[0]));
 
+// The default ladder's seat and stack, plus 20bb and the 30bb tree/payout
+// seats, share one transfer. Switching books from 17bb lands on 16bb.
+// A locked hand then needs a row and a column, never the opposite quadrant.
+function openingSlice(node){
+  const single=chipBook(node)==='single';
+  const key=single?'p-single':'p-open';
+  const {actor,depth}=node;
+  if(actor===firstLadder.seat||(single?depth===16:[firstLadder.depth,20,30].includes(depth)))return key;
+  return key+(depth<30?'-short':'-deep')+(['CO','SB'].includes(actor)?'-late':'-early');
+}
+
 // Start with an entire board (including turns), or an entire preflop table.
-// A depth comparison visits every opening in one book, across many tables.
 function family(node){
   const {mode,depth,board,line,stacks}=node;
   if(board)return ['b',[depth,line[0],board.slice(0,6)]];
@@ -26,8 +37,7 @@ function family(node){
     const kind=mode==='ChipEV'?'p-asym':mode==='PKO'?'p-pko':'p-icm';
     return [kind,[...stacks].sort((a,b)=>a-b)];
   }
-  if(firstIn(node))
-    return [chipBook(node)==='single'?'p-single':'p-open'];
+  if(firstIn(node))return [openingSlice(node)];
   return ['p-equal',depth];
 }
 

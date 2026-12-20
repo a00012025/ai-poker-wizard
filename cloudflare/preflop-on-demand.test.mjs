@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {gzipSync} from 'node:zlib';
 import nodes from './study/data.js';
-import {indexSingleOpenings,openingSeats,openingID} from './study/opening-book.js';
+import {indexSingleOpenings,openingSeats,openingID,bookDepths} from './study/opening-book.js';
+import {initialAssets} from './study/first-assets.js';
+import {sliceStudy} from './study-slices.mjs';
 import {nearby} from './study/comparison-insights.js';
 import {pairAnalysis} from './study/ranges.js';
 
@@ -20,6 +23,35 @@ test('a supplemental opening book survives deferred rows only when all seven sea
   assert.deepEqual([...indexSingleOpenings(rows)],[[16,ids[0].split('-')[0]]]);
   rows[ids.at(-1)].fullMass=false;
   assert.equal(indexSingleOpenings(rows).size,0);
+});
+
+test('locked opening links preload both visible axes, leaving the opposite corner of each book untouched',()=>{
+  const books=['multi','single'];
+  const ids=books.flatMap(book=>bookDepths(book).flatMap(d=>openingSeats.map(p=>openingID(book,d,p))));
+  const source=Object.fromEntries(ids.map(id=>[id,nodes[id]]));
+  const {data,index,chunks}=sliceStudy({'openings.json':source});
+  const urls=Object.fromEntries(Object.keys(index).filter(k=>k!=='meta').map(k=>[k,k]));
+  const preload=initialAssets(urls,{$chunks:chunks});
+  const first=preload.reader().defaults;
+  for(const tool of ['depth','line','payout'])assert.deepEqual(first[tool],['p-open'],tool);
+  for(const [book,start,stacks] of [['multi','p-open',[17,20,30]],['single','p-single',[16]]]){
+    const suffix=book==='single'?'/single':'';
+    const tables=bookDepths(book).flatMap(d=>openingSeats.map(p=>openingID(book,d,p)));
+    const expectedStart=tables.filter(id=>nodes[id].actor==='BTN'||stacks.includes(nodes[id].depth));
+    assert.deepEqual(ids.filter(id=>chunks[id]===start),expectedStart);
+    const cost=gzipSync(data.slice(...index[start])).length;
+    assert.ok(cost<50000,start+' '+cost);
+    const all=new Set(tables.map(id=>chunks[id]));
+    for(const seat of openingSeats)for(const depth of bookDepths(book)){
+      const path='/study/ladder/'+seat+'/'+depth+'/';
+      const picked=openingID(book,depth,seat);
+      assert.deepEqual(preload.direct(path+'all'+suffix),[chunks[picked]]);
+      const linked=preload.direct(path+'A5s'+suffix);
+      const expected=[...bookDepths(book).map(d=>openingID(book,d,seat)),...openingSeats.map(p=>openingID(book,depth,p))];
+      assert.deepEqual(new Set(linked),new Set(expected.map(id=>chunks[id])),picked);
+      assert.ok(linked.length<all.size,picked);
+    }
+  }
 });
 
 test('the cross-depth comparison selects its same-price neighbor before loading the two hands',()=>{
