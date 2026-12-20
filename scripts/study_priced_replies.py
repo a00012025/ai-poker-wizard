@@ -5,13 +5,17 @@ import json
 import time
 from collections import Counter, defaultdict
 
-from scripts.study_equity import _cache_path, cached_solution
+from scripts.study_equity import (
+    PRICE_INPUTS,
+    _cache_path,
+    cached_solution,
+    read_sources,
+)
 from scripts.study_family_points import (
     _Batch,
     _batch_options,
     _BudgetReached,
     _provider,
-    _reader_sources,
     _write,
 )
 from src.study.course import postflop_params
@@ -47,8 +51,9 @@ def _options(argv):
         action="append",
         default=[],
         metavar="PARENT=CODE",
-        help="Exact bet at a published street opening, e.g. c30-BTN-7d6c5c-X=R3.15. "
-        "Repeatable. Explicit prices take precedence.",
+        help="Exact bet or raise at a published decision, e.g. c30-BTN-7d6c5c-X=R3.15 "
+        "or f80-hj-co-Qh8d7h-vs-R11p5=RAI. Repeatable. New raises require "
+        "an explicit price; tiers select only opening bets.",
     )
     args = _batch_options(parser, argv, minimum_interval=20)
     if not 0 <= args.min_weight <= 1:
@@ -70,7 +75,7 @@ def _preview(args, read):
     if any(published[k] != saved[k] for k in published.keys() & saved.keys()):
         raise ValueError("Previously exported response differs from published data")
     published.update(saved)
-    base = _reader_sources(args.study_dir, include_families=True)
+    _, base = read_sources(args.study_dir, (*PRICE_INPUTS, "duels", "blinds"))
     turns = _existing(args.study_dir / "turn-followups.json")
 
     def cached(node):

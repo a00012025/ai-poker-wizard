@@ -1,7 +1,7 @@
 import {chart} from '../../lesson-chart.js';
 import nodes from '../../data.js';
 import {jointDeal} from '../../deal-mass.js';
-import {handClass} from '../../hand-classes.js';
+import {dealLesson} from '../../lesson-study.js';
 import {boardText} from '../../notation.js';
 import {suitDecision} from '../../suit-decisions.js';
 
@@ -48,14 +48,8 @@ function bbMeans(id){
     ['全部單算',pct(s.plainEquity)],['全部配對',pct(s.equity)]];
 }
 
-function lesson(id,combo,refs,{sections,...text}){
-  const [start,...rest]=sections;
-  return {...text,dealStudy:{id,combo},spectrum:id,focus:handClass(combo),
-    nodeIds:[id,...refs],sections:[{...start,followCombo:combo},...rest]};
-}
-
 export const dealLessons=[
-  lesson(checked,'AsAc',[],{
+  dealLesson(checked,'AsAc',[],{
     id:'deal-total',title:'兩家的勝率，為什麼加起來有 108%？',
     tags:['ChipEV','80bb','LJ','SB','4bet','範圍勝率','阻擋效應'],
     intro:'80bb，LJ 拿 A♠️A☘️ 開到 2.3bb。小盲加到 10.3bb，LJ 再加到 22bb，小盲跟。翻牌 A🔷6♠️2❤️，小盲過牌，LJ 在 46bb 打 4.6bb，小盲跟。轉牌 9☘️，小盲又過牌。',
@@ -96,7 +90,7 @@ export const dealLessons=[
     transfer:'直接把 LJ 的 55.36% 除以兩家加總的 108.37%，把總和調回 100%，可以嗎？',
     resolution:'這樣會算出約 51.08%，仍高於配對後的 50.42%。同一邊的 AA 要調低、KK 卻要調高，乘同一個倍數無法同時做到。',
   }),
-  lesson(first,'7h6h',[checked,facing],{
+  dealLesson(first,'7h6h',[checked,facing],{
     id:'deal-reversal',title:'9☘️ 剛發出來小盲還領先，為什麼一過牌就落後？',
     tags:['ChipEV','80bb','LJ','SB','4bet','轉牌','76s','過牌跟注'],
     intro:'80bb，LJ 開 2.3bb，小盲拿 7❤️6❤️ 加到 10.3bb，面對 LJ 的 22bb 再加注選擇跟。翻牌 A🔷6♠️2❤️，小盲過牌跟了 4.6bb。轉牌 9☘️，底池 55.2bb，兩邊各剩 53.4bb。',
@@ -138,7 +132,7 @@ export const dealLessons=[
     transfer:'小盲拿著 A♠️A☘️ 過牌，等到這一注就該全下嗎？',
     resolution:'這組三條全部跟注。跟注的期望值約 90.52bb，全下約 86.42bb。即使範圍平均落後，裡面仍有能安心讓對手再打一街的牌。',
   }),
-  lesson(shove,'AsQc',[nodes[shove].parent],{
+  dealLesson(shove,'AsQc',[nodes[shove].parent],{
     id:'deal-shove',title:'兩家只分到 98.88%，補回的勝率能讓 AQ 跟全下嗎？',
     tags:['ChipEV','80bb','CO','BTN','4bet','轉牌','底池賠率','全下'],
     intro:'80bb，CO 開 2.3bb，BTN 拿 A♠️Q☘️ 加到 8bb，再跟了 CO 的 21bb。翻牌 7🔷6☘️5☘️，CO 在 44.5bb 打 11.1bb，BTN 跟。轉牌 9☘️，CO 把剩下的 47.9bb 全推。',
@@ -183,7 +177,7 @@ export const dealLessons=[
     transfer:'把 K❤️Q☘️ 換成 K☘️Q❤️，梅花變大了，這次能跟嗎？',
     resolution:'這手有約 26.53% 勝率，跟注仍虧約 4.79bb。少輸將近十個大盲，還是沒有跨過打平門檻。',
   }),
-  lesson(bet,'KdQd',[flop,flop+'-X'],{
+  dealLesson(bet,'KdQd',[flop,flop+'-X'],{
     id:'deal-cutoff',title:'大盲只過牌 1%，為什麼查不到的牌會占四成？',
     tags:['ChipEV','30bb','BTN','BB','3bet','翻牌','收錄門檻','KQs'],
     intro:'30bb，BTN 開到 2.1bb，大盲拿 K🔷Q🔷 加到 8.2bb，BTN 跟。翻牌 A🔷6♠️2❤️，底池 17.9bb。大盲過牌，BTN 打 4.5bb。',
@@ -224,7 +218,7 @@ export const dealLessons=[
     transfer:'Q🔷Q☘️ 和 A☘️K☘️ 看起來都剩 0.5%，為什麼只能查到前一手？',
     resolution:'原始值一手略高於 0.5%，另一手略低，四捨五入才顯得一樣。A☘️K☘️ 仍有約 91.72% 的攤牌勝率，只是這張表沒有收錄它的行動細節。',
   }),
-  lesson(last,'9s9h',[bet,turn],{
+  dealLesson(last,'9s9h',[bet,turn],{
     id:'deal-turn',title:'一樣漏掉四成，轉牌的大盲怎麼反而被低估了？',
     tags:['ChipEV','30bb','BTN','BB','3bet','轉牌','收錄門檻','99'],
     intro:'30bb，BTN 拿 9♠️9❤️ 開 2.1bb，跟了大盲的 8.2bb。翻牌 A🔷6♠️2❤️，大盲過牌，BTN 打 4.5bb，大盲跟。轉牌 9☘️，大盲再過牌。底池 26.9bb，後手 17.3bb。',
@@ -266,7 +260,7 @@ export const dealLessons=[
     transfer:'A♠️K♠️ 不是有九成以上的勝率嗎？怎麼遇到 BTN 的 99 卻落後？',
     resolution:'那九成是對 BTN 整個可配對範圍的平均。指定 BTN 已經轉到三條 9，對手就只剩這一手。兩種問題要用不同的對局來算。',
   }),
-  lesson(wide,'6h6d',[wideCheck],{
+  dealLesson(wide,'6h6d',[wideCheck],{
     id:'deal-wide',title:'兩邊幾乎五五波，HJ 的三條 6 為什麼還過牌六成？',
     tags:['ChipEV','30bb','HJ','BTN','SRP','翻牌','範圍勝率','中暗三條'],
     intro:'30bb，HJ 拿 6❤️6🔷 開到 2.1bb，BTN 跟注，兩個盲位都棄牌。翻牌 7🔷6☘️5☘️，底池 6.7bb。HJ 拿到中間一組三條，面前有順子、同花聽牌，也有不少大牌還沒中。',

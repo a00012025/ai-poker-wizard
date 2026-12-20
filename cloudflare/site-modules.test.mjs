@@ -115,7 +115,7 @@ async function assetDirectories(open){
     assert.ok(path,key);
     return paths(await (await open(path)).text());
   }
-  return {root,pre:await directory('meta'),boards:await directory('meta-boards')};
+  return {root,pre:await directory('meta'),boards:await directory('meta-boards'),spreads:await directory('matchups')};
 }
 
 test('streams and concurrent requests reuse one copy of the original snapshot across both stores',async t=>{
@@ -135,7 +135,8 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
   assert.ok(bytes<Buffer.byteLength(parts['study-data.txt'])/10);
   // Every byte of the original snapshot still has to survive the public
   // transfer, including offsets following multibyte labels and suits.
-  const {root,pre,boards:boardPaths}=await assetDirectories(open);
+  const {root,pre,boards:boardPaths,spreads}=await assetDirectories(open);
+  assert.ok(spreads.length>0&&spreads.every(path=>path.startsWith('/study/assets/spread-')));
   const dir=new URL('./study/',import.meta.url);
   const files=readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b));
   const {data,index}=sliceStudy(Object.fromEntries(files.map(f=>[f,JSON.parse(readFileSync(new URL(f,dir),'utf8'))])));
@@ -144,7 +145,7 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
   for(const [key,bounds] of Object.entries(index)){
     const raw=data.slice(...bounds),version=hash(raw);
     const path='/study/assets/'+key+'/'+version.slice(0,24)+'.txt';
-    const paths=key.startsWith('b-')?boardPaths:key.startsWith('p-')?pre:root;
+    const paths=key.startsWith('b-')?boardPaths:key.startsWith('p-')?pre:key.startsWith('spread-')?spreads:root;
     assert.equal(paths.shift(),path);
     if(paths!==root){
       decisions.update(raw);
@@ -172,7 +173,7 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
     assert.equal(sent,Buffer.byteLength(raw),path);
     assert.equal(body.digest('hex'),version,path);
   }
-  assert.deepEqual([root.length,pre.length,boardPaths.length],[0,0,0]);
+  assert.deepEqual([root.length,pre.length,boardPaths.length,spreads.length],[0,0,0,0]);
   assert.equal(complete.digest('hex'),hash(data));
   assert.equal(hash(parts['study-data.txt']),text.digest('hex'));
   const packed=parts['study-boards.bin'];

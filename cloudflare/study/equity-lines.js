@@ -96,7 +96,9 @@ export function sceneChoices(id){
     const same=items.filter(x=>x.n.board===scene.board);
     const flop=items.filter(x=>x.n.board===scene.board.slice(0,6));
     const pick=closest(same.length?same:flop.length?flop:items,scene);
-    return {label,id:pick.id};
+    // A hand-picked spot can share neither the current flop nor its
+    // betting line. Show the landing board before the reader changes seats.
+    return {label:same.length||flop.length?label:label+' → '+boardText(pick.n.board),id:pick.id};
   });
   const {items}=groups.get(groupKey(scene));
   const physical=new Map();

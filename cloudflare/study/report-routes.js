@@ -26,3 +26,24 @@ export function sampleCounts(samples){
   return Object.fromEntries(Object.entries(samples['30-BTN-ip'].groups)
     .map(([family,{n,count}])=>[family,{n,count}]));
 }
+
+export const spreadRoute=m=>[m.depth,m.pot,m.opener,m.defender].join('/');
+export const spreadId=(m,role)=>spreadRoute(m)+'/'+role;
+
+// The exact report supplies both the seats and the price. Only a solved role
+// may advertise a distribution. Keep the source order for text exports.
+export function spreadIndex(matches,rows){
+  const routes=new Map();
+  for(const m of matches){
+    for(const role of ['oop','ip']){
+      if(!m[role]?.groups)continue;
+      const id=spreadId(m,role);
+      if(routes.has(id))throw Error('Ambiguous report spread '+id);
+      routes.set(id,'spread-'+m.depth+'-'+m.pot);
+    }
+  }
+  return Object.fromEntries(Object.keys(rows).map(id=>{
+    if(!routes.has(id))throw Error('No solved report for spread '+id);
+    return [id,routes.get(id)];
+  }));
+}

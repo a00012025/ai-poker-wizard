@@ -1,5 +1,6 @@
 import nodes from './data.js';
 import charts from './equity.json' with {type:'json'};
+import selectedFlops from './selected-flops.json' with {type:'json'};
 import {families} from './flops.js';
 import {classes,handClass} from './hand-classes.js';
 import {orderedPlayers,sceneChoices,equityPath} from './equity-lines.js';
@@ -22,7 +23,9 @@ export const familySpots=[],familyBoards=[];
 function indexBoards(){
   if(familySpots.length||!charts[anchor])return;
   for(const [key,scene] of Object.entries(charts)){
-    if(scene.board.length!==6||scene.line[1])continue;
+    // Individually chosen examples, even Ad6s2h itself, don't establish
+    // coverage of a complete 13-board comparison series.
+    if(scene.board.length!==6||scene.line[1]||Object.hasOwn(selectedFlops,key))continue;
     if(scene.board===charts[anchor].board)familySpots.push(spotFor(key,scene));
     if(nodes[key].parent===nodes[anchor].parent){
       const {family,board}=scene;
@@ -73,7 +76,7 @@ function indexDecisions(){
   if(decisions)return decisions;
   const roots=new Map(),checked=new Map();
   for(const [id,scene] of Object.entries(charts)){
-    if(scene.board.length!==6||!['','X'].includes(scene.line[1]))continue;
+    if(scene.board.length!==6||!['','X'].includes(scene.line[1])||Object.hasOwn(selectedFlops,id))continue;
     const n=nodes[id],after=scene.line[1]==='X';
     const root=after?nodes[n.parent]:n;
     const spot=lineIndex.get(signature(root));

@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import data from './study/equity.json' with {type:'json'};
+import selected from './study/selected-flops.json' with {type:'json'};
+import {boardText} from './study/notation.js';
 import deals from './study/deals.json' with {type:'json'};
 import {studyText} from './study/documents.js';
 import {equityTrail,orderedPlayers,sceneChoices} from './study/equity-lines.js';
 
 test('fixed seats, physical board, betting line and street decision are independent',()=>{
   const choices=sceneChoices('xx-2h-X');
-  assert.equal(choices.matches.length,12);
+  const signature=n=>[n.depth,n.line[0]].join('/');
+  const main=new Set(Object.entries(data)
+    .filter(([id])=>!Object.hasOwn(selected,id)&&data[id].board==='Ad6s2h'&&!data[id].line[1])
+    .map(([,n])=>signature(n)));
+  assert.equal(main.size,12);
+  const expected=new Set([...main,...Object.values(selected).map(signature)]);
+  assert.equal(choices.matches.length,expected.size);
+  assert.deepEqual(new Set(choices.matches.map(m=>signature(data[m.id]))),expected);
   assert.equal(choices.cards.filter(c=>c.board==='7d6c5c2h').length,1);
   assert.equal(choices.cards.find(c=>c.board==='7d6c5c9c').id,'xx-9c-X');
   assert.equal(choices.cards.find(c=>c.board==='7d6c5c').id,'c30-BTN-7d6c5c');
@@ -16,6 +25,16 @@ test('fixed seats, physical board, betting line and street decision are independ
   assert.deepEqual(lanes,['c30-BTN-7d6c5c-vs-R1p9-C-2h-X','c30-BTN-7d6c5c2h-X','xr-2h-X','xx-2h-X']);
   for(const {id} of choices.lanes)assert.deepEqual(orderedPlayers(data[id]).map(([pos])=>pos),['BTN','BB']);
   assert.deepEqual(orderedPlayers(data['xr-call']).map(([pos])=>pos),['BTN','BB']);
+});
+
+test('selecting a position with a different flop discloses the actual board before switching',()=>{
+  for(const id of ['xx-2h-X',...Object.keys(selected)]){
+    for(const target of sceneChoices(id).matches){
+      if(!data[target.id].board.startsWith(data[id].board.slice(0,6))){
+        assert.ok(target.label.includes(boardText(data[target.id].board)),target.label);
+      }
+    }
+  }
 });
 
 test('limped, isolated and open-raised pots stay separate despite identical active positions and depth',()=>{

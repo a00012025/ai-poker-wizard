@@ -254,7 +254,17 @@ def selected_pairs(plan, lines, families):
     ]
 
 
-def scan(plan, read, *, lines=(), families=(), fetch=None, persist=None):
+def scan(
+    plan,
+    read,
+    *,
+    lines=(),
+    families=(),
+    fetch=None,
+    persist=None,
+    check=None,
+    reject=None,
+):
     """Replay selected pairs in order. Only a verified OOP check unlocks the IP step."""
     states = {}
     nodes = {}
@@ -274,7 +284,14 @@ def scan(plan, read, *, lines=(), families=(), fetch=None, persist=None):
                 return None
             raw = fetch(point)
             status = "fetched"
-        verified = verify_point(point, raw, previous=previous)
+        try:
+            verified = verify_point(point, raw, previous=previous)
+            if check:
+                check(point, raw)
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            if status == "fetched" and reject:
+                reject(point, exc)
+            raise ValueError(f"Rejected {point.key}: {exc}") from exc
         if status == "fetched":
             persist(point, raw, verified)
         if not point.published:
@@ -284,12 +301,16 @@ def scan(plan, read, *, lines=(), families=(), fetch=None, persist=None):
 
     chosen = selected_pairs(plan, lines, families)
     for root, after in chosen:
-        if root.label not in anchors:
+        if root.label not in anchors and not check:
             seed = next(p for p, _ in plan if p.label == root.label and p.published)
             anchor = read(seed)
             verify_point(seed, anchor)
             anchors[root.label] = anchor
-        raw = load(root, anchors[root.label])
+        raw = load(root, anchors.get(root.label))
+        if raw is not None:
+            anchors.setdefault(root.label, raw)
+        if after is None:
+            continue
         if raw is None or not reachable_check(raw):
             try:
                 read(after)

@@ -86,9 +86,9 @@ test('the pairing chapter opens on the hand the author explains and links out to
   const {library,tracks}=await import('./study/catalog.js');
   const {lessonEquity}=await import('./study/equity-lines.js');
   const cards=library.filter(l=>l.dealStudy);
-  const c=tracks.find(t=>t.list.includes(cards[0]));
-  assert.equal(c?.list[0]?.id,'deal-total');
-  assert.equal(cards.length,6);
+  const c=tracks.find(t=>t.list[0]?.id==='deal-total');
+  assert.equal(c?.list.length,6);
+  assert.ok(c.list.every(lesson=>cards.includes(lesson)));
   for(const l of cards){
     const [id,key,cut,mode,side,combo]=lessonEquity(l);
     assert.equal(mode,'deal');

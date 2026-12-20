@@ -18,7 +18,8 @@ import {priorPrice,replySizes,trailPrice} from './reply-sizes.js';
 import {suitText} from './suit-action.js';
 import {equityInsight} from './spectrum.js';
 import {initiative,lookup,spr,reportSample,reportTrend} from './matchups.js';
-import {reportHash,reportMetrics} from './links.js';
+import {hasSpread,reportHash,reportMetrics,reportPreset} from './links.js';
+import {distribution,spreadText} from './report-outliers.js';
 
 const site='https://ai-poker-wizard.app/study';
 const pct=x=>+(x*100).toFixed(3)+'%';
@@ -148,11 +149,17 @@ function equityText(id,key,cut,mode='curve',side='0',combo='',price=''){
   return output.join('\n\n');
 }
 
-function reportText(depth,pot,opener,defender,role,family,metric='bet'){
-  if(!Object.hasOwn(reportMetrics,metric))return null;
-  if(!['ip','oop'].includes(role)||family!=='all'&&!Object.hasOwn(families,family))return null;
-  const m=lookup(reports,+depth,pot,opener,defender);
-  if(!m||String(m.depth)!==depth||!m[role].groups?.[family])return null;
+function reportText(parts){
+  const state=reportPreset(['matchups',...parts].join('/'));
+  if(!state)return null;
+  const {depth,pot,opener,defender,role,family,metric,spread}=state;
+  const m=lookup(reports,depth,pot,opener,defender);
+  if(!m?.[role].groups?.[family])return null;
+  const view=spread&&distribution(m,role,family,spread);
+  if(spread&&!view)return null;
+  const url=mark=>site+reportHash(m,role,family,metric,mark).replace('#matchups/','/report/');
+  const extra=view?[spreadText(view,mark=>url(mark)+'.md')]:
+    hasSpread(m,role)?['[比較同一家族的下注率分布與實際牌面]('+url('mean')+'.md)']:[];
   const trend=reportTrend(m,role,family,metric);
   const p=m[role],g=p.groups[family];
   const group=reportSample(family);
@@ -176,7 +183,8 @@ function reportText(depth,pot,opener,defender,role,family,metric='bet'){
     '## 同一碼量換底池類型',
     compare(matching.filter(x=>x.depth===m.depth)),
     `${p.actor} 在全部翻牌平均下注 ${p.groups.all.bet}%。本組平均 ${g.bet}%，其中接近平均的例子 ${boardText(g.board)} 下注 ${g.exampleBet}%。組內其他牌面可能不同。`,
-    `[GTO Wizard 例子](${p.url.replace('BOARD',g.board)}) · [互動報表](${site}${reportHash(m,role,family,metric).replace('#matchups/','/report/')})`
+    ...extra,
+    `[GTO Wizard 例子](${p.url.replace('BOARD',g.board)}) · [互動報表](${url(spread)})`
   ].join('\n\n');
 }
 
@@ -185,6 +193,6 @@ export function visualText(parts){
   const [type,...args]=parts;
   if(type==='pressure')return pressureText(parts);
   if(type==='equity'&&[3,5,6,7].includes(args.length)&&args.every(Boolean))return equityText(...args);
-  if(type==='report'&&[6,7].includes(args.length))return reportText(...args);
+  if(type==='report'&&!args.some(s=>s.includes('/')))return reportText(args);
   return null;
 }

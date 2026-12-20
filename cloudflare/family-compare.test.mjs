@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import charts from './study/equity.json' with {type:'json'};
+import selectedFlops from './study/selected-flops.json' with {type:'json'};
 import nodes from './study/data.js';
 import {familyBoards, familySpots, familyCompare, familyStep} from './study/family-compare.js';
 import {suitDecision} from './study/suit-decisions.js';
@@ -46,7 +47,9 @@ test('representatives cross 12 exact lines and 13 distinct example flops, in bot
       assert.equal(row.equityPath,equityPath(row.id,'QQ',80,'curve',role==='ip'?0:1));
     }
   }
-  assert.deepEqual(ready.sort(),all.sort());
+  // Every opening is accounted for exactly once. A selected example
+  // may be explored on its own without claiming a full family series.
+  assert.deepEqual([...ready,...Object.keys(selectedFlops)].sort(),all.sort());
 });
 
 test('IP on an infrequent check is conditional and never substituted with a family average',()=>{
