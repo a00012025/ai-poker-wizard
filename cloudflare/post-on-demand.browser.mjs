@@ -23,7 +23,7 @@ async function open(t,path){
     if(report)reports.push(report[1]);
     if(request.url.startsWith(base+'assets/b-')){
       assets.push(request.url);
-      if(gate)await gate.promise;
+      if(gate&&await gate.promise===503)return route.fulfill({status:503});
     }
     const response=await site.fetch(request);
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),
@@ -81,6 +81,40 @@ test('a second control applies to the requested hand while the old chart stays v
   assert.equal(await family.inputValue(),'mono');
   await page.locator('[data-fx-select=combo]').selectOption('QdQc');
   assert.equal(await page.locator('[data-fx-row][aria-pressed=true] .fx-rate').innerText(),'30.8%');
+  assert.deepEqual(errors,[]);
+});
+
+test('a price chosen on the visible board survives a failed board load and a pending retry',async t=>{
+  const j='c30-BTN-Jh9d7c-X',k='c30-BTN-Ks7s2s-X';
+  const path=(id,size)=>'equity/'+id+'/Q8s/80/curve/0/Qc8c/'+id+'-vs-R'+size;
+  const {page,errors,pause}=await open(t,path(j,'1p15'));
+  const board=page.locator('[data-eq=board]');
+  const price=size=>page.locator('[data-reply-price="'+j+'-vs-R'+size+'"]');
+  await board.waitFor();
+  const fail=pause();
+  await board.selectOption(k);
+  await page.locator('[aria-busy=true]').waitFor();
+  await price('1p9').click();
+  const chosen=base+path(j,'1p9');
+  assert.equal(await price('1p9').getAttribute('aria-pressed'),'true');
+  assert.equal(page.url(),chosen);
+  fail(503);
+  const retry=page.getByRole('button',{name:'重新載入'});
+  await retry.waitFor();
+  assert.equal(await board.inputValue(),j);
+  assert.equal(await page.locator('link[rel=alternate]').evaluate(a=>a.href),chosen+'.md');
+  await checkCopy(page);
+  const resume=pause();
+  await retry.click();
+  await page.locator('[aria-busy=true]').waitFor();
+  await price('1p15').click();
+  assert.equal(page.url(),base+path(j,'1p15'));
+  resume();
+  await page.waitForURL(base+path(k,'1p15'));
+  assert.equal(await board.inputValue(),k);
+  await page.goBack();
+  assert.equal(page.url(),chosen);
+  assert.equal(await price('1p9').getAttribute('aria-pressed'),'true');
   assert.deepEqual(errors,[]);
 });
 

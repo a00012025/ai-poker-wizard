@@ -141,14 +141,19 @@ function syncAddress(event){
   if(root.querySelector('.reader')||event.target.closest('a,[data-copy-article]'))return;
   const strategy=event.composedPath().some(el=>el.classList?.contains('risk-strategy'));
   if(event.type!=='study-ready')interaction={href:location.href,strategy};
-  if(!interaction||interaction.href!==location.href||root.querySelector('[aria-busy=true]'))return;
+  if(!interaction||interaction.href!==location.href)return;
+  // The equity chart stays usable while the next board is on its way.
+  // Its own share link describes the displayed hand even if that load fails.
+  const busy=root.querySelector('[aria-busy=true]');
+  if(busy&&(location.href!==rendered||!busy.querySelector(':scope > .spectrum')))return;
   const link=root.querySelector(interaction.strategy?'[data-link^="/study/strategy/"]':'[data-link]');
-  interaction=null;
+  if(!busy)interaction=null;
   if(!link||link.dataset.link===location.pathname)return;
   if(event.composedPath().some(el=>el.dataset?.replyPrice))history.pushState(null,'',link.dataset.link);
   else history.replaceState(null,'',link.dataset.link);
   graphLinks();
   rendered=location.href;
+  if(busy)interaction.href=rendered;
 }
 
 async function toolText(path){

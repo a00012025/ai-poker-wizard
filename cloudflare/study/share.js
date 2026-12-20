@@ -18,10 +18,12 @@ function manualCopy(text){
 }
 
 export function enableCopy(studyText,signal){
-  let reset;
+  let reset,latest=0;
   document.addEventListener('click',async event=>{
     const button=event.target.closest('[data-copy-article]');
     if(!button)return;
+    const attempt=++latest;
+    const current=()=>attempt===latest&&!signal?.aborted;
     const label=button.querySelector('span');
     const view=document.getElementById('view');
     const path=location.hash?view.querySelector('[data-link]')?.dataset.link:location.pathname.replace(/\/$/,'');
@@ -29,17 +31,31 @@ export function enableCopy(studyText,signal){
     const content=(path&&studyText(path))||fallback();
     const text=typeof content==='string'?content:content.catch(fallback);
     clearTimeout(reset);
+    if(reset)label.textContent='複製文章';
+    let data;
     try{
       if(typeof text==='string')await navigator.clipboard.writeText(text);
       else if(navigator.clipboard?.write&&typeof ClipboardItem==='function'){
-        // Keep the click's user activation while the server supplies the
-        // canonical tool explanation, including data outside this panel.
-        const item=new ClipboardItem({'text/plain':text.then(t=>new Blob([t],{type:'text/plain'}))});
-        await navigator.clipboard.write([item]);
-      }else await navigator.clipboard.writeText(await text);
+        // Start the write during the click. Checking after write() resolves
+        // would let an older download overwrite the newer clipboard first.
+        data=text.then(t=>{
+          if(!current())throw new DOMException('Copy superseded','AbortError');
+          return new Blob([t],{type:'text/plain'});
+        });
+        await navigator.clipboard.write([new ClipboardItem({'text/plain':data})]);
+      }else{
+        const body=await text;
+        if(!current())return;
+        await navigator.clipboard.writeText(body);
+      }
+      if(!current())return;
       label.textContent='已複製 ✓';
     }catch{
-      manualCopy(await text);
+      // Permission can be denied before the browser reads the data promise.
+      data?.catch(()=>{});
+      const body=await text;
+      if(!current())return;
+      manualCopy(body);
     }
     reset=setTimeout(()=>{label.textContent='複製文章';},2200);
   },{signal});

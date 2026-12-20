@@ -24,6 +24,13 @@ async function offlinePage(t){
   return p;
 }
 
+async function copyArticle(p){
+  const copy=p.locator('[data-copy-article]');
+  await copy.click();
+  await copy.filter({hasText:'已複製 ✓'}).waitFor();
+  return p.evaluate(()=>navigator.clipboard.readText());
+}
+
 test('the equity view follows physical cards into the response without losing the hero or resetting the selected range',async t=>{
   const p=await offlinePage(t);
   await p.goto(base+'c30-BTN-7d6c5c-X/Q8s/80/curve/0/Qc8c');
@@ -40,9 +47,7 @@ test('the equity view follows physical cards into the response without losing th
   await panel.locator('summary').click();
   assert.match(await panel.innerText(),/64\.973%/);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
-  await p.locator('[data-copy-article]').click();
-  await p.locator('[data-copy-article]').filter({hasText:'已複製 ✓'}).waitFor();
-  const copied=await p.evaluate(()=>navigator.clipboard.readText());
+  const copied=await copyArticle(p);
   assert.ok(copied===await p.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text())));
   assert.match(copied,/64\.973%/);
   await p.locator('.combos [data-owner="0"][data-combo=Qs8s]').click();
@@ -75,8 +80,7 @@ test('the wager survives sharing and history, including exits from an embedded l
   assert.match(await panel.innerText(),/3\.15bb.*68\.3%/);
   assert.match(await panel.locator('[data-response-pick=fold]').innerText(),/42\.70%/);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
-  await p.locator('[data-copy-article]').click();
-  const other=await p.evaluate(()=>navigator.clipboard.readText());
+  const other=await copyArticle(p);
   assert.match(other,/## BTN 下注 3\.15bb/);
   assert.match(other,/63\.658%/);
   assert.doesNotMatch(other,/64\.973%/);
@@ -109,8 +113,7 @@ test('the wager survives sharing and history, including exits from an embedded l
   await price(big);
   const article=p.url();
   assert.match(article,/lesson\/reply-straight$/);
-  await p.locator('[data-copy-article]').click();
-  assert.ok((await p.evaluate(()=>navigator.clipboard.readText()))===
+  assert.ok((await copyArticle(p))===
     (await p.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text()))));
   const expand=p.locator('[data-open-price]');
   assert.equal(await expand.evaluate(a=>a.href),chosen);
@@ -159,9 +162,11 @@ test('a pinned wager follows a board with the same price and calls out a differe
   const path=id=>base+id+'/Q8s/80/curve/0/Qc8c/'+id+'-vs-R1p15';
   await p.goto(path(j));
   await p.locator('[data-eq=board]').selectOption(k);
+  await p.locator('[data-reply-price="'+k+'-vs-R1p15"][aria-pressed=true]').waitFor();
   assert.equal(p.url(),path(k));
   assert.match(await p.locator('.reply-flow').innerText(),/1\.15bb.*64\.0%/);
   await p.locator('[data-eq=match]').selectOption(short);
+  await p.locator('[data-eq=match] option:checked[value="'+short+'"]').waitFor({state:'attached'});
   assert.match(await p.locator('.eq-notice').innerText(),/1\.15bb/);
   assert.equal(await p.locator('.eq-share [data-link]').getAttribute('data-link'),new URL(p.url()).pathname);
   assert.ok(!p.url().includes('R1p15'));
