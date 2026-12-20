@@ -47,7 +47,9 @@ export function turnText(parts){
   if(r.role==='ip')heading.push(r.spot.oop+' 過牌率');
   if(v.hand!=='all')heading.push('組數','有行動明細');
   heading.push('勝率','下注','過牌','說明');
+  const against=v.rows.find(row=>row.rootId===v.against);
   const body=['# 轉牌對照 · '+scene(v),'ChipEV 單挑 · '+boardText(r.flop)+' 轉 '+boardText(r.turn)+' · '+r.history+' · '+handName(v),
+    ...(against?['指定對照　'+rowLabel(against,v.axis)]:[]),
     '## '+title,...reading,...(shapes?[shapes]:[]),
     '## 固定'+(v.axis==='line'?'公牌':'翻牌行動')+'　'+condition(v,r),
     [table(heading),table(heading.map(()=> '---')),...v.rows.map(row=>report(v,row))].join('\n'),method];

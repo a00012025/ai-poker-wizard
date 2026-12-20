@@ -125,3 +125,23 @@ test('the tool directory keeps bounties with tournament pressure as postflop too
   assert.notEqual(groupOf('bounty'),groupOf('turns'));
   assert.deepEqual(groups.flat(),tools.map(([id])=>id));
 });
+
+test('choosing a specific alternative overrides the biggest gap in both charts and copied text',()=>{
+  const first=defaults.split('/')[1],small='c30-BTN-Ks7s2s-X-vs-R1p15-C-9c';
+  const path=defaults+'/vs/'+small;
+  const v=turnView(parts(path));
+  assert.ok(v);
+  assert.equal(turnPath(v),path);
+  assert.ok(html(path).includes(turnShapeHTML(first,small)));
+  assert.ok(study(path).includes(turnShapeText(first,small)));
+  const combo=path.replace('/all/','/TT/ThTd/');
+  assert.equal(turnPath(turnView(parts(combo))),combo);
+  assert.match(study(combo).split('## 固定')[0],/1\.15bb/);
+  assert.ok(study(combo).includes('/study/'+combo));
+  for(const wrong of [first,small+'-X','c30-BTN-7d6c5c9c','xx-9c','','unknown']){
+    assert.equal(turnView(parts(defaults+'/vs/'+wrong)),null,wrong);
+  }
+  const card='turns/c30-BTN-7d6c5c9c/oop/card/all/vs/c30-BTN-7d6c5cKd';
+  assert.equal(turnPath(turnView(parts(card))),card);
+  assert.equal(turnView(parts(card.replace('/card/','/line/'))),null);
+});

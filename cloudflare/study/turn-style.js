@@ -23,6 +23,8 @@ export const turnStyle=`
 .turn-explorer :is(button:hover,button[aria-pressed=true]){color:var(--fg);background:var(--pale);border-color:var(--mint)}
 .turn-combos{margin-block:14px}
 .turn-compare{margin-top:21px}
+.turn-compare>label{grid-template-columns:auto minmax(0,320px);align-items:center;gap:11px;margin-top:16px}
+.turn-lanes .turn-row[data-pinned]{box-shadow:inset 4px 0 var(--coral);border-color:var(--coral)}
 .turn-compare>p{font-size:.95rem;color:var(--dim)}
 .turn-compare>small span{color:var(--jam-light)}
 .turn-lanes{display:grid;gap:7px;margin:12px 0}

@@ -72,7 +72,12 @@ export function turnInsight(v){
     return {title:why,body:[text]};
   }
   const others=v.rows.filter(r=>r!==a&&r.bet!=null);
-  const b=others.sort((x,y)=>Math.abs(y.bet-a.bet)-Math.abs(x.bet-a.bet))[0];
+  const b=v.against?v.rows.find(r=>r.rootId===v.against):
+    others.sort((x,y)=>Math.abs(y.bet-a.bet)-Math.abs(x.bet-a.bet))[0];
+  if(b&&b.status!=='ready'){
+    return {title:subject+' 在另一列沒有可比的行動',
+      body:[rowLabel(b,v.axis)+'，'+missingTurn[b.status]+'。保留這一列，再換一手牌或另一個花色來看。']};
+  }
   if(!b){
     const canSwitch=(v.axis==='line'?v.byTurn:v.byRoute).some(r=>r.id&&r.id!==a.id);
     const note=canSwitch?(v.axis==='line'?'可以固定翻牌行動，換一張轉牌來看。':'可以固定這張轉牌，換一條翻牌路線來看。'):'可以換一個翻牌面，或沿著這一手看不同下注金額。';

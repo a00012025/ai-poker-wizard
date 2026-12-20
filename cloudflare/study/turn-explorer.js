@@ -35,6 +35,14 @@ function controls(v){
   ${v.combos.length?`<div class="turn-combos">${button('combo','',v.combo,'全部花色')}${v.combos.map(c=>button('combo',c,v.combo,physical(c))).join('')}</div>`:''}`;
 }
 
+function alternative(v){
+  const rows=v.rows.filter(r=>r!==v.current&&r.id);
+  if(!v.current.id||rows.length<2&&!v.against)return '';
+  const options=[{value:'',label:'自動選下注率差最多的'}];
+  for(const row of rows)options.push({value:row.rootId,label:rowLabel(row,v.axis)});
+  return pick('against',options,v.against,v.axis==='line'?'對照路線':'對照轉牌');
+}
+
 function bars(row){
   const jam=row.actions.filter(a=>a.jam).reduce((s,a)=>s+a.freq,0);
   function track(label,value,mode){
@@ -55,7 +63,7 @@ function lane(v,row){
   const head=`<span class="turn-caption"><strong>${title}</strong>${sub?`<small>${sub}</small>`:''}${status}</span>`;
   const view=`<span>${bars(row)}</span>`;
   if(!row.rootId)return `<div class="turn-row turn-gap">${head}${view}</div>`;
-  return `<button type="button" class="turn-row" data-turn-row="${row.rootId}" aria-pressed="${row===v.current}">${head}${view}</button>`;
+  return `<button type="button" class="turn-row" data-turn-row="${row.rootId}"${v.against===row.rootId?' data-pinned':''} aria-pressed="${row===v.current}">${head}${view}</button>`;
 }
 
 function prices(r){
@@ -101,6 +109,7 @@ function markup(v){
       <div class="turn-compare"><p>${lock}</p>
         <div class="turn-lanes">${v.rows.map(row=>lane(v,row)).join('')}</div>
         <small>長條從 0% 到 100%。下注包含<span>全下</span>，選一列可看這一步的下注尺寸。</small>
+        ${alternative(v)}
       </div>
       <section class="turn-insight" aria-live="polite">
         <h2>${inlineCards(title)}</h2>${body.map(p=>`<p>${inlineCards(p)}</p>`).join('')}
@@ -132,14 +141,20 @@ export function turnExplorer(el,parts){
         const patch={},field=key.slice(4).toLowerCase();
         const value=target.tagName==='SELECT'?target.value:target.dataset[key];
         if(field==='hand')Object.assign(patch,{hand:value,combo:''});
-        else if(['axis','combo'].includes(field))patch[field]=value;
+        else if(['axis','combo','against'].includes(field))patch[field]=value;
         else if(field==='role')patch.current={...v.current,role:value};
         else {
           const id=field==='row'?value:v[field+'s'].find(opt=>opt.value===value)?.id;
           if(!id)return;
           patch.current=turnCompare(id,v.current.role).current;
         }
-        const next=turnPath({...v,...patch}).split('/');
+        // Keep the same two rows when switching hands. Picking the
+        // reference as the main row swaps them. Other boards have other lines.
+        if(field==='row'&&value===v.against)patch.against=v.current.rootId;
+        if(['axis','spot','flop','turn'].includes(field))patch.against='';
+        const changed={...v,...patch};
+        let next=turnPath(changed).split('/');
+        if(changed.against&&!turnView(next))next=turnPath({...changed,against:''}).split('/');
         const selector='[data-turn-'+field+(target.tagName==='SELECT'?'':'="'+value+'"')+']';
         return load(next,selector);
       }
