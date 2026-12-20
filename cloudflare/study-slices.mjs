@@ -10,7 +10,7 @@ const exact=['deals.json','suit-decisions.json','reply-equity.json','thin-replie
 const deferred=['hands','mass','mixes','costs','grid'];
 const equity='equity.json';
 // On the published preflop trees this keeps a typical request under 100 KB
-// compressed. Keep whole tables except for the cross-format comparison.
+// compressed. Separate first responses from later actions on large trees.
 const cellsPerSlice=38000;
 
 const firstIn=({actor,line})=>actor!=='BB'&&(!line[0]||/^F(?:-F)*$/.test(line[0]));
@@ -70,6 +70,15 @@ function splitBoard(ids,nodes,charts,chunks,related){
   }
 }
 
+function preflopPart(kind,payout,node){
+  // The opening comparison sweeps every seat, including SB versus BB.
+  // Squeezes and responses to 3bets need none of those hand-level EVs.
+  if(kind==='p-equal'&&node.line[0].split('-').filter(a=>a!=='F').length===1)return '-defend';
+  // A timeline follows the same decision through the other stages.
+  if(payout)return firstIn(node)?'-open':'-reply';
+  return '';
+}
+
 function groupNodes(files,decisions){
   const chunks={},related={},boards={},families=new Map();
   for(const name of decisions){
@@ -103,11 +112,7 @@ function groupNodes(files,decisions){
     for(const key of order){
       const {ids,weight,payout}=tables.get(key);
       if(size&&(kind==='b'||size+weight>cellsPerSlice)){index++;size=0;}
-      // A timeline follows the same decision through the other stages.
-      // Keep those stages together but defer responses on first-in visits.
-      for(const [id,n] of ids){
-        chunks[id]=kind+'-'+index+(payout?(firstIn(n)?'-open':'-reply'):'');
-      }
+      for(const [id,n] of ids)chunks[id]=kind+'-'+index+preflopPart(kind,payout,n);
       if(kind==='b')splitBoard(ids.map(([id])=>id),boards,files[equity],chunks,related);
       size+=Math.max(1,weight);
     }
