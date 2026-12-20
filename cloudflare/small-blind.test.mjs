@@ -36,7 +36,7 @@ test('ATo calling the shove accounts for the nonzero fold baseline',()=>{
 test('the two-player ATo estimate uses the full equity before charging the 22.5bb call',()=>{
   const section=smallBlind.find(l=>l.id==='sb-ten').sections[1];
   const amounts=Array.from(section.paragraphs.join(' ').matchAll(/([+-]?\d+\.\d+)bb/g),m=>Number(m[1]));
-  assert.ok(amounts.includes(-2.93)&&amounts.includes(2.06));
+  assert.ok(amounts.includes(-2.93)&&amounts.includes(2.07));
 });
 test('the jack and the eight have sharply different matchups against nines',()=>{
   assert.deepEqual(numbers('sb-jack',1),[40.5,41.3,48.5,18.4]);

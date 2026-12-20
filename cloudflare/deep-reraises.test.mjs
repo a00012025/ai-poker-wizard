@@ -50,10 +50,15 @@ test('the 60bb AQo comparison uses 7.5bb in both games and the correct 4bet size
 test('QJo can jam even though KQo blocks more calls and earns more from jamming',()=>{
   assert.deepEqual(chartValues('deep-button-qj'),[
     [12,4.86,3.33,1.62],
-    [31.96,31.24,30.86,31.98],
+    [31.95,31.23,30.85,31.97],
     [.748,-3.777,.262,-4.966],
     [0,-.175,-.446,-.228],
   ]);
+  const n=nodes['d80-BTN-BB-4jam'];
+  const folded=['QJo','KJo','KQo'].map(h=>opposition(n,h).find(g=>g.code==='F').kept.find(r=>r.name==='KQo').w);
+  assert.deepEqual(folded.map(x=>+x.toFixed(2)),[6.48,6.48,5.04]);
+  const text=lesson('deep-button-qj').sections[1].paragraphs.join(' ');
+  for(const x of folded)assert.ok(text.includes(x.toFixed(2)+' 組'));
 });
 
 test('the 100bb early pair exception separates simulated matchups from the call EV',()=>{

@@ -2,7 +2,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {reportCourse} from './study/content/flop/report-course.js';
 import nodes from './study/data.js';
-import {approximate} from './study/evidence.js';
 import {classes,handClass,ranks} from './study/hand-classes.js';
 import {boardText} from './study/notation.js';
 import {reportFor} from './study/links.js';
@@ -34,7 +33,8 @@ function flats(id,known){
   }
   const rows=classes.map((name,i)=>{
     const {live,all}=mass.get(name),h=n.hands[name];
-    const called=h?h.reach*h.freq[call]:n.mass[i]/100*(approximate(n,name)?.[call]??0);
+    if(n.mass[i]>0)assert.ok(h,id+' '+name+' needs a detailed frequency');
+    const called=h?h.reach*h.freq[call]:0;
     return {name,weight:called*live/all};
   });
   return (re=/./)=>rows.reduce((sum,x)=>sum+(re.test(x.name)?x.weight:0),0);
@@ -59,7 +59,8 @@ test('on 995 the big blind has more trips but fewer full houses and quads per fl
   assert.deepEqual(rates(made),['2.4%','1.0%']);
   example('low-pair','三條',...rates(trips));
   example('low-pair','葫蘆','四條',...rates(made));
-  example('low-pair','5 個百分點',/估/);
+  example('low-pair','三條',...trips.map(v=>v.toFixed(2)+' 組'));
+  example('low-pair',...ranges.map(r=>Math.round(r())+' 組'),/扣.*公牌/);
 });
 
 test('after removing AsKc on KhQd3c the larger BTN value count makes up a smaller share',()=>{
@@ -70,7 +71,7 @@ test('after removing AsKc on KhQd3c the larger BTN value count makes up a smalle
   for(const [i,r] of ranges.entries()){
     example('weights',['UTG','BTN'][i],ahead[i].toFixed(2),String(Math.round(r())),pct(ahead[i]/r()));
   }
-  example('weights','5 個百分點',/估/);
+  example('weights',/翻前/,/權重/,/其他人|蓋牌/);
 });
 
 test('the marginal rates bound how often the BB can bet without assuming independent checks',()=>{

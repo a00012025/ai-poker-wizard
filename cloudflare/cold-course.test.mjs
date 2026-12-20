@@ -11,7 +11,19 @@ test('CO choosing a 3bet vs BB facing that same 3bet changes both price and opti
 });
 test('A5s beats AQo as a cold shove but trails in equity against the whole CO 3bet range',()=>{
   assert.deepEqual(rows('cold-wheel',0),[.129,-.009,-.426,3.868]);
-  assert.deepEqual(rows('cold-wheel',1),[40.8,51.2]);
+  const lesson=coldCourse.find(l=>l.id==='cold-wheel');
+  const equity=rows('cold-wheel',1);
+  assert.deepEqual(equity,[40.9,51.2]);
+  for(const q of equity)assert.ok(lesson.feedback.includes(q+'%'));
+});
+test('a blocked suited queen must actually participate in the CO 3bet',()=>{
+  const n=nodes['d40-LJ-CO-2'],raise=n.actions.findIndex(a=>a.code==='R6.9');
+  const text=coldCourse.find(l=>l.id==='cold-wheel').sections[1].paragraphs.join(' ');
+  const combos=h=>n.hands[h].reach*n.hands[h].freq[raise];
+  assert.equal(combos('QJs'),0);
+  assert.equal(combos('Q9s'),2.16);
+  for(const weight of [69.15,64.34,combos('Q9s'),combos('Q9s')*3/4])assert.ok(text.includes(weight.toFixed(2)+' 組'));
+  assert.ok(text.includes('Q9s'));
 });
 test('AQo faces a 25bb all in from the same SB against six different opens',()=>{
   assert.deepEqual(rows('cold-price',0),[-.205,.584,1.501,2.93,4.47,6.91]);
