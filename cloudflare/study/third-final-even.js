@@ -62,7 +62,8 @@ export const thirdFinalEven=[
   {
     id:'third-final-even-king',title:'決賽桌八家 30bb，小盲對 UTG 幾乎只推 AK？',
     focus:'AKo',tags:[...tags,'UTG','泡沫期','3bet','AKo'],
-    nodeIds:[sbEarly,at(bubble,'UTG-SB'),at(chip,'UTG-SB'),...opening,at(ft,'UTG-BB'),earlyBack],
+    nodeIds:[sbEarly,at(bubble,'UTG-SB'),at(chip,'UTG-SB'),...opening,at(ft,'UTG-BB'),earlyBack,
+      at(ft,'UTG-jam-BB'),at(ft,'UTG-jam-back')],
     thirdStudy:'third/17658/UTG-SB/AKo/model/11564',
     intro:'決賽桌還有八個人，剛好每家都拿 30bb。UTG 開到 2bb，一路蓋到你的小盲。看完整張表，你推 30bb 的頻率還不到 1%。如果要猜這一小塊是哪些牌，會先想到 AA、KK 嗎？',
     question:'AA、KK 都只加到 6bb。全下這一格，光 AK 就佔了約 96%。這裡挑牌的標準到底是什麼？',
@@ -95,9 +96,10 @@ export const thirdFinalEven=[
         .map(h=>[h,equity(range('ift-UTG',h,'R2').filter(strong))]),
         '先扣掉小盲的兩張牌再算。這裡指定一組假想接推牌，目的是讓擋牌效果和攤牌勝率分開比較，沒有假設大盲一定會棄牌。',null,'%',2)},
       {title:'只加到 6bb，UTG 真的會留下被 AK 壓住的牌嗎？',paragraphs:[
-        '回到實際有回應的路線。小盲加到 6bb，大盲棄牌，UTG 再補 4bb 就能爭最後 14bb 的翻牌底池。AQs 全跟，KQs 有約四分之三平跟，剩下回推。連 AQo 也接近一半跟、一半蓋。',
+        '小盲加到 6bb，大盲棄牌，UTG 再補 4bb 就能爭最後 14bb 的翻牌底池。AQs 全跟，KQs 有約四分之三平跟，剩下回推。連 AQo 也接近一半跟、一半蓋。',
         '這正是 AKo 直接推的機會成本。對手拿 AQ，雙方一起中 A，你原本可以靠踢腳多收一筆。反過來，對手拿 QQ 幾乎都跟到 6bb，翻出 8、5、2，AKo 在位置外還要決定要不要再花錢。',
-        '同樣沒中對，AKs 還多了翻牌直接聽到最大同花的機會。決賽桌它有超過一半加到 6bb。這些是比較兩種打法的理由，並沒有用 UTG 跟到 6bb 的牌，當作他面對 30bb 也會跟的證據。',
+        '改成小盲直接推，大盲只有約 2% 接。沿著大盲蓋掉這條線，UTG 的 88、99 如預期全蓋，連 QQ 也只接 6.88%。剛才假設他六組 QQ 都接，等於多算了五組半。代價是 AQo、AQs、KQs 也都走了，少掉不少被 AK 壓住的牌。',
+        '小盲整體推不到 1%，這條路很少走到。UTG 拿 QQ 接比蓋少約 0.50 GTOW EV，解裡仍有少量跟注，可能受收斂程度影響。實戰值得記的是 QQ 遇到 6bb 約 96% 平跟，碰到 30bb 卻大多蓋掉。',
       ],chart:chart('小盲加到 6bb，大盲蓋掉，UTG 的平跟頻率',()=>['AQs','KQs','AQo','QQ']
         .map(h=>[h,rate(earlyBack,'C',h)]),
         'AQs 和 QQ 都常跟，對 AKo 的意義卻不同。前者容易中到第二好的頂對，後者目前就領先你。','call','%',2)},
@@ -140,7 +142,7 @@ export const thirdFinalEven=[
       {title:'只留下小盲的強牌，同花多出的勝率有多少？',paragraphs:[
         '假設你拿大盲 AQ，把小盲加到 6bb 的牌按頻率攤開。AA、KK、QQ 都會加到這裡，扣掉你的牌之後剩三組 AA、六組 KK、三組 QQ。AKs 剩三組全在，AKo 剩九組，只有約一半加到 6bb。',
         '把它們加起來，無論你拿 AQo 或 AQs，小盲這幾手強牌都剩約 19.52 組。假設只跟這一段打光，AQo 約有 24% 勝率，AQs 約 28%。對手拿 AK、兩人都中 A，靠踢腳翻回來很難，同花卻多了一條贏整個底池的路。',
-        '把小盲所有加到 6bb 的牌放回去，兩手只差約兩個百分點。對手越常用大牌跟到底，同花多出的機會就越值得注意。這個試算排除了 CO，實際小盲接推會拿什麼牌，資料裡沒有這一步。',
+        '把小盲所有加到 6bb 的牌放回去，兩手只差約兩個百分點。對手越常用大牌跟到底，同花多出的機會就越值得注意。這個試算排除了 CO。大盲推完還得先等 CO 行動，這條線缺小盲的回應，不能拿大盲蓋掉、CO 反推的解代替。',
       ],chart:chart('大盲對小盲全部 6bb 加注牌，和只對 QQ 以上、AK 的估計勝率',()=>['AQo','AQs'].flatMap(h=>{
         const rows=facingSix(h);
         return [[h+' 全部',equity(rows)],[h+' 強牌',equity(rows.filter(strong))]];
@@ -174,7 +176,7 @@ export const thirdFinalEven=[
   {
     id:'third-final-even-jacks',title:'TT 和 QQ 都推，為什麼夾在中間的 JJ 幾乎全跟？',
     focus:'JJ',tags:[...tags,'CO','ChipEV','4bet','口袋對','TT','JJ','QQ'],
-    nodeIds:[back,backChip,sb,bb,'ift-CO',at(chip,'CO-SB'),bbChip,'f7979-CO'],
+    nodeIds:[back,backChip,sb,bb,'ift-CO',at(chip,'CO-SB'),bbChip,'f7979-CO',at(ft,'CO-catch')],
     thirdStudy:'third/17658/CO-back/JJ/model/7979',
     intro:'八人決賽桌，大家都是 30bb。你在 CO 拿 JJ 開到 2bb，BTN 蓋，小盲加到 6bb。大盲也蓋了。現在你有位置，補 4bb 就能看翻牌，也可以加到 12bb，或把剩下的 28bb 全推出去。',
     question:'如果認為 TT 都值得推，JJ 當然也可以，這個推論漏掉了什麼？',
@@ -207,10 +209,10 @@ export const thirdFinalEven=[
       ],chart:chart('扣掉 CO 的口袋對，小盲加到 6bb 剩下的組合數',()=>[
         ['不同花 J',/^[AKQ]Jo$/],['不同花 T',/^[AK]To$/],
       ].flatMap(([label,re])=>['TT','JJ'].map(h=>[h+' '+label,two(weight(facingSix(h).filter(row=>re.test(row.name))))])),
-        '前兩列數 AJo、KJo、QJo，後兩列數 ATo、KTo。若小盲遇到全下會蓋掉這些牌，TT 能阻止更多兩張高牌實現勝率。',null,' 組',2)},
+        '前兩列數 AJo、KJo、QJo，後兩列數 ATo、KTo。小盲加到 6bb 後遇到 CO 推 30bb，這五手確實全蓋。TT 能讓更多握有兩張高牌的組合放棄。',null,' 組',2)},
       {title:'QQ 比 JJ 更不怕高牌，怎麼又推了？',paragraphs:[
         '試著把小盲的範圍縮到 QQ 以上和 AK，保留各手加到 6bb 的權重。拿 TT 或 JJ，對手都剩約 28 組，你對這些強牌的單挑勝率也都在 32% 左右。改拿 QQ，對手的 QQ 從六組變一組，總量少五組，你的勝率則升到約 36%。',
-        '如果小盲還願意用 JJ、TT 跟全下，QQ 能從小一號的口袋對收錢。TT 卻要擔心被更大的口袋對跟到。這就是兩手都想推，理由可能不同的地方。這裡有小盲加到 6bb 的解，沒有他接 CO 全下的逐手資料，接推條件要當作假設。',
+        '再打開小盲接推的範圍，TT、JJ 也都全接。QQ 能從小一號的口袋對收錢，TT 卻要擔心被更大的口袋對跟到。不過，兩手原本各有六組，真的都有六組加到 6bb 嗎？',
         '能直接確認的是，拿 JJ 平跟比推多 0.02352。TT 和 QQ 則是推略勝平跟。QQ 雖然有 99.86% 推，但把它改成平跟，損失還不到把 JJ 改成全推的三分之一。',
       ],chart:chart('決賽桌 CO 推 30bb 的 EV 減去平跟的 EV',()=>pairs.map(h=>[h,gap(back,h,'R30','C')]),
         '單位是同一桌的獎金期望值。正值代表推較好，負值代表平跟較好。要決定先練哪一格，還得看把常用打法換掉會少賺多少。',null,ev,2)},
@@ -221,6 +223,13 @@ export const thirdFinalEven=[
       ],chart:chart('把開池和後續平跟都算進去，CO 各手留下的組合數',()=>['JJ','65s','76s','87s','98s']
         .map(h=>[h,handCombos(back,h,'C')]),
         '65s 那一格幾乎全跟，仍然很難在這條線上遇到它。這裡只折算 CO 自己兩次行動的權重，沒有把小盲實際加注的機率乘進來。','call',' 組',2)},
+      {title:'小盲的 TT、JJ 都全接，QQ 真能收到十二組的錢嗎？',paragraphs:[
+        '同樣的算法換到小盲這邊。六組 TT 只有約 2.65 組加到 6bb，JJ 更少，只剩約 0.67 組。就算全接，CO 拿 QQ 也只多遇到三組多的小口袋對。換成 CO 拿 JJ，還會把小盲的 JJ 從六種花色擋到只剩一種。',
+        '把小盲願意接的牌全放進來，CO 拿 QQ，對面還有約 28 組。跟剛才只算到 QQ 和 AK 的試算比，攤牌勝率從約 36% 提到 43%。換成 TT，對面那批願意付錢的口袋對裡，已經找不到一手比自己小的。',
+        '現在換你拿 QQ，要再推 28bb。小盲跟到底，最後有 62bb。只看被接的結果，連單算籌碼要的 45% 勝率都不到。可是推還能讓對手蓋牌，平跟也有打翻牌的價值。最後要比較這兩條路，得回去看 CO 做決定時的獎金期望值。',
+      ],chart:chart('CO 推 30bb，被小盲接住時的估計單挑勝率',()=>pairs.map(h=>
+        [h,equity(range(at(ft,'CO-catch'),h,'C'))]),
+        '每列都假設 CO 把這手牌推出去。扣掉兩張底牌後，按小盲加到 6bb 再接推的組數加權。JJ 實際幾乎都平跟，這一列用來檢查改推會撞到什麼。',null,'%',2)},
     ],
     rule:'比較兩手都能繼續的口袋對，先問推能讓哪幾手有勝率的牌放棄，再比較自己平跟能留下多少更差的牌。最後用推與跟的 EV 差檢查猜想。',
     transfer:'你坐小盲拿 QJo，加到 6bb 被 CO 跟。翻牌 J、7、2。剛才算出的六組 JJ 全都還在嗎？',
