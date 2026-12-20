@@ -108,6 +108,39 @@ def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, upstrea
     assert replay_reviewed(raw, params, pytest.fail) is raw
 
 
+@pytest.mark.parametrize("board,line,upstream,exact", [
+    # 106,086 legal hands x 44 rivers. Independent eval7 counts split pots.
+    ("Ah6d4h2h", "", {"BTN": 0.533806385, "BB": 0.466242777},
+     {"BTN": 0.5338064628253457, "BB": 0.4661935371746542}),
+])
+def test_checked_flop_turn_reproduces_only_the_reviewed_equity(board, line, upstream, exact):
+    params = PARAMS | dict(
+        preflop_actions="F-F-F-F-F-R2.1-F-C", board=board, flop_actions="X-X", turn_actions=line,
+    )
+    raw = snapshot()
+    raw["game"].update(board=board, active_position="BTN" if line else "BB")
+    for player in raw["players_info"]:
+        value = upstream[player["player"]["position"]]
+        player.update(total_eq=value, hand_eqs=[value if w else None for w in player["range"]])
+
+    def replay(query):
+        return {
+            seat: {"equity": exact[seat], "hands": {h: exact[seat] for h, _ in rows}}
+            for seat, rows in query["players"].items()
+        }
+
+    original = deepcopy(raw)
+    result = replay_reviewed(raw, params, replay)
+    assert {p["player"]["position"]: p["total_eq"] for p in result["players_info"]} == exact
+    assert result["reportedEquity"] == upstream
+    assert result["action_solutions"] == original["action_solutions"]
+    assert raw == original
+    for change in ({"flop_actions": "X-R1.15-C"}, {"turn_actions": "" if line else "X"}):
+        assert replay_reviewed(raw, params | change, pytest.fail) is raw
+    raw["players_info"][0]["total_eq"] += 1e-9
+    assert replay_reviewed(raw, params, pytest.fail) is raw
+
+
 def test_20bb_turn_reply_needs_exact_replay_at_the_fifth_decimal_boundary():
     from src.study.deals import _point
 
