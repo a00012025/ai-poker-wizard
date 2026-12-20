@@ -6,6 +6,7 @@ import {classes,gridCoverage} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
 import {callerIndex,matchupRoutes,sampleCounts} from './study/report-routes.js';
 import {priorDecision} from './study/seat-history.js';
+import {suitRows,suitOutcome} from './study/suit-rows.js';
 
 const exact=['deals.json','suit-decisions.json','reply-equity.json','thin-replies.json'];
 const deferred=['hands','mass','mixes','costs','grid'];
@@ -42,9 +43,10 @@ function family(node){
 }
 
 // Opening comparisons visit a dozen boards and only need the two opening
-// seats. In large trees keep those together, separate the responses, and
-// group turns that appear side by side in the same player's suit trail.
-function splitBoard(ids,nodes,charts,chunks,related,deals,dealKeys){
+// seats. On a curve keep all same-street prices, but a turn beyond the
+// active flop needs only the player's outcome for each reachable hand.
+function splitBoard(ids,nodes,files,{chunks,related,dealKeys,trails}){
+  const charts=files[equity],deals=files['deals.json']??{},suits=files['suit-decisions.json'];
   const rows=ids.reduce((sum,id)=>sum+Object.values(charts?.[id]?.players??{})
     .reduce((n,p)=>n+p.rows.length,0),0);
   // Roughly 60 KB compressed. Keep small solves in a single round trip.
@@ -55,19 +57,16 @@ function splitBoard(ids,nodes,charts,chunks,related,deals,dealKeys){
     const lane=flop?'flop':n.board+'/'+n.line[1];
     if(!lanes.has(lane))lanes.set(lane,new Set());
     links.push({id,lane,from});
-    // Even a response to a turn lead can be the first action by IP on
-    // this turn. Its previous decision belongs to the flop in that case.
-    let group=lane;
-    if(flop)group=n.line[1]&&n.line[1]!=='X'?'prices':'opening';
-    else if(nodes[from]?.board.length===6)group='from/'+from+'/'+n.line[1];
+    // Put each actual turn and prior action line in its own group. It can
+    // carry every available price without bundling prices on other turns.
+    const group=flop?(n.line[1]&&n.line[1]!=='X'?'prices':'opening'):lane;
     if(!groups.has(group))groups.set(group,base+'-'+groups.size);
     chunks[id]=groups.get(group);
     lanes.get(lane).add(chunks[id]);
   }
   // Plot all physical holdings on the current street. Flop curves always
   // include the prices, so they can carry this data without another fetch.
-  // A turn opens its own deal table. Following a suit into another turn
-  // needs its strategy, not every opponent holding on that turn.
+  // Keep turn deals separate for tools that only need one player's action.
   const byLane=new Map();
   for(const {id,lane} of links){
     if(!Object.hasOwn(deals,id))continue;
@@ -78,15 +77,19 @@ function splitBoard(ids,nodes,charts,chunks,related,deals,dealKeys){
     dealKeys[id]=byLane.get(lane);
     lanes.get(lane).add(dealKeys[id]);
   }
-  // One hop only. The equity rail can change prices on the same street.
-  // The suit panel needs the previous and next decisions by the same seat,
-  // but it never recursively expands the next player's whole street.
-  const needs=new Map();
+  // One preview per source: never load the other seat's trail or bring
+  // along a turn's EVs and priced replies just to show the onward links.
+  const needs=new Map(),previews=new Map();
   for(const {id,lane} of links)needs.set(id,new Set(lanes.get(lane)));
   for(const {id,from} of links){
     if(!needs.has(from))continue;
     needs.get(id).add(chunks[from]);
-    needs.get(from).add(chunks[id]);
+    if(nodes[from].board.length===6&&nodes[id].board.length===8&&suits?.[from]&&suits[id]){
+      if(!previews.has(from))previews.set(from,base+'-t'+previews.size);
+      const key=previews.get(from);
+      (trails[key]??=[]).push(id);
+      needs.get(from).add(key);
+    }else needs.get(from).add(chunks[id]);
   }
   for(const [id,keys] of needs){
     keys.delete(chunks[id]);
@@ -110,7 +113,8 @@ function preflopPart(kind,payout,node){
 }
 
 function groupNodes(files,decisions){
-  const chunks={},related={},dealKeys={},boards={},families=new Map();
+  const layout={chunks:{},related:{},dealKeys:{},trails:{}};
+  const {chunks}=layout,boards={},families=new Map();
   for(const name of decisions){
     for(const [id,n] of Object.entries(files[name])){
       if(Object.hasOwn(chunks,id))throw new Error('Duplicate study decision '+id);
@@ -143,11 +147,21 @@ function groupNodes(files,decisions){
       const {ids,weight,payout}=tables.get(key);
       if(size&&(kind==='b'||size+weight>cellsPerSlice)){index++;size=0;}
       for(const [id,n] of ids)chunks[id]=kind+'-'+index+preflopPart(kind,payout,n);
-      if(kind==='b')splitBoard(ids.map(([id])=>id),boards,files[equity],chunks,related,files['deals.json']??{},dealKeys);
+      if(kind==='b')splitBoard(ids.map(([id])=>id),boards,files,layout);
       size+=Math.max(1,weight);
     }
   }
-  return {chunks,related,dealKeys};
+  return {layout,boards};
+}
+
+function packTrail(ids,nodes,files){
+  const trails={};
+  for(const id of ids){
+    const node=nodes[id];
+    const rows=suitRows(id,node,files[equity][id],files['suit-decisions.json'][id]);
+    trails[id]={actor:node.actor,rows:Array.from(rows.values(),suitOutcome)};
+  }
+  return packStudy({},{trails});
 }
 
 function splitDecision(node,scene){
@@ -193,7 +207,8 @@ export function sliceStudy(files){
     const first=Object.values(files[name])[0];
     return first?.hands&&first.actions;
   });
-  const {chunks,related,dealKeys}=groupNodes(files,decisions),bodies={},actionCounts={};
+  const {layout,boards:boardNodes}=groupNodes(files,decisions);
+  const {chunks,related,dealKeys,trails}=layout,bodies={},actionCounts={};
   const meta={files:{},decisions,deferred,ordered:[],chunks,related:{},dealKeys:{}};
   const boards={files:{},decisions,deferred,ordered:[],chunks,related,dealKeys,positions:{}};
   if(files['matchups.json'])meta.routes=matchupRoutes(files['matchups.json']);
@@ -248,6 +263,7 @@ export function sliceStudy(files){
     };
     append(key,packStudy(body,{actionCounts,report}));
   }
+  for(const [key,ids] of Object.entries(trails))append(key,packTrail(ids,boardNodes,files));
   return {data:parts.join(''),index,manifest,chunks,related};
 }
 

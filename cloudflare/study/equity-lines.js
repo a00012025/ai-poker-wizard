@@ -120,6 +120,11 @@ export function sceneChoices(id){
   return {matches,cards,lanes};
 }
 
+function holds(player,hand,combo){
+  return player?.rows?.some(([code])=>combo?code===combo:handClass(code)===hand)
+    ??(combo&&player?.outcomes?.has(combo));
+}
+
 export function equityPath(id,key,cut,mode='curve',side='0',combo='',price=''){
   if(!Object.hasOwn(data,id)||!classes.includes(key)||!/^(0|[1-9][0-9]?|100)$/.test(cut)||
     (!inDeal(mode)&&!['curve','bins'].includes(mode))||!['0','1',0,1].includes(side))return null;
@@ -129,7 +134,7 @@ export function equityPath(id,key,cut,mode='curve',side='0',combo='',price=''){
     if(typeof combo!=='string'||combo.length!==4||handClass(combo)!==key)return null;
     // Strategy links already have the common hands. Only charts allow a
     // sub-cutoff holding, so other tools do not need to load deal slices.
-    const compact=Object.values(data[id].players).some(p=>p.rows?.some(([s])=>s===combo));
+    const compact=Object.values(data[id].players).some(p=>holds(p,key,combo));
     if(!compact&&!(deals[id]&&jointDeal(id).some(p=>p.rows.some(r=>r.combo===combo))))return null;
     path.push(combo);
   }
@@ -146,7 +151,7 @@ export function actorChart(id,hand,combo=''){
   if(!scene)return null;
   const side=orderedPlayers(scene).findIndex(([pos])=>pos===nodes[id].actor);
   const holder=scene.players[nodes[id].actor];
-  if(!holder?.rows.some(([code])=>combo?code===combo:handClass(code)===hand))return null;
+  if(!holds(holder,hand,combo))return null;
   return equityPath(id,hand,80,'curve',side,combo);
 }
 

@@ -4,6 +4,7 @@ import {gzipSync} from 'node:zlib';
 import {applySlice,readSlices,sliceStudy} from './study-slices.mjs';
 import {unpackStudy} from './study-wire.mjs';
 import {decisionAssets,studyStore} from './study-store.mjs';
+import {priorDecision} from './study/seat-history.js';
 import nodes from './study/data.js';
 import charts from './study/equity.json' with {type:'json'};
 import suits from './study/suit-decisions.json' with {type:'json'};
@@ -51,7 +52,7 @@ test('a hand comparison needs the two opening seats once, without priced respons
   assert.ok(gzipSync(part(requests[0])).length<65000);
 });
 
-test('a curve includes both prices, the raise and the next decisions by the same actor, not every turn',async()=>{
+test('the opening curve shows both prices and every same-seat turn outcome without fetching the turn solves',async()=>{
   const {files,decisions,requests}=open();
   await decisions([bet],[],'curve');
   assert.equal(decisions([bet],[],'bins'),null);
@@ -59,22 +60,49 @@ test('a curve includes both prices, the raise and the next decisions by the same
     assert.deepEqual(files['reply-equity.json'][id],replies[id]);
     assert.deepEqual(files['thin-replies.json'][id],thin[id]);
   }
-  for(const id of [turn,called,root+'Kd-X','xx-9c-X']){
-    assert.deepEqual(files['suit-decisions.json'][id],suits[id]);
-    assert.deepEqual(files['equity.json'][id].players.BTN.rows,charts[id].players.BTN.rows);
-  }
-  for(const id of ['xr-Kd','xr-Kd-X','xx-2h']){
+  const next=selected.filter(id=>nodes[id].board.length===8&&priorDecision(nodes,nodes[id])===bet);
+  for(const id of [turn,called,root+'Kd-X','xx-9c-X'])assert.ok(next.includes(id));
+  for(const id of selected.filter(id=>nodes[id].board.length===8)){
     assert.equal(files['suit-decisions.json'][id],undefined);
+    assert.equal(files['deals.json'][id],undefined);
+    assert.equal(files['reply-equity.json'][id],undefined);
+    assert.equal(files['nodes.json'][id].hands,undefined);
+    const {BTN,BB}=files['equity.json'][id].players;
+    assert.equal(BTN.rows,undefined);
+    assert.equal(BB.rows,undefined);
+    assert.equal(BB.outcomes,undefined);
+    if(!next.includes(id)){
+      assert.equal(BTN.outcomes,undefined);
+      continue;
+    }
+    // Compare every live physical combo, including the 43.5 / 43.5 split
+    // of Ad9c at xx-2h-X. A missing or tied top action changes the label.
+    const records=JSON.parse(suits[id].rows);
+    assert.equal(BTN.outcomes.size,records.length);
+    for(const [combo,,q,...raw] of records){
+      const rates=raw.slice(0,nodes[id].actions.length);
+      const max=Math.max(...rates),leaders=rates.flatMap((v,i)=>v===max?[i]:[]);
+      assert.deepEqual(BTN.outcomes.get(combo),{combo,equity:q/1000,top:max/100000,leaders});
+    }
   }
   for(const id of [root,bet,small,large,'xr-call'])assert.deepEqual(files['deals.json'][id],deals[id]);
-  assert.ok(requests.length<=4);
-  assert.ok(requests.reduce((sum,key)=>sum+gzipSync(part(key)).length,0)<375000);
+  assert.ok(requests.length<=3);
+  const bytes=requests.reduce((sum,key)=>sum+gzipSync(part(key)).length,0);
+  assert.ok(bytes<375000);
+  const full=new Set([root,small,...next].map(id=>bundle.chunks[id]));
+  assert.ok(bytes<[...full].reduce((sum,key)=>sum+gzipSync(part(key)).length,0)*.6);
   const before=requests.length;
   await decisions([bet],[],'joint');
   assert.equal(requests.length,before);
   assert.deepEqual(files['deals.json'][bet],deals[bet]);
   assert.equal(files['deals.json'][turn],undefined);
   assert.equal(decisions([bet],[],'solo'),null);
+  for(const id of next){
+    await decisions([id],[],'curve');
+    assert.deepEqual(files['suit-decisions.json'][id],suits[id]);
+    assert.deepEqual(files['equity.json'][id],charts[id]);
+    assert.deepEqual(files['deals.json'][id],deals[id]);
+  }
 });
 
 test('on a turn, trace the previous flop decision and the current line, leaving a different line cold',async()=>{
@@ -82,10 +110,18 @@ test('on a turn, trace the previous flop decision and the current line, leaving 
   await decisions([turn],[],'deal');
   for(const id of [turn,'xx-2h',bet])assert.deepEqual(files['suit-decisions.json'][id],suits[id]);
   for(const id of [turn,'xx-2h','xx-2h-X-vs-R7p1'])assert.deepEqual(files['deals.json'][id],deals[id]);
+  assert.deepEqual(files['suit-decisions.json']['xx-2h-vs-R3p15'],suits['xx-2h-vs-R3p15']);
+  assert.deepEqual(files['reply-equity.json']['xx-2h-X-vs-R7p1'],replies['xx-2h-X-vs-R7p1']);
+  for(const id of ['xx-9c','xx-9c-X','xx-Kd-vs-R1p15']){
+    assert.ok(suits[id],id);
+    assert.equal(typeof files['suit-decisions.json'][id],'undefined',id);
+    assert.equal(typeof files['reply-equity.json'][id],'undefined',id);
+  }
   assert.equal(files['deals.json'][called],undefined);
   assert.equal(files['suit-decisions.json'][called],undefined);
   assert.equal(files['deals.json'][bet],undefined);
   assert.equal(requests.length,new Set(requests).size);
+  assert.ok(requests.length<=3);
 });
 
 test('preloads, a cold client and the Worker agree on dependencies without publishing extra files',async()=>{

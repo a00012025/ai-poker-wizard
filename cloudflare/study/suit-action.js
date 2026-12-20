@@ -4,6 +4,7 @@ import {actionColor} from './action-colors.js';
 import {boardText as face,inlineCards} from './notation.js';
 import {rankDraws,sharedStraight,shapes} from './postcombo.js';
 import {suitComparison,suitTrace} from './suit-trail.js';
+import {suitOutcome} from './suit-rows.js';
 
 const exact=x=>+(x*100).toFixed(3)+'%';
 const weight=x=>x>0&&x<.000005?'不到 0.001%':exact(x);
@@ -16,8 +17,8 @@ const precision='表內勝率取到 0.1 個百分點，對象是對手目前的�
 const mixNote='兩個行動的 EV 很接近時，頻率仍可能差很大。極小的 EV 差距也可能來自收斂或取整誤差。';
 
 function dominant(n,row){
-  const top=Math.max(...row.freq);
-  const names=n.actions.flatMap((a,i)=>row.freq[i]===top?[actionLabel(a,n)]:[]);
+  const {top,leaders}=row.leaders?row:suitOutcome(row);
+  const names=leaders.map(i=>actionLabel(n.actions[i],n));
   return names.join('、')+(names.length>1?' 各 ':' ')+pct(top);
 }
 
