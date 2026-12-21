@@ -307,3 +307,13 @@ test('lesson HTML and Markdown are independent static responses with current val
   assert.equal((await open(path+'.md.md')).status,404);
   assert.equal((await open('/study/lesson/constructor')).status,404);
 });
+
+test("homepage connects both AI clients to the public read-only MCP endpoint", async () => {
+  const html = await (await open("/")).text();
+  assert.ok(html.includes('href="#mcp"'));
+  const setup = html.match(/<section id="mcp"[^>]*>(.*?)<\/section>/s)?.[1];
+  assert.ok(setup);
+  for (const marker of ["https://mcp.ai-poker-wizard.app/mcp", "ChatGPT", "Claude", "Telegram", "唯讀", "get_coaching_guide", 'href="#install"']) {
+    assert.ok(setup.includes(marker), marker);
+  }
+});
