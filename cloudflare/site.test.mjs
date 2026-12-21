@@ -317,3 +317,15 @@ test("homepage connects both AI clients to the public read-only MCP endpoint", a
     assert.ok(setup.includes(marker), marker);
   }
 });
+
+test("only the landing page opts into same-origin scripts for the card flight",async()=>{
+  const home=await open("/");
+  assert.match(home.headers.get("content-security-policy"),/script-src 'self';/);
+  for(const path of ["/privacy","/support"]){
+    const policy=(await open(path)).headers.get("content-security-policy");
+    assert.match(policy,/default-src 'none';/);
+    assert.doesNotMatch(policy,/script-src/);
+  }
+  const [,url]=(await home.text()).match(/<script src="(\/[^"]+)"/);
+  assert.match((await open(url,"HEAD")).headers.get("content-type"),/^text\/javascript/);
+});

@@ -5,25 +5,33 @@ const release = `https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v
 const issues = "https://github.com/a00012025/ai-poker-wizard/issues";
 const bot = "https://t.me/ai_poker_wizard_bot";
 
-import { wizard } from "./wizard.js";
+import { deal } from "./deal.js";
 import { styles } from "./site-styles.js";
 
 const home = `
-<section class="hero">
-  <div>
-    <b class="tag"><span aria-hidden="true">♠ ♥ ♣ ♦</span> 德州撲克賽後訓練</b>
-    <h1>下一手，<br>你會怎麼打？</h1>
-    <p>AI Poker Wizard 幫你找出期望值損失最大的情境，挑出同類牌局反覆練，再用實戰週報檢查有沒有進步。</p>
-    <div class="actions"><a class="cta" href="/study">進入 MTT 學堂 ↗</a><a href="#mcp">設定 MCP ↓</a></div>
+<section class="flight">
+  <div class="lens">
+    <canvas aria-hidden="true"></canvas>
+    <div class="hero">
+      <h1 aria-label="AI Poker Wizard"><svg viewBox="0 0 600 300" aria-hidden="true">
+        <text x="0" y="141" textLength="598" lengthAdjust="spacingAndGlyphs">POKER</text>
+        <text x="0" y="284" textLength="598" lengthAdjust="spacingAndGlyphs">WIZARD</text>
+      </svg></h1>
+      <p>找出最該練的牌，用實戰驗證進步。</p>
+      <div class="actions"><a class="cta" href="/study">進入 MTT 學堂 ↗</a><a href="#mcp">設定 MCP</a></div>
+    </div>
+    <a class="scroll" href="#tools">探索訓練方式　↓</a>
+    <div class="portal" aria-hidden="true">♠</div>
   </div>
-  ${wizard}
 </section>
+<script src="/deal.js" defer></script>
 <section class="paths" id="tools">
-  <h2>今天想練什麼？</h2>
-  <a href="/study"><strong>♠　讀懂範圍</strong><span>打多桌錦標賽（MTT）？換個位置、籌碼深度或賽段，看看哪些起手牌的打法會變。免登入。</span><b>MTT 學堂 ↗</b></a>
-  <a href="#mcp"><strong>♥　追問原因</strong><span>在 ChatGPT 或 Claude 找策略文章。連上自己的 GTO Wizard 後，還能比較跟注和加注的期望值（EV）。</span><b>設定 MCP ↓</b></a>
-  <a href="#install"><strong>♣　重練弱點</strong><span>在 Chrome 側欄選一個猶豫過的決策，先說出當時的理由，再到 GTO Wizard 練同類題目。</span><b>安裝擴充功能 ↓</b></a>
-  <a href="${bot}"><strong>♦　檢查成效</strong><span>配對後收取 Telegram 週報。對照同類線上實戰的樣本數和每百次決策的 EV 損失，看哪些情境還值得練。</span><b>開啟 Telegram ↗</b></a>
+  <h2>練過的打法，<br>在牌桌上見效了嗎？</h2>
+  <p>用自己的線上手牌找出期望值（EV）損失最大的情境，集中練習。下一次打完，再看同類決策的損失有沒有下降。</p>
+  <a href="/study"><strong>♠　看懂範圍</strong><span>從按鈕位換到前位，哪些牌還能加注？在多桌錦標賽（MTT）學堂切換位置、籌碼深度與賽段，免登入就能比較。</span><b>MTT 學堂 ↗</b></a>
+  <a href="#mcp"><strong>♥　研究打法</strong><span>在 ChatGPT 或 Claude 找策略文章。連上自己的 GTO Wizard 後，還能比較跟注和加注的 EV，追問差距從哪裡來。</span><b>設定 MCP ↓</b></a>
+  <a href="#install"><strong>♣　專練弱點</strong><span>從一手實戰挑出要練的決策，例如大盲位面對按鈕位加注。用 Chrome 側欄建立同類練習，在 GTO Wizard 反覆作答。</span><b>安裝擴充功能 ↓</b></a>
+  <a href="${bot}"><strong>♦　驗證進步</strong><span>配對後在 Telegram 收週報。對照同類線上實戰的樣本數和每百次決策的 EV 損失，決定下週要繼續練什麼。</span><b>開啟 Telegram ↗</b></a>
 </section>
 <section id="mcp" class="guide">
   <div>
@@ -130,8 +138,8 @@ function html(path, title, content) {
     .map(([url, name]) => `<a href="${url}"${path === url ? ' aria-current="page"' : ""}>${name}</a>`).join("");
   return `<!doctype html><html lang="zh-Hant"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <link rel="icon" href="/logo.png"><meta name="theme-color" content="#fff9e9"><title>${title} · AI Poker Wizard</title>
-    <style>${styles}</style></head><body>
+    <link rel="icon" href="/logo.png"><meta name="theme-color" content="#0b090b"><title>${title} · AI Poker Wizard</title>
+    <style>${styles}</style></head><body class="${path === "/" ? "home" : "document"}">
     <header><a class="brand" href="/"><img src="/logo.png" alt="" width="42" height="42">AI Poker Wizard</a><nav aria-label="主選單">${path === "/" ? '<a href="#tools">功能</a><a href="#mcp">MCP 設定</a><a href="#install">安裝指南</a><a href="/support">支援</a>' : links}</nav></header>
     <main>${content}</main>
     <footer><span>AI Poker Wizard · 僅供賽後使用</span><nav aria-label="頁尾">${links}</nav></footer></body></html>`;
@@ -194,6 +202,9 @@ async function fetchPage(request,env){
   const url=new URL(request.url);
   const path=url.pathname.replace(/\/$/,"")||"/";
   const head=request.method==="HEAD";
+  if(path==="/deal.js")return new Response(head?null:"("+deal.toString()+")()",{headers:{
+    "Content-Type":"text/javascript; charset=utf-8","Cache-Control":"public, max-age=300",
+  }});
   try{
     if(path.startsWith('/study/assets/')){
       if(!Object.hasOwn(STUDY_ASSETS,path))return studyResponse(null,'text/plain',404);
@@ -257,7 +268,7 @@ async function fetchPage(request,env){
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, max-age=300",
-      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      "Content-Security-Policy": `default-src 'none'; ${path === "/" ? "script-src 'self'; " : ""}img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
     },
