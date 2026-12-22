@@ -113,3 +113,24 @@ test('without the one-pair nines the larger price no longer selects better match
   game('ThTd','JhTc',[33,0,11]);
   assert.deepEqual(plot(l),[37.95,36.55,45.8,32.89]);
 });
+
+test('a zero-river-bet comparison reverses the sign of taking thin value with LJ queens',()=>{
+  const l=lesson('raised-turn-queens'),game=replay(l);
+  game('QsQc','Ts9h',[39,0,5]);
+  game('ThTd','Ts9h',[42,0,2]);
+  game('QsQc','Qd7h',[42,0,2]);
+  game('ThTd','Qd7h',[39,0,5]);
+  const [lj,btn,tens,lateTens]=plot(l);
+  assert.deepEqual([lj,btn,tens,lateTens],[-.81,.09,-.88,.12]);
+  assert.ok(l.sections.at(-2).chart.rows[0][1]>0);
+});
+
+test('the contribution of single kings to K8 equity includes board chops and the K8 mirror',()=>{
+  const l=lesson('raised-turn-twos'),game=replay(l,l.nodeIds[1]);
+  const chop=game('Kd8d','Kc6d',[35,6,3]);
+  game('Kd8d','Kh8h',[0,44,0]);
+  game('Kd8d','KhTh',[3,0,41]);
+  const win=game('AdKd','Kc6d',[41,0,3]);
+  assert.deepEqual([chop('7s'),win('7s')],[0,1]);
+  assert.deepEqual(plot(l),[3.36,14.06,48.65,49.96]);
+});
