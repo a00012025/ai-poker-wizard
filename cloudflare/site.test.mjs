@@ -329,11 +329,33 @@ test("only the landing page opts into same-origin scripts for the card flight",a
   const html=await home.text();
   const [,url]=html.match(/<script src="(\/[^"]+)"/);
   const images=[...html.matchAll(/<img [^>]*src="([^"]+\.webp)"/g)].map(m=>m[1]);
-  assert.deepEqual(new Set(images),new Set(["/conjurer.webp","/deck.webp"]));
+  for(const [,url] of html.matchAll(/url\((\/[^)]+\.webp)\)/g))images.push(url);
+  assert.deepEqual(new Set(images),new Set(["/conjurer.webp","/deck.webp","/abilities.webp","/training.webp","/study-example.webp"]));
   for(const url of images){
     const response=await open(url);
     assert.equal(response.headers.get("content-type"),"image/webp");
     assert.equal(Buffer.from(await response.arrayBuffer()).toString("ascii",8,12),"WEBP");
   }
   assert.match((await open(url,"HEAD")).headers.get("content-type"),/^text\/javascript/);
+});
+
+test("every growth path has a destination and the four starting points remain accessible without scripts",async()=>{
+  const html=await (await open("/")).text();
+  const ids=new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]));
+  for(const [,id] of html.matchAll(/href="#([^"]+)"/g))assert.ok(ids.has(id),id);
+  const links=id=>{
+    const body=html.match(new RegExp('<section [^>]*id="'+id+'"[^>]*>(.*?)</section>','s'))?.[1];
+    assert.ok(body,id);
+    return [...body.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m=>m[1]);
+  };
+  const paths=links("tools");
+  assert.equal(paths.length,6);
+  for(const url of ["/study","#coach","#training"])assert.ok(paths.includes(url),url);
+  const bot="https://t.me/ai_poker_wizard_bot";
+  assert.deepEqual(new Set(links("start")),new Set(["/study",bot,"#install","#mcp"]));
+  assert.ok(links("training").includes(bot));
+  assert.ok(links("coach").includes("#mcp"));
+  for(const url of links("coach").filter(path=>path.startsWith("/study/lesson/"))){
+    assert.equal((await open(url)).status,200,url);
+  }
 });

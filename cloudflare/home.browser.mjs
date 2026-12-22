@@ -53,6 +53,9 @@ test('scrolling through the deck reveals navigation, with no pinned transition i
   await page.setViewportSize({width:360,height:800});
   await page.goto('https://ai-poker-wizard.app/');
   await page.locator('header a[href="#tools"]').click();
+  const cards=page.locator("#tools .arcana a");
+  assert.equal(await cards.count(),6);
+  for(const card of await cards.all())assert.ok(await card.isVisible());
   assert.ok((await page.locator('#tools').boundingBox()).y<5);
   assert.equal(await deck.isVisible(),false);
   assert.ok((await page.locator('h1').boundingBox()).y<0);
