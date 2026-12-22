@@ -87,3 +87,11 @@ test('A short-handed price with two confirmed empty responses never falls back t
     assert.doesNotMatch(missing,/class="report-figure"|data-checked-flops/);
   }
 });
+
+test('JJ3 checks zero, but a tiny 15.3bb bet stays visibly distinct from zero on the page and in copy',()=>{
+  const path='50/3bet/HJ/SB/ip/pairHigh';
+  for(const text of [panel(path),visualText(['report',...path.split('/')])]){
+    const plain=text.replace(/<[^>]+>/g,'');
+    assert.match(plain,/15\.3bb 占 ＜0\.01%/);
+  }
+});

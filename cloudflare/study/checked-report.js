@@ -1,6 +1,6 @@
 import checks from './report-checks.json' with {type:'json'};
 import {spreadRoute} from './report-routes.js';
-import {boardText,inlineCards} from './notation.js';
+import {boardText,inlineCards,precisePct} from './notation.js';
 
 // A zero-check board has no IP decision. These separate, conditional
 // summaries must never become cells in a full-board comparison.
@@ -17,7 +17,7 @@ export function sampleNote({n,count}){
 }
 
 function detail(p,e){
-  const bets=e.actions.map(a=>(a.jam?'全下':a.bb+'bb')+' 占 '+ +(100*a.freq).toFixed(2)+'%').join('、');
+  const bets=e.actions.map(a=>(a.jam?'全下':a.bb+'bb')+' 占 '+precisePct(a.freq)).join('、');
   return boardText(e.board)+' · '+p.oop+' 的下注分布為 '+bets+'。這一類有 '+e.count+' 種花色排列。';
 }
 

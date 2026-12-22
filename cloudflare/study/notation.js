@@ -114,11 +114,15 @@ export function historyText(n){
   return text.join('，')||'尚未開池';
 }
 
-export function frequencyText(x) {
-  const rounded = (x * 100).toFixed(1);
-  if (x > 0 && rounded === "0.0") return "＜0.1%";
-  if (x < 1 && rounded === "100.0") return "＞99.9%";
-  return rounded + "%";
+function formatFrequency(x,digits,trim){
+  const rounded=(x*100).toFixed(digits);
+  const unit=10**-digits;
+  if(x>0&&+rounded===0)return '＜'+unit+'%';
+  if(x<1&&+rounded===100)return '＞'+(100-unit)+'%';
+  return (trim?+rounded:rounded)+'%';
 }
+
+export const frequencyText=x=>formatFrequency(x,1,false);
+export const precisePct=x=>formatFrequency(x,2,true);
 
 export const pct=x=>frequencyText(x).replace('.0%','%');
