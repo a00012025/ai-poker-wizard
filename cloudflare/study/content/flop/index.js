@@ -26,6 +26,7 @@ import {bbCutoff} from './bb-reraised-cutoff.js';
 import {bbHijack} from './bb-reraised-hijack.js';
 import {bbStraights} from './bb-reraised-straights.js';
 import {bbButton} from './bb-reraised-button.js';
+import {bbShort} from './bb-reraised-short.js';
 import {reraiseThree} from './reraise-depth-three.js';
 import {reraiseFour} from './reraise-depth-four.js';
 import {deepSeatTens,deepSeatHearts} from './deep-seats.js';
@@ -138,6 +139,8 @@ export const topics=[
     name:'40、60、100bb，小盲平跟 HJ',summary:'拿 JT 和另一手 JT 比最大順子，接著看 QJT 和 JT9 上兩對的價值。最後發三張 2，把小盲的口袋對一手手放回來。'},
   {key:'sb25-sevens',list:sb25Lessons,
     name:'25bb，小盲對五個位置的 3bet',summary:'從 77 要不要推、A9o 要打掉誰，追到 JJ 翻出超對。固定手牌換一張翻牌，再把籌碼挪到 20bb 或 30bb，看看哪些強牌還會留下來。'},
+  {key:'reraise-depth-bb-small-kicker',list:bbShort,
+    name:'大盲加到 6bb，按鈕怎麼跟？',summary:'先看追到順子需要哪兩張牌，再把兩手不同踢腳的頂對放回大盲的整個加注範圍。'},
   {key:'reraise-depth-bb-kicker',list:[...bbCutoff,...bbHijack,...bbStraights,...bbButton],
     name:'大盲加回去以後，還能帶什麼牌到翻牌？',summary:'從 35bb 的 KQ 踢腳、40bb 的雙紅心和 60bb 的口袋 5，走到 100bb 的 3bet 和 4bet。每次換一張牌，找出哪幾手會改變兩家的打法。'},
   {key:'reraise-depth-broadway',list:[...reraiseThree,...reraiseWheel],

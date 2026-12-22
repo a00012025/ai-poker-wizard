@@ -59,7 +59,7 @@ export const followUps={
   'threebet':[['three-hijack-sizes','大盲加大'],['facing-four','遇到 4bet 推'],['jam-jack','直接面對全下']],
   'defence-opener-kq':[['jam-seats','換加注位置'],['sb-queen','看小盲怎麼推']],
   'defence-opener-kings':[['defend-connectors','換大盲拿 87s'],['middle-short-price','為什麼大盲敢拿 T9s 接推？']],
-  'defence-opener-six':[['defend-switch','大盲換成 22 或 JTs'],['late-3bet-jack-ten','20bb 加到 6bb，BTN 還有 AA 嗎？']],
+  'defence-opener-six':[['reraise-depth-bb-small-kicker','K6s 跟到 K43'],['defend-switch','大盲換成 22 或 JTs'],['late-3bet-jack-ten','20bb 加到 6bb，BTN 還有 AA 嗎？']],
   'defence-four-ak':[['four-small','小加後怎麼打'],['deep-button-aq','全下後誰會接']],
   'defence-five-aq':[['deep-blind-forty','看大盲怎麼加'],['deep-opener-returns','改拿 AKo']],
   'defence-cold-nines':[['cold-sixes','小盲直接推'],['third-cold-blinds','泡沫期看兩盲'],['sb25-eights','換開池者拿 99']],
