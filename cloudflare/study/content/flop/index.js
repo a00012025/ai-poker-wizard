@@ -1,3 +1,4 @@
+import {shortLows} from './middle-short-lows.js';
 import {shortDraws} from './middle-short-draws.js';
 import {shortLeads} from './middle-short-leads.js';
 import {shortSeats} from './short-seats.js';
@@ -73,6 +74,8 @@ export const topics=[
     name:'短碼大盲，開池者換了位置',summary:'從 12bb 的 98o 到 25bb 的 77，追蹤哪些牌翻前就推掉了。再看兩家留下的牌，解釋大盲為什麼會在 765、K77 先打。'},
   {key:'middle-short-kickers',list:[...shortLeads,...shortDraws],
     name:'短碼開小，大盲該不該先打？',summary:'從 10bb 的中對和順子，走到 12bb 的同花順聽牌和一對 2。換一張公牌，看看兩家各多了哪些理由繼續。'},
+  {key:'middle-short-set',list:shortLows,
+    name:'14bb，先追蹤小對，再找出高牌的聽牌',summary:'從看到一張 2 的三組暗三條開始，追蹤哪些牌平跟到翻牌。再看大盲的 86s 在 542 上靠哪兩張牌成順。'},
   {key:'deep-seats-tens',list:[deepSeatTens,...deepSeatLows,...deepSeatHighs,deepSeatHearts],
     name:'大盲跟進來，開池的是誰？',summary:'從 T9 怕的超對開始，換開池位置重算 35bb 的順子、40bb 的雙卡順和 60bb 的頂對。最後看 100bb，為什麼同樣六成權益，CO 在兩張翻牌的下注率能差四十多個百分點。'},
   {key:'button-depth-sevens',list:buttonDepthShort,

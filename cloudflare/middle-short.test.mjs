@@ -24,7 +24,10 @@ const spots=[
   ['middle-short-kickers',10,'HJ','oop','king','Kh8d5c','Qh8d5c','87s'],
   ['middle-short-straights',10,'HJ','oop','run','8h7h6d','9d8h7h','65s'],
   ['middle-short-redraw',12,'LJ','ip','king','Kh9h8d','Kh8d4h','JTs'],
-  ['middle-short-twos',12,'UTG+1','oop','run','6h5d4c','5d4c3h','22']
+  ['middle-short-twos',12,'UTG+1','oop','run','6h5d4c','5d4c3h','22'],
+  ['core-middle-short-aces',14,'HJ','ip','pairHigh','AhKdKc','KdKc6h','A9s'],
+  ['middle-short-set',14,'UTG+1','ip','small','9d3h2h','7d3h2h','22'],
+  ['middle-short-wheel',14,'HJ','ip','gap1','Ah4d2c','5h4d2c','86s']
 ];
 for(const [id,d,opener,role,family,a,b,hand] of spots){
   test(id+' pairs a playable preflop example with the correct seat and both public boards',()=>{
@@ -87,10 +90,12 @@ function runouts(id){
   const l=entry(id).lesson;
   const paths=l.sections.flatMap(s=>s.riverStudy?[s.riverStudy]:[]);
   for(const spec of paths){
-    const opener=l.nodeIds.map(k=>nodes[k]).find(n=>n.actor===spec.seats[1]);
+    const opener=l.nodeIds.map(k=>nodes[k]).find(n=>n.actor===spec.seats.find(s=>s!=='BB'));
     const blind=l.nodeIds.map(k=>nodes[k]).find(n=>n.actor==='BB'&&nodes[n.parent]===opener);
-    for(const [i,n] of [blind,opener].entries()){
-      const a=n.actions.findIndex(x=>x.code===(i?'R2':'C'));
+    const price=blind.line[0].split('-').find(c=>c!=='F');
+    for(const [i,pos] of spec.seats.entries()){
+      const n=pos==='BB'?blind:opener;
+      const a=n.actions.findIndex(x=>x.code===(n===blind?'C':price));
       for(const combo of spec.hands[i])assert.ok(n.hands[handClass(combo)].freq[a]>0,combo);
     }
   }
@@ -117,4 +122,38 @@ test('turning a set on 543 puts AK ahead, whereas a six makes 22 the favourite a
     [[38,6,0],[0,3,41],[38,6,0],[38,6,0]]
   ]);
   assert.deepEqual(values(id,5),[39.48,57.93,35.41,53.24]);
+});
+
+test('on paired kings, betting less can coexist with higher range equity and less to deny to 87o',()=>{
+  const id='core-middle-short-aces';
+  assert.equal(entry(id).unit.topic,'ip_blinds');
+  assert.deepEqual(values(id,0),[78.98,66.24,36.76,99.53]);
+  assert.deepEqual(values(id,1),[17.21,.05,30.43,99.48]);
+  assert.deepEqual(values(id,2),[34.49,42.03,10.98,14.54]);
+  assert.deepEqual(values(id,3),[.66,26.01,16.21,26.21]);
+  assert.deepEqual(runouts(id),[[[6,0,38],[38,0,6],[0,0,44],[35,6,3]]]);
+  assert.deepEqual(values(id,4),[81.95,57.6,81.79,58.17]);
+  assert.deepEqual(values(id,5),[39.62,99.17,36.76,99.53]);
+});
+
+test('the 14bb blind loses all 22 against HJ, not against UTG+1 or LJ even though LJ is nearly tied',()=>{
+  const id='middle-short-set';
+  assert.deepEqual(values(id,0),[100,100,100,100,100,0]);
+  assert.deepEqual(values(id,1),[.644,.59,.641,.64,.61,.697]);
+  assert.deepEqual(values(id,2),[51.88,53.24,53.15,32.77,32.7,33.39]);
+  assert.deepEqual(values(id,3),[54.91,55.19,52.72]);
+  assert.deepEqual(values(id,4),[18.18,50.35]);
+  assert.deepEqual(values(id,5),[6,6,3,1.11]);
+  assert.deepEqual(values(id,6),[90.29,92.17,98.35,68.6]);
+});
+test('only 0.12 combos separate blind straights on A42 and 542 but 86 can improve on two ranks on 542',()=>{
+  const id='middle-short-wheel';
+  assert.deepEqual(values(id,0),[99.99,52.33,66.22,56.62]);
+  assert.deepEqual(values(id,1),[16,15.88,0,0]);
+  assert.deepEqual(values(id,2),[45.07,73.02,72.44,70.4]);
+  assert.deepEqual(values(id,3),[87.36,61.3,76.22,75.84]);
+  assert.deepEqual(values(id,4),[52,16,16]);
+  assert.deepEqual(values(id,5),[25.64,39.54,13.46,43.2]);
+  assert.deepEqual(runouts(id),[[[41,3,0],[3,32,9],[4,40,0],[31,3,10]]]);
+  assert.deepEqual(values(id,6),[50.42,26.51,49.57,25.82]);
 });
