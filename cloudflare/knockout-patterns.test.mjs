@@ -44,6 +44,14 @@ test('calling both effective shoves widens at each stage, including calls that p
   }
 });
 
+test('both 98s estimates link the actual 750-player shoving ranges, including the short small blind',()=>{
+  const {nodeIds}=lesson('ko-big-blind-calls');
+  for(const id of ['k11587-SB','k11587-BTN']){
+    assert.ok(nodeIds.includes(id),id);
+    assert.equal(Object.keys(nodes[id].hands).length,169);
+  }
+});
+
 test('the linked range and the two sources for each quoted hand replay the same price',()=>{
   for(const id of ['ko-button-coverage','ko-big-blind-calls']){
     const {bountyStudy,nodeIds,focus}=lesson(id);

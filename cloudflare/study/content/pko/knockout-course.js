@@ -1,8 +1,12 @@
 import nodes from '../../data.js';
 import icm from '../../icm.json' with {type:'json'};
 import {gap,handCombos,handEV,pct} from '../../frequency.js';
+import {classes,ranks} from '../../hand-classes.js';
+import {chart} from '../../lesson-chart.js';
 import {opposition} from '../../opposition.js';
 import {pair} from '../../pressure.js';
+import {opponentGroup} from '../core/bubble-charts.js';
+import {subset} from './range-slice.js';
 
 const phases=[180,160,152];
 const wide={180:'k10204',160:'k11996',152:'k11969',8:'k17128'};
@@ -28,6 +32,22 @@ const shovePrecision=seat=>Object.keys(nodes[wide[152]+'-'+seat].hands).length==
 const bubble=['翻前','ICM','PKO','非等碼','泡沫'];
 const final=['翻前','ICM','PKO','非等碼','決賽桌'];
 const ev=' GTOW EV';
+
+function higherCards(){
+  const hands=['TT','QQ'].map(hero=>[hero,opponentGroup(close[180]+'-BB-BTN',hero,'R8')]);
+  return [['大對子',2],['兩張高牌',3]].flatMap(([label,size])=>hands.map(([hero,range])=>{
+    // The second rank of an unpaired hand is always the lower one.
+    const higher=classes.filter(h=>h.length===size&&ranks.indexOf(h[1])<ranks.indexOf(hero[0]));
+    return [hero+' 對'+label,subset(range,higher).share];
+  }));
+}
+
+function pairsAgainstNines(){
+  const call=opponentGroup(wide[8]+'-BB-BTN-jam','99','C');
+  const shove=opponentGroup(wide[8]+'-BB-BTN','99','R15');
+  return [['22～88',['22','33','44','55','66','77','88']],['TT 以上',['TT','JJ','QQ','KK','AA']]]
+    .flatMap(([label,hands])=>[['接推 '+label,subset(call,hands).share],['反推 '+label,subset(shove,hands).share]]);
+}
 
 export const knockoutCourse=[
   {
@@ -100,7 +120,7 @@ export const knockoutCourse=[
         '假設 BTN 只跟，翻牌底池 17.5bb，雙方有效後手 24bb。拿 TT 最怕看到 J、Q、K、A。只扣掉自己的兩張牌，翻牌至少出現一張高牌的機率是 1 − 34 × 33 × 32 ÷（50 × 49 × 48），約 69%。換成 QQ，只有 K 和 A 算高牌，機率降到約 41%。',
         '例如大盲拿 A♠️J♠️，翻牌 J🔷8❤️3☘️。TT 現在落後，QQ 卻能從頂對拿到價值。如果大盲遇到全下會蓋 AJs，把它趕走對 TT 有保護作用，QQ 卻可能少收一筆。這個例子說明要檢查哪些牌，沒有假設大盲一定會蓋 AJs。',
         '先確認走到 8bb 的牌。BB 拿 KQo 都平跟，AQo 卻全部加到 8bb。假設 BTN 拿 TT 推，不能再把十二組 KQo 算成可能打走的兩張高牌。至於 AQo，一旦對方願意跟到底，還是要和兩張高牌比大小。',
-        '把大盲加到 8bb 的整段牌依組合和頻率加權，扣掉 BTN 底牌，用 169 格範圍估計直接攤牌時 TT 有 63.25% 勝率，QQ 有 72.62%。這是還沒做 4bet 的估計。推下去之後，願意拿最後 24bb 來接的只會是其中一部分。'
+        `扣掉 BTN 的底牌，把大盲 169 種起手牌各自加到 8bb 的頻率乘回剩下的組合。假設不再下注，平手各分一半，估計 TT 能分到 ${showdown(close[180],'BB-BTN','R8','TT').toFixed(2)}% 的底池，QQ 有 ${showdown(close[180],'BB-BTN','R8','QQ').toFixed(2)}%。如果 BTN 推到 32bb，大盲還得再補 24bb，輸了剩 2bb。要算被跟時的勝率，還要再篩一次哪些牌願意付這 24bb。`
       ],chart:{
         label:'BTN 面對 8bb，直接 4bet 推到 32bb 的比例',unit:'%',colors:'jam',
         rows:['TT','QQ'].flatMap(h=>paired(close[180],'BTN-BB3','R32',h)),
@@ -122,6 +142,12 @@ export const knockoutCourse=[
         rows:[['跟到 8bb','C'],['加到 16bb','R16'],['推 32bb','R32']].map(([name,code])=>[name,handEV('k10088-BTN-BB3','QQ',code)]),
         insight:'三個選項裡，回加到 16bb 最賺。跟 TT 的差別在於，QQ 可以用小尺寸把底池做大，還有機會讓一部分高張留下來。'
       }},
+      {title:'同一手 AJs，為什麼 TT 比 QQ 更想把它趕走？',paragraphs:[
+        '前面算的 69% 和 41%，看的是翻牌會不會出現高牌。翻牌出一張 J，大盲拿 AJs 和 AQo，對 TT 的意義完全不同。現在把問題換成，大盲加到 8bb 的時候，手上有多少牌兩張都比你的口袋對大？',
+        '拿 TT 時，AJ、AQ、AK、KQ、KJ、QJ 都有兩個點數可以反超。不過大盲拿 KJ 全跟，KQ 也只有同花的會加到 8bb。六種牌按實際加注比例算，合計約 47 組。換成 QQ，只剩 AK 符合，總共 16 組。至於已經領先你的大口袋對，另外算。',
+        '這裡要分清楚兩種風險。遇到更大的口袋對，推下去多半還是要跟它打。遇到 AJs，TT 只要能讓它蓋掉，就省去被 A 或 J 反超的風險。QQ 只怕對方配到 A，反而希望他中 J 再付錢。對手愈常拿這類牌 3bet 後蓋牌，TT 用全下保護自己的理由就愈充分。'
+      ],chart:chart('大盲加到 8bb 的範圍裡，這兩類牌各占多少？',higherCards,
+        'TT 面對兩張高牌的比例接近四分之一。QQ 還不到一成。要估計推下去能打掉多少勝率，接著還得看這些高牌有多少會棄牌。')}
     ],
     transfer:'那 JJ 跟 TT 一樣，只能選全下嗎？',
     resolution:'JJ 約八成推、兩成加到 16bb。這兩個加注的 EV 只差 0.00001，平跟卻少了約 0.084。先抓出 JJ 想加注，實戰上比精準分配兩個尺寸重要。',
@@ -365,13 +391,20 @@ export const knockoutCourse=[
       {title:'先小開，還能接哪些全下？',paragraphs:[
         'BTN 開到 2bb，小盲蓋，大盲推 15bb。BTN 再補 13bb，打光後底池 31.5bb。只看籌碼需要約 41.3% 勝率。開到 2bb 的範圍裡，哪些牌等得到大盲推，哪些牌只能放棄？',
         '小開的價值也來自對手可能主動推。以 BB 的 JTs 為例，直接碰到 15bb 會蓋，碰到小開卻有約 99% 推回來。BTN 若拿 QJs，自己先推就會錯過這種能讓較差的 Jx 主動打光的機會。大盲當然也會有更強的牌，這個例子只能說明兩條線的差異。',
-        '再看主角 99。兩家都打到 15bb，最後同樣是 31.5bb 的底池。BTN 直接推、BB 接，99 對接推範圍估計有 57.34% 勝率。BTN 先小開、BB 主動推，99 對這段推牌卻有 64.64%。兩次都用 169 格範圍扣掉底牌，依各自的行動頻率加權。',
+        `再看主角 99。兩家都打到 15bb，最後同樣是 31.5bb 的底池。BTN 直接推、BB 接，估計 99 能分到 ${showdown(wide[8],'BB-BTN-jam','C','99').toFixed(2)}% 的底池。BTN 先小開、BB 主動推，99 卻能分到 ${showdown(wide[8],'BB-BTN','R15','99').toFixed(2)}%。兩次都扣掉手上的兩張 9，按大盲 169 種起手牌各自的行動頻率加權，平手各分一半。`,
         '也有兩條路都願意打光的牌。BB 拿 55，遇到 15bb 全接，遇到 2bb 也有約 98% 推回來。實戰拿 99 時，多留意對手願不願意把 JTs 這類牌推回來。若這些牌只跟，自己就得先打翻後，沒辦法靠小開多誘到這一筆。'
       ],chart:{
         label:'PKO 的 BTN 開到 2bb，接大盲推 15bb 相對於蓋牌的收益',unit:ev,colors:'call',
         rows:['76s','QJs','66','99'].map(h=>[h,gap('k17128-BTN-BB3-jam',h,'C','F')]),
         insight:'66 和 99 都接得很舒服。連 QJs 都能接，76s 卻得蓋。看到 BTN 多小開，不能因此就認為他比較容易被反推出去。'
       }},
+      {title:'同樣打 15bb，99 怎麼多了七個百分點？',paragraphs:[
+        '先看大盲拿 22、33。遇到 15bb，兩手都蓋。碰到 2bb，這十二組幾乎全推。大盲主動推還有機會讓 BTN 蓋牌，接全下就只能靠攤牌贏。這十二組剛好都是 99 很想遇到的牌。',
+        '再看另一頭。大盲拿 QQ、KK、AA 接全下，十八組都在。遇到 2bb，這十八組卻都只加到 5bb。這時拿 99 看到大盲推 15bb，能先把這批大對子排除。碰到 5bb 可就剛好相反。',
+        '把兩邊的 22、33 和 QQ 以上都拿掉，其他牌的打法不變。99 對剩下的接推範圍約有 61% 的攤牌權益，對反推約 63%，差距只剩兩個百分點。實戰如果大盲連 AA 都直接推、22 卻只跟，誘他推的好處就會變小。要決定第一步開多大，還要把兩盲直接蓋牌、跟注和小 3bet 的情況一起算進去。'
+      ],chart:chart('BTN 拿 99，大盲接推或反推的牌裡有多少小對子和大對子？',
+        pairsAgainstNines,
+        '大盲反推時，三成左右是 99 壓制的口袋對，能壓制 99 的口袋對只剩約 7%。分母是大盲這次打光的牌，兩個動作各自算。',['call','jam','call','jam'])}
     ],
     transfer:'如果自己坐在 BB 拿 QJs，這次是 BTN 直接推到 15bb，也要接嗎？',
     resolution:'這次大盲要多補 1bb，輸了還會出局，贏了也無法淘汰 BTN。PKO 的 BB 拿 QJs 接推比蓋牌少 0.06896，這手全蓋。換成 KJs，跟注比蓋牌多 0.17151，才會接。',

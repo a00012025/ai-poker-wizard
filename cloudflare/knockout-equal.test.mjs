@@ -46,3 +46,26 @@ test('100bb at the start uses its own regular and PKO openings, not a later mone
   assert.deepEqual(chartRows('ko-equal-start')[0],[16.4,18.2]);
   assert.match(studyText('/study/bounty/k3254-UTG/all/enter'),/200 人賽 · 開賽/);
 });
+
+test('holding 22, pair density uses the BB flat and 3bet as separate denominators',()=>{
+  // 48.737 weighted pairs in 819.595 flats, 24.254 in 68.525 raises.
+  assert.deepEqual(chartRows('ko-equal-start')[4],[5.95,35.39]);
+});
+
+test('the 20bb pair comparison reweights the remaining BB shoves after removing 44 and 55',()=>{
+  assert.deepEqual(chartRows('ko-equal-small')[4],[48.55,51.11,49.34,50.06]);
+});
+
+test('the button response covers every hand that minraises even though only 87 classes get there',()=>{
+  const open=nodes['k3226-BTN'];
+  const i=open.actions.findIndex(a=>a.code==='R2');
+  const entered=Object.keys(open.hands).filter(k=>open.hands[k].freq[i]>0);
+  assert.equal(entered.length,87);
+  const fold=open.actions.findIndex(a=>a.code==='F');
+  const leftOut=Object.keys(open.hands).filter(k=>!entered.includes(k));
+  assert.equal(leftOut.length,82);
+  assert.ok(leftOut.every(k=>open.hands[k].freq[fold]===1));
+  assert.deepEqual(new Set(Object.keys(nodes['k3226-BTN-BB3-jam'].hands)),new Set(entered));
+  const lesson=library.find(l=>l.id==='ko-equal-king');
+  assert.ok(lesson.sections.flatMap(s=>s.paragraphs).some(p=>p.includes('87 種')&&p.includes('82 種')));
+});
