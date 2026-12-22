@@ -1,6 +1,8 @@
 // Each core lesson (without "core-") points to a short, ordered list of
 // [advanced article id, what to compare]. Titles come from the articles.
 export const followUps={
+  'turn-king-second':[['king-second-aces','換拿 AA 和 77'],['king-second-seven','換 BTN 拿 76s'],['king-second-button','UTG 過牌後']],
+  'turn-king-draw':[['king-raised-deuce','兩對選尺寸'],['king-raised-pair','大盲過牌後'],['king-raised-price','拿 KJ 打小注']],
   // 等碼翻前，先比較同一位置的牌，再換碼量或行動者。
   'rfi':[['first-in','先看後面幾家'],['queen-nine','再看邊界牌'],['single-king-ten','縮到 16bb']],
   'rfi-lojack-fours':[['first-in','同一對換位置'],['open-price','再換開池尺寸'],['jam-fives','從反推者看']],

@@ -1,6 +1,8 @@
 import {aceFourButton} from './ace-four-button.js';
 import {aceFourDelayed} from './ace-four-delayed.js';
 import {aceFourRaised} from './ace-four-checkraise.js';
+import {kingSecond} from './king-second.js';
+import {kingRaised} from './king-raised.js';
 import {blindTurnLessons} from './blind-turn-lessons.js';
 import {branchTurnAce} from './branch-turn-ace.js';
 import {branchTurnDraws} from './branch-turn-draws.js';
@@ -93,6 +95,10 @@ export const topics=[
     name:'BTN 跟完一注，UTG 要繼續打嗎？',summary:'先跟著三手頂對，找出哪一段跟注讓踢腳產生價值。再讓 UTG 過牌，從 50bb 打到 80bb，換 BTN 拿 87 選尺寸。'},
   {key:'ace-four-raise',list:aceFourRaised,
     name:'大盲過牌加注，CO 跟到轉牌',summary:'從大盲的兩對和順子看轉牌要打多大。如果大盲過牌，換成 CO 拿 A5，逐張發河牌看大盲的一對 7 能不能跟。'},
+  {key:'king-second-aces',heading:'K72，轉牌換成 A☘️ 或 9☘️',list:kingSecond,
+    name:'UTG 打 2.35bb，BTN 跟注',summary:'拿 AA 和 77 比較哪一手適合慢打。再坐到 BTN，看 UTG 打小注時哪一對能加注，他過牌時哪一手適合跟著過。'},
+  {key:'king-raised-deuce',list:kingRaised,
+    name:'大盲加到 7.55bb，CO 跟注',summary:'大盲拿最小的兩對，能跟哪些牌收錢？換 CO 看大盲過牌後留下的組合，再拿 KJ 實際打一次小注。'},
   {key:'seated-turn-eight-seven',heading:'同一張 9☘️，換一條翻牌路線',list:seatedAce,
     name:'30bb，HJ 在 A62 跟過一筆小注',summary:'拿 87 轉出雙頭順，換成 K6 面對四分之一池。各打一次翻牌雙過與下注跟注，找出散牌和暗三條去了哪裡。'},
   {key:'seated-turn-button',list:seatedSeven,
