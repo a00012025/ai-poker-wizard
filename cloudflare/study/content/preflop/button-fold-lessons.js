@@ -1,5 +1,5 @@
 import study from '../../button-folds.json' with {type:'json'};
-import {buttonFigure} from '../../fold-model.js';
+import {callFigure} from '../../fold-model.js';
 import {chart} from '../../lesson-chart.js';
 import {gap,pct} from '../../frequency.js';
 
@@ -73,7 +73,7 @@ const fours={
         '這就是常說的棄牌效應。三次試算裡，打到攤牌的始終只有 BTN 跟 BB。改變的是我們對另外十二張暗牌知道多少。最後這次，44 跟注賺 0.253bb，已經很接近原解。',
         '還差的 0.005bb 怎麼看？這次抽樣 1,024 萬次，勝率的 95% 信賴區間約是 45.9323% 到 45.9480%。原解反推的 45.9484% 比上緣高一點。這個區間只估計抽樣會帶來多少波動。數字很接近，還不足以確認解庫用了相同的計算方法。',
       ],
-      chart:buttonFigure(study,pairs,'同一手 44，逐步計入牌桌上看得到的行動',
+      chart:callFigure(study,pairs,'同一手 44，逐步計入牌桌上看得到的行動',
         '先切到「只看兩家」，再加到六家。換成 55、66 也會掉勝率，但跟注原本就賺得多，還不到要棄牌。'),
     },
     {
@@ -161,7 +161,7 @@ const exposed={
         '把 J 換成 K。對口袋對那群，AKo 有 49.70%，跟 AJo 幾乎一樣。對 AQo 卻突然有 73.91%。兩手牌都擋一張 A，對手的 AQo 同樣從十二組剩九組。碰到這九組時怎麼分池，才是這裡要看的差別。',
         '如果把 AQo 暫時拿掉，兩手打剩下的全下牌，勝率差距從 8.63 個百分點縮小到 4.29。光是 AQo 就能解釋一半左右。還有一半呢？例如大盲也會推 AJo，自己拿 AJo 時經常平分，換成 AKo 就有機會吃下整池。',
       ],
-      chart:buttonFigure(study,['AJo','AKo'],'回到實際的大盲全下範圍，換一張踢腳看結果',
+      chart:callFigure(study,['AJo','AKo'],'回到實際的大盲全下範圍，換一張踢腳看結果',
         '只看兩家，AKo 就比 AJo 多七個多百分點。計入六家棄牌後，兩手都更好跟，差距擴大到八個多百分點。'),
     },
     {
@@ -207,7 +207,7 @@ const queen={
         '把大盲全部的推牌都算完，只看兩家，T9s 有 45.470%，最接近打平。QJs 只有 45.267%，排在第二。照這排數字打，三手都應該蓋。',
         '接著只加上 UTG 到 HJ 四家棄牌的資訊。QJs 升到 45.631%，已經夠跟了。T9s 卻往下掉到 45.109%。再把 CO 跟 SB 算進去，兩手之間的距離已經接近一個百分點。',
       ],
-      chart:buttonFigure(study,suited,'拿同花牌，逐步加回已經棄牌的對手',
+      chart:callFigure(study,suited,'拿同花牌，逐步加回已經棄牌的對手',
         '先選「只看兩家」，比較 T9s 跟 QJs，再選「前四家」重看一次。QTs 也跟著 QJs 往上走，只差最後一點。'),
     },
     {

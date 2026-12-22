@@ -7,6 +7,7 @@ import {turnCourseCore} from './core-turn.js';
 import {blindLessons} from './blind-lessons.js';
 import {turnChecks} from './turn-checks.js';
 import {rfiLessons} from './rfi-lessons.js';
+import {shortBlindTables,bubbleBlindTable} from './blind-tables.js';
 import {asymLessons} from './asym-lessons.js';
 import {earlyStages} from './stage-early.js';
 import {lateStages} from './stage-late.js';
@@ -91,10 +92,10 @@ export const chapters=[
     decisionUnits(equalCourse,blindLessons,rfiLessons,defenceLessons,squeezeResponses,singleOpenings,fieldResponses,responseRanges)),
   chapter('2','非對稱碼量','誰能贏走多少籌碼',
     '你和開池者都有 30bb，後面卻坐著一個 10bb 的小盲。他推進來，哪些人還能再加注？',
-    decisionUnits(stacksCourse,asymLessons,boundaries('chip_'))),
+    decisionUnits(stacksCourse,asymLessons,shortBlindTables,boundaries('chip_'))),
   chapter('3','賽程中的 ICM','從開賽初期到最後兩桌',
     '先把同桌的八份籌碼固定，看剩 75%、50%、25% 時，開池和防守從哪裡開始改。追到 18%、16%、15.2% 的泡沫壓力，再看進錢圈後到最後兩桌的變化。',
-    decisionUnits(icmCourse,earlyStages,bubbleOpening,bubbleShort,bubbleDefence,bubbleBigBlind,bubbleReraises,bubbleSqueeze,bubbleBlinds,lateStages,boundaries('icm_'))),
+    decisionUnits(icmCourse,earlyStages,bubbleOpening,bubbleShort,bubbleDefence,bubbleBigBlind,bubbleReraises,bubbleSqueeze,bubbleBlinds,bubbleBlindTable,lateStages,boundaries('icm_'))),
   chapter('final-table','決賽桌','看懂整桌的籌碼分布',
     '從兩人打光的代價開始，找出誰會因此收緊開池、放掉原本能跟的牌。把短碼換個位置，再走一次同樣的行動。',
     formatUnits(finalLessons,{'final-table':'淘汰壓力與開池','final-catch':'防守與再加注','final-four':'4bet、盲戰與多人行動'},boundaries('final_table'))),

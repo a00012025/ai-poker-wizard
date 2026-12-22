@@ -1,4 +1,4 @@
-"""Independent offline fold-conditioning estimates for the CO and BTN lessons.
+"""Independent offline fold-conditioning estimates for the CO, BTN and blind lessons.
 
 Every 169-class strategy treats suits of the same class identically. We can
 fix a representative holding, expand each shover's classes into physical holdings and enumerate
@@ -27,6 +27,8 @@ GROUPS = ("pairs", "aqAk")
 BUTTON_HANDS = ("44", "55", "66", "AJo", "AKo", "QJs", "QTs", "T9s", "A9o", "KQo")
 BUTTON_FOLDS = ["f7979-" + seat for seat in POSITION_ORDER[:5]] + ["cold-7979-BTN-SB"]
 BUTTON_OPEN = "f7979-BTN"
+BLIND_FOLDS = ["as20-" + seat for seat in POSITION_ORDER[:6]]
+BLIND_HANDS = ("65o", "54s", "98s", "K5o", "22", "33")
 
 
 @dataclass
@@ -41,21 +43,23 @@ class Profile:
     folds: list[dict[str, float]]
 
 
-def _check(node, actor, line, pot, game="MTTGeneral"):
+def _check(node, actor, line, pot, game="MTTGeneral", stacks=None):
+    if stacks is None:
+        stacks = [30] * 8
     if (
         node["actor"] != actor
         or node["line"] != [line, "", ""]
         or node["mode"] != "ChipEV"
         or node["gametype"] != game
-        or node["stacks"] != [30] * 8
-        or node["depth"] != 30
+        or node["stacks"] != stacks
+        or node["depth"] != stacks[POSITION_ORDER.index(actor)]
         or node["positions"] != POSITION_ORDER
         or node["unit"] != "bb"
         or node["board"]
         or node["street"] != "preflop"
         or node["pot"] != pot
     ):
-        raise ValueError(f"Unexpected 30bb seat or line at {actor} {line}")
+        raise ValueError(f"Unexpected seat or line at {actor} {line}")
 
 
 def _strategy(node, action):
@@ -88,12 +92,12 @@ def _strategy(node, action):
     return result
 
 
-def _validate_jam(nodes, key, decision, heroes):
+def _validate_jam(nodes, key, decision, heroes, code="RAI"):
     answer = nodes.get(decision, {})
     if (
         answer.get("parent") != key
         or [a["code"] for a in answer["actions"]] != ["F", "C"]
-        or not any(a["code"] == "RAI" and a["jam"] and a["freq"] > 0 for a in nodes[key]["actions"])
+        or not any(a["code"] == code and a["jam"] and a["freq"] > 0 for a in nodes[key]["actions"])
     ):
         raise ValueError(f"No exact call after {key}")
     for hero in heroes:
@@ -181,6 +185,21 @@ def button_profile(nodes):
         raise ValueError("88 cannot shove")
     folds = [_strategy(nodes[k], "F") for k in BUTTON_FOLDS]
     return Profile("BB", jam, decision, 61.5, BUTTON_FOLDS[4:], [], shoves, folds)
+
+
+def blind_profile(nodes):
+    """BB risks its last 3bb. SB has 14bb but cannot offer more than 4bb."""
+    stacks = [50, 18, 22, 24, 16, 12, 14, 4]
+    jam = "br-as20-BTN-F"
+    decision = jam + "-R4"
+    for i, key in enumerate(BLIND_FOLDS + [jam]):
+        _check(nodes[key], POSITION_ORDER[i], "-".join(["F"] * i), 2.5, "MTTGeneral_8m", stacks)
+        if nodes[key]["parent"] != (BLIND_FOLDS[i - 1] if i else None):
+            raise ValueError(f"Wrong sequence of folds at {key}")
+    _check(nodes[decision], "BB", "-".join(["F"] * 6 + ["R4"]), 6, "MTTGeneral_8m", stacks)
+    _validate_jam(nodes, jam, decision, BLIND_HANDS, "R4")
+    folds = [_strategy(nodes[key], "F") for key in BLIND_FOLDS]
+    return Profile("SB", jam, decision, 9, [], [], _strategy(nodes[jam], "R4"), folds)
 
 
 def ratio(numerators, weights):
@@ -426,26 +445,37 @@ def study(nodes, *, hero="AJo", batches=128, per_batch=80000, seed=20261222, ver
 
 def button_study(nodes, *, batches=128, per_batch=80000, seed=20261223, verify=False):
     """Repeat BTN vs BB with the original jam range and only the 88 combinations."""
-    spot = button_profile(nodes)
-    fixed = {k: float(k == "88") for k in spot.shoves}
-    runs = [(hero, "hands") for hero in BUTTON_HANDS] + [
-        ("44", "eights"),
-        ("AJo", "eights"),
-    ]
+    return _seat_study(
+        button_profile(nodes), BUTTON_HANDS, BUTTON_FOLDS, 28,
+        batches, per_batch, seed, verify, opener=BUTTON_OPEN,
+    )
+
+
+def blind_study(nodes, *, batches=128, per_batch=80000, seed=20261224, verify=False):
+    return _seat_study(
+        blind_profile(nodes), BLIND_HANDS, BLIND_FOLDS, 3,
+        batches, per_batch, seed, verify,
+    )
+
+
+def _seat_study(spot, hands, folds, price, batches, per_batch, seed, verify, *, opener=None):
+    runs = [(hero, "hands") for hero in hands]
     output = {
         "seed": seed,
         "batches": batches,
         "perBatch": per_batch,
         "boards": BOARDS,
-        "open": BUTTON_OPEN,
         "jam": spot.jam,
         "decision": spot.decision,
-        "folds": BUTTON_FOLDS,
-        "call": 28,
+        "folds": folds,
+        "call": price,
         "pot": spot.pot,
         "hands": {},
-        "eights": {},
     }
+    if opener:
+        output.update(open=opener, eights={})
+        fixed = {k: float(k == "88") for k in spot.shoves}
+        runs.extend([("44", "eights"), ("AJo", "eights")])
     with compiled() as exe:
 
         def one(i):

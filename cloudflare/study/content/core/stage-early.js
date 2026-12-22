@@ -1,6 +1,6 @@
 import {chart} from '../../lesson-chart.js';
 import buttonData from '../../button-folds.json' with {type:'json'};
-import {buttonFigure} from '../../fold-model.js';
+import {callFigure} from '../../fold-model.js';
 import {gap} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
 import {byStage,riskLine,showdown,estimatedShare} from './stage-figures.js';
@@ -153,7 +153,7 @@ const fours={
       '先把只剩兩個人的算法做仔細一點。固定大盲的推牌策略，把合法的對手手牌和五張公牌全部算完。44 的權益從剛才快速估的 48.06% 變成 48.03%，還是離 45.95% 很遠。',
       '現在把前面五家都蓋到 BTN、小盲也蓋牌這件事加進來。很多帶低張的牌都比較容易被丟掉。你手上已經有兩張 4，另外兩張就更可能躺在這六家的棄牌裡。就算把大盲的手牌固定成 88，一路發完能看到至少一張 4 的機會，也從 19.95% 降到約 18.27%。',
       '換回大盲整段推牌範圍，計入六家棄牌後，44 的試算權益是 45.94%。再把自己的牌換成 AJo，這次反而從 52.97% 升到 55.32%。原來同一批人棄牌，對手上的兩張高牌和一對小牌方向可以完全相反。'
-    ],chart:buttonFigure(buttonData,['44','AJo'],'只算籌碼時，逐步計入前面幾家的棄牌',
+    ],chart:callFigure(buttonData,['44','AJo'],'只算籌碼時，逐步計入前面幾家的棄牌',
       '固定這一桌每個位置的打法。只看兩家時完整列舉，納入棄牌後用抽樣估計。這可以解釋大部分差距，無法從這組對照確認原解內部的算法。')},
     {title:'估計有四成九，為什麼還要蓋？',paragraphs:[
       '剩 750 人，兩個等碼玩家打光的風險溢價是 2.4 個百分點。你可能會把它直接加到 45.53%，算出約 47.93%，再拿圖裡的 49.09% 說應該跟。這一步同時混進了兩個近似。',

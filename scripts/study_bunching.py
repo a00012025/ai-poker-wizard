@@ -1,9 +1,10 @@
-"""Build the offline CO and BTN fold-conditioning lessons.
+"""Build the offline CO, BTN and blind fold-conditioning lessons.
 
 From the repository root, with a C++20 compiler on PATH:
   uv run python -m scripts.study_bunching --verify
   uv run python -m scripts.study_bunching --checks --verify
   uv run python -m scripts.study_bunching --button --verify
+  uv run python -m scripts.study_bunching --blind --verify
 Use --output to compare another deterministic run without replacing the lesson.
 """
 
@@ -11,7 +12,7 @@ import argparse
 import json
 from pathlib import Path
 
-from src.study.bunching import CHECKS, button_study, study
+from src.study.bunching import CHECKS, blind_study, button_study, study
 
 FOLDER = Path("cloudflare/study")
 
@@ -27,6 +28,7 @@ def main(argv=None):
     )
     parser.add_argument("--output", type=Path)
     variant = parser.add_mutually_exclusive_group()
+    variant.add_argument("--blind", action="store_true", help="Study the last 3bb after six folds")
     variant.add_argument(
         "--button",
         action="store_true",
@@ -43,15 +45,17 @@ def main(argv=None):
     args = parser.parse_args(argv)
     nodes = {}
     names = ("approach-actions", "cold-actions") if args.button else ("nodes", "duels", "branches")
+    if args.blind:
+        names = ("foundations", "branches")
     for path in [FOLDER / f"{k}.json" for k in names] + args.extra:
         for key, node in json.loads(path.read_bytes()).items():
             if key in nodes:
                 raise ValueError(f"Duplicate node ID {key} in {path}")
             nodes[key] = node
-    if args.button:
-        data = button_study(nodes, verify=args.verify)
-        name = "button-folds.json"
-        for key in ("hands", "eights"):
+    if args.button or args.blind:
+        data = (blind_study if args.blind else button_study)(nodes, verify=args.verify)
+        name = "blind-folds.json" if args.blind else "button-folds.json"
+        for key in ("hands", "eights") if args.button else ("hands",):
             for hero, case in data[key].items():
                 last = case["steps"][-1]
                 print(

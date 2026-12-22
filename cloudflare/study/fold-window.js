@@ -36,7 +36,7 @@ export function foldWindow(models,hand='AJo',seat='BTN',opener='CO'){
   const first=models[selected].at(-1);
   return `<div class="fold-window" data-hero-hand="${hand}" data-opener="${opener}" data-jam-seat="${seat}">
     <div class="fold-controls">
-      <div role="group" aria-label="${byHand?'開池者底牌':'全下位置'}"><span>${byHand?opener+' 底牌':'誰推？'}</span>${Object.entries(models).map(([key,rows])=>
+      <div role="group" aria-label="${byHand?opener+' 底牌':'全下位置'}"><span>${byHand?opener+' 底牌':'誰推？'}</span>${Object.entries(models).map(([key,rows])=>
         `<button type="button" data-${byHand?'holding':'jammer'}="${key}" data-model='${JSON.stringify(rows)}' aria-pressed="${key===selected}">${key}</button>`).join('')}</div>
       <div role="group" aria-label="計入哪些棄牌"><span>計入</span>${Object.entries(labels).map(([k,label])=>
         `<button type="button" data-folds="${k}" aria-pressed="${+k===first.count}">${label}</button>`).join('')}</div>

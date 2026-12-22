@@ -6,9 +6,9 @@ export function foldFigure(data,foldSeat,label,insight){
   return build(data.spots,data.call,{label,insight,foldSeat,foldHand:data.hand});
 }
 
-export function buttonFigure(data,hands,label,insight){
+export function callFigure(data,hands,label,insight,caller='BTN',pusher='BB'){
   const items=Object.fromEntries(hands.map(h=>[h,{...data.hands[h],pot:data.pot}]));
-  return build(items,data.call,{label,insight,after:1,foldSeat:'BB',foldOpener:'BTN',foldHand:hands[0]});
+  return build(items,data.call,{label,insight,after:1,foldSeat:pusher,foldOpener:caller,foldHand:hands[0]});
 }
 
 function build(items,call,chart){

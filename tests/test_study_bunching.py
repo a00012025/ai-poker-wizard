@@ -372,3 +372,59 @@ def test_agreeing_total_equity_cannot_hide_a_bad_group_or_board_rate(section, me
     group[metric] += 0.02
     with pytest.raises(ValueError):
         verify_sample(source, comparison)
+
+
+@pytest.fixture(scope="module")
+def blind_decisions():
+    raw = {}
+    for name in ("foundations", "branches"):
+        raw.update(json.loads((FOLDER / f"{name}.json").read_bytes()))
+    return {k: v for k, v in raw.items() if k.startswith(("as20-", "br-as20-"))}
+
+
+def test_only_the_four_blind_call_is_at_risk_after_six_folds(blind_decisions):
+    from src.study.bunching import blind_profile
+
+    spot = blind_profile(blind_decisions)
+    assert spot.pot == 9
+    assert spot.seat == "SB"
+    assert len(spot.folds) == 6
+    assert spot.shoves["72o"] == 0
+    assert spot.shoves["65o"] == .0001
+    assert spot.shoves["54s"] == pytest.approx(.9991)
+    assert all(row["72o"] > row["AA"] for row in spot.folds)
+    assert spot.decision == "br-as20-BTN-F-R4"
+
+
+@pytest.mark.parametrize(("key", "field", "value"), [
+    ("as20-CO", "stacks", [50, 18, 22, 24, 12, 16, 14, 4]),
+    ("br-as20-BTN-F", "parent", "as20-CO"),
+    ("br-as20-BTN-F", "mode", "ICM"),
+    ("br-as20-BTN-F-R4", "pot", 16),
+    ("br-as20-BTN-F-R4", "depth", 14),
+])
+def test_do_not_replay_another_short_stack_or_an_unmatched_shove(blind_decisions, key, field, value):
+    from src.study.bunching import blind_profile
+
+    changed = {**blind_decisions, key: {**blind_decisions[key], field: value}}
+    with pytest.raises(ValueError):
+        blind_profile(changed)
+
+
+@pytest.mark.integration
+def test_folded_cards_change_the_runout_more_than_the_opponent_mix_for_65o(blind_decisions):
+    from src.study.bunching import blind_study
+
+    source = json.loads((FOLDER / "blind-folds.json").read_bytes())
+    repeat = blind_study(blind_decisions, batches=4, per_batch=80)
+    assert source["pot"] == repeat["pot"] == 9
+    assert source["call"] == repeat["call"] == 3
+    assert source["folds"] == repeat["folds"]
+    assert set(source["hands"]) == set(repeat["hands"])
+    for hero, hand in source["hands"].items():
+        assert hand["base"] == pytest.approx(repeat["hands"][hero]["base"], abs=1e-10)
+        assert [s["folds"] for s in hand["steps"]] == [4, 6]
+    result = source["hands"]["65o"]["steps"][-1]
+    assert result["runout"] < -.025 < result["composition"] < 0
+    assert source["hands"]["K5o"]["steps"][-1]["runout"] > 0
+    assert 0 < 9 * result["equity"] - 3 < .1
