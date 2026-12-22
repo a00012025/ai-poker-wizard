@@ -19,19 +19,23 @@ const callers={
   '40-UTG':'ft-8032-UTG-BB-R2',
   '50-BTN':'ft-8033-BTN-BB-R2p1'
 };
-function spot(depth,seat,hand,defence){
+function spot(depth,seat,hand,defence,replies){
   const a=multi(depth,seat),b=single(depth,seat);
   const x='c'+depth+'-BB-'+seat,y=callers[depth+'-'+seat];
-  return {a,b,x,y,openingPair:{multi:a,single:b,hand},
+  const responseIds=Object.keys(replies);
+  return {a,b,x,y,back:responseIds[0],openingPair:{multi:a,single:b,hand},
     lesson:{
-      topic:depth<=25?'short_rfi':'rfi',focus:hand,focusByNode:{[x]:defence,[y]:defence},
-      nodeIds:[a,b,x,y]
+      topic:depth<=25?'short_rfi':'rfi',focus:hand,focusByNode:{[x]:defence,[y]:defence,...replies},
+      nodeIds:[a,b,x,y,...responseIds]
     }};
 }
 const cards=(id,h,code)=>round(100*opposition(nodes[id],h).find(g=>g.code===code).share);
 const callShift=(d,p)=>round(rate(callers[d+'-'+p],'C')-rate('c'+d+'-BB-'+p,'C'));
-const btn=spot(50,'BTN','43s','74o'),early=spot(40,'UTG','65s','64o');
-const near=spot(30,'UTG','KTo','J7o'),co=spot(20,'CO','A6o','AA');
+const btn=spot(50,'BTN','43s','74o',{'ft-8033-BTN-BB-R2p1-R9p97':'43s'});
+const early=spot(40,'UTG','65s','64o',{'ft-8032-UTG-BB-R2-R8p5':'65s'});
+const near=spot(30,'UTG','KTo','J7o',{'ft-7979-UTG-BB-R2-RAI':'AQo'});
+const coJam='ft-7927-CO-BB-R2-RAI';
+const co=spot(20,'CO','A6o','AA',{'ft-7927-CO-BB-R2-R6':'A5s',[coJam]:'A5s'});
 
 const earlyLow={
   ...early.lesson,id:'core-opening-early-low',
@@ -84,6 +88,17 @@ const earlyLow={
       chart:chart('大盲跟注比棄牌多拿多少？',()=>['64o','72s'].flatMap(h=>[
         [h+' 對 2.3',callEV(early.x,h)],[h+' 對 2',callEV(early.y,h)]
       ]),'64o 實際拿回的底池比例下降，打平需要的比例降得更多。72s 也跨到了能跟的一側。',null,'bb')
+    },
+    {
+      title:'大盲加到 8.5bb，怎麼反而是 44 留不下來？',
+      paragraphs:[
+        '回到 40bb 開 2bb。這次大盲加到 8.5bb，換 UTG 決定。補 6.5bb，跟完底池 18.5bb，打平得拿回 35.14%。如果發完五張牌再比大小，對大盲這批加注，44 約有 42.56% 權益，65s 只有 34.55%。照這個排序，會先留下誰？',
+        '實際上 44 全蓋，65s 跟了約 85%。把剛才算大盲 64o 的方法反過來用。44 跟注比蓋牌少 0.298bb，平均只拿回 6.20bb，約占底池 33.52%。65s 多拿約 0.005bb，剛好在打平附近。',
+        '想想大盲拿 AKo，翻牌 K♠️7❤️4☘️，44 當然很想繼續。換成 A♠️9❤️2☘️，對上 AK 已經落後，遇到沒中的 KQ 雖然領先，面對連續下注仍可能被迫蓋掉。很多原本可以贏的底池，不一定能看到河牌。',
+        '換成 6❤️5❤️，在 A♠️9❤️2☘️ 至少還有兩種後門機會，轉牌來 3、4 或紅心都能繼續發展。再看 7♠️4❤️2☘️，現在有兩頭順，碰到願意付錢的高對，補中後還能收。這些是理解差距的例子，兩手最後差多少，還是看所有翻牌算完的跟注收益。'
+      ],
+      chart:chart('UTG 再補 6.5bb，比放棄開池多拿多少？',()=>['65s','44','98s'].map(h=>[h,callEV(early.back,h)]),
+        '65s 和 98s 都靠近零。44 的差距大得多，拿口袋對照著跟才是這裡代價比較高的錯誤。',null,'bb')
     },
     {
       title:'再回到 UTG，哪個選擇比較容易沿用？',
@@ -151,6 +166,16 @@ const priceException={
         const p=i?'2':'2.1';
         return [['對 '+p+' 跟',callEV(id,'QJs')],['對 '+p+' 推',gap(id,'QJs','RAI','F')]];
       }),'跟和推都比棄牌好。比較同一個價格下，綠色和紫色之間還剩多少差距。',['call','jam','call','jam'],'bb')
+    },
+    {
+      title:'要不要記 UTG 用 AQo 接推的頻率？',
+      paragraphs:[
+        '從大盲換回 UTG。開到 2bb 被推，要補 28bb，跟完 61.5bb，打平要 45.53% 權益。KTo 硬接比放棄少 6.80bb，AKo 跟進多 5.54bb。AQo 剛好在兩邊中間，接與蓋的差距只有約 0.04bb。',
+        '回頭檢查這個問題本身有多常發生。面對 UTG 開到 2.1bb，大盲約 0.66% 全下。改成開 2bb，全下只剩 0.0246%。即使每一次都發到大盲面對這次開池，也要約四千次才會碰到一次推。',
+        '這麼少出現的分支裡，AQo 跟約兩成，77 也跟約兩成。即使兩個百分比很像，也不適合拿來界定接推的界線。只要對手把原來用來小 3bet 的幾組牌改成推，整個全下範圍就很不一樣了。實戰碰到常推的對手，先找出多出來的是小口袋對、弱一點的 A，還是原本小加的強牌。'
+      ],
+      chart:chart('開到 2bb，真的被大盲推回來時，跟注比蓋牌多拿多少？',()=>['KTo','AQo','AKo'].map(h=>[h,callEV(near.back,h)]),
+        '這是極少走到的全下分支。拿它來分辨明顯不夠接的 KTo 與邊界上的 AQo，不宜照抄混合比例。',null,'bb')
     },
     {
       title:'這個例外離開 30bb 還在嗎？',
@@ -221,6 +246,17 @@ const buttonLow={
       ]),'用平跟的牌當分母，沒有算進兩盲直接蓋牌或再加注的收益。')
     },
     {
+      title:'如果大盲加到將近 10bb，43s 跟 54s 還一樣嗎？',
+      paragraphs:[
+        '回到那份開 2.1bb 的解。大盲大約有 15.64% 的牌加到 9.97bb。現在輪到 BTN，再補 7.87bb，跟完底池 21.44bb。前面開的 2.1bb 已經在裡面了，這次只需要判斷值不值得再放 7.87bb。',
+        '43s 對這批牌的估計權益有 34.07%，54s 有 35.70%，都低於打平要拿回的 36.71%。看實際的跟注收益，43s 全蓋，54s 卻幾乎全跟。把跟注收益加回那筆補款，兩手分別拿回底池的 34.59% 和 37.32%。',
+        '哪裡多了一些機會？從 A2345、23456、34567 一路往上數，兩張底牌都用到的順子，43s 到這裡就結束了。54s 還多一種 45678。例如翻出 8♠️7❤️6☘️，54 已經成順，43 只能等 5，而且補到還要擔心對方的 9。',
+        '再試試用 64s。雖然兩張都比 43s 大，中間少了 5，能同時用到兩張底牌的順子也只有三種。這一手碰到大盲加注同樣要放棄。順子路徑能幫忙挑出值得比較的牌，最後還要算對方有多少牌會付到下一街。'
+      ],
+      chart:chart('BTN 對大盲加到 9.97bb，跟注相對於蓋牌的收益',()=>['43s','54s','64s'].map(h=>[h,callEV(btn.back,h)]),
+        '43s 在開池時賺約 0.009bb，遇到這個價格硬跟一次，卻少拿約 0.45bb。兩個數字各自以輪到你時為起點。',null,'bb')
+    },
+    {
       title:'碼量少十個大盲，開一樣小還有用嗎？',
       paragraphs:[
         '這次固定看 Single Size。40bb 和 50bb 都開到 2.1bb，大盲跟完的底池也一樣大。差別在身後還能打 37.9bb 或 47.9bb。40bb 時，43s 又全部蓋回去。',
@@ -289,6 +325,18 @@ const cutoffAce={
         ...['A6o','86s'].map(h=>[h+' 對推',equity(co.y,h,'RAI')]),
         ...['A6o','86s'].map(h=>[h+' 對跟',equity(co.y,h,'C')])
       ],'43.37% 只適用於接全下。平跟那兩列拿來比較牌力，不能套這個門檻。',['jam','jam','call','call'])
+    },
+    {
+      title:'明明 A6o 大一點，怎麼面對 6bb 反而先蓋？',
+      paragraphs:[
+        '再往旁邊移一格，把 A6o 換成 A5s。拿 A6o 時，大盲加到 6bb 的估計機會是 2.95%，拿 A5s 時是 2.93%。兩手都擋到一張 A。被加注以後，兩手還能做一樣的決定嗎？',
+        '補 4bb，底池到 13.5bb，雙方各剩 14bb。A6o 跟比蓋少 0.208bb，平均拿回約 3.79bb。A5s 跟比蓋多 0.848bb，平均拿回約 4.85bb。前者全蓋，後者幾乎全跟。',
+        '手上換成 A❤️5❤️。翻出 K❤️8❤️2☘️，有最大同花聽牌，遇到大注也可以繼續。換成 4♠️3🔷2☘️，A5 已經有順子，A6 只有等 5。面對同一批 AA、KK、AKs，能在沒有頂對的時候繼續玩，差別就很大。',
+        '現在把價格換成 20bb 全下。A5s 仍然比 A6o 有利，但已經沒有補中以後再收一筆的機會。兩手都全蓋。把開池前的阻擋效果、被小加注後能拿回的籌碼和接推的權益分別看，才知道哪一關開始分開。'
+      ],
+      chart:chart('CO 用這兩手跟注，和當場放棄相比',()=>['A6o','A5s'].flatMap(h=>[
+        [h+' 對 6',callEV(co.back,h)],[h+' 對推',callEV(coJam,h)]
+      ]),'86s 在這份解開池時已經蓋掉，不能把缺少的回應當成遇到加注才蓋。',null,'bb')
     },
     {
       title:'回到翻前，先管哪一手開錯的代價？',
