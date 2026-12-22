@@ -161,9 +161,9 @@ export const squeezeReplies=[
     focus:'AJo',tags:['ChipEV','50bb','擠壓','squeeze','BTN','SB','BB','AJo','AJs','ATo','價值加注'],
     nodeIds:[ace,'c50-BTN','d50-BTN-SB-2',...replies(ace)],
     focusByNode:{'d50-BTN-SB-2':'ATo',[ace+'-raise']:'ATo',[ace+'-raise-F']:'ATo',[ace+'-jam']:'A9s',[ace+'-jam-F']:'A9s'},
-    intro:'各 50bb，BTN 開到 2.3bb，小盲補到 2.3bb，大盲拿 A♠️J🔷。你面前有 6.6bb，身後還有 49bb。要拿這麼多去搶這麼少，我會先想知道，真的被接時，有沒有機會看到對手翻出一手踢腳比 J 差的 A？',
-    question:'先猜 ATo 和 A9s。按鈕位自己開池會不會接？若他蓋掉，小盲又願意拿哪一手跟到底？',
-    feedback:'兩家都有 ATo 會接，A9s 也都有。可是先開池的 BTN 和原本補盲的 SB，帶到這一步的 ATo 差了好幾倍。這是大盲拿 AJo 推，最值得先算的一段。',
+    intro:'各 50bb，BTN 開到 2.3bb，小盲補到 2.3bb，大盲拿 A♠️J🔷。底池有 6.6bb，大盲身後還有 49bb。如果直接推，對手願不願意拿踢腳比 J 差的 A 來接？',
+    question:'先看 ATo 和 A9s。BTN 開池後願意拿哪一手接？若他蓋掉，原本只跟的小盲又會怎麼選？',
+    feedback:'兩家都會拿 ATo 和 A9s 接。不過，BTN 開池和小盲平跟之後，兩家還能拿來接推的 ATo 差了好幾倍。要知道大盲用 AJo 推能向誰收錢，得先算清楚這些組合。',
     sections:[
       {title:'從 A9o 往上，哪一手開始值得直接推？',paragraphs:[
         'BTN 在這桌開到 2.3bb 的比例有 54.04%，A9o、ATo、AJo 都在裡面。小盲有 15.63% 跟。輪到大盲時，原解提供補 1.3bb、加到 10.3bb、直接推，當然也能蓋。',
