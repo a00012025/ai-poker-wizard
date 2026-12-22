@@ -97,3 +97,24 @@ test('When UTG+1 and BB fold, LJ has 97.7bb to pay. An extra tenth of a queen pa
   assert.equal(price[2],stress[1]);
   assert.deepEqual(stress,[1.509,.293,-.876]);
 });
+
+test('the bottom set can face either top pair or a bigger set, counting joint cases once per class',()=>{
+  assert.deepEqual(values('deuces')[6],[48.05,22.4,6.16,7.79]);
+  assert.deepEqual(values('eights')[7],[26.68,10.87,8.06]);
+});
+
+test('a low connected board and a flush draw can each reverse the heads-up rank of the same preflop classes',()=>{
+  assert.deepEqual(values('seven')[6],[15.74,37.9,58.87,35.9]);
+  assert.deepEqual(values('wheel')[6],[87.18,79.31,60.48,39.73]);
+});
+
+test('both players show the same category on overlapping deals, but cannot both hold a specific card',async()=>{
+  const {holdingShares}=await import('./study/content/preflop/joint-folds.js');
+  const id='d100-BTN-SB-2';
+  const shared=holdingShares(id,'As5d',h=>/^A[KQJT9876]/.test(h));
+  assert.deepEqual([shared.opener,shared.response,shared.both,shared.either].map(p=>+(p*100).toFixed(2)),
+    [13.95,16.79,1.76,28.98]);
+  const card=holdingShares(id,'As5d',(_,c)=>c.includes('Ad'));
+  assert.equal(card.both,0);
+  assert.ok(card.opener>0&&card.response>0);
+});

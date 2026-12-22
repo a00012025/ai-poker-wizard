@@ -34,6 +34,9 @@ function joint(first,second,key){
     pairs.set(h.key,w);
   }
   for(const h of first){
+    // If a card is present in every possible second hand, this first
+    // hand is impossible. Subtracting the overlap can leave roundoff.
+    if(cards[h.i]===total||cards[h.j]===total)continue;
     legal+=h[key]*(total-cards[h.i]-cards[h.j]+(pairs.get(h.key)??0));
   }
   return legal;
@@ -47,9 +50,8 @@ export function jointFolds(first,second,hero){
   return joint(a,b,'mass')/joint(a,b,'reach');
 }
 
-// Conditional on an open and one response. Count a matching deal only once
-// if both hands satisfy the predicate. No later response is assumed.
-export function eitherPlayerHas(responseId,knownCards,matches,action='C'){
+// Conditional on an open and one response. No later response is assumed.
+function dealsAfterOpen(responseId,knownCards,action){
   const response=nodes[responseId],opener=nodes[response.parent];
   const prior=response.line[0].split('-').filter(c=>c!=='F');
   if(prior.length!==1||!prior[0].startsWith('R')||prior[0]==='RAI'||
@@ -62,6 +64,21 @@ export function eitherPlayerHas(responseId,knownCards,matches,action='C'){
   const a=holdings(response.parent,cards,prior[0]),b=holdings(responseId,cards,action);
   const total=joint(a,b,'mass');
   if(!total)throw Error('No legal response '+responseId+' '+action);
+  return {a,b,cards,total};
+}
+
+// For a single union, only the complement needs another pass.
+export function eitherPlayerHas(responseId,knownCards,matches,action='C'){
+  const {a,b,cards,total}=dealsAfterOpen(responseId,knownCards,action);
   const misses=h=>h.mass>0&&!matches(h.name,cards[h.i]+cards[h.j]);
   return 1-joint(a.filter(misses),b.filter(misses),'mass')/total;
+}
+
+// Marginal chances conditional on both actions. Count the overlap once.
+export function holdingShares(responseId,knownCards,matches,action='C'){
+  const {a,b,cards,total}=dealsAfterOpen(responseId,knownCards,action);
+  const hit=h=>h.mass>0&&matches(h.name,cards[h.i]+cards[h.j]);
+  const x=a.filter(hit),y=b.filter(hit);
+  const opener=joint(x,b,'mass')/total,response=joint(a,y,'mass')/total,both=joint(x,y,'mass')/total;
+  return {opener,response,both,either:opener+response-both};
 }

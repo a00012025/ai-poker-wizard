@@ -1,8 +1,10 @@
 import nodes from '../../data.js';
-import {deck} from '../../board.js';
 import {squeezeOpening} from '../../coverage.js';
 import {gap} from '../../frequency.js';
-import {classes,handClass,handFrequency} from '../../hand-classes.js';
+import {classes} from '../../hand-classes.js';
+import {percent} from '../core/defence-ranges.js';
+import {onFlop} from './flop-showdown.js';
+import {eitherPlayerHas,holdingShares} from './joint-folds.js';
 import {chart} from '../../lesson-chart.js';
 import {opposition} from '../../opposition.js';
 import {rate} from '../../third-weights.js';
@@ -82,29 +84,9 @@ function suitedSeven(){
   ];
 }
 
-// Condition on BTN opening and SB calling, with interchangeable suits per
-// class. Exclude hero and pairs that conflict before adding action weights.
 function higherAce(hero){
-  const unseen=deck.filter(c=>!hero.includes(c));
-  function range(id,code){
-    const n=nodes[id],index=n.actions.findIndex(a=>a.code===code),out=[];
-    for(const [i,a] of unseen.entries())for(const b of unseen.slice(i+1)){
-      const h=handClass(a+b),p=handFrequency(h,n.hands[h])[index];
-      if(p)out.push({a,b,p,strong:h[0]==='A'&&'KQJT9876'.includes(h[1])});
-    }
-    return out;
-  }
-  const button=range(open,'R2.3'),blind=range(flat,'C');
-  let total=0,btn=0,sb=0,both=0;
-  for(const x of button)for(const y of blind){
-    if(x.a===y.a||x.a===y.b||x.b===y.a||x.b===y.b)continue;
-    const w=x.p*y.p;
-    total+=w;
-    if(x.strong)btn+=w;
-    if(y.strong)sb+=w;
-    if(x.strong&&y.strong)both+=w;
-  }
-  return [btn,sb,both,btn+sb-both].map(v=>round(100*v/total,2));
+  const {opener,response,both,either}=holdingShares(flat,hero,h=>/^A[KQJT9876]/.test(h));
+  return [opener,response,both,either].map(percent);
 }
 
 // SB shoves. BB and the initial raiser fold, leaving LJ to close the action.
@@ -173,7 +155,16 @@ export const squeezeHundred=[
         'BTN 開、小盲跟，換成大盲拿 22。30bb 和 35bb 都是全推，40bb 還有 17% 推，到 50bb 就全部跟。這次沒有人在身後，少的是自己後手的籌碼。',
         '面對兩個比較寬的範圍，許多兩張高牌跟你都有一戰之力。短碼全下有機會讓兩家一起放棄。到 100bb，要為同一件事多押很多，跟注還是只要再補 1.3bb。'
       ],chart:chart('BTN 開、小盲跟，大盲的 22 推比跟多賺多少？',()=>byDepth(last,id=>gap(id,'22','RAI','C')),
-        '80bb 到 100bb，推的劣勢反而縮小。兩桌都沒有一手牌實際選擇全下，別把這個差距解讀成愈深又愈想推。','jam','bb')}
+        '80bb 到 100bb，推的劣勢反而縮小。兩桌都沒有一手牌實際選擇全下，別把這個差距解讀成愈深又愈想推。','jam','bb')},
+      {title:'22 中了暗三條，最希望旁邊發哪張高牌？',paragraphs:[
+        '再回到 UTG 開池、LJ 跟注，HJ 拿 2♠️2🔷。假設後面的人都蓋掉。翻牌發 A❤️7☘️2❤️，或是 J❤️7☘️2❤️。兩次都中最小的暗三條，哪一次更容易找到一手願意付錢的頂對？',
+        '拿掉自己的兩張牌和三張翻牌，把 UTG 會開的底牌和 LJ 會跟的底牌配在一起，兩家不能用到同一張牌。先數至少一家剛好有頂對的情況。前一桌的 AK、AQ 都算，A7 已經是兩對，AA 是更大的暗三條，要分開看。',
+        '換成 J 高，AK、AQ 都還沒中，AJ、KJ 這些頂對才補進來。UTG 有 JJ 的機會，跟他在 A 高有 AA 的機會差不多。差別在 LJ，AA 全部拿去 3bet，JJ 卻有 47.5% 會留下來跟。'
+      ],chart:chart('HJ 拿 22，UTG 和 LJ 至少一家有這類牌的機率',()=>
+        [true,false].flatMap(pair=>['A','J'].map(top=>[top+' 高 · '+(pair?'頂對':'更大三條'),
+          percent(eitherPlayerHas('d100-UTG-LJ-2','2s2d'+top+'h7c2h',h=>pair?
+            h.length===3&&h.includes(top)&&!/[72]/.test(h):h===top+top||h==='77'))])),
+        'A 高中暗三條，約一半會遇到頂對。J 高只剩兩成多，遇到更大暗三條的機會還高一點。這兩欄可以同時發生。UTG 拿頂對、LJ 拿暗三條就各算一次。這裡只算到翻牌出現時的組成，沒有假定頂對會付幾街。',null,'%',2)}
     ],
     transfer:'同樣 100bb，UTG 開、UTG+1 跟，HJ 的 22 是不是應該因為前面兩家太強就全蓋？',
     resolution:'這條線沒有算平跟，只能說兩種加注都不如蓋牌。把平跟者換成 LJ，HJ 又可以跟，而且只比蓋多約 0.08bb。兩桌同時換了平跟者和可選動作。',
@@ -231,7 +222,15 @@ export const squeezeHundred=[
         '差別在於按鈕位本來就開得更寬。再看小盲，扣掉 88，拿 A8o 或 A9o 先跟進來的合計仍約有十六組。88 擋到一部分 A8o，卻不擋 A9o。遇到 A9o 放棄，少給兩張高牌反超的機會。要是對方繼續，還得確認哪些是較小的對子和現在落後的高牌。'
       ],chart:chart('換三組對手，大盲拿 88 擠壓比只跟多賺多少？',()=>closes.map((id,i)=>[
         ['UTG+1 開，HJ 跟','CO 開，SB 跟','BTN 開，SB 跟'][i],extra(id,'88')
-      ]),'從第一桌到最後一桌，差額移動約 0.8bb。只記得大盲 88 習慣平跟，會漏掉最後一桌。','raise','bb')}
+      ]),'從第一桌到最後一桌，差額移動約 0.8bb。只記得大盲 88 習慣平跟，會漏掉最後一桌。','raise','bb')},
+      {title:'假設三桌都只跟，88 在同一張低牌面有多安全？',paragraphs:[
+        '讓 BB 都拿 8♠️8☘️ 補到 2.3bb，翻牌都來 7❤️4☘️2🔷。這次連 BTN 開、SB 跟那桌也先假設只跟。牌面沒有任何一張高過 8，還怕誰？',
+        '先把 99 到 AA 列出來，逐組配對開池和第一家平跟的底牌。兩家只要有一家拿到這六種口袋對就算一次。如果開池的是 UTG+1，光是他就約有 15.7%。HJ 約有 13.0%，兩家都有約 2.0%，所以合起來約 26.7%。',
+        '換成 BTN 開、SB 跟，兩人有更大口袋對的機會各剩約 5.7% 和 2.5%。兩邊都變了。要是只看小盲，會漏掉開池者手上那一大段差異。'
+      ],chart:chart('翻牌 7、4、2，兩家至少一家拿 99 到 AA 的機率',()=>
+        [['UTG+1','HJ'],['CO','SB'],['BTN','SB']].map(([o,c])=>[o+' 開 '+c+' 跟',
+          percent(eitherPlayerHas('d100-'+o+'-'+c+'-2','8s8c7h4c2d',h=>['99','TT','JJ','QQ','KK','AA'].includes(h)))]),
+        '最後一桌約 8%。88 在這裡較少撞上更大的口袋對，翻前也更有餘地加注。圖中仍是兩家原本進池的牌，沒有把對手遇到 12bb 以後的範圍當成一樣。暗三條和兩對另外算，8% 也不能拿來當作 88 的落後機率。',null,'%',2)}
     ],
     transfer:'按鈕位開、小盲跟，換大盲拿 77。還能照 88 全部加到 12bb 嗎？',
     resolution:'這手改成全跟。77 加注比平跟少約 0.067bb。小盲的 88 原本跟進約 2.52 組，換成 77 就全部可能出現，而且都比自己大。',
@@ -285,7 +284,14 @@ export const squeezeHundred=[
         '這次 72s 約 91% 棄牌，跟注 EV 卻只從 100bb 的 0.002bb 變成接近零。50bb、60bb、80bb 和 100bb 這四桌，平跟和棄牌的差距都在 0.002bb 左右或更小。',
         '如果對手不太拿中等牌力在小盲跟，先回去看他的平跟範圍裡剩下多少強牌。這種本來就打平的 72s 可以優先檢討。換成 32s，100bb 那桌跟注還有約 0.18bb，不必跟著一起放掉。'
       ],chart:chart('UTG 開、小盲跟，大盲 72s 跟注相對棄牌的 EV',()=>byDepth(low,id=>callEV(id,'72s')),
-        '30bb 開 2.1bb，35bb 開 2.2bb，之後開 2.3bb。短碼還有少付一點的好處。接近零的混合頻率會受收斂誤差影響。','call','bb')}
+        '30bb 開 2.1bb，35bb 開 2.2bb，之後開 2.3bb。短碼還有少付一點的好處。接近零的混合頻率會受收斂誤差影響。','call','bb')},
+      {title:'最上面那張牌從 K 換成 7，哪一手追了回來？',paragraphs:[
+        '回到 UTG 開、小盲先跟。要看清楚 3♠️2♠️ 多了哪一條贏法，先只拿小盲的平跟範圍來對照。翻牌 K🔷5❤️4☘️，拿 7♠️2♠️，下一張就算來 3，還是缺 A 或 6。拿 3♠️2♠️，下一張 A 或 6 都能直接成順。',
+        '把 K 換成 7。32 還是兩頭順聽牌，72 卻有頂對了。對手拿 AQ，原本兩手都要想辦法追過 A 高，現在 72 可以靠這一對直接贏。'
+      ],chart:chart('只對小盲的平跟範圍，大盲在兩張翻牌各有多少攤牌權益？',()=>
+        ['K','7'].flatMap(r=>['7','3'].map(h=>[r+' 高 · '+h+'2s',
+          onFlop('d100-UTG-SB-2','C',r+'d5h4c',h+'s2s')])),
+        '32 在這兩張牌面都約有三成六到三成八。72 沒中對時只剩約 16%，換成頂對卻有約 59%。先按小盲平跟比例分配花色，移除已知牌再發完轉河。這是拆開看其中一家，沒有算 UTG 的牌，也沒有假設自己一定能便宜看到河牌。',null,'%',1)}
     ],
     transfer:'如果拿到的是 7♠️2🔷，還能在小盲平跟時一起防守嗎？',
     resolution:'100bb，UTG 開、小盲跟，72o 跟比蓋少約 0.24bb。兩張底牌無法一起用來成花，原本就少的強牌機會又少了一段。',
@@ -339,7 +345,14 @@ export const squeezeHundred=[
         '同樣按鈕位開、小盲跟。50bb 大盲的 A5s 加到 10.3bb，比平跟少 0.292bb。到 80bb 還少約 0.15bb，100bb 卻只差 0.005bb。四桌都選全跟，犯錯的代價卻差很多。',
         '再往下看 30bb，A5s 和 A5o 都直接推。那桌拿 A5s 直接推比只跟多約 0.10bb，A5o 也多約 0.09bb。對照 100bb 的微小差距，這裡才有理由把兩手一起改成全下。'
       ],chart:chart('大盲的 A5s，非全下擠壓比只跟多賺多少？',()=>byDepth(last.slice(3),id=>extra(id,'A5s')),
-        '都在零以下。從 50bb 到 100bb，開池一樣是 2.3bb，擠壓的尺寸和兩家原本的範圍也在變。','raise','bb')}
+        '都在零以下。從 50bb 到 100bb，開池一樣是 2.3bb，擠壓的尺寸和兩家原本的範圍也在變。','raise','bb')},
+      {title:'同花多賺的那一個盲注，只有中 A 時才看得到嗎？',paragraphs:[
+        '大盲先跟。把 A♠️5♠️ 跟 A♠️5🔷 各自拿去對小盲的平跟範圍。翻牌 A☘️8♠️4♠️，兩手都中頂對。前者有九張還沒看見的黑桃，下一張就有機會補成最大同花。後者要轉河都來黑桃。',
+        '再把 A☘️ 換成 K☘️，兩手都只剩 A 高。假設小盲拿 KQ，碰上一張 5 還是落後。此時能用一張牌補到同花，跟需要兩張的差距就更明顯了。'
+      ],chart:chart('只對小盲的平跟範圍，兩手 A5 的攤牌權益',()=>
+        ['A','K'].flatMap(r=>['s','d'].map(s=>[r+' 高 · A5'+(s==='s'?'s':'o'),
+          onFlop(flat,'C',r+'c8s4s','As5'+s)])),
+        '移除已知牌，依小盲原本的組合逐一發完轉河。中 A 時差約八個百分點，沒中對的 K 高牌面差了二十個以上。這裡只對一家，沒把 BTN 也算進勝率。回頭比較小加跟平跟，兩條路都能用上這份同花潛力。',null,'%',1)}
     ],
     transfer:'換成小盲蓋牌，還能說 A5o 比 A5s 適合加嗎？',
     resolution:'按鈕位單獨開，大盲的加注重心又回到 A5s。A5o 加或跟的 EV 在這桌也幾乎一樣，不能把混合的方向當成哪一手一定要加。',
