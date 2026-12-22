@@ -1,7 +1,7 @@
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
 import {gap} from '../../frequency.js';
-import {opening,premium,versus,points,ev} from './seat-evidence.js';
+import {opening,premium,versus,points,ev,combos} from './seat-evidence.js';
 
 const left='f17532-CO',right='f17528-CO';
 const leftChip='f8037-CO',rightChip='f8049-CO';
@@ -10,6 +10,7 @@ const icm34='ft-17532-CO-BB-R2p1',icm22='ft-17528-CO-BB-R2p1';
 const cover='t17636-CO',covered='f17638-CO';
 const coverChip='s17636-CO',coveredChip='f8051-CO';
 const defend='t17636-BB-CO',catchJam='t17636-BB-CO-jam';
+const defend45='ft-17638-CO-BB-R2',toNine=defend45+'-R9',toForty=defend45+'-R40';
 const entry=id=>+(100-rate(id,'F')).toFixed(2);
 
 export const cutoffSeats=[
@@ -86,8 +87,9 @@ export const cutoffSeats=[
   },
   {
     id:'seat-cover',title:'CO 拿 40bb，為什麼 33 願意推 20bb，換個大盲卻連 2bb 都省了？',
-    ...opening(17636,4,7,'33','jam',['40bb','換座','有效全下','98s','BB'],
-      [cover,coverChip,covered,coveredChip,defend,catchJam],{[defend]:'44',[catchJam]:'55'}),
+    ...opening(17636,4,7,'33','jam',['40bb','換座','有效全下','98s','BB','9bb','3bet','99','TT'],
+      [cover,coverChip,covered,coveredChip,defend,catchJam,defend45,toNine,toForty],
+      {[defend]:'44',[catchJam]:'55',[defend45]:'A2o',[toNine]:'98s',[toForty]:'99'}),
     intro:'千人一般賽最後八人，前面蓋到 CO。你拿 3❤️3☘️，自己有 40bb，後面剩 20、10、15bb。假如想讓三家都面對全下，到底要推出多少？現在把原本在 UTG 的 45bb 換到大盲，再發一次 33。',
     question:'如果決定不打光，兩次都還能開到 2bb。哪一桌更願意用小尺寸保留 33？',
     feedback:'第二桌只有約 2% 會這樣做，第一桌一次也沒用。原因卻不一樣，第一桌整批改推到 20bb，第二桌幾乎全蓋。把同花 98 一起放進來，兩桌的取捨會更清楚。',
@@ -111,7 +113,7 @@ export const cutoffSeats=[
       {title:'在 33 和 98s 之間做一次交換',paragraphs:[
         '回到兩張決賽桌。33 在第一桌全推，98s 幾乎全蓋。第二桌換成 33 幾乎全蓋，98s 四組全開小。兩桌的平均碼量、自己的籌碼和位置都相同，真正要拿來打的金額差很多。',
         '第一桌的 33 可以讓沒配對的高張現在就決定要不要打到底。第二桌的 98s 若開小，假設只剩大盲跟注，翻牌底池 5.5bb，最少還有 38bb 能打。換回第一桌，同一條路大盲只剩 13bb。這是翻後有位置的同花連張可以利用的差別。',
-        '但大盲必須願意平跟，才會出現那個翻牌。45bb 那桌沒有收錄大盲的同線回應。能驗證的是 CO 願意多開哪些牌，不能直接斷定大盲一定會讓 98s 更常看到翻牌。',
+        '但大盲必須願意平跟，才會出現那個翻牌。先去看 15bb 的大盲怎麼處理口袋對，再拿 98s 一起走過兩桌的大盲，查一查他究竟有多常讓你只付 2bb 就看到翻牌。',
       ],chart:chart('第一桌的 33 推 20bb，其餘三列看開到 2bb 的比例',()=>[
         ['33 推 20',rate(cover,'R20','33')],['33 對 BB 45',rate(covered,'R2','33')],
         ['98s 對 BB 15',rate(cover,'R2','98s')],['98s 對 BB 45',rate(covered,'R2','98s')],
@@ -130,6 +132,35 @@ export const cutoffSeats=[
         ['33 推 20',gap(cover,'33','R20','F')],['33 推 40',gap(covered,'33','R40','F')],
         ['98s 對 BB 15',gap(cover,'98s','R2','F')],['98s 對 BB 45',gap(covered,'98s','R2','F')],
       ],'把金額寫在動作旁邊。33 的兩個「推」要承擔的上限相差一倍，98s 兩次開小卻都只先投 2bb。',null,ev)},
+      {title:'換到 45bb 大盲，98s 真的更常看得到翻牌嗎？',paragraphs:[
+        '現在兩桌都讓 CO 拿 9♠️8♠️ 開到 2bb，按鈕位、小盲蓋牌。扣掉手上的兩張牌，15bb 大盲只有約 24% 平跟，還有約 16% 直接推。換成 45bb 的大盲，平跟變成約 66%，直接推卻只剩約 2%。',
+        '看大盲的 44 就知道一部分平跟從哪裡來。面對同一個 2bb，短的時候六組都推，現在六組都跟。拿 55、66 和 AQo 也是一樣。這些原本會讓 98s 立刻面對一大筆下注的牌，現在只花 2bb 就有機會在翻牌後跟它們打。',
+        '代價也很明顯。大盲更少蓋掉了。98s 對這兩段平跟的估計權益從約 45% 上升到約 48%，兩次都不到一半。能不能靠位置、聽順和聽花的機會賺到錢，還得看後面怎麼打。單看平跟率只能確認這條路變得常見。',
+      ],chart:chart('CO 拿 98s 開到 2bb，輪到大盲時的估計平跟和直接推',()=>[
+        ['15bb 跟',versus(defend,'98s','C','share')],['45bb 跟',versus(defend45,'98s','C','share')],
+        ['15bb 推',versus(defend,'98s','R15','share')],['45bb 推',versus(defend45,'98s','R40','share')],
+      ],'第一桌 98s 幾乎全蓋，這裡假設改成開小。固定各家原策略，未計入前面幾家蓋牌的內容。45bb 那桌的有效全下只到 40bb。',['call','call','jam','jam'])},
+      {title:'有位置又有同花連張，大盲加到 9bb 要跟嗎？',paragraphs:[
+        '大盲加到 9bb。你原本付了 2bb，還要補 7bb。跟完底池 19.5bb，若能直接攤牌，打平需要約 36%。98s 對這段加注範圍約有 45% 權益，看起來很夠。',
+        '現在把跟完還有的籌碼放回來。你手上剩 31bb，超過一個半底池。大盲這段牌有六組 AA 和六組 KK，還有不少 A2o、A3o。翻牌只中一張 9，遇到連續下注，對手拿哪一段牌會讓你的決定完全不同。沒打到河牌就蓋掉的那些次數，原本估進去的兩對和三條就都拿不到。',
+        '原解 98s 全蓋。往口袋對看，33 和 44 也全蓋，55 有約 43% 跟，66 變成約 60%，到了 77 約九成跟。先花 2bb 爭取看翻牌有利可圖，並不代表要一路補到 9bb。',
+      ],chart:chart('CO 遇到大盲 9bb，跟注相對棄牌的 EV',()=>['98s','44','55','66','77'].map(h=>[
+        h,gap(toNine,h,'C','F'),
+      ]),'55 和 66 正好分在零的兩側，兩者都非常接近。98s 的跟注明顯比較差。翻後的牌面只用來想像，圖裡是翻前這一步的價值。','call',ev)},
+      {title:'大盲可以推到 40bb，為什麼拿 AA 反而只加到 9bb？',paragraphs:[
+        '先看 CO 的回應。大盲加到 9bb，CO 約有 38% 願意繼續。直接推到 40bb，能留下的只剩約 10%。拿著 AA，希望對手拿 77、AQo 跟，甚至拿 AKo 推回來。這三手面對 9bb，前兩手九成左右跟，最後一手全推。',
+        '大盲真的拿來推的牌很特別。總共約 28.7 組，AKo 約 5.9 組，光 A2o 到 A5o 就將近十五組。AA 和 KK 都留在 9bb。弱 A 直接面對跟注不太好打，卻會擋住願意接 40bb 的牌。',
+        '假設大盲拿 33，CO 願意接的牌還有約 38 組。換成 A2o，先拿掉三組 AA 和四組 AK，只剩約 31 組。換成 AKo 還能再擋 KK 和更多 AK，剩約 25 組。A2o 被跟時約有 25% 權益，AKo 約有 40%。這就是同樣能擋牌，拿去推仍有差別的地方。',
+      ],chart:chart('大盲推到 40bb，扣掉手上的牌，CO 還有幾組會跟？',()=>['33','A2o','AKo'].map(h=>[
+        'BB '+h,versus(toForty,h,'C','weight'),
+      ]),'依 CO 原本開到 2bb 的組數再乘接推率。大盲只有 2.16% 直接推，A2o 推的 EV 比加到 9bb 低約 0.034，卻還有三成多直接推。這段可能尚未收斂，不宜照抄比例。','call',combos)},
+      {title:'知道大盲會推不少小 A，拿 99 真的不能接？',paragraphs:[
+        '最後坐回 CO。你開 2bb，現在還要補 38bb，跟完底池 81.5bb。大盲打輸還有 5bb，你輸了就拿第八名。只看籌碼需要約 46.6% 的權益，名次的代價還沒有算在裡面。',
+        '把大盲的全下範圍固定，扣掉你的兩張牌，算到河牌平手分半。33 約有 59% 權益，99 更有約 67%，兩手卻都全蓋。TT 才開始混進接推，KK、AA 和 AK 才是整格都跟。98s 在這條路當然也放棄。',
+        '這裡最值得記的，是 99 可以在對手加到 9bb 時平跟、推回去，換對手先推卻整格退出。大盲把淘汰你的風險一次放到桌上，也拿掉了你靠再加注打走那些小 A 的機會。',
+      ],chart:chart('CO 面對有效全下，跟注比蓋牌多多少？',()=>['99','TT','JJ','QQ'].map(h=>[
+        h,gap(toForty,h,'C','F'),
+      ]),'權益估計忽略先前棄牌的資訊。RP 用等額對賭估算，不能直接加在這一次的跟注門檻上。TT 到 QQ 的跟注都有正 EV，頻率卻只在五、六成附近，仍要留意收斂精度。','call',ev)}
     ],
     transfer:'再往上一對拿 44，第二桌的大盲能讓你出局，還是只剩蓋牌嗎？',
     resolution:'第一桌 44 約 91% 推，第二桌全開 2bb。第二桌開小比蓋多約 0.019，推 40bb 卻少約 0.395。深大盲讓推牌不再划算，仍然有機會留下這六組。',

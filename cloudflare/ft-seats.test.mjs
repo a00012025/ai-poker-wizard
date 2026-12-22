@@ -117,7 +117,7 @@ test('2bb and 2.1bb responses match the two ChipEV baselines before comparing pa
 });
 
 test('CO can commit just 20bb when covering all remaining players and must risk 40bb after the rotation',()=>{
-  charts('cover',[[4.63,17.77,10.85,15.12],[29.55,34.34,32.04,29.82],[100,1.91,.04,100],[100,0,100,100],[.00713,-.4335,-.00045,.00847]]);
+  charts('cover',[[4.63,17.77,10.85,15.12],[29.55,34.34,32.04,29.82],[100,1.91,.04,100],[100,0,100,100],[.00713,-.4335,-.00045,.00847],[23.81,65.77,16.25,2.34],[-.03935,-.01578,-.00035,.00026,.01557],[37.96,30.92,24.92],[-.18193,.05384,.07155,.08519]]);
   assert.deepEqual(article('cover').nodeIds.slice(0,4).filter((_,i)=>i%2===0).map(id=>nodes[id].actions.find(a=>a.jam).code),['R20','R40']);
 });
 
@@ -126,7 +126,8 @@ test('a 10bb effective stack does not preserve 87o, and a large AQs frequency mo
   charts('ace-queen',[[50.02,44.66,15.14,10.64],[0,88.16,5.35,84.26],[100,0,100,0],[68.25,63.16,67.19,58.2],[-.00774,.00001,.00007,-.22377,.01531],[99.98,0,.23,100],[29.9,38.77,9.13,22.21]]);
   for(const name of ['cover','eight-seven','ace-queen']){
     const l=article(name);
-    for(const id of l.nodeIds.slice(4)){
+    const direct=l.nodeIds.slice(4).filter(id=>nodes[id].actor==='BB');
+    for(const id of direct){
       const isDeep=nodes[id].depth===45;
       assert.equal(nodes[id].parent,l.nodeIds[isDeep?2:0]);
       assert.equal(nodes[id].mode,'ICM');
@@ -135,12 +136,11 @@ test('a 10bb effective stack does not preserve 87o, and a large AQs frequency mo
       assert.equal(nodes[id].actor,'BB');
     }
     const text=l.sections.flatMap(s=>s.paragraphs).join(' ');
-    if(name==='cover')assert.match(text,/45bb[^。]{0,60}(沒有|缺少|沒收錄|查不到|未收錄)/);
-    else{
-      assert.doesNotMatch(text,/45bb[^。]{0,28}(沒收錄|未收錄|查不到|沒有收錄)/);
-      const paths=l.nodeIds.slice(4).map(id=>nodes[id]).filter(n=>n.depth===45);
-      assert.deepEqual(paths.map(n=>n.line[0].split('-').at(-1)),name==='eight-seven'?['R10']:['R2','R10','C']);
-    }
+    assert.doesNotMatch(text,/45bb[^。]{0,28}(沒收錄|未收錄|查不到|沒有收錄)/);
+    const paths=direct.map(id=>nodes[id]).filter(n=>n.depth===45);
+    const expected={cover:['R2'],'eight-seven':['R10'],'ace-queen':['R2','R10','C']};
+    assert.deepEqual(paths.map(n=>n.line[0].split('-').filter(a=>a!=='F').at(-1)),expected[name]);
+    if(name!=='cover')assert.equal(direct.length,l.nodeIds.length-4);
   }
 });
 
@@ -205,4 +205,22 @@ test('A 4bb 3bet over LJ is all-in only for the shorter of the two ICM blinds',(
     assert.equal(n.pot,4.5);
     assert.equal(n.line[0],'F-F-R2-F-F-F-F');
   }
+});
+
+test('The CO response separates 9bb from a covering 40bb effective all-in with 5bb left for BB',()=>{
+  const [id,small,allIn]=article('cover').nodeIds.slice(6);
+  assert.equal(id,'ft-17638-CO-BB-R2');
+  assert.deepEqual(nodes[id].actions.filter(a=>a.code.startsWith('R')).map(a=>[a.code,a.jam]),[['R9',false],['R40',true]]);
+  for(const [key,size] of [[small,9],[allIn,40]]){
+    const n=nodes[key];
+    assert.equal(n.actor,'CO');
+    assert.equal(n.mode,'ICM');
+    assert.equal(n.parent,id);
+    assert.deepEqual(n.stacks,nodes[id].stacks);
+    assert.equal(n.pot,3.5+size);
+    assert.equal(n.line[0],'F-F-F-F-R2-F-F-R'+size);
+    assert.equal(n.hands['33'].reach,.1146);
+    assert.equal(n.hands['98s'].freq[0],1);
+  }
+  assert.deepEqual(['99','TT','QQ','KK','AKo'].map(h=>nodes[allIn].hands[h].freq[1]),[0,.4853,.5898,1,1]);
 });
