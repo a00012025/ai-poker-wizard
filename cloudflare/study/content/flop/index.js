@@ -53,6 +53,7 @@ import {openerButtonUnderpairs} from './opener-btn-underpairs.js';
 import {openerButtonHijack} from './opener-btn-hijack.js';
 import {openerButtonCutoff} from './opener-btn-cutoff.js';
 import {openerButtonLojack} from './opener-btn-lojack.js';
+import {openerButtonFirst} from './opener-btn-first.js';
 import {fourBoundaryLessons} from './four-boundary-lessons.js';
 import {fourbet} from './fourbet.js';
 import {lateThreebetLessons} from './late-threebet-lessons.js';
@@ -145,6 +146,8 @@ export const topics=[
     name:'CO 開池，哪些牌能讓 BTN 付錢？',summary:'先算 JT 到底會跟進來幾組，再把兩家底牌攤開。955 的 6、T99 的 J，都讓一方成順，另一方卻做成了葫蘆。'},
   {key:'opener-btn-middle-king',list:openerButtonLojack,
     name:'LJ 對 BTN，同一手牌遇到不同的對手組合',summary:'先看整批 A 高升成頂對，再看 Q❤️J❤️ 想遇到多大的紅心。最後把一對 5 換成一對 3，比較雙方能拿到的葫蘆。'},
+  {key:'opener-btn-royal',list:openerButtonFirst,
+    name:'UTG 對 BTN，先從翻前的跟注找原因',summary:'同樣有二十組順子，UTG 在 KJT 和 KQT 的下注卻差了六成。先追一手 AK，再把對手的 AJ 拿掉，看兩張翻牌還差多少。'},
   {key:'reraise-depth-royal',list:reraiseFour,
     name:'CO 再加注，按鈕跟進 4bet 底池',summary:'從 JT7 上的紅心 AK，看到 K42 和 Q42 的踢腳，再換成三張紅心，看看什麼時候連 A 高同花都只剩一張能救。'},
   {key:'flop-four-price',list:flopFourLessons,

@@ -78,7 +78,9 @@ for(const [slug,depth,opener,hand,family,left,right,series='nines'] of [
   ['king-high',100,'CO','J9s','pairLow','Ah9d9c','Th9d9c','jack-ten'],
   ['middle-king',20,'LJ','ATo','broad','KhQd7c','AdKh7c','middle-king'],
   ['lower-hearts',60,'LJ','98s','broad','AhKd2h','AhKd8h','middle-king'],
-  ['threes',100,'LJ','53s','pairLow','5h5d3h','5h3d3h','middle-king']
+  ['threes',100,'LJ','53s','pairLow','5h5d3h','5h3d3h','middle-king'],
+  ['royal',20,'UTG','AJo','gap1','KhJdTh','KhQdTh','royal'],
+  ['nine-kicker',35,'UTG','22','pairLow','Kh9d9c','9d9c2h','royal']
 ]){
   test(slug+' restores the exact BTN flat and the matched board pair from both article formats',()=>{
     const id='opener-btn-'+slug,entry=article(id),l=entry.lesson;
@@ -109,6 +111,28 @@ for(const [slug,depth,opener,hand,family,left,right,series='nines'] of [
     }
   });
 }
+
+test('UTG keeps twenty straights on KJT and KQT but BTN adds almost all AJo and removing only that holding shrinks the AK equity gap',()=>{
+  const [size,flat,straight,exact,removed,mono,deep]=charts('opener-btn-royal');
+  assert.deepEqual(size,[75.72,39.92,23.59,0]);
+  assert.deepEqual(flat,[0,62.6,99.5,100]);
+  assert.deepEqual(straight,[20,6.5,20,19.94]);
+  assert.deepEqual(exact,[83.84,8.94,8.94,83.84]);
+  assert.deepEqual(removed,[71.97,65.27,71.31,70.25]);
+  assert.deepEqual(mono,[98.46,17.72,6.24,6.45]);
+  assert.deepEqual(deep,[12.76,12.46,12.44,11.5]);
+});
+
+test('the nine of spades blocks the only K9s on K99, but keeping the hearts helps on 992 and taking away 22 reverses the gap',()=>{
+  const [size,flat,full,block,select,omit,forty]=charts('opener-btn-nine-kicker');
+  assert.deepEqual(size,[76.45,22.12,20.77,32.13]);
+  assert.deepEqual(flat,[5.5,68,84,100,100]);
+  assert.deepEqual(full,[2.31,.91,.42,1.99]);
+  assert.deepEqual(block,[.165,.845,3,3]);
+  assert.deepEqual(select,[69.82,66.44,55.63,58.08]);
+  assert.deepEqual(omit,[69.82,55.63,69.82,72.7]);
+  assert.deepEqual(forty,[65.63,29.58,22.23,27.93]);
+});
 
 test('a nine takes 88 below top pair but leaves TT ahead, and removing 9x nearly erases the change',()=>{
   const [bets,flat,top,pairs,without,first,depths]=charts('opener-btn-nines');
