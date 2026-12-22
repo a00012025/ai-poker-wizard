@@ -12,6 +12,7 @@ import {branchTurnPaired} from './study/content/turn/branch-turn-paired.js';
 import {branchTurnDraws} from './study/content/turn/branch-turn-draws.js';
 import {branchTurnWheel} from './study/content/turn/branch-turn-wheel.js';
 import {seatedSeven} from './study/content/turn/seated-seven.js';
+import {seatedCutoff} from './study/content/turn/seated-cutoff.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -447,4 +448,26 @@ test('the club queen appears much more often in a barrel than in a uniform deal 
   assert.equal(+(100*withClub).toFixed(1),88.5);
   assert.deepEqual(lastPlot(l),[[7,5],[14,5],[15,14]].map(([x,y])=>
     +(100*((1-withClub)*x+withClub*y)/44).toFixed(2)));
+});
+
+const cutoff=key=>seatedCutoff.find(l=>l.id==='seated-turn-'+key);
+test('moving the club to the ace removes more calls than just the flushes in the 4bet pot',()=>{
+  const l=cutoff('ace-queen');
+  const q=compare(l,'AhQc','KsKc',[2,3,39]);
+  const a=compare(l,'AcQh','KsKc',[11,3,30]);
+  for(const hero of ['AhQc','AcQh'])compare(l,hero,'9d8d',[9,2,33]);
+  assert.deepEqual([q('8c')[1],a('8c')[1]],[-1,1]);
+  assert.deepEqual(lastPlot(l),[1.05,6.03,2.92,2.64]);
+});
+
+test('adding equal mass of AQ or AT to the jam can move Q9 to opposite sides of the calling price',()=>{
+  const l=cutoff('queen-nine');
+  const q=compare(l,'Qd9d','AcQh',[29,3,12]);
+  const t=compare(l,'Qd9d','AcTd',[27,0,17]);
+  compare(l,'Kh9h','AcQh',[27,3,14]);
+  assert.deepEqual([q('8d')[1],t('8d')[1]],[0,-1]);
+  const mass=(id,c)=>jointDeal(id).find(p=>p.pos==='CO').rows.find(r=>r.combo===c).reach;
+  for(const c of ['AcQh','AcTd'])assert.ok(mass(nodes[l.spectrum].parent,c)-mass(l.spectrum,c)>.024);
+  assert.ok(mass(l.spectrum,'AcTd')<.005);
+  assert.deepEqual(lastPlot(l),[-.208,.022,-.024]);
 });
