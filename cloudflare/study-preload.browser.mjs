@@ -431,6 +431,28 @@ for(const [url,trigger,ready,key] of [
   });
 }
 
+for(const [name,role] of [['flops','bb/cuts/all/bet'],['reports','oop/all']]){
+  test('both decisions stay together on phones without research downloads at /index/'+name,async t=>{
+    const path='/index/'+name;
+    assert.equal((await site.fetch(new Request(siteURL+path))).status,200);
+    const {page,assets,early,errors}=await visit(t,path);
+    await page.setViewportSize({width:320,height:740});
+    await page.waitForFunction(()=>!document.getElementById('paper'));
+    const leads=page.locator('article.document a[href$="/'+role+'.md"]');
+    await leads.first().waitFor();
+    const split=await leads.evaluateAll(rows=>rows.flatMap(a=>{
+      const b=a.nextElementSibling;
+      if(!b?.href?.includes('/ip/'))return [];
+      return a.offsetTop===b.offsetTop&&a.getClientRects().length===1&&b.getClientRects().length===1?[]:[a.href];
+    }));
+    assert.deepEqual(split,[]);
+    assert.equal(await page.locator('link[rel=alternate]').getAttribute('href'),'/study'+path+'.md');
+    assert.deepEqual(early,[]);
+    assert.deepEqual(assets,[]);
+    assert.deepEqual(errors,[]);
+  });
+}
+
 test('the family heatmap keeps missing depth/seat pairs separate and switches both axes without other assets',async t=>{
   const {page,assets,errors}=await visit(t,'/flop/30/BTN/ip/families/mono/bet');
   await page.setViewportSize({width:320,height:844});

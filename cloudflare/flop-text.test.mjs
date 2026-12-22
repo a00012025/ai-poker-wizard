@@ -5,6 +5,32 @@ import {flopText,flopPreset,renderFlops} from './study/flops.js';
 const mono=['flop','30','BTN','ip','families','mono','small'];
 const choose=(el,key,value)=>el.onclick({target:{closest:()=>({dataset:{[key]:value}})}});
 
+test('comparison links change one filter and keep the nondefault seat, decision, group and metric',()=>{
+  const selected='flop/25/UTG+1/ip/families/gap2/small';
+  const links=path=>[...flopText(path.split('/')).matchAll(/\]\(https:\/\/ai-poker-wizard\.app\/study\/(flop\/[^)]+)\.md\)/g)].map(m=>m[1]);
+  const paths=links(selected);
+  assert.ok(!paths.includes(selected));
+  assert.equal(new Set(paths).size,paths.length);
+  for(const [from,to] of [['UTG+1','CO'],['25','17'],['25','30'],['ip','bb'],['gap2','gap1'],
+    ['families/gap2','cuts/straight'],['small','eq'],['small','bet']]){
+    assert.ok(paths.includes(selected.replace(from,to)),to);
+  }
+  const sparse='flop/60/UTG/bb/cuts/low/eq';
+  const follow=links(sparse);
+  assert.ok(follow.includes('flop/60/UTG/bb/families/small/eq'));
+  assert.ok(follow.includes('flop/60/UTG/bb/cuts/JT/eq'));
+  assert.ok(follow.includes('flop/100/UTG/bb/cuts/low/eq'));
+  assert.ok(follow.every(p=>!p.startsWith('flop/60/CO/')&&!p.startsWith('flop/60/BTN/')));
+  for(const path of [...paths,...follow])assert.ok(flopPreset(path.split('/')),path);
+});
+
+test('an exact family leads to its teaching example, while a broader cut is not relabelled as one family',()=>{
+  const family=flopText('flop/25/UTG+1/bb/families/gap2/eq'.split('/'));
+  assert.match(family,/\[[^\]]*30bb[^\]]*BTN[^\]]*BB[^\]]*\]\(https:\/\/ai-poker-wizard\.app\/study\/lesson\/family-gap2\.md\)/);
+  const wide=flopText('flop/25/UTG+1/bb/cuts/straight/eq'.split('/'));
+  assert.doesNotMatch(wide,/\/lesson\/family-/);
+});
+
 test('deep link shares state after a switch to big blind leads',()=>{
   const el={};
   renderFlops(el,null,mono);

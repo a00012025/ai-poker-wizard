@@ -234,7 +234,7 @@ test("a selected spot can be read as markdown with fold and call equity context,
 
 test('LLM index links to decision catalogues and selected charts with working deep links',async()=>{
   const index=await (await open('/study.md')).text();
-  for(const key of ['ChipEV-30','reports','pressure','equity','postflop','PKO']){
+  for(const key of ['ChipEV-30','reports','flops','pressure','equity','postflop','PKO']){
     const path='/study/index/'+key+'.md';
     assert.ok(index.includes(path));
     const doc=await (await open(path)).text();
@@ -251,6 +251,25 @@ test('a family article includes the matching BB report and embedded equity data'
   assert.equal(res.status,200);
   const doc=await res.text();
   assert.ok(doc.includes('/flop/30/BTN/ip/families/mono/bet')&&doc.includes('/equity/'));
+  const links=[...doc.matchAll(/\/study\/(flop\/[^)]+)\.md\)/g)].map(m=>m[1]);
+  assert.deepEqual(links,['flop/30/BTN/ip/families/mono/bet']);
+  assert.ok(doc.includes('/study/index/flops.md'));
+});
+
+test('a text-only reader can start with the flop directory and follow a priced seat to a different decision',async()=>{
+  for(const url of ['/llms.txt','/study/llms.txt','/study']){
+    const map=await (await open(url)).text();
+    assert.ok(map.includes('/study/index/flops.md'),url);
+  }
+  const index=await (await open('/study/index/flops.md')).text();
+  assert.match(index,/0\.9375%/);
+  assert.ok(!index.includes('/flop/10/CO/'));
+  const href='/study/flop/17/UTG+1/bb/cuts/all/bet.md';
+  assert.ok(index.includes(href));
+  const report=await (await open(href)).text();
+  assert.ok(report.includes('/study/flop/17/UTG+1/bb/cuts/all/eq.md'));
+  assert.ok(report.includes('/study/flop/17/UTG+1/ip/cuts/all/bet.md'));
+  assert.equal((await open('/study/index/flops/unlisted.md')).status,404);
 });
 
 test('the first document and Markdown explain a rare min-open, and no report is invented for a jam-only seat',async()=>{

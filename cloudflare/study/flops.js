@@ -10,7 +10,7 @@ export const families = {
   run:"三連", gap1:"單缺口", gap2:"雙缺口", broad:"多高張",
   aceDry:"單 A 彩虹", aceWet:"單 A 兩同花", king:"單 K / Q", jack:"單 J / T", small:"低張散面",
 };
-const textures = {
+export const textures = {
   all:"全牌面", rainbow:"彩虹", two:"兩同花", mono:"三同花",
   A:"A 高", KQ:"K / Q 高", JT:"J / T 高", low:"9 高以下",
   paired:"一對", trips:"三條", straight:"可成順", other:"無對無順",
@@ -23,6 +23,8 @@ const featureFor={
 };
 const familyFor={all:'mono',rainbow:'aceDry',two:'aceWet'};
 for(const [family,feature] of Object.entries(featureFor))familyFor[feature]??=family;
+const switchTexture=s=>(s.mode==='cuts'?familyFor:featureFor)[s.texture];
+export const firstFlop={depth:30,pos:'BTN',mode:'families',texture:'mono',role:'ip',metric:'bet'};
 const metricNames = {bet:"總下注",small:"小注 ≤40% pot",eq:"Equity"};
 const pct = n => n.toFixed(2)+"%";
 function cards(board) {
@@ -62,7 +64,7 @@ function explanation({metric,texture},groups){
 }
 
 const groupLabels=s=>s.mode==='families'?families:textures;
-const cuts=[
+export const cuts=[
   ['全部',['all']],['依花色',['rainbow','two','mono']],
   ['依最高牌',['A','KQ','JT','low']],['依點數結構',['paired','trips','straight','other']]
 ];
@@ -264,12 +266,37 @@ function flopParts({depth,pos,role,mode,texture,metric}){
   return ['flop',String(depth),pos,role,mode,texture,metric];
 }
 const flopPath=s=>flopParts(s).join('/');
+const studyBase='https://ai-poker-wizard.app/study/';
+export const flopLink=(s,title)=>'['+title+']('+studyBase+flopPath(s)+'.md)';
+
+function readingChoices(s,table){
+  const link=(changes,label)=>flopLink({...s,...changes},label);
+  const row=(title,links)=>links.length?'- '+title+'　'+links.join(' · '):'';
+  const seats=table.rows[depths.indexOf(s.depth)].filter(x=>!x.missing&&x.pos!==s.pos);
+  const stacks=table.stack.filter(x=>!x.missing&&x.depth!==s.depth);
+  const role=s.role==='ip'?'bb':'ip';
+  const other={mode:s.mode==='families'?'cuts':'families',texture:switchTexture(s)};
+  const alternate=other.mode==='cuts'?'按特徵看':'從 13 組牌面細看';
+  return [
+    '## 固定其他條件，再換一項比較',
+    [
+      get(s.depth,s.pos,role)?.groups[s.texture]&&row('換行動者',[
+        link({role},role==='bb'?'BB 先行':'BB 過牌後輪到 '+s.pos)
+      ]),
+      row('換指標',Object.keys(metricNames).filter(k=>k!==s.metric).map(metric=>link({metric},captions[metric]))),
+      row('換開池位置',seats.map(({pos})=>link({pos},pos))),
+      row('換碼量',stacks.map(({depth})=>link({depth},depth+'bb'))),
+      row('換牌面',Object.entries(groupLabels(s)).filter(([k])=>k!==s.texture).map(([texture,label])=>link({texture},label))),
+      row(alternate,[link(other,titleOf(other))])
+    ].filter(Boolean).join('\n')
+  ].join('\n\n');
+}
 
 function markdown(head,rows){
   return [head,head.map(()=>'---'),...rows].map(row=>'| '+row.join(' | ')+' |').join('\n');
 }
 
-export function flopText(parts){
+export function flopText(parts,{embedded=false}={}){
   const s=flopPreset(parts);
   if(!s)return null;
   const {depth,pos,role,mode,texture,metric}=s;
@@ -319,7 +346,9 @@ export function flopText(parts){
       x.label,boardText(x.board),pct(x.bet),x.clue,'[GTO Wizard 原解]('+entry.url.replace('BOARD',x.board)+')'
     ])),
     '每份完整報表用 1,755 類翻牌按花色組合數還原 22,100 種等權翻牌，未額外按翻前手牌移除或 BB 過牌率加權。BB 領打和 IP 下注位於不同決策點，不能直接相加。小於 0.005% 的頻率可能顯示為 0.00%。',
-    '[互動翻牌報表](https://ai-poker-wizard.app/study/'+flopPath(s)+')'
+    embedded?flopLink(s,'完整報表與同桌比較'):readingChoices(s,table),
+    !embedded&&families[texture]&&`[讀${families[texture]}的教學 · 30bb BTN 對 BB](${studyBase}lesson/family-${texture}.md)`,
+    '[互動翻牌報表]('+studyBase+flopPath(s)+') · [全部牌面與對局索引]('+studyBase+'index/flops.md)'
   ].filter(Boolean).join('\n\n');
 }
 
@@ -377,8 +406,8 @@ export function renderFlops(el,familyKey,parts){
     el.innerHTML='<p>找不到這份翻牌報表。<a href="#flops">回到翻牌報表</a></p>';
     return;
   }
-  const texture=Object.hasOwn(families,familyKey)?familyKey:'mono';
-  const state=preset||{depth:30,pos:'BTN',mode:'families',texture,role:'ip',metric:'bet',familyKey};
+  const texture=Object.hasOwn(families,familyKey)?familyKey:firstFlop.texture;
+  const state=preset||{...firstFlop,texture,familyKey};
   let previousGroup;
   function paint(){
     const opened=Array.from(el.querySelectorAll?.('[data-part][open]')||[],t=>t.dataset.part);
@@ -414,7 +443,7 @@ export function renderFlops(el,familyKey,parts){
     const next={};
     if(mode&&mode!==state.mode){
       next.mode=mode;
-      next.texture=previousGroup??(mode==='families'?familyFor:featureFor)[state.texture];
+      next.texture=previousGroup??switchTexture(state);
     }
     if(cell)[next.pos,next.texture]=cell.split(':');
     if(depth)next.depth=+depth;

@@ -13,7 +13,7 @@ import {foldDetails,foldSource} from './fold-window.js';
 import {boardLessonText} from './board-lesson.js';
 import {readingTracks,chapters,articleById,neighbors,nextLabel,unitPosition,openingTrack} from './catalog.js';
 import {directory} from './directory.js';
-import {flopText} from './flops.js';
+import {firstFlop,flopLink,flopText} from './flops.js';
 import {bookDepths,bookTitle,ladderPath,stems} from './opening-book.js';
 import {crossText,openingState} from './opening.js';
 import {pressurePath} from './pressure.js';
@@ -81,7 +81,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   }
   const p=l.pressurePreset;
   if(compare)parts.push('[比較其他對局與牌面的策略]('+base+'/'+compare+'.md)');
-  if(l.family)parts.push(flopText(['flop','30','BTN','ip','families',l.family,'bet']));
+  if(l.family)parts.push(flopText(['flop','30','BTN','ip','families',l.family,'bet'],{embedded:true}));
   const experiment=experiments[l.id];
   if(experiment){
     const {title,controls:inputs,result,explain}=experiment;
@@ -110,6 +110,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
 export function studyText(path){
   if(path==='/study'){
     return ['# MTT 學堂','依序學習 '+chapters.length+' 章核心課程，再進入進階專題。各課末尾的「進階選讀」可以比較其他手牌或情境。圖表已轉成文字，移除 .md 可開啟互動版。',
+      '想比較翻牌策略，可以從 '+flopLink(firstFlop,'30bb BTN 對 BB 的三同花')+' 開始，固定牌面換碼量或開池位置。',
       ...chapters.flatMap((c,i)=>['## 第 '+(i+1)+' 章　'+c.name,c.description,
         ...c.units.flatMap(u=>['### '+u.name,u.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')])]),
       '## 進階專題',
