@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buttonDepthLessons} from './study/content/flop/button-depth-lessons.js';
+import {buttonDepthHigh} from './study/content/flop/button-depth-high.js';
 import {readingPage,readerData} from './study/reader.js';
 import {articleText} from './study/documents.js';
 import {reportFor,reportPreset,reportHash} from './study/links.js';
@@ -8,11 +9,14 @@ import {distribution} from './study/report-outliers.js';
 import {boardText} from './study/notation.js';
 import nodes from './study/data.js';
 
-const lessons=buttonDepthLessons;
+const lessons=[...buttonDepthLessons,...buttonDepthHigh];
 const bySlug=slug=>lessons.find(l=>l.id==='button-depth-'+slug);
 const values=(slug,index)=>bySlug(slug).sections[index].chart.rows.map(([,x])=>x);
 
 const cards=[
+  ['aces',100,'ip','aceDry','Ah7d5c','Ah9d5c','86o','BB'],
+  ['kings',100,'ip','king','Kh8d2h','Kh8d6h','97o','BB'],
+  ['hearts',100,'ip','mono','QhJhTh','QhJh6h','98s','BTN'],
   ['straights',100,'oop','run','5h4d3c','6c5h4d','87o','BB'],
   ['wheel',100,'oop','gap1','6h4d3c','Ah4d3c','75o','BB'],
   ['gaps',100,'oop','gap2','6h4d2c','8c6h4d','53o','BB'],
@@ -68,4 +72,23 @@ test('moving from 40bb to 100bb changes which player can arrive with 53 on 642',
   assert.deepEqual(values('gaps',0),[15.4,0,15.6,4]);
   assert.deepEqual(values('gaps',3),[32.96,38.47,10.76,12.3]);
   assert.deepEqual(values('gaps',4),[10.13,57.1,5.48,35.83]);
+});
+
+test('a double gutshot counts once, but A95 with a single gutshot never enters this bucket',()=>{
+  assert.deepEqual(values('aces',2),[12,41.82,0,0]);
+  assert.deepEqual(values('aces',3),[34.24,18.69,34.24,6.36]);
+});
+
+test('K86 adds BTN two pair but moves frequency out of small bets and into bigger sizes',()=>{
+  assert.deepEqual(values('kings',0),[3.19,3.11,4.48,3.53]);
+  assert.deepEqual(values('kings',1),[0,0,18.26,27.1]);
+  assert.deepEqual(values('kings',3),[90.42,35.49,2.57,28.64]);
+  assert.deepEqual(values('kings',4),[4,40.4,34.8,44.44]);
+});
+
+test('the same heart can complete or break a straight flush against the BB’s suited ace',()=>{
+  assert.deepEqual(values('hearts',1),[45,25.26,3,1]);
+  assert.deepEqual(values('hearts',3),[99.55,93.49,71.17,30.67]);
+  assert.deepEqual(values('hearts',4),[95.56,4.34,99.95,82.93]);
+  assert.deepEqual(values('hearts',5),[86.83,23.61,6.25,27.73]);
 });
