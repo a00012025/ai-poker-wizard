@@ -147,6 +147,18 @@ test('overcalling changes how often SB shoves without much movement in total rai
   assert.equal(nodes['ai30-CO-sq'].hands['99'].freq[2],.9999);
 });
 
+test('SB squeezing after a BTN flat: the most frequent action with 66 has lower reported EV',()=>{
+  const sq=nodes['ai30-SB-sq'],pair=sq.hands['66'];
+  assert.deepEqual(sq.actions.map(a=>a.code),['F','C','R7','R34']);
+  assert.deepEqual(values('open','直接推 34bb'),[89.29,73.7,28.89,.03]);
+  assert.ok(pair.freq[3]>pair.freq[1]);
+  assert.equal(+(pair.ev[3]-pair.ev[1]).toFixed(5),-.01201);
+  for(const id of ['ai30-CO-sq-jam','ai30-BTN-sq-jam']){
+    assert.ok(course.find(l=>l.topic==='icm_open').nodeIds.includes(id));
+    assert.equal(nodes[id].hands['88'].freq[0],1);
+  }
+});
+
 test('the BB calls less often facing a button 4bet when A9o is removed',()=>{
   const hands=nodes['ai15-4bet'].hands;
   assert.deepEqual([hands.AA.freq[1],hands.K5o.freq[1]],[1,0]);

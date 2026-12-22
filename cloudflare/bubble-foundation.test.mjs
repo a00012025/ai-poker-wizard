@@ -82,6 +82,26 @@ test('the 15bb big blind calls different shoves at the same price, after private
   assert.deepEqual(values('nine',2),[58.74,60.89,60.39,61.74]);
 });
 
+test('the BTN shove example uses all six folds and separates winning from splitting the pot',()=>{
+  const l=lesson('nine'),bb=nodes['t11601-BB-BTN-jam'];
+  const line=bb.line[0].split('-');
+  const folds=line.flatMap((action,i)=>action==='F'?[line.slice(0,i).join('-')]:[]);
+  const sources=l.nodeIds.map(id=>nodes[id]).filter(n=>n.gametype===bb.gametype&&folds.includes(n.line[0]));
+  assert.deepEqual(sources.map(n=>n.line[0]).sort(),folds.sort());
+  for(const n of sources){
+    assert.deepEqual(n.stacks,bb.stacks);
+    const fold=n.actions.findIndex(a=>a.code==='F');
+    assert.equal(n.hands.AKo.freq[fold],0);
+    assert.equal(n.hands['72o'].freq[fold],1);
+  }
+  const [won77,wonA,tied77,tiedA,lost77,lostA]=values('nine',5);
+  assert.equal(won77+tied77+lost77,1000);
+  assert.equal(wonA+tiedA+lostA,1000);
+  assert.deepEqual([wonA-won77,tiedA-tied77,lostA-lost77],[5,26,-31]);
+  assert.deepEqual(values('nine',4),[-2.9,1.8]);
+  assert.deepEqual(['77','A9o'].map(h=>bb.hands[h].ev[1]),[-.14238,.15459]);
+});
+
 test('the BTN facing an SB 3bet is separate from how often the SB will call its 4bet',()=>{
   assert.deepEqual(values('queen-jack',0),[47.76,16.26,14.14,17.75,28.94]);
   assert.deepEqual(values('queen-jack',1),[94.51,59.19,0,0]);
