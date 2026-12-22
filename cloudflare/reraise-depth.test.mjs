@@ -10,6 +10,8 @@ import {reportSample} from './study/matchups.js';
 import {boardText} from './study/notation.js';
 import {classes} from './study/hand-classes.js';
 import {handCombos} from './study/frequency.js';
+import {deck} from './study/board.js';
+import {riverOutcomes} from './study/runout.js';
 
 function lesson(slug){
   const entry=articleById.get('reraise-depth-'+slug);
@@ -100,4 +102,60 @@ test('35bb offsuit A9 survives on BTN. Moving one rank and one suit separates th
   assert.deepEqual(values('nine',4),[57.26,48.8,49.68,60.59]);
   assert.deepEqual(values('nine',5),[40.01,27.39,27.64,41.95]);
   assert.deepEqual(values('nine',6),[23.92,4.9,45.66,61.43]);
+});
+
+const sixtyFour='br-d60-CO-BTN-2-R7.5-F-F-R17';
+test('CO switches to big bets on JT7: AK gains a gutshot against AJ while QQ faces twice as many straight ranks against KQ',()=>{
+  paired('royal',sixtyFour,'oop','gap2','Jh9h7d','JhTh7d','CO','AKs');
+  assert.deepEqual(values('royal',0),[23.52,2.27,33.31,76.17]);
+  assert.deepEqual(values('royal',1),[6.58,0,6.46,3.44]);
+  assert.deepEqual(values('royal',2),[14.39,27.85,47.02,55.05]);
+  assert.deepEqual(values('royal',3),[64.31,4.6,51.68,43.93]);
+  assert.deepEqual(values('royal',4),[79.55,74.75,69.89,56.62]);
+  assert.deepEqual(values('royal',5),[56.83,78.44,23.34,12.29]);
+});
+
+
+test('The broad gap-two average hides a 60bb JT7 outlier, including when the pot gets deeper',()=>{
+  assert.deepEqual(values('royal',6),[17.88,22.61,26.26,31.59]);
+});
+
+test('KQ faces fewer AQ combos on Q42 than AK on K42. Only back-to-back kings beat top set',()=>{
+  paired('kicker','br-d100-CO-BTN-2-R8-F-F-R21','ip','king','Kh4d2c','Qh4d2c','BTN','KQo');
+  assert.deepEqual(values('kicker',0),[4,6.58,11.5,13.3]);
+  assert.deepEqual(values('kicker',1),[0,0,1.94,4.428]);
+  assert.deepEqual(values('kicker',2),[6.65,7.02,9.975,4.68]);
+  assert.deepEqual(values('kicker',3),[12.59,12.73,49.44,60.65]);
+  assert.deepEqual(values('kicker',4),[0,3]);
+  assert.deepEqual(values('kicker',5),[28.63,.09,52.87,4.07]);
+  assert.deepEqual(values('kicker',6),[21.94,44.66,28.63,52.87]);
+});
+
+
+test('The reversal between two heart flops survives at 60 and 100bb. The button really can have the straight flush at both depths',()=>{
+  paired('red','br-d100-CO-BTN-2-R8-F-F-R21','oop','mono','QhJhTh','JhTh9h','CO','AKs');
+  assert.deepEqual(values('red',0),[99.45,56.62,98.63,54]);
+  assert.deepEqual(values('red',1),[6.58,0,13.3,4.428]);
+  assert.deepEqual(values('red',2),[2.88,4.8,3.3,5.9]);
+  assert.deepEqual(values('red',3),[.624,.156,1.48,.37]);
+  assert.deepEqual(values('red',4),[44,1,.5]);
+  assert.deepEqual(values('red',5),[75.28,53.02,23.35,.98]);
+  assert.deepEqual(values('red',6),[25.06,.34,44.93,20.67]);
+});
+
+
+test('The only rescue for the ace-high flush against the straight flush is the queen of hearts on either street',()=>{
+  const hands=lesson('red').nodeIds;
+  for(const id of hands){
+    const action=nodes[id].actor==='BTN'?'C':nodes[id].actions.find(a=>!a.jam&&a.code.startsWith('R')).code;
+    assert.ok(handCombos(id,nodes[id].actor==='BTN'?'87s':'AKs',action)>0);
+  }
+  const board='JhTh9h',h='AhKh',v='8h7h';
+  const turns=deck.filter(card=>!(board+h+v).includes(card));
+  assert.equal(turns.length,45);
+  for(const turn of turns){
+    const outcomes=riverOutcomes(board+turn,h,v);
+    assert.equal(outcomes.length,44);
+    for(const {card,result} of outcomes)assert.equal(result,turn==='Qh'||card==='Qh'?1:-1,turn+card);
+  }
 });
