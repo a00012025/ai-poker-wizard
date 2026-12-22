@@ -226,14 +226,14 @@ export const followUps={
   'blind-path-eights':[['bb-flop-sevens','換成 77'],['raised-turn-eights','到轉牌看 88']],
 
   'three-ip':[['reply-in-position','打完遇到加注'],['postrange-draw','換成兩頭順'],['reraise-depth-broadway','比較 AA 和 KK']],
-  'board-three-suits':[['utg-threebet-hearts','改成三張紅心'],['deep-three-flush','換成 A 高同花']],
+  'board-three-suits':[['utg-threebet-hearts','改成三張紅心'],['deep-three-flush','換成 A 高同花'],['reraise-depth-red','跟同花順比較']],
   'board-three-price':[['raise-last-jack','AJ 加完遇推'],['deep-reply-backdoors','換到 4bet 池'],['reraise-depth-tens','看 TT 擋掉哪些牌']],
   'board-heart-kicker':[['deep-three-hearts','頂對換踢腳'],['three-boundary-queen','紅心換到 A']],
 
   'three-oop':[['post-initiative','先分清主動權'],['reply-pair','超對打完以後'],['report-sb-three','細看小盲']],
   'board-missed-sets':[['second20-fives','追蹤小口袋對'],['fifty-jack','向哪幾對收錢']],
-  'fourbet':[['co-pots','縮到 50bb'],['four-boundary-kings','跟到按鈕的 QQ']],
-  'fourbet-aces':[['fourbet-position-aces','換位置拿 AA'],['four-boundary-queens','反過來面對加注']],
+  'fourbet':[['co-pots','縮到 50bb'],['four-boundary-kings','跟到按鈕的 QQ'],['reraise-depth-royal','換到 JT7 看 AK']],
+  'fourbet-aces':[['fourbet-position-aces','換位置拿 AA'],['four-boundary-queens','反過來面對加注'],['reraise-depth-kicker','比較 K42 和 Q42']],
   'board-four-lead':[['report-four-lead','比較整組牌面'],['flop-four-gaps','挑一手 JT'],['fourbet-position-aces','換成 CO 跟注']],
   'board-four-jam':[['deep-reply-shove','轉牌再推'],['flop-four-price','縮到四分之一池'],['fifty-price','拿 AK 推']],
   'board-fourth-king':[['same-flop-trips','從大盲看'],['hj-kings','從按鈕位看'],['branch-turn-kings-nuts','轉牌再來一張 K']],

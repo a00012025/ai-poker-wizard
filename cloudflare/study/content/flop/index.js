@@ -12,6 +12,7 @@ import {smallDeepLessons} from './small-depth-deep.js';
 import {smallMiddleLessons} from './small-depth-middle.js';
 import {smallShortLessons} from './small-depth-short.js';
 import {reraiseThree} from './reraise-depth-three.js';
+import {reraiseFour} from './reraise-depth-four.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -84,6 +85,8 @@ export const topics=[
     name:'輪到大盲，哪些牌想先打？',summary:'先看大盲平跟的成本，再拿一手真的會跟的牌，看翻牌對上前位、按鈕和小盲各想怎麼打。'},
   {key:'hj-ace',list:flopHjLessons,
     name:'HJ 遇到 BTN，平跟和 3bet 差在哪？',summary:'兩個位置都不變。當 BTN 翻前從平跟換成加注，HJ 過牌還能代表哪些牌？'},
+  {key:'reraise-depth-royal',list:reraiseFour,
+    name:'CO 再加注，按鈕跟進 4bet 底池',summary:'從 JT7 上的紅心 AK，看到 K42 和 Q42 的踢腳，再換成三張紅心，看看什麼時候連 A 高同花都只剩一張能救。'},
   {key:'flop-four-price',list:flopFourLessons,
     name:'80bb 的 4bet 底池，誰在位置上？',summary:'CO 和 LJ 都是翻前最後加注的人。換掉跟注者和翻後順序，從四分之一池的價格推到轉牌。'},
   {key:'post-position',heading:'範圍與權益',list:postflop,
