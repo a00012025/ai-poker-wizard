@@ -1,16 +1,16 @@
 """Preview five-stage preflop continuations. Only --fill may fetch spot solutions."""
 
 import argparse
-from collections import Counter
 import json
+from collections import Counter
 from math import isfinite
 from pathlib import Path
 
 from scripts.study_cold_actions import _save
-from scripts.study_expand_tables import CACHE, FOLDER, _sources
+from scripts.study_expand_tables import CACHE, FINAL, FOLDER, _sources
 from scripts.study_open_defences import _revision
 from src.study.approach_actions import reply_tables
-from src.study.further_actions import FurtherQueue, TOPICS
+from src.study.further_actions import TOPICS, FurtherQueue
 from src.study.icm import TRACKS
 from src.study.open_defences import STAGES
 from src.study.preflop_cache import cached_preflop
@@ -91,6 +91,12 @@ def _load(args):
 
     tables = reply_tables(read(FOLDER / "solutions.json"))
     base = _sources(None, None, approach=True, include_defences=True)[2]
+    # Native ChipEV controls may already own a response at the very same
+    # price (e.g. the 30bb UTG opener facing a BB shove).
+    controls = read(FINAL)
+    if controls.keys() & base.keys():
+        raise ValueError(f"Duplicate study IDs in {FINAL}")
+    base.update(controls)
     q = FurtherQueue(tables, base, read(FOLDER / "further-actions.json"))
     records = {p.stem: read(p) for p in args.replays.glob("*.json")}
     previous = read(args.output)
@@ -108,9 +114,12 @@ def main(argv=None, *, provider=None):
     args = _options(argv)
     revision = _revision(args.output)
     q = _load(args)
-    filters = dict(
-        topics=args.topic, tables=args.table, tracks=args.track, stages=args.stage
-    )
+    filters = {
+        "topics": args.topic,
+        "tables": args.table,
+        "tracks": args.track,
+        "stages": args.stage,
+    }
     write = args.cache_only or args.fill
     counts, skipped = Counter(), Counter()
     request = None
