@@ -37,13 +37,13 @@ const preCall=(id,hand)=>pct(nodes[id].hands[hand].freq[index(id,'C')]);
 
 // Filtering the opponent's reach on our exact cards accounts for card removal.
 // Their joint marginal would also weight other hands we could have held.
-function opponent(id,hero=''){
+function opponent(id,blocked=''){
   const {rows}=jointDeal(id).find(p=>p.pos!=='BB');
-  return rows.filter(r=>!hero.includes(r.combo.slice(0,2))&&!hero.includes(r.combo.slice(2)));
+  return rows.filter(r=>!blocked.includes(r.combo.slice(0,2))&&!blocked.includes(r.combo.slice(2)));
 }
 const weight=rows=>rows.reduce((s,r)=>s+r.reach,0);
-function share(id,hero,match){
-  const rows=opponent(id,hero);
+function share(id,blocked,match){
+  const rows=opponent(id,blocked);
   return pct(weight(rows.filter(match))/weight(rows));
 }
 const suited=s=>r=>r.combo[1]===s&&r.combo[3]===s;
@@ -302,11 +302,19 @@ export const flopBbLessons=[
       }),'J97 打 2bb 的比例增加約 17 個百分點，超過 2bb 的比例反而略降。另有少量打 1bb，這兩欄不等於全部下注。','raise')},
       {title:'換成兩頭順，八張補牌都能放心收錢嗎？',paragraphs:[
         '小盲仍然先過。翻牌換成 K❤️T🔷5❤️，Q❤️J♠️ 有 A 或 9 可以補順。一共八張，其中 A❤️、9❤️ 同時會讓公牌出現第三張紅心。大盲自己只有一張紅心，還不夠成花。',
-        '試著發 9❤️。小盲若拿 A❤️J❤️，現在就是同花。大盲拿 Q❤️J♠️，能排掉一些兩張紅心，卻拿不走這手。若把 Q 換成梅花，還會讓小盲拿回像 A❤️Q❤️ 這樣的同花聽牌。',
+        '停在翻牌，先挑兩手小盲會過牌的同花聽牌。大盲拿 Q❤️J♠️，小盲可以有 A❤️J❤️，卻不可能有 A❤️Q❤️。把大盲的 Q 換成梅花，小盲過牌的範圍裡才會同時有這兩手。',
         '把小盲所有過牌組合加權，扣掉大盲底牌，再看其中有多少比例帶兩張紅心。Q❤️ 的確有阻擋效果，同時還讓自己有後門同花。兩個條件一起改變，光看一個百分比，分不出哪一項對下注的影響比較大。',
       ],chart:chart('KT5 小盲過牌後，兩張紅心占剩餘範圍多少？',()=>[
         ['Q❤️J♠️',share(broad.sb,'QhJs',hearts)],['Q☘️J♠️',share(broad.sb,'QcJs',hearts)]],
         '擋到一部分同花聽牌，仍有超過 5% 的過牌範圍符合條件。這只描述現在的底牌，還沒指定轉牌，也沒有計入對手跟注後的篩選。')},
+      {title:'同樣補成順子，A❤️ 和 9❤️ 差在哪？',paragraphs:[
+        '大盲跟著過牌。轉牌發 9❤️，你補成 K 高順，小盲若拿剛才的 A❤️J❤️，已經有 A 高同花。換成 A❤️ 呢？你補成最大順，而且小盲連拿 A❤️J❤️ 的可能都沒有了。',
+        '所以剛才那個 5.51% 不能照抄。發 9❤️，要從小盲過牌的範圍扣掉所有帶 9❤️ 的牌，再算剩下的牌裡面有多少同花。發 A❤️ 就改扣帶 A❤️ 的牌。兩次都要重算分母。',
+        '拿 Q❤️J♠️ 遇到 9❤️，小盲約有 4.54% 已經成花。遇到 A❤️ 剩 3.94%。若大盲改拿 Q☘️J♠️，發 9❤️ 的時候多放回一手 A❤️Q❤️。發 A❤️ 的時候，這手牌早就被公牌擋住了。'
+      ],chart:chart('翻牌雙方過牌。轉牌一發出來，小盲有多少同花？',()=>[
+        ['9❤️ · Q❤️J♠️',share(broad.sb,'QhJs9h',hearts)],['9❤️ · Q☘️J♠️',share(broad.sb,'QcJs9h',hearts)],
+        ['A❤️ · Q❤️J♠️',share(broad.sb,'QhJsAh',hearts)],['A❤️ · Q☘️J♠️',share(broad.sb,'QcJsAh',hearts)]
+      ],'這是拿翻牌過牌範圍試算當下的牌力。小盲一旦下注，就要再看他挑了哪些牌來打，才能估計順子落後的機會。')},
     ],
     transfer:'在 KT5，Q❤️J♠️ 會比 Q☘️J♠️ 常打多少？',
     resolution:'前者約 54%，後者約 32%。拿兩組牌去打 2bb，相對於過牌都只差不到 0.004bb。這組解適合練習數牌，不需要把頻率差翻譯成非打不可。',

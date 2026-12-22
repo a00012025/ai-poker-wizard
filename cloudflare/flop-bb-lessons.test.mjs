@@ -103,6 +103,9 @@ test('QJ removes some J9 on T87 but no T8 on J97, then only one Q supplies a hea
   assert.deepEqual(numbers('gaps'),[
     [-.0482,-.0702,-.0592,-.0883],[5.54,4.16,5.16,5.16],
     [24.1,30,41.6,27.1],[5.51,6.18],
+    // Remove the turn card from both the flush numerator and the checked range.
+    // The 9h and Ah exclude different flushes, even for the same QJ.
+    [4.54,5.21,3.94,4.21],
   ]);
 });
 
