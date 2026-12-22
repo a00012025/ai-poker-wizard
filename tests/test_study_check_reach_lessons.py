@@ -37,8 +37,13 @@ def _figures(raw, bb, hand):
 
     menu = raw["action_solutions"]
     big = next(a for a in menu if float(a["action"]["betsize"]) == bb)
-    small = next(
-        a for a in menu if a["total_frequency"] and float(a["action"]["betsize"]) < bb
+    small = max(
+        (
+            a
+            for a in menu
+            if a["total_frequency"] and float(a["action"]["betsize"]) < bb
+        ),
+        key=lambda a: float(a["action"]["betsize"]),
     )
     check = next(a for a in menu if a["action"]["code"] == "X")
     jam = next(a for a in menu if a["action"]["allin"])
@@ -69,7 +74,7 @@ def test_zero_check_lesson_excerpts_replay_the_selected_sizes_and_hands():
             ]
         )
     )
-    assert len(examples) == 7
+    assert len(examples) == 13
     raw = None
 
     def load(**params):

@@ -15,6 +15,9 @@ const examples=[
   ['jacks','UTG+1-BTN-4','pairHigh','QQ',['KhJdJc'],[119,1428,38.44]],
   ['sevens','LJ-SB-3','pairLow','AA',['Th7d7c','Th7h7d'],[189,2268,44.48]],
   ['nines','LJ-BB-3','pairLow','K9s',['9h7h7d','9h9d7h'],[188,2256,44.52]],
+  ['tens','HJ-SB-3','pairHigh','AA',['TdTc4h','TdTc9h'],[105,1260,28.42]],
+  ['draws','HJ-BB-3','pairLow','JTs',['9h9d8h','9h8h8d'],[188,2256,44.38]],
+  ['pockets','CO-SB-3','pairHigh','JJ',['KdKc3h'],[119,1428,32.58]],
 ];
 
 for(const [slug,duel,family,hand,boards,sample] of examples){
@@ -84,4 +87,31 @@ test('pairing the nine moves K9s from betting half pot to a quarter despite gain
   assert.deepEqual(values('nines',3),[99.97,0,83.87,30.23]);
   assert.deepEqual(values('nines',4),[6.964,3.482,1,0]);
   assert.deepEqual(values('nines',5),[27.08,43.15,91.13,70.57]);
+});
+
+test('TT7 uses the HJ opening line, then TT9 puts extra half-pot bets in unpaired broadways',()=>{
+  assert.deepEqual(values('tens',1),[36.7,43.11,59.2,76.8,80.8]);
+  assert.deepEqual(values('tens',2),[2.4,15,6.28]);
+  assert.deepEqual(values('tens',3),[33.25,99.5,7.6,83.8]);
+  assert.deepEqual(values('tens',4),[93.08,0,12.08,99.83]);
+  assert.deepEqual(values('tens',5),[3.74,4.75,5.6,3.9]);
+});
+
+test('on 998 a ten makes a straight, sometimes a straight flush, yet can leave 76 drawing dead',()=>{
+  assert.deepEqual(values('draws',1),[3.312,0.584,1.104]);
+  assert.deepEqual(values('draws',2),[48.86,30.13,0]);
+  assert.deepEqual(values('draws',3),[40,40,40,0]);
+  assert.deepEqual(values('draws',4),[43,0,35,1]);
+  assert.deepEqual(values('draws',5),[100,0,0,0]);
+  assert.deepEqual(values('draws',6),[48.86,34.08,30.13,16.55]);
+});
+
+test('KK3 makes a jack a false out for JJ against KJ but gives 99 exactly 73 of 990 runouts',()=>{
+  assert.deepEqual(values('pockets',1),[6,0.14,2,0]);
+  assert.deepEqual(values('pockets',2),[3,6,2,4]);
+  assert.deepEqual(values('pockets',3),[0,7.37]);
+  assert.deepEqual(values('pockets',4),[0,37]);
+  assert.deepEqual(values('pockets',5),[91.67,70.51,84.7,72.98]);
+  assert.deepEqual(values('pockets',6),[12,0,0,3.096]);
+  assert.deepEqual(values('pockets',7),[28.28,76.48,90.6,42.83]);
 });
