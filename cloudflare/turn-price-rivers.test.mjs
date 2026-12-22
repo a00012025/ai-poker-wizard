@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {turnPriceReraised} from './study/content/turn/turn-price-reraised.js';
 import {turnPriceDepth} from './study/content/turn/turn-price-depth.js';
+import {fourTurnLessons} from './study/content/turn/four-turn-lessons.js';
 import {turnPriceSeats} from './study/content/turn/turn-price-seats.js';
 import {answers} from './study/content/turn/turn-responses.js';
 import {turnPriceBlinds} from './study/content/turn/turn-price-blinds.js';
@@ -21,13 +22,14 @@ const blind=name=>turnPriceBlinds.find(l=>l.id==='turn-price-blinds-'+name);
 
 // Every pair in the interactive grid must be playable after this specific
 // turn bet, not merely present somewhere on the board or in a sibling line.
-function replay(l,first,second,counts){
+function replay(l,first,second,counts,id=l.replyStudy.id){
+  assert.ok(l.nodeIds.includes(id),l.id);
   const spec=l.sections.find(s=>s.riverStudy)?.riverStudy;
   assert.ok(spec,l.id);
   const {board,hands,seats,games}=riverData(spec);
-  assert.equal(board,nodes[l.replyStudy.id].board);
+  assert.equal(board,nodes[id].board);
   for(const [i,seat] of seats.entries()){
-    const live=source(l,seat);
+    const live=jointDeal(id).find(p=>p.pos===seat).rows;
     for(const c of hands[i])assert.ok(live.some(r=>r.combo===c),l.id+' '+seat+' '+c);
   }
   const rounds=games[hands[0].indexOf(first)][hands[1].indexOf(second)];
@@ -323,4 +325,46 @@ test('AA with the ace of clubs never shoves in the T9 example. The interactive c
   replay(l,'Ts9s','KhKc',[7,0,37]);
   replay(l,'Qs9s','KhKc',[4,3,37]);
   replay(l,'ThTd','KhKc',[4,0,40]);
+});
+
+const four=name=>fourTurnLessons.find(l=>l.id==='four-turn-'+name);
+const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
+
+test('on A629 the same delayed tenth-pot bet draws fewer calls and raises when LJ removes two aces',()=>{
+  const l=four('aces'),id=l.spectrum+'-vs-R4p6';
+  replay(l,'AsAh','9s9h',[43,0,1],id);
+  replay(l,'KsKh','9s9h',[2,0,42],id);
+  assert.deepEqual(lastPlot(l),[8.13,9.67,13.41,15.85]);
+  assert.deepEqual(suitDecision(id,'TsTh').freq.slice(0,2),[.995,0]);
+  assert.ok(!body(l).includes('要看他怎麼回應這筆延後的下注'));
+});
+
+test('a club eight changes the split after the LJ call, conditioning on the call and both known hands',()=>{
+  const l=four('king-high'),id=l.spectrum+'-vs-R11p5';
+  replay(l,'KdTd','KhQs',[7,0,37],id);
+  replay(l,'KdQd','KhQs',[0,44,0],id);
+  const prices=['8s','8c'].flatMap(river=>['KdTd','KdQd'].map(hero=>{
+    let points=0,total=0;
+    for(const {combo,reach,freq} of answers(id,hero)){
+      if(combo.includes(river)||!freq[1])continue;
+      const {result}=riverOutcomes(nodes[id].board,hero,combo).find(r=>r.card===river);
+      total+=reach*freq[1];
+      points+=reach*freq[1]*(1+result)/2;
+    }
+    return round(points/total*100);
+  }));
+  assert.deepEqual(prices,[88.29,41.42,54.04,25.88]);
+  assert.deepEqual(lastPlot(l),prices);
+  assert.ok(!body(l).includes('需要另一個回應的解'));
+});
+
+test('CO shoves bare Kc more often than the nut flush, and QhQc has the price to continue',()=>{
+  const l=four('queens'),id=l.spectrum+'-vs-R16p7';
+  replay(l,'QhQc','AsKc',[28,3,13],id);
+  assert.deepEqual(lastPlot(l),[0,73.9,13.7]);
+  const hero='QhQc',rows=answers(id,hero),eq=showdownRates(nodes[id].board,hero,rows.map(r=>r.combo));
+  const weights=rows.map(r=>r.reach*r.freq[2]);
+  const share=weights.reduce((s,w,i)=>s+w*eq[i],0)/weights.reduce((a,b)=>a+b);
+  assert.deepEqual([round(100*share),round(share*162.5-31.2)],[40.61,34.79]);
+  assert.ok(body(l).includes('34.79bb'));
 });
