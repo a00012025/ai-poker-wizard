@@ -33,6 +33,7 @@ import {deepSeatHighs} from './deep-seats-high.js';
 import {deepSeatLows} from './deep-seats-low.js';
 import {sb25Lessons} from './sb25-lessons.js';
 import {sb25Flats} from './sb25-flat.js';
+import {smallBlindSuits} from './sb-suits.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -124,6 +125,8 @@ export const topics=[
     name:'60 到 100bb，同樣開到 4bb',summary:'AK 少了三分之一，頂兩對的占比怎麼沒變？從 J62 與 T62 多出來的卡順、會輸給皇家同花順的 98，看到 654 面對過牌時還能排除哪些牌。'},
   {key:'sb25-top-set',list:sb25Flats,
     name:'25bb，小盲平跟 HJ 或 CO',summary:'從 542 上的暗三條、876 上的小順，看翻前少跟一手牌會怎樣。再看小盲在 K92 和 J88 主動下注，想讓對手哪些牌付錢。'},
+  {key:'sb-suits-straight',list:smallBlindSuits,
+    name:'20、25bb，小盲跟注後怎麼看花色？',summary:'三同花上，小盲有十多組順子和不到一組順子的差別。再換成單 A 兩同花，看兩家都中一樣的兩對，還有哪些牌能獨贏。'},
   {key:'sb25-sevens',list:sb25Lessons,
     name:'25bb，小盲對五個位置的 3bet',summary:'從 77 要不要推、A9o 要打掉誰，追到 JJ 翻出超對。固定手牌換一張翻牌，再把籌碼挪到 20bb 或 30bb，看看哪些強牌還會留下來。'},
   {key:'reraise-depth-bb-kicker',list:[...bbCutoff,...bbHijack,...bbStraights,...bbButton],
