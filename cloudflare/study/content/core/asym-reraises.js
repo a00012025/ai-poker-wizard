@@ -1,0 +1,318 @@
+import {chart} from '../../lesson-chart.js';
+import {tags,rate,value,delta} from './asym-metrics.js';
+
+const buttons=['s17636-BTN','s17687-BTN','s17657-BTN'];
+const bigs=['s17636-BB-BTN','s17687-BB-BTN','s17657-BB-BTN'];
+const reraised=buttons.map(id=>id+'-BB3');
+const catchFour=bigs.map(id=>id+'4-jam');
+const jamSizes=['R15','R17','RAI'];
+const atDepth=(ids,measure)=>ids.map((id,i)=>[[15,17,32][i]+'bb',measure(id,i)]);
+
+const buttonFourBet={
+  topic:'chip_threebet',id:'core-asym-button-four-bet',
+  title:'大盲 3bet 到 5、6、8bb，BTN 的 AJs 哪一次該跟？',
+  aim:'把開池、面對小 3bet 和大盲接 4bet 三步接起來，看短碼時保留跟注的理由',
+  tags:[...tags,'BTN','BB','15bb','17bb','32bb','3bet','4bet'],
+  focus:'AJs',nodeIds:[...reraised,...buttons,...bigs,...catchFour],
+  focusByNode:Object.fromEntries([...bigs,...catchFour].map(id=>[id,'55'])),
+  intro:'你在 BTN 拿 AJs，開 2bb，小盲棄牌。第一桌你有 20bb，BB 15bb 加到 5bb。第二桌你一樣有 20bb，BB 17bb 加到 6bb。第三桌你有 32bb，BB 34bb 加到 8bb。',
+  question:'你有位置，也有一手很適合看翻牌的同花大牌。三次都平跟會差很多嗎？',
+  feedback:'三次平跟都賺。前兩次推回去更好，最後一次反而該把牌留到翻後。先從你能讓大盲棄掉多少手牌開始看。',
+  sections:[
+    {
+      title:'大盲選小 3bet，先看他還能直接推多少牌',
+      paragraphs:[
+        '第一桌的 SB 只有 10bb，第二桌有 26bb。雖然輪到大盲時兩人都已經蓋牌，BTN 一開始還是得把小盲算進去。所以前兩桌 BTN 都有 20bb，開 2bb 的比例卻是約 13% 和 32%。第三桌兩個盲位都比你深，接近一半的牌用 2bb 開池。',
+        '看到不一樣的開池範圍，BB 的 3bet 也會跟著變。前兩桌他直接推約 16% 和 18%，第三桌只推約 7%，更多牌被放進還能繼續加注的尺寸。',
+        '例如 55。大盲 15bb 時約 12% 加到 5bb，其餘幾乎都推。第三桌接近一半會選擇加到 8bb。接下來要對付的是這一部分的 55。',
+      ],
+      chart:chart('各自輪到大盲時，採用非全下 3bet 的比例',()=>[
+        ['15bb 加到 5',rate(bigs[0],'R5')],['17bb 加到 6',rate(bigs[1],'R6')],
+        ['32bb 加到 8',rate(bigs[2],'R8')],
+      ],'列首都是 BTN 和 BB 能打到的有效碼量。第三桌的大盲雖有 34bb，跟 BTN 最多只能打到 32bb。','raise'),
+    },
+    {
+      title:'只差兩個大盲，平跟的價格差多少？',
+      paragraphs:[
+        '第一桌你再補 3bb，底池 11.5bb，還能和 BB 打 10bb。第二桌再補 4bb，底池 13.5bb，還能打 11bb。第三桌補 6bb，底池 17.5bb，還能打 24bb。',
+        '先看一手靠便宜看翻牌的 76s。第一桌平跟賺一點，第二桌卻到棄牌邊界，第三桌又有利潤。它希望用便宜的價格看牌，或是成牌時，後面還有足夠的籌碼能收。',
+        '這三次不只價格不同，雙方走到這一步的範圍也都換了。第一桌 BTN 一開始只拿約 36% 的 76s 開 2bb，這部分遇到 3bet 幾乎都跟。不能反過來說第一桌拿到 76s 都要開了再跟。',
+      ],
+      chart:chart('已經開到 2bb，76s 平跟小 3bet 的 EV',
+        ()=>atDepth(reraised,id=>value(id,'76s','C')),
+        '中間那桌平跟幾乎打平。玩不玩這手牌，不能只把有效碼量從短到深排一次就決定。',null,'bb'),
+    },
+    {
+      title:'把 76s 換成 AJs，主動推回去多了什麼？',
+      paragraphs:[
+        'AJs 拿著一張 A，對手能有的 AA、AK、AQ 都減少。被 55 接到還有兩張高牌可以追。假如 BB 用一些高張加注又棄牌，現在拿走底池，也省去沒中牌時猜要不要跟下一注。',
+        '但 AJs 有個很好的替代方案。它在有位置時能跟到翻牌，中 A 或 J 有機會讓更差的對子繼續付錢，也能做成最大的同花。第三桌推回去要再放 30bb，平跟只用 6bb，就保留了這些機會。',
+        '這次把推和平跟相減。圖裡的 15bb 和 17bb 代表你只需加到那個數字，大盲就已經要用全部籌碼做決定。',
+      ],
+      chart:chart('BTN 拿 AJs，推回去比跟注多賺多少？',
+        ()=>atDepth(reraised,(id,i)=>delta(id,'AJs',jamSizes[i],'C')),
+        '前兩桌多賺約 0.15 和 0.08bb。第三桌改成平跟多賺約 0.13bb，兩個選項本身都還很賺。',null,'bb'),
+    },
+    {
+      title:'整個範圍推得最多，對手就最常棄牌嗎？',
+      paragraphs:[
+        '看完 AJs，回到所有已經開小、面對大盲小 3bet 的牌。第二桌有將近三成會推回去，第一桌只有一成半。直覺可能會覺得，第二桌大盲小加之後，應該特別容易被打走。',
+        '但第二桌拿 99，BTN 約 95% 會推，AA 卻全部平跟。99 容易在翻牌看到一張以上高牌，很樂意先把對手的勝率收走。AA 留著大盲的弱牌，反而有機會讓它們再投入。',
+        '不要把第二桌那張表當成從 AA 往下選的線性範圍。連 99 在第一桌也只推約四成，平跟和推差不到 0.01bb，精確頻率不必當成硬界線。',
+      ],
+      chart:chart('BTN 已開小並遇到小 3bet，直接推回去的比例',
+        ()=>atDepth(reraised,(id,i)=>rate(id,jamSizes[i])),
+        '第二桌推得最多，第三桌平跟約 37%，另加到 16bb 的牌不到千分之一。主要還是比較平跟和直接推。','jam'),
+    },
+    {
+      title:'回頭看大盲接下來要付的價格',
+      paragraphs:[
+        '第二桌 BB 已經放了 6bb，再補 11bb 打 35.5bb，約 31% 就回本。第三桌已經放 8bb，還要再給 24bb 打 65.5bb，門檻提高到約 37%。',
+        '實際看 BB 的選擇，第二桌反而跟得最勤。剛才那部分拿來小加的 55，三桌碰到 BTN 推都會接。這就是為什麼評估 AJs，還要把被跟注時的攤牌勝率算進去。',
+        '第三桌大盲棄得更多，AJs 卻喜歡平跟。能逼出棄牌的機會增加，並沒有完全補回全下要冒的風險和放棄的翻後價值。',
+      ],
+      chart:chart('BB 已經小 3bet，面對 BTN 再推的跟注率',
+        ()=>atDepth(catchFour,id=>rate(id,'C')),
+        '分母只剩 BB 先前選擇小 3bet 的牌。第二桌 BTN 推的比例最高，BB 願意跟的比例也最高。','call'),
+    },
+  ],
+  rule:'面對小 3bet，先算跟完剩多少，再比較推回去時對手願意接哪些牌。自己能靠位置和同花性多贏多少，也要放進比較。',
+  transfer:'第三桌如果把 AJs 升成 AKo，還是平跟比較好嗎？',
+  resolution:'AKo 推約賺 7.74bb，跟約賺 7.52bb，解幾乎全部推。它同時擋住 AA 和 KK，被 AQ 等牌接到還有踢腳優勢。和 AJs 相比，少了同花性，卻多了現在就把籌碼打進去的理由。',
+};
+
+const vsSmall=['cold-8011-UTG-back','cold-8011-CO-back','cold-8011-BTN-back'];
+const smalls=['cold-8011-UTG-SB','as30-SB','cold-8011-BTN-SB'];
+const callAfterFour=vsSmall.map(id=>id.replace('-back','-catch'));
+const vsPush=vsSmall.map(id=>id.replace('-back','-jam-back'));
+const byOpener=(ids,measure)=>ids.map((id,i)=>[['UTG 22bb','CO 24bb','BTN 32bb'][i],measure(id,i)]);
+
+const smallBlindReturn={
+  topic:'chip_threebet',id:'core-asym-small-blind-return',
+  title:'SB 3bet 之後，UTG、CO、BTN 誰最常推回去？',
+  aim:'從開池者和小盲各走一次同一棵決策樹，拆開 4bet、平跟和面對直接全下的防守',
+  tags:[...tags,'SB','UTG','CO','BTN','22bb','24bb','32bb','3bet','4bet'],
+  focus:'55',nodeIds:[...vsSmall,...smalls,...callAfterFour,...vsPush],
+  focusByNode:Object.fromEntries([...smalls,...callAfterFour].map(id=>[id,'ATo'])),
+  intro:'UTG 22bb、CO 24bb、BTN 32bb，三個位置輪流開到 2bb。小盲有 36bb，對 UTG 加到 7bb，對 CO 和 BTN 都加到 6.5bb。大盲 34bb 棄牌，行動回到開池的人。',
+  question:'前位開得緊，小盲小 3bet 也比較少。那 UTG 碰到一次加注，會不會最不想把錢推進去？',
+  feedback:'UTG 確實最常棄牌，但同時也最常直接推回去。少掉最多的是平跟。把三個位置的 55、AA 和 ATo 分開來看，這個結果就比較容易理解。',
+  sections:[
+    {
+      title:'同樣看到小盲 3bet，先確認對手怎麼分尺寸',
+      paragraphs:[
+        '還沒輪到你回應以前，SB 就做過一次選擇。遇到 UTG，SB 直接推的牌約 2%，非全下加注約 7%。遇到 CO，兩種都接近 8%。遇到 BTN，小加約 12%，直接推約 8%。',
+        'SB 為什麼能推到 34bb？他行動時大盲還沒蓋。如果 BB 最後蓋掉，剩下兩人的有效碼量才會變成 22、24 或 32bb。',
+        '以 AJo 為例。對 UTG，小盲常拿它小 3bet，碰到 CO 和 BTN 卻大多直接推。你看見 6.5bb 的時候，不能把小盲所有願意加注的 AJo 都算在裡面。',
+      ],
+      chart:chart('SB 拿 AJo，面對各位置開池時直接推的比例',
+        ()=>byOpener(smalls,id=>rate(id,'R34','AJo')),
+        '前位的 AJo 以小 3bet 和跟注為主，對兩個後位則大多直接推。這裡比較的是同一手牌選擇尺寸的頻率。','jam'),
+    },
+    {
+      title:'UTG 蓋得最多，為什麼也推得最多？',
+      paragraphs:[
+        'UTG 已經開 2bb，平跟還要給 5bb，跟完後手 15bb，底池 16bb。CO 跟完還有 17.5bb，BTN 則有 25.5bb，後兩個位置的底池同樣是 15bb。',
+        '三個位置跟注的比例依序是 15%、28%、43%。籌碼越深，越有機會先用位置看翻牌，再依牌面決定剩下的籌碼怎麼放。UTG 已經很接近跟完只剩一個底池，翻前先把強牌推回去很自然。',
+        '另一個原因是分母。UTG 本來就開得少，強牌在已經開池的牌裡占比高。它可以一方面蓋掉約 54%，另一方面把三成推回去。',
+      ],
+      chart:chart('已經開池、面對 SB 小 3bet，直接 4bet 全下的比例',
+        ()=>byOpener(vsSmall,id=>rate(id,'RAI')),
+        '這是已經開池的牌裡有多少推回去。要估計每次發牌看到這一幕的機會，還要乘上前面一路走到這裡的機會。','jam'),
+    },
+    {
+      title:'55 在三個位置走了三條路',
+      paragraphs:[
+        'UTG 拿 55，跟和推各虧約四分之一個大盲，直接蓋。它要對付的是小盲針對前位的小 3bet，很多更大的口袋對還在裡面。',
+        'CO 拿 55 則幾乎都推，比平跟多賺約 0.05bb。這時小盲小加裡多了 KQ、AT 這些牌。它們要是棄掉，你可以收下整個 10.5bb 的底池，真的接下來也有機會靠一對撐過去。',
+        'BTN 拿 55 卻有九成多平跟。這次跟和推其實只差約 0.006bb。值得記的是它有一個很好的跟注選項。即使平跟頻率高出很多，這裡推也幾乎不損失 EV。',
+      ],
+      chart:chart('各位置拿 55 直接推，相對現在棄牌的 EV',
+        ()=>byOpener(vsSmall,id=>value(id,'55','RAI')),
+        'BTN 推的收益最高，實際上卻最常跟。決策還需要對照平跟，這一格約賺 0.84bb。',null,'bb'),
+    },
+    {
+      title:'現在換成 SB，哪些小加的牌肯接？',
+      paragraphs:[
+        'SB 對 UTG 已經放了 7bb，再補 15bb 打 46bb，只需要約 33%。對 BTN 已經放了 6.5bb，還要補 25.5bb 打 66bb，門檻接近 39%。',
+        '另一方面，對 BTN 小加的範圍更寬。像 AA 和 KK 兩邊都會出現，但對 BTN 還要放進更多即使遇到全下也只能蓋掉的牌。多出的弱牌和比較貴的跟注價格都會影響最後的跟注率。',
+        '再看一次分母。這裡只看剛才已經小加的牌，直接推到 34bb 的那些牌完全不會再遇到這一步。',
+      ],
+      chart:chart('SB 小 3bet 後，面對開池者全下時的跟注率',
+        ()=>byOpener(callAfterFour,id=>rate(id,'C')),
+        '面對越後位、越深的開池者，SB 整體接得越少。但個別一手牌可能剛好相反。','call'),
+    },
+    {
+      title:'ATo 遇到更貴的價格，反而能接了',
+      paragraphs:[
+        '剛才說 SB 對 UTG 願意接八成，那剩下的兩成是誰？ATo 就是其中一手。這手牌確實擋 A，卻容易撞到 AJ、AQ、AK。對手有很多大對子和好 A 的時候，便宜也不一定夠。',
+        '換成 CO 或 BTN，有更多小口袋對、KQ 等牌也可能推回來。ATo 遇到前者還能追兩張高牌，遇到後者原本就領先。這裡的 ATo 雖然要補更多錢，跟注反而有清楚的利潤。',
+        '注意，SB 對 BTN 拿到 ATo，本來約 86% 就直接推了。圖裡最後一格只回答少數先加到 6.5bb，後來又遇到 32bb 全下的情況。',
+      ],
+      chart:chart('SB 拿 ATo 小加後，面對 4bet 全下的跟注 EV',
+        ()=>byOpener(callAfterFour,id=>value(id,'ATo','C')),
+        '整體跟注率從八成降到五成多，ATo 卻由棄牌變成必跟。先算價格，再看對手拿哪些牌付這個價格。',null,'bb'),
+    },
+  ],
+  rule:'比較 4bet 先分清楚誰在做決定。開池者要比較跟完還剩多少，小盲則要估計自己的小加裡，有哪些牌對得上這次的全下。',
+  transfer:'假如 SB 第一時間就推到 34bb，CO 24bb 拿 A5s，能不能把它當作遇到小加那樣跟？',
+  resolution:'面對 6.5bb，CO 的 A5s 平跟約賺 0.35bb。面對直接推，最多要打滿 24bb，跟下去約虧 0.89bb。對手選的牌已經不同，自己也失去看完翻牌再決定的機會。三個位置遇到直接推，這手都該蓋。',
+};
+
+const shortFlat='cold-8026-CO-BTN',shortSB='cold-8026-sq-SB',shortBB='cold-8026-sq-BB';
+const shortCO='cold-8026-sq-CO',shortLast='cold-8026-sq-BTN';
+const deepFlat='as30-BTN',deepSB='as30-SB-sq',deepBB='cold-8011-sq-BB';
+const deepCO='as30-CO-sq',deepLast='cold-8011-sq-BTN';
+
+const shortSqueeze={
+  topic:'chip_squeeze',id:'core-asym-short-squeeze',
+  title:'小盲 10bb 擠壓，為什麼輪回 BTN 時連 98s 都接？',
+  aim:'跟著 CO、BTN、SB 和 BB 的行動順序，算清楚誰真的有機會讓平跟者棄牌',
+  tags:[...tags,'CO','BTN','SB','BB','10bb','15bb','20bb','Squeeze'],
+  focus:'98s',nodeIds:[shortFlat,shortSB,shortBB,shortCO,shortLast,deepLast,'s17636-CO',deepFlat],
+  focusByNode:{[shortSB]:'ATo',[shortBB]:'ATo',[shortCO]:'88'},
+  intro:'CO 40bb 開 2bb，你在 BTN 有 20bb，拿 98s 跟了。SB 剩 10bb，直接全下，BB 15bb 和 CO 先後蓋掉。現在多付 8bb，能不能跟？',
+  question:'前面已經有一個人開池、一個人跟注，SB 推進來，看起來很有力。BTN 的同花連張是不是第一批該放掉的牌？',
+  feedback:'把這桌走到最後一步的牌攤開，BTN 居然幾乎整個範圍都跟。要理解這件事，先回去看他原本願意平跟哪些牌。',
+  sections:[
+    {
+      title:'第一步就篩掉不少牌了',
+      paragraphs:[
+        '這桌 CO 能蓋住後面三家。他約 19% 開到 2bb，另外約 11% 直接推到 20bb。當你看到 2bb，已經知道會遇到的只是其中一部分。',
+        'BTN 身後有 10bb 和 15bb 兩個可能推回來的人，自己跟 CO 也最多打 20bb。面對開小，只拿約 9% 的牌跟。76s 幾乎不參與，98s 約三分之一跟，T9s 則幾乎全跟。',
+        '98s 的跟注 EV 只有約負 0.002bb，就在開放跟注的邊界。這一步有時會蓋，跟了之後碰到小盲推卻又願意接，兩者可以同時成立。',
+      ],
+      chart:chart('CO 開 2bb，BTN 拿同花連張先平跟的比例',()=>[
+        ['76s',rate(shortFlat,'C','76s')],['98s',rate(shortFlat,'C','98s')],
+        ['T9s',rate(shortFlat,'C','T9s')],['KQs',rate(shortFlat,'C','KQs')],
+      ],'這是還沒看到小盲行動時的選擇。98s 四個組合中，大約只有 1.4 組會走到平跟。','call'),
+    },
+    {
+      title:'先看小盲拿什麼推，再看大盲能做什麼',
+      paragraphs:[
+        '小盲補到 10bb 要再放 9.5bb。底池原本已經有 6.5bb，裡面包含兩家各放的 2bb。SB 推了約 15% 的牌，像 88、AQo、ATo 都幾乎全部推。QTs 卻繼續用平跟。',
+        '輪到 BB，前面不只一個短碼。CO 和 BTN 都還沒對這個全下表態，自己就算只剩 15bb，面對這三家的壓力也很大。這桌的解讓大盲在棄牌和直接推之間選，只有約 10% 的牌會推。',
+        '有趣的是 ATo。小盲拿它推相當賺，輪到大盲拿它再推，卻只比棄牌好約 0.01bb。就算把 CO 和 BTN 都打掉，大盲也還要跟小盲攤牌。',
+      ],
+      chart:chart('兩個位置都拿相同的牌，全下相對棄牌的 EV',()=>[
+        ['SB　ATo',value(shortSB,'ATo','RAI')],['BB　ATo',value(shortBB,'ATo','RAI')],
+        ['SB　KQo',value(shortSB,'KQo','RAI')],['BB　KQo',value(shortBB,'KQo','RAI')],
+      ],'SB 比較的是自己先推，BB 比較的是看到小盲已經推了，再跟著推。後者的 KQo 已經不夠。',null,'bb'),
+    },
+    {
+      title:'大盲蓋了，CO 為什麼還可以推到 20bb？',
+      paragraphs:[
+        'CO 雖然有 40bb，SB 已經全下，現在唯一還能再付錢的是 20bb 的 BTN。CO 只要加到 20bb 就能把對方所有籌碼都放上檯面，多出的 20bb 留在自己面前。',
+        '拿 88 來看，CO 跟到 10bb 和推到 20bb 都賺約 3.81bb。直接推可以讓 BTN 想清楚，要不要拿剩下的 18bb 進來。只跟則讓 BTN 先付 8bb，保留後面還能再加的選擇。',
+        'CO 也有弱的一端。像 K9o 跟和推都虧約 0.9bb，直接棄牌。要等這些牌真的離開，BTN 才能確定自己付完 8bb 就看到底。',
+      ],
+      chart:chart('SB 推、BB 棄牌之後，CO 怎麼回應？',()=>[
+        ['棄牌',rate(shortCO,'F')],['跟 10bb',rate(shortCO,'C')],['推到 20bb',rate(shortCO,'R20')],
+      ],'大約一半的時間 CO 會先退出。下面只看這一條路，其他兩條還牽涉到 CO 和 BTN 能不能再打邊池。',['fold','call','jam']),
+    },
+    {
+      title:'最後的 8bb，買到多少底池？',
+      paragraphs:[
+        'CO 的 2bb、BB 的 1bb 和前注 1bb 都留在底池裡。SB 放滿 10bb，BTN 原本放了 2bb，現在底池 16bb。再補 8bb，最後 24bb。回本只需要三分之一。',
+        '小盲約 15% 的推牌裡，有不少 A 高和兩張大牌。98s 碰到這些牌還有機會靠中對、順子或同花反超。更重要的是，跟完不用再面對任何下注，一定可以把五張牌都看完。',
+        '拿 98s 跟約賺 0.80bb。假設把這手改成直接棄牌，省下來的是 8bb，放棄的卻是它在 24bb 裡平均分得到的約 8.80bb。',
+      ],
+      chart:chart('BB 和 CO 都棄牌後，BTN 跟到 10bb 的 EV',()=>[
+        ['98s',value(shortLast,'98s','C')],['T9s',value(shortLast,'T9s','C')],
+        ['44',value(shortLast,'44','C')],['AA',value(shortLast,'AA','C')],
+      ],'98s 和 AA 在這裡都是跟，但原因差很多。一手只需要夠好的價格，另一手從一開始就希望有人把錢推進來。','call','bb'),
+    },
+    {
+      title:'如果小盲只加到 8bb，跟起來更輕鬆嗎？',
+      paragraphs:[
+        '換一桌。CO 24bb、BTN 32bb、SB 36bb、BB 34bb。CO 一樣開 2bb，BTN 平跟，SB 加到 8bb，大盲和 CO 都棄牌。我們只需要再付 6bb，卻留著 24bb 要打翻後。',
+        '這次補完底池 20bb，眼前的價格只要三成，看起來更好。但 98s 平跟約虧 0.12bb，解直接蓋掉。前面 BTN 願意平跟的範圍從約 9% 擴到約 19%，小盲的全下和小加也分成兩組。',
+        '兩桌連一開始的範圍都換了，無法單獨估出還要打翻後值多少錢。可以確定的是，看到 6bb 比 8bb 便宜，不能直接下結論。',
+      ],
+      chart:chart('行動回到 BTN，兩桌各用多少牌繼續？',()=>[
+        ['10bb　接推',rate(shortLast,'C')],['8bb　平跟',rate(deepLast,'C')],
+        ['8bb　再推',rate(deepLast,'RAI')],
+      ],'第一桌只剩下跟或蓋，已經平跟進來的牌幾乎全接。第二桌還能再加，所有繼續的牌合起來只有約四成。',['call','call','jam']),
+    },
+  ],
+  rule:'先跟後遇到擠壓，重新數一遍底池裡留下多少錢。真能一次付清時，才可以直接拿攤牌勝率跟價格比較。',
+  transfer:'BTN 拿 98s，既然這麼高興接小盲推，那第一步為什麼還會棄牌？',
+  resolution:'第一次付 2bb 時，不知道小盲會不會推、大盲會不會跟著推、CO 會不會再加到 20bb。到最後兩家都棄掉以後，對手只剩一個，價格也已經確定。把後來遇到的一條好分支，當成一開始必然會發生的事，就會跟進太多牌。',
+};
+
+const deepSqueeze={
+  topic:'chip_squeeze',id:'core-asym-deep-squeeze',
+  title:'同一個 8bb 擠壓，為什麼 AJo 在大盲棄牌，在 CO 和 BTN 卻再推？',
+  aim:'把冷 4bet、開池者回推和先跟再推按順序拆開，從後面還剩誰理解手牌價值',
+  tags:[...tags,'CO','BTN','SB','BB','24bb','32bb','36bb','Squeeze','4bet'],
+  focus:'AJo',nodeIds:[deepBB,deepCO,deepLast,deepFlat,deepSB,'as30-SB'],
+  intro:'CO 有 24bb 開到 2bb，BTN 有 32bb 平跟。SB 36bb 加到 8bb，輪到 BB 34bb。把 AJo 分別發給 BB、CO、BTN，讓前面還沒回應的人依序蓋牌。結果會有多不一樣？',
+  question:'底池都是 14bb，三家都有一張 A 可以擋住 AA 和 AK，為什麼 AJo 只在其中一個位置不想繼續？',
+  feedback:'雖然桌面上還是那 14bb，大盲要先面對三個人。等輪到最後的 BTN，前面兩家已經蓋牌，連原本開池的 CO 都不會再回來了。',
+  sections:[
+    {
+      title:'先看平跟的人，別急著把大牌刪掉',
+      paragraphs:[
+        'BTN 面對 CO 這個開池，約 19% 平跟。看到平跟，很容易把它想成小口袋對、同花連張和一些不夠強的高牌。那 AA 呢？',
+        'BTN 拿 AA，竟然有接近九成用跟的。小盲、大盲都還有三十幾個大盲，後面一旦有人加注，BTN 一開始只放 2bb，回來卻可能打到 32bb。',
+        '這桌 AA 平跟和加到 6bb 差不到 0.01bb，兩種都很好。重要的是平跟裡確實保留很多 AA。反過來，99 大部分一開始就推，留在這裡的反而比 AA 少很多。',
+      ],
+      chart:chart('CO 開 2bb，BTN 拿各對子平跟的比例',()=>[
+        ['AA',rate(deepFlat,'C','AA')],['77',rate(deepFlat,'C','77')],['99',rate(deepFlat,'C','99')],
+      ],'三種對子原本各六組。到了平跟這一步，AA 還有約 5.25 組，99 只剩約 0.85 組。','call'),
+    },
+    {
+      title:'多了一個平跟，小盲想多推還是少推？',
+      paragraphs:[
+        '假設 BTN 蓋掉，SB 面對 CO 可以加到 6.5bb 或推到 34bb。多一個人平跟，底池多了 2bb，小盲的小加尺寸也從 6.5bb 提高到 8bb。',
+        '但後面不只多了一筆錢，也多了一個有機會拿 AA 的人。SB 的全下從約 8% 降到約 6.5%。拿 44 平跟反而更舒服，碰到多人有機會便宜看翻牌，中暗三條時也多一個人可能付錢。',
+        '看看 ATo。原本有三成多直接推，現在幾乎全部改用 8bb 加注。它擋住一部分強 A，卻不一定想直接和兩個還能打二三十個大盲的人攤牌。兩種加注只差約 0.03bb，不需要把這個分配看得太絕對。',
+      ],
+      chart:chart('SB 拿 44 或 ATo，直接推到 34bb 的比例',()=>[
+        ['沒跟　44',rate('as30-SB','R34','44')],['有跟　44',rate(deepSB,'R34','44')],
+        ['沒跟　ATo',rate('as30-SB','R34','ATo')],['有跟　ATo',rate(deepSB,'R34','ATo')],
+      ],'有人跟以後，44 退到平跟，ATo 改用較小的尺寸加注。同樣減少全下，牌卻流向兩個地方。','jam'),
+    },
+    {
+      title:'大盲第一個回應，為什麼 AJo 不夠？',
+      paragraphs:[
+        'BB 之前只有被迫放進去的 1bb。現在直接再加注，通常叫冷 4bet。這桌的大盲解提供棄牌、加到 16bb 和推 34bb，沒有平跟選項。大部分要繼續的牌都直接推。',
+        'BB 必須同時擔心小盲的小 3bet、CO 還沒表態的大牌和 BTN 留下的強牌。AJo 擋了一部分 AA、JJ，遇到 AQ、AK 卻仍然經常被壓制。兩個加注選項都虧，直接蓋掉。',
+        '如果 BB 蓋了，CO 已經放了 2bb，最深只會打到自己的 24bb。再等 CO 蓋掉，BTN 只剩一個還能接全下的人。把 AJo 分別放回三家，就能看到這些差別。',
+      ],
+      chart:chart('SB 加到 8bb，持 AJo 直接推的 EV',()=>[
+        ['BB 推 34bb',value(deepBB,'AJo','RAI')],['CO 推 24bb',value(deepCO,'AJo','RAI')],
+        ['BTN 推 32bb',value(deepLast,'AJo','RAI')],
+      ],'每一格都是相對輪到自己時棄牌的 EV。位置、已投入的籌碼和剩下的對手都在變，不能把差額全當成位置的價值。',null,'bb'),
+    },
+    {
+      title:'CO 跟到 8bb，還有誰能把他推走？',
+      paragraphs:[
+        'BB 棄牌，CO 補 6bb，底池就有 20bb，自己後面只剩 16bb。問題在於 BTN 還沒回應。BTN 可以跟，也可以利用一開始留下的 AA、JJ 或 AJo 直接推回來。',
+        'CO 如果拿 AJo，現在推比只跟多賺約 0.43bb，還能讓 BTN 的兩張活牌考慮棄掉。整體只有約 4% 的 CO 開池牌在這裡平跟，約 24% 直接推。',
+        '如果 CO 也蓋掉，BTN 同樣是補 6bb 打 20bb，這次卻可以確定自己一跟就看翻牌，而且有位置。像 KQo 在這裡變成可以平跟，T9s 還是不夠。',
+      ],
+      chart:chart('CO 或 BTN 補 6bb，跟到 8bb 的 EV',()=>[
+        ['CO　KQo',value(deepCO,'KQo','C')],['BTN　KQo',value(deepLast,'KQo','C')],
+        ['CO　T9s',value(deepCO,'T9s','C')],['BTN　T9s',value(deepLast,'T9s','C')],
+      ],'眼前的價格一樣，能不能用這筆錢確定看到翻牌，卻是兩回事。',null,'bb'),
+    },
+    {
+      title:'最後的 BTN，怎麼反而不拿 AA 推？',
+      paragraphs:[
+        'CO 退出後，AJo 幾乎全推，平跟也賺約 2.97bb，推約賺 3.12bb。它很喜歡把一些還有機會反超的牌打掉，也不希望翻出幾張高牌後，自己一直猜到底該不該付錢。',
+        'AA 沒有這個需求。跟到 8bb，底池 20bb，還剩 24bb，BTN 有位置，後面也只剩一個多底池，很容易再把錢放進去。小盲如果用一手本來遇到全下就會棄掉的牌繼續下注，這些都是 AA 想留下來的機會。',
+        '最後拿 99 對照。看到這裡 99 幾乎都跟，記得回到第一張圖。它只代表一開始選擇平跟的少量 99，絕大部分 99 早在面對 CO 開池時就推了。',
+      ],
+      chart:chart('CO 也棄牌後，BTN 直接推比平跟多賺多少？',()=>[
+        ['AJo',delta(deepLast,'AJo','RAI','C')],['JJ',delta(deepLast,'JJ','RAI','C')],
+        ['99',delta(deepLast,'99','RAI','C')],['AA',delta(deepLast,'AA','RAI','C')],
+      ],'AA 平跟多賺約半個大盲。看到有人先跟、再遇到擠壓又跟，仍要替對手留下最強的口袋對。',null,'bb'),
+    },
+  ],
+  rule:'遇到擠壓，先逐家確認誰還能再動。能把行動收尾的人，才真的能用眼前的價格看翻牌。',
+  transfer:'如果 BB 的 AJo 換成 AJs，還要蓋嗎？',
+  resolution:'這桌大盲的 AJs 推約賺 1.48bb，明顯比棄牌好。遇到更好的 A，靠同花反超多了一條路。這裡差一個同花性，就足以跨過大盲冷 4bet 的門檻。',
+};
+
+export const reraises={buttonFourBet,smallBlindReturn,shortSqueeze,deepSqueeze};
