@@ -1,14 +1,16 @@
 """Eight-handed regular final tables and their exact Single Size ChipEV controls."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import fsum, isclose, isfinite
 
 from src.hands.position_constants import POSITION_ORDER
+from src.solver.strategy import _CLASS_INDICES
 from src.solver.tree_policy import SINGLE_SIZE_GAMETYPE
 from src.study.branches import Branch, _actor
 from src.study.cold_actions import (
     ColdQueue,
     State,
+    _CUTOFF,
     _bb_option,
     _check_details,
     _check_game,
@@ -28,7 +30,7 @@ from src.study.open_defences import _full_range
 
 SEATS = POSITION_ORDER[:-1]
 KEY = {"UTG", "CO", "BTN", "SB"}
-SCOPES = ("open", "key", "defend", "all")
+SCOPES = ("open", "key", "defend", "all", "return")
 
 
 @dataclass(frozen=True)
@@ -158,12 +160,45 @@ def _offers(node):
     return offers
 
 
-def _validate(table, task, node, parent, *, complete):
+def _supported_raises(node):
+    """Keep the native code, including numeric all-ins and small nonzero mixes."""
+    for i, action in enumerate(node["actions"]):
+        if (
+            action["code"].startswith("R")
+            and action["freq"]
+            and any(row["freq"][i] for row in node["hands"].values())
+        ):
+            yield action
+
+
+def _check_open_reach(task, node, opening):
+    """Verify the stored conditional range even when no raw proof is present."""
+    code = task.line.split("-")[SEATS.index(task.actor)]
+    i = next(i for i, a in enumerate(opening["actions"]) if a["code"] == code)
+    if not node["hands"]:
+        raise ValueError(f"No reachable opening hands at {task.id}")
+    for hand, row in opening["hands"].items():
+        combos = len(_CLASS_INDICES[hand])
+        expected = row["reach"] * row["freq"][i] / combos
+        child = node["hands"].get(hand)
+        # Same four-decimal rounding allowance as ColdQueue._ranges. A class
+        # below the publication floor has neither a hand row nor a grid cell.
+        if child is None:
+            if expected < _CUTOFF + 0.00021:
+                continue
+        elif isclose(child["reach"] / combos, expected, abs_tol=0.00021):
+            continue
+        raise ValueError(f"Wrong opening reach for {hand} at {task.id}")
+
+
+def _validate(table, task, node, parent, *, complete, opening=None):
     # FT opens include 2.1bb, 2.3bb, a raise just short of all in, or jam only.
     _check_node(table, task, node, parent, full=False, require_min_open=False)
     if complete:
         option = _bb_option(task.actor, task.line)
-        if not option:
+        if opening is not None:
+            _check_open_reach(task, node, opening)
+        elif not option:
             _full_range(task, node)
         elif len(node["hands"]) != 169:
             raise ValueError(f"Incomplete BB option at {task.id}")
@@ -175,7 +210,7 @@ def _validate(table, task, node, parent, *, complete):
 
 
 class FinalQueue(ColdQueue):
-    """First-in and first defence only. A missing opening never implies a 2bb price."""
+    """FT openings, first defences and opt-in opener responses to a BB 3bet."""
 
     prefix = "ft-"
 
@@ -185,7 +220,7 @@ class FinalQueue(ColdQueue):
         self._published = set(published)
         self._original = base.keys() - self._published
 
-    def _slot(self, t, name, line, prior):
+    def _slot(self, t, name, line, prior, *, via=None):
         path = t.tree, t.stacks, line
         existing = self.index.get(path)
         route = f"{self.prefix}{t.id}-{name}".replace(".", "p")
@@ -208,15 +243,26 @@ class FinalQueue(ColdQueue):
             parent = prior.id
         if existing:
             node = self.nodes[key]
+            if via and node["parent"] != prior.id:
+                raise ValueError(f"Wrong BB parent at {key}")
             parent = self.nodes.get(node["parent"])
             task = published_task(t, key, node, parent)
+            count = sum(bool(w) for w in node["mass"]) if via else 169
+            complete = len(node["hands"]) == count
             if key not in self._checked:
-                _validate(t, task, node, parent, complete=len(node["hands"]) == 169)
+                _validate(
+                    t,
+                    task,
+                    node,
+                    parent,
+                    complete=complete,
+                    opening=self.nodes.get(via),
+                )
                 self._checked.add(key)
             status = (
                 "saved"
                 if key in self.output
-                else ("existing" if len(node["hands"]) == 169 else "partial")
+                else ("existing" if complete else "partial")
             )
         else:
             task = Branch(
@@ -224,7 +270,7 @@ class FinalQueue(ColdQueue):
             )
             status = "unreachable" if key in self.rejected else "pending"
             note = self.rejected.get(key, note)
-        return State(t, key, status, task, note)
+        return State(t, key, status, task, note, via)
 
     def _defend(self, roots, seat, *, key):
         if key and seat not in KEY:
@@ -279,9 +325,82 @@ class FinalQueue(ColdQueue):
                             emitted.add(s.id)
                             yield s
 
-    def schedule(self, *, scope="open", tables=(), openers=(), actors=(), pairs=None):
+    def _returns(self, blind):
+        """Only an actual BB raise after a non-jam open reopens heads-up action."""
+        if not blind.task or blind.task.actor != "BB" or blind.id not in self.nodes:
+            return
+        t = blind.table
+        codes = blind.task.line.split("-")
+        i = next(i for i, code in enumerate(codes) if code != "F")
+        price = codes[i]
+        key = self.index[t.tree, t.stacks, "-".join(codes[:i])]
+        opening, bb = self.nodes[key], self.nodes[blind.id]
+        if len(opening["hands"]) != 169 or len(bb["hands"]) != 169:
+            return
+        if not any(
+            a["code"] == price and not a["jam"] for a in _supported_raises(opening)
+        ):
+            return
+        for action in _supported_raises(bb):
+            code = action["code"]
+            reply = self._slot(
+                t,
+                f"{SEATS[i]}-BB-{price}-{code}",
+                f"{blind.task.line}-{code}",
+                blind,
+                via=key,
+            )
+            if blind.note and not reply.note:
+                reply = replace(reply, note=blind.note)
+            yield reply
+
+    def _selected_returns(self, tables, openers, actors, decisions):
+        # This scope never fetches its prerequisites. Validate every requested
+        # ID before yielding the first one, including exact native prices.
+        selected = {}
+        for blind in self.schedule(
+            scope="defend", tables=tables, openers=openers, actors=["BB"]
+        ):
+            for row in self._returns(blind):
+                if actors and row.task.actor not in actors:
+                    continue
+                if decisions:
+                    if row.id in decisions:
+                        selected[row.id] = row
+                elif row.note and row.status in ("pending", "partial"):
+                    yield replace(row, status="rare")
+                else:
+                    yield row
+        if decisions:
+            missing = set(decisions) - selected.keys()
+            if missing:
+                raise ValueError(f"Unavailable BB return decisions: {sorted(missing)}")
+            for key in dict.fromkeys(decisions):
+                yield selected[key]
+
+    def _proofs(self, tables=()):
+        """Replay descendants after their parents without widening public 'all'."""
+        for state in self.schedule(scope="all", tables=tables):
+            yield state
+            yield from self._returns(state)
+
+    def schedule(
+        self,
+        *,
+        scope="open",
+        tables=(),
+        openers=(),
+        actors=(),
+        pairs=None,
+        decisions=(),
+    ):
+        if scope not in SCOPES or (decisions and scope != "return"):
+            raise ValueError("Invalid FT scope or decision filter")
         if pairs is not None:
             yield from self._paired(scope, pairs, tables, openers, actors)
+            return
+        if scope == "return":
+            yield from self._selected_returns(tables, openers, actors, decisions)
             return
         for t in self.tables:
             if tables and t.id not in tables:
@@ -308,7 +427,7 @@ class FinalQueue(ColdQueue):
         valid = next(
             (
                 s
-                for s in self.schedule(scope="all", tables=[tid])
+                for s in self._proofs(tables=[tid])
                 if s.task == task and s.status in allowed
             ),
             None,
@@ -340,7 +459,14 @@ class FinalQueue(ColdQueue):
             else:
                 if old:
                     node = merge_details(key, old, prior_numbers(old, node))
-                _validate(t, task, node, self.nodes.get(task.parent), complete=True)
+                _validate(
+                    t,
+                    task,
+                    node,
+                    self.nodes.get(task.parent),
+                    complete=True,
+                    opening=self.nodes.get(valid.via),
+                )
         if reason:
             if old:
                 raise ValueError(
@@ -353,7 +479,7 @@ class FinalQueue(ColdQueue):
         self._checked.add(key)
         try:
             # A new first defender can rule out a previously recorded fold.
-            list(self.schedule(scope="all", tables=[tid]))
+            list(self._proofs(tables=[tid]))
         except Exception:
             self.output.pop(key)
             self._checked.discard(key)
@@ -375,7 +501,7 @@ class FinalQueue(ColdQueue):
     def replay(self, records, previous, *, read):
         checked = set()
         published = set()
-        for s in self.schedule(scope="all"):
+        for s in self._proofs():
             if s.id in self._published and s.status == "existing":
                 published.add(s.id)
             if s.id not in records:

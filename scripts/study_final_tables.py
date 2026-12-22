@@ -64,7 +64,12 @@ def _options(argv):
         "--scope",
         choices=SCOPES,
         default="open",
-        help="open = first in; key = blinds vs UTG, CO, BTN or SB; defend = all first replies; all = opens and replies",
+        help="open = first in; key = blinds vs UTG, CO, BTN or SB; defend = all first replies; all = opens and first replies; return = opener vs a verified BB 3bet",
+    )
+    parser.add_argument(
+        "--decision",
+        action="append",
+        help="With --scope return only. Repeat exact IDs from --details to select a batch, including rare branches.",
     )
     parser.add_argument("--cache-dir", type=Path, action="append")
     parser.add_argument(
@@ -96,6 +101,8 @@ def _options(argv):
         help="Fetch missing decisions only; stop on 429 or denial",
     )
     args = parser.parse_args(argv)
+    if args.decision and args.scope != "return":
+        parser.error("--decision requires --scope return")
     if args.pressure and not args.bubble:
         parser.error("--pressure requires --bubble")
     if args.modes and not args.pressure:
@@ -299,6 +306,7 @@ def main(argv=None, *, provider=None):
         "pairs": pairs,
         "openers": args.opener,
         "actors": args.actor,
+        "decisions": args.decision,
     }
     if not any(q.schedule(**filters)):
         raise ValueError("No FT decisions for selection")
@@ -363,6 +371,8 @@ def main(argv=None, *, provider=None):
         if write:
             save()
     rows = list(q.schedule(**filters))
+    if args.scope == "return":
+        selected = {s.table for s in rows}
     for tier in ("1000", "200", "chip"):
         n = sum(t.tier == tier for t in selected)
         if n:
