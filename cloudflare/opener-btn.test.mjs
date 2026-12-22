@@ -80,7 +80,9 @@ for(const [slug,depth,opener,hand,family,left,right,series='nines'] of [
   ['lower-hearts',60,'LJ','98s','broad','AhKd2h','AhKd8h','middle-king'],
   ['threes',100,'LJ','53s','pairLow','5h5d3h','5h3d3h','middle-king'],
   ['royal',20,'UTG','AJo','gap1','KhJdTh','KhQdTh','royal'],
-  ['nine-kicker',35,'UTG','22','pairLow','Kh9d9c','9d9c2h','royal']
+  ['nine-kicker',35,'UTG','22','pairLow','Kh9d9c','9d9c2h','royal'],
+  ['eight-hearts',60,'UTG','Q8s','mono','AhKh8h','AhKh2h','royal'],
+  ['free-card',100,'UTG','KQo','pairLow','Ah6h6d','9h6h6d','royal']
 ]){
   test(slug+' restores the exact BTN flat and the matched board pair from both article formats',()=>{
     const id='opener-btn-'+slug,entry=article(id),l=entry.lesson;
@@ -132,6 +134,30 @@ test('the nine of spades blocks the only K9s on K99, but keeping the hearts help
   assert.deepEqual(select,[69.82,66.44,55.63,58.08]);
   assert.deepEqual(omit,[69.82,55.63,69.82,72.7]);
   assert.deepEqual(forty,[65.63,29.58,22.23,27.93]);
+});
+
+test('taking the eight of hearts off the board creates big and small flushes and a straight flush redraw on AK2',()=>{
+  const [size,paired,flushed,flat,counts,equity,wheel,control]=charts('opener-btn-eight-hearts');
+  assert.deepEqual(size,[48.68,4.89,6.09,1.03]);
+  assert.deepEqual(paired,[13.18,5.75,8.37,4.51]);
+  assert.deepEqual(flushed,[3.3,5.1,4.16,7.38]);
+  assert.deepEqual(flat,[49.8,68.2,100,94.2,79]);
+  assert.deepEqual(counts,[.706,1.886,3.644,5.434]);
+  assert.deepEqual(equity,[83.7,73.43,82.42,87.55]);
+  assert.deepEqual(wheel,[.1,0,99.9,95.56]);
+  assert.deepEqual(control,[31.93,61.51,62.95,98.19]);
+});
+
+test('a free card costs more on 966 than A66 for the same BTN overcards and only the actual check branch can lead to a stab',()=>{
+  const [raw,full,trips,top,hands,miss,live,flow]=charts('opener-btn-free-card');
+  assert.deepEqual(raw,[56.96,55.43,1.4,41.28]);
+  assert.deepEqual(full,[3.18,1.38,1.98,1.35]);
+  assert.deepEqual(trips,[.46,3.98,1.42,4.75]);
+  assert.deepEqual(top,[79.24,74.26]);
+  assert.deepEqual(hands,[1.87,24.04,5.51,30.1]);
+  assert.deepEqual(miss,[42.21,53.19,3.82,18.3]);
+  assert.deepEqual(live,[33.79,48.79,35.91,48.79]);
+  assert.deepEqual(flow,[21.48,25.15,77.12,33.57]);
 });
 
 test('a nine takes 88 below top pair but leaves TT ahead, and removing 9x nearly erases the change',()=>{

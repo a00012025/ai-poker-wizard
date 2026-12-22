@@ -150,7 +150,7 @@ export const topics=[
   {key:'opener-btn-middle-king',list:openerButtonLojack,
     name:'LJ 對 BTN，同一手牌遇到不同的對手組合',summary:'先看整批 A 高升成頂對，再看 Q❤️J❤️ 想遇到多大的紅心。最後把一對 5 換成一對 3，比較雙方能拿到的葫蘆。'},
   {key:'opener-btn-royal',list:openerButtonFirst,
-    name:'UTG 對 BTN，先從翻前的跟注找原因',summary:'同樣有二十組順子，UTG 在 KJT 和 KQT 的下注卻差了六成。先追一手 AK，再把對手的 AJ 拿掉，看兩張翻牌還差多少。'},
+    name:'UTG 對 BTN，先從翻前的跟注找原因',summary:'先追 20bb 的 AK 為什麼怕 AJ，再拿三條和同花去找擋掉的強牌。最後到 100bb 的 A66，算一次讓對手免費看牌的代價。'},
   {key:'reraise-depth-royal',list:reraiseFour,
     name:'CO 再加注，按鈕跟進 4bet 底池',summary:'從 JT7 上的紅心 AK，看到 K42 和 Q42 的踢腳，再換成三張紅心，看看什麼時候連 A 高同花都只剩一張能救。'},
   {key:'flop-four-price',list:flopFourLessons,

@@ -2,7 +2,7 @@ import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {count as combos,showdown} from './deep-family.js';
 import {boards,flat,lesson,spot,straightMass} from './opener-btn-study.js';
-import {caller,count,equity,portion,range,shares,sizes} from './short-report-study.js';
+import {caller,count,equity,flow,portion,range,round,shares,sizes} from './short-report-study.js';
 
 const utg=(depth,family)=>spot(depth,'UTG',family);
 const royalFlop=utg(20,'gap1'),red=utg(20,'mono');
@@ -135,4 +135,158 @@ const nineKicker=lesson('nine-kicker',[[nines,'22','A9s'],[nextNines,'KK','A9s']
   resolution:'很大。只對 BTN 的三條以上，9♠️8♠️ 約有 37% 權益。A9、Q9、J9、T9 都還在，97 才是自己踢腳下面的三條。擋掉一組葫蘆，沒有改變三條之間誰壓著誰。'
 });
 
-export const openerButtonFirst=[royal,nineKicker];
+const single=utg(60,'mono'),two=utg(40,'broad'),rainbow=utg(60,'broad');
+const tenNine='Th9h';
+const flush=r=>r.category===5||r.category===8;
+// On these two boards with Th9h held, a made flush is ahead exactly
+// when the button has the queen or jack of hearts. No straight flush exists yet.
+const higher=r=>r.combo.includes('Qh')||r.combo.includes('Jh');
+const flushEquity=({board},keep)=>equity(single,'BTN',board,tenNine,r=>flush(r)&&keep(r));
+
+const eightHearts=lesson('eight-hearts',[[single,'Q8s','T9s'],[two,'22','99']],{
+  title:'T❤️9❤️ 已經成花，8❤️ 留在公牌上有什麼好處？',
+  tags:['單色','同花','移除效應','兩對','同花順'],
+  intro:'60bb，UTG 拿 T❤️9❤️ 開到 2.3bb，BTN 平跟，兩盲棄牌。底池 7.1bb，還有 57.7bb。翻出 A❤️K❤️8❤️。現在把 8❤️ 換成 2❤️，變成 A❤️K❤️2❤️。',
+  question:'兩張最大的紅心都在桌上，自己也已經有同花。要是 BTN 願意拿同花打大底池，會比較喜歡碰到哪一張翻牌？',
+  feedback:'先算 UTG 的兩對和暗三條，再看 BTN 的同花。最後拿自己的 T❤️9❤️ 擋掉一部分，剩下的才能分成打得過和打不過的兩群。',
+  sections:[
+    {title:'一張小紅心，讓小注從一半掉到不到 5%',paragraphs:[
+      'AK8 上，UTG 大約有 55% 下注。兩張紅心在手裡當然很有機會打，只有一張 Q❤️ 的牌也能往最大的同花追。',
+      '換成 AK2，UTG 的平均權益從約 57% 降到 56%，下注卻只剩約 6%。少掉最多的是原先接近一半的範圍都在用的小注。',
+      '兩張都是 A、K 帶一張小牌。先想一下，除了同花以外，UTG 還有哪些牌會希望比較弱的一對或一張紅心付點錢看轉牌？'
+    ],chart:chart('UTG 先行，不同尺寸各占多少？',()=>sizes(single,'AK8','AK2'),
+      '兩張牌面打超過四成池的比例都很低。這裡看全範圍，還沒指定 T❤️9❤️ 的動作。')},
+    {title:'換掉 8❤️，UTG 少了八組多的兩對和暗三條',paragraphs:[
+      '兩張翻牌上，UTG 都有三組 AA、三組 KK 和九組 AK。這十五組可以先放在旁邊。',
+      'AK8 還有三組 A8s、三組 K8s 和三組 88。因為 A、K、8 都是紅心，其他三個花色的 A8s 跟 K8s 一組都沒擋掉。',
+      '換到 AK2，UTG 翻前根本沒開 A2s 和 K2s，22 也只開約兩成。這九組牌只補回不到一組。BTN 的 22 卻全部平跟，A2s 也有九成多跟進來。'
+    ],chart:chart('先不算同花，只看兩對和暗三條占各自範圍多少',()=>shares(single,r=>r.category===2||r.category===3),
+      'AK8 上 UTG 約多七個百分點，AK2 上只多四個左右。')},
+    {title:'再把同花放回來，優勢在哪一家？',paragraphs:[
+      'AK8 上 UTG 有六組同花，分別是 QJ、QT、JT、Q9、J9、T9 的紅心組合。BTN 除了這些牌，還會拿 97s、76s、65s 之類的同花牌進來。',
+      '換到 AK2，兩家都能多拿一批有 8❤️ 的同花。結果 UTG 多了不到兩組，BTN 卻多了將近五組。',
+      '所以 AK2 上，UTG 拿到兩對以上能往下收錢的牌變少，往上又更常碰到同花。這兩件事都讓一整段牌想用小注拿價值變得比較困難。'
+    ],chart:chart('翻牌已經有同花的比例',()=>shares(single,flush),
+      '兩張牌面都先算各家翻前留下的牌，還沒扣對方的底牌。')},
+    {title:'現在才看自己手上的 T❤️9❤️',paragraphs:[
+      '在 AK8 上，對手想做比自己大的同花，要有 Q❤️ 或 J❤️。QT、Q9、JT、J9 都被手上的兩張紅心擋掉。翻前願意平跟的牌裡，只剩 Q❤️J❤️。',
+      '換成 AK2，8❤️ 回到牌堆，Q❤️8❤️、J❤️8❤️ 就都能出現。BTN 拿 Q8s 約一半會跟，J8s 約七成會跟，加起來多了 1.18 組大同花。',
+      '同樣一張 8❤️ 還能跟 T❤️ 或 9❤️ 配對。這兩種牌翻前跟得更多，可是兩張都在自己手裡，所以一組也加不回來。'
+    ],chart:chart('BTN 的同花 8 面對 UTG 開池，平跟多少？',()=>['Q8s','J8s','T8s','98s','87s'].map(h=>[h,flat(single,h)]),
+      '這幾手各有四種花色，只有紅心那一組能在 AK2 做成同花。','call')},
+    {title:'小同花加得更多，為什麼還會想選 AK8？',paragraphs:[
+      '先往下看。BTN 還能多出 8❤️7❤️ 和 8❤️6❤️。前者平跟約八成，後者全部平跟，加起來多 1.79 組，比剛才的 1.18 組還多。',
+      '但原來比較大的同花只有約 0.71 組。補進 1.18 組以後，比 T❤️9❤️ 大的比例，從所有同花的約 16% 增加到約 26%。',
+      '如果想靠更小的同花付錢，遇到同花的次數和每次遇到時能贏的比例要分開看。特別是碰到很大的加注，再往下問，8❤️6❤️ 會不會跟 Q❤️8❤️ 一樣常用這個尺寸？'
+    ],chart:chart('扣掉 T❤️9❤️，BTN 的同花分成兩邊',()=>[true,false].flatMap(ahead=>boards(single).map(r=>[
+      r.label+(ahead?' 比自己大':' 比自己小'),count(range(single,'BTN',r.board,tenNine),x=>flush(x)&&higher(x)===ahead)
+    ])),'仍按翻前跟進來的比重算。不能把這些組合直接當作翻牌加注的比例。',null,' 組')},
+    {title:'把 8❤️ 分兩次拿掉，結果往相反方向走',paragraphs:[
+      '只看對手已經成花的牌，T❤️9❤️ 在 AK8 有約 84% 攤牌權益，AK2 只剩約 73%。',
+      '把牌面固定在 AK2，從 BTN 的同花裡拿掉所有 8❤️，權益回到約 82%。再換一個試法。保留 8❤️7❤️、8❤️6❤️，只拿掉 Q❤️8❤️ 和 J❤️8❤️，權益可以到約 88%。',
+      '兩次都只動帶 8❤️ 的牌。手裡已經有同花，最想知道的是對方多出來的那些同花，有哪些剛好比自己大，又有哪些比較小卻還願意跟注。'
+    ],chart:chart('T❤️9❤️ 對 BTN 同花的攤牌權益',()=>{
+      const [eight,deuce]=boards(single);
+      return [['AK8',flushEquity(eight,()=>true)],['AK2',flushEquity(deuce,()=>true)],
+        ['AK2 去掉 8❤️',flushEquity(deuce,r=>!r.combo.includes('8h'))],
+        ['只去 Q8、J8',flushEquity(deuce,r=>!r.combo.includes('8h')||!higher(r))]];
+    },'最後兩列都在 AK2 上重算，底牌和其他牌的跟注率不動。')},
+    {title:'一手小同花，還有一張很特別的補牌',paragraphs:[
+      'BTN 拿 5❤️4❤️，兩張翻牌都落後 T❤️9❤️。AK2 上只要一張 3❤️ 就能做成 A 到 5 的同花順。',
+      '雙方底牌都攤開，還有四十五張牌。轉河牌至少一張是 3❤️ 的機會是 2 除以 45，約 4.44%。AK8 則要轉河剛好發 2❤️ 和 3❤️，才有辦法靠這條同花順反超。',
+      '如果 AK8 轉河發 6❤️ 和 7❤️ 呢？5❤️4❤️ 確實也有同花順，但 T❤️9❤️ 會做成 6 到 T 的更大同花順，連 Q❤️J❤️ 都被反超。'
+    ],chart:chart('UTG 拿 T❤️9❤️，直接對上兩手指定的同花',()=>['QhJh','5h4h'].flatMap(h=>boards(single).map(r=>[
+      r.label+' 對 '+boardText(h),showdown(r.board,tenNine,h)
+    ])),'AK8 對 Q❤️J❤️ 的 0.1%，就來自 990 種轉河牌中唯一的 6❤️ 和 7❤️。')},
+    {title:'如果沒有三張紅心，還看得到這個方向嗎？',paragraphs:[
+      '60bb，先比較 A❤️K🔷2☘️ 和 A❤️K🔷9☘️。兩家都還做不成同花。UTG 在 AK2 約打六成，AK9 卻接近全打。',
+      '再回到 40bb，比較 A❤️K🔷2❤️ 和 A❤️K🔷9❤️。這次有同花聽牌，AK2 約打三成，AK9 也超過六成。',
+      '這兩組都用 9 取代 2。就算拿掉現成的同花，UTG 還是有 A9s、K9s 和 99 能補進來。遇到 A、K 帶一張小牌，可以先看這件事，再把花色和手上的阻擋牌加回去。'
+    ],chart:chart('兩個深度各自固定花色，UTG 先下注多少？',()=>[two,rainbow].flatMap(m=>
+      ['AK2','AK9'].map(label=>[m.depth+'bb '+label,boards(m).find(r=>r.label===label).bet])),
+      '分別在同一個深度裡比較。40bb 和 60bb 的花色也不同，兩組之間的落差不能只歸給碼量。')}
+  ],
+  rule:'手裡拿到中間大小的同花，先扣掉自己擋住的組合。再把對手能多拿的同花分成較大和較小兩群，看比例怎麼變。',
+  transfer:'A❤️K❤️2❤️ 上，UTG 的 T❤️9❤️ 換成 Q❤️J❤️。剛才最怕的 Q❤️8❤️ 和 J❤️8❤️ 還剩幾組？',
+  resolution:'一組都沒了。BTN 又能拿到剛才被擋掉的 T❤️8❤️、9❤️8❤️。這次多回來的兩手都比自己小，最大的同花反而多了收錢的對象。'
+});
+
+const sixes=utg(100,'pairLow');
+const strongPair=label=>label==='A66'?'AsJs':'JsJc';
+const pairsWith=measure=>boards(sixes).map(r=>measure(r,strongPair(r.label)));
+const behind=hands=>hands.flatMap(h=>pairsWith(({board,label},pair)=>[
+  label+' '+boardText(h),round(100-showdown(board,pair,h))
+]));
+// Category 1 on these paired boards uses only the public sixes.
+// Keep straight draws and single hearts, but set immediate flush draws aside.
+const missed=r=>r.category===1&&!(r.combo[1]==='h'&&r.combo[3]==='h');
+
+const freeCard=lesson('free-card',[[sixes,'KQo','AJs']],{
+  title:'UTG 在 A66 很少下注，免費給一張牌到底有多貴？',
+  tags:['疊對','權益否定','超對','三條','免費牌'],
+  intro:'100bb，UTG 開到 2.3bb，BTN 平跟，兩盲棄牌。底池 7.1bb，還有 97.7bb。先看 A❤️6❤️6🔷，再換成 9❤️6❤️6🔷。',
+  question:'UTG 有全部的 AA，BTN 的 AA 卻已經在翻前再加注了。照這樣看，A66 應該很適合 UTG 主動打。那為什麼實際下注的比例只有 1.4%？',
+  feedback:'先確認誰的葫蘆比較多，再把下面那一大段還沒配到對的牌翻開。用 KQ 想一想，如果雙方都過牌，哪一邊比較希望趕快看到下一張？',
+  sections:[
+    {title:'先看整個範圍，會得到兩個方向相反的答案',paragraphs:[
+      'A66 上 UTG 的平均權益約 57%，966 上約 55%。兩次都是 UTG 領先，A66 還多一點。',
+      '結果 UTG 在 A66 上幾乎全過，到了 966 卻下注約 41%，而且幾乎都用四成池以內的小注。',
+      '如果認為平均權益差不多，應該是最大的幾組牌決定誰能多打，那就先把葫蘆和四條挑出來。'
+    ],chart:chart('UTG 的平均權益和先下注比例',()=>[
+      ...boards(sixes).map(r=>[r.label+' 權益',r.eq]),
+      ...boards(sixes).map(r=>[r.label+' 下注',r.bet])
+    ],'兩張翻牌花色完全相同。只把 A❤️ 換成 9❤️，對手手上所有的 6 也都還在。')},
+    {title:'連最大的牌，UTG 在 A66 也比較多',paragraphs:[
+      'A66 上 UTG 有三組 AA、兩組 A6s 和一組 66，總共六組葫蘆以上。BTN 平跟了 A6s 和大部分的 66，AA 卻一組也沒有。',
+      '到了 966，UTG 的 AA 退回兩對，換 99 做成葫蘆。兩家翻前都沒把 96 帶進來，BTN 倒是有約七成的 99 會平跟。',
+      '把組合數換成各自的比例，UTG 在 A66 的優勢還更大。最強的牌可以一路要價，但要決定整體能不能打到四成，還得看中間那一大批牌。'
+    ],chart:chart('先看葫蘆和四條，占各自範圍多少？',()=>shares(sixes,r=>r.category>=6),
+      '這裡已經扣掉三張公牌，還沒扣掉任一家的手牌。')},
+    {title:'往下看三條，兩家的差距反過來了',paragraphs:[
+      'UTG 開全部的 A6s，還會開約四分之一的 76s 和兩成左右的 65s。A66 上，A6s 已經算到前面的葫蘆，只剩 76s 和 65s 一共不到一組三條。',
+      'BTN 有 K6s、86s、76s、65s 和 64s。光是 86s，翻前四組都跟，看到兩張 6 以後還剩兩組，已經比 UTG 單純的三條加起來多。',
+      '換成 966，兩家的 A6s 都降回三條。BTN 還是多出不少 6。這下有兩件事要一起考慮。最大的牌在 UTG，比一般兩對更強的三條卻是 BTN 多。'
+    ],chart:chart('只算三條，先把葫蘆和四條拿掉',()=>shares(sixes,r=>r.category===3),
+      '兩張牌面 BTN 的三條都多約三個半百分點，光看這個差距也解釋不了下注頻率。')},
+    {title:'同樣能贏不少跟注牌，保護的需求一樣嗎？',paragraphs:[
+      '挑兩手常見的牌。A66 上拿 A♠️J♠️，能贏 AT、A9。966 上拿 J♠️J☘️，能贏 T9、88。兩手都已經有兩對，也都怕對手有 6。',
+      '分別對 BTN 翻前平跟的整段範圍算權益，AJ 約 79%，JJ 約 74%。到這裡還看不出為什麼需要拿比較多牌在 966 上下注。',
+      '換個方式想。打小希望對手拿差一點的牌跟，也會讓另一些牌直接棄掉。假如對手真的棄牌，那些原本有機會反超的牌，就一點機會都沒了。這就是下注能否定掉的權益。'
+    ],chart:chart('UTG 的兩手牌，對 BTN 翻前平跟範圍的攤牌權益',()=>pairsWith(({board,label},h)=>[
+      label+' '+boardText(h),equity(sixes,'BTN',board,h)
+    ]),'選兩手牌來比較保護的需求。整體下注率不能告訴我們這兩手各自下注多少。')},
+    {title:'同一手 K🔷Q☘️，棄掉的代價差了十幾倍',paragraphs:[
+      '讓 BTN 拿 K🔷Q☘️。翻前面對 UTG 開池，這手有 63% 平跟。A66 上就算轉牌來 K 或 Q，一對 A 仍然領先。要直接贏下來，最容易想像的情況是連續來兩張 K 或兩張 Q。',
+      '換到 966 對 JJ，三張 K、三張 Q 都有機會在下一張就反超。直接看到河牌，K🔷Q☘️ 的權益從不到 2% 變成約 24%。',
+      '再拿 8♠️7♠️ 試一次。A66 上還得連續來兩張合適的牌才能做順子，966 上一張 5 或 T 就夠。這種牌可能很願意跟小注。如果跟了，UTG 就能在還領先時多收到一筆錢。'
+    ],chart:chart('換到 BTN 的角度，直接看到河牌還有多少權益？',()=>behind(['KdQc','8s7s']),
+      '對手固定是 A66 上的 AJ 和 966 上的 JJ。這裡沒有假設 KQ 或 87 面對下注一定棄牌。')},
+    {title:'把眼光放到整批沒配到對的牌',paragraphs:[
+      '只留 BTN 還在用公牌那對 6、手裡也沒有兩張紅心的牌。這樣既拿掉已經成對的底牌，也先把直接的同花聽牌放到旁邊。',
+      'A66 上，這批牌約占 BTN 的 42%，對 AJ 只剩約 4% 權益。到了 966，這批牌增加到約 53%，對 JJ 卻還有約 18% 權益。',
+      '因此在 A66 上，有不少手牌就算再看一張也不太容易超過 AJ。UTG 有空間把一部分能收錢的牌留到後面。換成 966，讓高張和聽順牌都免費看到下一張，就得考慮多付多少代價。'
+    ],chart:chart('先看這一群占 BTN 多少，再算它們的攤牌權益',()=>[
+      ...pairsWith(({board,label},h)=>[label+' 占比',portion(range(sixes,'BTN',board,h),missed)]),
+      ...pairsWith(({board,label},h)=>[label+' 權益',round(100-equity(sixes,'BTN',board,h,missed))])
+    ],'先扣掉 UTG 這兩手指定的牌，照 BTN 翻前平跟的比重加權。還沒用翻後行動篩選。')},
+    {title:'如果兩張都是紅心，前面的結論要修正多少？',paragraphs:[
+      '先把 BTN 的 K🔷Q☘️ 換成 K❤️Q❤️。在 A66 上，雖然來 K、Q 都還不夠，直接的紅心聽牌已經讓它對 AJ 有約 34% 權益。',
+      '再把 8♠️7♠️ 換成 8❤️7❤️。到了 966，這手能聽順也能聽花，對 JJ 有將近一半權益。',
+      '所以說 A66 上很多高張威脅很小，要記得前提。真正有紅心聽牌的那一段，還是很值得注意。看到對手跟過一注以後，也得重新看這些牌在剩下的範圍裡占多少。'
+    ],chart:chart('同樣兩手 BTN 底牌，改拿兩張紅心',()=>behind(['KhQh','8h7h']),
+      '只換 BTN 的花色。兩張翻牌都還是用剛才那手 UTG 底牌做比較。')},
+    {title:'最後才看有多少次真的能免費看轉牌',paragraphs:[
+      'UTG 過牌，還有 BTN 可以下注。A66 上，UTG 先過約 99%，BTN 這時大約 22% 會打。兩家都過的機會約是 99% 乘以 78%，接近 77%。',
+      '966 上，UTG 只過約 59%，BTN 輪到時大約 43% 會打。整體兩家都過的機會只剩約 34%。',
+      '牌桌上要不要為了保護而下注，可以從自己想打掉的牌開始想。那些牌有多少張能在下一張反超？會不會跟注？自己過牌以後，它們又有多常會跟著過？'
+    ],chart:chart('每一百次翻到這張牌，多少次 BTN 先下注，多少次雙方都過？',()=>[
+      ...boards(sixes).map(r=>[r.label+' BTN 打',flow(sixes,r).second]),
+      ...boards(sixes).map(r=>[r.label+' 都過',flow(sixes,r).checked])
+    ],'回到兩家的完整策略。這裡每一列都從翻牌開始算，沒有把 BTN 在過牌後的下注率直接當作整體比例。')}
+  ],
+  rule:'有沒有範圍優勢和想不想趕走對手的高張，可以分開判斷。先挑一手會被打掉的牌，換一張轉牌看看它能不能超過自己。',
+  transfer:'BTN 這次拿 8☘️6☘️，兩張翻牌上都已經有三條。AJ 和 JJ 的權益差距還大嗎？',
+  resolution:'兩手都只剩約 9%。AJ 可以追剩下的兩張 A，JJ 可以追剩下的兩張 J。前面的差距主要出現在給較弱的牌看轉牌時，碰到 6 的代價兩邊都很大。'
+});
+
+export const openerButtonFirst=[royal,nineKicker,eightHearts,freeCard];
