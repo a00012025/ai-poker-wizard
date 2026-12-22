@@ -100,7 +100,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
 
 export function studyText(path){
   if(path==='/study'){
-    return ['# MTT 學堂','依序學習五章核心課程，再進入進階專題。圖表已轉成文字，移除 .md 可開啟互動版。',
+    return ['# MTT 學堂','依序學習 '+chapters.length+' 章核心課程，再進入進階專題。圖表已轉成文字，移除 .md 可開啟互動版。',
       ...chapters.flatMap((c,i)=>['## 第 '+(i+1)+' 章　'+c.name,c.description,
         ...c.units.flatMap(u=>['### '+u.name,u.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')])]),
       '## 進階專題',

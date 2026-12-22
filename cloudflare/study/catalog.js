@@ -45,12 +45,12 @@ function register(chapter,kind,chapterNumber){
   const required=kind==='core';
   const sequence=required?core:chapter.list;
   const offset=required?articleById.size:0;
-  const back=required?'#chapter/'+chapterNumber+'/':kind==='history'?'#advanced':topicURL(chapter);
+  const back=required?'#chapter/'+chapter.key+'/':kind==='history'?'#advanced':topicURL(chapter);
   for(const [index,lesson] of chapter.list.entries()){
     const {id}=lesson;
     if(!id||articleById.has(id))throw Error('Invalid or duplicate lesson '+id);
     const i=offset+index;
-    const unit=chapter.units?.find(u=>u.topic===lesson.topic);
+    const unit=chapter.units?.find(u=>u.list.includes(lesson));
     articleById.set(id,{
       lesson,kind,chapter,chapterNumber,unit,index,back:required?back+unit.key:back,number:i+1,
       previous:sequence[i-1],next:sequence[i+1],related:[],

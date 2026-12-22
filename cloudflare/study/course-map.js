@@ -4,7 +4,7 @@ import {illustration} from './illustration.js';
 import {articleLink,icon} from './navigation.js';
 
 export function chapterLinks(current){
-  return `<ol class="steps">${chapters.map((c,i)=>`<li><a href="#chapter/${i+1}" data-chapter="${i+1}" ${current===i?'aria-current="step"':''}>
+  return `<ol class="steps">${chapters.map((c,i)=>`<li><a href="#chapter/${c.key}" data-chapter="${c.key}" ${current===i?'aria-current="step"':''}>
     <span class="step-no">${i+1}</span><span>${c.name}<small>${c.subtitle}</small></span>
     ${icon('next',16)}</a></li>`).join('')}</ol>`;
 }
@@ -28,12 +28,12 @@ export function courseMap(i=0){
 }
 
 function unitLink(i,u){
-  return '#chapter/'+(i+1)+'/'+u.key;
+  return '#chapter/'+chapters[i].key+'/'+u.key;
 }
 
 function lessons(i,u,j){
   const next=chapters[i].units[j+1],later=chapters[i+1];
-  const href=next?unitLink(i,next):later?'#chapter/'+(i+2):'#advanced';
+  const href=next?unitLink(i,next):later?'#chapter/'+later.key:'#advanced';
   const onward=next?'下一單元　'+next.name:later?'下一章　'+later.name:'學完基礎，挑選進階專題';
   const bonus=u.topic==='rfi'?articleLink(openingTrack.list[0],`<span><b>進階選讀 · 開池深度</b><small>從 2 到 100bb，逐段看七個位置的分界</small></span>${icon('next',18)}`,'lesson bonus-track'):'';
   return `<section class="unit-lessons" data-unit-lessons="${u.key}" ${j?'hidden':''}>

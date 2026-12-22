@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
-import {stageLessons} from './study/content/core/stage-lessons.js';
+import {core} from './study/catalog.js';
 import {articleText} from './study/documents.js';
 import {readingPage} from './study/reader.js';
 import {lessonStudy} from './study/lesson-study.js';
 import {approachState} from './study/approach-model.js';
+
+const stageLessons=core.filter(l=>l.id.startsWith('core-stage-'));
 
 test('timeline compares each decision against the same eight-handed ChipEV table',()=>{
   const stages=new Set();

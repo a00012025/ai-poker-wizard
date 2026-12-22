@@ -154,16 +154,17 @@ function attachLesson({lesson,rows,boards,blind},state){
 }
 
 function chapter(hash){
-  const index=Number(hash.split('/')[1])-1;
-  const current=page.chapters[index]?index:0;
+  const [,key,unit]=hash.split('/');
+  const chapters=[...view.querySelectorAll('[data-chapter]')];
+  const current=Math.max(0,chapters.findIndex(el=>el.dataset.chapter===key));
   const list=document.getElementById('syllabus');
-  if(!view.querySelector('[data-chapter="'+(current+1)+'"][aria-current]')){
+  if(!chapters[current].hasAttribute('aria-current')){
     view.querySelector('[data-chapter][aria-current]').removeAttribute('aria-current');
-    view.querySelector('[data-chapter="'+(current+1)+'"]').setAttribute('aria-current','step');
+    chapters[current].setAttribute('aria-current','step');
     list.innerHTML=page.chapters[current];
   }
   const groups=[...list.querySelectorAll('[data-unit]')];
-  const selected=groups.find(a=>a.dataset.unit===hash.split('/')[2])||groups[0];
+  const selected=groups.find(a=>a.dataset.unit===unit)||groups[0];
   for(const a of groups){
     if(a===selected)a.setAttribute('aria-current','location');
     else a.removeAttribute('aria-current');

@@ -250,7 +250,7 @@ test('the first paint offers the actual first lesson before the directory and an
   const cta=page.match(/<a[^>]+class="[^"]*primary[^"]*"[^>]*>/);
   assert.ok(cta && cta[0].includes('/study/lesson/core-rfi'));
   assert.ok(page.indexOf('/study/lesson/core-rfi') < page.indexOf('/study/lesson/two-pair'));
-  assert.equal(page.match(/data-chapter="/g).length,5);
+  assert.equal(page.match(/data-chapter="/g).length,7);
   assert.doesNotMatch(page.slice(0,cta.index),/no limp|實戰選讀/i);
 });
 
