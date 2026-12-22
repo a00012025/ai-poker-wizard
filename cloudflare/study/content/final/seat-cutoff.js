@@ -1,11 +1,12 @@
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
 import {gap} from '../../frequency.js';
-import {opening,premium,points,ev} from './seat-evidence.js';
+import {opening,premium,versus,points,ev} from './seat-evidence.js';
 
 const left='f17532-CO',right='f17528-CO';
 const leftChip='f8037-CO',rightChip='f8049-CO';
 const reply34='ft-8037-CO-BB-R2p1',reply22='ft-8049-CO-BB-R2p1';
+const icm34='ft-17532-CO-BB-R2p1',icm22='ft-17528-CO-BB-R2p1';
 const cover='t17636-CO',covered='f17638-CO';
 const coverChip='s17636-CO',coveredChip='f8051-CO';
 const defend='t17636-BB-CO',catchJam='t17636-BB-CO-jam';
@@ -15,7 +16,8 @@ export const cutoffSeats=[
   {
     id:'seat-leader',title:'CO 領先全桌，52bb 從小盲換到 BTN，96s 怎麼從幾乎全開變全蓋？',
     ...opening(17532,4,5,'96s','raise',['64bb','換座','最大碼','BTN','SB','22'],
-      [left,leftChip,right,rightChip,reply34,reply22],{[reply34]:'22',[reply22]:'22'}),
+      [left,leftChip,right,rightChip,reply34,reply22,icm34,icm22],
+      {[reply34]:'22',[reply22]:'22',[icm34]:'ATo',[icm22]:'ATo'}),
     intro:'千人賽決賽桌剩八人，前面蓋到 CO，你有 64bb，拿 9☘️6☘️。左邊三家依序有 46、52、34bb。把前兩位互換，再把大盲換成 22bb。兩桌都沒人能單獨讓你出局，哪一桌比較想開到 2.1bb？',
     question:'最深的對手還是 52bb，同樣一手輸掉就剩 12bb。這人坐在小盲和按鈕位，有什麼不同？',
     feedback:'小盲跟注，你翻後有位置。按鈕位跟注，就輪到你先說話。這兩桌還同時換了大盲，拿 96s 練習時，先把這兩個變化分別記下來。',
@@ -46,7 +48,7 @@ export const cutoffSeats=[
       {title:'大盲退到 22bb，面對同一個價格會怎麼做？',paragraphs:[
         '這一步只查 ChipEV 的對照。CO 開到 2.1bb，BTN 和 SB 都蓋。大盲面前都是 4.6bb，補 1.1bb 就能看翻牌。大盲有 34bb 時，拿 22 全部平跟。有 22bb 時，同樣六組卻全推，連 66 也有約 96% 推。',
         '回到整段牌，22bb 的大盲約 12% 全下，34bb 只有約 2.5%。反方向看非全下的再加注，34bb 會用 8.4bb，22bb 則加到 7.35bb。這兩個選項尺寸也不同。',
-        '大盲較短，的確可以讓 CO 最多只輸 22bb。可是同樣先投 2.1bb，若被推回來，96s 很可能得放棄看翻牌的機會。這是籌碼解提示的一種後續差異。這兩桌沒有相同路線的大盲獎金解，不能把圖裡的比例直接代進決賽桌。',
+        '大盲較短，的確可以讓 CO 最多只輸 22bb。可是同樣先投 2.1bb，若被推回來，96s 很可能得放棄看翻牌的機會。這是籌碼解提示的一種後續差異。接著把兩桌的名次獎金加回來，檢查大盲是不是真的會這樣反擊。',
       ],chart:chart('ChipEV，大盲面對 CO 開到 2.1bb 的再加注',()=>[
         ['34bb 全下',rate(reply34,'RAI')],['22bb 全下',rate(reply22,'RAI')],
         ['加到 8.4bb',rate(reply34,'R8.4')],['加到 7.35bb',rate(reply22,'R7.35')],
@@ -57,6 +59,26 @@ export const cutoffSeats=[
       ],chart:chart('各自在決賽桌開到 2.1bb 比蓋多多少？',()=>['96s','97s'].flatMap(h=>[
         [h+' 原桌',gap(left,h,'R2.1','F')],[h+' 換座',gap(right,h,'R2.1','F')],
       ]),'97s 在兩種配置都站得住，96s 才是容易隨對手換位而調整的四組。',null,ev)},
+      {title:'大盲變短後，多棄了牌，怎麼又多推了這麼多？',paragraphs:[
+        '兩張決賽桌都回到 CO 開 2.1bb、BTN 和 SB 棄牌的那一刻。大盲從 34bb 換到 22bb，確實多蓋約四個百分點。可是他直接推的比例也從 3.33% 升到 16.18%，比剛才的籌碼解還高。',
+        '拿 22 就看得出來。34bb 的大盲全跟，22bb 的大盲有 99.95% 推回去。把所有平跟的牌加起來，從約 36% 減到 24%。小再加注也從 8% 變成 4%，用的尺寸從 7.5bb 降到 6.5bb。大盲可以同時多推、多蓋，因為中間這兩種選項都在縮小。',
+      ],chart:chart('改看決賽桌，大盲面對 2.1bb 的棄牌和全下率',()=>[
+        ['34bb 蓋',rate(icm34,'F')],['22bb 蓋',rate(icm22,'F')],
+        ['34bb 推',rate(icm34,'R34')],['22bb 推',rate(icm22,'R22')],
+      ],'前兩列增加，大盲更常把 2.5bb 送給 CO。後兩列也增加，CO 開池以後卻少了不少只付 2.1bb 就能看翻牌的機會。',['fold','fold','jam','jam'])},
+      {title:'都擋得住 AA，為什麼 ATo 多推，A2o 反而少推？',paragraphs:[
+        '先看大盲的 ATo。34bb 約 96% 平跟，推滿比跟少約 0.035 個獎金期望單位。換成 22bb，全都推回去，推比跟反而多約 0.036。AJo 也從平跟和小再加注，改成全推。',
+        'A2o 兩桌都沒有平跟。原桌推約 79%，換座後只推約 37%，其餘加到 6.5bb。這張 A 能擋 AA、AK，踢腳 2 卻很難領先願意接滿的大 A。先加小有機會拿下原本的底池，也還留著 15.5bb 面對下一次決定。',
+        '第二桌 A2o 兩種加注只差 0.00012，頻率會受收斂精度影響。整段全下變寬時，可以先看哪些原本打算跟的牌改推，再看原本靠阻擋效果拿來推的牌，還需不需要冒同樣的風險。',
+      ],chart:chart('大盲拿 ATo 或 A2o，推滿的頻率怎麼變？',()=>['ATo','A2o'].flatMap(h=>[
+        ['34bb '+h,rate(icm34,'R34',h)],['22bb '+h,rate(icm22,'R22',h)],
+      ]),'兩桌 A2o 如果不推都會再加注。只看全下率往下走，很容易誤以為它面對 CO 開始棄牌。','jam')},
+      {title:'坐回 CO，96s 和 97s 真正差在擋到誰嗎？',paragraphs:[
+        '大盲 22bb 那桌，96s 其實不開。假設這次也開 2.1bb，其他人先蓋到大盲，而且大盲維持原本的策略。扣掉 96s 擋到的牌，大盲估計會蓋 55.90%。自己改拿 97s，變成 55.93%。',
+        '兩手都沒有 A，剛才大盲全推的 ATo 和 AJo 共二十四組，原封不動。但大盲只跟時，97s 對這批牌有約 43.2% 的單挑權益，96s 約 41.5%。前面那張已經成順、另一手還在等 7 的翻牌，就能幫忙想像其中一部分差別。',
+      ],chart:chart('只對大盲平跟開池的牌，CO 的估計攤牌權益',()=>['96s','97s'].flatMap(h=>
+        [icm34,icm22].map((id,i)=>[(i?'22bb ':'34bb ')+h,versus(id,h,'C','eq')])),
+        '這裡沒有模擬翻後下注、前面玩家的棄牌資訊和 BTN、小盲的反擊。能確認的是，97s 在兩桌都多了一些攤牌權益，兩手爭取大盲直接棄牌的機會卻很接近。')},
     ],
     transfer:'把 6 再往下降一格，95s 還能留在大盲 34bb 的那桌嗎？',
     resolution:'95s 兩桌都蓋。大盲 34bb 時，開比蓋少約 0.00372，換座後少 0.00605。比較 95s、96s、97s，真正受換座影響的是正中間那一格。',

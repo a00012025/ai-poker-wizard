@@ -100,10 +100,10 @@ test('changing blind seats can thin out A6o and 88 without uniformly tightening 
   charts('eights',[[18.12,18.12,10.49,10.49],[13.13,15.04,1.88,.89],[6,.68,1.5,7.48],[48.22,43.66,0,0],[-.01029,-.00349,.02008,.14011],[67.72,4.5,34.94,72.32]]);
 });
 
-test('the 2bb and 2.1bb defence comparisons with a deeper BB are explicitly ChipEV only',()=>{
+test('2bb and 2.1bb responses match the two ChipEV baselines before comparing payouts',()=>{
   for(const [name,price,depths] of [['six','R2',[4,16]],['leader','R2.1',[34,22]]]){
     const l=article(name);
-    const replies=l.nodeIds.slice(4).map(id=>nodes[id]);
+    const replies=l.nodeIds.slice(4,6).map(id=>nodes[id]);
     assert.deepEqual(replies.map(n=>n.depth),depths);
     for(const [i,n] of replies.entries()){
       assert.equal(n.mode,'ChipEV');
@@ -113,7 +113,7 @@ test('the 2bb and 2.1bb defence comparisons with a deeper BB are explicitly Chip
     }
     assert.match(l.sections[3].chart.label,/ChipEV/);
   }
-  charts('leader',[[11.32,13.53,13.53,11.32],[37.17,43.39,35.07,41.2],[99.83,0,100,31.23],[2.49,12.08,10.97,4.6],[.00129,-.00109,.00901,.00571]]);
+  charts('leader',[[11.32,13.53,13.53,11.32],[37.17,43.39,35.07,41.2],[99.83,0,100,31.23],[2.49,12.08,10.97,4.6],[.00129,-.00109,.00901,.00571],[52.41,56.17,3.33,16.18],[0,100,78.82,37.06],[41.11,41.49,42.64,43.23]]);
 });
 
 test('CO can commit just 20bb when covering all remaining players and must risk 40bb after the rotation',()=>{
@@ -176,4 +176,20 @@ test('when CO has A9, BB has more than 54 residual weaker aces to reshove but no
   assert.equal(+blockA(reaction).toFixed(2),54.19);
   assert.equal(blockA(direct),0);
   assert.deepEqual([reaction.hands.A2s.freq[3],direct.hands.A2s.freq[1]],[1,0]);
+});
+
+test('the two ICM big blinds face the original 2.1bb price, not a rounded 2bb price',()=>{
+  const l=article('leader');
+  for(const [i,id] of l.nodeIds.slice(6,8).entries()){
+    const reply=nodes[id];
+    assert.equal(reply.parent,l.nodeIds[2*i]);
+    assert.equal(reply.line[0],'F-F-F-F-R2.1-F-F');
+    assert.equal(reply.actor,'BB');
+    assert.equal(reply.depth,[34,22][i]);
+    assert.equal(reply.pot,4.6);
+    assert.equal(reply.mode,'ICM');
+  }
+  const [before,after]=l.nodeIds.slice(6,8).map(id=>nodes[id]);
+  assert.deepEqual([before.hands['22'].freq[1],after.hands['22'].freq[3]],[1,.9995]);
+  assert.equal(nodes[l.nodeIds[2]].hands['96s'].freq[1],0);
 });
