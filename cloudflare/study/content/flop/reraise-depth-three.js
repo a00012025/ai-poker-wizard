@@ -1,5 +1,5 @@
 import {chart} from '../../lesson-chart.js';
-import {caller,count as combos,equity,firstBets,flow,group,larger,range,round,sample,shares,sizes,versus} from './short-report-study.js';
+import {caller,count as combos,equity,firstBets,flow,group,larger,portion,range,round,sample,shares,sizes,versus} from './short-report-study.js';
 import {count} from './deep-family.js';
 import {reraiseLesson} from './reraise-depth-study.js';
 
@@ -24,9 +24,10 @@ function straightBoard(m,board){
   const {peer,item}=sample(m);
   return [peer,item].find(r=>r.board===board);
 }
-function sixHighCount(keep){
+const beatsSix=r=>r.hand.length===2&&'AKQJT987'.includes(r.hand[0]);
+function sixHighCount(keep,measure=combos){
   return [shallow,deep].flatMap(m=>['HJ','BTN'].map(seat=>
-    [m.depth+'bb '+seat,combos(range(m,seat,sixHigh),keep)]));
+    [m.depth+'bb '+seat,measure(range(m,seat,sixHigh),keep)]));
 }
 
 export const reraiseThree=[
@@ -155,9 +156,13 @@ export const reraiseThree=[
         '40bb，HJ 面對 3bet 的 JJ 有 95% 推，剩下也加到 14bb，一組都沒跟。TT 和 QQ 同樣沒有跟注。這些在 654 上可以壓過 99、88 的牌，早在翻前就打走了。',
         '到 100bb，JJ 有 59% 跟，TT 有 58% 跟，QQ 也有 21% 跟。三手加起來多了 8.28 組。再加上更常跟注的 88、99，即使這次 AA 都拿去加到 21bb，HJ 還是多出一大段超對。',
         '如果換成 765，原本 5.64 組的 77 只留下 2.82 組暗三條。暗三條當然想收錢，問題是少了五組多能夠一邊收錢、一邊防對手免費看轉牌的超對。'
-      ],chart:chart('654 上，把 77 到 AA 所有超對加起來',()=>sixHighCount(r=>
-        r.hand.length===2&&'AKQJT987'.includes(r.hand[0])),
+      ],chart:chart('654 上，把 77 到 AA 所有超對加起來',()=>sixHighCount(beatsSix),
         '各算自己翻前到這裡的組數。40bb 按鈕是 HJ 的兩倍多，100bb 已經很接近。兩邊整個範圍大小不同，組數相近也不等於占比相同。',null,' 組')},
+      {title:'如果對手隨機翻開兩張，你有多常看到超對？',paragraphs:[
+        '40bb 的 654，HJ 每十四次差不多有一次超對，按鈕三、四次就能拿到一次。這時候拿中間的一對想收錢，先得考慮按鈕也可能已經有更大的口袋對。',
+        '100bb，HJ 的超對增加到每六次大約一次。按鈕卻降到五次左右才有一次。兩邊原本差二十二個百分點，現在剩四個多。再把暗三條和順子放進來，HJ 有約 9%，按鈕只有 1.4%。'
+      ],chart:chart('654 的超對，改除以兩家各自能到翻牌的組數',()=>sixHighCount(beatsSix,portion),
+        '按鈕仍然比較常有超對。HJ 用小注收錢的條件變好，還要靠上面那批能打大底池的暗三條和順子，讓按鈕拿超對也需要考慮加注的風險。')},
       {title:'超對裡面，哪一手最想讓 AK 放棄？',paragraphs:[
         '對上按鈕的 AKo，HJ 拿 7♠️7☘️ 約有 78% 權益。換成 9♠️9☘️ 只剩不到 73%。兩張高牌都還沒中，假設能讓對方現在就蓋掉，99 可以少讓出更多的機會。',
         '再把按鈕翻前拿來加注的牌全部放回來，77 不只領先 99，甚至只落後 QQ 不到半個百分點。這四手都用黑桃和梅花，先排除手上有紅心帶來的差別。'
@@ -216,6 +221,11 @@ export const reraiseThree=[
       ],chart:chart('只拿掉按鈕的 A9o，再看 A♠️Q♠️',()=>
         aceFive(wet,({board})=>equity(wet,'BTN',board,'AsQs',r=>r.hand!=='A9o')),
         '兩張翻牌只差約 0.9 個百分點。這是抽掉一手牌的試算，沒有讓兩邊重新求解，不能把多出的權益當成應該多打的頻率。')},
+      {title:'先蓋回 AQ，改看兩家的強牌',paragraphs:[
+        '走到 A65，HJ 還有約兩組 65s 和兩組 A6s 做成兩對。換成 A95，這四組不見了，A9s 只補回來兩組。那十二組不同花的 A9 呢？HJ 面對 3bet 全蓋了，正好跟按鈕形成對照。',
+        '把暗三條也算進去。A65 上，兩對以上占 HJ 的比例比較高。A95 上就換按鈕領先。這是頂對想先打，除了更差的牌肯不肯付錢，還得多考慮的事。打完遇到加注，自己這邊剩多少強牌能接？'
+      ],chart:chart('發完翻牌，兩對以上在各自範圍裡的比例',()=>shares(wet,r=>r.category>=2),
+        '這裡只扣公牌。A95 的 HJ 雖然還有約九組兩對以上，按鈕只有約七組，但按鈕翻前走進來的牌少得多，除完反而比 HJ 高。')},
       {title:'剛才換掉的那張 6，誰最需要？',paragraphs:[
         '換成 HJ 拿 8❤️7❤️。A65 上，4 或 9 都能成順，再來一張紅心還有同花。到 A95 只剩 6 這個點數能補中間。少了一邊順子的機會，對上按鈕整段範圍，權益從約 57% 掉到 49%。',
         '再換成 9❤️8❤️。A65 上得等 7 來補順子，到了 A95 卻已經有第二對，下一張來 8 或 9 就有機會靠兩對或三條超過 KK、QQ。拿著 9❤️，還能把按鈕那 3.57 組 A9o 減到 2.04 組。'

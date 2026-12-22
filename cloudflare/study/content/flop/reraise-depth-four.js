@@ -1,7 +1,7 @@
 import {chart} from '../../lesson-chart.js';
 import nodes from '../../data.js';
 import {showdownRates} from '../../runout.js';
-import {caller,count,equity,firstBets,flow,group,larger,range,round,sample,sizes} from './short-report-study.js';
+import {caller,count,equity,firstBets,flow,group,larger,range,round,sample,sizes,versus} from './short-report-study.js';
 import {count as preflopCount} from './deep-family.js';
 import {reraiseLesson} from './reraise-depth-study.js';
 
@@ -65,6 +65,12 @@ export const reraiseFour=[
       ],chart:chart('只把對手換成 98s，再看 CO 的超對和聽牌',
         ()=>jackHigh('98s',[['AA','AsAc'],['紅心 AK','AhKh']]),
         'A♠️A☘️ 對上順子只剩不到 5% 權益，紅心 AK 還有四成多。碰到很強的牌，能靠一張公牌追過去的機會，就直接影響能承受多少壓力。')},
+      {title:'按鈕的順子真的變多了嗎？',paragraphs:[
+        '別漏掉 J97 上的 T8s。按鈕有約 1.18 組，換成 JT7，成順的 98s 有 1.12 組。把兩對跟暗三條也算進來，這一段在按鈕範圍裡從 9.53% 變成 9.28%，差別很小。',
+        '把整個跟注範圍放回去，黑桃和紅心的 AK 都在 JT7 上有比較高的權益。即使少數對手能成順，多數時候多一個卡順的好處還是留得下來。'
+      ],chart:chart('兩種 AK，改對上按鈕翻前跟注的全部手牌',
+        ()=>versus(jack,'BTN',[['黑桃 AK','AsKs'],['紅心 AK','AhKh']]),
+        '對上整個範圍還領先，被願意打光的牌接住卻可能落後。這兩種情況要分開評估。')},
       {title:'換成超對，有什麼理由希望對手現在付錢？',paragraphs:[
         '按鈕還有 KQo。十二組裡四成加到 7.5bb，接著全跟 4bet。翻牌 J97，還差一張 T 才能成順。換成 JT7 後，A 和 9 都可以。超對現在給他免費看一張，送出去的機會也多了。',
         'CO 拿 A♠️A☘️，KQo 還有 4.8 組，但能做順子的 A 只剩兩張。拿 Q♠️Q☘️，KQo 只剩 2.4 組，碰上時卻連一張 K 都不想看到。少碰到一半和碰到後比較好打，是兩個不同的問題。'
@@ -117,6 +123,13 @@ export const reraiseFour=[
         highRows(high,({board},label)=>[[label+(single?' 只對大踢腳':' 對兩手'),
           equity(high,'CO',board,broadway,r=>single?r.hand.startsWith('A'+board[0]):/^A[KQ]/.test(r.hand))]])),
         '這一小段還沒有 AA、KK、QQ，也沒有 4bet 的其他牌。它只能用來拆解 AK 跟 AQ 帶來的差別。')},
+      {title:'把對方的 KK 和 QQ 放回去，差距竟然沒了',paragraphs:[
+        '先讓 CO 拿原本加到 21bb 的所有牌，暫時抽出 KK 和 QQ。KQ 在 Q42 還領先約四個百分點。接著把這兩副對子放回去，結果兩次都剩約 69%。',
+        '為什麼四組牌能差這麼多？K42 拿著 K♠️Q☘️，對面剩一組 KK、三組 QQ，三組 QQ 都還輸你。Q42 則剩一組 QQ、三組 KK，這四組現在都贏你。光是少碰到 AQ 這個好處，剛好就被吃掉了。'
+      ],chart:chart('K♠️Q☘️ 對 CO 翻前的 4bet 範圍，分兩次算',()=>[true,false].flatMap(remove=>
+        highRows(high,({board},label)=>[[label+(remove?' 去掉 KK、QQ':' 全部'),
+          equity(high,'CO',board,broadway,remove?r=>r.hand!=='KK'&&r.hand!=='QQ':undefined)]])),
+        'KK、QQ 這四組以外，其他牌都保留原來的權重。兩張牌的平均權益接近，真正輸錢的對象卻已經換了一批。')},
       {title:'有一種幾乎不會發生的例外',paragraphs:[
         'K42 對上暗三條 K，還有沒有機會反超？假如轉牌河牌都是 Q，自己會拿 Q 葫蘆，對手卻拿 K 葫蘆。用掉桌上的 K 和手裡的 K，對手又拿兩張，連最後一張 K 都沒有了。',
         '換成 Q42 對上暗三條 Q。連發兩張 K，自己做成 K 葫蘆，這次反而贏。手上只有一張 K，剩三張，任選兩張共有三種。這只有大約 0.3%，實戰決定不太會靠它翻過來。'
@@ -183,6 +196,15 @@ export const reraiseFour=[
         [['紅心 AK','AhKh'],['只有紅心 A','AhKd'],['沒有紅心','AsKc']].map(([label,h])=>
           [label,990*showdownRates('JhTh9h',h,['8h7h'])[0]]),
         'A❤️K🔷 必須連來 K❤️ 和 Q❤️，只有一種。A♠️K☘️ 即使連來這兩張，也只是桌上五張一起做成 K 高同花順，兩家各分一半。',null,' 個')},
+      {title:'這一組同花順在整段裡有多常出現？',paragraphs:[
+        '100bb，拿著 A❤️K❤️，按鈕的 K❤️Q❤️ 不可能出現。還有一手 Q❤️8❤️ 看起來也做得出同花順，但按鈕拿 Q8s 加到 8bb 之後，碰到 21bb 已經全蓋。排完才剩剛才那一組。',
+        '扣完所有撞牌，按鈕還有約 65 組。8❤️7❤️ 占 0.37 組，只有約 0.57%。把它抽走，A❤️K❤️ 的權益只增加半個百分點左右。反過來，把自己的 K❤️ 換走，連同花都還沒做成，差距就大得多。'
+      ],chart:chart('100bb 的 JT9，哪些變化最影響 AK 的攤牌權益',()=>{
+        const m=red[1],board=sample(m).item.board;
+        return [['紅心 AK',equity(m,'BTN',board,'AhKh')],
+          ['拿掉紅心 87',equity(m,'BTN',board,'AhKh',r=>!(r.hand==='87s'&&r.combo[1]==='h'))],
+          ['只有紅心 A',equity(m,'BTN',board,'AhKd')],['沒有紅心',equity(m,'BTN',board,'AsKc')]];
+      },'目前沒碰到同花順，也可能被暗三條追成葫蘆。發完轉河，最大同花很強，仍然得替對方留一點反超的機會。')},
       {title:'那 CO 少打四成多，都是因為怕同花順嗎？',paragraphs:[
         '回頭看組數就知道不太合理。8❤️7❤️ 只有 0.37 組，光是按鈕不同花的 KQ 就有 4.38 組。換成 JT9，還有十三組多的 AK 從至少有順子，變成大部分要等 Q。',
         '看實際的尺寸。100bb，CO 在 QJT 超過四成池的下注有兩成多，JT9 卻剩不到 1%。連四成池以內的小注也一起少了二十幾個百分點。'

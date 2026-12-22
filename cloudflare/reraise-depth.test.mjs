@@ -45,14 +45,24 @@ function paired(slug,id,role,family,left,right,seat,hand){
 }
 
 const forty='x-MTTGeneral-40.0-F-F-F-R2.3-F-R6.8-F-F';
+const sixtyFour='br-d60-CO-BTN-2-R7.5-F-F-R17';
 
-test('The 40bb caller and all three button ranges cover every hand eligible for the showdown comparisons',()=>{
+test('Every full-range comparison includes all classes taking the previous action, even classes absent from a small grid',()=>{
+  function covered(id,previous,price){
+    const hands=classes.filter(h=>handCombos(previous,h,price)>0);
+    assert.deepEqual(hands.filter(h=>!nodes[id].hands[h]?.reach),[],id);
+  }
   for(const d of [35,40,100]){
     const btn=nodes['d'+d+'-HJ-BTN-2'];
     assert.ok(classes.every(h=>btn.hands[h]?.reach>0));
   }
-  const opened=classes.filter(h=>handCombos('c40-HJ',h,'R2.3')>0);
-  assert.deepEqual(opened.filter(h=>!nodes[forty].hands[h]?.reach),[]);
+  covered(forty,'c40-HJ','R2.3');
+  covered('br-d35-HJ-BTN-2-R6.6-F-F','c35-HJ','R2.2');
+  covered('br-d100-HJ-BTN-2-R8-F-F','c100-HJ','R2.3');
+  for(const [d,id,price] of [[60,sixtyFour,'R7.5'],[100,'br-d100-CO-BTN-2-R8-F-F-R21','R8']]){
+    covered(nodes[id].parent,'c'+d+'-CO','R2.3');
+    covered(id,'d'+d+'-CO-BTN-2',price);
+  }
 });
 
 test('40bb BTN keeps broadway but HJ has all 16 KQ on JT9. Removing KQ narrows the gap between AA and KK',()=>{
@@ -81,17 +91,16 @@ test('Moving up from 40bb, fewer bets does not imply fewer big bets, even on the
   assert.deepEqual(values('tens',5),[29.14,21.12,61.13,63.13]);
 });
 
-
 test('At 100bb HJ leads more often on 654 and retains more overpairs despite facing more straights',()=>{
   paired('sevens','br-d100-HJ-BTN-2-R8-F-F','oop','run','6h5h4d','7d6h5h','HJ','77');
   assert.deepEqual(values('sevens',0),[15.25,4.22,68.46,85.52]);
   assert.deepEqual(values('sevens',1),[4,0,3.72,1.26]);
   assert.deepEqual(values('sevens',2),[13.59,28.74,24.09,25.83]);
-  assert.deepEqual(values('sevens',3),[66.17,61.32,56.47,66.57]);
-  assert.deepEqual(values('sevens',4),[37.58,24.34,11.11,10.33]);
-  assert.deepEqual(values('sevens',5),[59.21,56.71,44.88,6.5]);
+  assert.deepEqual(values('sevens',3),[7.15,29.19,17.17,21.43]);
+  assert.deepEqual(values('sevens',4),[66.17,61.32,56.47,66.57]);
+  assert.deepEqual(values('sevens',5),[37.58,24.34,11.11,10.33]);
+  assert.deepEqual(values('sevens',6),[59.21,56.71,44.88,6.5]);
 });
-
 
 test('35bb offsuit A9 survives on BTN. Moving one rank and one suit separates the draw from the A9 blocker',()=>{
   paired('nine','br-d35-HJ-BTN-2-R6.6-F-F','oop','aceWet','Ah6d5h','Ah9d5h','HJ','AQs');
@@ -99,25 +108,25 @@ test('35bb offsuit A9 survives on BTN. Moving one rank and one suit separates th
   assert.deepEqual(values('nine',1),[4.59,3.57,3.06,2.55]);
   assert.deepEqual(values('nine',2),[82.98,14.13,76.31,72.63]);
   assert.deepEqual(values('nine',3),[75.98,75.08]);
-  assert.deepEqual(values('nine',4),[57.26,48.8,49.68,60.59]);
-  assert.deepEqual(values('nine',5),[40.01,27.39,27.64,41.95]);
-  assert.deepEqual(values('nine',6),[23.92,4.9,45.66,61.43]);
+  assert.deepEqual(values('nine',4),[7.65,4.77,5.18,9.02]);
+  assert.deepEqual(values('nine',5),[57.26,48.8,49.68,60.59]);
+  assert.deepEqual(values('nine',6),[40.01,27.39,27.64,41.95]);
+  assert.deepEqual(values('nine',7),[23.92,4.9,45.66,61.43]);
 });
 
-const sixtyFour='br-d60-CO-BTN-2-R7.5-F-F-R17';
 test('CO switches to big bets on JT7: AK gains a gutshot against AJ while QQ faces twice as many straight ranks against KQ',()=>{
   paired('royal',sixtyFour,'oop','gap2','Jh9h7d','JhTh7d','CO','AKs');
   assert.deepEqual(values('royal',0),[23.52,2.27,33.31,76.17]);
   assert.deepEqual(values('royal',1),[6.58,0,6.46,3.44]);
   assert.deepEqual(values('royal',2),[14.39,27.85,47.02,55.05]);
   assert.deepEqual(values('royal',3),[64.31,4.6,51.68,43.93]);
-  assert.deepEqual(values('royal',4),[79.55,74.75,69.89,56.62]);
-  assert.deepEqual(values('royal',5),[56.83,78.44,23.34,12.29]);
+  assert.deepEqual(values('royal',4),[37.22,45.43,62.18,66.86]);
+  assert.deepEqual(values('royal',5),[79.55,74.75,69.89,56.62]);
+  assert.deepEqual(values('royal',6),[56.83,78.44,23.34,12.29]);
 });
 
-
 test('The broad gap-two average hides a 60bb JT7 outlier, including when the pot gets deeper',()=>{
-  assert.deepEqual(values('royal',6),[17.88,22.61,26.26,31.59]);
+  assert.deepEqual(values('royal',7),[17.88,22.61,26.26,31.59]);
 });
 
 test('KQ faces fewer AQ combos on Q42 than AK on K42. Only back-to-back kings beat top set',()=>{
@@ -126,11 +135,11 @@ test('KQ faces fewer AQ combos on Q42 than AK on K42. Only back-to-back kings be
   assert.deepEqual(values('kicker',1),[0,0,1.94,4.428]);
   assert.deepEqual(values('kicker',2),[6.65,7.02,9.975,4.68]);
   assert.deepEqual(values('kicker',3),[12.59,12.73,49.44,60.65]);
-  assert.deepEqual(values('kicker',4),[0,3]);
-  assert.deepEqual(values('kicker',5),[28.63,.09,52.87,4.07]);
-  assert.deepEqual(values('kicker',6),[21.94,44.66,28.63,52.87]);
+  assert.deepEqual(values('kicker',4),[69.31,73.41,69.48,69.11]);
+  assert.deepEqual(values('kicker',5),[0,3]);
+  assert.deepEqual(values('kicker',6),[28.63,.09,52.87,4.07]);
+  assert.deepEqual(values('kicker',7),[21.94,44.66,28.63,52.87]);
 });
-
 
 test('The reversal between two heart flops survives at 60 and 100bb. The button really can have the straight flush at both depths',()=>{
   paired('red','br-d100-CO-BTN-2-R8-F-F-R21','oop','mono','QhJhTh','JhTh9h','CO','AKs');
@@ -139,10 +148,10 @@ test('The reversal between two heart flops survives at 60 and 100bb. The button 
   assert.deepEqual(values('red',2),[2.88,4.8,3.3,5.9]);
   assert.deepEqual(values('red',3),[.624,.156,1.48,.37]);
   assert.deepEqual(values('red',4),[44,1,.5]);
-  assert.deepEqual(values('red',5),[75.28,53.02,23.35,.98]);
-  assert.deepEqual(values('red',6),[25.06,.34,44.93,20.67]);
+  assert.deepEqual(values('red',5),[95.17,95.69,59.88,33.86]);
+  assert.deepEqual(values('red',6),[75.28,53.02,23.35,.98]);
+  assert.deepEqual(values('red',7),[25.06,.34,44.93,20.67]);
 });
-
 
 test('The only rescue for the ace-high flush against the straight flush is the queen of hearts on either street',()=>{
   const hands=lesson('red').nodeIds;
