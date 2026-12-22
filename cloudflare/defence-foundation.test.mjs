@@ -4,8 +4,8 @@ import {defenceLessons} from './study/content/core/defence-lessons.js';
 import nodes from './study/data.js';
 import {lessonExample,lessonSequence} from './study/learning.js';
 
-const figures=slug=>defenceLessons.find(l=>l.id==='core-defence-'+slug)
-  .sections.map(s=>s.chart.rows.map(([,value])=>value));
+const lessonFor=slug=>defenceLessons.find(l=>l.id==='core-defence-'+slug);
+const figures=slug=>lessonFor(slug).sections.map(s=>s.chart.rows.map(([,value])=>value));
 
 test('each additional chapter can replay its example and render its chart after the setup',()=>{
   assert.deepEqual(Object.fromEntries(['open','bb','threebet','squeeze'].map(topic=>
@@ -39,6 +39,23 @@ test('the SB chart distinguishes its overall increase in jams from KJs going the
   assert.deepEqual(edge,[.039,-.002,-.001,.046]);
 });
 
+test('opening, calling and raising ranges used in comparisons are replayable from the article',()=>{
+  for(const [slug,ids] of [
+    ['sb-kings',['c30-UTG','c30-CO']],
+    ['sb-jacks',['d30-UTG-SB-3jam']],
+    ['sb-depth',['d20-CO-SB-3jam','br-d40-CO-SB-2-RAI-F','br-d40-CO-SB-2-R8.6-F']],
+    ['bb-threes',['c14-UTG+1','c14-CO','c14-BTN']],
+    ['five-aq',['c100-BB-UTG','c100-BB-HJ']],
+    ['cold-nines',['cold-7979-UTG-SB','od-7979-UTG+1-SB','od-7979-LJ-SB','od-7979-HJ-SB']],
+    ['squeeze-twos',['d20-BTN-SB-2','d30-BTN-SB-2']],
+    ['squeeze-cutoff',['sq30-CO-BTN-BB-jam','c50-BB-CO','sq50-CO-BTN-BB']],
+    ['squeeze-hijack',['sq20-LJ-HJ-BTN','sq30-LJ-HJ-BTN','sq50-LJ-HJ-BTN']]
+  ]){
+    const sequence=lessonSequence(lessonFor(slug));
+    for(const id of ids)assert.ok(sequence.includes(id),slug+' '+id);
+  }
+});
+
 test('comparing suited and offsuit ace-jack preserves the opponent and subtracts the EV of folding to a reshove',()=>{
   const [,eq,,call]=figures('sb-jacks');
   assert.deepEqual(eq,[46.95,44.04]);
@@ -52,11 +69,32 @@ test('the button trap accounts for the aces already out and the CO folding to th
   assert.deepEqual(after,[.636,.197,.235,-.752]);
 });
 
+test('after CO folds to 8.8bb, BTN can deny equity to BB’s actual suited and offsuit bluffs, not small pairs',()=>{
+  const lesson=lessonFor('button-trap');
+  assert.equal(lesson.focusByNode['sq30-CO-BTN-BB-raise'],'66');
+  const bb=nodes['sq30-CO-BTN-BB'];
+  const small=bb.actions.findIndex(a=>a.code==='R8.8');
+  const pairs=Object.entries(bb.hands).filter(([h,x])=>h.length===2&&x.freq[small]>0);
+  assert.deepEqual(pairs.map(([h])=>h).sort(),['AA','KK','QQ']);
+  assert.deepEqual(figures('button-trap')[3],[22.15,37.63,16.86,33.62]);
+});
+
 test('a depth trend in jams does not substitute an unavailable small 3bet at 20bb',()=>{
   const [freq,values,split]=figures('sb-depth');
   assert.deepEqual(freq,[21.64,17.06,14.56,6.7,1.86]);
   assert.deepEqual(values,[.741,.654,.289,.194,.003]);
   assert.deepEqual(split,[0,55.96,0]);
+});
+
+test('40bb SB 88 can face a shove after 8.6bb, unlike 30bb, and 77–99 account for most of the equity gap',()=>{
+  const lesson=lessonFor('sb-depth');
+  const facing='br-d40-CO-SB-2-R8.6-F-RAI';
+  assert.ok(lesson.nodeIds.includes(facing));
+  assert.equal(nodes[facing].hands['88'].reach,2.436);
+  assert.equal(nodes['d30-CO-SB-4jam'].hands['88'],undefined);
+  const [,,,equity,price]=figures('sb-depth');
+  assert.deepEqual(equity,[40.27,47.84,43.04,43.38]);
+  assert.deepEqual(price,[3.714,5.648,7.473]);
 });
 
 test('showdown equity is distinct from the expected value of calling with action still to come',()=>{
@@ -98,6 +136,10 @@ test('100bb branches count only hands reaching each raise and compare each subse
   assert.deepEqual(response,[-1.52,.002,-24.974,-14.915]);
 });
 
+test('against HJ the 40bb 5bet has no AKo but more AK and proportionately fewer overpairs to a queen',()=>{
+  assert.deepEqual(figures('five-aq')[3],[11.8,17.69,55.92,34.38]);
+});
+
 test('cold 4bet charts use the same min-open solution at early and late positions',()=>{
   const [jam,fold,,edge]=figures('cold-nines');
   assert.deepEqual(jam,[4.1,4.98,5.87,6.87,12.28]);
@@ -124,4 +166,13 @@ test('the caller pays only the difference after the opener folds, even when the 
   assert.deepEqual(earlier,[82.5,70.6,56]);
   assert.deepEqual(price,[20.69,27.32,27.62]);
   assert.deepEqual(edge,[.006,-.177,.148]);
+});
+
+test('the 50bb flush draw illustration uses a BTN hand that actually squeezes to 8.1bb',()=>{
+  const lesson=lessonFor('squeeze-hijack'),id='sq50-LJ-HJ-BTN';
+  const example=lessonExample(lesson,lessonSequence(lesson).map(k=>nodes[k]));
+  const n=nodes[id],index=n.actions.findIndex(a=>a.code==='R8.1');
+  assert.equal(example(n),'K9s');
+  assert.ok(n.hands[example(n)].freq[index]>0);
+  assert.equal(n.hands.KQs.freq[index],0);
 });

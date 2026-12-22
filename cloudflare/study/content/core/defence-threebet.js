@@ -1,7 +1,7 @@
 import {chart} from '../../lesson-chart.js';
 import {gap,handCombos} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
-import {percent,versus} from './defence-ranges.js';
+import {equityWithout,percent,shareOf,versus} from './defence-ranges.js';
 
 const early='d30-UTG-SB-3',late='d30-CO-SB-3';
 const button=d=>d===40?'br-d40-CO-BTN-2-R6.9-F-F':'d'+d+'-CO-BTN-3';
@@ -10,16 +10,6 @@ const deep=[['UTG',earlyDeep],['HJ',lateDeep]];
 const opener=p=>['UTG','CO','BTN'].includes(p)?'cold-7979-'+p+'-BB':'fu-7979-'+p+'-BB';
 const before=p=>(p==='UTG'?'cold':'od')+'-7979-'+p+'-SB';
 const front=['UTG','UTG+1','LJ','HJ'];
-
-function without(holding,omitted){
-  let mass=0,won=0;
-  for(const {name,w,eq} of holding.kept){
-    if(omitted.includes(name))continue;
-    mass+=w;
-    won+=w*eq;
-  }
-  return percent(won/mass);
-}
 
 export const threeBetDefence=[
   {
@@ -65,7 +55,7 @@ export const threeBetDefence=[
         ],
         chart:chart('把一群牌從小盲全下裡拿掉，其餘牌維持原來的比例',()=>{
           const branch=versus('d30-CO-SB-2','KQo','RAI');
-          return [['原本的全部牌',percent(branch.eq)],['少四手同花牌',without(branch,['KTs','QTs','QJs','JTs'])],['少 AKo、AQo',without(branch,['AKo','AQo'])]];
+          return [['原本的全部牌',percent(branch.eq)],['少四手同花牌',equityWithout(branch,['KTs','QTs','QJs','JTs'])],['少 AKo、AQo',equityWithout(branch,['AKo','AQo'])]];
         },'扣除前後都用剩下的全下組合重新加權。兩群牌往反方向影響 KQo，少了任何一邊，決定就容易很多。')
       },
       {
@@ -119,7 +109,7 @@ export const threeBetDefence=[
         title:'同樣都是 AK，先量一次推完的代價',
         paragraphs:[
           '50bb 的 AKo 推比加到 15bb 多賺 0.029bb。AKs 剛好反過來，加到 15bb 多賺 0.148bb。兩張牌都能把對方的 AA 和 KK 各從六組減成三組，這一點解釋不了兩手牌的分流。',
-          '把 CO 的 AK 換成同花，BTN 會拿哪些牌跟到 15bb？扣掉手上的 A、K，兩次都估計還有約 37 組平跟、約 29 組推回來。兩邊碰到不同回應的比例非常接近，接下來重點在每次遇到這些牌能拿到多少。',
+          '先假設兩手都加到 15bb。扣掉手上的 A、K，兩次都估計還有約 37 組 BTN 平跟、約 29 組推回來。原解中 CO 的 AKo 已經全推，這裡刻意讓它跟 AKs 選同一個尺寸，看看哪些牌願意付錢。',
           '再看 80bb 的兩列。AKs 留著後手的優勢擴大到接近半個大盲。AKo 加到 21bb 跟全下，已經接近到只差 0.001bb，比例上的變化可能有一部分來自求解精度。'
         ],
         chart:chart('CO 選非全下 4bet，比直接推多賺多少',()=>[[50,'R15'],[80,'R21']].flatMap(([d,a])=>['AKs','AKo'].map(h=>[
@@ -145,7 +135,7 @@ export const threeBetDefence=[
         ],
         chart:chart('50bb，CO 的 AK 對 BTN 兩群牌的估計攤牌勝率',()=>['AKs','AKo'].flatMap(h=>[
           [h+' 對平跟',percent(versus('d50-CO-BTN-4',h,'C').eq)],[h+' 對反推',percent(versus('d50-CO-BTN-4',h,'RAI').eq)]]),
-          '依阻擋和行動比例重建。對平跟的數字只是攤牌勝率，翻後兩家都還能下注。對反推則可以直接拿 34.1% 來比較。')
+          '固定 BTN 的回應，試算 CO 兩手都加到 15bb 的情況。對平跟只算攤牌勝率，翻後兩家都能下注。對反推才可以直接拿 34.1% 來比較。')
       },
       {
         title:'把卡在兩個尺寸之間的牌找出來',
@@ -167,8 +157,8 @@ export const threeBetDefence=[
     slug:'five-aq',title:'100bb 加到 24bb，對手又加到 40bb，AQo 還能跟嗎？',
     aim:'從開池一路走到 5bet，算清每一步實際剩幾組牌、需要跟多少錢',
     tags:['100bb','HJ','UTG','BB','4bet','5bet','6bet'],focus:'AQo',
-    nodeIds:[lateDeep,lateDeep+'-R24',lateDeep+'-R24-R40',lateDeep+'-R24-RAI',earlyDeep,earlyDeep+'-R24',earlyDeep+'-R24-R40',earlyDeep+'-R24-RAI'],
-    focusByNode:{[lateDeep+'-R24']:'AA',[earlyDeep+'-R24']:'AA'},
+    nodeIds:[lateDeep,lateDeep+'-R24',lateDeep+'-R24-R40',lateDeep+'-R24-RAI',earlyDeep,earlyDeep+'-R24',earlyDeep+'-R24-R40',earlyDeep+'-R24-RAI','c100-BB-UTG','c100-BB-HJ'],
+    focusByNode:{[lateDeep+'-R24']:'AA',[earlyDeep+'-R24']:'AA','c100-BB-UTG':'AKo','c100-BB-HJ':'AKo'},
     intro:'100bb，HJ 開到 2.3bb，大盲加到 11.5bb。你拿 A♠️Q🔷 再加到 24bb，大盲想了一下，只多加 16bb，到 40bb。從大盲注算第一個下注，這次是 5bet。眼前底池 65.5bb，自己只要再跟 16bb。拿 AQ，看到這個價格是不是一定要跟？',
     question:'換成最前面的 UTG，同樣一手 AQo，走過完全相同的四次加注，答案還一樣嗎？',
     feedback:'先從 11.5bb 往後算。AQo 有十二組，真的走到 24bb 的可能連一組都不到。再回來看這些牌面對 40bb 和全下，各自需要贏多少。',
@@ -199,11 +189,24 @@ export const threeBetDefence=[
         paragraphs:[
           '面對 40bb，16 除以 81.5，約 19.6%。這個價格只告訴我們，假設後面不必再付錢，要分回多少才夠。若大盲一次推完，自己要補 76bb，最後 201.5bb，這次真的要有約 37.7% 攤牌勝率才接得起。',
           'HJ 的 AQo 有約 42% 跟到 40bb，剩下蓋掉。兩個選項只差 0.002bb，足以受求解精度影響。UTG 卻全部棄牌，跟一次要少賺 1.52bb。再換成接全下，兩個位置都離打平很遠。',
-          '兩次跟到 40bb，自己都有位置。差別之一是大盲對 UTG、HJ 加到 40bb 的範圍不同。拿 AKo 來看，面對 UTG，大盲先加到 11.5bb 的只有約 46%，留下的還有一部分加到 40bb。面對 HJ，第一次全加，第二次卻沒有一組選 40bb。'
+          '兩次跟到 40bb，自己都有位置。大盲面對 UTG，拿 AKo 約 46% 加到 11.5bb，碰到 24bb 還有一部分會加到 40bb。面對 HJ，第一次全加，第二次卻沒有一組 AKo 選 40bb。這樣 HJ 碰到 AK 的機會就變小了嗎？'
         ],
         chart:chart('開池者拿 AQo，面對大盲 5bet，現在跟注比棄牌多賺多少',()=>['R40','RAI'].flatMap(a=>deep.map(([p,id])=>[
           p+(a==='R40'?' 接 40bb':' 接全下'),gap(id+'-R24-'+a,'AQo','C','F')])),
           '這裡的棄牌 EV 都用當下這一步的數字。先前投入的 24bb 已經在池裡，不能因為捨不得那一筆而多接 76bb。',null,'bb')
+      },
+      {
+        title:'少了 AKo，撞上 AK 的機會反而更高？',
+        paragraphs:[
+          '兩次都讓開池者拿 A♠️Q🔷。大盲少了一張 A，原本四組 AKs 剩三組。面對 UTG，這三組只有 5% 加到 40bb，換算成 0.15 組。加上 0.54 組 AKo，合計約 0.69 組 AK。',
+          '面對 HJ，這三組 AKs 有 52.5% 加到 40bb，換算成約 1.58 組。光同花的部分就超過剛才全部的 AK。大盲這次加到 40bb 的牌也從 5.85 組增加到 8.90 組，要再除一次才知道多常碰到。',
+          '換個角度看。打算靠 AQo 中一對 Q 贏錢，會怕碰到 AA 和 KK。大盲加到 40bb 的這兩手牌，對 UTG 和 HJ 加起來各約三組。換到 HJ，這三組占整批牌的比重卻從約 56% 降到 34%。',
+          '多出來的牌裡，光 TT 和 JJ 就有約 1.45 組。碰到這兩對，翻牌中一張 Q 就有機會反超。全部合起來，AQo 的攤牌權益從約 32% 增加到 34%。跟完還有 60bb，能不能把這些權益拿回來，還得看翻後怎麼打。'
+        ],
+        chart:chart('開池者拿 AQo，大盲加到 40bb 的牌裡，有多少是 AK、多少是 AA 或 KK？',()=>
+          [['AK',['AKs','AKo']],['AA、KK',['AA','KK']]].flatMap(([label,hands])=>deep.map(([p,id])=>
+            [p+' 遇 '+label,shareOf(versus(id+'-R24','AQo','R40'),hands)])),
+          '每一列先扣掉開池者的 A 和 Q，再依大盲兩次加注的頻率計算。這是發翻牌前的比例，還沒有拿掉公牌。')
       },
       {
         title:'同樣遇到 40bb，A4s 竟然比 AQo 更想繼續',
@@ -234,7 +237,8 @@ export const threeBetDefence=[
     slug:'cold-nines',title:'小盲已經 3bet，大盲拿 99 要等誰開池才敢推？',
     aim:'把第一個開池者、小盲加注範圍和大盲自己的對子逐一換掉，判斷冷 4bet 的界線',
     tags:['30bb','UTG','LJ','HJ','CO','BTN','SB','BB','冷 4bet'],focus:'99',
-    nodeIds:[...front.map(opener),opener('CO'),opener('BTN'),'cold-7979-UTG-jam-BB','cold-7979-CO-jam-BB','cold-7979-BTN-jam-BB'],
+    nodeIds:[...front.map(opener),opener('CO'),opener('BTN'),'cold-7979-UTG-jam-BB','cold-7979-CO-jam-BB','cold-7979-BTN-jam-BB',...front.map(before)],
+    focusByNode:Object.fromEntries(front.map(p=>[before(p),'TT'])),
     intro:'30bb，UTG 開到 2bb，其他人一路蓋到小盲。小盲加到 6.5bb，你在大盲拿 9♠️9🔷。還沒決定要不要跟第一筆加注，前面已經有人加過第二次。現在大盲如果再加，這個動作叫冷 4bet。這一手的麻煩在於，小盲看起來有牌，UTG 也還沒回應。',
     question:'把開池者從 UTG 換成 UTG+1，再往後到 LJ。小盲每次都加到 6.5bb，大盲的 99 在哪裡開始能推？',
     feedback:'這裡選固定開到 2bb 的另一組八人桌等碼解，方便沿著座位比較。大盲面對小盲加注可以蓋牌、再加一次或全下。這組解沒有提供大盲冷跟，我們能比較的是兩個加注尺寸跟棄牌。',

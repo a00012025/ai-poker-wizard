@@ -25,13 +25,14 @@ test('the last button shoves are a mix of three families, not the very strongest
 });
 
 test('the extra 6.9bb bets straddle the middle suited aces left behind to flat',()=>{
-  const [count,suited,flat,block,raise,versus,shove]=rows('button-polar');
+  const [count,suited,flat,block,raise,versus,facesJam,shove]=rows('button-polar');
   assert.deepEqual(count,[4.19,13.56,14.12]);
   assert.deepEqual(suited,[7.55,0,7.9]);
   assert.deepEqual(flat,[.588,-.064,.443]);
   assert.deepEqual(block,[37.52,37.74,37.47]);
   assert.deepEqual(raise,[5.345,.866,-1.773]);
   assert.deepEqual(versus,[48.4,47.79,36.22,38.06]);
+  assert.deepEqual(facesJam,[33.04,37.23,37.92,26.57]);
   assert.deepEqual(shove,[6.719,-4.151,-6.288]);
 });
 
@@ -43,7 +44,10 @@ test('splitting out small raises from jams explains how the small blind collects
   assert.deepEqual(bonus,[.304,.093,0,-.002]);
   assert.deepEqual(opener,[1.041,-1.022,.66,-1.26]);
   assert.deepEqual(paid,[68.32,65.91,61.17,54.52]);
-  assert.deepEqual(back,[14.017,1.663,-.678]);
+  assert.deepEqual(back,[14.017,11.676,1.663,-.678]);
+  const facing=nodes['d30-CO-SB-4jam'].hands;
+  assert.equal(facing.TT.reach,3.336);
+  assert.equal(facing['99'],undefined);
 });
 
 test('similar 3bet rates in the small blind conceal a reversal in suited and offsuit hands',()=>{

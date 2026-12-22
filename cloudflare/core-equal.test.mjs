@@ -3,6 +3,7 @@ import test from 'node:test';
 import daily from '../src/training/daily_topics.json' with {type:'json'};
 import nodes from './study/data.js';
 import {equalCourse} from './study/content/core/core-equal.js';
+import {lessonExample} from './study/learning.js';
 
 const topics = Object.keys(daily.preflop).filter(topic=>!topic.match(/^(chip|icm)_/));
 const chapter = topic=>equalCourse.find(l=>l.topic===topic);
@@ -19,12 +20,16 @@ test('the introductory examples cover each equal-stack /today line with an exact
     const l=chapter(topic);
     assert.equal(l.id,'core-'+topic.replaceAll('_','-'));
     assert.ok(l.nodeIds.length>0);
+    const example=lessonExample(l,l.nodeIds.map(id=>nodes[id]));
+    assert.equal(example(nodes[l.nodeIds[0]]),l.focus);
     for(const id of l.nodeIds){
       const n=nodes[id];
       assert.equal(n.mode,'ChipEV',id);
       assert.equal(n.street,'preflop',id);
       assert.equal(new Set(n.stacks).size,1,id);
-      assert.ok(n.hands[l.focus]?.reach>0,id);
+      const hand=l.focusByNode?.[id]??l.focus;
+      assert.equal(example(n),hand,id);
+      assert.ok(n.hands[hand]?.reach>0,id+' '+hand);
     }
   }
 });
@@ -63,10 +68,23 @@ test('BB defends more against BTN even as the share of hands flatting falls',()=
   assert.ok(call(nodes['c30-BB-BTN'])<call(nodes['c30-BB-UTG']));
 });
 
+test('a pure 66 shove can be virtually tied with the smaller 3bet against CO but not BTN',()=>{
+  assert.deepEqual(values('bb','推比加到 8.2bb'),[-.278,.004,.118]);
+  for(const id of ['d30-CO-BB-3','c30-BTN-BB3'])assert.ok(chapter('bb').nodeIds.includes(id));
+});
+
 test('3bet defense measures gains over the actual fold value, even where that value is nonzero',()=>{
   assert.equal(nodes['d30-CO-SB-3'].hands.JTs.ev[0],.015);
   assert.deepEqual(values('threebet','JTs'),[.254,-1.356]);
   assert.deepEqual(values('threebet','CO 推回去'),[.648,-1.759]);
+});
+
+test('when CO jams back the SB example switches to a hand that used 7.5bb, and KQo crosses the call price',()=>{
+  const lesson=chapter('threebet'),id='d30-CO-SB-4jam';
+  assert.ok(lesson.nodeIds.includes(id));
+  assert.equal(lesson.focusByNode[id],'KJo');
+  assert.equal(nodes[id].hands.JTs,undefined);
+  assert.deepEqual(values('threebet','小盲面對 CO 反推'),[26.12,50,35.01,37.77]);
 });
 
 test('squeeze comparisons keep CO and BB fixed and let only BTN change the action',()=>{

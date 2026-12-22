@@ -1,21 +1,23 @@
 import {chart} from '../../lesson-chart.js';
 import {gap} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
-import {percent,versus} from './defence-ranges.js';
+import {equityWithout,percent,versus} from './defence-ranges.js';
 
 const early='d30-UTG-SB-2',late='d30-CO-SB-2';
-const button='d30-CO-BTN-2',facingSqueeze='sq30-CO-BTN-BB-raise-F';
+const button='d30-CO-BTN-2',squeeze='sq30-CO-BTN-BB',facingSqueeze=squeeze+'-raise-F';
 const seats=['UTG','CO'];
 const kings=['KJs','KTs'];
 const pairs=(measure)=>kings.flatMap(h=>seats.map(p=>[h+' 對 '+p,measure(h,p)]));
 const depth=d=>'d'+d+'-CO-SB-2';
+const facingJam='br-d40-CO-SB-2-RAI-F',facingSmall='br-d40-CO-SB-2-R8.6-F';
+const pairRun=['77','88','99'];
 
 export const openDefence=[
   {
     slug:'sb-kings',title:'小盲對後位推得更多，怎麼反而少了 KJs？',
     aim:'比較 UTG 和 CO 會棄掉哪些牌，看懂 KJs 和 KTs 為什麼交換打法',
     tags:['30bb','UTG','CO','SB','3bet','權益剝奪'],focus:'KJs',
-    nodeIds:[early,late,'d30-UTG-SB-3jam','d30-CO-SB-3jam'],
+    nodeIds:[early,late,'d30-UTG-SB-3jam','d30-CO-SB-3jam','c30-UTG','c30-CO'],
     focusByNode:{'d30-UTG-SB-3jam':'KQo','d30-CO-SB-3jam':'KQo'},
     intro:'八人桌，大家都有 30bb。UTG 開到 2.1bb，其他人蓋到小盲。拿 K♠️J♠️ 直接推 30bb，結果大盲跟 UTG 都棄牌。下一圈又拿到 KJs，這次前面是 CO 開到 2.1bb。CO 開的牌多了將近一倍，剛才敢推的牌，現在應該更敢推吧？',
     question:'把兩張牌分別換成 KJs 和 KTs，哪一手比較想跟 CO 看翻牌？',
@@ -80,8 +82,8 @@ export const openDefence=[
     slug:'sb-jacks',title:'小盲拿 AJ，哪四組該留給對手再加注？',
     aim:'把 16 組 AJ 分開，順著小 3bet 往回看平跟、全下和接全下的價值',
     tags:['30bb','SB','CO','UTG','3bet','4bet','阻擋效應'],focus:'AJs',
-    nodeIds:[late,'d30-CO-SB-3jam','d30-CO-SB-3','d30-CO-SB-4jam',early,'d30-UTG-SB-4jam'],
-    focusByNode:{'d30-CO-SB-3jam':'ATo','d30-CO-SB-3':'ATo','d30-UTG-SB-4jam':'AJo'},
+    nodeIds:[late,'d30-CO-SB-3jam','d30-CO-SB-3','d30-CO-SB-4jam',early,'d30-UTG-SB-4jam','d30-UTG-SB-3jam'],
+    focusByNode:{'d30-CO-SB-3jam':'ATo','d30-CO-SB-3':'ATo','d30-UTG-SB-4jam':'AJo','d30-UTG-SB-3jam':'AJo'},
     intro:'30bb，CO 開到 2.1bb，小盲拿 A♠️J🔷。假設打算加注，有兩個尺寸可以選。加到 7.5bb，CO 還有機會跟注、把 30bb 全推回來，或是直接蓋掉。一次推完，CO 只剩跟和蓋。現在把 J🔷 換成 J♠️，想留給對手的選擇有沒有變？',
     question:'同樣擋住一張 A 和一張 J，為什麼有些 AJ 想直接推，有些卻願意等對手推回來？',
     feedback:'可以先把 CO 會跟全下的牌列出來，再拿完全相同的一手牌，試著面對小一點的加注。最有意思的是第二次有幾手會開始跟著看翻牌。',
@@ -146,8 +148,8 @@ export const openDefence=[
     slug:'button-trap',title:'CO 開池，為什麼 BTN 平跟裡有六組 AA？',
     aim:'從兩個盲位還能加注的機會，推回 BTN 和小盲各自該把哪些大對留在平跟',
     tags:['30bb','CO','BTN','SB','平跟','慢打','squeeze'],focus:'AA',
-    nodeIds:[button,late,'sq30-CO-BTN-SB','sq30-CO-BTN-BB','sq30-CO-SB-BB',facingSqueeze,'sq30-CO-BTN-BB-jam-F'],
-    focusByNode:{'sq30-CO-BTN-SB':'AKo','sq30-CO-BTN-BB':'AKo','sq30-CO-SB-BB':'AKo'},
+    nodeIds:[button,late,'sq30-CO-BTN-SB',squeeze,'sq30-CO-SB-BB',squeeze+'-raise',facingSqueeze,squeeze+'-jam-F'],
+    focusByNode:{'sq30-CO-BTN-SB':'AKo',[squeeze]:'T9s','sq30-CO-SB-BB':'AKo',[squeeze+'-raise']:'66'},
     intro:'CO 開到 2.1bb，BTN 平跟，小盲棄牌。坐在大盲，打算拿一手普通的牌再加注，把兩家都打掉。假設有效籌碼 30bb，有人說「BTN 真有大牌早就加注了，所以只要擔心 CO」。先把牌局倒帶一次，看看 BTN 拿到 AA 是怎麼打的。',
     question:'拿同樣的 AA，從 BTN 往左移一個位置到小盲，還會用一樣的打法嗎？',
     feedback:'BTN 平跟之後還有兩家能加注，發了翻牌又一定最後行動。小盲要等大盲一個人加注，翻後更得第一個做決定。這兩個差別都會影響慢打的收益。',
@@ -179,10 +181,26 @@ export const openDefence=[
         paragraphs:[
           '回到第一手。小盲蓋掉，大盲加到 8.8bb，CO 棄牌。底池有 14.5bb，BTN 還要付 6.7bb。跟了以後底池有 21.2bb，兩家也都剛好剩 21.2bb。即使現在不推，翻後只要打一個底池，還是能放完。',
           '想像大盲拿著一手加注後不願接全下的牌。BTN 現在推回去，這手牌立刻停在 14.5bb。只跟的話，大盲翻後還有機會自己下注。AA 願意給他這個機會，代價是偶爾讓對手免費或便宜地追上。',
-          '把 AA 換成 AQs。現在碰上小口袋對，光是讓對方棄牌，就能直接贏下原本還要追兩張高牌的底池。有些牌想多留對方一街，有些牌巴不得現在就結束，兩者可以從同一批平跟裡長出來。'
+          '把 AA 換成 AQs。這四組牌一開始都跟了 CO 的 2.1bb，現在卻全部推回去。要看懂兩手為什麼選得不一樣，先把大盲加到 8.8bb 的牌找出來。'
         ],
         chart:chart('大盲加到 8.8bb，CO 蓋，BTN 再平跟比全下多賺多少',()=>['AA','JJ','99','AQs'].map(h=>[h,gap(facingSqueeze,h,'C','RAI')]),
           '正值偏向再跟一次，負值偏向推。AA 又一次全跟，AQs 推回去卻比跟多賺 0.752bb。',null,'bb')
+      },
+      {
+        title:'拿 AQs 推回去，想打掉大盲的哪一手？',
+        paragraphs:[
+          '如果先想到 55、66，回頭看大盲第一次行動。CO 開池、BTN 跟、小盲蓋牌，大盲拿 22 到 66 全跟，77 到 JJ 直接推 30bb。所有口袋對裡，只有 QQ、KK 和 AA 會加到 8.8bb。',
+          'CO 倒是會拿 55 開池。面對大盲的 8.8bb，CO 的 33 到 55 全蓋，66 約三成蓋。現在這手 CO 已經蓋了，輪到 BTN 推，只剩大盲能接。',
+          '大盲拿 T9s 約 65% 會加到 8.8bb。碰到 BTN 的 AQs，讓它看完五張公牌，平均還能分到約 38% 的底池。碰到 AA 卻只剩約 22%。兩手目前都領先，讓 T9s 繼續看的代價差了多少？',
+          '假設大盲拿 T9s 遇到反推會蓋，BTN 現在就能拿走 14.5bb。如果只跟，兩家一路過牌，T9s 對 AQs 能分走 21.2bb 的約 38%，接近 8bb。對 AA 則約 4.7bb。拿 AQs 更有理由現在就讓它放棄這一份。',
+          '大盲還有會壓住 AQs 的 AKs、QQ 和 KK。真要比較跟和推，還得把撞上這些強牌的代價、平跟後能多收的下注一起算進去。前一張圖的 EV 已經包含這些結果。'
+        ],
+        chart:chart('大盲這兩手牌對 BTN 的 AA 和 AQs，攤牌能分到多少？',()=>['T9s','J9o'].flatMap(h=>
+          ['AA','AQs'].map(hero=>{
+            const bb=versus(squeeze,hero,'R8.8').kept.find(t=>t.name===h);
+            return [h+' 對 '+hero,percent(1-bb.eq)];
+          })),
+          '兩手都在大盲的 8.8bb 範圍裡。圖裡是單挑攤牌權益。這條線沒有大盲面對 BTN 反推的跟棄資料，下面先假設他會蓋。',null,'%',2)
       },
       {
         title:'沒人加注，誰比較願意把底池留小？',
@@ -204,8 +222,10 @@ export const openDefence=[
     slug:'sb-depth',title:'小盲拿 88，從 14bb 推到幾個大盲該停？',
     aim:'跟著 88 走過短、中、深碼，找出小加注和平跟各自取代全下的時機',
     tags:['CO','SB','14bb','20bb','25bb','30bb','35bb','40bb','50bb','80bb','100bb','口袋對'],focus:'88',
-    nodeIds:[depth(14),depth(20),depth(25),depth(30),depth(35),depth(40),depth(50),depth(80),depth(100),'d30-CO-SB-3','d50-CO-SB-3','d80-CO-SB-3'],
-    focusByNode:{'d30-CO-SB-3':'77','d50-CO-SB-3':'77','d80-CO-SB-3':'77'},
+    nodeIds:[...[14,20,25,30,35,40,50,80,100].map(depth),'d20-CO-SB-3jam',
+      facingJam,facingSmall,facingSmall+'-RAI','d30-CO-SB-3','d50-CO-SB-3','d80-CO-SB-3'],
+    focusByNode:{'d20-CO-SB-3jam':'JTs',[facingJam]:'77',[facingSmall]:'A5s',
+      'd30-CO-SB-3':'77','d50-CO-SB-3':'77','d80-CO-SB-3':'77'},
     intro:'CO 開池，小盲拿 8♠️8🔷。14bb 的時候整疊推進去，很少有人覺得奇怪。40bb 也推呢？先猜猜看，在同一個 40bb 的局面，77、88、99 哪一手最常直接推。等一下再把籌碼加到 100bb，看這三手牌中間發生過什麼變化。',
     question:'籌碼變深，小盲的全下逐漸變少，原本那一批牌都跑到哪裡去？',
     feedback:'先確認每個深度有哪些加注尺寸能選，再拿同一手牌比較各種打法的收入。這兩步拆開，才看得懂有些全下突然消失的原因。',
@@ -235,17 +255,44 @@ export const openDefence=[
         paragraphs:[
           '固定 CO 開到 2.3bb。小盲的 99 全部加到 8.6bb，77 約六成平跟、四成小加注。夾在中間的 88，竟然還有一半以上直接推。這三格放在一起看，對子越大就推得越多的記法在這裡會出錯。',
           '先比 99 跟 88。99 加到 8.6bb 賺 2.518bb，直接推賺 2.488bb。留一部分較小口袋對和兩張高牌跟進來，99 多了機會在有利的翻牌繼續收錢。88 加到 8.6bb 和推都賺 1.676bb，平跟也有 1.673bb。',
-          '再往下到 77。平跟和加到 8.6bb 都有 0.993bb，全下掉到 0.870bb。對手多一手 88 就多六組能壓住 77 的牌。面對一個願意拿 88 接全下的人，自己拿 99、88 或 77，這六組牌的意義完全不同。'
+          '再往下到 77。平跟和加到 8.6bb 都有 0.993bb，全下掉到 0.870bb。從 77 往上，每次只多一個點數。把這三手牌都拿去推，CO 會用什麼牌接？'
         ],
         chart:chart('40bb，三個相鄰的口袋對選擇全下的比例',()=>['99','88','77'].map(h=>[h,rate(depth(40),'RAI',h)]),
           '88 看起來特別突出，實際上三個動作的收入幾乎打平。最需要避免的是把 77 也照著推。','jam')
       },
       {
+        title:'對手都用那十三組接，換一對差多少？',
+        paragraphs:[
+          '40bb，小盲直接推，大盲蓋牌。CO 的 66 約四成接，77、88、99 每次都接。先挑出後面這三對，原本各六組。你在小盲拿 77，兩張 7 讓 CO 的 77 只剩一組。加上六組 88、六組 99，總共十三組。',
+          '換成你拿 99，現在是六組 77、六組 88 和一組 99，仍然十三組。除了跟自己一樣大的那一組，原本十二組都比你大，現在十二組都比你小。拿 88 則剛好兩邊各六組。',
+          '把 CO 會接的其他牌放回來。扣掉小盲的兩張底牌，三次都還有約 105 組接。小盲拿 77 約有 40% 權益，拿 88 有 44%，拿 99 接近 48%。如果暫時把這十三組移開呢？',
+          '剩下那批牌裡，有 77、88、99 都壓得住的 66，也有三手都要追的 TT 以上。差距一下從七個多百分點縮到不到半個百分點。下次比較 77 和 99，先找出對手願不願意拿這附近的口袋對跟到底。'
+        ],
+        chart:chart('40bb，假設大盲蓋、小盲被 CO 接，單挑攤牌有多少權益？',()=>
+          [false,true].flatMap(remove=>['77','99'].map(h=>{
+            const call=versus(facingJam,h,'C');
+            return [h+(remove?' 拿掉後':' 原本'),remove?equityWithout(call,pairRun):percent(call.eq)];
+          })),
+          '後兩列只拿掉 CO 的 77、88、99，其他牌的相對比重不動。這裡只算被接時能分回多少，沒有重算全下的 EV。',null,'%',2)
+      },
+      {
+        title:'改加到 8.6bb，反而能收到 A5s 的 40bb？',
+        paragraphs:[
+          '還是 40bb。小盲拿 88，約 56% 已經直接推了，約 41% 加到 8.6bb，剩下少量平跟。現在只看加到 8.6bb 的這 2.44 組。大盲蓋，CO 推回來。',
+          '小盲先前已經放了 8.6bb，還要補 31.4bb，最後底池 82bb，至少要分回約 38.3%。這一批 88 全部跟注。除了價格變便宜，這次遇到的牌也換了。',
+          '假設你坐 CO 拿 A5s。小盲直接推 40bb，你會棄牌。但他只加到 8.6bb，你還能讓他棄牌。這次 A5s 約 96% 反推，連 44 都有三成左右會推。反過來，AA、KK 每次都只跟到 8.6bb。',
+          '所以雖然最後一樣打光，對 88 來說，先加小可以等到幾手本來收不到錢的牌自己推進來。圖裡這 5.648bb 是遇到反推以後，跟比蓋多賺多少。要決定一開始怎麼打，還得把 CO 直接蓋掉或只跟的情況算回去。'
+        ],
+        chart:chart('小盲加到 8.6bb，遇到 CO 反推 40bb，跟比蓋多賺多少？',()=>
+          pairRun.map(h=>[h,gap(facingSmall+'-RAI',h,'C','F')]),
+          '77 約四成加小，88 也是四成左右，99 則全部加小。只有先做了這個選擇，才有這一次跟注。','call','bb')
+      },
+      {
         title:'小加注之後，對手開始願意看更多翻牌',
         paragraphs:[
-          '站到 CO 那一側。小盲加注，大盲蓋掉。CO 拿著 77，在 30bb 面對 7.5bb 會推回去，50bb 面對 9.2bb 會平跟，80bb 面對 10.3bb 也幾乎全跟，還有約 1% 會加到 22bb。',
-          '想像自己正在小盲拿 88。30bb 若 CO 推回來，得先做一個值 22.5bb 的決定。50bb 他改成平跟，你可以在 6♠️4❤️2☘️ 上從 77 多收錢，看到 A♠️K❤️Q☘️ 又能放慢腳步。籌碼留在後面，雙方都多了根據公牌改變投入的機會。',
-          '反過來也一樣。7 高的翻牌有時候已經讓對手做成三條，CO 還有位置。多看幾張牌的代價，解裡同樣會一起算。'
+          '再把 CO 的牌換成 77。30bb，遇到小盲加到 7.5bb，CO 全推。這時小盲的 88 在第一次行動就把 30bb 推完了，沒有任何一組會在這裡等 CO 反推。',
+          '換成 40bb，小盲的 88 加到 8.6bb，大盲蓋牌，CO 的 77 約 55% 推、45% 跟。50bb 面對 9.2bb，77 全跟。80bb 面對 10.3bb，77 也幾乎全跟，只有約 1% 加到 22bb。',
+          '坐回 50bb 的小盲，拿 88 加到 9.2bb，CO 拿 77 跟。翻牌 6♠️4❤️2☘️，有機會再收一注。換成 A♠️K❤️Q☘️，兩家都可以放慢。後手留得多，翻牌一換，還要投入多少錢就能跟著調整。'
         ],
         chart:chart('大盲已蓋，CO 面對小盲非全下 3bet，平跟的比例',()=>[30,50,80].map(d=>[d+'bb',rate('d'+d+'-CO-SB-3','C')]),
           '這次分母是已經開池的 CO。從 30bb 到 80bb，整體平跟比例約翻倍。80bb 還多了非全下 4bet。','call')

@@ -19,8 +19,8 @@ export const squeezeDefence=[
     slug:'squeeze-twos',replayFrom:'c50-BB-BTN',title:'多一個小盲平跟，大盲的 22 怎麼反而不推了？',
     aim:'分開算多一份籌碼對跟注和全下的影響，再從小盲平跟的口袋對找答案',
     tags:['20bb','30bb','50bb','BTN','SB','BB','squeeze','口袋對'],focus:'22',
-    nodeIds:[squeeze,'c50-BB-BTN',blinds(30),'c30-BB-BTN',blinds(20),'d50-BTN-SB-2',squeeze+'-jam',squeeze+'-jam-F'],
-    focusByNode:{'d50-BTN-SB-2':'66',[squeeze+'-jam']:'66',[squeeze+'-jam-F']:'66'},
+    nodeIds:[squeeze,'c50-BB-BTN',blinds(30),'c30-BB-BTN',blinds(20),...depths.map(d=>'d'+d+'-BTN-SB-2'),squeeze+'-jam',squeeze+'-jam-F'],
+    focusByNode:{'d20-BTN-SB-2':'66','d30-BTN-SB-2':'66','d50-BTN-SB-2':'66',[squeeze+'-jam']:'66',[squeeze+'-jam-F']:'66'},
     intro:'50bb，BTN 開到 2.3bb，小盲蓋牌，大盲拿 2♠️2🔷，有接近一半會推。下一手還是 BTN 開到 2.3bb，小盲跟了。這次大盲如果能把兩家一起打走，明明多拿 1.8bb，22 卻一次都不推了。多一個人跟注，自己的加注應該更有利，哪裡漏算了？',
     question:'假設 22 推出去真的能比原來多賺錢，還有什麼原因會讓它改成平跟？',
     feedback:'小盲補進來的 1.8bb，跟注時也拿得到。先把全下和跟注各算一次，再換成一手能壓住小盲部分口袋對的牌。',
@@ -86,7 +86,8 @@ export const squeezeDefence=[
     slug:'squeeze-cutoff',replayFrom:'d30-CO-BB-3',title:'CO 拿 KQo，BTN 多跟一手，為什麼價格更好反而要棄牌？',
     aim:'站回開池者的位置，比較大盲一般 3bet 和 squeeze 各自留下的牌',
     tags:['30bb','50bb','CO','BTN','BB','squeeze','4bet'],focus:'KQo',
-    nodeIds:[cutoff(30)+'-raise','d30-CO-BB-3',cutoff(30),'c30-BB-CO','d30-CO-BTN-2',cutoff(50)+'-raise','d50-CO-BB-3','d50-CO-BTN-2',cutoff(50)+'-jam'],
+    nodeIds:[cutoff(30)+'-raise','d30-CO-BB-3',cutoff(30),'c30-BB-CO','d30-CO-BTN-2',cutoff(50)+'-raise',
+      'd50-CO-BB-3','d50-CO-BTN-2',cutoff(50),'c50-BB-CO',cutoff(30)+'-jam',cutoff(50)+'-jam'],
     focusByNode:{[cutoff(30)]:'K8o','c30-BB-CO':'K8o','d30-CO-BTN-2':'AA','d50-CO-BTN-2':'AA'},
     intro:'30bb，CO 拿 K♠️Q🔷 開到 2.1bb。第一手，BTN 和小盲都蓋，大盲加到 8.2bb。第二手，BTN 平跟、小盲蓋，大盲擠到 8.8bb。第二手只多收 0.6bb，底池卻多了 BTN 的 2.1bb。既然第一手可以跟，第二手是不是更划算？',
     question:'多一個平跟者，對 CO 這手 KQo 來說，到底多了什麼、少了什麼？',
@@ -153,7 +154,8 @@ export const squeezeDefence=[
     slug:'squeeze-hijack',title:'HJ 跟了 JTs，遇到擠壓，20bb 跟、30bb 蓋、50bb 又跟？',
     aim:'站到第一個平跟者的位置，把補錢的價格、後手和擠壓範圍分開比較',
     tags:['20bb','30bb','50bb','LJ','HJ','BTN','squeeze','同花連張'],focus:'JTs',
-    nodeIds:[...depths.map(d=>hijack(d)+'-raise-F'),...depths.map(d=>'d'+d+'-LJ-HJ-2'),...depths.map(d=>hijack(d)+'-jam-F')],
+    nodeIds:[...depths.map(d=>hijack(d)+'-raise-F'),...depths.map(d=>'d'+d+'-LJ-HJ-2'),...depths.map(hijack),...depths.map(d=>hijack(d)+'-jam-F')],
+    focusByNode:{[hijack(50)]:'K9s'},
     intro:'LJ 開池，HJ 拿 J♠️T♠️ 平跟，CO 蓋牌。BTN 再加注，兩個盲位跟 LJ 都蓋了。剛才還擔心後面幾家會做什麼，現在只剩自己和 BTN。跟完一定能看翻牌。這種同花連張，是不是籌碼越深越值得補？',
     question:'把同一手牌放進 20bb、30bb 和 50bb 的局，哪一個深度反而最不值得繼續？',
     feedback:'20bb 要從 2bb 補到 5bb，30bb 從 2.1bb 補到 7.4bb，50bb 從 2.3bb 補到 8.1bb。先算眼前這一次要補多少，再回去看第一次平跟賺不賺。',
@@ -195,7 +197,8 @@ export const squeezeDefence=[
         paragraphs:[
           '補完最後一筆，20bb 兩家都剩 15bb，底池 14.5bb。30bb 各剩 22.6bb，底池 19.4bb。50bb 各剩 41.9bb，底池 21bb。把後手除以底池，前兩次只剩大約一個底池，最後一次接近兩個。',
           '想像翻牌 Q❤️9☘️8♠️。JTs 已經是最大的順子。若 BTN 拿著 QQ，仍然有三條，兩家都可能願意把剩下的錢放進去。30bb 這手牌最多再收 22.6bb，50bb 則有接近 42bb 可以打。',
-          '換成 A♠️7♠️2🔷，J♠️T♠️ 聽到同花，對手若剛好是 K♠️Q♠️，真的來黑桃卻可能多輸一筆。後手變深，追到強牌能多收錢，追到第二大的牌也會付得更貴。這裡同時改變了尺寸和擠壓範圍，不能把跟注回到正值的原因全部算在後手。'
+          '換成 A♠️7♠️2🔷，J♠️T♠️ 聽到同花。50bb 的 BTN 拿 KQs 會直接推，這裡碰不到 K♠️Q♠️。再往下找，K9s 卻有約四分之一會擠到 8.1bb。對手拿 K♠️9♠️，轉牌來 4♠️，兩家一起中同花，你就可能多輸一筆。',
+          '籌碼深，追到強牌能多收錢，追到第二大的牌也會付得更貴。這裡同時改變了尺寸和擠壓範圍，不能把跟注回到正值的原因全部算在後手。'
         ],
         chart:chart('HJ 跟進去以後，雙方各剩幾個底池可以打',()=>squeezeSizes.map(([d,open,raise])=>[
           d+'bb',+((d-raise)/(nodes[hijack(d)+'-raise-F'].pot+raise-open)).toFixed(2)]),

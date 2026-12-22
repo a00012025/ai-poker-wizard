@@ -65,11 +65,12 @@ test('a wider CO shove range can contain fewer QJs and more JTs',()=>{
 });
 
 test('the small open and direct jam at 12bb confront LJ with different ranges and payouts',()=>{
-  const [opens,actions,folds,edge,call]=values('short');
+  const [opens,actions,folds,edge,combos,call]=values('short');
   assert.deepEqual(opens,[7.43,10.15]);
   assert.deepEqual(actions,[9.56,8.3]);
   assert.deepEqual(folds,[54.76,52.68,53.47]);
-  assert.deepEqual(edge,[.105,-.001,.208]);
+  assert.deepEqual(edge,[.105,-.001,.208,-.097]);
+  assert.deepEqual(combos,[46.31,43.16,38.26,39.58]);
   assert.deepEqual(call,[-1.06,.224,.692]);
 });
 

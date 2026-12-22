@@ -3,7 +3,7 @@ import {gap,handCombos} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
 import {combinations,round,withSqueezeStudy} from '../preflop/field-squeeze-evidence.js';
-import {percent,versus} from './defence-ranges.js';
+import {percent,shareOf,versus} from './defence-ranges.js';
 
 const byHand=(hands,read)=>hands.map(h=>[h,read(h)]);
 const byDepth=(depths,read)=>depths.map(d=>[d+'bb',read(d)]);
@@ -14,12 +14,6 @@ const afterRaise=id=>id+'-raise-F';
 const afterJam=id=>id+'-jam-F';
 const lateSeat=d=>'sq'+d+'-LJ-HJ-BTN';
 const smallSize={20:'R5',30:'R7.4',50:'R8.1'};
-
-// A previous call or raise is already reflected in a player's reach at this decision.
-function shareOf(group,hands){
-  const part=group.kept.filter(a=>hands.includes(a.name)).reduce((sum,a)=>sum+a.w,0);
-  return percent(part/group.weight);
-}
 
 const sixSpots=[
   'x-MTTMRonlyGeneral-12.0-F-F-F-F-R2-C-F',

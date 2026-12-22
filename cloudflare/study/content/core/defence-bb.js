@@ -82,7 +82,7 @@ export const blindDefence=[
     slug:'bb-threes',title:'14bb 拿 33，敢接 UTG 全下，怎麼反而要躲 LJ？',
     aim:'拆出每個位置放進全下的口袋對，解開小對跟注順序反過來的原因',
     tags:['14bb','UTG','LJ','HJ','CO','BTN','BB','open jam','口袋對'],focus:'33',
-    nodeIds:['UTG','UTG+1','LJ','HJ','CO','BTN'].map(shove).concat(['c14-UTG','c14-LJ','c14-HJ','c14-BB-LJ']),
+    nodeIds:['UTG','UTG+1','LJ','HJ','CO','BTN'].map(shove).concat(openers.map(p=>'c14-'+p),'c14-CO','c14-BB-LJ'),
     focusByNode:{'c14-UTG':'77','c14-LJ':'44','c14-HJ':'44'},
     intro:'八人桌，大家都是 14bb。UTG 第一個行動就全下，其他人棄牌，大盲拿 3♠️3🔷。如果這手可以接，開池者往後移到 LJ，前面兩家都蓋掉，現在應該更輕鬆才對。先把兩個位置的全下範圍分成兩堆，一堆是口袋對，一堆是兩張不同點數的牌。',
     question:'對 33 來說，最怕對方的全下範圍多出哪幾手？',
