@@ -43,6 +43,11 @@ export function riverShares(id,hero){
   return rows.map((r,i)=>({...r,points:Math.round(88*rates[i])/2}));
 }
 
+// A counterfactual subset keeps the original relative reach of every hand.
+export function weightedEquity(rows){
+  return rows.reduce((sum,r)=>sum+r.reach*r.points,0)/(44*mass(rows));
+}
+
 export function rivers(id,hero,opponents){
   const scores=showdownRates(nodes[id].board,hero,opponents);
   return opponents.map((c,i)=>[boardText(c),round(44*scores[i])]);

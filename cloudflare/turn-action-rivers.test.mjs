@@ -55,3 +55,31 @@ test('trading a king for an eight changes how often the kicker is clean against 
   assert.deepEqual(answers,[35.68,35.75,39.19,55.72]);
   assert.deepEqual(plot(l),answers);
 });
+
+test('losing offsuit AJ and AT affects a made deuce more than it affects the two-ended draw',()=>{
+  const l=lesson('raised-turn-jack-ten'),game=replay(l);
+  game('JdTd','AhTc',[11,0,33]);
+  game('JdTd','QhQc',[6,0,38]);
+  game('7c6c','AhTc',[38,0,6]);
+  game('Ac2c','AhTc',[41,0,3]);
+  game('Ac2c','AsAh',[2,0,42]);
+  assert.deepEqual(plot(l),[-.338,-3.311,-5.296]);
+});
+
+test('a safe river against top pair is not a safe river against a gutshot',()=>{
+  const l=lesson('raised-turn-aces'),game=replay(l);
+  game('AdAc','KcQc',[39,0,5]);
+  game('AdKd','KcQc',[41,0,3]);
+  game('KhKd','KcQc',[44,0,0]);
+  const gut=game('KhKd','6h5h',[40,0,4]),open=game('KhKd','JsTs',[36,0,8]);
+  assert.deepEqual([gut('Qd'),open('Qd')],[1,-1]);
+  assert.deepEqual(plot(l),[10.16,16.27,71.88]);
+});
+
+test('excluding the JTs leads reverses the 88 and JJ showdown order',()=>{
+  const l=lesson('raised-turn-hijack'),game=replay(l);
+  game('Ad6d','JsTs',[30,0,14]);
+  game('JhJd','JsTs',[36,0,8]);
+  game('8h8d','JsTs',[32,0,12]);
+  assert.deepEqual(plot(l),[19.54,18.08,20.17,16.43]);
+});
