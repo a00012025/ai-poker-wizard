@@ -21,6 +21,10 @@ import {postflop} from './postflop.js';
 import {postrangeLessons} from './postrange-lessons.js';
 import {replyLessons} from './reply-lessons.js';
 import {reportCourse} from './report-course.js';
+import {shortReportStrength} from './short-report-strength.js';
+import {shortReportPressure} from './short-report-pressure.js';
+import {shortReportLate} from './short-report-late.js';
+import {shortReportBlinds} from './short-report-blinds.js';
 import {sameFlopLessons} from './same-flop-lessons.js';
 import {suitlineLessons} from './suitline-lessons.js';
 import {suits} from './suits.js';
@@ -83,6 +87,14 @@ export const topics=[
     name:'同一組翻牌，換個位置',summary:'從兩盲到前位交手，先還原翻前的組合，再對照 SRP、3bet 和 4bet 底池裡的下注頻率。'},
   {key:'report-first-size',list:reportCourse,
     name:'跨碼量讀翻牌報表',summary:'固定位置和牌面家族，對照不同深度的範圍與下注。從盲注戰看到 4bet 底池。'},
+  {key:'short-report-jacks',list:shortReportStrength,
+    name:'20bb 前位開池，平跟方有哪些大牌？',summary:'從兩張 J、兩張 5、三張紅心，看到三連張和單缺口，先比較兩家強牌的組數和占比，再試著拿掉一手牌，看超對的勝率還差多少。'},
+  {key:'short-report-queens',list:shortReportPressure,
+    name:'20bb，翻牌輪到誰開價？',summary:'固定前位開池，從 CO 的 KQ、按鈕的兩頭順到小盲的頂兩對。換一張翻牌，分開看下注多大、誰先出手，以及對手有哪些牌能付。'},
+  {key:'short-report-trips',list:shortReportLate,
+    name:'20bb 後位交手，誰把強牌帶進來？',summary:'HJ 或 CO 開到兩個大盲。從三張 K、三連張到 T 高彩虹面，先扣公牌，再算順子和頂對，找出平跟方能靠哪些牌留下來。'},
+  {key:'short-report-kings',list:shortReportBlinds,
+    name:'20bb，小盲平跟後誰先打？',summary:'從 LJ 到按鈕，一次挪一個位置。比較小盲拿 KJ、A8、KT 的處境，數完三條和葫蘆，再看高張怎麼變成能收錢的兩對。'},
   {key:'utg-threebet-nines',list:utgThreebetLessons,
     name:'20bb，UTG 跟完 3bet 之後',summary:'從 UTG+1 到兩個盲位，同一家族只換一張翻牌，對照翻前的手牌選擇、下注大小與誰會想跟。'},
   {key:'second20-aces',list:second20Lessons,
