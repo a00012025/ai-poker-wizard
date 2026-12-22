@@ -77,6 +77,7 @@ import {utgThreebetLessons} from './utg-threebet-lessons.js';
 import {second20Lessons} from './second20-lessons.js';
 import {fourbetPositionLessons} from './fourbet-position-lessons.js';
 import {fourbetTextures} from './fourbet-textures.js';
+import {smallBlindFour} from './sb-four.js';
 
 export const route={key:'flop',label:'翻牌',hint:'牌面、權益與尺寸',art:'cards',
   title:'同一張翻牌，誰更想下注？',intro:'先辨認牌面家族，再固定三張牌，換位置和底池，比較兩家帶到翻牌的範圍。'};
@@ -218,6 +219,8 @@ export const topics=[
     name:'80bb 非盲位的 4bet 底池',summary:'從 UTG+1 對 CO 到 CO 對 BTN。跟著兩家把翻前的牌分完，再看一樣的下注率怎麼藏著不同的尺寸。'},
   {key:'fourbet-texture-queen',list:fourbetTextures,
     name:'80bb，翻牌只換一張',summary:'從兩種頂對開始，跟著 KQo、K9s 拆開每個花色，再看三連面上拿到最大順子之前，誰更有本錢下注。'},
+  {key:'sb-four-ace-ten',list:smallBlindFour,
+    name:'80bb，小盲跟進 4bet 底池',summary:'CO 開始拿 ATo 加到 22bb，小盲的 JJ 在 Q43 和 T42 會多遇到誰？再發 765，先比較 88 和 99 的補牌，最後換掉 AA 的一個花色。'},
   {key:'four-range',list:fourbet,
     name:'4bet 底池',summary:'在還有後手的 4bet pot，追到兩家各自帶了什麼牌走到 Turn。'},
 ];
