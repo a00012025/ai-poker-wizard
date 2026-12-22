@@ -45,13 +45,14 @@ function shoveChips(hand){
 
 // Offline src.study.bunching.simulate on tournament.json. First-in t17687
 // folds UTG to BTN, then t17687-SB R17. Each class uses freq[i]/sum(freq).
-// 128 x 80,000 deals per holding. Repeat the same draws with half_pots
+// 128 x 80,000 deals each, seeds 20261311 (55) and 20261312 (A5s).
+// Repeat the same draws with half_pots
 // returning 2 * (h == v) in the temporary C++ build to isolate chops.
 // Both passes verified by verify_sample with direct=True and seed +20.
 // All numbers are percentage points. These are estimates, not solver EVs.
 const folded=[
-  {h:'55',seed:20261311,base:57.02343,four:55.86859,six:55.00874,opponent:.00943,board:-2.02411,tie:1.21247},
-  {h:'A5s',seed:20261312,base:56.54885,four:57.0063,six:57.28906,opponent:-.39305,board:1.13326,tie:9.38079}
+  {h:'55',base:57.02343,four:55.86859,six:55.00874,opponent:.00943,board:-2.02411,tie:1.21247},
+  {h:'A5s',base:56.54885,four:57.0063,six:57.28906,opponent:-.39305,board:1.13326,tie:9.38079}
 ];
 
 export const finalDuelLessons=[
@@ -325,7 +326,7 @@ export const finalDuelLessons=[
       ],chart:chart('只算兩家，再把前面棄牌的資訊逐步算進去',()=>[
         ...folded.map(x=>[x.h+' 兩家',round(x.base)]),...folded.map(x=>[x.h+' 四家蓋',round(x.four)]),
         ...folded.map(x=>[x.h+' 六家蓋',round(x.six)])
-      ],'各階段都沿用同一套小盲推牌策略。這裡估的是攤牌權益，還沒有把獎金換進來。')},
+      ],'固定小盲的推牌策略，平手各分一半。六家蓋後，兩手權益各自約有正負 0.01 個百分點的抽樣誤差（95% 信賴區間），不含原始策略誤差。')},
       {title:'55 少掉的兩個百分點，主要是小盲更強了嗎？',paragraphs:[
         '先看小盲拿到各種手牌的機會有沒有變。保留六家棄牌透露的資訊來算小盲的組合，暫時把那十二張蓋牌洗回去發公牌。只做這一步，55 幾乎沒有變。A5s 反而損失了約 0.39 個百分點。',
         '接著把十二張蓋牌移回棄牌區。小牌留在牌堆的機會變少，55 想躲開的高張更容易出現。光是換掉這批可能發出來的公牌，55 少了約兩個百分點，A5s 卻多了一個多百分點。',

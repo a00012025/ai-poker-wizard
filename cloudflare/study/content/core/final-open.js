@@ -6,6 +6,8 @@ import {openingChanges} from '../final/field-evidence.js';
 import {ev,points,pressure,versus,edges,openingMix} from './final-figures.js';
 
 const leader='f17465-HJ',chip='f10130-HJ';
+const replies=price=>['CO','BTN','SB','BB'].map(s=>'ft-17465-HJ-'+s+'-R'+price);
+const jamReplies=replies(11),allReplies=[...jamReplies,...replies(2)];
 const moves=(label,before,after)=>openingChanges(before,after).map(([action,n])=>[label+' '+action.slice(0,2),n]);
 const directions=key=>[
   ['HJ 對 BB',pressure(17465,3,7,key)],['BB 對 HJ',pressure(17465,7,3,key)],
@@ -18,7 +20,8 @@ const two='f17467-CO',four='f17310-CO',button='f17310-BTN';
 export const firstIn=[
   {
     slug:'table',focus:'87s',tags:['ChipEV','泡沫係數','BF','Bubble Factor','Risk Premium','HJ','87s'],
-    nodeIds:[leader,chip,'t17311-BTN','ift-BTN'],
+    nodeIds:[leader,chip,'t17311-BTN','ift-BTN',...allReplies],
+    focusByNode:Object.fromEntries(allReplies.map(id=>[id,'KJs'])),
     rotation:{id:'t17465',hero:3,villain:7,metric:'bf'},
     strategyStudy:'strategy/t17465/3/7/HJ/87s/jam',
     title:'決賽桌剩八人，為什麼領先者敢拿 87s 推四家？',
@@ -61,7 +64,7 @@ export const firstIn=[
         paragraphs:[
           '這組解把全桌前注合計 1bb，另有小盲 0.5bb 和大盲 1bb。HJ 推到 11bb，四家都蓋就拿下 2.5bb，完全不必攤牌。只有 CO 跟的話，超過 5bb 的部分退回。有人願意一起打到 11bb，才真的要冒 11bb 的風險。',
           '同一桌先用 ChipEV 算，開小和直接推合起來只玩約三成。加上名次獎金，兩條路一起增加，玩到接近六成。這裡用的是輪到 HJ 且前面都蓋牌的起手牌當分母。',
-          '這次改變，合理的解讀是後面的人很難為了搶底池承擔出局代價，讓 HJ 多了直接收池的機會。圖上量到的是 HJ 的開池選擇，四家實際全蓋牌的機率還需要各自的接推範圍。'
+          '這次改變，合理的解讀是後面的人很難為了搶底池承擔出局代價，讓 HJ 多了直接收池的機會。圖上量到的是 HJ 的開池選擇，稍後再把四家真的會接的牌放進同一副牌，估算直接收池的機會。'
         ],
         chart:chart('固定八家籌碼，HJ 怎麼分配兩個開池尺寸？',()=>openingMix(chip,leader,'R11'),
           '11bb 已經把最後四家全推到頂。這種有效全下仍讓領先者保有 13bb，不能當成他自己也在賭第八名。',['raise','jam','raise','jam'])
@@ -90,6 +93,50 @@ export const firstIn=[
         ],
         chart:chart('HJ 推 11bb 的 EV 減掉開 2bb 的 EV',()=>edges(leader,'R11',['AA','KK','87s','65s'],'R2'),
           '如果把領先者的優勢一律拿去推，AA 會少掉約 0.165。研究一手牌的調整幅度，先看放棄另一個選項實際差多少。','jam',ev)
+      },
+      {
+        title:'四家都會輸到出局，誰最敢接？',
+        paragraphs:[
+          '先把手上的 87s 蓋起來。坐在 CO 的人只看見 HJ 推了 11bb，還不知道是哪兩張牌。輪到他，接了最多輸 5bb。輪到大盲，接了最多輸 11bb。',
+          '最短的兩家反而接得最多。CO 有最便宜的價格，蓋牌後也只剩 5bb。小盲有 10bb，棄牌還能等 5bb、6bb 那兩家先出局。四個位置裡，他接得最少。'
+        ],
+        chart:chart('HJ 推到 11bb，前面都蓋到自己時，各家有多常接？',()=>jamReplies.map(id=>[
+          nodes[id].actor+' '+nodes[id].depth+'bb',rate(id,'C')
+        ]),'大盲這一列要等 CO、按鈕和小盲都蓋了才會用到。把四列的百分比相加，會高估有人跟的機會。','call')
+      },
+      {
+        title:'同一手 KJs，換到哪個位置開始蓋？',
+        paragraphs:[
+          '現在每次換一個位置拿 K♠️J♠️。CO 和按鈕全接，到了小盲和大盲就全部蓋。先只看 HJ 推出來的整段牌，KJs 的估計單挑權益接近 59%。四個位置拿到的籌碼價格，也都只需要四成多。',
+          '所以兩盲蓋牌的理由，很難只用這手牌有沒有領先來解釋。剛才算出來最大的兩筆出局代價，恰好都在兩盲。小盲甚至還得先決定，後面的大盲仍有機會跟進來。'
+        ],
+        chart:chart('同一手 KJs，接推比蓋牌多多少 EV？',()=>jamReplies.map(id=>[
+          nodes[id].actor,gap(id,'KJs','C','F')
+        ]),'59% 只扣自己的底牌，沒有加入其他家先前棄牌的資訊。跟注的 EV 則用各位置自己的決策。',null,ev)
+      },
+      {
+        title:'CO 願意跟 5bb，看到 2bb 卻直接蓋？',
+        paragraphs:[
+          '把 HJ 的動作改成開 2bb。CO 拿同一手 KJs，平跟比蓋少約 0.082，推滿 5bb 也少約 0.034。剛才敢跟到 5bb，現在連 2bb 都不想付。',
+          '回頭看 HJ 的口袋對。TT、JJ、QQ、KK、AA 共三十組，全部開 2bb。直接推的範圍反而有 87s、65s。小開以後，CO 只跟還得面對身後三家，自己推也只多加 3bb，給 HJ 的價格很好。',
+          '換成小盲，自己能推到 10bb。這次 KJs 反而願意推，按鈕和 CO 也已經蓋了。原本面對 11bb 只剩跟或蓋，現在有機會讓大盲和 HJ 都放棄。'
+        ],
+        chart:chart('固定 KJs，打光自己的籌碼比蓋掉多多少 EV？',()=>[
+          ['CO 推 5',gap('ft-17465-HJ-CO-R2','KJs','R5','F')],['CO 接 5',gap(jamReplies[0],'KJs','C','F')],
+          ['SB 推 10',gap('ft-17465-HJ-SB-R2','KJs','R10','F')],['SB 接 10',gap(jamReplies[2],'KJs','C','F')]
+        ],'每一對的第一列是 HJ 開 2bb，第二列是 HJ 推滿。看同一個位置，押的籌碼一樣，選擇的方向卻會反過來。',null,ev)
+      },
+      {
+        title:'回到 HJ 拿 87s，推下去有多少次直接收池？',
+        paragraphs:[
+          '固定 8♠️7♠️，剩下五十張分給四家。每種合法的發法，都照四家輪到自己時的策略算一次全部棄牌的機會。這裡讓四家的底牌不能重複，前三家已經蓋掉哪些牌則先不推算。',
+          '開 2bb，四家都蓋的機會約 45%。推到 11bb，增加到約 64%。即使打到攤牌，87s 還有做成同花和順子的機會。把各種後續都算進去，原解裡這手推比開小多約 0.035。',
+          '換成 AA，直接推有將近四分之三收池，反而想開 2bb。剛才會拿 KJs 推 10bb 的小盲，就是你想留下的對手。手上的兩張 A 沒有擋到任何一組 KJs。'
+        ],
+        // Replayed over disjoint seat combinations by fourFolds in final-foundation.test.mjs.
+        chart:chart('固定 HJ 的底牌，估計四家都蓋的機會',()=>[
+          ['87s 開 2',44.56],['87s 推 11',63.76],['AA 開 2',55.76],['AA 推 11',73.99]
+        ],'兩手牌推滿都能多拿約十九個百分點的直接收池機會。差別在於，少了別人繼續打，對哪一手最可惜？',['raise','jam','raise','jam'])
       }
     ],
     transfer:'換成八家都一樣多，還能靠 RP 猜開池率嗎？',

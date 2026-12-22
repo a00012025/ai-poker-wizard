@@ -270,3 +270,67 @@ test('BB facing SB 3bet keeps both value and near-indifferent AQo in its small c
   const {hands}=nodes['cold-17657-BTN-BB'];
   assert.deepEqual(hands.KJo.ev,[0,-.00291,-.08887]);
 });
+
+import {ranks,handClass} from './study/hand-classes.js';
+
+// Each four-card set has six partitions between two named seats. Sum the
+// second pair's fold weight by subset, then use inclusion-exclusion to
+// remove every deal sharing cards with the first two seats.
+function fourFolds(holding,code){
+  const cards=[...ranks].flatMap(r=>[...'shdc'].map(s=>r+s)).filter(c=>!holding.includes(c));
+  const fold=['CO','BTN','SB','BB'].map(seat=>{
+    const d=nodes['ft-17465-HJ-'+seat+'-'+code],k=d.actions.findIndex(a=>a.code==='F');
+    return cards.map((a,i)=>cards.map((b,j)=>{
+      if(i>=j)return 0;
+      const {freq}=d.hands[handClass(a+b)];
+      return freq[k]/freq.reduce((x,y)=>x+y,0);
+    }));
+  });
+  const pair=(x,y,i,j,k,l)=>
+    x[i][j]*y[k][l]+x[i][k]*y[j][l]+x[i][l]*y[j][k]+
+    x[j][k]*y[i][l]+x[j][l]*y[i][k]+x[k][l]*y[i][j];
+  const sets=(visit)=>{
+    for(let i=0;i<47;i++)for(let j=i+1;j<48;j++)
+      for(let k=j+1;k<49;k++)for(let l=k+1;l<50;l++)visit(i,j,k,l);
+  };
+  const one=new Float64Array(50),two=new Float64Array(50**2),three=new Float64Array(50**3);
+  let total=0,out=0;
+  sets((i,j,k,l)=>{
+    const w=pair(fold[2],fold[3],i,j,k,l);
+    total+=w;
+    one[i]+=w; one[j]+=w; one[k]+=w; one[l]+=w;
+    two[i*50+j]+=w; two[i*50+k]+=w; two[i*50+l]+=w;
+    two[j*50+k]+=w; two[j*50+l]+=w; two[k*50+l]+=w;
+    three[i*2500+j*50+k]+=w; three[i*2500+j*50+l]+=w;
+    three[i*2500+k*50+l]+=w; three[j*2500+k*50+l]+=w;
+  });
+  sets((i,j,k,l)=>{
+    const legal=total-one[i]-one[j]-one[k]-one[l]
+      +two[i*50+j]+two[i*50+k]+two[i*50+l]+two[j*50+k]+two[j*50+l]+two[k*50+l]
+      -three[i*2500+j*50+k]-three[i*2500+j*50+l]-three[i*2500+k*50+l]-three[j*2500+k*50+l]
+      +pair(fold[2],fold[3],i,j,k,l);
+    out+=pair(fold[0],fold[1],i,j,k,l)*legal;
+  });
+  return +(100*out/(1225*1128*1035*946)).toFixed(2);
+}
+
+test('HJ on t17465 faces four distinct replies, each after actual folds at the same price',()=>{
+  const article=lesson('table');
+  for(const price of [2,11])for(const [i,seat]of ['CO','BTN','SB','BB'].entries()){
+    const id='ft-17465-HJ-'+seat+'-R'+price;
+    assert.ok(article.nodeIds.includes(id),id);
+    assert.equal(article.focusByNode[id],'KJs');
+    assert.equal(nodes[id].actor,seat);
+    assert.equal(nodes[id].line[0],'F-F-F-R'+price+'-F'.repeat(i));
+    assert.deepEqual(nodes[id].stacks,nodes['f17465-HJ'].stacks);
+  }
+  assert.deepEqual(values('table',6),[12.95,11.07,7.54,8.3]);
+  assert.deepEqual(values('table',7),[.25977,.08256,-.50263,-.41824]);
+  assert.deepEqual(values('table',8),[-.03405,.25977,.15985,-.50263]);
+});
+
+test('recount both t17465 opening sizes with four disjoint hands instead of multiplying independent rates',()=>{
+  const exact=[['8s','7s'],['As','Ad']].flatMap(h=>['R2','R11'].map(c=>fourFolds(h,c)));
+  assert.deepEqual(exact,[44.56,63.76,55.76,73.99]);
+  assert.deepEqual(values('table',9),exact);
+});
