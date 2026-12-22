@@ -10,6 +10,7 @@ import {checkReachLessons} from './check-reach-lessons.js';
 import {smallDepthLessons} from './small-depth-lessons.js';
 import {smallDeepLessons} from './small-depth-deep.js';
 import {smallMiddleLessons} from './small-depth-middle.js';
+import {smallShortLessons} from './small-depth-short.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -64,6 +65,8 @@ export const topics=[
     name:'大盲過牌後，BTN 能多常打小注？',summary:'A75 和 K86 都多了順子聽牌，過牌和下大各增加多少？最後拿紅心 98，算出翻到同花順卻還得怕一張紅心的原因。'},
   {key:'button-depth-nines',list:buttonDepthPaired,
     name:'從九高散面到公牌三條',summary:'找出 963 容易少算的聽牌，再看 644 的踢腳為什麼從 5 換成 A，對整個開池範圍反而少贏。最後算 KQQ 和 QQ2 各自的葫蘆。'},
+  {key:'small-depth-fives',list:smallShortLessons,
+    name:'盲注戰只剩 10 到 17bb，誰還會看到翻牌？',summary:'從兩盲實際能拿到的牌，追 99、74、QQ 和 J4。換掉一張公牌，少了哪些兩對、聽牌和對手願意付錢的牌？'},
   {key:'small-depth-wheel',list:smallMiddleLessons,
     name:'25 與 35bb，大盲多跟一手牌有差嗎？',summary:'A32 把大盲的 54o 拿掉，A5 和 AK 的權益就換了順位。接著看 QQ6 的葫蘆什麼時候一張都追不到、982 的 A9 如何在翻前消失，以及 K87 的兩對怕哪幾手。'},
   {key:'small-depth-pairs',list:smallDepthLessons,
