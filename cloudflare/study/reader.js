@@ -47,7 +47,7 @@ function passage(l,opening){
         (openingGrid&&j===0?openingMap(opening):'')).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
       ${l.id==='core-bvb-preflop'&&i===2?blindWalk(blindTree()):''}
-      ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖追蹤 '+l.focus+' · ChipEV 到泡沫期'):''}
+      ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖逐階段比較 '+l.focus):''}
       ${l.squeezeStudy&&i===0?`<a class="back" href="/study/${l.squeezeStudy}">${icon('layers')} <span>拿 ${l.focus} 看擠壓範圍與可選碼量</span> ${icon('next',16)}</a>`:''}
       ${jamExample?support('jam',jamExample):''}
       ${growth?growthFigure(growthData(growth)):''}
