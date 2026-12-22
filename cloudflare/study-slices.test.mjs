@@ -205,6 +205,25 @@ test('report families retain source order and precision and expand per seat per 
   assert.deepEqual(unpackStudy(wire),files);
 });
 
+test('report slots survive reordered seats and exceptions without rounding tiny bets or switching board suits',()=>{
+  const groups=(board,bet,ev)=>({all:{board,bet,ev},other:{board:'AcKsQh',bet:3.01,ev:0.001}});
+  const matches=[
+    {oop:{groups:groups('Ah6d3c',71.4,11.805)},ip:{groups:groups('9s9h9c',99.123456,1.01)}},
+    {oop:{status:'missing'},ip:{groups:groups('Ac6s3h',0,-0)}},
+    {oop:{groups:groups('KsQsTs',0.01,0.002)},ip:{groups:groups('2h2d2s',100,180.691)}},
+    {oop:{groups:groups('Ad6c3h',0,323.437)},ip:{groups:groups('KdJcTc',91.71,116.59)}}
+  ];
+  const files={'matchups.json':matches};
+  const wire=packStudy(files,{report:{callers:['a','b','c','d']}});
+  const cache=new Map(),fromWorker=unpackStudy(wire,cache)['matchups.json'];
+  assert.deepEqual(fromWorker[3].ip.groups,matches[3].ip.groups);
+  assert.equal(cache.size,1);
+  assert.deepEqual(fromWorker[0].oop.groups,matches[0].oop.groups);
+  cache.clear();
+  assert.deepEqual(fromWorker,matches);
+  assert.deepEqual(unpackStudy(wire),files);
+});
+
 test('every published decision and all exact rows survive the independent slices',()=>{
   const dir=new URL('./study/',import.meta.url);
   const files=Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b))
@@ -227,7 +246,7 @@ test('every published decision and all exact rows survive the independent slices
   assert.deepEqual(Object.keys(report),['matchups.json','report-checks.json']);
   assert.deepEqual(report['report-checks.json'],files['report-checks.json']);
   const plainSize=gzipSync(JSON.stringify(files['matchups.json'])).length;
-  assert.ok(gzipSync(data.slice(...index.matchups)).length<plainSize*1.04,'keep full catalogues outside the report');
+  assert.ok(gzipSync(data.slice(...index.matchups)).length<plainSize*.70,'compress the report and its menus by at least 30% compared with the matchups alone');
   const listed=report['matchups.json'];
   const callers=new Set(listed.map(m=>m.$caller));
   assert.equal(callers.size,listed.length);

@@ -1,3 +1,5 @@
+import {packMatchups} from './study-report-wire.mjs';
+
 // JSON normally merges +0 and -0. Keep both the wire and dictionary keys exact.
 const stringify=value=>JSON.stringify(value,(_,v)=>Object.is(v,-0)?JSON.rawJSON('-0'):v);
 
@@ -345,23 +347,6 @@ function packOutcomes(rows){
   return hands+equities+choices;
 }
 
-// Most report seats repeat the same families and metrics. Store their ordered
-// keys once and group like values together, leaving incomplete records intact.
-function packMatchups(matches,layouts){
-  function packSeat(seat){
-    if(!seat?.groups)return seat;
-    const rows=Object.values(seat.groups);
-    if(!rows.length||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))return seat;
-    const families=Object.keys(seat.groups),fields=Object.keys(rows[0]);
-    if(families.includes('__proto__')||fields.includes('__proto__'))return seat;
-    const order=JSON.stringify(fields);
-    if(rows.some(row=>JSON.stringify(Object.keys(row))!==order))return seat;
-    const layout=layouts.index([families,fields]);
-    return {...seat,groups:[layout,...fields.map(key=>rows.map(row=>row[key]))]};
-  }
-  return matches.map(match=>({...match,oop:packSeat(match.oop),ip:packSeat(match.ip)}));
-}
-
 // One line of JSON metadata followed by a single ASCII payload. Store offsets
 // rather than parsing another copy of every encoded table on Worker startup.
 export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
@@ -403,7 +388,7 @@ export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
       plain[name]=packEquity(data,rows=>packRows(rows,append));
     }else if(name==='matchups.json'&&report){
       const layouts=dictionary();
-      plain[name]=packMatchups(data,layouts);
+      plain[name]=packMatchups(data,layouts,{append,cards,digits});
       report={...report,layouts:layouts.values};
     }else plain[name]=data;
   }
@@ -413,7 +398,7 @@ export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
   // Route indexes and menus have no encoded stream. Preflop hand classes
   // use numeric tokens, but never refer to an individual card by its suit.
   const alphabet=offset?{digits}:{};
-  if(suits||replies||outcomes||plain['deals.json']||plain['equity.json'])alphabet.cards=cards;
+  if(suits||replies||outcomes||report?.layouts?.some(layout=>layout.length>2)||plain['deals.json']||plain['equity.json'])alphabet.cards=cards;
   const header=stringify({...alphabet,groups,plain,suits,replies,outcomes,pool,width,report,arrivals,meta:meta&&packCatalogue(meta)})
     .replaceAll('`','\\u0060').replaceAll('$','\\u0024');
   return header+'\n'+chunks.join('');
@@ -434,12 +419,24 @@ export function unpackStudy(text,memo,pause){
     if(report.layouts)for(const {oop,ip} of matches)for(const seat of [oop,ip]){
       const columns=seat?.groups;
       if(!Array.isArray(columns))continue;
-      const [families,fields]=report.layouts[columns[0]];
+      const [families,fields,scales,stride,offset]=report.layouts[columns[0]];
+      const slot=columns[1];
       lazy(seat,'groups',()=>{
         const groups={};
         for(let i=0;i<families.length;i++){
           const row={};
-          for(let j=0;j<fields.length;j++)row[fields[j]]=columns[j+1][i];
+          for(let j=0;j<fields.length;j++){
+            const key=fields[j];
+            if(typeof slot!=='number'){
+              row[key]=columns[j+1][i];
+              continue;
+            }
+            // Three digits in adjacent columns; each column has one per seat.
+            const p=start+offset+slot+3*stride*(j*families.length+i);
+            const a=digits.indexOf(text[p]),b=digits.indexOf(text[p+stride]),c=digits.indexOf(text[p+2*stride]);
+            if(Math.min(a,b,c)<0)throw new Error('Invalid study snapshot');
+            row[key]=scales[j]?(a*4096+b*64+c)/scales[j]:cards[a]+cards[b]+cards[c];
+          }
           groups[families[i]]=row;
         }
         return groups;
