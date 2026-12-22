@@ -30,6 +30,7 @@ import {mixedBets} from './mixed-bets.js';
 import {familyGuides} from './family-guides.js';
 import {mixedFour} from './mixed-four.js';
 import {responseRanges} from './response-ranges.js';
+import {blindBridge} from './blind-bridge.js';
 const unitNames={
   rfi:'開池 RFI',short_rfi:'短碼開池',open:'面對開池',bb:'大盲防守',
   threebet:'面對 3bet',squeeze:'擠壓與反擊',bvb_preflop:'盲戰 BvB',
@@ -91,7 +92,7 @@ export const chapters=[
     formatUnits(bountyLessons,{pko:'賞金換算與等碼對抗','pko-open':'非等碼開池與再加注','pko-bubble':'泡沫期與決賽桌'})),
   chapter('4','翻牌攻防','範圍如何碰上牌面',
     '回到單挑 ChipEV。從翻前行動還原兩家的牌，換位置、換底池，看誰有理由先下注。',
-    decisionUnits(flopCourse,boardLessons,familyGuides)),
+    decisionUnits(flopCourse,boardLessons,familyGuides,blindBridge)),
   chapter('5','轉牌與綜合應用','跟著上一街的行動讀牌',
     '同一張翻牌，分別走過雙方過牌、下注跟注、過牌加注。再換一張轉牌，追蹤上一街留下來的牌。',
     decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,mixedBets,mixedFour))
