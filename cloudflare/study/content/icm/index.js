@@ -20,6 +20,7 @@ import {approachPlus} from './approach-plus.js';
 import {approachShort} from './approach-short.js';
 import {approachShove} from './approach-shove.js';
 import {bubbleStrategy} from './bubble-strategy.js';
+import {bubbleUtg} from './bubble-utg.js';
 import {bubble} from './bubble.js';
 import {cutoffReturn} from './cutoff-return.js';
 import {lateCourse} from './late-course.js';
@@ -83,7 +84,7 @@ export const approach=[
 ];
 
 export const bubblePlay=[
-  {key:'bubble-clock',heading:'泡沫前後與三家攻防',list:[...bubble,...bubbleStrategy],
+  {key:'bubble-clock',heading:'泡沫前後與三家攻防',list:[...bubble,...bubbleStrategy,...bubbleUtg],
     name:'逼近泡沫',summary:'沿著千人賽 11 個階段看打光的代價。對照剩 25%、18%、16%、15.2% 的開池和防守，看看誰能把誰淘汰。'},
   {key:'return-even-fives',list:returnEven,
     name:'小盲推回來，30bb 怎麼接？',summary:'從 55、AKo 到 99 跟 AJo，先分清兩家誰要先決定，再看小盲直接推和小加後接推有什麼不同。'},

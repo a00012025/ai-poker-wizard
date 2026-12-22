@@ -1,4 +1,5 @@
 import nodes from '../../data.js';
+import {utgTables} from './utg-bb-tree.js';
 import {handCombos,pct} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
@@ -25,10 +26,7 @@ const facingSeven=[
   ['160 人','t11623-BB-CO','fu-11623-CO-BB-R7'],
 ];
 const weakKings=[...'23456789'].map(k=>'K'+k+'o');
-const utgPrices=[
-  ['250 人','fu-9572-UTG-BB-R5','fu-9572-UTG-BB-R15'],
-  ['152 人','fu-11601-UTG-BB-R5','fu-11601-UTG-BB-R15'],
-];
+const utgPrices=[utgTables[0],utgTables.at(-1)];
 
 function openValues(id,hands){
   const {actions,hands:range}=nodes[id];
@@ -215,7 +213,7 @@ export const bubbleStrategy=[
     approachStudy:'approach/far/BB-UTG/152/44/jam/250',
     replayFrom:bb.at(-1),nodeIds:[...bb,'s17636-UTG','t11601-UTG','t11601-BB-BTN','t11601-BTN','t11601-BTN-BB3-jam',
       't9572-BB-BTN','i25a-BB-UTG+1','t10246-BB-UTG+1','i25a-UTG+1','t10246-UTG+1',
-      't9572-UTG',...utgPrices.flatMap(([,small,shove])=>[small,shove])],
+      't9572-UTG',...utgPrices.flatMap(({small,shove})=>[small,shove])],
     intro:'從 UTG 到 BB 是 45、50、35、25、40、20、10、15bb。UTG 有 45bb，開到 2bb，中間都蓋。BB 再補 1bb 就能看翻牌，接近泡沫時，先減少的會是平跟還是直接推？',
     question:'從 ChipEV 單一尺寸解換成剩 152 人，BB 蓋牌從 24.1% 增加到 80.9%。直接推的比例掉了多少？',
     feedback:'原本平跟有 67.6%，剩 152 人只剩 9.8%。直接推卻從 8.2% 到 8.3%。如果只看 3bet jam 這一格，還會覺得策略沒什麼變。',
@@ -252,7 +250,7 @@ export const bubbleStrategy=[
         '固定 BB 拿 AA，先把兩張 A 從 UTG 的開池範圍扣掉。剩 152 人，假設 BB 直接推 15bb，讓 UTG 照原本的範圍接推，約有 25.1% 會跟。改成加到 5bb，光是 UTG 主動推回來就有 28.9%，另外還有 22.9% 平跟。',
         '多出來的籌碼從哪裡來？UTG 拿 A5s 對 15bb 全蓋，面對 5bb 卻全推。BB 有兩張 A，A5s 還有兩組。再看 T9s，四組都沒擋到，面對 5bb 也幾乎全推。AA 直接推，這些牌最多只付開池的 2bb。加到 5bb，卻有機會收進整份 15bb。',
         '往前回到剩 250 人。AA 加到 5bb，只遇到 33.4% 推回來，低於它直接推能拿到的 42.0% 跟注。這時候還要看平跟的 UTG 能在翻後付多少錢。AA 仍有約 55% 加到 5bb，其餘先跟，這兩個選項的 EV 只差 0.00025。'
-      ],chart:chart('BB 拿 AA，UTG 願意在翻前放進 15bb 的比例',()=>utgPrices.flatMap(([label,small,shove])=>[
+      ],chart:chart('BB 拿 AA，UTG 願意在翻前放進 15bb 的比例',()=>utgPrices.flatMap(({label,small,shove})=>[
         [label+' · 推回',against(small,'AA','R15','share')],[label+' · 接推',against(shove,'AA','C','share')]
       ]),'先固定大盲的底牌。紫色是 UTG 面對 5bb 主動推，綠色是面對 15bb 接推。剩 152 人時，兩者的高低順序換了。',['jam','call','jam','call'])},
       {title:'TT 和 44 都能打掉七成的牌，為什麼只有 TT 推？',paragraphs:[
@@ -260,7 +258,7 @@ export const bubbleStrategy=[
         '差別出在對方跟注的那三成。把 TT 和 44 各自擋掉的牌扣掉，TT 對接推範圍有約 50% 攤牌勝率，44 只有 36%。44 遇到兩張高牌，還能接近對翻。碰上比它大的口袋對，就得靠剩下兩張 4 或少數特殊的公共牌反超。',
         '所以 44 雖然推比棄牌好，平跟的 EV 還比推高 0.01329。再看 TT，直接推比加到 5bb 多 0.03340。面對同一個開池範圍，先看能打掉哪些牌，再比較被跟之後的勝率，最後別忘了桌上還有其他選項。'
       ],chart:chart('BB 推到 15bb，先看 UTG 蓋牌，再看被跟的勝率',()=>{
-        const shove=utgPrices[1][2];
+        const {shove}=utgPrices[1];
         return [['F','share','對手蓋'],['C','eq','被跟勝率']].flatMap(([code,field,label])=>
           ['TT','44'].map(h=>[h+' · '+label,against(shove,h,code,field)]));
       },'前兩條把所有開到 2bb 的牌當分母。後兩條只看願意再補 13bb 的牌。能打掉多少和被跟後能贏多少，要分開算。',['fold','fold','call','call'])},
