@@ -68,7 +68,17 @@ test('each lesson links to the same hand and seat in the pressure, three-format 
       [l.nodeIds[0],l.nodeIds[1],l.focus]);
     const expected=[l.nodeIds[2],l.nodeIds[0],l.nodeIds[1]];
     assert.deepEqual(spot.paths,expected.map(key=>'/study/spot/'+key+'/'+l.focus));
-    for(let i=3;i<l.nodeIds.length;i+=3){
+    const replies=Object.keys(l.focusByNode||{});
+    const openings=l.nodeIds.slice(0,l.nodeIds.length-replies.length);
+    assert.equal(openings.length%3,0);
+    assert.deepEqual(l.nodeIds.slice(openings.length),replies);
+    for(const reply of replies){
+      const n=nodes[reply];
+      assert.ok(openings.includes(n.parent));
+      assert.equal(nodes[n.parent].gametype,n.gametype);
+      assert.ok(n.hands[l.focusByNode[reply]]?.reach>0);
+    }
+    for(let i=3;i<openings.length;i+=3){
       const [regular,prize,chip]=l.nodeIds.slice(i,i+3);
       const s=regular.split('-')[1];
       const other=pressure.find(v=>v.lines[s]===regular);
@@ -115,13 +125,15 @@ test('75bb CO can effectively shove 26bb with JTs, but 75bb LJ has to risk 35bb'
 
 test('26bb BTN opens slightly less yet moves its six combinations of 55 into 2bb raises',()=>{
   assert.deepEqual(charts('button'),[
-    [38.8,51.2,50.5],[30.8,20.4,43.5,7],[.01358,-.02961,-.04645,-.07068],[100,.4,100,31.1]
+    [38.8,51.2,50.5],[30.8,20.4,43.5,7],[.01358,-.02961,-.04645,-.07068],[100,.4,100,31.1],
+    [34.94,80.26,80.75,81.29],[.06394,-.15551,.14918,-.08764],[.09225,.05519,.02308,-.00001,-.01043]
   ]);
 });
 
 test('SB entries include completes while a deliberate 2bb raise stays separate from the 11bb shove',()=>{
   assert.deepEqual(charts('complete'),[
-    [79.5,74.7,79.6,85.1],[35.1,.1,1.3],[-.00517,-.02134,.03662,.04067],[23.1,76.6,98.7,0]
+    [79.5,74.7,79.6,85.1],[35.1,.1,1.3],[-.00517,-.02134,.03662,.04067],[23.1,76.6,98.7,0],
+    [99.09,94.11,100,99.89],[0,0,0,88.66],[5,11,7.66,11],[72.73,71.11,32.99,33.03]
   ]);
 });
 
@@ -132,4 +144,11 @@ test('recount the exception among 169 starting hands and separate the pairs remo
   const threes=['22','33','44'];
   const pairs=id=>threes.reduce((s,h)=>s+6*nodes[id].hands[h].freq[2],0);
   assert.deepEqual(['f17684-CO','f17146-CO'].map(id=>+pairs(id).toFixed(2)),[18,14.82]);
+});
+
+test('Actual blind replies follow the ordinary table and the requested sizing, without PKO substitutions',()=>{
+  assert.deepEqual(lesson('button').nodeIds.slice(6),
+    [2,18].flatMap(r=>['SB','BB'].map(actor=>'ft-17250-BTN-'+actor+'-R'+r)));
+  assert.deepEqual(lesson('complete').nodeIds.slice(6),
+    [[17616,12],[17238,11]].flatMap(([t,s])=>['C','R2','R'+s].map(reply=>'ft-'+t+'-SB-BB-'+reply)));
 });

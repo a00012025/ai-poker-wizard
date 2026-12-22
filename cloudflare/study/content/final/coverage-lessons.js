@@ -1,16 +1,10 @@
-import nodes from '../../data.js';
-import {actionOverlap} from '../../action-overlap.js';
-import {opposition} from '../../opposition.js';
 import {chart} from '../../lesson-chart.js';
-import tables from '../../icm.json' with {type:'json'};
-import showdown from '../../showdown.json' with {type:'json'};
-import {classes} from '../../hand-classes.js';
-import {pair} from '../../pressure-pair.js';
 import {gap,handCombos,pct} from '../../frequency.js';
+import {rate} from '../../third-weights.js';
+import {seat,study,enter,jam,minraise,premium,edge,formats,duel,openingChanges,againstShove,blockedCalls} from './coverage-evidence.js';
+import {bothFold} from './field-evidence.js';
+import {versus,combos,ev} from './seat-evidence.js';
 
-// Keep the ordinary FT first for the pressure panel. The charts start with the
-// Single Size baseline, then change only the tournament format within a seat.
-const seat=(position,ordinary,pko,chip)=>[ordinary,pko,chip].map(key=>key+'-'+position);
 const co18=seat('CO','f17411','f17610','f7824');
 const co51=seat('CO','f17391','f17613','f7815');
 const co125=seat('CO','f17188','f17435','f7986');
@@ -28,34 +22,10 @@ const btn26=seat('BTN','f17250','f17581','f8012');
 const btn27=seat('BTN','f17580','f17135','f7885');
 const sb19=seat('SB','f17616','f17130','f7938');
 const sb23=seat('SB','f17238','f17534','f7992');
-const tableId=ids=>'t'+ids[0].split('-')[0].slice(1);
-function study([first,...others],focus,hero,villain,metric){
-  return {
-    nodeIds:[first,...others].flat(),focus,
-    rotation:{id:tableId(first),hero,villain,metric:'rp'},
-    bountyStudy:{id:first[1],hand:focus,metric}
-  };
-}
-const enter=a=>a.code!=='F';
-const jam=a=>a.jam;
-const minraise=a=>a.code==='R2';
-const premium=(ids,h,v)=>+(pair(tables.find(t=>t.id===tableId(ids)),h,v).rp*100).toFixed(2);
-const edge=(id,h,code='R2')=>gap(id,h,code,'F');
-const formats=([regular,prize,chip],action,hand)=>[
-  ['ChipEV',pct(chip,action,hand)],['一般賽',pct(regular,action,hand)],['PKO',pct(prize,action,hand)]
-];
-const duel=(h,v)=>[h+' 對 '+v,+(showdown.matrix[classes.indexOf(h)][classes.indexOf(v)]/100).toFixed(1)];
-
-function openingChanges(label,[regular,prize]){
-  const {added,lost}=actionOverlap(nodes[regular],nodes[prize],'raise');
-  return [[label+' 增加',+added.toFixed(2)],[label+' 減少',+lost.toFixed(2)]];
-}
-function againstShove(ids,hands){
-  return hands.flatMap(h=>ids.slice(0,2).map((id,i)=>{
-    const jam=opposition(nodes[id],h).find(g=>g.jam);
-    return [(i?'PKO ':'一般 ')+h,+(100*jam.eq).toFixed(2)];
-  }));
-}
+const btnSmall=['ft-17250-BTN-SB-R2','ft-17250-BTN-BB-R2'];
+const btnPush=['ft-17250-BTN-SB-R18','ft-17250-BTN-BB-R18'];
+const [limp12,open12,push12]=['C','R2','R12'].map(x=>'ft-17616-SB-BB-'+x);
+const [limp11,open11,push11]=['C','R2','R11'].map(x=>'ft-17238-SB-BB-'+x);
 
 export const coverageLessons=[
   {
@@ -432,7 +402,9 @@ export const coverageLessons=[
   {
     id:'coverage-button',title:'BTN 26bb，開池率只差一點，55 怎麼從全推變全開小？',
     tags:['決賽桌','ICM','PKO','非等碼','BTN','開池','全下','26bb'],
-    ...study([btn26,btn27],'55',5,7,'jam'),
+    ...study([btn26,btn27],'55',5,7,'jam',{
+      [btnSmall[0]]:'55',[btnSmall[1]]:'55',[btnPush[0]]:'77',[btnPush[1]]:'77',
+    }),
     intro:'一路蓋到 BTN，你有 26bb，小盲 13bb，大盲 18bb。一般賽這個位置開 51.2%，PKO 開 50.5%。如果看完這兩個數字就沿用原本的打法，55 和 66 加起來十二組牌，會全部用錯尺寸。',
     question:'只差 0.7 個百分點，怎麼會有十二組牌整批改打法？',
     feedback:'開池率只回答哪些牌要打，沒有交代要投入幾盲。只要把原本推的牌改成開到 2bb，就算整整十二組都換了動作，總開池率也能完全不動。',
@@ -454,7 +426,7 @@ export const coverageLessons=[
         title:'把小開和直接推的變化加回去',
         paragraphs:[
           '這三套解都能開到 2bb，或直接推到 18bb。一般賽有 20.4% 的起手牌直接推，到了 PKO 剩 7%。少掉的約 13.4 個百分點很醒目。接著看看另一個動作，開小卻多了約 12.7 個百分點。',
-          '要理解這兩條路的差異，先算如果有人跟。大盲跟光，你輸了剩 8bb。小盲跟光，你輸了剩 13bb。反過來，兩個盲位輸給你都是第八名。一般賽中，直接推能把這個壓力一次放到他們身上。',
+          '要理解這兩條路的差異，假設只有一家跟。大盲跟光，你輸了剩 8bb。小盲跟光，你輸了剩 13bb。反過來，兩個盲位輸給你都是第八名。一般賽中，直接推能把這個壓力一次放到他們身上。',
           'PKO 多了淘汰對方的收益，卻只有到了對方打光而且你贏的時候才兌現。小開讓對手有平跟和回推的空間，你也可以依照哪一家反擊再做決定。當一手牌有能力跟較寬的範圍繼續，保留這些分支就有價值。',
         ],
         chart:{
@@ -471,7 +443,7 @@ export const coverageLessons=[
           '一般賽的 44、55、66 都推。拿 55 來說，推到 18bb 比開到 2bb 多 0.05519 EV。PKO 的 55 把六組全放進小開，再看同一桌的 66，六組也都開小。44 卻仍然六組全推。',
           '假設盲位拿 A5，44 面對兩張高牌，66 只面對 A。拿 55 還會把對手的 A5 從十六組擋到八組。差一個點數，會同時改變碰到這手牌的機會和被跟後的勝率。',
           '再把 55 放到大盲。扣掉衝突組合，把 BTN 願意推的牌按頻率加權，55 對一般賽推牌估計有 56.20% 勝率，對 PKO 卻有 59.71%。推牌從兩成縮到不到一成，這手牌反而更常贏。',
-          '一般賽 BTN 的 66 全推，PKO 全部改成小開，22 到 44 卻都還在推。大盲的 55 少遇到六組壓住自己的牌。這只是其中一項變化，不能直接推論大盲接得更寬，這兩桌 BB 都拿不到 BTN 的賞金。',
+          '一般賽 BTN 的 66 全推，PKO 全部改成小開，22 到 44 卻都還在推。大盲的 55 少遇到六組壓住自己的牌。這只是其中一項變化，不能直接推論大盲接得更寬。在這場 PKO，大盲比按鈕短，就算跟到底贏了也拿不到按鈕的賞金。',
         ],
         chart:{
           label:'PKO 的口袋對，推到 18bb 減去開到 2bb 的 EV',unit:' EV',after:0,
@@ -493,6 +465,28 @@ export const coverageLessons=[
           insight:'兩手的全下都減少。改看蓋牌那一欄才會發現，27bb 的 44 仍願意玩，22 卻幾乎退出。其他七份籌碼也變了，無法歸因於自己多了一盲。',
         },
       },
+      {title:'先推能打掉哪些本來想跟你打光的牌？',paragraphs:[
+        '回到一般賽 26bb，拿 5♠️5❤️。假設只開到 2bb，小盲拿 66 會直接推回來，大盲如果輪得到，拿 66 也一定會補 1bb 看翻牌。兩家都不肯放棄這手已經領先你的牌。',
+        '換成你先推，情況完全不同。小盲拿 66 跟完就會冒著第八名出局的風險，現在整格蓋掉。小盲蓋了，大盲拿到同樣的 66 也全部棄牌。連原本比你大的口袋對都打得掉，這是 55 直接推很有價值的地方。',
+        '扣掉手上的兩張 5，依序發兩張給小盲、兩張給大盲，按各自的回應加權。只開 2bb，兩盲大約三分之一都蓋。推到 18bb，約五次有四次不用攤牌。換一手牌，有沒有這麼好的效果？',
+      ],chart:chart('一般賽，BTN 開池後兩盲都棄牌的估計機率',()=>[
+        ['55 開 2bb',bothFold(btnSmall,['5s','5h'])],
+        ...['5','7','8'].map(r=>[r+r+' 推',bothFold(btnPush,[r+'s',r+'h'])]),
+      ],'假設兩盲保持原策略，不推估前面五家蓋牌的內容。最後兩列換成更大的口袋對，直接贏的機會還多一些。',['raise','jam','jam','jam'])},
+      {title:'輪到兩個盲位，77 怎麼一家跟、一家蓋？',paragraphs:[
+        '先坐到小盲，你有 13bb。假設大盲會蓋，按鈕超過 13bb 的部分退回去，你還要補 12.5bb，最後爭 28bb。光看籌碼，需要約 44.6% 的權益。實際決定時大盲還沒說話，依然可能一起跟。',
+        '現在坐到大盲，前面已經蓋了。你得補 17bb 去爭 37.5bb，需要約 45.3%。兩個價格相差不到一個百分點。再看打光承受的風險。小盲本來全桌最短，大盲卻還能等 13、14、16bb 先出局。對按鈕的風險溢價，小盲約 11.14 個百分點，大盲約 13.54。',
+        '兩家拿 77 和 KQs，最後都走向相反的選擇。再往上查，大盲到了 88 才整格跟。原本拿 55 先推，除了打掉兩家的 66，還能把大盲的 77 也請出底池。',
+      ],chart:chart('一般賽，面對 BTN 推到 18bb，跟注相對棄牌的 EV',()=>['77','KQs'].flatMap(h=>
+        btnPush.map((id,i)=>[(i?'BB ':'SB ')+h,gap(id,h,'C','F')])
+      ),'底池賠率只算籌碼，風險溢價比較兩家打光時的獎金壓力。兩盲先前投入不同，小盲身後還有人，不能把兩個百分比直接相加。','call',ev)},
+      {title:'88 比 55 更容易讓兩家都蓋，為什麼反而開小？',paragraphs:[
+        '把剛才的牌往回帶。對手拿 66 願意推回來、願意平跟，BTN 拿 55 時巴不得他蓋。換成你拿 88，同一手 66 願意把錢放進來就變成好事。你拿著兩張 8，還會擋掉部分原本願意接推的 88，卻沒擋住這六組 66。',
+        '把全下的 EV 減掉開小的 EV。一般賽從 44 一路看到 88，先推的好處一路減少。到 77 兩種尺寸幾乎打平，到了 88，明明推了有更多機會直接收走底池，開小仍然更賺。',
+        '回到最初的 PKO 問題。兩家比你短，留下會反推的牌，有機會同時贏籌碼和賞金。前面看到開小在 55 就已經超過推。這一段兩盲的實際行動來自一般賽，說明哪些牌會因為你先推而離開。PKO 的兩盲會留下哪些牌，仍得用各自的賞金解核對。',
+      ],chart:chart('一般賽，BTN 推到 18bb 比開到 2bb 多多少？',()=>['44','55','66','77','88'].map(h=>[
+        h,gap(btn26[0],h,'R18','R2'),
+      ]),'77 兩個尺寸只差 0.00001，混合頻率容易受收斂精度影響。練習時先抓 55 和 88 希望留下的牌怎麼變。',null,ev)}
     ],
     transfer:'輪到小盲，還能只查小開和全下嗎？',
     resolution:'小盲已經放了半盲，可以再補半盲進池。原本很常補盲的兩手牌，一手可能改推，另一手卻改蓋。最後一篇把這條路補回來看。',
@@ -501,7 +495,9 @@ export const coverageLessons=[
   {
     id:'coverage-complete',title:'小盲比大盲深，32s 怎麼連半個盲都不想補？',
     tags:['決賽桌','非等碼','ICM','PKO','SB','BB','補盲','19bb','23bb'],
-    ...study([sb19,sb23],'32s',6,7,'call'),
+    ...study([sb19,sb23],'32s',6,7,'call',{
+      [limp12]:'87s',[open12]:'87s',[push12]:'A2o',[limp11]:'87s',[open11]:'87s',[push11]:'A2o',
+    }),
     intro:'前面六家都蓋牌，你在小盲有 19bb，大盲 12bb。底池已經有 2.5bb，你只要再補 0.5bb。拿到 32s，ChipEV 幾乎每次都補，到了一般賽的決賽桌卻全部蓋掉。同樣是小同花，53s 反而直接推。',
     question:'前面能覆蓋所有後手的 49 個場景都比 ChipEV 開得寬，到了小盲只剩一個比較短的對手，還能這樣推嗎？',
     feedback:'小盲多了一個便宜進池的方式，原本就有一大批牌靠補半盲留下來。要先看這批牌換了賽制以後去哪裡，再判斷整體會變寬還是變緊。',
@@ -552,7 +548,7 @@ export const coverageLessons=[
         paragraphs:[
           '第二桌小盲 23bb，大盲 11bb。第一桌若跟大盲打輸會剩 7bb，成為全桌最短。第二桌輸完還有 12bb，桌上另有 8bb。兩桌大盲若輸都是第八名，但在第二桌，他有機會等 8bb 的人先出局。',
           '這時換大盲拿 87s。用兩桌一般賽小盲的全下頻率，扣掉手牌後按組合加權，估計第一桌有 43.88% 勝率，第二桌有 45.74%。補 11bb 分 25bb 要 44%，補 10bb 分 23bb 只需約 43.5%。光算籌碼，第二桌比較想接。',
-          '但是大盲對小盲的風險溢價也從 8.88 升到 10.68 個百分點。價格和出局壓力朝相反方向走，得另查跟注解。能確認的是第二桌小盲拿 32s 推和開小只差 0.00013 EV，兩種加注很接近。',
+          '但是大盲對小盲的風險溢價也從 8.88 升到 10.68 個百分點。價格和出局壓力朝相反方向走。先記下這個矛盾，等一下去看大盲的跟注範圍。回到小盲，第二桌拿 32s 推和開小只差 0.00013 EV，兩種加注很接近。',
           '第二桌換成 PKO，32s 大多改開到 2bb，開小比推多 0.00539 EV。小盲仍然能領賞金，也保留在對手反擊後放棄的機會。',
         ],
         chart:{
@@ -563,6 +559,36 @@ export const coverageLessons=[
           insight:'一般賽兩個尺寸的 EV 只差 0.00013，頻率卻分得很開。PKO 的全下顯示 0% 是四捨五入，兩種賽制也都還保留少量補盲。',
         },
       },
+      {title:'換坐大盲，87s 到底願意付多少？',paragraphs:[
+        '小盲補盲時，兩桌大盲拿 87s 都很常過牌。小盲開到 2bb，現在補 1bb，跟完底池 5bb。價格從免費變成要付一點，大盲還是幾乎每次都跟。翻牌後能最後行動，也有機會用兩張底牌一起做成順子和同花。',
+        '小盲推滿呢？第一桌和第二桌的 87s 都全部蓋掉。第二桌對小盲的推牌約有 46% 權益，已超過剛才只算籌碼的 43.5%。但贏下去是從 11bb 加到 23bb，輸掉卻是直接拿第八名，這 46% 還不夠。',
+        '再看小盲的角度。拿 32s 就算只想便宜看牌，大盲整個範圍也只有約 55% 和 56% 會過牌。剩下四成多，大盲還能加到 2.5bb 或推回來。兩桌小盲本身都不到 0.1% 補盲，這種很少走到的分支，抓大方向就好。',
+      ],chart:chart('一般賽，大盲拿 87s，有多常選擇看翻牌？',()=>[
+        ['12bb 過牌',rate(limp12,'X','87s')],['11bb 過牌',rate(limp11,'X','87s')],
+        ['12bb 跟開池',rate(open12,'C','87s')],['11bb 跟開池',rate(open11,'C','87s')],
+      ],'前兩列面對補盲，後兩列面對 2bb。四列都超過九成，小盲直接推的兩個跟注率卻都是零。','call')},
+      {title:'真正跨過接推分界的，是 A2o',paragraphs:[
+        '這次把大盲手上的 87s 換成 A2o。小盲開到 2bb，兩桌都直接推回去。既有 A 擋到 AA、AK，又能讓小盲先決定要不要拿一手邊界牌繼續。可是小盲先推，你就只能拿 A 高去比攤牌。',
+        '第一桌大盲全蓋。第二桌小盲推得更寬，從約 57% 增到約 66%。扣掉自己的 A 和 2，A2o 對小盲這一段牌的估計權益也從約 51.6% 增到 52.8%。這桌大盲反過來接近九成跟注。',
+        '如果小盲拿的是 32s，這次換桌還會影響自己手上的一張 2 有多好用。第一桌大盲拿 A2o 都蓋，擋到一些 A2o 只會少遇到本來就會棄牌的手牌。第二桌變成擋掉一部分跟注。',
+      ],chart:chart('一般賽，小盲直接推，大盲的跟注頻率',()=>['87s','A2o'].flatMap(h=>[
+        ['12bb '+h,rate(push12,'C',h)],['11bb '+h,rate(push11,'C',h)],
+      ]),'12bb 大盲的 A2o 跟注比棄牌少 0.01213 GTOW EV，11bb 大盲只多 0.00044。後者落在分界，精確比例容易受求解精度影響。','call')},
+      {title:'32s 換成 53s，究竟多擋了幾組？',paragraphs:[
+        '先固定第一桌的接推範圍。兩手都有一張 3，這部分先抵掉。拿一張 2，只能擋一組同花 A2。換成 5，原本六組 55 剩三組，十六組 A5 剩十二組。七組減掉原來的一組，正好多擋六組跟注。',
+        '第二桌的大盲還是全跟 55 和 A5。差別在剛才那手 A2o。你拿一張 2，除了擋同花 A2，還擋了三組不同花 A2。乘上接近 89% 的跟注率，約多擋 2.66 組。這次從 32s 換成 53s，就只多擋約 3.34 組。',
+        '再看被跟以後，第一桌 32s 約有 33% 權益，53s 約有 35%。53s 除了更少被跟，碰到真正會跟的牌，還多了兩個百分點左右。這兩項剛好都對推有幫助。',
+      ],chart:chart('小盲推滿，手上的兩張牌能擋掉幾組跟注？',()=>[push12,push11].flatMap((id,i)=>
+        ['32s','53s'].map(h=>[(i?'11bb ':'12bb ')+h,blockedCalls(id,h)])
+      ),'把跟你的牌一組組扣掉，依大盲跟注率加權。第一桌大盲原本約有 339 組接推，遇到 32s 還剩 334 組，遇到 53s 只剩 328 組。32s 是假設改推。','call',combos)},
+      {title:'第二桌反而更常被跟，32s 怎麼還願意推？',paragraphs:[
+        '現在只看 32s。第一桌如果推，約 73% 直接贏。第二桌推，約 71% 直接贏。被跟的權益呢？兩桌都在 33% 附近。只看這兩個數字，很容易以為第一桌更適合推。',
+        '把要付的籌碼放回來。相對於現在棄牌，第一桌還要押 11.5bb，第二桌只要 10.5bb，搶的都是原本的 2.5bb。更關鍵的是第一桌輸掉只剩 7bb，第二桌還有 12bb。小盲對大盲的風險溢價也從 6.44 降到 5.75 個百分點，跟剛才大盲看到的方向相反。',
+        '這就是為什麼兩個人都要看。對手肯不肯接，決定你有多少機會直接贏。你打輸之後剩下的籌碼，決定你願意為了這次機會承受多少風險。兩桌還有其他座位一起變動，這個比較不能單獨分出少押 1bb 值多少。',
+      ],chart:chart('小盲拿 32s 推滿，分開看直接贏和被跟後的權益',()=>[
+        ['19bb 直接贏',versus(push12,'32s','F','share')],['23bb 直接贏',versus(push11,'32s','F','share')],
+        ['19bb 被跟',versus(push12,'32s','C','eq')],['23bb 被跟',versus(push11,'32s','C','eq')],
+      ],'前兩列是估計棄牌率，後兩列只看大盲跟注才分得到的底池比例。沒有把前面六家的蓋牌資訊算進來。')}
     ],
     transfer:'回頭看第一篇的 CO，為什麼不把 40 個小盲也放進同一張統計圖？',
     resolution:'CO 的邊界先比較加注和蓋牌。小盲已經投入半盲，還能用很低的價格爭取看翻牌。這個選項本身能留下不少手牌，也可能因為大盲的反擊和翻後位置而失去價值。兩者需要不同的比較起點。',

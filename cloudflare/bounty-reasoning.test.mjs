@@ -155,8 +155,8 @@ test('T9s falls short of the raw three-way squeeze price even after BTN folds',(
   evidence('bounty-sb-jack','T9s',equity(id,'T9s','R34'));
 });
 
-// These opening snapshots have no opponent response. Estimate showdown
-// equity against the observed size only, without inferring the solver call.
+// Estimate showdown equity against the observed opening size only.
+// A defender's call is a separate decision and may be absent in PKO.
 for(const [lesson,hand,a,x,b,y] of [
   ['coverage-seats','A9o','f17411-CO','R2','f17188-CO','R2'],
   ['coverage-button','55','f17250-BTN','R18','f17581-BTN','R18'],
