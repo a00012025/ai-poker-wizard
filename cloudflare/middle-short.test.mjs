@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {articleById} from './study/catalog.js';
+import {articleText} from './study/documents.js';
+import {lessonStudy} from './study/lesson-study.js';
+import {readingPage} from './study/reader.js';
+import {reportFor} from './study/links.js';
+import {distribution} from './study/report-outliers.js';
+import {boardText} from './study/notation.js';
+import {riverData} from './study/river-study.js';
+import {riverStats} from './study/river-display.js';
+import {handClass} from './study/hand-classes.js';
+import nodes from './study/data.js';
+
+const core='core-middle-short-kings';
+function entry(id){
+  const found=articleById.get(id);
+  assert.ok(found,'Missing public lesson '+id);
+  return found;
+}
+const values=(id,i)=>entry(id).lesson.sections[i].chart.rows.map(([,x])=>x);
+const spots=[
+  [core,10,'HJ','oop','king','Kh8d5c','Qh8d5c','KQo'],
+  ['middle-short-kickers',10,'HJ','oop','king','Kh8d5c','Qh8d5c','87s'],
+  ['middle-short-straights',10,'HJ','oop','run','8h7h6d','9d8h7h','65s'],
+  ['middle-short-redraw',12,'LJ','ip','king','Kh9h8d','Kh8d4h','JTs'],
+  ['middle-short-twos',12,'UTG+1','oop','run','6h5d4c','5d4c3h','22']
+];
+for(const [id,d,opener,role,family,a,b,hand] of spots){
+  test(id+' pairs a playable preflop example with the correct seat and both public boards',()=>{
+    const address=entry(id),l=address.lesson;
+    const {controls:{nodeIds,examples},report}=lessonStudy(l);
+    const bb=nodes[l.nodeIds[0]];
+    assert.equal(bb.actor,'BB');
+    assert.equal(nodes[bb.parent].actor,opener);
+    assert.equal(bb.depth,d);
+    assert.ok(l.nodeIds.includes(bb.parent));
+    const n=nodes[nodeIds[0]];
+    assert.equal(examples[0],hand);
+    const price=n.actor==='BB'?'C':bb.line[0].split('-').find(c=>c!=='F');
+    assert.ok(n.hands[hand].freq[n.actions.findIndex(x=>x.code===price)]>0);
+    assert.equal(report,'report/'+d+'/SRP/'+opener+'/BB/'+role+'/'+family+'/spread/matched');
+    const pair=distribution(reportFor(l.nodeIds[0]),role,family,'matched');
+    assert.deepEqual([pair.peer.board,pair.item.board],[a,b]);
+    const md=articleText(address),html=readingPage(l,address).replace(/<[^>]*>/g,'');
+    assert.ok(md.includes('/spot/'+nodeIds[0]+'/'+hand+'.md'));
+    for(const board of [a,b]){
+      assert.ok(html.includes(boardText(board))&&md.includes(boardText(board)),board);
+    }
+    for(const {paragraphs,chart} of l.sections){
+      assert.ok(paragraphs[chart.after]);
+      assert.ok(chart.rows.length>=2&&chart.rows.length<=6);
+      for(const [label,value] of chart.rows)assert.ok(label&&Number.isFinite(value));
+    }
+  });
+}
+
+test('ten blinds: the HJ small open drops while entry rises and BB keeps KQo but not KQs',()=>{
+  assert.equal(entry(core).unit.topic,'blinds_ip');
+  assert.deepEqual(values(core,0),[19.05,22.06,27.05,2.59,2.6,.94]);
+  assert.deepEqual(values(core,1),[17.51,17.41,25.49]);
+  assert.deepEqual(values(core,2),[47.33,42.37,33.69,8.96,12.02,16.96]);
+  assert.deepEqual(values(core,3),[.454,.433,.852,.89]);
+  assert.deepEqual(values(core,4),[37.33,40.33,12.86,17]);
+  assert.deepEqual(values(core,5),[36.61,0,42.55,96.63]);
+});
+test('removing blockers keeps one-pair top pair separate from K8s, KQo can flop either top pair',()=>{
+  const id='middle-short-kickers';
+  assert.deepEqual(values(id,0),[68.49,67.34,36.61,0]);
+  assert.deepEqual(values(id,1),[14.88,13.52,4.16,10.17]);
+  assert.deepEqual(values(id,2),[.495,1.2,.31,0]);
+  assert.deepEqual(values(id,3),[57.47,52.75,74.65,21.62]);
+  assert.deepEqual(values(id,4),[51.33,43.71,26.5,26.68]);
+  assert.deepEqual(values(id,5),[67.13,96.63,42.55,96.63]);
+});
+test('65s can only chop at best against JTo on 987, even as the blind makes more straights',()=>{
+  const id='middle-short-straights';
+  assert.deepEqual(values(id,0),[35.46,2.31,27.99,50.22]);
+  assert.deepEqual(values(id,1),[26.4,36,0,.9]);
+  assert.deepEqual(values(id,2),[6.73,9.23,0,7.54]);
+  assert.deepEqual(values(id,3),[64.04,.45,17.93,50]);
+  assert.deepEqual(values(id,4),[82.15,88.93,71.36,75.78]);
+  assert.deepEqual(values(id,5),[21.03,.01,14.43,2.3]);
+});
+
+function runouts(id){
+  const l=entry(id).lesson;
+  const paths=l.sections.flatMap(s=>s.riverStudy?[s.riverStudy]:[]);
+  for(const spec of paths){
+    const opener=l.nodeIds.map(k=>nodes[k]).find(n=>n.actor===spec.seats[1]);
+    const blind=l.nodeIds.map(k=>nodes[k]).find(n=>n.actor==='BB'&&nodes[n.parent]===opener);
+    for(const [i,n] of [blind,opener].entries()){
+      const a=n.actions.findIndex(x=>x.code===(i?'R2':'C'));
+      for(const combo of spec.hands[i])assert.ok(n.hands[handClass(combo)].freq[a]>0,combo);
+    }
+  }
+  return paths.map(spec=>riverData(spec).games[0].map(game=>riverStats(game).slice(0,3)));
+}
+test('the unpaired 36 straight draws overlap three heart draws on K98, and two hearts make a straight flush redraw',()=>{
+  const id='middle-short-redraw';
+  assert.deepEqual(values(id,0),[63.32,62.64,67.95,96.86]);
+  assert.deepEqual(values(id,1),[16.13,16.08,16.1,16.42]);
+  assert.deepEqual(values(id,2),[36,40.96,3,73.96]);
+  assert.deepEqual(values(id,3),[55.56,48.87,59.69,50.69]);
+  assert.deepEqual(values(id,4),[56.26,38.69,52.12,33.54]);
+  assert.deepEqual(runouts(id),[[[44,0,0],[39,0,5],[41,0,3],[44,0,0]]]);
+  assert.deepEqual(values(id,5),[57.95,43.93,58.25,44.85]);
+  assert.deepEqual(values(id,6),[66.24,94.15,44.71,84]);
+});
+test('turning a set on 543 puts AK ahead, whereas a six makes 22 the favourite against AK but drawing to a chop against A7',()=>{
+  const id='middle-short-twos';
+  assert.deepEqual(values(id,0),[16.71,5.84,24.32,8.4]);
+  assert.deepEqual(values(id,1),[0,45.77,3.75,44.63]);
+  assert.deepEqual(values(id,2),[52.77,61.8,53.9,62.03]);
+  assert.deepEqual(runouts(id),[
+    [[10,7,27],[10,3,31],[10,6,28],[34,8,2]],
+    [[38,6,0],[0,3,41],[38,6,0],[38,6,0]]
+  ]);
+  assert.deepEqual(values(id,5),[39.48,57.93,35.41,53.24]);
+});

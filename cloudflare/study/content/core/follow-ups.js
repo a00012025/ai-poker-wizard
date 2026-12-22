@@ -207,6 +207,7 @@ export const followUps={
   'board-straight-gaps':[['family-run','比較三連張'],['family-gap1','細看 T87'],['same-flop-gaps','細看 J97']],
 
   'blinds-ip':[['postrange-connect','先打還是過牌'],['postrange-kicker','過牌後怎麼接']],
+  'middle-short-kings':[['middle-short-kickers','再看 87s 的中對'],['middle-short-straights','把 65s 換到三連張']],
   'board-lead':[['lead-jam','換按鈕位接推'],['flop-depth-shove','改拿 K8'],['button-depth-straights','碼量再加深']],
   'board-two-pair':[['bb-flop-gaps','從兩對換頂對'],['draw-aces','對手加大尺寸'],['reraise-depth-nine','換 3bet 池的 A9o']],
   'board-six-on-pairs':[['open-boundary-qq6','同樣是 QQ6'],['same-flop-pair','同樣是 J88']],
