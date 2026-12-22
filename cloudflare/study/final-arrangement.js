@@ -64,7 +64,9 @@ function rangeContext(decisions,mixes,hand,metric){
   const single=exact?diff(mixes):0,overall=diff(whole);
   const opposite=single*overall<0&&Math.min(Math.abs(single),Math.abs(overall))>=.001;
   const rates=move(...whole.map(x=>x.value));
-  return '全範圍的'+label+'頻率為 '+rates+(opposite?'，'+hand+' 卻'+(single>0?'更常':'更少')+label:'')+'。';
+  const reversal=single>0&&metric!=='raise'?hand+' 卻更常'+label:
+    hand+' 選擇'+label+'的比例反而'+(single>0?'上升':'下降');
+  return '全範圍的'+label+'頻率為 '+rates+(opposite?'，'+reversal:'')+'。';
 }
 
 function seating(current,choice,h,v,{hand,metric}){

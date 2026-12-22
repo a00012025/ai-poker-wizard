@@ -4,11 +4,15 @@ import {gap} from '../../frequency.js';
 import {changesByHand} from '../final/field-evidence.js';
 import {ev,points,pressure,versus,edges} from './final-figures.js';
 
-const first='f17214-BTN',second='f17213-BTN';
+const first='f17214-BTN',second='f17213-BTN',third='ft-1334-BTN';
 const chip15='f7941-BTN',chip20='f7949-BTN';
 const againstTwo='ft-7949-BTN-SB-R2',againstShove='ft-7949-BTN-SB-RAI';
+const small='ft-17213-BTN-SB-R2',sbCall='ft-17213-BTN-SB-R25',bbCall='ft-17213-BTN-BB-R25';
 const tags=['千人賽','ChipEV','非對稱碼量','BTN','SB','BB','25bb','開池'];
-const reference=[first,second,chip15,chip20];
+const reference=[first,second,third,chip15,chip20];
+
+// A hand that only changes raise sizes stays inside the opening range.
+const openingDelta=(from,to,hands)=>changesByHand(from,to,'fold',hands).map(([hand,x])=>[hand,-x]);
 
 function risks(reverse){
   const value=(table,other)=>reverse?pressure(table,other,5):pressure(table,5,other);
@@ -22,7 +26,7 @@ const edge={
   rotation:{id:'t17214',hero:5,villain:6,metric:'rp'},
   strategyStudy:'strategy/t17214/5/6/BTN/A6o/raise',
   title:'小盲多了 5bb，BTN 的 A6o 怎麼反而開得更多？',
-  aim:'用三種座次讀雙向風險溢價，再從兩桌的開池範圍找出哪些牌真的進出',
+  aim:'小盲從 15bb、20bb 換成能淘汰你的 30bb，對照雙向風險溢價和進出開池範圍的牌',
   intro:'千人一般賽剩最後八人，前面五家棄牌。你在 BTN 拿 A♠️6🔷，有 25bb，大盲有 45bb。小盲是全桌最短的 15bb 時，這手牌約三次開一次。換到另一桌，小盲有 20bb，A6o 卻開到四次裡有三次。',
   question:'跟小盲打光，輸了從剩 10bb 變成只剩 5bb。這時候還適合多偷盲嗎？',
   feedback:'先把問題問完整。小盲要冒多少風險來抵抗？BTN 多開的牌有幾組？同一手 A6o 在兩桌的開池和棄牌，到底差多少 EV？這三件事可以分開查。',
@@ -31,7 +35,7 @@ const edge={
       title:'先看這 320bb 分別坐在哪裡',
       paragraphs:[
         '第一桌從 UTG 到 CO 依序有 20、50、35、30、100bb。加上你和兩盲的 25、15、45bb，你排第六。這八疊籌碼重新排過，讓 100bb 去 UTG，20bb 進小盲，最短的 15bb 坐 HJ。原本 HJ 的 30bb 移到 CO，UTG+1 和 LJ 對調。輪到你時，最短的那家已經棄牌了。',
-        '第三桌，100bb 留在 UTG，後面四家依序是 15、35、20、50bb，小盲換成 30bb。現在兩個比你短的都已經蓋掉。只要跟任一盲位打光，輸了就拿第八名。三桌都有風險溢價（RP）可以比，開池策略先看前兩桌。'
+        '第三桌，100bb 留在 UTG，後面四家依序是 15、35、20、50bb，小盲換成 30bb。現在兩個比你短的都已經蓋掉。只要跟任一盲位打光，輸了就拿第八名。拿第一桌和第三桌比，BTN 對小盲的風險溢價（RP）會增加多少？'
       ],
       chart:chart('BTN 單獨對上這一家，風險溢價有多少？',()=>risks(false),
         '假設雙方各拿有效碼量單挑，不算底池原本的錢。跟 15bb 對賭，BTN 需要約 55.5% 勝率才能打平。遇到 30bb，門檻已經超過 61%。',null,points)
@@ -50,17 +54,17 @@ const edge={
       paragraphs:[
         '回到前兩桌。小盲有 20bb 時，兩家打光都比原本貴。BTN 也可以只放 2bb，等對方決定，再看要不要冒剩下 23bb 的風險。所以要找整個開池範圍，先把所有主動加注的牌放在一起算。',
         '先算一個極端的例子。兩盲都蓋贏 2.5bb，只要有人跟或反推，就當作損失 2bb。只算籌碼，兩盲都蓋的機會超過 2 ÷ 4.5，約 44.4%，就有利潤。實際上 A6o 還有位置，對手平跟後也有機會贏。拿打光的 RP 去加在這個偷盲門檻上，就把兩種風險混在一起了。',
-        '先替每桌各找一份只算籌碼期望值的解，也就是 ChipEV。八個位置的籌碼逐一對齊，看到了決賽桌少開多少。'
+        '前兩桌各有一份只算籌碼期望值的解，也就是 ChipEV。八個位置的籌碼逐一對齊，看看打到決賽桌少開多少，再看第三桌的開池率排在哪裡。'
       ],
       chart:chart('前面都蓋到 BTN，全部開池占起手牌多少？',()=>[
-        ['15bb・ChipEV',chip15],['15bb・決賽桌',first],['20bb・ChipEV',chip20],['20bb・決賽桌',second]
+        ['15bb・ChipEV',chip15],['15bb・決賽桌',first],['20bb・ChipEV',chip20],['20bb・決賽桌',second],['30bb・決賽桌',third]
       ].map(([label,id])=>[label,+(100-rate(id,'F')).toFixed(2)]),
-        '左邊的碼量是小盲的。兩桌到了決賽桌都少開約 11 個百分點。小盲從 15bb 換成 20bb，連 ChipEV 的開池率也略微上升。','raise','%',2)
+        '左邊是小盲碼量。前兩桌到了決賽桌都少開約 11 個百分點。第三桌的兩盲都能淘汰 BTN，開池率卻是三桌裡最高的。','raise','%',2)
     },
     {
       title:'先挑一手真的從開池變成棄牌的弱 A',
       paragraphs:[
-        'A3o 在兩桌的 ChipEV 都用 2bb 開池。到了決賽桌，兩桌都全蓋。這種牌最適合先拿來畫界線。接著沿著同一排看，A5o 和 A7o 兩桌都全開，偏偏夾在中間的 A6o 還在開跟蓋之間選。',
+        '先看小盲 15bb 和 20bb。A3o 在這兩桌的 ChipEV 都用 2bb 開池，到了決賽桌都全蓋。這種牌最適合先拿來畫界線。接著沿著同一排看，A5o 和 A7o 兩桌都全開，偏偏夾在中間的 A6o 還在開跟蓋之間選。',
         '拿 A5o 和 A6o 比，如果對面也是一張 A，6 有機會靠踢腳贏 5。但翻牌來 2♠️3❤️4☘️，A5o 已經是順子，A6o 還要等一張 5。兩種價值出現在不同的牌局裡，光看踢腳大小，很容易把這一排排錯。'
       ],
       chart:chart('小盲 15bb，BTN 開到 2bb 比棄牌多多少 EV？',
@@ -85,7 +89,7 @@ const edge={
         '把 169 格都這樣算一遍，第二桌約多開了 12.1 組，也有約 1.9 組原本會開的退了出去。兩邊抵銷，淨增加約 10.2 組。除以全部 1,326 組，剛好就是總開池率多出來的約 0.77 個百分點。'
       ],
       chart:chart('小盲從 15bb 換成 20bb，BTN 開池組合的增減',
-        ()=>changesByHand(first,second,'fold',['A6o','A4o','T7s','Q9o']).map(([hand,x])=>[hand,-x]),
+        ()=>openingDelta(first,second,['A6o','A4o','T7s','Q9o']),
         '單看 A4o 和 A6o，合計就多了約 8.67 組。Q9o 則往回走，兩桌開池率約 48% 和 38%。',null,' 組')
     },
     {
@@ -98,17 +102,27 @@ const edge={
         ['A6o・15bb',gap(first,'A6o','R2','F')],['A6o・20bb',gap(second,'A6o','R2','F')],
         ['Q9o・15bb',gap(first,'Q9o','R2','F')],['Q9o・20bb',gap(second,'Q9o','R2','F')]
       ],'想先修正一個習慣，可以先改掉把 ChipEV 的 A3o 照搬到決賽桌。A6o 到底多開幾次，留到確認盲位怎麼反擊再調整。','raise',ev)
+    },
+    {
+      title:'小盲換成 30bb，這次多開的是哪些牌？',
+      paragraphs:[
+        '第二桌多開不少 A4o 和 A6o。第三桌從 31.56% 再開到 32.51%，很自然會往 A3o 猜。結果 A3o 幾乎全蓋，A4o 從 34% 退回 4% 左右。A6o 倒是和上一桌很接近，仍有約 74% 會開。',
+        '把注意力移到 9 這個踢腳。Q9o 從約 38% 開到 73%，J9o 從幾乎不開，到三次開一次。這兩手都是不同花，各有 12 組。只看這兩格，就多了快八組。'
+      ],
+      chart:chart('小盲從 20bb 換成 30bb，BTN 開池組合的增減',
+        ()=>openingDelta(second,third,['Q9o','J9o','44','A6o','A4o']),
+        '整桌約增加 16.4 組，退出 3.8 組，淨增約 12.6 組。記成小盲變深就多開弱 A，帶到第三桌剛好會調錯方向。',null,' 組')
     }
   ],
-  transfer:'換一桌也是 BTN 25bb，兩個盲位都比你深，能直接沿用第二桌的 A6o 嗎？',
-  resolution:'這時兩邊都能淘汰你。第三桌已經看得到這個差別，還不能從 RP 算出 A6o 的開池率。回到研究工具，展開「換一桌，BTN 怎麼打？」選兩盲 20/45bb，再依序點 A3o、A6o、Q9o。留意整張桌子換了好幾個位置，前面各家拿哪些牌棄到 BTN 也可能改變。',
+  transfer:'兩盲現在都能淘汰你，為什麼開池率還能繼續上升？',
+  resolution:'展開「換一桌，BTN 怎麼打？」選兩盲 30/45bb。這一桌的開池全部只放 2bb，沒有一手先推 25bb。願意先投入 2bb 和願意打光，調整方向可以相反。這三桌還同時換了其他人的座位，前五家拿什麼牌棄到 BTN 也可能改變，不能把差異全部歸給小盲。',
   rule:'先把開小和全下加起來，找出真的進出範圍的牌。再看每手有幾組，開跟蓋各值多少。兩桌只差一點點的總開池率，可能已經換掉好幾組常拿到的牌。'
 };
 
 const size={
   slug:'button-size',focus:'KJs',tags:[...tags,'KJs','AJo','KTs','AQo','A8o','阻擋','全下'],
-  nodeIds:[...reference,againstTwo,againstShove],
-  focusByNode:{[againstTwo]:'A8o',[againstShove]:'A8o'},
+  nodeIds:[...reference,againstTwo,againstShove,small,sbCall,bbCall],
+  focusByNode:{[againstTwo]:'A8o',[againstShove]:'A8o',[small]:'A8o',[sbCall]:'A8o',[bbCall]:'KQs'},
   rotation:{id:'t17214',hero:5,villain:7,metric:'rp'},
   strategyStudy:'strategy/t17214/5/7/BTN/KJs/jam',
   title:'BTN 25bb，為什麼 KJs 不推了，AJo 卻推得更勤？',
@@ -152,7 +166,7 @@ const size={
     {
       title:'拿 A8o 的小盲，遇到兩種尺寸各會怎麼打？',
       paragraphs:[
-        '要看對手有什麼反應，先把第二桌每個位置的碼量原樣放進 ChipEV 解。以下兩張圖只算籌碼，讓我們看懂尺寸怎麼影響對手的選擇。決賽桌的跟注範圍還要另外求解。',
+        '先把小盲 20bb 這桌的籌碼原樣放進 ChipEV 解。接下來兩張圖只算籌碼，等一下換回決賽桌，看看哪些牌會改變打法。',
         'BTN 開到 2bb，SB 有 20bb，拿 A8o 幾乎每次都反推。這樣打，BTN 有機會把已經放進去的 2bb 留下來棄牌。反過來，BTN 先推，SB 拿 A8o 跟注就一定得攤牌，大約五次才跟一次。把 8 換成 9，遇到這兩種尺寸卻都願意打光。兩個尺寸各自代表的 BTN 範圍也不同。'
       ],
       chart:chart('ChipEV，20bb 小盲面對開小時反推、面對全下時跟注',()=>[
@@ -171,10 +185,21 @@ const size={
         '假設只有小盲跟，5bb 退回 BTN。兩人各出 20bb，加上大盲和前注共 42bb。BTN 這一次要拿回自己的 20bb，約需 47.6% 勝率。這還沒算兩家都蓋掉時贏的 2.5bb。'),
     },
     {
-      title:'回到決賽桌，兩個選項到底差多少？',
+      title:'換回決賽桌，被跟時的勝率怎麼反過來了？',
       paragraphs:[
-        '剛才的例子可以幫忙想像推牌的得失。AJo 被跟時有不錯的勝率，卻也有機會靠開小引出弱 A。KJs 能把部分 A 高趕走，開小又保留了一條路，讓大盲用更弱的牌跟進來，自己有位置看翻牌。光憑其中一個好處，還排不出兩種尺寸誰好。',
-        '回到原本的決賽桌解，在同一手牌裡，把全下的 EV 減掉開到 2bb 的 EV。小盲 15bb 時，KJs 最常推，顯示的 EV 反而是開小略高，差 0.00049。這種小落差可能來自求解還沒完全收斂。到了第二桌，開小的優勢就明顯得多。'
+        '同樣的小盲 20bb，現在 A8o 遇到開小一次都不推，約三成加到 5bb，其餘棄牌。BTN 先推，A8o 全蓋。原本 AJo 可以引出來的反推，到了決賽桌已經少掉一批。',
+        '固定決賽桌的接推範圍，分別放進 AJo 和 KJs 試算。小盲會接的 AQo，遇到 AJo 還剩九組，遇到 KJs 有 12 組。AJo 雖然擋掉三組，被 AQo 跟到卻只有約 26% 勝率。換成 KJs，光是翻到 K 或 J 就有機會超前，對 AQo 約有 41%。'
+      ],
+      chart:chart('決賽桌，BTN 單獨對上各盲位接推範圍的估計勝率',()=>[
+        ['AJo 對 SB',versus(sbCall,'AJo','C')],['KJs 對 SB',versus(sbCall,'KJs','C')],
+        ['AJo 對 BB',versus(bbCall,'AJo','C')],['KJs 對 BB',versus(bbCall,'KJs','C')]
+      ],'大盲這一欄限定小盲已蓋。KJs 在這桌沒推，這裡是假設兩盲照原來的牌跟，試算它推了會遇到什麼。即使兩邊被跟時的勝率都比 AJo 高，KJs 還是全開小。')
+    },
+    {
+      title:'被跟只是其中一種結果，還要比什麼？',
+      paragraphs:[
+        'AJo 還有擋牌的好處。把兩張底牌移除，估計小盲跟注的比例，對 AJo 約 4.71%，對 KJs 約 5.24%。換個方向想，KJs 開小就能讓大盲用 KTo、J9o 等牌跟進來，自己還有位置。兩個打法能賺的地方不一樣。',
+        '同一手牌，把全下的 EV 減掉開到 2bb 的 EV。小盲 15bb 時，KJs 最常推，顯示的 EV 反而是開小略高，差 0.00049。這種小落差可能來自求解還沒完全收斂。到了第二桌，開小的優勢就明顯得多。'
       ],
       chart:chart('決賽桌，直接推比開到 2bb 多多少 EV？',()=>[
         ['KJs・15bb',gap(first,'KJs','R25','R2')],['KJs・20bb',gap(second,'KJs','R25','R2')],
@@ -201,9 +226,19 @@ const size={
       chart:chart('決賽桌，BTN 拿到不同的同花 K 有多常全下？',
         ()=>['KQs','KJs','KTs','K9s','K8s'].map(hand=>[hand,rate(second,'R25',hand)]),
         '口袋對又有不同的邊界。44 約三成二會蓋、四成二開小、兩成六直接推。遇到這種牌，就要把棄牌也放回來，三個選項一起比。','jam')
+    },
+    {
+      title:'小盲有 30bb，剛才拿去推的牌還開嗎？',
+      paragraphs:[
+        '再換一次座位。這桌最短的兩家 15bb 和 20bb 已經蓋掉，小盲有 30bb，大盲一樣 45bb。兩盲都棄牌仍然只贏 2.5bb。原本只被小盲跟到，輸了還有 10bb 或 5bb，現在輸了就出局。',
+        'BTN 仍然可以選擇推 25bb，實際上 169 格沒有一格用到。上一桌會混推的 AJo、KTs、A2s 現在都全開 2bb。AJo 和 KTs 直接推還比棄牌好，A2s 連這一關都沒過。'
+      ],
+      chart:chart('兩盲都能淘汰 BTN，直接推比開到 2bb 多多少 EV？',
+        ()=>edges(third,'RAI',['AJo','KJs','KTs','A2s'],'R2'),
+        '同樣是零次全下，理由還可以再拆。AJo 推比棄牌多 0.09435，開小多 0.10975。A2s 推比棄牌少 0.01042，開小卻多 0.02161。','jam',ev)
     }
   ],
-  transfer:'同一桌拿 AQo，能不能因為被跟的勝率比 AJo 好，就推得比 AJo 多？',
+  transfer:'回到小盲 20bb 那桌，AQo 被跟時的勝率比 AJo 好，就該推得比 AJo 多嗎？',
   resolution:'在研究工具展開「換一桌，BTN 怎麼打？」選兩盲 20/45bb，手牌從 AJo 換成 AQo。這桌 AQo 約一成直接推，AJo 卻接近一半。點進對照桌看 EV，AQo 推跟開小也只差 0.00009。要是沒有先比較開小，光看被跟勝率，三手大牌就會排錯好幾次。',
   rule:'先想開小能引來誰反推，自己直接推又能逼掉誰。接著比被跟時的勝率。最後把同一手牌的兩個 EV 放一起，才看得出少用哪個尺寸比較可惜。'
 };

@@ -168,6 +168,8 @@ export const followUps={
   'final-flat':[['third-final-even-jacks','換成 JJ'],['third-final-even-king','從小盲看']],
   'final-resteal':[['third-final-near-nine','比較兩手 9x'],['edge-ace-king','改拿 AKo']],
   'final-defend':[['final-duel-switch','細看不同花 A'],['ft-defend','改看口袋對']],
+  'final-button-blinds':[['ft-defend','換成 15bb 的大盲'],['rotation-button','換回 BTN 面對反推']],
+  'final-button-calls':[['ft-catch','換成 ATo 接推'],['final-duel-catch','比較 55 和 A5s']],
   'coverage-button':[['ft-catch','改成等碼'],['final-duel-attack','換 ATo 先推']],
   'coverage-defend':[['rotation-button','盲位換人'],['return-final-two-calls','比較出手順序']],
 

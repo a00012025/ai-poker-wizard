@@ -81,3 +81,12 @@ test('a missing forward RP still shows the reverse, without claiming to know the
     peer.rp[5*8+6]=saved;
   }
 });
+
+test('A8o raises less often even as the full small-blind range uses more non-all-in raises',()=>{
+  const md=read(17213,6,5,'SB-BTN','A8o','raise');
+  const html=comparison(table(17213),6,5,true,{spot:'SB-BTN',hand:'A8o',metric:'raise',compared:'t1334'});
+  for(const text of [plain(html),md]){
+    assert.match(text,/5\.72%[^。]*12\.86%[^。]*A8o[^。]*下降/);
+    assert.ok(text.includes('29.71%')&&text.includes('13.98%'));
+  }
+});
