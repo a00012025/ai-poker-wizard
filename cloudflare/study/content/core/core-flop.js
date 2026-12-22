@@ -1,8 +1,9 @@
 import {gap,handCombos,pct} from '../../frequency.js';
+import {jointDeal} from '../../deal-mass.js';
 import {chart} from '../../lesson-chart.js';
 import {replyEquity} from '../../reply-equity.js';
 import {suitDecision} from '../../suit-decisions.js';
-import {percent,rate} from './board-measures.js';
+import {percent,rate,remaining} from './board-measures.js';
 
 const buttonBets=[
   {label:'1.9bb',id:'c30-BTN-7d6c5c-XB'},
@@ -199,6 +200,14 @@ const threeOop={
   resolution:'88 這次全跟。少了雙頭順，牌面又多了一張 A，加注很難讓更好的牌放棄。下一課翻出 T87，先回頭找 BB 翻前用來推的口袋對，看看哪些暗三條根本不會出現。'
 };
 
+function openerEquity(){
+  const hj=jointDeal('hj-Ad6s2h').find(player=>player.pos==='HJ');
+  const ak=hj.rows.filter(row=>row.key.startsWith('AK'));
+  const missed=hj.rows.filter(row=>row.key.length===3&&!/[A62]/.test(row.key));
+  const equity=rows=>percent(rows.reduce((sum,row)=>sum+row.p*row.equity,0)/rows.reduce((sum,row)=>sum+row.p,0));
+  return [['AK',equity(ak)],['沒中對',equity(missed)],['兩群合計',equity([...ak,...missed])],['全部手牌',percent(hj.equity)]];
+}
+
 const fieldOpener={
   id:'core-oop-field',topic:'oop_field',
   title:'被後位平跟，開池者怎麼安排過牌範圍？',
@@ -216,10 +225,17 @@ const fieldOpener={
       '所以面對同一個 HJ 開池，BB 平跟約六成半，BTN 只跟約兩成。BTN 也把部分大口袋對留給平跟。光是 AA，BB 一組都不跟，BTN 卻有 58% 跟注。',
       '翻牌發出 A🔷，扣掉跟公牌衝突的組合，BTN 的 AA 還有 3 × 58% = 1.74 組。再把 66 和各種 Ax 加進來，你會發現 BTN 在 A 高面可以繼續的牌比想像中多。'
     ]},
+    {title:'所有 AK 都在 HJ 這邊，平均能分到多少底池？',paragraphs:[
+      '先把 HJ 的牌攤開，只留下 AK。面對 BTN 整個平跟範圍，假設兩家都不再下注，一路發到河牌，AK 平均能分到接近九成的底池。這就是這手牌的攤牌權益。',
+      '再挑一群牌。手上沒有 A、6、2，也沒有口袋對，像 KQ、87s 都算。這些牌合起來，權益只剩三成左右。兩群擺在一起，你猜會比較接近九成，還是三成？',
+      '要看各自有幾手。把兩家的底牌配在一起，扣掉撞牌的情況，HJ 拿到 AK 的機會只有 3.3%，沒中對的牌卻占了 50.5%。光是這兩群，平均權益只有約 33%。',
+      '還有將近一半的牌沒算。把 AQ、AJ、KK、66 這些已經有一對以上的牌都放回來，才得到 HJ 全範圍的 50.4%。有一批對方沒有的頂對好踢腳，兩家整體的權益還是很接近。'
+    ],chart:chart('A🔷6♠️2❤️，HJ 對 BTN 平跟範圍的攤牌權益',openerEquity,
+      '第三列保留每手牌出現的比重。沒中對的機會是拿到 AK 的十五倍多，這兩群合起來的權益自然更接近三成。',null,'%',2)},
     {title:'有 AK 的優勢，能讓整個範圍都打嗎？',paragraphs:[
       'HJ 拿 AK 可以向 AQ 收錢，拿 KQ 也能照樣下注嗎？假設 BTN 拿的是口袋對，KQ 可能要再花一兩次下注才有機會把他打走。要是 BTN 拿 Ax，轉牌單靠一張 K 或 Q 還贏不了。',
       '看 HJ 怎麼選同一筆 2.2bb。66 拿中三條，可以找 BTN 的 AJ 收錢。87s 也有約兩成會用這個尺寸，打掉 QJ 就已經賺到，轉牌掉 5 還能等 4 或 9 成順。最難處理的是中間的 KK，QJ 蓋掉幫助很小，AJ 肯跟反而是自己落後。這就是 KK 約九成過牌的理由之一。',
-      '把 HJ 的 AK 跟所有沒中對的牌一起算，A🔷6♠️2❤️ 上的整體 equity 只有約五成。換到 7🔷6☘️5☘️，BTN 平跟進來的 98s、76s 又有順子和兩對。兩個牌面上，HJ 都只用一小部分範圍 c-bet。'
+      '換到 7🔷6☘️5☘️，剛才 HJ 想拿來收錢的 AK 現在連一對都沒有，BTN 平跟進來的 98s、76s 卻有了順子和兩對。HJ 的持續下注率從約 35% 降到 25%。'
     ],chart:rates('HJ 開池、BTN 平跟，HJ 在翻牌先下注的比例',[
       ['A🔷6♠️2❤️','hj-Ad6s2h'],['7🔷6☘️5☘️','hj-7d6c5c']
     ])},
@@ -236,10 +252,17 @@ const fieldOpener={
       '換回 HJ 的角度。實戰如果打算把所有 AK 都拿去下注，就等於從過牌範圍一次抽走約七組強頂對。這時先想好，下一次對手拿較小的 A 連打兩街，你準備用哪些牌跟到底。'
     ],chart:checks('A🔷6♠️2❤️，HJ 過牌留下的組合','hj-Ad6s2h',['AA','AKs','AKo','KK','QJo'],
       '比較 KK 和 AKo，KK 過牌率高出三十多個百分點，留下的數量卻差不多。兩手牌的起始組合不同，只看過牌率會高估 KK 的比重。')},
+    {title:'等到 BTN 打 1.35bb，會碰上幾手 AJ？',paragraphs:[
+      '翻牌底池 6.7bb，HJ 過牌。BTN 拿 AJo，約 38% 打 1.35bb。現在換回 HJ，手上如果是 AK，外面還有兩張 A，每張能配三張不同花的 J，最多六組 AJo。拿 AA 就只剩一張 A，最多三組 AJo。連同花 AJ 也一起算，則是從八組減到四組。這些都還沒乘上 BTN 翻前平跟、翻牌打小注的頻率。',
+      '拿 A♠️K🔷，逐一把這八組 AJ 翻前願意跟、翻牌也打 1.35bb 的部分加起來，還有約 2.94 組。拿 A♠️A❤️，剩下約 1.47 組。',
+      '再換 QJ 算一次。兩手都沒有拿到 Q 或 J，所以碰到的 QJ 都有約 4.23 組。自己多拿一張 A，會少碰到一半的 AJ，卻一手 QJ 都沒少。'
+    ],chart:chart('HJ 拿 AK 或 AA，BTN 的 1.35bb 裡還有幾組 AJ 和 QJ？',()=>
+      ['AJ','QJ'].flatMap(rank=>[['AK','AsKd'],['AA','AsAh']].map(([name,combo])=>
+        [name+' 遇 '+rank,remaining(stab,combo,[rank+'o',rank+'s'])])),
+      '只看這兩類牌，第一手每碰到一組 AJ，就會遇到約一組半 QJ。換成 AA，這個數字變成將近三組。',null,' 組',2)},
     {title:'BTN 真的下注，AA 和 AK 要怎麼分？',paragraphs:[
-      '翻牌底池 6.7bb，HJ 過牌。換 BTN 拿 AJo，會有約 38% 打 1.35bb。想像你在 HJ 等到了這筆小注。手上如果是 AK，還有兩張 A 可以跟一張 J 搭在一起。拿 AA 就只剩一張。自己多拿一張 A，對方能用來付錢的 AJ 從最多八組減成四組。',
-      '把 BTN 所有選 1.35bb 的牌都放進來。HJ 的 AKo 約 88% 過牌加注，AA 卻幾乎全跟。拿 AK 加注，有機會從 AJ 再收一次。拿 AA 時，AJ 少了很多，平跟還能留著 QJ 這類詐唬，讓對方下一街再試一次。這兩類牌在 BTN 手上各有多少，會影響我們希望底池現在就變大的程度。',
-      '再找一手沒中的牌。8♠️7♠️ 比對方拿來打小注的 QJo 還小，光打掉 Q 高就有收穫。被跟也還能靠連發兩張黑桃成花，或等 5 和 9 補順。這手約 55% 加到 4.45bb。不過把這個選擇和加到 6.5bb、平跟分別比較，EV 差距都只有約 0.01bb。分出哪些手牌適合混合，比照著小數點調整有用。'
+      '把 BTN 所有選 1.35bb 的牌都放進來。HJ 的 AKo 約 88% 過牌加注，AA 卻幾乎全跟。拿 AK 加注，有機會從 AJ 再收一次。拿 AA 時，原本能付錢的 AJ 少了很多，平跟還能留著 QJ 這類詐唬，讓對方下一街再試一次。',
+      '再找一手沒中的牌。拿 8♠️7♠️，光是讓 BTN 放棄剛才拿來打小注的 QJo，就能打掉一手原本贏你的牌。被跟也還能靠連發兩張黑桃成花，或等 5 和 9 補順。這手約 55% 加到 4.45bb。不過把這個選擇和加到 6.5bb、平跟分別比較，EV 差距都只有約 0.01bb。分出哪些手牌適合混合，比照著小數點調整有用。'
     ],chart:chart('HJ 過牌後遇到 1.35bb，各手牌的加注率',()=>
       ['AA','66','AKo','87s'].map(hand=>[hand,rate(stab,'bet',hand)]),
       '最強的 AA 最常只跟。看到加注，得同時考慮踢腳好的頂對，和原本連一對都沒有、卻有機會連發兩張牌改善的組合。','raise')}
@@ -279,7 +302,7 @@ const fieldCaller={
       'AA 和 KK 都常跟著過牌，理由卻不同。AA 擋住太多能付款的頂對，KK 則要擔心自己已經輸給一張 A。兩種牌一起保留，讓對手難以直接判斷強弱。')},
     {title:'小注只要對手蓋一點就能賺，為什麼還要過牌？',paragraphs:[
       '假設底池 6.7bb，你打 1.35bb，而且只要對方不蓋牌你就輸掉這一注。對方蓋牌一次賺 6.7bb，沒蓋一次賠 1.35bb，打平需要他蓋 1.35 ÷（6.7＋1.35），約 17%。',
-      '但拿 KQo 過牌並不一定輸。對手若拿 QJ，河牌兩家都沒中對，K 高就能贏。拿 54s，現在連 Q 高都贏不了，卻能在轉牌掉 3 時做成順子。這種牌下注有兩個機會，對手現在蓋掉更好的牌，或是被跟以後再補到順子。',
+      '但拿 KQo 過牌並不一定輸。對手拿 QJo，轉河發 9、4，兩家都用桌上的 A，還是我們的 K 踢腳贏。換成 54s，現在連 QJ 都贏不了，卻能在轉牌掉 3 時做成順子。這種牌下注有兩個機會，對手現在蓋掉更好的牌，或是被跟以後再補到順子。',
       '在 54s 和 KQo 中間還有一手 QJo。它沒辦法靠一張轉牌補成順子，卻有理由把原本能贏自己的 K 高打走。用 KQo 下注打掉 Q 高，得到的主要是保護。這就是兩手都沒對，下注誘因卻不同的地方。',
       '17% 是拿完全沒有後續勝率的牌，跟直接認輸相比的門檻。BTN 過牌就能免費看轉牌，不能把這個選項的價值當成零。'
     ],chart:{...rates('HJ 過牌後，BTN 拿未成對手牌下注的比例',[

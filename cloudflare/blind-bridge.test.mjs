@@ -48,6 +48,12 @@ test('a 5.95bb flop raise costs another 3.95bb and leads to the two actual 9c tu
   assert.deepEqual(price,[1.246,-.897]);
 });
 
+test('the most 65o could earn by getting paid on every winning river falls short of both call EVs',()=>{
+  const {charts}=read('raise');
+  // Exact deal equity with 15.55bb or 10.6bb left. Use neither rounded percentages nor a second copy of our own bet.
+  assert.deepEqual(charts[8],[-1.675,.054,-4.542,-3.102]);
+});
+
 test('monotone K72 counts only higher flushes after 6s5s is removed and includes both non-all-in raises',()=>{
   const {charts:[pre,flushes,prices,better,draws,raises,ev,nuts]}=read('flush');
   assert.deepEqual(pre,[21.5,0,0,0]);
@@ -61,14 +67,19 @@ test('monotone K72 counts only higher flushes after 6s5s is removed and includes
 });
 
 test('J53 holds the two flop prices apart and distinguishes a bare ace of hearts from two hearts',()=>{
-  const {charts:[pre,high,play,hearts,other,against,ev]}=read('heart');
+  const {charts:[pre,high,play,,hearts,other,against,ev]}=read('heart');
   assert.deepEqual(pre,[59.5,40.5,21.2,78.8]);
   assert.deepEqual(high,[4.2,.1,14.4]);
   assert.deepEqual(play,[98.6,99.1,.9]);
-  assert.deepEqual(hearts,[2.4,1.1]);
+  assert.deepEqual(hearts,[2.4,1.1,2.4,2.3]);
   assert.deepEqual(other,[99,1.5,0,.9]);
   assert.deepEqual(against,[25.7,79.3]);
   assert.deepEqual(ev,[.07,-.009,-.149,-.077]);
+});
+
+test('on J53 the BB cannot bet hearts 76 after isolating and barely bets 64, but bets 62',()=>{
+  const {charts}=read('heart');
+  assert.deepEqual(charts[3],[0,.002,.162,.276,.972]);
 });
 
 test('J97 compares the two 6bb bets, removing the eights from the bettor before measuring the remaining value and bluffs',()=>{

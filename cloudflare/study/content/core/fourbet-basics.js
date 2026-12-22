@@ -8,6 +8,7 @@ import {jointDeal} from '../../deal-mass.js';
 import {suitDecision} from '../../suit-decisions.js';
 import {legalReplies} from '../../reply-weights.js';
 import {replyEquity} from '../../reply-equity.js';
+import {showdownRates} from '../../runout.js';
 import {boardText} from '../../notation.js';
 import {percent,rate} from './board-measures.js';
 
@@ -114,9 +115,19 @@ export const fourbetAces=dealLesson(mono,'AsAh',[rainbow,tiny],{
     {title:'那為什麼最好收錢的 AA，反而更常打十分之一？',paragraphs:[
       'A♠️ 在自己手上，也代表 BTN 不會拿著 A♠️J🔷 這一類能付錢追最大同花的牌。少掉的是一批現在落後、面對比較大的下注仍有理由跟的牌。自己又比較不怕下一張黑桃，留些較弱的牌進轉牌有它的好處。',
       '換成 A❤️A🔷，那批單張 A♠️ 回到對面。現在收四分之一，對方可以用聽牌付錢，自己也不用讓每一張黑桃都用最便宜的價格看下一張。',
-      '這個方向能幫忙思考兩個尺寸的取捨，但不能只拿 AA 這兩格去推一條通則。回頭看 QQ，拿了 Q♠️ 反而比較少打十分之一。它仍然怕一張 K，所擋掉的跟注也和 AA 不同。'
+      '這個方向能幫忙思考兩個尺寸的取捨，但不能只拿 AA 這兩格去推一條通則。回頭看 QQ，拿了 Q♠️ 反而比較少打十分之一。這兩副口袋對拿著黑桃，想看到的轉牌有什麼不同？'
     ],chart:chart('K♠️7♠️2♠️，CO 選擇只打 4.45bb 的頻率',()=>hands(c=>rate(mono,'R4.45',c)),
       '同一個阻擋效果可能同時擋掉領先自己的牌和願意付錢的差牌。把 QQ 放在旁邊，就能檢查自己的解釋可以用到哪裡。','raise')},
+    {title:'手上有 Q♠️，對方拿 J♠️，還怕什麼轉牌？',paragraphs:[
+      '假設打完 4.45bb，BTN 拿 A☘️J♠️ 跟進來。你有 Q♠️Q❤️，轉牌再來一張黑桃，兩個人都成花，你的 Q♠️ 比 J♠️ 大。那來一張 K🔷 呢？',
+      '你變成 K 和 Q 兩對，對方只有桌上的一對 K。剩下 44 張可能的河牌，對手只有 A🔷 和 A❤️ 能反超。A♠️ 會讓兩家成花，這一張 A 不能算。',
+      '如果轉牌就來 A🔷，QQ 現在落後了。河牌要靠剩下的兩張 Q 或八張黑桃，才有辦法反超。換成 A♠️A❤️，遇到這張 A🔷 反而做成暗三條，甚至不怕對方河牌成花。',
+      '所以拿著比較大的黑桃，這手 J♠️ 的同花機會可以先放一邊。還要問，跟它搭在一起的是哪一張牌？那張牌配對，能不能反超你？這只比較一手跟注，完整的尺寸選擇還要看其餘的跟注、棄牌和加注。'
+    ],chart:chart('對 A☘️J♠️，轉牌發出後 CO 還有多少攤牌權益？',()=>
+      ['QsQh','AsAh'].flatMap(combo=>['Kd','Ad'].map(turn=>[
+        combo[0]+combo[0]+' 遇 '+boardText(turn),
+        percent(showdownRates(nodes[mono].board+turn,combo,['AcJs'])[0])
+      ])),'固定 CO 拿 Q♠️Q❤️ 或 A♠️A❤️，逐張發完 44 張河牌。四列都只看攤牌，不假設對手在轉牌還會下注。',null,'%',2)},
     {title:'頻率差三十個百分點，實戰要分這麼細嗎？',paragraphs:[
       '如果漏掉「有 A♠️ 的 AA 比較常打十分之一」這一層，兩種 AA 都打四分之一，會損失多少？先各自比較兩個尺寸的期望值，別把兩手牌本身的強弱也算進去。',
       'A♠️A❤️ 打四分之一比打十分之一還多約 0.034bb，A❤️A🔷 多約 0.012bb。兩手的最高頻行動都還是四分之一。差距相對 44.5bb 的底池都很小，混合比例和原解的收斂誤差也要放進考量。',

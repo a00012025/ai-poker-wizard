@@ -6,7 +6,7 @@ import {dealLesson} from '../../lesson-study.js';
 import {replyEquity} from '../../reply-equity.js';
 import {legalReplies} from '../../reply-weights.js';
 import {showdownRates} from '../../runout.js';
-import {portion,rate as rangeRate} from './board-measures.js';
+import {dealEquity,portion,rate as rangeRate} from './board-measures.js';
 import {margin,percent,rate,win} from './turn-measures.js';
 
 const first='c30-SB',flat='c30-BB-SB',isolate='c30-BB-limp',complete='bc30-C-R3.5';
@@ -91,7 +91,7 @@ const house=blind('house',housePrice,'5h5c',[
       title:'河牌也發完，差距有多大？',
       paragraphs:[
         '把大盲的牌固定成那副 76，現在已知兩家的四張底牌和三張公牌，剩下 45 張。從裡面挑兩張總共有 990 種發法。每一次都比到攤牌，平分時各拿一半。',
-        '55 只能分到約七成一，88 卻能分到九成七。還有個很容易漏掉的情況。發出第四張 K，葫蘆全部消失，大家改比踢腳。76 的 7 贏過 55 的 5，卻贏不了 88 的 8。',
+        '55 只能分到約七成一，88 卻能分到九成七。還有個很容易漏掉的情況。轉牌發出第四張 K，大家改比踢腳。河牌如果來 2，76 的 7 贏過 55 的 5，卻贏不了 88 的 8。河牌如果來 9，不管你拿 55 還是 88，都得用桌上的四條 K 帶 9，和 76 平分。',
         '如果轉牌發 9，河牌又發 9，兩手牌都只能和 76 一起用公牌上的 KKK99。換成一張 7 加一張 6，對手雖然兩張底牌都配到，最好的五張依然只是 KKK77，剛好贏過 55、輸給 88。把和局也算進來，才不會把拿到 88 的那一邊估得太好。'
       ],
       chart:chart('固定大盲拿 7♠️6❤️，兩張公牌免費發完',()=>houses.map(([h,c])=>[h,percent(showdownRates(kings,c,['7s6h'])[0])]),
@@ -243,6 +243,20 @@ const nine=checkRaise+'-C-9c';
 const ninePrices=[nine+'-vs-R5',nine+'-vs-R9p95'];
 const turnLabels=['打 5bb','打 9.95bb'];
 const twoHighs=[['Q♠️6☘️',q6],['6☘️5♠️',low]];
+
+// If no better hand or tie folds, the most we can add is villain's
+// remaining stack on every win. Including half of it on chops only loosens the bound.
+function showdownCeilings(){
+  return ninePrices.flatMap(id=>{
+    const {pot,depth}=nodes[id];
+    const call=pot-nodes[nine].pot,behind=depth-3.5-5.95-call;
+    const equity=dealEquity(id,low);
+    const net=extra=>+(equity*(pot+call+extra)-call).toFixed(3);
+    const price=Number(call.toFixed(2))+'bb';
+    return [[price+' 攤牌',net(0)],[price+' 上限',net(behind)]];
+  });
+}
+
 const raise=blind('raise',checkRaise,low,[
   checked,smallFacing,nine,...ninePrices,isolate,complete
 ],{
@@ -328,12 +342,23 @@ const raise=blind('raise',checkRaise,low,[
       title:'這次只跟小注',
       paragraphs:[
         '遇到 5bb，6☘️5♠️ 幾乎全跟，跟注比蓋牌多約 1.25bb。跟完還有 15.55bb。遇到 9.95bb，則是全蓋，勉強跟會少賺約 0.90bb，跟完也只剩 10.6bb 能打。',
-        '再把 5bb 那一注算細一點。若付完就直接攤牌，用 11.1% 乘上 29.9bb，扣掉跟注，約虧 1.68bb。完整解裡的跟注卻賺 1.25bb，中間相差接近 3bb。',
-        '河牌還有錢可以打。補到牌時，對手可能繼續下注或跟你的價值下注。沒補到時，自己有位置，也可能等到他過牌，找到能用詐唬拿下底池的機會。光憑這裡的 EV 差，還分不出這兩部分各貢獻多少。',
-        '這一張轉牌可以看到為什麼光算攤牌不夠。要算回翻牌那次 0.30bb 的跟注，還要把每一張可能的轉牌、雙方接下來所有選擇，一起依機率加權。'
+        '再把 5bb 那一注算細一點。若付完就直接攤牌，用約 11.12% 乘上 29.9bb，扣掉跟注，約虧 1.675bb。完整解裡的跟注卻賺 1.25bb，中間相差接近 3bb。',
+        '河牌還有錢可以打，補到順時對手有機會再付一筆。可是只靠補中多收錢，有辦法把這將近 3bb 全部補回來嗎？'
       ],
       chart:chart('9☘️ 上大盲選擇跟注，和蓋牌差多少？',()=>compare(turnLabels,ninePrices,id=>margin(id,low,'C','F')),
         '遇到 5bb 時攤牌權益較低，價格卻更便宜，跟完能在河牌繼續打的錢也更多。','call','bb')
+    },
+    {
+      title:'假設贏的時候都收光，這手牌最多值多少？',
+      paragraphs:[
+        '先給大盲一個很好的條件。河牌只要攤牌能贏，小盲就把剩下的 15.55bb 全付給你。只要會輸，你都不用再付錢。唯一的限制是小盲拿到會贏或平分的牌，絕對不蓋。',
+        '付完 5bb，底池有 29.9bb。就算贏的時候都能再收 15.55bb，拿 11.12% 乘上兩筆錢的總和，再扣掉 5bb，也只賺約 0.05bb。這還多算了一點，因為權益把平手算半份，真的平分時並不能多賺對方半份後手。',
+        '回到原解，跟注能賺 1.246bb。扣掉剛才的上限 0.054bb，至少還有約 1.19bb 從哪裡來？一定有些河牌，小盲會把原本能贏或平分的牌蓋掉。即使沒看到河牌的解，我們也能知道這個跟注得靠一部分詐唬才能這麼賺。',
+        '大注也可以這樣算。跟 9.95bb，如果只靠攤牌和贏的時候多收錢，再怎麼算也至少虧約 3.10bb。加上河牌還能把對手打掉的機會，解裡只虧約 0.90bb。能靠詐唬拿回一些錢，還是補不回這次的跟注成本。',
+        '這個差額只能告訴你，光靠攤牌至少還差多少。至於河牌來哪一張、遇到哪個動作要詐唬，還得看那個決定當下雙方各自剩下什麼牌。回頭算翻牌那次跟注，也得把 9☘️ 以外的轉牌一起算進去。'
+      ],
+      chart:chart('不讓更好的牌或平手棄牌，跟注最多能賺多少？',showdownCeilings,
+        '每個價格先算直接攤牌，再假設所有會贏的河牌都收光。算上後手，兩個上限仍低於上一張圖的跟注 EV。',null,'bb')
     }
   ],
   transfer:'如果把翻牌那次加注當成最後一筆，後面不再收錢，還能拿 6 高跟嗎？',
@@ -496,17 +521,30 @@ const heart=blind('heart',heartPrice,'Ah6d',[
         '比第一、第三桌，可以固定兩人位置、價格和剩餘碼量。第二桌是另一個跟注價格。','call')
     },
     {
-      title:'都是一張紅心，究竟少了對手哪幾手？',
+      title:'拿著 6❤️，能擋掉大盲的 7❤️6❤️ 嗎？',
       paragraphs:[
-        '先固定第三桌。小盲手上如果有 A❤️，大盲就拿不到 A❤️K❤️、A❤️Q❤️ 等最大同花聽牌。若拿的是 A🔷6❤️，擋掉的就變成 7❤️6❤️、6❤️4❤️ 這一類。',
-        '把大盲真的會加到 3.5bb，翻牌又打 2bb 的兩張紅心全部放進來。小盲是 A♠️6🔷，這批牌占對手約 2.4%。換成 A❤️6🔷，只剩約 1.1%。',
-        '少掉的這一個多百分點，不能直接解釋為多了一個多百分點的棄牌率。被你擋掉的牌原本會怎麼選，還有其他牌在剩餘範圍中各占多少，都要一起重算。',
+        '先固定在第三桌。看到 J🔷5❤️3❤️，你可能會想到大盲有 7❤️6❤️，既能靠 4 補順，又能聽花。但回到翻前，小盲補盲，大盲拿 76s 每次都過牌。大盲既然加到 3.5bb，這手就已經不在了。',
+        '那 6❤️4❤️ 呢？這手翻前約 45% 會加到 3.5bb，翻牌有兩頭順加同花聽牌，卻只有 0.4% 會打 2bb。兩次乘起來，只剩約 0.002 組。真正被 6❤️ 擋掉的，幾乎都是 6❤️2❤️。',
+        '再換 A❤️。光是 A❤️J❤️ 這一手頂對加最大同花聽牌，就有約 0.97 組走到這裡。換一張紅心能拿掉多少聽牌，要沿著兩次下注往回數。'
+      ],
+      chart:chart('大盲加到 3.5bb，翻牌又打 2bb，各手留下幾組？',()=>{
+        const bets=jointDeal(heartPrice).find(player=>player.pos==='BB').rows;
+        return [['7❤️6❤️','7h6h'],['6❤️4❤️','6h4h'],['6❤️2❤️','6h2h'],['A❤️Q❤️','AhQh'],['A❤️J❤️','AhJh']]
+          .map(([name,combo])=>[name,+(bets.find(row=>row.combo===combo)?.reach??0).toFixed(3)]);
+      },'這裡先不指定小盲的牌。7❤️6❤️ 在翻前就沒了，6❤️4❤️ 主要在翻牌改走別的路。',null,' 組')
+    },
+    {
+      title:'都是一張紅心，究竟少了對手幾成聽牌？',
+      paragraphs:[
+        '把每一手有兩張紅心的牌都放回來。小盲拿 A♠️6🔷，大盲約有 5.27 組直接聽花，約占下注範圍的 2.4%。換成 A❤️6🔷，拿掉約 2.80 組，只剩 2.47 組，占比降到 1.1%。',
+        '接著固定 A🔷，把 6♠️ 換成 6❤️。這次只少約 0.16 組。兩手都能擋掉對手的聽牌，拿 A❤️ 可以擋掉一半以上，拿 6❤️ 卻連一成都擋不掉。',
+        '拿 A❤️ 少掉的這一個多百分點，不能直接解釋為多了一個多百分點的棄牌率。被你擋掉的牌原本會怎麼選，還有其他牌在剩餘範圍中各占多少，都要一起重算。',
         '還有轉牌的差別。現在只有兩張紅心在桌上，你拿一張紅心還得連來兩張才有同花。下一張只要發紅心，拿 A❤️ 的那一手就有最大同花聽牌，可以繼續對沒做成花的一對施壓。'
       ],
-      chart:chart('小盲換一張 A，大盲的下注裡有多少兩張紅心？',()=>[
-        ['A♠️6🔷','As6d'],['A❤️6🔷','Ah6d']
+      chart:chart('小盲換一張紅心，大盲的下注裡有多少兩張紅心？',()=>[
+        ['A♠️6🔷','As6d'],['A❤️6🔷','Ah6d'],['A🔷6♠️','Ad6s'],['A🔷6❤️','Ad6h']
       ].map(([name,c])=>[name,facing(heartPrice,c,r=>r.combo[1]==='h'&&r.combo[3]==='h')]),
-        '這次固定 6🔷，只換 A。避免兩張底牌一起換，分不清是哪張牌擋住了對手。')
+        '前兩列固定 6🔷，只換 A。後兩列固定 A🔷，只換 6。每次換一張，才看得出各自擋掉多少。')
     },
     {
       title:'那乾脆把兩張都換成紅心呢？',

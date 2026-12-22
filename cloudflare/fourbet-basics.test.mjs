@@ -26,7 +26,7 @@ test('One CO opens three pot types at 80bb. The 50bb comparison leaves 99 a diff
 test('A spade changes the opponent combinations left and equity on a call, not just the suit name',()=>{
   const l=get('fourbet-aces');
   assert.ok(l);
-  const [sizes,flushes,onCall,decision,margin]=values(l);
+  const [sizes,flushes,onCall,decision,,margin]=values(l);
   assert.deepEqual(sizes,[8.1,77.1,58.4,38.2]);
   assert.deepEqual(flushes,[2.76,4.74,3.6,4.74]);
   assert.deepEqual(onCall,[85.69,64.62,65.98,44.72]);
@@ -36,4 +36,9 @@ test('A spade changes the opponent combinations left and equity on a call, not j
   const reply=nodes[l.nodeIds.find(x=>nodes[x].actor==='BTN'&&nodes[x].board==='Ks7s2s')];
   assert.equal(reply.parent,l.dealStudy.id);
   assert.equal(reply.pot,48.95);
+});
+
+test('after the tiny bet AcJs can overtake spade QQ with the ace, but a second king leaves fewer winning rivers',()=>{
+  const runouts=values(get('fourbet-aces'))[4];
+  assert.deepEqual(runouts,[95.45,22.73,100,100]);
 });

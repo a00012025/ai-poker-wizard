@@ -1,9 +1,12 @@
 import nodes from '../../data.js';
+import {jointDeal} from '../../deal-mass.js';
+import {legalReplies} from '../../reply-weights.js';
+import {showdownRates} from '../../runout.js';
 import {margin} from './turn-measures.js';
 import {chart} from '../../lesson-chart.js';
 import {replyEquity} from '../../reply-equity.js';
 import {suitDecision} from '../../suit-decisions.js';
-import {percent,rate,scene} from './board-measures.js';
+import {dealEquity,percent,rate,scene} from './board-measures.js';
 
 const field={depth:30,pot:'SRP',opener:'HJ',defender:'BTN',role:'ip'};
 const dry='hj-Ad6s2h-X',wet='hj-Ah6d4h-X',fifth=wet+'-vs-R1p35';
@@ -66,6 +69,25 @@ function stab(){
 const ten='hj-Th8d7c-vs-R2p2',nine='hj-9h7h3d-vs-R2p2',king='hj-Ks7d2h-vs-R2p2';
 const facing=[['T❤️8🔷7☘️',ten],['9❤️7❤️3🔷',nine],['K♠️7🔷2❤️',king]];
 const hand='QdJs';
+const noBackdoor=[['Q🔷J♠️',hand],['Q🔷J☘️','QdJc'],['Q☘️J☘️','QcJc']];
+const kingBets=combo=>legalReplies(combo,jointDeal(king).find(player=>player.pos==='HJ').rows);
+const mass=rows=>rows.reduce((sum,row)=>sum+row.reach,0);
+// On Ks7d2h clubs cannot make a flush. Restrict both ranks to unpaired hands below QJ.
+const lowerBackdoor=row=>/^[QJ][T986543]s$/.test(row.key)&&row.combo[1]!=='c';
+
+function withoutBackdoors(){
+  const before=[],after=[];
+  for(const [name,combo] of [noBackdoor[0],noBackdoor[2]]){
+    const full=dealEquity(king,combo),bets=kingBets(combo),total=mass(bets);
+    // The full conditional equity is already available. Only replay the removed hands.
+    const removed=bets.filter(lowerBackdoor);
+    const equity=showdownRates(nodes[king].board,combo,removed.map(row=>row.combo));
+    const points=removed.reduce((sum,row,i)=>sum+row.reach*equity[i],0);
+    before.push(['原來 '+name,percent(full)]);
+    after.push(['扣掉後 '+name,percent((full*total-points)/(total-mass(removed)))]);
+  }
+  return [...before,...after];
+}
 
 function price(){
   return scene('ip_field','price',ten,hand,[nine,king],{
@@ -96,6 +118,19 @@ function price(){
       ],chart:chart('K♠️7🔷2❤️，BTN 只跟 2.2bb 的比例',()=>[
         ['Q🔷J♠️',rate(king,'C',hand)],['Q☘️J☘️',rate(king,'C','QcJc')],['Q♠️J♠️',rate(king,'C','QsJs')]],
         '剩下的行動還有加注，不能用一百減掉跟注率直接當成棄牌率。','call')},
+      {title:'都補不到花，怎麼一手幾乎全蓋，一手跟了七成？',paragraphs:[
+        '把前兩手再看一次。Q🔷J♠️ 跟不到 1%，Q☘️J☘️ 卻跟了約 72%。梅花連發兩張也做不成花，那這兩張梅花到底有什麼好處？',
+        '先替 HJ 拿 J♠️9♠️。現在他輸給 QJ，還有後門同花，這手約四分之一會打 2.2bb。BTN 拿著 J♠️，對方連這手牌都拿不到。把 J♠️ 換成 J☘️，J♠️9♠️ 就回來了。再把 Q🔷 換成 Q☘️，Q🔷8🔷 這些牌也回來了。',
+        '把這一群找出來。第一張是 Q 或 J，第二張比 J 小，沒配到公牌，兩張同花且有後門同花。每一手都落後 QJ。把 HJ 開池和打 2.2bb 的頻率乘進去，換完兩張梅花，對方能這樣下注的牌從約 3 組增加到 4.51 組。'
+      ],chart:chart('固定 BTN 手牌，HJ 用這群較弱的後門同花下注幾組？',()=>noBackdoor.map(([name,combo])=>
+        [name,+mass(kingBets(combo).filter(lowerBackdoor)).toFixed(2)]),
+        '先把 J♠️ 換成 J☘️，對手就多了 0.70 組，BTN 的跟注率從 0.1% 升到 22%。再換掉 Q🔷，對手又多了 0.81 組。',null,' 組',2)},
+      {title:'把這群牌抽掉，兩張梅花的優勢還在嗎？',paragraphs:[
+        '先算原來的下注範圍。拿 Q☘️J☘️，這群牌占對方下注的 9.8%，對上它們有約 81% 權益。拿 Q🔷J♠️，對上同一類牌也有約 81%，卻只會碰到 6.8%。',
+        '現在做個比較。先假設 HJ 其他手牌的下注頻率都不變。分別抽掉剛才那 4.51 組和 3 組，剩下每手照原本的比重算到攤牌。原來領先的 Q☘️J☘️，反而稍微落後了。',
+        '這能解釋兩手牌攤牌權益的差異。要知道對方真的少打這群牌時該跟幾成，還得把轉河牌怎麼打一起重算。回到原解，Q🔷J♠️ 跟注約虧 0.025bb，Q☘️J☘️ 約賺 0.035bb。跟注率差了七十多個百分點，兩手其實都靠近跟與蓋的分界。'
+      ],chart:chart('K♠️7🔷2❤️，抽掉這群牌前後，QJ 的攤牌權益',withoutBackdoors,
+        '先比前兩列，再比後兩列。抽掉較弱的後門同花，兩手的權益都下降，原本碰到更多這類牌的 Q☘️J☘️ 降得更多。')},
       {title:'回到最難付錢的 9 高面',paragraphs:[
         '如果把兩張手牌都換成紅心，翻牌就有直接聽花。這時的 9❤️7❤️3🔷，Q❤️J❤️ 可以繼續，約八成跟注，兩成加注。跟了還有機會讓對方拿沒中的高牌繼續打，加注則有機會現在就讓 A 高或 K 高放棄。',
         '換成 Q♠️J♠️，完全沒有黑桃後門，兩張高牌被壓制的問題也還在。即使跟 Q❤️J❤️ 寫在範圍圖的同一格，這一手仍然有約 98% 直接蓋掉。',

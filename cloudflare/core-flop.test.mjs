@@ -76,12 +76,22 @@ test('three-bettor sizes include jams and distinguish a near tie from a costly s
 });
 
 test('HJ checking and BTN stabbing are separate decisions with different retained sets',()=>{
-  assert.deepEqual(values('oop_field'),[35,25.1]);
-  assert.deepEqual(values('oop_field',1),[62.3,57.9,89.9,82.6]);
+  assert.deepEqual(values('oop_field',1),[35,25.1]);
+  assert.deepEqual(values('oop_field',2),[62.3,57.9,89.9,82.6]);
   assert.deepEqual(values('ip_field'),[89.6,25.6,13.4]);
   const btn=nodes['hj-Ad6s2h-X'];
   assert.equal(btn.hands.AA.reach,1.74);
   assert.equal(btn.hands['66'].reach,2.688);
+});
+
+test('on A62 the HJ high cards and AK together have a third of the pot, not the equity of the whole range',()=>{
+  // Conditional on legal HJ/BTN deals. The third row pools both subsets before normalising.
+  assert.deepEqual(values('oop_field'),[88.59,29.89,33.45,50.44]);
+});
+
+test('in the BTN 1.35bb stab, a second ace removes half the AJ but none of the QJ',()=>{
+  // These rows follow the preflop flat and the chosen bet, not just a count of available cards.
+  assert.deepEqual(values('oop_field',4),[2.94,1.47,4.23,4.23]);
 });
 
 test('blind-vs-blind contrasts equal pots with reversed initiative and the checked limp branch',()=>{
@@ -107,7 +117,7 @@ test('BTN can be the in-position 3-bettor or caller, with different replies to t
 
 test('opposite sides of the HJ check use separate preflop weights and check rates',()=>{
   const checked=(topic,index)=>flopCourse.find(l=>l.topic===topic).sections.filter(s=>s.chart)[index]?.chart;
-  const hj=checked('oop_field',2),btn=checked('ip_field',1);
+  const hj=checked('oop_field',3),btn=checked('ip_field',1);
   assert.deepEqual(hj?.rows,[['AA',1.87],['AKs',1.77],['AKo',5.21],['KK',5.4],['QJo',9.91]]);
   assert.deepEqual(btn?.rows,[['66',0.28],['AA',1.29],['KK',2.83]]);
   for(const chart of [hj,btn]){

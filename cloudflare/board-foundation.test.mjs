@@ -103,6 +103,13 @@ test('QJ with no club backdoor on rainbow K72 is not equivalent to spade QJ',()=
   assert.deepEqual(calls,[.1,71.6,99.1]);
 });
 
+test('on K72 the QJ equity ordering reverses when weaker suited Qx/Jx backdoors leave the HJ bet',()=>{
+  // Hold QdJs then QcJc. Do not give every possible combination the same weight.
+  const [,,,backdoors,cut]=values('price');
+  assert.deepEqual(backdoors,[3,3.7,4.51]);
+  assert.deepEqual(cut,[28.5,29.86,24.68,24.36]);
+});
+
 test('two blind pots of the same size reverse on paired boards when the raiser changes',()=>{
   const [jack,queen,tail]=values('blind-pairs');
   assert.deepEqual(jack,[7.61,48.55,47.93]);
@@ -150,6 +157,11 @@ test('CO 4bet all-in EV includes the 44.5bb dead pot and keeps hand-specific fol
   assert.deepEqual(fold,[33.97,41.52,40.63]);
   assert.deepEqual(equity,[47.82,45.83,30.58]);
   assert.deepEqual(net,[27.47,27.53,12.55]);
+});
+
+test('in the same CO 4bet pot, the jam adds to AT versus checking even though QQ has similar jam EV',()=>{
+  const margin=values('four-jam')[5];
+  assert.deepEqual(margin,[-.002,.63,-.074]);
 });
 
 test('A6 misses the same jam price that bare A9 clears, using unrounded deal equity',()=>{
