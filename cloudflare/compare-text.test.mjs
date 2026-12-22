@@ -71,7 +71,8 @@ test('single-size Markdown keeps one book of seven-seat ranges and shares a stab
   assert.ok(doc.includes('https://ai-poker-wizard.app/study/'+path+')'));
   assert.match(doc,/- SB 11bb[^\n]*直接推 100\.0%[^\n]*直接推 2\.43677bb/);
   assert.equal(doc.match(/^- \S+ 11bb/gm).length,8); // SB appears in both slices.
-  assert.doesNotMatch(doc,/^- SB (10|12)bb/m);
+  assert.match(doc,/^- SB 10bb[^\n]*直接推 100\.0%[^\n]*直接推 2\.46472bb/m);
+  assert.doesNotMatch(doc,/^- SB (12|14)bb/m);
   assert.equal(ladderText(['ladder','SB','11','A9o']),null);
   assert.equal(ladderText([...path.split('/'),'extra']),null);
 });
