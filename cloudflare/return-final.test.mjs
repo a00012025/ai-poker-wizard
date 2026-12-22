@@ -142,3 +142,40 @@ test('a covered 24bb CO can be eliminated, and the bounty is not chips in the po
   }));
   assert.equal(round(9*n.hands.AJo.reach*n.hands.AJo.freq[1]/12),1.62);
 });
+
+test('removing the wheel aces hurts AQo while removing similarly many underpairs helps',()=>{
+  const {counts}=pushed(even,'CO-SB','AQo');
+  const matrix=showdown.matrix[classes.indexOf('AQo')];
+  const weighted=omit=>{
+    let total=0,won=0;
+    for(const [name,w] of Object.entries(counts)){
+      if(omit.includes(name))continue;
+      total+=w;
+      won+=w*matrix[classes.indexOf(name)]/10000;
+    }
+    return round(100*won/total);
+  };
+  assert.deepEqual(figure('two-calls',5),[[],['KJs','KJo'],['A2s','A3s','A4s','A5s'],['33','44','55','66']].map(weighted));
+});
+
+test('KJs and KTs get comparable fold equity from the two opponents but calling the open costs them different EV',()=>{
+  assert.deepEqual(figure('shorter',5),[78.27,77.73,85.84,85.82]);
+  const sb=at(near,'BTN-SB'),co=at(near,'CO-SB');
+  assert.deepEqual([co,sb].flatMap(n=>['KJs','KTs'].map(h=>round(100*n.hands[h].freq[3]))),[94.54,21.46,100,7.29]);
+  assert.deepEqual(['KJs','KTs'].map(h=>round(sb.hands[h].ev[3]-sb.hands[h].ev[1],5)),[.0033,-.00448]);
+});
+
+test('after SB raises to six, the chance of winning immediately depends on the actual blockers and both opponents folding',()=>{
+  assert.deepEqual(figure('ace-ten',5),[29.83,54.5,27.97,51.76]);
+  const sb=at(even,'CO-SB');
+  assert.equal(sb.pot,4.5);
+  assert.equal(round(4.5*.545-5.5*.455),-.05);
+  assert.equal(sb.hands.ATo.ev[1],sb.hands.ATo.ev[2]);
+});
+
+test('77 and 88 reverse seats in the bounty example before removal and the jam-versus-call gap is conditional on opening',()=>{
+  const co=at(pko,'CO-back');
+  assert.deepEqual(figure('bounty',5),[76.34,8,80.44,99.98]);
+  assert.deepEqual(['77','88'].map(h=>round(co.hands[h].ev[3]-co.hands[h].ev[1],5)),[-.00219,.02387]);
+  assert.deepEqual([6,1].map(size=>round(size*at(pko,'CO-SB').hands['88'].freq[2])),[4.63,.77]);
+});
