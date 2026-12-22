@@ -2,6 +2,8 @@ import {bigBlindReshove,freeFlop,inducingJam} from './limp-comparisons.js';
 import {available} from '../../hand-classes.js';
 import {handCombos,handEV,gap,pct} from "../../frequency.js";
 import {opposition} from '../../opposition.js';
+import {chart} from '../../lesson-chart.js';
+import {percent} from '../core/defence-ranges.js';
 import nodes from "../../data.js";
 
 function deucesWhenCalled() {
@@ -226,6 +228,20 @@ export const blinds = [
           insight:"四手都會推，真正走到這裡的 JJ 卻比另外三手合計還多。用哪些牌願意打光來評估 TT 的處境，還得加上每手實際有幾組。"
         },
       },
+      {
+        title:"都敢加到 7bb，等他推回來才知道誰還付得起",
+        paragraphs:[
+          "現在回到小盲。加到 7bb 的那一刻，還可以靠大盲蓋牌贏下底池。一旦大盲推回來，這個機會就沒有了。剩下的 13bb，要從兩人各 20bb 加 1bb 前注的底池裡拿回來，打平需要約 31.71%。",
+          "拿 K8o 試算。走到這裡的約 0.94 組 K8o 全部棄牌。假如改成跟，會少賺 0.344bb。換算成平均分到的底池，是（13 減去 0.344）除以 41，約 30.87%。明明剩下的籌碼不到現在底池的一半，還是有些牌差一點才能跟。",
+          "JTs 反過來。它只有約 0.47 組走到這一步，可是接推比蓋牌多 2.311bb。想像大盲拿 AQo 或 AKo，JTs 可以靠兩張牌配對反超，還能用兩張底牌一起做順、做同花。換成 K8o 遇到 AKo，出 K 也不夠。",
+          "最後再看 TT。遇到大盲真的推回來，它平均能拿回約 53.25% 的底池。把 K8o 這類願意加注又肯棄牌的組合拿掉，大盲就少了一種靠反推直接贏錢的機會。這時候再拿 TT 加到 7bb，能不能收到同樣多的全下，也得重新估計。"
+        ],
+        chart:chart("小盲補盲後加到 7bb，再接大盲的 20bb，能拿回多少底池？",()=>
+          [["打平",percent(13/41)],...["TT","JTs","K8o"].map(h=>[
+            h,percent((13+gap("bc20-C-R3-R7-RAI",h,"C","F"))/41)
+          ])],
+          "只看已經加到 7bb 的牌。原解 TT、JTs 會接，K8o 會蓋。圖裡也列出 K8o 假設改成接，能拿回多少。",null,"%",2),
+      },
     ],
     rule:"準備 limp raise 時，從加注範圍裡各找一手會接推、會棄牌的牌，才能看出大盲推回來靠什麼獲利。",
     transfer:"如果 BB 直接加到 6bb，TT 還能回加到 7bb 嗎？",
@@ -385,6 +401,20 @@ export const blinds = [
           rows:blockedByKingJack(),
           insight:"扣掉 KJo，願意接推的牌少了約 6.8 組，蓋牌也少了約 2.9 組。要判斷蓋牌率會不會上升，還得把剩下的蓋牌除以新的總組合數。"
         },
+      },
+      {
+        title:"只把 KJo 換成同花，最有幫助的是哪個決定？",
+        paragraphs:[
+          "大盲先推 30bb，KJo 要蓋，KJs 卻能接。先查是不是同花的 KJ 擋到更多強牌。大盲拿 KJs 和 KJo 面對 3.5bb 開池都只跟。所以在他直接推的牌裡，找不到跟小盲兩個點數都一樣的 KJ。",
+          "拿掉小盲的一張 K 和一張 J，兩種 KJ 都讓大盲剩下約 79.86 組能推。大盲先加到 9bb 再接推的牌，也都剩約 29.66 組。當對方只有一個點數跟你相同，換底牌的花色不會改變拿走的組合數。",
+          "想像小盲拿 K♠️J♠️，大盲拿 A🔷J☘️。翻出 9♠️5♠️2❤️，還有九張黑桃能在下一張做成同花。換成 K♠️J🔷，得連來兩張黑桃才行。兩手中 J 都還輸給 AJ，能不能靠別的方式反超就很重要。",
+          "再回頭看 9bb 那條線。換成同花，跟注多賺約 1.18bb，推回去也多賺約 1.23bb。兩個行動都變好，彼此卻只拉近約 0.05bb。KJs 這時候跟和推只差 0.003bb，真正需要改的是對方直接推時，別連 KJs 也一起蓋掉。"
+        ],
+        chart:chart("從 KJo 換成 KJs，同一個行動多賺多少？",()=>
+          [["跟到 9bb","d30-SB-BB-3","C"],["再推 30bb","d30-SB-BB-3","RAI"],["接 30bb","d30-SB-BB-3jam","C"]].map(([label,id,code])=>[
+            label,+(gap(id,"KJs",code,"F")-gap(id,"KJo",code,"F")).toFixed(3)
+          ]),
+          "每列都是拿 KJs 的收益減掉 KJo，沒有比較三個行動彼此的高低。前兩列面對 9bb，最後一列才是對方直接推。",null,"bb",1),
       },
     ],
     rule:"小盲開池前，先分開回答兩個問題。大盲小 3bet，這手適合平跟還是再推？大盲直接推，這手夠不夠接？",
