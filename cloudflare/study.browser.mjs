@@ -843,6 +843,7 @@ test('the blind lesson can rotate the hero and replay both 20bb JTo calls in the
   assert.match(await pane(3).locator('.blind-option').filter({hasText:'跟全下'}).innerText(),/0%.*[−-]0\.800bb/s);
   assert.ok(!await pane(2).innerText().then(s=>s.includes('0.204bb')));
   await tree.locator('[data-blind-depth]').selectOption('2');
+  await tree.locator('[data-current-depth="2"]').waitFor();
   assert.equal(await tree.locator('.blind-step').count(),2);
   assert.ok(!await tree.innerText().then(s=>s.includes('補盲')));
   assert.ok(await tree.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -902,4 +903,40 @@ test('the split-pot lesson changes who contests the last chips without losing th
   await box.locator('button[data-pot-reset]').click();
   assert.equal(await box.locator('[data-contested]').textContent(),'90bb');
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+test('The blind range follows all 169 hands, ignores stale depth requests and retries an unavailable depth',async t=>{
+  const page=await article(t,'core-bvb-preflop',320);
+  const tree=page.locator('.blind-walk');
+  await tree.locator('[data-blind-grid] summary').click();
+  const slots=tree.locator('.hand-matrix>*');
+  assert.equal(await slots.count(),169);
+  await slots.nth(5).click();
+  assert.equal(await tree.locator('[data-blind-hand]').inputValue(),'A9s');
+  assert.match(await tree.locator('.blind-step header').first().innerText(),/A9s/);
+  let release,started;
+  const hold=new Promise(r=>release=r),seen=new Promise(r=>started=r);
+  await page.route('**/study/blinds/10.json',async r=>{
+    started();await hold;
+    await r.continue();
+  });
+  const depth=tree.locator('[data-blind-depth]');
+  await depth.selectOption('10');
+  await seen;
+  await depth.selectOption('17');
+  await tree.locator('[data-current-depth="17"]').waitFor();
+  const outdated=page.waitForResponse(r=>r.url().endsWith('/study/blinds/10.json'));
+  release();
+  await (await outdated).finished();
+  await page.route('**/study/blinds/25.json',r=>r.fulfill({status:503}),{times:1});
+  await depth.selectOption('25');
+  const retry=tree.locator('[data-blind-retry]');
+  await retry.waitFor();
+  assert.equal(await depth.inputValue(),'17');
+  assert.ok(await tree.locator('[data-current-depth="17"]').isVisible());
+  await retry.click();
+  await tree.locator('[data-current-depth="25"]').waitFor();
+  assert.equal(await depth.inputValue(),'25');
+  assert.equal(await tree.locator('[data-blind-hand]').inputValue(),'A9s');
+  assert.ok(await tree.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 });

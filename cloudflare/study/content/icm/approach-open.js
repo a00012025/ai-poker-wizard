@@ -1,8 +1,8 @@
 import nodes from '../../data.js';
 import tables from '../../icm.json' with {type:'json'};
 import {pair} from '../../pressure-pair.js';
-import {available,opposition} from '../../opposition.js';
-import {classes} from '../../hand-classes.js';
+import {opposition} from '../../opposition.js';
+import {available,classes} from '../../hand-classes.js';
 import {gap} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 

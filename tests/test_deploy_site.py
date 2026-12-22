@@ -227,3 +227,30 @@ def test_incomplete_or_failed_upload_cannot_return_worker_files_or_leak_tokens(
                 2 if failure in {"missing_completion", "blank_completion", "incomplete"} else 1)
     assert uploads == expected
     assert secret not in str(exc.value) + caplog.text + "".join(capsys.readouterr())
+
+
+@pytest.mark.parametrize("change", ["ok", "absent", "unlisted", "stale", "bad_depth", "wrong_seat", "duplicate"])
+def test_blind_depth_files_match_the_opening_seat_and_reader_tree(parts, change):
+    assets = parts["assets"]
+    path = "/study/lesson/core-bvb-preflop"
+    assets["/study.md"] += f"\n[盲戰](https://ai-poker-wizard.app{path}.md)"
+    assets[path + ".md"] = "盲戰"
+    roots = {"30": "c30-SB", "20": "c20-SB"}
+    if change == "bad_depth":
+        roots["../private"] = "c20-SB"
+    page = {"blind": {"depth": 30, "roots": roots}}
+    assets[path + ".html"] = f'<script type="application/json" id="reader-data">{json.dumps(page)}</script>'
+    tree = "/study/blinds/20.json"
+    if change != "absent":
+        root = "c25-SB" if change == "stale" else "c20-SB"
+        assets[tree] = json.dumps({root: {"actor": "BB" if change == "wrong_seat" else "SB"}})
+    if change == "unlisted":
+        assets["/study/blinds/25.json"] = '{"c25-SB":{"actor":"SB"}}'
+    if change == "duplicate":
+        assets[tree] = '{"c20-SB":{"actor":"BB"},"c20-SB":{"actor":"SB"}}'
+    if change == "ok":
+        manifest, _ = deploy_site._manifest(assets)
+        assert set(manifest) == set(assets)
+    else:
+        with pytest.raises(ValueError):
+            deploy_site._manifest(assets)

@@ -1,3 +1,4 @@
+import {blindFiles} from './study/blind-trees.js';
 import {initialAssets} from './study/first-assets.js';
 export {solutionLinks} from './study/solution-links.js';
 export {turnShapes} from './study/turn-shapes.js';
@@ -23,6 +24,7 @@ export const readerMenu={aliases:[...articleById.keys()],defaults:preload.reader
 // Each lesson owns one source. Generate its accessible HTML, reader state
 // and Markdown in a single pass over the verified solver snapshot.
 export function* publication(sheet){
+  yield* blindFiles();
   yield [sheet,'text/css',bookStyle];
   yield ['/study/topics.json','application/json',JSON.stringify(topicData(STUDY_COVERAGE))];
   yield ['/study/search.json','application/json',JSON.stringify(searchData())];

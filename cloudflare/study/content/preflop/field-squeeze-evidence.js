@@ -1,6 +1,5 @@
 import nodes from '../../data.js';
-import {classes,classSize} from '../../hand-classes.js';
-import {available} from '../../opposition.js';
+import {available,classes,classSize} from '../../hand-classes.js';
 import {comboWeight} from '../../third-weights.js';
 
 // Apply card removal to each class before summing. A reply's reach already

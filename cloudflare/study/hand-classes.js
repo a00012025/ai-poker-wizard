@@ -3,6 +3,15 @@ export const classes=[...ranks].flatMap((a,i)=>[...ranks].map((b,j)=>i===j?a+b:i
 
 export const classSize=name=>name.length===2?6:name[2]==='s'?4:12;
 
+export function available(hero,k){
+  const [a,b]=k;
+  const remaining=r=>4-Number(hero[0]===r)-Number(hero[1]===r);
+  if(a===b)return remaining(a)*(remaining(a)-1)/2;
+  const matching=Number(a===hero[0]||b===hero[0])+Number(a===hero[1]||b===hero[1]);
+  const suited=4-(hero[2]==='s'?Math.min(1,matching):matching);
+  return k[2]==='s'?suited:remaining(a)*remaining(b)-suited;
+}
+
 // The short-blind responses can encode action mass instead of conditional
 // frequencies. Only remove a weight when the sum matches this class's reach.
 export function handFrequency(name,detail){

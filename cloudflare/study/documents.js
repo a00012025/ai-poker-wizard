@@ -3,7 +3,7 @@ import {familyTurnGuideText} from './family-turn-guide.js';
 import {approachText} from './approach-text.js';
 import {thirdText} from './third.js';
 import {jamText} from './jam-text.js';
-import {blindSample} from './blind-samples.js';
+import {blindTree} from './blind-trees.js';
 import {blindText} from './blind-walk.js';
 import {potText} from './pot-study.js';
 import {riverText} from './river-study.js';
@@ -46,7 +46,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     if(boardLesson)parts.push(boardLessonText(boardLesson));
   }
   parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
-  if(l.id==='core-bvb-preflop')parts.push(blindText(blindSample(),base));
+  if(l.id==='core-bvb-preflop')parts.push(blindText(blindTree(),base));
   if(l.family)parts.push(familyTurnGuideText(l,base));
   if(turn)parts.push('['+turn.label+']('+base+'/'+turn.path+'.md)');
   if(turn?.rangePath)parts.push('['+turn.rangeLabel+']('+base+'/'+turn.rangePath+'.md)');
@@ -79,7 +79,6 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   }
   const p=l.pressurePreset;
   if(compare)parts.push('[比較其他對局與牌面的策略]('+base+'/'+compare+'.md)');
-  if(l.id==='core-bvb-preflop')parts.push(blindText(blindSample(),base));
   if(l.family)parts.push(flopText(['flop','30','BTN','ip','families',l.family,'bet']));
   const experiment=experiments[l.id];
   if(experiment){

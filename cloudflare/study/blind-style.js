@@ -5,6 +5,20 @@ export const blindStyle=`
 .blind-controls{display:grid;grid-template-columns:1.23fr .9fr 1fr;gap:10px}
 .blind-controls label{display:grid;min-width:0;gap:4px;font-weight:600;color:var(--dim);font-size:14px}
 .blind-controls select{width:100%;padding:8px 10px;min-width:0}
+[data-blind-grid],.blind-blockers,.blind-status{font-size:15px;line-height:1.65;margin-top:14px}
+.blind-status:empty{display:none}
+[data-blind-grid] summary,.blind-blockers summary{padding:10px 0;color:var(--mint);font-weight:600;cursor:pointer}
+.blind-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-block:10px}
+.blind-legend span{display:flex;align-items:center;gap:5px;font-size:14px}
+.blind-legend span::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--choice)}
+.blind-walk .blind-blockers{border-top:1px solid var(--line)}
+.blind-blockers table{width:100%;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.blind-blockers th,.blind-blockers td{padding:6px 0;text-align:right}
+.blind-blockers thead th{color:var(--dim)}
+.blind-blockers th:first-child{text-align:left}
+.blind-blockers td:last-child{color:var(--mint)}
+.blind-blockers td{border:0}
+.blind-walk .blind-unavailable,[data-blind-grid] small,.blind-blockers small{display:block;font-size:14px;margin-top:10px;color:var(--dim)}
 .blind-step{margin-top:21px;position:relative;padding:16px;border:1px solid var(--line);background:var(--paper);border-radius:14px}
 .blind-step+.blind-step::before{content:'';position:absolute;top:-23px;left:28px;height:22px;width:2px;background:var(--mint)}
 .blind-step header,.blind-step footer{display:flex;gap:6px;align-items:center;justify-content:space-between}
@@ -19,6 +33,7 @@ export const blindStyle=`
 .blind-option span[aria-hidden]{grid-column:4;color:var(--mint);font-size:18px;text-align:right}
 .blind-step button.blind-option:hover,.blind-step button.blind-option[aria-pressed=true]{background:var(--pale);border-color:var(--stroke)}
 .blind-step button.blind-option[aria-pressed=true]{border-color:var(--mint)}
+.blind-blockers td small{margin:0;font-size:13px}
 @container walk (max-width:420px){
   .blind-controls{gap:6px}
   .blind-controls select{font-size:15px;padding-inline:6px}

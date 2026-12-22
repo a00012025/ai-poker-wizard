@@ -1,9 +1,9 @@
 import nodes from '../../data.js';
 import {squeezeOpening} from '../../coverage.js';
 import {gap,handEV} from '../../frequency.js';
-import {classes,ranks} from '../../hand-classes.js';
+import {available,classes,ranks} from '../../hand-classes.js';
 import {chart} from '../../lesson-chart.js';
-import {available,opposition} from '../../opposition.js';
+import {opposition} from '../../opposition.js';
 import {rate} from '../../third-weights.js';
 import {combinations,round,withSqueezeStudy} from './field-squeeze-evidence.js';
 

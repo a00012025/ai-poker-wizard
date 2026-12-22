@@ -1,7 +1,8 @@
+import {available} from './study/hand-classes.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
-import {available,opposition,paths,reconstructionWarning} from './study/opposition.js';
+import {opposition,paths,reconstructionWarning} from './study/opposition.js';
 import {packStudy,unpackStudy} from './study-wire.mjs';
 
 test('the first response panel decodes only its own branches and can later follow the other opener',t=>{

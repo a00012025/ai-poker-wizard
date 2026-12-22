@@ -2,10 +2,10 @@ import nodes from '../../data.js';
 import {reportFor} from '../../links.js';
 import {distribution} from '../../report-outliers.js';
 import {chart} from '../../lesson-chart.js';
-import {classSize} from '../../hand-classes.js';
+import {available,classSize} from '../../hand-classes.js';
 import {comboWeight,rate} from '../../third-weights.js';
 import {priceToContinue} from '../../approach-returns.js';
-import {available,opposition} from '../../opposition.js';
+import {opposition} from '../../opposition.js';
 import {gap} from '../../frequency.js';
 
 const setup=(opener,defender,role,family)=>({depth:20,pot:'3bet',opener,defender,role,family,spread:'matched'});

@@ -66,6 +66,34 @@ def _bundle(edge):
     return files, modules["assets"]
 
 
+def _blind_assets(assets):
+    """Accept one alternate tree per depth listed by the blind lesson."""
+    page = assets.get("/study/lesson/core-bvb-preflop.html")
+    if page is None:
+        return set()
+    payload = re.search(r'<script type="application/json" id="reader-data">([^<]+)</script>', page)
+    if not payload:
+        raise ValueError("Missing blind lesson data")
+    reader = json.loads(payload[1], object_pairs_hook=_unique)
+    blind = reader.get("blind") if isinstance(reader, dict) else None
+    roots = blind.get("roots") if isinstance(blind, dict) else None
+    if not isinstance(roots, dict) or str(blind.get("depth")) not in roots:
+        raise ValueError("Invalid blind tree index")
+    trees = set()
+    for depth, name in roots.items():
+        if not re.fullmatch(r"[1-9][0-9]{0,2}", depth) or not isinstance(name, str):
+            raise ValueError("Invalid blind depth")
+        if depth == str(blind["depth"]):
+            continue
+        path = f"/study/blinds/{depth}.json"
+        tree = json.loads(assets.get(path, "null"), object_pairs_hook=_unique)
+        root = tree.get(name) if isinstance(tree, dict) else None
+        if not isinstance(root, dict) or root.get("actor") != "SB":
+            raise ValueError("Mismatched blind strategy file")
+        trees.add(path)
+    return trees
+
+
 def _check_assets(assets):
     if not isinstance(assets, dict) or not _INDEX.issubset(assets):
         raise ValueError("Missing apw-site study index")
@@ -77,7 +105,7 @@ def _check_assets(assets):
     if not lessons or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9+-]*\.md", page) for page in lessons):
         raise ValueError("Invalid apw-site lesson index")
     pages = {"/study/lesson/" + page[:-3] + ext for page in lessons for ext in (".html", ".md")}
-    styles = assets.keys() - _INDEX - pages
+    styles = assets.keys() - _INDEX - pages - _blind_assets(assets)
     if len(styles) != 1 or not pages.issubset(assets):
         raise ValueError("Unexpected apw-site study asset list")
     style = styles.pop()

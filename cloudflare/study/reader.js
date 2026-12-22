@@ -17,7 +17,7 @@ import {foldSource} from './fold-window.js';
 import {bookDepths,openingID,stems} from './opening-book.js';
 import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
-import {blindSample} from './blind-samples.js';
+import {blindTree} from './blind-trees.js';
 import {blindWalk} from './blind-walk.js';
 import {lessonStudy} from './lesson-study.js';
 
@@ -30,7 +30,7 @@ function passage(l,opening){
     `<section class="passage"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${openingGrid&&j===0?openingMap(opening):''}`).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
-      ${l.id==='core-bvb-preflop'&&i===2?blindWalk(blindSample()):''}
+      ${l.id==='core-bvb-preflop'&&i===2?blindWalk(blindTree()):''}
       ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖追蹤 '+l.focus+' · ChipEV 到泡沫期'):''}
       ${l.squeezeStudy&&i===0?`<a class="back" href="/study/${l.squeezeStudy}">${icon('layers')} <span>拿 ${l.focus} 看擠壓範圍與可選碼量</span> ${icon('next',16)}</a>`:''}
       ${jamExample?support('jam',jamExample):''}
@@ -143,7 +143,7 @@ export function readerData(lesson,{controls}=lessonStudy(lesson)){
     lesson:controls,
     rows:controls.nodeIds?.map(id=>replayNode(nodes[id])),
     opening:openingData(lesson),
-    blind:lesson.id==='core-bvb-preflop'?blindSample():undefined,
+    blind:lesson.id==='core-bvb-preflop'?blindTree():undefined,
     pots:pots.length?pots:undefined,
     rivers:rivers.length?rivers:undefined,
     boards:comparison?boardViews(comparison):undefined,

@@ -1,6 +1,7 @@
+import {available} from '../../hand-classes.js';
 import {gap,handCombos,pct} from '../../frequency.js';
 import nodes from '../../data.js';
-import {available,opposition} from '../../opposition.js';
+import {opposition} from '../../opposition.js';
 
 const pair=path=>['i25a','p25'].map(mode=>path.replace('@',mode));
 const openLJ=pair('@-LJ');
