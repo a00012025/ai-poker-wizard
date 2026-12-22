@@ -1,6 +1,10 @@
 import nodes from '../../data.js';
 import {openingID} from '../../opening-book.js';
 import {gap,handCombos,handEV,pct} from '../../frequency.js';
+import {classSize} from '../../hand-classes.js';
+import {showdownRates} from '../../runout.js';
+import {chart} from '../../lesson-chart.js';
+import {equityWithout,percent,versus} from '../core/defence-ranges.js';
 
 const seat=(p,d)=>openingID('single',d,p);
 const raise=a=>a.code.startsWith('R')&&!a.jam;
@@ -8,6 +12,14 @@ const size=id=>nodes[id].actions.find(raise).code;
 const gain=(id,h)=>gap(id,h,size(id),'F');
 const pushOverOpen=(id,h)=>gap(id,h,'RAI',size(id));
 const difference=(a,b)=>+(a-b).toFixed(5);
+const shareOn=(board,hero,villain)=>percent(showdownRates(board,hero,[villain])[0]);
+
+function withoutShove(id,removed,defenders){
+  return defenders.flatMap(h=>{
+    const shove=versus(id,h,'RAI');
+    return [[h+' 原本',percent(shove.eq)],[h+' 少了 '+removed,equityWithout(shove,[removed])]];
+  });
+}
 
 function preciseRate(id,hand,match=a=>a.jam){
   const n=nodes[id];
@@ -24,10 +36,8 @@ function study(position,depth,hand,depths,others=[],extra=[]){
   };
 }
 
-// Keep the hand tables lazy when a reader only opens the course directory.
-function plot(label,unit,calculate,insight,colors=null){
-  let rows;
-  return {label,unit,get rows(){return rows??=calculate()},insight,colors};
+function plot(label,unit,calculate,insight,colors=null,after=0){
+  return chart(label,calculate,insight,colors,unit,after);
 }
 
 const byDepth=(position,depths,value)=>depths.map(d=>[d+'bb',value(seat(position,d))]);
@@ -86,6 +96,17 @@ const kingTen={
       chart:plot('同樣 16bb 拿 KTs，全下減去開到 2bb 的 EV','bb',
         ()=>kings.map(p=>[p,pushOverOpen(seat(p,16),'KTs')]),
         '到了 CO 還有約九成會推，BTN 卻全部小開。兩個位置都能選 2bb，換到 BTN 後小開多賺約 0.097bb。')
+    },
+    {
+      title:'如果 LJ 把 KTs 都改成小開，誰會最先不想接？',
+      paragraphs:[
+        '回到 16bb。坐在大盲拿 ATo，最希望 LJ 的全下範圍裡有哪一種牌？碰上 AJo、AQo，翻出一張 A 兩邊都有頂對，光中一張 A 還是被踢腳壓住。碰上 KTs，連一對都沒中也有機會靠 A 高贏。',
+        '現在只改一件事。把 LJ 全下的 KTs 全部移去小開，其他手牌照舊。大盲手上的 T 已經擋住一組 KTs，剩下三組乘上全下比例，還是要抽走約 2.28 組。原本有約 10.25 組會推，一次就少了兩成多。',
+        '換成 88，四組 KTs 一組都沒擋到。為什麼少掉更多，攤牌反而更有利？對付 KTs 得躲兩張高牌，對付 55、66 卻已經有更大的口袋對。移走 KTs，後面這兩手在剩下的全下範圍裡就占了更高的比例。'
+      ],
+      chart:plot('16bb 大盲對 LJ 全下，估計攤牌勝率','%',
+        ()=>withoutShove(seat('LJ',16),'KTs',['ATo','88']),
+        'ATo 從 47.3% 降到 40.8%，已經低於 44.8% 的打平線。88 卻從 58.6% 提高到 60.9%。有把握對手不推 KTs，先找哪些接推牌原本靠它賺錢。這裡沿用前面的單挑估算，沒有假設其他人也跟著調整。',null,2)
     }
   ],
   transfer:'16bb 在 LJ 拿 KJs，只開到 2bb，會放掉一筆很大的全下收益嗎？',
@@ -147,6 +168,19 @@ const aceFour={
       chart:plot('BTN 拿 A4s，全下減去小開的 EV','bb',
         ()=>byDepth('BTN',wheel,id=>pushOverOpen(id,'A4s')),
         '19bb 推的優勢比 16bb 還大，到了 26bb 方向反過來。這組解能把轉折夾在 22 到 26bb 之間，不能精確指定哪一個大盲。')
+    },
+    {
+      title:'只留得住一個例外，該先記 A4s 還是 33？',
+      paragraphs:[
+        '假設在 BTN 練一萬次 22bb 首入池，每次從 1,326 種底牌組合等機會抽一手。A4s 有四組，平均遇到約三十次。每次都小開，和每次都推相比，總共少賺約 30 × 0.014，只有 0.42bb。',
+        '33 有六組，平均出現約四十五次。每次拿到又差了 0.131bb。一邊更常遇到，一邊每次選錯的代價也大，兩項乘起來就差了十四倍。',
+        '如果記成「小 A 帶一張 4 就推」，十二組 A4o 一起進來，平均要多推九十次。只想省下一個判斷，付出的代價反而遠高於把 A4s 都改成小開。'
+      ],
+      chart:plot('一萬次 BTN 首入池，兩種純打法相差多少','bb',()=>{
+        const id=seat('BTN',22);
+        return ['A4s','33','A5s','A4o'].map(h=>[h+(pushOverOpen(id,h)>0?' 全改小開':' 全改推'),
+          +(10000*classSize(h)/1326*Math.abs(pushOverOpen(id,h))).toFixed(3)]);
+      },'先分清 A4o，再保留 33 的全下。圖中固定原本的對手，逐手比較每次都推和每次都開 2bb。實戰還得等前面都蓋到 BTN，不會每一萬手就碰到這麼多次。',['raise','raise','jam','jam'],2)
     }
   ],
   transfer:'假設只願意保留一個 22bb 的全下例外，會先挑 A4s 還是 33？',
@@ -206,6 +240,20 @@ const queenEight={
       chart:plot('45bb UTG+1，五手同花連張的小開頻率','%',
         ()=>byHand(['54s','65s','76s','87s','98s'],h=>pct(seat('UTG+1',45),raise,h)),
         '65s、76s、87s 的頻率依序降低，三手小開卻都在打平上下 0.001bb 以內。這麼小的差距可能包含求解誤差，不需要硬把三手排出強弱。','raise')
+    },
+    {
+      title:'都翻到順子，打很大的底池時差在哪裡？',
+      paragraphs:[
+        '拿 6❤️5❤️ 在 3🔷4♠️7☘️ 遇到 7♠️7❤️，再拿 Q❤️8❤️ 在 9🔷T♠️J☘️ 遇到 J♠️J❤️。兩次都是順子碰上最大的暗三條，對手都能靠公牌成對做成葫蘆或四條。把剩下四十五張牌的 990 種轉河都發一遍，平分各算一半，兩手大約都能分回六成五。',
+        '要看到差異，換掉對手願意打光的牌。第一張翻牌沒有更大的順子，第二張卻有 KQ。拿 Q❤️8❤️ 擋掉一張 Q，KQ 仍有十二種底牌組合。至於裡面有多少先在翻前加注離開，還要看坐在哪裡、怎麼跟進來。',
+        '再把 6❤️5❤️ 放上 7🔷8♠️9☘️。這次從下方湊到 9 高順，撞上 J☘️T🔷，想直接贏已經沒有機會。就算發出一張 T，對手拿 J 還是更大。剩下那一點權益，全靠兩張公牌讓大家平分。'
+      ],
+      chart:plot('兩張底牌都用上，翻牌直接打光能分回多少','%',()=>[
+        ['65 對 77 · 347',shareOn('3d4s7c','6h5h','7s7h')],
+        ['Q8 對 JJ · 9TJ',shareOn('9dTsJc','Qh8h','JsJh')],
+        ['Q8 對 KQ · 9TJ',shareOn('9dTsJc','Qh8h','QcKd')],
+        ['65 對 JT · 789',shareOn('7d8s9c','6h5h','JcTd')]
+      ],'Q8 碰到 K🔷Q☘️ 這類更大的順子時，只剩約 6.5%。65 也有比這更慘的翻牌。數完能做幾種順子，再把每一種分成上端和下端，才知道哪幾張翻牌得特別留意更大的順子。',null,2)
     }
   ],
   transfer:'如果記得 45bb 可以開 65s，拿 65o 也有一樣多的方法做成順子，能一起開嗎？',
@@ -271,6 +319,17 @@ const blindFours={
       chart:plot('32bb 小盲全下範圍中，權重最大的五手牌',' 組',
         ()=>byHand(['44','A9o','A2o','33','22'],h=>handCombos(seat('SB',32),h,'RAI')),
         '把 44 的全下比例簡化成零，對小盲這一手的直接收益影響很小。對大盲來說，原本推牌範圍裡很大一段小對子卻消失了。','jam')
+    },
+    {
+      title:'確定對手不推 44，就能拿 22 接了嗎？',
+      paragraphs:[
+        '假設這桌小盲會把 44 全部留著補盲，其他牌推得跟原本一樣。大盲拿 22 看到全下，原本要碰上的三組多 44 不見了。門檻仍是補 31bb 去爭 65bb，需要 47.7%。',
+        '22 能多分回七個百分點，卻還差一點。把小盲的 44 拿走以後，約 2.1 組 33 還在。至於小盲原本約 1.31 組 22，扣掉自己手上的兩張 2，只剩約 0.22 組，而且遇到多半是平分。',
+        '33 的情況不同。少了 44，同時擋住大半的 33，小盲剩下的口袋對就主要是比自己小的 22。這次抽掉的明明是同一批牌，大盲的 33 增加的勝率卻更多。'
+      ],
+      chart:plot('32bb 大盲對小盲全下，估計攤牌勝率','%',
+        ()=>withoutShove(seat('SB',32),'44',['22','33']),
+        '22 從 38.9% 回到 46.1%，33 從 50.3% 到 61%。沿用前面的單挑估算，只改小盲的 44。實戰要把 22 也加進去，還得再找其他證據，例如對手是否把更多不同花大牌改成全下。',null,2)
     }
   ],
   transfer:'同樣是小對子，32bb 拿 55 可以跟著 44 推一半嗎？',
@@ -334,6 +393,19 @@ const premium={
       chart:plot('200bb，AQs 減掉 AKo 的開池收益，標出各位置的尺寸','bb',
         ()=>premiumSeats.map(p=>{const id=seat(p,200);return [p+' · '+priceLabel(id),aceGap(id)]}),
         '到了 BTN，AKo 反過來多賺約 0.129bb。位置、身後人數與開池大小都變了，這個反例足以限制原本的規律，卻無法單獨量出位置值多少錢。')
+    },
+    {
+      title:'兩手交換排名，光靠同花變得更值錢就夠嗎？',
+      paragraphs:[
+        '找一手同時能跟兩邊比的牌，AKs。把它改成 AKo，少的是同花。改成 AQs，少的是一級踢腳。哪一種換法少賺得比較多，就知道哪一手排在後面。',
+        '70bb 的 UTG，放掉同花少賺 0.940bb，放掉 K 踢腳少賺 1.221bb。現在只把同花的差距改成 130bb 的 1.166bb。即使同花能多賺這麼多，還是補不回少掉的 K 踢腳。',
+        '再反過來，只把踢腳的差距縮到 130bb 的 0.956bb，也還是比原本的 0.940bb 大一點。兩項各只改一邊都不夠，放在一起才看得到 AQs 超過 AKo。'
+      ],
+      chart:plot('UTG 從 AKs 換成另一手，開池少賺多少','bb',()=>
+        [70,130].flatMap(d=>{
+          const id=seat('UTG',d);
+          return ['AKo','AQs'].map(h=>[d+'bb 換 '+h,difference(gain(id,'AKs'),gain(id,h))]);
+        }),'70bb 開到 2bb，130bb 開到 2.1bb。這是把兩桌實際的 EV 差拆開看。籌碼和價格都有改變，無法把其中一項直接算成多了 60bb 所帶來的收益。',null,2)
     }
   ],
   transfer:'200bb 坐在 CO，後面多一個 BTN，還會和 BTN 一樣由 AKo 領先嗎？',
@@ -392,6 +464,18 @@ const buttonDeuce={
       chart:plot('200bb BTN，從 32s 到 72s 的小開收益','bb',
         ()=>byHand(['32s','42s','52s','62s','72s'],h=>gain(seat('BTN',200),h)),
         '這五手裡只有 52s 在打平線上方。把它當成「52s 以上都可以開」的起點，反而會加進每次虧超過 0.13bb 的 62s。')
+    },
+    {
+      title:'同一張翻牌，誰願意跟你打到 200bb？',
+      paragraphs:[
+        '把剛才的牌補上花色。BTN 拿 5❤️2❤️，翻牌 3🔷4♠️6☘️。大盲拿 6❤️5☘️，有頂對和兩頭順聽牌。乍看有八張能補順，先扣掉 BTN 手上的 2，再想這七張真的能贏嗎？',
+        '轉牌來 7，兩人都能用 5 做出 7 高順。來 2 也是兩邊一起成順。這七張只讓大盲追到平手。若要反超，還可以靠連續兩張 6 湊成四條，或一張 6 加一張 3 做出葫蘆。',
+        '大盲換成 7❤️5☘️，角色就倒過來了。BTN 在等公牌的 7 讓兩人平分。把三組對手各自保留到攤牌，逐一發完 990 種轉河，平分各算一半。'
+      ],
+      chart:plot('3🔷4♠️6☘️ 上，5❤️2❤️ 對不同底牌的攤牌權益','%',()=>
+        [['65 頂對加聽順','6h5c'],['66 暗三條','6h6s'],['75 最大順','7h5c']].map(([label,hand])=>
+          [label,shareOn('3d4s6c','5h2h',hand)]),
+        '對 65 能分回八成三，對 75 只剩 6.5%。若大盲用 65 跟一注、拿 75 才願意連續加注，兩種對抗在小底池跟大底池裡的比重會完全不同。這裡先算固定手牌的勝率，實際打多大還得看對手怎麼回應。',null,2)
     }
   ],
   transfer:'同樣是 200bb 的 BTN，只想多記一手，先記 53s 還是 52s？',
