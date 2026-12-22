@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {smallDepthLessons} from './study/content/flop/small-depth-lessons.js';
 import {smallDeepLessons} from './study/content/flop/small-depth-deep.js';
+import {smallMiddleLessons} from './study/content/flop/small-depth-middle.js';
 import {readerData,readingPage} from './study/reader.js';
 import {articleText} from './study/documents.js';
 import {reportFor} from './study/links.js';
@@ -11,7 +12,7 @@ import {boardText} from './study/notation.js';
 import nodes from './study/data.js';
 import {classes} from './study/hand-classes.js';
 
-const lessons=[...smallDepthLessons,...smallDeepLessons];
+const lessons=[...smallDepthLessons,...smallDeepLessons,...smallMiddleLessons];
 const bySlug=slug=>lessons.find(l=>l.id==='small-depth-'+slug);
 const values=(slug,index)=>bySlug(slug).sections[index].chart.rows.map(([,x])=>x);
 
@@ -22,6 +23,10 @@ test('the same 3.5bb open lets the BB transfer weight between the two ends of th
 });
 
 const scenes=[
+  ['wheel','c25-BB-SB','oop','run','Ah3d2c','4h3d2c','SB','A5o'],
+  ['house','c25-BB-SB','ip','pairHigh','QdQc6h','QdQcTh','BB','66'],
+  ['nines','br-c35-SB-R3.5','oop','small','9h4d2c','9h8d2c','BB','K9o'],
+  ['kings','br-c35-SB-R3.5','oop','king','Kh8h7d','Kh7d2h','SB','K8o'],
   ['density','br-c100-SB-R4','ip','gap1','AhKdJc','KdJcTh','BB','AQo'],
   ['jacks','br-c60-SB-R4','oop','jack','Jh6d2c','Th6d2c','BB','TT'],
   ['flush','br-c60-SB-R4','oop','mono','7h6h2h','Th7h6h','SB','98s'],
@@ -132,4 +137,40 @@ test('each full-range blind estimate uses a complete starting hand grid before r
     const n=nodes[id],raise=n.actions.findIndex(a=>a.code.startsWith('R')&&!a.jam);
     assert.ok(classes.every(hand=>Number.isFinite(n.hands[hand]?.freq[raise])&&n.hands[hand].reach>0),id);
   }
+});
+
+test('the A5o and AKo ranking on A32 reverses when removing only the twelve offsuit wheels',()=>{
+  assert.deepEqual(values('wheel',0),[100,29.5,51,94.5]);
+  assert.deepEqual(values('wheel',1),[12,16,5.655,7.54]);
+  assert.deepEqual(values('wheel',2),[87.86,87.74,86.46,87.5]);
+  assert.deepEqual(values('wheel',3),[88.93,89.31,43.94,79.73]);
+  assert.deepEqual(values('wheel',4),[87.86,91.46,87.74,61.01]);
+  assert.deepEqual(values('wheel',5),[81.57,44.5,77.61,39.63]);
+});
+
+test('bottom full house has no redraw against the other full house or quads',()=>{
+  assert.deepEqual(values('house',0),[27.5,93.5,89.5,55.5]);
+  assert.deepEqual(values('house',1),[1.29,1.33,2.2,1.2]);
+  assert.deepEqual(values('house',2),[93.53,72.51,0]);
+  assert.deepEqual(values('house',3),[77.07,0,0]);
+  assert.deepEqual(values('house',4),[1.92,14.04,1.92,.3]);
+  assert.deepEqual(values('house',5),[44.4,18.68,7.74,13.3]);
+});
+
+test('the SB jam removes A9o and changes what a king kicker is worth specifically against top pair',()=>{
+  assert.deepEqual(values('nines',0),[98.5,0,93,0]);
+  assert.deepEqual(values('nines',1),[2.25,3.63,8.535,10.92]);
+  assert.deepEqual(values('nines',2),[6.86,4.77,20.2,13.78]);
+  assert.deepEqual(values('nines',3),[71.89,72.17,72.4,64.12]);
+  assert.deepEqual(values('nines',4),[72.4,76.99,64.12,77.58]);
+  assert.deepEqual(values('nines',5),[67.05,50.23,54.26,40.41]);
+});
+
+test('K8 and K7 unblock opposite two pairs in a pool where raising more often is not monotone with depth',()=>{
+  assert.deepEqual(values('kings',0),[12,60,25,55.5]);
+  assert.deepEqual(values('kings',1),[4,6,6,4]);
+  assert.deepEqual(values('kings',2),[85.5,84.01,66.54,41.27]);
+  assert.deepEqual(values('kings',3),[63.12,38.84,66.61,40.3]);
+  assert.deepEqual(values('kings',4),[39.9,26.06,35.48]);
+  assert.deepEqual(values('kings',5),[8.95,43.8,17.11,7.89]);
 });
