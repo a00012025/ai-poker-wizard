@@ -8,6 +8,7 @@ import {branchTurnSuits} from './study/content/turn/branch-turn-suits.js';
 import {branchTurnSeven} from './study/content/turn/branch-turn-seven.js';
 import {branchTurnMovement} from './study/content/turn/branch-turn-movement.js';
 import {branchTurnLinks} from './study/content/turn/branch-turn-links.js';
+import {branchTurnPaired} from './study/content/turn/branch-turn-paired.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -279,4 +280,50 @@ test('the high-card hand wants a nine to fold much more often than the made pair
   compare(l,'Ks9c','Qh9h',[35,6,3]);
   assert.equal(g('Tc')[1],-1);
   assert.deepEqual(lastPlot(l),[8.29,13.63,11.36,78.87]);
+});
+
+const paired=key=>branchTurnPaired.find(l=>l.id==='branch-turn-paired-'+key);
+test('on QQ66 the ace kicker crosses a price threshold without changing the assumed bettor mix',()=>{
+  const l=paired('six');
+  compare(l,'7c6c','As8d',[42,2,0]);
+  compare(l,'Tc9d','As8d',[6,4,34]);
+  assert.deepEqual(lastPlot(l),[15.1,28.57]);
+  assert.ok(body(l).includes('假設'));
+});
+
+test('on JJ88 a weak full house improves the price available against a mix of KJ and T9',()=>{
+  const l=paired('jack');
+  compare(l,'Tc9d','Ad6s',[14,4,26]);
+  compare(l,'KcJs','Ad6s',[44,0,0]);
+  compare(l,'Tc9d','As8s',[0,2,42]);
+  compare(l,'KcJs','As8s',[43,0,1]);
+  compare(l,'Js8c','As8s',[44,0,0]);
+  assert.deepEqual(lastPlot(l),[39.29,23.81]);
+  assert.ok(body(l).includes('假設'));
+});
+
+test('the low heart saves one loss versus a higher heart but converts five chops against A8',()=>{
+  const l=paired('kicker');
+  compare(l,'Ac5d','7h6c',[33,0,11]);
+  compare(l,'Ac5h','7h6c',[34,0,10]);
+  compare(l,'Ac5d','As8d',[0,22,22]);
+  compare(l,'Ac5h','As8d',[9,17,18]);
+  assert.deepEqual(lastPlot(l),[92.32,33.97,93.89,45.97]);
+});
+
+test('the same ten gives the villain a straight, or ours instead with KQ',()=>{
+  const l=paired('heart');
+  const win=compare(l,'KhQd','Qs9c',[38,4,2]);
+  const loss=compare(l,'QdTh','Qs9c',[14,27,3]);
+  assert.deepEqual([win('Tc')[2],loss('Tc')[4]],[4,4]);
+  assert.deepEqual(lastPlot(l),[90.48,15.6,61.5,12.4]);
+});
+
+test('under a fixed passive river the same extra A6 call hurts 77 but rewards 99',()=>{
+  const l=paired('pair');
+  compare(l,'7s7d','As6c',[2,4,38]);
+  compare(l,'9s9c','As6c',[39,2,3]);
+  compare(l,'9s9c','8s5c',[4,0,40]);
+  assert.deepEqual(lastPlot(l),[-6.74,1.04]);
+  assert.ok(body(l).includes('假設'));
 });
