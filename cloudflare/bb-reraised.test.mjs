@@ -24,6 +24,7 @@ const read=(key,idx)=>byKey(key).sections[idx].chart.rows.map(row=>row[1]);
 
 const spots=[
   ['small-kicker',20,'BTN','6','oop','king','AA','Kh4d3c','Qh4d3c'],
+  ['second-pair',20,'BTN','6','oop','broad','JTs','AdKh9h','AdTh9h'],
   ['ranges',40,'HJ','9.3','oop','pairLow','K9o','Th3h3d','9h3h3d'],
   ['kicker',35,'CO','8.8','oop','king','KQs','Kh9d5h','Kh7d5h'],
   ['fives',35,'CO','8.8','ip','pairLow','55','Ah5d5c','Th5d5c'],
@@ -171,6 +172,17 @@ test('on K43 K6s beats KJs against BB and keeps 32 straight runouts against king
   assert.deepEqual(read('small-kicker',7),[26.03,72.26,62.28,17.72]);
   const {nodeIds,examples}=readerData(byKey('small-kicker')).lesson;
   for(const id of ['d20-BTN-BB-3','br-c17-BB-BTN-R6'])assert.equal(examples[nodeIds.indexOf(id)],'K6s');
+});
+
+test('AK9 has the same two-pair edge against UTG+1 and BTN but second pairs and missed hands reverse the betting order',()=>{
+  assert.deepEqual(read('second-pair',0),[71.62,21.63,44.43,84.15]);
+  assert.deepEqual(read('second-pair',1),[29.42,12.77,24.88,8.47]);
+  assert.deepEqual(read('second-pair',2),[2.7,0,10.56,7.32]);
+  assert.deepEqual(read('second-pair',3),[19.77,1.84,7.78,11.96]);
+  assert.deepEqual(read('second-pair',4),[16.14,42.28,30.09,25.49]);
+  assert.deepEqual(read('second-pair',5),[14.34,67.88,20.3,88.18]);
+  assert.deepEqual(read('second-pair',6),[24.92,50.97,24.91,50.99]);
+  assert.deepEqual(read('second-pair',7),[44.43,84.15,37.17,10.1]);
 });
 
 test('on Q96 JJ faces twice as many top pairs as on K96, and the same BB lead reverses on matched rainbow boards',()=>{

@@ -1,11 +1,12 @@
 import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {rate} from '../../third-weights.js';
+import {handCombos} from '../../frequency.js';
 import {showdown} from './deep-family.js';
 import {bbPot} from './bb-reraised-study.js';
 import {reraiseLesson} from './reraise-depth-study.js';
 import {boards} from './small-depth-study.js';
-import {caller,firstBets,shares,topPair,versus} from './short-report-study.js';
+import {caller,equity,firstBets,portion,range,shares,topPair,versus} from './short-report-study.js';
 
 const low=bbPot(20,'BTN','king'),shortCall='br-c17-BB-BTN-R6';
 const kickers=['Ks6s','KsJs'];
@@ -80,4 +81,79 @@ const smallKicker=reraiseLesson('bb-small-kicker',low,'AA',{
   resolution:'兩手幾乎一樣。K♠️5♠️ 約 68.14%，K♠️6♠️ 約 68.26%。只看對手剛好有暗三條，能看清楚後門順子的差別。碰到其他牌，順子的補牌和被自己擋掉的組合都會跟著變。'
 });
 
-export const bbShort=[smallKicker];
+const early=bbPot(20,'UTG+1','broad'),late=bbPot(20,'BTN','broad');
+// The paired examples arrive in different orders and with different suits.
+// Preserve each reported board, but always compare AK9 before AT9 here.
+const sameRanks=m=>['AK9','AT9'].map(label=>boards(m).find(r=>r.label===label));
+const jackTen='JsTs';
+
+const secondPair=reraiseLesson('bb-second-pair',late,'JTs',{
+  seat:'BB',also:[early],tags:['UTG+1','多高張','第二對','兩對','卡順'],
+  focusByNode:{[caller(late)]:'KJo',[caller(early)]:'KQo'},
+  title:'從 AK9 換到 AT9，為什麼大盲對前位少打，對 BTN 卻多打？',
+  intro:'20bb，BTN 開到 2bb，小盲蓋。大盲拿 J♠️T♠️ 加到 6bb，BTN 跟。翻牌 A🔷K❤️9❤️。接著把 K❤️ 換成 T❤️，變成 A🔷T❤️9❤️。',
+  question:'拿 JT，當然比較喜歡後面這張。可是大盲拿 AA、KK 加注的組合那麼多，整體會不會還是更想打 AK9？',
+  feedback:'先用 UTG+1 開池的兩張翻牌當對照。數到兩對以上，兩種位置看起來都比較適合打 AK9。接著往下看第二對，再數還剩多少連一對都沒有的牌。',
+  sections:[
+    {title:'同樣開到 2bb 再跟到 6bb，下注方向反過來了',paragraphs:[
+      'UTG+1 開池的例子，翻牌是 A❤️K🔷9❤️ 和 A❤️T🔷9❤️。前一張大盲打七成多，換成 T 以後，只打兩成多。',
+      'BTN 開池，大盲在 A🔷K❤️9❤️ 只打四成多。換成 A🔷T❤️9❤️，卻一口氣打到八成多。兩個底池都是 13.5bb，身後都還有 14bb。',
+      '注意一下花色。前位這組有 A❤️，按鈕這組是 A🔷。可以分別看兩個位置裡換一張 K 或 T 的變化。等一下再固定大盲的一手牌，另外檢查紅心放在哪裡有多少影響。'
+    ],chart:chart('大盲先行，在兩個位置各打多少？',()=>[early,late].flatMap(m=>sameRanks(m).map(r=>[
+      '對 '+m.opener+' '+r.label,r.bet
+    ])),'大盲加到 6bb 的部分占對 UTG+1 的約 2%、對 BTN 的約 3%。大盲翻前直接推的牌不在這裡。')},
+    {title:'只看 AK9，大盲兩次都多出約十六個百分點的強牌',paragraphs:[
+      '這張翻牌很容易看出大盲的好處。AA 和 KK 都有機會翻成暗三條，AK 可以做成頂兩對。就算對手拿 K9 跟進來，翻到底兩對也很容易付錢。',
+      '對 UTG+1，大盲的兩對以上約 29%，對手約 13%。換成對 BTN，大盲約 25%，對手剩約 8%。連兩家的比例差距都很接近。',
+      '可是下注率一邊七成多，一邊四成多。接著換個問題。大盲有這些大牌的同時，還要帶著多少中等牌力或什麼都沒中的牌一起打？'
+    ],chart:chart('AK9 上，兩對以上占兩家各自範圍多少？',()=>[early,late].flatMap(m=>{
+      const [r]=sameRanks(m);
+      return ['BB',m.opener].map(p=>[p==='BB'?'BB 對 '+m.opener:p,
+        portion(range(m,p,r.board),x=>x.category>=2)]);
+    }),'按翻前到達的組合數加權，先不指定大盲手上拿哪一手。')},
+    {title:'先找一批會在 AK9 上配到第二對的牌',paragraphs:[
+      'UTG+1 拿 KQo，開池後遇到大盲 6bb，十二組只有 22.5% 跟注，加起來 2.7 組。拿 KJo 開池，這次一組都不跟。',
+      'BTN 卻有約 10.56 組 KQo 和 7.32 組 KJo 跟進來。這裡要先扣掉翻前沒有開到 2bb 的組合。像 KJo，先有約 8.81 組開到 2bb，碰到 6bb 再跟大約 83%，最後才是 7.32 組。',
+      '還有前面看過的 K6s。BTN 連這手都有 73% 平跟，K7s 和 K8s 更是全跟。輪到大盲，KJo、KTo、K9o 面對 BTN 都只平跟 2bb，反而沒有加到 6bb。'
+    ],chart:chart('誰拿 KQo 和 KJo 跟到 6bb？',()=>[early,late].flatMap(m=>['KQo','KJo'].map(h=>[
+      m.opener+' '+h,handCombos(caller(m),h,'C')
+    ])),'這裡先看翻前，還沒有扣掉公牌上的 K。','call',' 組')},
+    {title:'大盲拿來加注的那些 T 呢？',paragraphs:[
+      '遇到 UTG+1，大盲拿 JTs 主要直接推，約 12% 會加到 6bb。換成 BTN 開池，JTs 加到 6bb 的部分提高到 74%。大盲還有些 T5o、T6o，也會拿來加到 6bb。',
+      '因此在 AK9 上，BTN 有將近兩成第二對，大盲只有不到 2%。換成 AT9，反而是大盲的第二對多一些。剛才的 JT、T6、T5 都在這裡。',
+      '再回頭看 UTG+1 那組 AK9。這次大盲的 K7o、K6o、K5o 都有少量加到 6bb，合起來大盲有約 13% 第二對，跟對手差不多。剛才那個很大的落差只出現在對 BTN 時。'
+    ],chart:chart('BTN 跟注的這一組，只數剛好第二對',()=>shares(late,(r,b)=>r.category===1&&r.hand.includes(b[2])),
+      'AK9 數的是一對 K，AT9 數的是一對 T。兩對、暗三條和口袋對都放在旁邊。')},
+    {title:'換成 T，兩邊沒配到對的比例也交換了',paragraphs:[
+      'AK9 上，BTN 常常有 K。大盲雖然有更多兩對以上，卻還有約 42% 連一對都沒有。BTN 這一段只有約 16%。',
+      'AT9 上，大盲剩約 25% 沒配到對，BTN 卻增加到三成。像 KQ、KJ，原本都是第二對，現在手上只剩高張加一張卡順。',
+      '這時大盲手上拿 JT，就有些牌可以收錢，也有些牌很希望它們現在棄掉。這和自己只有 J 高，想讓對手一對 K 棄牌，是兩個很不同的情況。'
+    ],chart:chart('同樣對 BTN，兩家的高牌各占多少？',()=>shares(late,r=>r.category===0),
+      '高牌裡面還會有順子和同花聽牌，不能把這些組合全部當成對手會棄掉的牌。')},
+    {title:'讓 BTN 拿 K♠️Q☘️，會給 JT 多少壓力？',paragraphs:[
+      '大盲拿 J♠️T♠️。AK9 上只是一張卡順，還有一張 Q 在 BTN 手上。來一張 J 或 T 都追不過一對 K，直接攤牌只有約 14% 權益。',
+      '換到 AT9，大盲現在領先，但對手來 K 或 Q 可以配到更大的一對，來 J 更能做最大順子。自己雖然拿到第二對，仍然有理由讓 KQ 為下張牌付錢。',
+      '再把對手換成 K♠️6♠️。它在 AK9 上依然領先。到了 AT9，來一張 6 都還不夠，JT 已經有約 88% 權益。這兩手原先都是一對 K，現在繼續打的條件差很多。'
+    ],chart:chart('大盲拿 J♠️T♠️，對上兩種 K 的攤牌權益',()=>['KsQc','Ks6s'].flatMap(h=>sameRanks(late).map(r=>[
+      r.label+' 對 '+boardText(h),showdown(r.board,jackTen,h)
+    ])),'各算完 990 種轉河牌。這兩手 BTN 底牌在兩張翻牌都可以出現。')},
+    {title:'把紅心從 K 和 T 挪回 A，剛才的差距還在嗎？',paragraphs:[
+      '只看大盲的 J♠️T♠️。先跟 BTN 完整的平跟範圍比，AK9 約有 25% 權益，AT9 約有 51%。',
+      '把 BTN 的翻前權重固定，改發前面 UTG+1 遇到的 A❤️K🔷9❤️ 和 A❤️T🔷9❤️。兩張牌上，JT 的權益都只改變不到 0.1 個百分點。',
+      '所以光是這手黑桃 JT，第二對的變化在兩種配色都看得到。換成手裡有紅心的牌，或想判斷整個範圍的下注率會變多少，就不能拿這個試算當答案了。'
+    ],chart:chart('保留 BTN 跟注範圍，改用前位那一組公牌',()=>[late,early].flatMap(m=>sameRanks(m).map(r=>[
+      r.label+(m===late?' A🔷':' A❤️'),equity(late,'BTN',r.board,jackTen)
+    ])),'後兩列是換公牌算權益的對照。兩組實際的下注率仍然要回到各自的報表看。')},
+    {title:'大盲少打的那張，按鈕比較容易拿到機會',paragraphs:[
+      '對 BTN 的 AK9，大盲約打 44%。剩下的牌過牌，BTN 輪到時約 67% 會打。換成 AT9，大盲約打 84%，BTN 輪到時約 64% 會打。',
+      '看起來按鈕兩次都常常願意下注。但把大盲的過牌率乘回去，整體有機會看到按鈕先打的局，從一百局約 37 次降到約 10 次。',
+      '回到一開始那個問題。兩張牌面要比較誰更適合下注，可以先數最強的牌。碰到兩對以上的優勢很像，卻走出不同方向時，再往下問，誰拿著一大批第二對，誰還要帶著沒配到對的牌打？'
+    ],chart:chart('對 BTN，每一百次翻牌，誰先下注？',()=>firstBets(late),
+      '圖上都是整個範圍，沒有指定 J♠️T♠️ 本身要下注幾次。')}
+  ],
+  rule:'先看兩家各有多少強牌，再把第二對和高牌拆開。換掉公牌中間那張時，想一下哪幾手翻前跟得最多的牌剛好一起降級。',
+  transfer:'BTN 拿 K♠️T☘️ 跟到 6bb。跟前面那手 KQ 一樣，從 AK9 換到 AT9 就只剩高牌了嗎？',
+  resolution:'KTo 在這裡很特別。AK9 用 K 配到第二對，AT9 卻能改用 T 配到第二對。BTN 翻前約跟 5.64 組 KTo，兩張翻牌都會擋掉其中四分之一，留下約 4.23 組。'
+});
+
+export const bbShort=[smallKicker,secondPair];
