@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.study_equity import _cache_path
+from scripts.study_equity import SELECT_INPUTS, _cache_path
 from scripts.study_family_points import _reader_sources
 from src.solver.strategy import combo_index_for_hand as index
 from src.study.course import postflop_params
@@ -27,7 +27,7 @@ from tests.test_study_turn_followups import (
 @pytest.mark.integration
 def test_all_flop_families_start_with_btn_and_keep_each_legal_history_separate():
     folder = Path(__file__).parents[1] / "cloudflare/study"
-    base = _reader_sources(folder, include_families=True)
+    base = _reader_sources(folder, SELECT_INPUTS)
     public = {(p.label, p.node["board"]) for p, _ in family_plan(base)}
     plan = routes(tiers=["families"])
     assert {(p.label, p.board) for p in plan} == public

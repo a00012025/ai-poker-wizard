@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from requests import HTTPError, Response
 
-from scripts.study_equity import _cache_path
+from scripts.study_equity import SELECT_INPUTS, _cache_path
 from scripts.study_family_points import _reader_sources
 from src.hands.position_constants import POSITION_ORDER
 from src.solver.strategy import combo_index_for_hand
@@ -160,7 +160,7 @@ def test_existing_street_sources_have_exact_parents_and_distinct_prices():
     from src.study.priced_replies import opening_pairs
 
     folder = Path(__file__).parents[1] / "cloudflare/study"
-    base = _reader_sources(folder, include_families=True)
+    base = _reader_sources(folder, SELECT_INPUTS)
     pairs = list(opening_pairs(base))
     assert len([p for p in pairs if not base[p[0]]["line"][1]]) == 156
     assert ("xr-9c", "xr-9c-X") in pairs

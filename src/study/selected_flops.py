@@ -1,4 +1,4 @@
-"""Exact single-raised and four-bet flops outside the 13-board family grid."""
+"""Exact single-raised, three-bet and four-bet flops outside the family grid."""
 
 import re
 from math import isclose
@@ -43,21 +43,18 @@ def _closing_folds(base, key, parent, pot):
 def _source(base, key):
     """Follow a live call back to the actual nonjam size at every raise."""
     parent = base.get(key, {})
-    four = parent.get("against") == 4
-    if four:
-        op, df = parent["opener"], parent["defender"]
-    else:
-        opener = base.get(parent.get("parent"), {})
-        op, df = opener.get("actor"), parent.get("actor")
-        if (
-            op not in POSITION_ORDER[:-2]
-            or df not in ("BTN", "BB")
-            or parent.get("against", 2) != 2
-            or parent.get("opener", op) != op
-            or parent.get("defender", df) != df
-            or not permits_open(opener["actions"])
-        ):
-            raise ValueError(f"Expected a single raise or a four-bet at {key}")
+    # A continuation or a branch has no opener/defender metadata. The
+    # opening seats are the first and second raisers, even when the
+    # original opener is now the caller. Rebuild their exact path below.
+    actions = parent.get("line", [""])[0].split("-")
+    indices = [i for i, a in enumerate(actions) if a.startswith("R")]
+    n = len(indices)
+    if n not in (1, 2, 3) or any(i >= len(POSITION_ORDER) for i in indices[:2]):
+        raise ValueError(f"Expected one to three live raises at {key}")
+    op = POSITION_ORDER[indices[0]]
+    df = POSITION_ORDER[indices[1]] if n > 1 else parent["actor"]
+    if n == 1 and (op not in POSITION_ORDER[:-2] or df not in ("BTN", "BB")):
+        raise ValueError(f"Expected a single raise to BTN or BB at {key}")
     depth = parent["depth"]
     if POSITION_ORDER.index(op) >= POSITION_ORDER.index(df):
         raise ValueError("Invalid opening seats")
@@ -65,11 +62,15 @@ def _source(base, key):
         a["code"] == "C" and not a["jam"] and a["freq"] > 0 for a in parent["actions"]
     ):
         raise ValueError(f"No live nonjam call at {key}")
-    path = []
     node = parent
-    for pos in ((df, op, df, op) if four else (df, op)):
+    path = []
+    for step in range(n, -1, -1):
         if (
-            node.get("actor") != pos
+            node.get("actor") != (op, df)[step % 2]
+            or node.get("against", step + 1) != step + 1
+            or node.get("opener", op) != op
+            or node.get("defender", df) != df
+            or node["positions"] != POSITION_ORDER
             or node["stacks"] != [depth] * 8
             or node["depth"] != depth
             or node["gametype"] != parent["gametype"]
@@ -80,6 +81,8 @@ def _source(base, key):
             raise ValueError(f"Invalid preflop branch at {key}")
         path.append(node)
         node = base.get(node["parent"], {})
+    if op not in ("SB", "BB") and not permits_open(path[-1]["actions"]):
+        raise ValueError(f"Unexpected first-in limp option at {key}")
     raises = []
     for stage in reversed(path):
         expected = (
@@ -96,7 +99,7 @@ def _source(base, key):
             raises.append(code)
     seats = (op, df)
     pot = flop_pot(*seats, raises[-1])
-    if not four and df == "BTN":
+    if n == 1 and df == "BTN":
         _closing_folds(base, key, parent, pot)
     return {
         "mode": "ChipEV",
@@ -128,7 +131,7 @@ def selected_plan(base, selections):
         seen.add((parent, cards))
         source = _source(base, parent)
         op, df = source["equity"]
-        prefix = "f" if base[parent].get("against") == 4 else "srp"
+        prefix = {1: "srp", 2: "three", 3: "f"}[source["line"][0].count("R")]
         label = f"{prefix}{source['depth']:g}-{op.lower()}-{df.lower()}"
         root, checked = (_point(base, label, source, board, x) for x in (False, True))
         _line(root.node, base)

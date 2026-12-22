@@ -5,12 +5,13 @@ import json
 import time
 from collections import Counter
 
-from scripts.study_equity import PRICE_INPUTS, cached_solution, read_sources
+from scripts.study_equity import PRICE_INPUTS, cached_solution
 from scripts.study_family_points import (
     _Batch,
     _batch_options,
     _BudgetReached,
     _provider,
+    _reader_sources,
     _write,
 )
 from src.study.course import postflop_params
@@ -61,10 +62,10 @@ def _options(argv):
 
 
 def _sources(folder):
-    inputs = (*PRICE_INPUTS, "duels", "blinds")
+    inputs = PRICE_INPUTS
     if (folder / "priced-replies.json").exists():
         inputs += ("priced-replies",)
-    _, base = read_sources(folder, inputs)
+    base = _reader_sources(folder, inputs)
     target = folder / "turn-followups.json"
     prior = json.loads(target.read_text()) if target.exists() else {}
     return base, prior
