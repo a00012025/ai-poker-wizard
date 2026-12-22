@@ -1,5 +1,7 @@
 import nodes from '../../data.js';
 import {opposition} from '../../opposition.js';
+import {chart as figure} from '../../lesson-chart.js';
+import {equityWithout,percent,versus} from '../core/defence-ranges.js';
 import {handCombos,pct} from '../../frequency.js';
 
 const co='d40-LJ-CO-2', single='c40-BB-LJ', third='x-MTTGeneral-40.0-F-F-R2.3-F-R6.9-F-F';
@@ -45,7 +47,7 @@ export const coldCourse=[
     id:'cold-cutoff',focus:'AQo',tags:tag40,nodeIds:[co,single,third,'c40-LJ',ljReply],
     title:'40bb 對 LJ，AQo 在 CO 可以 3bet，怎麼坐到 BB 卻不想玩了？',
     intro:'八人等碼 40bb，LJ 開 2.3bb，HJ 蓋。固定 AQo，先看 CO 能怎麼回應，再換到 BB，比較前面一路蓋過來和 CO 已經加到 6.9bb 這兩種情況。',
-    question:'CO 加到 6.9bb，BTN 跟 SB 都蓋。BB 拿 AQo 把剩下 39bb 推進去，跟現在蓋掉比如何？',
+    question:'CO 加到 6.9bb，BTN 跟 SB 都蓋。BB 拿 AQo 把剩下 39bb 推進去，能比蓋牌多賺嗎？',
     feedback:'推比蓋少 0.426bb，跟只少 0.027bb。要看懂這個落差，先回到 CO 的位置，看哪些牌會加到 6.9bb。',
     sections:[
       {title:'第一個位置，CO 要不要先把後面三家趕走？',paragraphs:[
@@ -72,6 +74,14 @@ export const coldCourse=[
         ])),
         insight:'三手在大盲都不值得跟，回到 LJ 卻都願意平跟。判斷冷跟能不能賺，先檢查這筆錢能不能確定買到翻牌。'
       }},
+      {title:'Q 換成同花，兩張牌還擋著同樣的 AK 嗎？',paragraphs:[
+        '再走一次 CO 加到 6.9bb、兩家都蓋、輪到 BB。先選 A♠️Q🔷，再換 A♠️Q♠️。這次連踢腳都不換。拿同花的 AQ，原解有 93.5% 直接推，拿不同花的 AQ 卻全蓋。',
+        '先數最怕遇到的 AK。兩手都擋掉一張 A，CO 都還能拿九組 AKo、三組 AKs。CO 拿 AKo 約 59% 加到 6.9bb，兩桌都留下 5.31 組。再數 AA 和 KK，能拿到的也同樣是三組和六組。光靠擋掉這些大牌，解釋不了為什麼兩手差這麼多。',
+        '試著發出 K♠️8♠️2❤️，假設對手是 A🔷K☘️。A♠️Q♠️ 已經有九張黑桃能在轉牌做成同花，拿 A♠️Q🔷 則要轉、河連來兩張黑桃。如果下一張是 A❤️，兩手都中了 A，領先的仍然是 AK 的兩對。這種能改靠同花追上去的牌面，是同花 AQ 額外的機會。',
+        '現在看 AJs。它也有相同的同花機會，遇到 AQ 卻落後。原解一樣大多推，推只比蓋多 0.014bb。AQs 推比蓋多 1.103bb。把兩手都當成一定要推，會高估 AJs 的優勢。'
+      ],chart:figure('40bb，BB 面對 CO 的 3bet，跟或推比蓋牌多賺多少？',()=>
+        ['AQo','AQs','AJs'].flatMap(h=>[[h+' 跟',ev(third,h,'C')],[h+' 推',ev(third,h,'RAI')]]),
+        'AQs 最重要的是別蓋。跟和推只差 0.004bb，落在可能的收斂誤差內。LJ 和 CO 還有後續行動，不能拿這個差距直接反推攤牌勝率。',['call','jam','call','jam','call','jam'],'bb',2)},
     ],
     rule:'先確認誰開池、誰已經 3bet，再算跟注要補多少、能不能結束翻前行動。這三個條件都會改變同一手牌的價值。',
     transfer:'CO 3bet 之後，BB 拿 AKo 跟 AQo 只差一張，能一起蓋嗎？',
@@ -128,7 +138,7 @@ export const coldCourse=[
         '原解是負 0.205bb。現在把 UTG 換成 UTG+1，原解接卻多 0.584bb。再往後到 BTN 多 6.910bb。少了開池者接下來要做什麼，同樣一個價格可以把方向判斷錯。',
       ],chart:across('開池位置變動，BB 拿 AQo 接 SB 全下',shove,'AQo','C')},
       {title:'看 SB 推多寬，也要看多出哪些牌',paragraphs:[
-        'SB 對 UTG 推約 3.95%，換 UTG+1 推約 5.13%。指定 AQo 以後，前一段約 42.6 組，後一段約 56.4 組。後者多了一些 88、AJo。AQo 壓制 AJo，遇到 88 也還有兩張高牌。',
+        'SB 對 UTG 推約 3.95%，換 UTG+1 推約 5.13%。指定 AQo 以後，前一段約 42.6 組，後一段約 56.4 組。後者多了一些 88、AJo。AQo 壓制 AJo，遇到 88 也還有兩張高牌。這兩手都會改善 AQo 的勝率嗎？',
         '只拿 SB 那段攤牌，估計勝率從約 46.7% 升到 48.8%。這兩個數字沒有算開池者是否再跟。就算他最後真的蓋了，這個蓋牌本身也可能改變 SB 剩下的組合分布。',method,
       ],chart:chart('只對 SB 的 3bet jam 攤牌',sb.slice(0,2).map((k,i)=>[positions[i]+' 開',equity(k,'AQo','RAI')]),'%')},
       {title:'那 UTG 要接多少，才會讓這手翻成負的？',paragraphs:[
@@ -148,6 +158,15 @@ export const coldCourse=[
         ]),
         insight:'兩家位置相鄰，作為開池者拿 AQo 都可以接。真正一格就翻過去的是大盲，這時候能不能關門比位置名稱更重要。'
       }},
+      {title:'回來拆剛才的 88 和 AJo',paragraphs:[
+        '固定 UTG+1 開、SB 推，BB 拿 AQo。先看其中一手。SB 遇到 UTG 開池，拿 AJo 幾乎都在跟或小加。換成 UTG+1 開，AJo 有 29% 推。排除 BB 的 A，九組乘上 29%，多了 2.61 組。AQo 打它約有 74% 勝率。假如小盲把這些 AJo 全部拿回去跟注，AQo 對全下範圍的估計勝率從 48.78% 降到 47.57%。',
+        '再把 AJo 放回去，只抽走 88。這次沒有擋到 8，六組乘上 74% 推，多了 4.44 組，數量比 AJo 多。但 AQo 打 88 約有 44.7% 勝率，連打平所需的 45.2% 都不到。把 88 抽走，AQo 的平均勝率反而上升。',
+        '把位置換晚，SB 會拿更多牌推。想知道 BB 哪些牌開始能接，先找新加進來的是被自己壓制的牌，還是原本就領先自己的牌。再回到開池者還沒蓋牌的問題，確認剛剛估出來的優勢有沒有大到足以承擔第三家跟進的風險。'
+      ],chart:figure('UTG+1 開，BB 的 AQo 只對上 SB 全下範圍的估計勝率',()=>{
+        const g=versus(sb[1],'AQo','RAI');
+        return [['原範圍',percent(g.eq)],['少 88',equityWithout(g,['88'])],['少 AJo',equityWithout(g,['AJo'])],
+          ['兩手都少',equityWithout(g,['88','AJo'])]];
+      },'每次從同一批 56.43 組開始。抽掉兩手還剩 47.82%，仍高於 UTG 開的 46.73%。其他手牌的頻率也變了。這是單挑試算，沒有重算第三家的反應。')},
     ],
     rule:'跟全下以前，先確認後面還有沒有人能跟進。單挑只賺一點點的牌，第三家偶爾跟進就可能讓跟注變成負 EV。',
     transfer:'如果 SB 也蓋，BB 面對 UTG 開池，拿 AQo，還要這麼保守嗎？',
@@ -198,10 +217,11 @@ export const coldCourse=[
   },
   {
     id:'cold-five',focus:'A5s',tags:[...tag25,'HJ','CO','BTN','3bet jam'],
-    nodeIds:[small[5],...small.slice(0,5),...shove,sb[5],'c25-BB-BTN',buttonSmall,buttonJam],
+    nodeIds:[small[5],...small.slice(0,5),...shove,sb[5],'c25-BB-BTN',buttonSmall,buttonJam,blindReply],
+    focusByNode:{[blindReply]:'QJo'},
     title:'A5s 可以推回去，為什麼不能接同樣的 25bb？',
-    intro:'25bb，BTN 開 2.1bb，SB 加到 6bb，BB 拿 A5s，解裡直接推。換成 SB 先推，BB 跟注一樣要多放 24bb。投入的錢一樣，結果會差多少？',
-    question:'同樣是把 25bb 全部打光，這兩個決策相對蓋牌的 EV 差多少？',
+    intro:'25bb，BTN 開 2.1bb，SB 加到 6bb，BB 拿 A5s，解裡直接推。換成 SB 先推，BB 跟注一樣要多放 24bb。投入的錢一樣，結果會差多少？最後再把 A5s 換回 BTN，看看 SB 的 QJo 願不願意多付 19bb。',
+    question:'同樣是把 25bb 全部打光，這兩個選擇各自跟蓋牌比，賺賠差多少？',
     feedback:'面對小 3bet 推回去有 0.416bb，面對直接推跟注是負 1.168bb。相差 1.584bb，但這個差距不能全部解釋成 BB 有沒有打蓋對手的機會。',
     sections:[
       {title:'SB 選小 3bet，哪一家開池時 BB 開始能推？',paragraphs:[
@@ -231,6 +251,19 @@ export const coldCourse=[
         ])),
         insight:'兩欄的 BTN 都等到大盲蓋牌。輪回 BTN 接全下時，價格便宜了 1.1bb，也確定可以單挑攤牌。'
       }},
+      {title:'自己領先的 QJo，會希望他接嗎？',paragraphs:[
+        '固定最後這一手。BTN 拿 A5s 開 2.1bb，SB 加到 6bb，BB 蓋，BTN 推。這一條線可以直接查到小盲的回應。小盲拿 QJo 全蓋，拿 T9s 卻全接。先前的 3bet 只留下約 2.88 組 QJo 和 0.44 組 T9s，兩手都沒被 A5s 擋住。',
+        '假如 QJo 接下來，A5s 單挑有約 58.73% 勝率。從按鈕位決定反推的那一刻開始，要再放 22.9bb。跟完兩人各 25bb，另有大盲和前注，最後是 52bb。所以這次反推約能拿回 52 × 58.73% − 22.9 = 7.64bb。',
+        '可是小盲如果棄牌，BTN 相對現在蓋掉可以多拿整個 10.1bb。讓 QJo 接進來少賺 2.46bb。要讓對手的跟注比棄牌更好，A5s 得有超過 (22.9 + 10.1) ÷ 52，約 63.5% 的攤牌勝率。這跟推進去有沒有正收益，是兩個不同的門檻。',
+        '換到 SB，他還要補 19bb。A5s 當然希望 QJo 棄牌，但 SB 看不到這兩張牌，得拿 QJo 去跟 BTN 所有會反推的牌比。原解這樣跟比蓋少賺 0.281bb，換成 T9s 則多 0.733bb。'
+      ],chart:figure('BTN 用 A5s 反推，各種結果比現在蓋牌多拿多少？',()=>{
+        const call=nodes[buttonSmall].depth-2.1,pot=nodes[blindReply].pot+19;
+        const smallRaise=versus(sb[5],'A5s','R6');
+        return [['SB 蓋牌',nodes[buttonSmall].pot],...['QJo','T9s','22','AA'].map(h=>{
+          const {eq}=smallRaise.kept.find(x=>x.name===h);
+          return [h+' 接',+(pot*eq-call).toFixed(3)];
+        })];
+      },'每列固定小盲的一手牌做單挑估算。QJo 跟注是假設，原解的 QJo 會蓋。四手牌的權重不同，不能把這幾列直接平均成推的 EV。',null,'bb')},
     ],
     rule:'分開估主動推和接全下的價值。即使對手直接推的牌比較弱，跟注也沒機會讓他蓋牌，後面甚至還有人可以跟進。',
     transfer:'SB 加到 6bb，BB 拿 A5s 如果只跟，是負 EV 嗎？',
