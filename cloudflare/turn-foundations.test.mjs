@@ -58,3 +58,44 @@ test('same 8bb pot in both blind histories does not imply the same remaining ran
   assert.deepEqual(values[3],[98.2,53.1,41.4]);
   assert.deepEqual(values[4],[100,0,98.7,0]);
 });
+
+test('bet-call depth comparisons preserve the flop fraction and price each real turn continuation',()=>{
+  const {lesson,values}=series('barrel-depth','turn_bc');
+  assert.deepEqual(lesson.nodeIds.slice(0,3).map(k=>[nodes[k].pot,nodes[k].line[1]]),[
+    [9.1,'X-R1.8-C'],[9.5,'X-R1.9-C'],[10.1,'X-R2-C']
+  ]);
+  assert.deepEqual(values[0],[74.5,61,53.2]);
+  assert.deepEqual(values[1],[80.3,56.5,.6]);
+  assert.deepEqual(values[2],[73,72.7,72.6]);
+  assert.deepEqual(values[3],[0,57.9,74.4,86]);
+  assert.deepEqual(values[4],[-.071,-.001,.043]);
+});
+
+test('calling and check-raising an open-ender move differently against LJ and BTN despite similar barrel rates',()=>{
+  const {lesson,values}=series('barrel-position','turn_bc');
+  assert.deepEqual(lesson.nodeIds.slice(0,2).map(k=>nodes[k].actor),['BTN','LJ']);
+  assert.deepEqual(values[0],[61,60.8]);
+  assert.deepEqual(values[1],[34.7,50.1]);
+  assert.deepEqual(values[2],[68.9,22.8]);
+  assert.deepEqual(values[3],[32.2,58.3,69.1,10.4]);
+});
+
+test('the 3bet example keeps the 26.9bb pot but separates calling a stab and betting the flop',()=>{
+  const {lesson,values}=series('barrel-three','turn_bc');
+  assert.deepEqual(lesson.nodeIds.slice(0,2).map(k=>[nodes[k].pot,nodes[k].line[1]]),[
+    [26.9,'R4.5-C'],[26.9,'X-R4.5-C']
+  ]);
+  assert.deepEqual(values[0],[41.4,2.1]);
+  assert.deepEqual(values[1],[18,31]);
+  assert.deepEqual(values[2],[79.9,0,.4,0]);
+  assert.deepEqual(values[3],[27.7,27.9,31.6]);
+  assert.deepEqual(values[4],[-.315,2.222]);
+});
+
+test('on 7659 a single eight completes the straight, the board itself is gapped',()=>{
+  for(const id of ['core-turn-xx','core-turn-check-position']){
+    const chapter=core.find(l=>l.id===id);
+    const body=[chapter.rule,...chapter.sections.flatMap(s=>s.paragraphs)].join(' ');
+    assert.doesNotMatch(body,/四張(?:牌)?(?:相?連在一起|連張)|四連面/);
+  }
+});
