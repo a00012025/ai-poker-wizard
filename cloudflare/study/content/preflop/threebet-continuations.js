@@ -554,7 +554,7 @@ export const threebetContinuations=[
         chart:{
           label:'LJ 加到 21bb 的範圍，扣除 HJ 底牌前後的估計組合數',unit:' 組',colors:null,
           rows:[['未扣底牌',+versusLJ[0].raw.toFixed(2)],...versusLJ.map((g,i)=>['拿 '+samples[i],+g.weight.toFixed(2)])],
-          insight:'KQo 與 KQs 擋掉的組合幾乎相同。圖中用各手牌的到達權重和回加頻率重建，部分頻率是近似值。不到一組的細微落差不適合拿來決定跟或蓋。',
+          insight:'扣掉 KQo 或 KQs，LJ 會加到 21bb 的範圍都剩不到 35 組。兩手擋掉的組數只差 0.03 組，換成同花能多贏多少更值得算。',
         },
       },
       {

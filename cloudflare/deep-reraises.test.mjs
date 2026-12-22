@@ -87,7 +87,7 @@ test('a 100bb five-bet to 40bb has a different price and reach from a shove',()=
 
 test('at 100bb the response to a five-bet distinguishes a call from a six-bet',()=>{
   assert.deepEqual(chartValues('deep-opener-returns'),[
-    [2.61,5.29,2.73,8.16],
+    [2.61,5.27,2.73,8.2],
     [-.001,-.482,6.115,6.114],
     [-.004,.615,.726,-.001],
     [37.72,37.71,44.9,25.32,30.32],

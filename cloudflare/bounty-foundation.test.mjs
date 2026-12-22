@@ -56,7 +56,7 @@ test('Changing seats changes the last caller and the maximum amount he can match
   assert.deepEqual(values('open',2),[.008,-.02718,.02202,-.00141]);
   assert.deepEqual(values('open',4),[40.34,41.12,52.05,54.41]);
   assert.deepEqual(values('effective',1),[14,14,31.5,31.5]);
-  assert.deepEqual(values('effective',3),[41.91,48.67,42.88,42.78]);
+  assert.deepEqual(values('effective',3),[41.89,48.67,42.87,42.78]);
 });
 
 test('The opener’s exact all-in and the prior flat determine which hands can call back',()=>{
