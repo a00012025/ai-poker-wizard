@@ -3,6 +3,9 @@ import test from 'node:test';
 import {core,neighbors} from './study/catalog.js';
 import {readingPage} from './study/reader.js';
 import {articleText} from './study/documents.js';
+import {suitDecisions} from './study/suit-decisions.js';
+import {replyEquity} from './study/reply-equity.js';
+import thin from './study/thin-replies.json' with {type:'json'};
 
 const find=slug=>core.find(l=>l.id==='core-turn-barrel-'+slug);
 test('only legal rivers are dealt to both seats and their counterfeited two pairs are described in the copied lesson',()=>{
@@ -20,7 +23,31 @@ test('only legal rivers are dealt to both seats and their counterfeited two pair
     'K❤️9❤️ | 9🔷6☘️ | 6 | 0 | 38 | 13.64%'
   ])assert.ok(md.includes(line),line);
   assert.ok(md.includes('A♠️')&&md.includes('兩對'));
+  // A tiny amount of LJ QQ survived both bets, below the per-suit cutoff.
+  assert.ok(md.includes('0.0062'));
 });
+
+for(const [slug,rows] of [
+  ['check-spade',[
+    '8❤️8🔷 | A♠️5❤️ | 32 | 0 | 12 | 72.73%',
+    '8♠️8🔷 | A♠️5❤️ | 33 | 0 | 11 | 75.00%',
+    '8❤️8🔷 | K🔷T☘️ | 2 | 0 | 42 | 4.55%',
+    '8♠️8🔷 | K🔷T☘️ | 11 | 0 | 33 | 25.00%'
+  ]],
+  ['raise-seats',[
+    '9❤️8❤️ | A❤️Q♠️ | 38 | 0 | 6 | 86.36%',
+    '9❤️6❤️ | A❤️Q♠️ | 38 | 0 | 6 | 86.36%',
+    '9❤️8❤️ | J♠️T♠️ | 31 | 0 | 13 | 70.45%',
+    '9❤️6❤️ | J♠️T♠️ | 30 | 0 | 14 | 68.18%'
+  ]]
+]){
+  test(slug+' contrasts the rivers changed by a single blocker in both matchups',()=>{
+    const l=core.find(l=>l.id==='core-turn-'+slug);
+    assert.equal(readingPage(l).match(/data-river-card=/g)?.length,44);
+    const md=articleText(neighbors(l));
+    for(const row of rows)assert.ok(md.includes(row),row);
+  });
+}
 
 test('a board straight can split the pot, while a fourth club makes a flush for just one player',()=>{
   const shared=find('three');
@@ -41,9 +68,23 @@ test('The K9 lesson follows the changing BB range from the initial raise through
   assert.deepEqual(shove[0],[20.8,17.8]);
   assert.deepEqual(shove[1],[100,0,0]);
   assert.deepEqual(shove[2],[89.8,16.5,91.8,15.9]);
-  assert.deepEqual(shove[3],[7.008,-6.302,6.001,-6.814]);
-  assert.deepEqual(shove[4],[19.1,20.8,19.8,17.8]);
-  assert.deepEqual(shove[5],[.709,.707,-.664,-.814]);
+  assert.deepEqual(shove[3],[16.49,15.95,10.01,10.24]);
+  assert.deepEqual(shove[4],[7.008,-6.302,6.001,-6.814]);
+  assert.deepEqual(shove[5],[19.1,20.8,19.8,17.8]);
+  assert.deepEqual(shove[6],[.709,.707,-.664,-.814]);
+});
+
+test('removing all 87 from K9 callers is valid even for very rare suits in both seats',()=>{
+  const ids=find('shove').nodeIds.filter(id=>id.endsWith('-vs-RAI'));
+  const shares=ids.map(id=>{
+    const draws=['87s','87o'].flatMap(key=>suitDecisions(id,key));
+    for(const [combo,reach,...freq] of thin[id].rows)
+      if(combo[0]+combo[2]==='87')draws.push({combo,reach,freq});
+    for(const row of draws)assert.deepEqual(row.freq,[0,1],row.combo);
+    const mass=draws.reduce((total,r)=>total+r.reach,0);
+    return +(100*mass/replyEquity(id,'Kh9h').call.mass).toFixed(2);
+  });
+  assert.deepEqual(shares,[9.02,7.97]);
 });
 
 test('an eight beats KJ but can no longer save K8 from two pair, while JT still has eight clean outs',()=>{

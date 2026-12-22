@@ -22,7 +22,8 @@ test('the BB probe lesson compares the two actual 1.15bb prices and separates ba
   assert.deepEqual(values[0],[23.7,74.8]);
   assert.deepEqual(values[1],[14.5,8.4]);
   assert.deepEqual(values[2],[.3,80]);
-  assert.deepEqual(values[3],[98.4,0,99.2,.1]);
+  assert.deepEqual(values[3],[89.1,2.2,29.3,69.5]);
+  assert.deepEqual(values[4],[98.4,0,99.2,.1]);
   const decision='c30-LJ-7d6c5c-X-X-9c-vs-R1p15';
   assert.ok(lesson.nodeIds.includes(decision));
   assert.deepEqual(['KdQh','KcQd'].map(c=>suitDecision(decision,c).equity),[.226,.396]);
@@ -45,6 +46,9 @@ test('turn probes distinguish a spade blocker from a made pair that can check an
   assert.deepEqual(values[2],[62.7,.1,6.1,5.8]);
   assert.deepEqual(values[3],[73.2,62.7,54.1]);
   assert.deepEqual(values[4],[1.071,-.614]);
+  // Each bucket contributes points to equity against the whole bet, after
+  // removing both cards of that particular 88 from the betting range.
+  assert.deepEqual(values[5],[11.18,19.85,30.94,32.58,0,.39]);
 });
 
 test('same 8bb pot in both blind histories does not imply the same remaining range',()=>{

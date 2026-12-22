@@ -120,7 +120,8 @@ test('after the flop raise, very few top pairs but almost all K9 and K7 check in
 
 test('follow the actual responses to a flop raise with both preflop paths preserved',()=>{
   const eights=lesson('eights'),over=lesson('overpairs');
-  assert.deepEqual(columns(eights).at(-1),[99.8,78.5,35.7,99.8]);
+  assert.deepEqual(columns(eights)[5],[99.8,78.5,35.7,99.8]);
+  assert.deepEqual(columns(eights)[6],[50.9,0,31.8,0]);
   assert.deepEqual(columns(over)[5],[0,0,100,100]);
   assert.ok(eights.nodeIds.includes('hj3-Ad6s2h-X-vs-R1p5-vs-R7p45'));
   assert.ok(over.nodeIds.includes('hj3-7d6c5c-X-vs-R3p8-vs-RAI'));
@@ -128,7 +129,9 @@ test('follow the actual responses to a flop raise with both preflop paths preser
 
 test('a club in TT has distinct effects on how often CO calls and how much TT wins in those calls',()=>{
   const ten=lesson('club-ten'),five=lesson('ace-five');
-  assert.deepEqual(columns(ten).at(-1),[24.6,26.3,42,43.9]);
+  assert.deepEqual(columns(ten)[5],[24.6,26.3,42,43.9]);
+  assert.deepEqual(columns(ten)[6],[100,100,.2,.2]);
+  assert.equal(ten.sections.filter(s=>s.chart)[6].chart.unit,'%');
   assert.deepEqual(columns(five).at(-1),[0,30.8,0,0]);
   assert.ok(ten.nodeIds.includes('f80-co-btn-7d6c5c-B-vs-RAI'));
   assert.ok(five.nodeIds.includes('f80-lj-sb-7d6c5c-B-vs-R22p8'));

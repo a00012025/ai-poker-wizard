@@ -59,6 +59,8 @@ test('with the same seats and board, 98s reverses its preference and 88 still be
     assert.ok(n.hands['88'].freq[x]<.001);
   }
   assert.deepEqual(checks.map(n=>+(n.hands['98s'].reach*n.hands['98s'].freq[n.actions.findIndex(a=>a.code==='X')]).toFixed(2)),[.12,3.26]);
+  // 9c removes the flush draw that checked back. 9d blocks a different suit.
+  assert.deepEqual(values(l.topic,3),[.118,.003,.117,3.262,2.47,2.484]);
 });
 
 test('the check-raise leaves BTN facing only the unpaid amount, then both players have about one pot behind',()=>{

@@ -2,6 +2,8 @@ import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {pct} from '../../frequency.js';
 import {replyEquity} from '../../reply-equity.js';
+import {jointDeal} from '../../deal-mass.js';
+import {percent as precise} from './board-measures.js';
 import {bets,margin,percent,rate,share,win} from './turn-measures.js';
 
 const topic='turn_bc';
@@ -170,11 +172,11 @@ const nines={
     {
       title:'先從一個看起來不太合理的數字開始',followCombo:'Kh9h',
       paragraphs:[
-        '對上大盲這一段加注，BTN 拿 QQ 約有 28.5% 權益，拿 K9 卻多了三個百分點。把開池位置換到 LJ，K9 的優勢又縮小了。',
+        '對上大盲這一段加注，BTN 拿 QQ 約有 28.5% 權益，拿 K9 卻多了三個百分點。把開池位置換到 LJ，同一副 K9 的權益又掉回 29.5%。',
         '這裡每手都固定兩張底牌，先扣掉大盲不可能有的組合，再把大盲實際會加到這個尺寸的牌，按頻率一手一手算到攤牌。假設轉牌到這裡就不再下注，才會剛好拿到圖上的比例。'
       ],
       chart:chart('同樣面對 16.25bb，直接發完河牌可以分到多少底池？',()=>showHands(win),
-        'LJ 這條線的 QQ 沒走到這裡。換位置時只比較兩邊都有的 K❤️9❤️。')
+        'BTN 打出這一注的 QQ 還有約 1.49 組。換成 LJ，六種花色合計只剩約 0.0062 組，每一種都少到看不到手牌明細。換位置時只比較 K❤️9❤️。')
     },
     {
       title:'假設大盲只有一對 A',
@@ -226,11 +228,20 @@ const nines={
     }
   ],
   transfer:'如果對手從來不拿一對 A 在這裡加注呢？',
-  resolution:'先找他補進來的牌。換成 96 或 66，K9 那三張 K 不見得夠用。要是連聽順也都拿去跟注，則兩手都少了原本就領先的對象。先改估加注範圍，再比較自己能追過哪些牌。',
+  resolution:'先找他補進來的牌。換成 96，K9 還有六張能追，QQ 卻從兩張變八張。碰上 66，K9 已經沒牌能贏，QQ 還能等兩張 Q。要是連聽順也都拿去跟注，兩手都少了原本就領先的對象。先改估加注範圍，再比較自己能追過哪些牌。',
   rule:'比較兩手抓詐唬的牌，先把對手最常見的價值牌翻開。各發一張讓公牌成對的河牌，再發一張自己的踢腳，看看誰的最佳五張真的改變。'
 };
 
 const shoved=raised.map(id=>id+'-vs-RAI');
+// Every 87 in both reraising ranges calls, including fractional combos.
+// None shares a card with Kh9h. Only four fives and four tens beat it.
+function withoutEightSeven(id){
+  const {call}=replyEquity(id,'Kh9h');
+  const draws=jointDeal(id).find(p=>p.pos==='BB').rows
+    .reduce((n,r)=>r.key.startsWith('87')?n+r.reach:n,0);
+  return precise((call.equity*call.mass-draws*36/44)/(call.mass-draws));
+}
+
 function jamResult(id){
   const {fold,call}=replyEquity(id,'Kh9h');
   const collected=nodes[nodes[id].parent].pot;
@@ -279,11 +290,23 @@ const shove={
       paragraphs:[
         '大盲加注後願意放棄的牌，發完河牌我們原本就能拿到接近九成。推回去可以讓這些聽牌直接失去追上的機會，卻沒有把 A7o 這種比我們大的牌打掉。A7o 面對這一推全部跟。',
         '所以不要一看到對手蓋兩成，就以為這一推把很多更好的牌打掉了。大盲留下來的是 A、兩對、部分強聽牌。真正被跟的時候，我們只剩 16.5% 左右。',
-        '再看 LJ。大盲會拿來接的 96 和 66 讓 K9 更難追，剩下 15.9%。有趣的是，兩個數字看起來都跟大盲需要的 15.9% 差不多。那是他補 9.75bb 的門檻，我們這次要推的是 18.1bb。'
+        '換成 LJ 被跟，剩 15.9% 左右。這個數字剛好跟大盲需要的勝率很像，能直接拿來比較嗎？那是他補 9.75bb 的門檻，我們這次要推的是 18.1bb。'
       ],
       chart:chart('把大盲分成兩組，K❤️9❤️ 各能拿到多少權益？',()=>pairOfRows(({fold,call})=>[
         ['對棄牌',percent(fold.equity)],['對跟注',percent(call.equity)]]),
         '對棄牌的權益是假設對手沒有蓋，兩家直接發完最後一張。實際上他一蓋，我們就拿走整個底池。')
+    },
+    {
+      title:'對手肯拿聽順接，對我們有多重要？',
+      paragraphs:[
+        '還記得上一篇嗎？K9 碰上一對 A7 有五張能追，碰上兩對 96 反而有六張。光看到大盲對 LJ 多了不少 96，還解釋不了為什麼被跟時勝率會下降。',
+        '再看一手我們很希望遇到的牌。對上 87，我們有 36 張河牌能贏，約 81.8%。大盲接 BTN 全下的牌裡，87 占了 9.02%。換成接 LJ 的全下，這手只占 7.97%。差了一個百分點，能影響多少？',
+        '先把兩桌的 87 都抽出來。K9 對剩下的跟注都只有一成左右的勝率，LJ 甚至稍微高一點。假設每一百次被跟，多一次碰上 87，這一次就能從分到一成底池變成八成多。平均下來，整體權益多約 0.7 個百分點，已經夠讓兩桌的高低對調了。'
+      ],
+      chart:chart('K❤️9❤️ 對大盲跟注範圍的攤牌權益',()=>[
+        ...bySeat(shoved,id=>precise(replyEquity(id,'Kh9h').call.equity)),
+        ...bySeat(shoved,withoutEightSeven).map(([name,value])=>[name+' · 扣掉 87',value])
+      ],'只從已經跟注的牌裡扣掉 87s 和 87o，再用剩下的組數算平均。其他牌的打法都沒有改。',null,'%',2)
     },
     {
       title:'把兩種結果都換成 bb',

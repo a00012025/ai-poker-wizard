@@ -2,6 +2,7 @@ import nodes from '../../data.js';
 import {gap,pct} from '../../frequency.js';
 import {boardText} from '../../notation.js';
 import {chart as comparison} from '../../lesson-chart.js';
+import {suitDecisions} from '../../suit-decisions.js';
 import {margin,win} from './turn-measures.js';
 
 const single='c30-BTN-7d6c5c';
@@ -225,6 +226,15 @@ const raised={
   rule:'過牌加注後，先算還剩幾倍底池，再從對手的跟注範圍裡挑一手會被你打掉的牌。讓它看河牌，對你是多一次收錢的機會，還是多一次被反超的風險？'
 };
 
+function retainedStraights(id,name){
+  const index=nodes[id].actions.findIndex(check);
+  const suits=suitDecisions(id,'98s');
+  return ['2h','9c','9d'].map(card=>{
+    const total=suits.reduce((sum,h)=>h.combo.includes(card)?sum:sum+h.reach*h.freq[index],0);
+    return [name+' · '+boardText(card),+total.toFixed(3)];
+  });
+}
+
 const mixed={
   id:'core-mixed-flop',topic:'mixed_flop',title:'綜合翻牌，從翻前重建雙方範圍',
   aim:'固定位置和牌面，比較單加注池與 3bet 底池的打法',
@@ -272,10 +282,21 @@ const mixed={
         }),
         insight:'身為 BB，看到 BTN 跟著過牌，單加注池可以先扣掉幾乎所有 98s。換成 3bet 池，卻還有三組多要防。轉牌想主動打大，先重算會遇到的順子。'
       }
+    },
+    {
+      title:'9☘️ 和 9🔷 都擋了一組，少掉的順子一樣多嗎？',
+      paragraphs:[
+        '回到單加注池，拆開那 0.12 組。9☘️8☘️ 在翻牌有最大順，也有同花聽牌。轉牌如果是 7☘️，甚至會變成同花順。四種花色裡，這一副有 11.5% 會過牌，另外三副各只過 0.1%。',
+        '所以轉牌一發 9☘️，剛才最常慢打的那一副就不可能在對手手裡了。0.118 組裡面扣掉 0.115 組，只剩下 0.003 組。改發 9🔷，卻還有 0.117 組。',
+        '換成 3bet 底池，四副 98s 都有將近八成或更多會過牌。這次哪一張 9 出來，留下的組數就接近多了。'
+      ],
+      chart:comparison('BTN 翻牌跟著過，看到這張轉牌還剩幾組 98s？',()=>[
+        ...retainedStraights(IP,'單加注'),...retainedStraights(three+'-X','3bet')
+      ],'這張圖只算 98s。轉牌發 9，拿一張 8 就有順子，T8 還能做成更大的順子。9☘️ 也讓兩張梅花成花。',null,' 組',2)
     }
   ],
-  transfer:'同樣是翻牌雙方過牌，轉牌改發 9☘️，還能用四組去乘 98s 的過牌率嗎？',
-  resolution:'9☘️ 擋掉了 9☘️8☘️，只剩三組。若這三組在翻牌的過牌率不同，還要逐組加總。下一步可以從花色課開始，看同一格裡的牌為什麼會選不同的行動。',
+  transfer:'單加注池裡，如果轉牌換成 8☘️，對手的 98s 還剩多少？',
+  resolution:'同樣剩 0.003 組。8☘️ 和 9☘️ 擋到的是同一副 9☘️8☘️。不過這次換成拿一張 9 就有順子，所以還得重找對方有多少其他的 9。',
   rule:'先從翻前找出兩家能帶進來的牌，再看上一步行動留下多少組。把後手除以底池，算出還有幾街能收錢，最後才選手牌和下注尺寸。'
 };
 

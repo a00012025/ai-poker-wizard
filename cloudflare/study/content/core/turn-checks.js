@@ -1,6 +1,8 @@
 import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {jointDeal} from '../../deal-mass.js';
+import {legalReplies} from '../../reply-weights.js';
+import {showdownRates} from '../../runout.js';
 import {suitDecision} from '../../suit-decisions.js';
 import {pct} from '../../frequency.js';
 
@@ -60,6 +62,17 @@ const position={
       ],
       chart:chart('BB 的 K🔷7♠️，轉牌先下注的頻率',()=>byOpener(id=>bet(id,'Kd7s')),
         '這手牌對 BTN 還有 52.2% 勝率，對 LJ 有 56.4%。兩邊都贏過一半，卻只有一邊經常願意下注。','raise')
+    },
+    {
+      title:'那麼，LJ 的 AQ 真的比較容易被打掉嗎？',
+      paragraphs:[
+        '剛才的 18.2% 是兩家底牌都翻開，AQ 能分到多少底池。現在把大盲的牌蓋回去。面對 1.15bb，按鈕位拿 A❤️Q♠️ 幾乎都蓋。開池的人換成 LJ，這手牌反而有將近七成跟注。',
+        '想想大盲這一注裡多了什麼。對 BTN 很少打的 K🔷7♠️，對 LJ 也會拿來打。LJ 跟進來，要面對的是這一整段打小注的牌。A❤️Q♠️ 跟注比蓋牌多 0.007bb，BTN 跟注則少了 0.010bb，兩邊都很接近。',
+        '所以要分開問兩件事。第一，LJ 是不是帶了更多沒對、沒梅花的高牌來看轉牌？第二，這些高牌遇到小注，每一手都願意蓋嗎？把 A 換成 K 再看一次。'
+      ],
+      chart:chart('大盲打 1.15bb，A❤️Q♠️ 怎麼回應？',()=>prices.flatMap((id,i)=>[
+        [seats[i]+' 棄牌',rate(id,'AhQs','F')],[seats[i]+' 跟注',rate(id,'AhQs','C')]]),
+        '同一位置剩下的比例拿去加注。兩桌的高牌都可能被打掉，這副 AQ 卻在大盲比較常下注的那桌更常跟。',['fold','call','fold','call'])
     },
     {
       title:'同樣拿 KQ，換一張梅花會怎樣？',
@@ -142,6 +155,22 @@ const kings=kingBoards.map(b=>scene('c30-BTN',b));
 const suited=depths.map(d=>scene('c'+d+'-BTN',kingBoards[1]));
 const priced=kings[1]+'-vs-R4p75';
 const rainbowVersusMono=read=>kings.map((id,i)=>[i?'三張黑桃':'彩虹翻牌',read(id)]);
+
+// Split equity into additive contributions. Fixing our 88 changes both
+// the legal holdings and the denominator, even within a single bet size.
+function spadePoints(hand){
+  const bets=legalReplies(hand,jointDeal(priced).find(p=>p.pos==='BB').rows);
+  const scores=showdownRates(nodes[priced].board,hand,bets.map(r=>r.combo));
+  const points=[0,0,0];
+  let total=0;
+  for(const [i,{combo,reach}] of bets.entries()){
+    const count=Number(combo[1]==='s')+Number(combo[3]==='s');
+    points[count]+=scores[i]*reach;
+    total+=reach;
+  }
+  return points.map(value=>+(100*value/total).toFixed(2));
+}
+
 const spade={
   id:'core-turn-check-spade',topic,title:'勝率都在 44%，怎麼一邊拿 9 打，另一邊拿 A 高打？',
   aim:'固定轉牌 9☘️，只換翻牌的花色，再把 A♠️5❤️ 和 A♠️7❤️ 放在一起比較',
@@ -199,12 +228,27 @@ const spade={
       paragraphs:[
         '30bb，大盲打 4.75bb。跟注後底池變 15.2bb。如果再也不用付錢，花 4.75bb 只需要拿回 31.25%。現在的問題是，哪些河牌還能繼續？',
         '8❤️8🔷 沒有黑桃。就算現在抓得到 A 高，遇到黑桃、高張和第二槍，能實現的勝率都會打折。換成 8♠️8🔷，至少拿走一部分對方原本能有的同花，還多出自己補成同花的可能。',
-        '8♠️ 很大嗎？河牌是黑桃時，A♠️5❤️ 還是會贏你。這手 88 跟注能賺錢，只說明面對整個下注範圍值得繼續。指定對手剛好拿 A♠️，算出來會是另一個答案。'
+        '先讓大盲拿剛才的 A♠️5❤️。河牌發 3♠️，兩副 88 都輸。8♠️ 的好處只有拿走一張對手能補花的黑桃，能贏的河牌從 32 張變 33 張。',
+        '換成大盲拿 K🔷T☘️，再發一次 3♠️。原本 8❤️8🔷 只能靠剩下兩張 8 反超。換成 8♠️8🔷，九張黑桃全都能贏，加上兩張 8，一口氣變成十一張。'
       ],
+      riverStudy:{board:'Ks7s2s9c',seats:['BTN','BB'],hands:[['8h8d','8s8d'],['As5h','KdTc']],initial:'3s'},
       chart:chart('BTN 面對 4.75bb，跟注比棄牌多賺多少',()=>[
         ['8♠️8🔷','8s8d'],['8❤️8🔷','8h8d']
       ].map(([label,c])=>{const h=suitDecision(priced,c);return [label,+(h.ev[size(priced,'C')]-h.ev[size(priced,'F')]).toFixed(3)]}),
       '兩手此時的勝率分別是 52.8% 和 42.1%，都高過直接攤牌的門檻。把河牌下注算進去，只剩帶黑桃的一組能跟。','call','bb')
+    },
+    {
+      title:'多出來的 10.7 個百分點，主要是從哪裡來的？',
+      paragraphs:[
+        '把大盲所有打 4.75bb 的牌，按照手上有幾張黑桃分成三組。當你拿 8❤️8🔷，大盲手上沒黑桃的機會約 34.1%。遇到這一組牌，你平均能分到 32.8% 底池。兩個數字相乘，這組牌就貢獻了 11.18 個百分點。',
+        '換成 8♠️8🔷，大盲少了所有用到 8♠️ 的牌，沒黑桃那組的占比升到 39.0%。更重要的是，遇到這一組，你能分到的底池從 32.8% 漲到 50.9%。還記得剛才那副 KT 嗎？',
+        '整體多了約 10.7 個百分點，光是對上沒黑桃的牌就多了 8.67 個。下次手上有一張不大的黑桃，除了想對方有多少更大的黑桃，也要找一下，他會拿哪些沒黑桃的成牌打這個尺寸？'
+      ],
+      chart:chart('大盲每一類下注，替兩副 88 的攤牌權益貢獻多少？',()=>{
+        const bare=spadePoints('8h8d'),suited=spadePoints('8s8d');
+        return ['沒黑桃','一張黑桃','兩張黑桃'].flatMap((name,i)=>[
+          [name+' · 8❤️8🔷',bare[i]],[name+' · 8♠️8🔷',suited[i]]]);
+      },'把同一副 88 的三列加起來，就能回到上一張圖提到的攤牌權益。這裡還沒算河牌的下注。',null,' 個百分點',2)
     }
   ],
   transfer:'A♠️5❤️ 能打，回到彩虹翻牌，這張 A♠️ 還有一樣的效果嗎？',
@@ -233,7 +277,7 @@ const blindPaths={
         '小底池的下注率反而在中間。差最多的是那兩個一樣大的底池。補盲跟加注，光打 1bb 或 2bb 就有約 49%。直接開池後，連大注也一起算，小盲都只打三分之一左右。'
       ],
       chart:chart('翻牌雙方過牌後，SB 在 9☘️ 先下注的頻率',()=>blindRows(probe),
-        '兩邊都剩 3.31 倍底池。把後手除以底池，能看出打光籌碼有多遠，還看不出哪一家有理由先打。','raise')
+        '補盲過牌還剩 29bb，約 9.67 倍底池。另兩桌都是 26.5bb，約 3.31 倍底池。把後手除以底池，能看出打光籌碼有多遠，還看不出哪一家有理由先打。','raise')
     },
     {
       title:'從補盲的 Q8s 開始算',
