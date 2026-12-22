@@ -90,7 +90,11 @@ export const followUps={
   'bvb-deep-ace-jack':[['blind-ace-queen','再加深碼量'],['blind-deep','改看強踢腳']],
   'bvb-reopen':[['limp-deep','先看小盲'],['blind-forty-two','再遇到加注']],
   'bvb-three-bet':[['raise-call','從開池者看'],['blind-switch','比較小對子']],
+  'bvb-open-aces':[['blind-entry','回看短碼 AA'],['blind-seventeen','小盲加到 17bb']],
+  'bvb-open-deuce':[['raise-call','換小盲拿 KJo'],['blind-switch','比較小對子']],
   'bvb-four-bet':[['blind-seventeen','小加後遇到推'],['blind-deep','加深到 80bb']],
+  'bvb-open-fives':[['blind-middle-pairs','小對改走補盲'],['blind-seventeen','換成 KJo']],
+  'bvb-open-wheel':[['blind-ace-queen','看 AQo 接推'],['blind-forty-two','補盲後加到 42bb']],
   'bvb-same-price':[['raise-call','先開池'],['deny-limp','先補盲']],
   'single-blind-king':[['open-blind-depth','縮到 100bb'],['blind-forty-two','再看加注戰']],
 
