@@ -25,6 +25,7 @@ import {bountyLessons} from './bounty-lessons.js';
 import {turnBarrels} from './turn-barrels.js';
 import {singleOpenings} from './single-openings.js';
 import {turnRaises} from './turn-raises.js';
+import {fieldResponses} from './field-responses.js';
 const unitNames={
   rfi:'開池 RFI',short_rfi:'短碼開池',open:'面對開池',bb:'大盲防守',
   threebet:'面對 3bet',squeeze:'擠壓與反擊',bvb_preflop:'盲戰 BvB',
@@ -71,7 +72,7 @@ function formatUnits(course,starts){
 export const chapters=[
   chapter('1','等碼翻前','從開池到盲戰',
     '先讓八個人坐一樣深。同一手牌從前位拿到後位，再把碼量從深換成淺，看看哪些牌會換打法。',
-    decisionUnits(equalCourse,blindLessons,rfiLessons,defenceLessons,singleOpenings)),
+    decisionUnits(equalCourse,blindLessons,rfiLessons,defenceLessons,singleOpenings,fieldResponses)),
   chapter('2','非對稱碼量','誰能贏走多少籌碼',
     '你和開池者都有 30bb，後面卻坐著一個 10bb 的小盲。他推進來，哪些人還能再加注？',
     decisionUnits(stacksCourse,asymLessons)),
