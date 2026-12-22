@@ -7,13 +7,14 @@ import {caller,count,equity,larger,opening,portion,range,round} from '../flop/sh
 
 const [early,utg]=['UTG+1','UTG'].map(seat=>versusBlind(35,seat,'small','ip'));
 const high='AsKs';
+const hj=[40,60,100].map(d=>versusBlind(d,'HJ','small','ip'));
 const compare=(label,read,m=early)=>boards(m).map(r=>[label+' '+r.label,read(r)]);
 const bothWays=board=>row=>row.category===0&&rankDraws(board,row.hand).next.length===2;
 const turn={board:'9d8h2hTd',seats:['UTG+1','BB'],hands:[['AsAc','TsTc'],['7h6h']],initial:'9h'};
 
 export const middleNines=middleLesson('nines',early,'AKs',{
-  series:'middle-deep',topic:'ip_blinds',also:[utg],replayFrom:opening(early),
-  focusByNode:{[caller(early)]:'76s',[caller(utg)]:'76s'},
+  series:'middle-deep',topic:'ip_blinds',also:[utg,...hj],replayFrom:opening(early),
+  focusByNode:{[caller(early)]:'76s',[caller(utg)]:'76s',...Object.fromEntries(hj.map(m=>[caller(m),'54s']))},
   tags:['低張散面','下注尺寸','兩頭順','超對','聽花'],
   title:'942 換成 982，下注變少，怎麼反而九成都打大？',
   aim:'先用相同的分母看尺寸，再找出換掉一張牌以後，大盲多了哪些能付錢的手牌',
@@ -72,7 +73,22 @@ export const middleNines=middleLesson('nines',early,'AKs',{
       '這裡可以確認的是兩個位置的範圍策略。35bb 的 LJ 和 HJ 對大盲缺少翻牌解，單手 AK 或 TT 真正用哪個尺寸，也不能從整體下注率讀出來。'
     ],chart:chart('已經決定下注，超過四成底池的比例是多少？',()=>[utg,early].flatMap(m=>
       compare(m.opener,r=>round(100*larger(r)/r.bet),m)),
-    '和第一張圖的分母不同。這次只算有下注的部分，過牌已經拿掉。','raise')}
+    '和第一張圖的分母不同。這次只算有下注的部分，過牌已經拿掉。','raise')},
+    {title:'如果兩對以上的比例幾乎不變呢？',paragraphs:[
+      '改成 HJ 開到 2.3bb，大盲跟，40bb。第一張翻牌是 9🔷3❤️2❤️，第二張換成 9🔷6❤️3❤️。大盲兩對以上的比例，前者是 1.92%，後者是 1.93%。這次連強牌的占比都幾乎一樣了。',
+      '兩張翻牌都有 54 可以等順子。963 多了 87，還有 75。75 等一張 4 可以拿 3 到 7，等一張 8 可以拿 5 到 9。兩個不同的卡順合在一起，也能用兩個點數補順。',
+      '只看 HJ 已經下注的那一部分，打超過四成池的比例從 24% 增加到 70%。換到 100bb，這兩張翻牌的大盲仍然只有約 2.3% 和 2.4% 兩對以上，開池者的下注裡打大的卻從 31% 增加到 91%。'
+    ],chart:chart('拿 A♠️K♠️，對面有多少組散牌能靠兩個點數補順？',()=>hj.flatMap(m=>
+      compare(m.depth+'bb',r=>count(range(m,'BB',r.board,high),bothWays(r.board)),m)),
+    '40bb、100bb 各比 932 和 963。60bb 也有同一張 932，另一張是 973，能補順的換成 T8、86 和 65。',null,' 組',2)},
+    {title:'最後只留一張 932，把籌碼慢慢加深',paragraphs:[
+      '現在三桌都固定在 9🔷3❤️2❤️。40bb、60bb 和 100bb 的 HJ，輪到他都是超過九成下注。是不是用同一個尺寸就可以了？',
+      '每一百次大盲過牌，40bb 約二十三次打超過四成池，60bb 變成四十四次，100bb 又回到二十九次。光看持續下注率，完全看不出中間那一段的變化。',
+      '實戰可以先記 932 很常打。可是當你確定要打，還得再看看兩家帶了幾組暗三條、兩頭順和聽花進來。從這裡推下一步，比把「籌碼越深就打越大」當成規則可靠。'
+    ],chart:chart('同一張 932，每一百次輪到 HJ，有幾次下注、幾次打超過四成池？',()=>[
+      ...hj.map(m=>[m.depth+'bb 下注',boards(m)[0].bet]),
+      ...hj.map(m=>[m.depth+'bb 超過四成',larger(boards(m)[0])])
+    ],'後三列是前三列的一部分。兩組分母都包含過牌，這樣就能直接看打大注的次數。','raise',' 次',2)}
   ],
   transfer:'如果實戰對手很少用 T7o 平跟，982 上這個調整會完全消失嗎？',
   resolution:'先拿掉那部分 T7 重算。光是 JT 和 76 就有將近三十組，942 卻只有約五組半的 53。兩頭順的差距還在，究竟能多打幾次小注，則要看他拿哪些牌補進來。',

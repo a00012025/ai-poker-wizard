@@ -38,13 +38,14 @@ test('both sides of the 4.75bb bet on 973 open their own exact decision before t
 });
 
 test('TT and AA face nearly equal calling equity but the folded share retained by TT is worth twice as much',()=>{
-  const [bet,examples,folds,increment,ev,depth]=values('overpair');
+  const [bet,examples,folds,increment,ev,depth,positions]=values('overpair');
   assert.deepEqual(bet,[75.1,48.3,6.3]);
   assert.deepEqual(examples,[24.34,4.75,24.75,3.13]);
   assert.deepEqual(folds,[49.91,48.09,17.64,9.46]);
   assert.deepEqual(increment,[.502,.259,.832,.904]);
   assert.deepEqual(ev,[.505,.344,.26,.108,.004]);
-  assert.deepEqual(depth,[23.04,34.19,46.75,49.11]);
+  assert.deepEqual(depth,[23.04,34.19,40.51,46.75,50.72,49.11,44.79]);
+  assert.deepEqual(positions,[50.52,50.72,50.66,43.16,44.79,46.38]);
 });
 
 test('the big blind raises A9 and flats 97 while a diamond turn gives Ad9d nine extra winning rivers',()=>{
@@ -89,7 +90,7 @@ test('942 to 982 replaces small bets and leaves a very different price despite f
   assert.deepEqual([nodeIds[0],examples[0]],['c35-UTG+1','AKs']);
   for(const [i,id] of nodeIds.entries()){
     const n=nodes[id];
-    assert.ok(n.hands[examples[i]].freq[n.actions.findIndex(a=>a.code===(n.actor==='BB'?'C':'R2.2'))]>0);
+    assert.ok(n.hands[examples[i]].freq[n.actions.findIndex(a=>a.code===(n.actor==='BB'?'C':n.depth===35?'R2.2':'R2.3'))]>0);
   }
   for(const s of [articleText(entry),readingPage(l,entry).replace(/<[^>]*>/g,'')]){
     for(const b of ['9d4h2h','9d8h2h'])assert.ok(s.includes(boardText(b)));
@@ -102,6 +103,13 @@ test('942 to 982 replaces small bets and leaves a very different price despite f
   assert.deepEqual(cards,[55.27,48.36,74.14,69.81]);
   assert.deepEqual(overpairs,[60.71,43.74,61.31,51.52]);
   assert.deepEqual(position,[21.94,92.11,20.34,90.88]);
+  const [drawsAtHJ,pricesAtHJ]=values('nines').slice(7);
+  assert.deepEqual(drawsAtHJ,[16,41.16,15.136,42.288,14.14,37.28]);
+  assert.deepEqual(pricesAtHJ,[94.98,96.88,93.71,22.87,43.97,29.43]);
+  for(const d of [40,60,100]){
+    assert.ok(nodeIds.includes('c'+d+'-BB-HJ'));
+    assert.ok(nodeIds.includes('c'+d+'-HJ'));
+  }
   const spec=l.sections.find(s=>s.riverStudy).riverStudy;
   assert.equal(spec.board,'9d8h2hTd');
   const games=riverData(spec).games;

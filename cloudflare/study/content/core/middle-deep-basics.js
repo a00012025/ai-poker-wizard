@@ -16,6 +16,7 @@ const lj='c30-LJ-9h7h3d-X',bb=lj+'-vs-R4p75',board='9h7h3d';
 const tens='TsTc',aces='AsAc',top='As9s',two='9s7s';
 const compare=read=>[['TT',tens],['AA',aces]].map(([label,c])=>read(label,c));
 const small=spot(30,'LJ','small');
+const dispersedDepths=[20,30,40,50,60,80,100];
 
 // Counterfactual only. Replace the free showdown by one bet and a fold
 // or call, and leave raises and future streets out of both contributions.
@@ -27,7 +28,7 @@ function immediate(label,c,folded){
 
 const overpair=dealLesson(lj,tens,[bb],{
   id:'core-middle-deep-overpair',topic:'ip_blinds',
-  tags:['翻牌','ChipEV','SRP','LJ','BB','20bb','30bb','50bb','80bb','超對','保護','低張散面'],
+  tags:['翻牌','ChipEV','SRP','LJ','BB','UTG+1','HJ',...dispersedDepths.map(d=>d+'bb'),'超對','保護','低張散面'],
   matchup:small,replyStudy:{id:bb,combo:tens},focusByNode:{[bb]:'A9s'},
   title:'同樣打八成池，TT 比 AA 更需要大盲蓋牌嗎？',
   aim:'從棄牌、跟注和加注三種結果，分開看超對下注的理由',
@@ -74,9 +75,16 @@ const overpair=dealLesson(lj,tens,[bb],{
       '把範圍拉回 LJ 對大盲所有低張散面。這組牌最高到 9，沒有對子、三同花，也沒有兩張底牌可以直接成順。973 正好屬於這一組。',
       '對每張翻牌都問一次，如果大盲過牌，LJ 會打多少？從 20bb 到 50bb，平均下注率都在 64% 到 65% 左右。可是用超過四成底池下注的比例，從 23% 變成 47%。原本打小的那一段明顯縮小了。',
       '下一次拿到一手需要保護的超對，先看你想打掉的高牌能不能便宜跟進來。再看價格提高後，還有幾手較差的對子和聽牌願意付錢。整組翻牌下注一樣多，這兩個問題的答案都可能已經變了。'
-    ],chart:chart('低張散面，大盲過牌後，LJ 有多常打超過四成底池？',()=>[20,30,50,80].map(depth=>
+    ],chart:chart('低張散面，大盲過牌後，LJ 有多常打超過四成底池？',()=>dispersedDepths.map(depth=>
       [depth+'bb',larger(family({...small,depth}))]),
-    '每種合法的翻牌組合等權重，沒有再按大盲過牌率加權。分母也包括 LJ 過牌。圖裡合併多種尺寸，前面只有 30bb 的 973 看過單手 TT 的策略。','raise')}
+    '每種合法的翻牌組合等權重，沒有再按大盲過牌率加權。分母也包括 LJ 過牌。35bb 的 LJ 對大盲缺少翻牌報表。','raise')},
+    {title:'那 100bb 應該打得更大嗎？',paragraphs:[
+      '從 20bb 一路看到 60bb，確實很容易得到這個印象。可是到了 100bb，LJ 打超過四成池的比例反而從 50.72% 回到 44.79%。看一下小注，從 12.06% 增加到 19.52%，過牌卻還是三成多。',
+      '也許只是 LJ 的特殊情況？把開池者往前移到 UTG+1，再往後移到 HJ，兩桌在 100bb 打超過四成池的比例也都比 60bb 低。',
+      '回到剛才桌上的 TT。想讓 QJ 蓋牌，先想小注能不能辦到。再多放一注，對方還有哪些牌願意付錢？籌碼越深，被加注以後還有多少籌碼得拿這一對繼續打，也是要一起考慮的。'
+    ],chart:chart('低張散面，從 60bb 加深到 100bb，打超過四成池的比例',()=>[60,100].flatMap(depth=>
+      ['UTG+1','LJ','HJ'].map(opener=>[depth+' '+opener,larger(family({...small,depth,opener}))])),
+    '三桌都從 2.3bb 開池。這裡合併多種下注尺寸，比的是範圍平均。前面只有 30bb 的 973 看過單手 TT 的策略。','raise','%',2)}
   ],
   transfer:'假如對手面對四成池和八成池都會蓋掉 QJ，拿 TT 多打的那四成池能多保護什麼？',
   resolution:'單看 QJ，兩種尺寸保護到的部分一樣。要替大注找到理由，還得找出另一批會從跟注改成蓋牌的對手，或是願意多付錢的 9x 和聽牌，並比較被加注以後的代價。',

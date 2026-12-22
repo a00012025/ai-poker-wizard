@@ -131,6 +131,7 @@ test('99 stops shoving before it starts flatting, while 88 has a different set o
   assert.deepEqual(range,[64.41,60.01,66.57,61.3,66.8,61.02]);
   assert.deepEqual(headsUp,[13.23,25.56,13.23,25.96,55.35,8.33]);
   assert.deepEqual(turn,[3.41,95.45,97.73,50]);
+  assert.deepEqual(values('eights')[7],[25.22,38.64,35.02,33.88,31.53,32.34]);
   assert.deepEqual(rivers('eights'),[[[[0,3,41],[42,0,2],[42,2,0],[0,44,0]]]]);
 });
 
@@ -161,4 +162,5 @@ test('the stronger A22 checks more often, and removing big blind aces actually r
     [[[3,0,41],[44,0,0],[43,1,0]],[[2,0,42],[2,0,42],[1,0,43]]]
   ]);
   assert.deepEqual(again,[99.97,69.65,99.95,73.79,60.52,46.65]);
+  assert.deepEqual(values('deuces')[7],[69.65,32.12,34.69,37,68.01,67.94]);
 });

@@ -4,20 +4,21 @@ import {rankDraws} from '../../postcombo.js';
 import {showdown} from './deep-family.js';
 import {middleLesson,versusBlind} from './middle-short-study.js';
 import {boards} from './small-depth-study.js';
-import {caller,count,equity,firstBets,opening,portion,range} from './short-report-study.js';
+import {caller,count,equity,firstBets,flow,opening,portion,range} from './short-report-study.js';
 
 const seven=(d,s)=>versusBlind(d,s,'gap2');
 const [early,lj,hj]=['UTG+1','LJ','HJ'].map(s=>seven(40,s));
 const [lj60,hj60]=['LJ','HJ'].map(s=>seven(60,s));
 const sameLow=[early,lj,hj,lj60,hj60];
+const deeper=[early,lj,hj].map(m=>seven(100,m.opener));
 const lowRows=read=>sameLow.map(m=>[m.depth+'bb '+m.opener,read(m,boards(m)[0])]);
 const hero='8s8c';
 const turn={board:'Tc7h6d9h',seats:['BB','HJ'],hands:[[hero],['Jh8h','JsJc','AdAs','9d8d']],initial:'8d'};
 
 export const middleEights=middleLesson('eights',hj,'88',{
-  series:'middle-deep',also:[early,lj,lj60,hj60],extra:['c35-BB-HJ','c100-BB-HJ'],
+  series:'middle-deep',also:[early,lj,lj60,hj60],extra:['c35-BB-HJ',...deeper.map(caller)],
   tags:['35bb','100bb','99','超對','卡順','再加注','領打'],
-  focusByNode:{[opening(hj)]:'98s','c35-BB-HJ':'99',[caller(hj60)]:'99','c100-BB-HJ':'99'},
+  focusByNode:{[opening(hj)]:'98s','c35-BB-HJ':'99',[caller(hj60)]:'99','c100-BB-UTG+1':'QQ','c100-BB-LJ':'JJ','c100-BB-HJ':'99'},
   title:'大盲的 99 不推了，為什麼在 763 上還是找不到它？',
   intro:'35bb，HJ 開到 2.2bb。你在大盲拿到 99，超過九成會直接推。換到 40bb，HJ 開到 2.3bb，99 已經完全不推了。',
   question:'現在假設大盲跟注，翻牌發 7❤️6🔷3☘️。大盲能拿到的最大超對是哪一手？',
@@ -69,7 +70,15 @@ export const middleEights=middleLesson('eights',hj,'88',{
       '下一次在 T76 拿 88，先分開想。遇到超對，多出來的四張 9 非常重要。遇到 98，這四張裡有一張在對手手上，剩下三張還得跟他分。遇到 J8，補到了順子反而可能把底池輸得更大。'
     ],chart:chart('轉牌發 9❤️ 之後，大盲這手順子能分到多少？',()=>turn.hands[1].map((c,i)=>
       ['對 '+['J8','JJ','AA','98'][i],showdown(turn.board,hero,c)]),
-    '先讓河牌停在 8🔷，切換對手的 JJ 和 AA，再換成 J❤️8❤️ 找找看哪三張能平分。',null,'%',2),riverStudy:turn}
+    '先讓河牌停在 8🔷，切換對手的 JJ 和 AA，再換成 J❤️8❤️ 找找看哪三張能平分。',null,'%',2),riverStudy:turn},
+    {title:'100bb 連 QQ 都能平跟，這次誰先打？',paragraphs:[
+      '回到 7❤️6🔷3☘️。100bb 對 UTG+1，現在連 QQ 都有 12.5% 平跟。從 88 算到 QQ，大盲合計有 22.59 組超對。對 LJ 只有 20.01 組，對 HJ 剩 16.26 組。',
+      '超對最多的大盲，還是三桌裡領打最少的。反而是面對 LJ 最有趣。大盲領打 35.02%，過牌以後 LJ 會打 52.14%。看起來像是 LJ 打得比較多，對嗎？',
+      '大盲過牌才輪到 LJ。每一百次發出 763，LJ 可以先打的約六十五次，再乘上 52.14%，剩下約三十四次。比大盲自己先打的次數還少一點。換回 T76，大盲三桌領打都不到半個百分點，連 QQ 也能平跟的那桌一樣。'
+    ],chart:chart('100bb，每一百次翻出 763，兩家各有幾次先下注？',()=>deeper.flatMap(m=>{
+      const {first,second}=flow(m,boards(m)[0]);
+      return [['對 '+m.opener+' · 大盲',first],[m.opener+' · 開池者',second]];
+    }),'先看同一桌的兩列。兩個數字加起來不到一百，剩下的就是兩邊都過牌。','raise',' 次',2)}
   ],
   transfer:'T76 上，對手拿著 JJ 和 AA 都領先你。為什麼這兩手看起來差不多，JJ 反而稍微難追一點？',
   resolution:'轉牌 9 讓你反超，若河牌剛好是 8，JJ 可以用 J 接到更大的順子，AA 只能平分。把 8 和 9 出現的順序交換也一樣。',
@@ -151,15 +160,18 @@ export const middleBoats=middleLesson('boats',paired,'65s',{
 
 const lowPairs=tripSpots.map(m=>({...m,role:'ip'}));
 const [deuces]=lowPairs;
+const deepPairs=lowPairs.map(m=>({...m,depth:100}));
 const samePair=(label,read)=>boards(deuces).map(r=>[label+' '+r.label,read(r.board)]);
 const acesUp='As2s',nines='9s9c';
 const shared={board:'5h2d2cAh',seats:['UTG+1','BB'],hands:[[acesUp,nines],['5s5c','Kh2h','Ad9d']],initial:'2h'};
 const aceEffect=(label,keep)=>samePair(label,b=>equity(deuces,'BB',b,nines,keep));
 
 export const middleDeuces=middleLesson('deuces',deuces,'A2s',{
-  series:'middle-deep',also:lowPairs.slice(1),replayFrom:opening(deuces),
+  series:'middle-deep',also:[...lowPairs.slice(1),...deepPairs],replayFrom:opening(deuces),
   tags:['三條','葫蘆','A 高','口袋對','持續下注','低張疊對'],
-  focusByNode:Object.fromEntries(lowPairs.map(m=>[caller(m),'A2o'])),
+  focusByNode:Object.fromEntries([
+    ...lowPairs.map(m=>[caller(m),'A2o']),...deepPairs.flatMap(m=>[[caller(m),'AKo'],[opening(m),'99']])
+  ]),
   title:'522 幾乎每一手都打，換成更有利的 A22，怎麼反而過牌了？',
   intro:'60bb，UTG+1 開到 2.3bb，大盲跟。翻牌 5❤️2🔷2☘️，大盲過牌。這裡開池者拿到三條的機會連百分之一都不到，下注卻幾乎是百分之百。',
   question:'把 5❤️ 換成 A❤️，你會覺得這張翻牌更適合哪一邊？再把自己手上的牌從 A🔷K❤️ 換成 9♠️9☘️，你的答案還一樣嗎？',
@@ -214,7 +226,15 @@ export const middleDeuces=middleLesson('deuces',deuces,'A2s',{
       '下次遇到 A 加一個低疊對，可以先找剛才那些小注最希望誰跟。如果原本比自己差的牌，現在已經變成頂對，就算整個開池範圍更強，也有理由讓一部分中間的牌過回去。'
     ],chart:chart('60bb，固定同一個疊對，旁邊換成 A',()=>lowPairs.flatMap(m=>
       boards(m).sort((a,b)=>a.label.startsWith('A')-b.label.startsWith('A')).map(r=>[m.opener+' '+r.label,r.bet])),
-    '三組都只看大盲過牌後，開池者持續下注的比例。不同位置用的是不同疊對。','raise')}
+    '三組都只看大盲過牌後，開池者持續下注的比例。不同位置用的是不同疊對。','raise')},
+    {title:'同一張 A22，100bb 的 99 還有差不多的權益',paragraphs:[
+      '最後固定在 A❤️2🔷2☘️，從 60bb 加深到 100bb。UTG+1 手上還是 9♠️9☘️，對大盲平跟範圍的攤牌權益從 68.01% 變成 67.94%。只看這一手，好像沒什麼要調整的。',
+      '但是整個開池範圍，從將近七成下注變成只有三成多。底池同樣 6.1bb，雙方剩下的籌碼從約九個半底池加深到十六個。大盲也有更多好踢腳的 A。只扣掉公牌，AK 和 AQ 加起來從約七組增加到十四組多。',
+      '想像你拿 AJ 打一注。對手跟了，後面還有兩條街。他會不會把更好的 A 留在翻前平跟的範圍裡？這就會影響你還想不想繼續收錢。這些變化同時發生，不能把下注少掉的三十幾個百分點都算在 AK、AQ 身上。'
+    ],chart:chart('A22，三個位置的持續下注率和 UTG+1 的 99 權益',()=>[
+      ...[deuces,...deepPairs].map(m=>[m.depth+' '+m.opener+' 下注',boards(m)[1].bet]),
+      ...[deuces,deepPairs[0]].map(m=>[m.depth+'bb 99 權益',equity(m,'BB',boards(m)[1].board,nines)])
+    ],'前四列看整段範圍的下注，最後兩列只看 99 的攤牌權益。100bb 對 UTG+1，連 AKo 都有 46% 平跟。',['raise','raise','raise','raise',null,null],'%',2)}
   ],
   transfer:'如果你看到的是 A22，有什麼理由先確認對方是面對哪個位置開池？',
   resolution:'大盲拿 A2o，對 UTG+1 時全部蓋掉，對 HJ 卻全部平跟。同樣 A22，大盲光是不同花 A2 做成的葫蘆就能相差五組。',
