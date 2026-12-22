@@ -122,17 +122,25 @@ test('CO can commit just 20bb when covering all remaining players and must risk 
 });
 
 test('a 10bb effective stack does not preserve 87o, and a large AQs frequency move conceals near-indifference',()=>{
-  charts('eight-seven',[[6,8.24,4.89,2.74],[74.73,99.87,71.57,0],[33.67,33.34,33.18],[35.53,35.94,36.55],[-.01371,.02331,-.01459,.01918]]);
-  charts('ace-queen',[[50.02,44.66,15.14,10.64],[0,88.16,5.35,84.26],[100,0,100,0],[68.25,63.16,67.19,58.2],[-.00774,.00001,.00007,-.22377,.01531]]);
+  charts('eight-seven',[[6,8.24,4.89,2.74],[74.73,99.87,71.57,0],[33.67,33.34,33.18],[35.53,35.94,36.55],[-.01371,.02331,-.01459,.01918],[38.31,100,28.33,100],[35.94,36.12,39.31,39.48]]);
+  charts('ace-queen',[[50.02,44.66,15.14,10.64],[0,88.16,5.35,84.26],[100,0,100,0],[68.25,63.16,67.19,58.2],[-.00774,.00001,.00007,-.22377,.01531],[99.98,0,.23,100],[29.9,38.77,9.13,22.21]]);
   for(const name of ['cover','eight-seven','ace-queen']){
     const l=article(name);
     for(const id of l.nodeIds.slice(4)){
-      assert.equal(nodes[id].parent,l.nodeIds[0]);
+      const isDeep=nodes[id].depth===45;
+      assert.equal(nodes[id].parent,l.nodeIds[isDeep?2:0]);
       assert.equal(nodes[id].mode,'ICM');
-      assert.equal(nodes[id].depth,15);
+      assert.equal(nodes[id].depth,isDeep?45:15);
+      assert.deepEqual(nodes[id].stacks,nodes[l.nodeIds[isDeep?2:0]].stacks);
       assert.equal(nodes[id].actor,'BB');
     }
-    assert.match(l.sections.flatMap(s=>s.paragraphs).join(' '),/45bb[^。]{0,60}(沒有|缺少|沒收錄|查不到|未收錄)/);
+    const text=l.sections.flatMap(s=>s.paragraphs).join(' ');
+    if(name==='cover')assert.match(text,/45bb[^。]{0,60}(沒有|缺少|沒收錄|查不到|未收錄)/);
+    else{
+      assert.doesNotMatch(text,/45bb[^。]{0,28}(沒收錄|未收錄|查不到|沒有收錄)/);
+      const paths=l.nodeIds.slice(4).map(id=>nodes[id]).filter(n=>n.depth===45);
+      assert.deepEqual(paths.map(n=>n.line[0].split('-').at(-1)),name==='eight-seven'?['R10']:['R2','R10','C']);
+    }
   }
 });
 
@@ -146,4 +154,18 @@ test('fixed-range blocker comparisons identify the hands that never take the hyp
     const text=l.sections[position].paragraphs.join(' ');
     assert.ok(text.includes(hand)&&/假設|假如|試算/.test(text),name+' '+hand);
   }
+});
+
+test('87o against the 45bb call is a hypothetical jam and cannot be treated as a reached showdown',()=>{
+  const bb=nodes['ft-17638-SB-BB-R10'],sb=nodes[bb.parent];
+  assert.equal(sb.hands['87o'].freq[3],0);
+  assert.equal(sb.hands['87s'].freq[3],1);
+  assert.equal(bb.hands['22'].freq[1],1);
+  assert.equal(bb.hands.K4s.freq[1],1);
+  assert.deepEqual([sb.hands.AQs.freq[2],sb.hands.AQs.freq[3]],[.1184,.8816]);
+  const small=nodes['ft-17638-SB-BB-R2'],complete=nodes['ft-17638-SB-BB-C'];
+  assert.deepEqual(['K4o','K8o'].map(h=>small.hands[h].freq[1]),[0,1]);
+  assert.deepEqual(['K4o','K8o'].map(h=>bb.hands[h].freq[1]),[0,1]);
+  assert.ok(sb.actions[1].freq<.001);
+  assert.deepEqual(['K4o','K8o'].map(h=>complete.hands[h].freq[2]),[.9825,.087]);
 });
