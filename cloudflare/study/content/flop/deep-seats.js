@@ -1,5 +1,3 @@
-import {deepSeatHighs} from './deep-seats-high.js';
-import {deepSeatLows} from './deep-seats-low.js';
 import {chart} from '../../lesson-chart.js';
 import {showdownRates} from '../../runout.js';
 import {count,equity,group,larger,portion,range,round,topPair} from './short-report-study.js';
@@ -18,8 +16,7 @@ const twoHearts=r=>r.combo[1]==='h'&&r.combo[3]==='h';
 const aceDraw=r=>twoHearts(r)&&r.hand[0]==='A';
 const twoPairUp=r=>r.category>=2;
 
-export const deepSeats=[
-  lesson('tens',tens[0],'T9o',{
+export const deepSeatTens=lesson('tens',tens[0],'T9o',{
     title:'UTG 少開近七成 ATo，大盲的 T9 怎麼一樣常撞到 AT？',
     compare:[...tens.slice(1),spot(80,'LJ','jack'),...[20,30,50].map(d=>spot(d,'UTG','jack'))],
     tags:['單 J / T','頂對','超對','下注尺寸'],
@@ -82,10 +79,9 @@ export const deepSeats=[
     transfer:'回到 80bb。LJ 開得比 UTG 寬，大盲拿同一手 T9 就比較輕鬆嗎？',
     resolution:'LJ 的超對降到 9.6%，但 ATo 已經全開。把四種強 Tx 都算進來，光這一段就從 UTG 的 5.54% 升到 10%。T9 對 LJ 整個範圍的權益是 65.15%，還略低於對 UTG 的 65.85%。',
     rule:'拿到踢腳普通的頂對，先看它擋住了哪些更好的頂對，再找一張都沒擋到的超對。碰上大注才回頭數，對手願意拿多少現在還輸給你的牌開這個價。'
-  }),
-  ...deepSeatLows,
-  ...deepSeatHighs,
-  lesson('hearts',broad,'QJs',{
+});
+
+export const deepSeatHearts=lesson('hearts',broad,'QJs',{
     title:'CO 都有六成權益，為什麼 AK2 打四成，KT2 卻打八成？',
     compare:[spot(100,'UTG','broad'),spot(100,'BTN','broad'),...[40,50,80].map(d=>spot(d,'CO','broad'))],
     tags:['多高張','同花聽牌','兩頭順','頂兩對','下注尺寸'],
@@ -155,5 +151,4 @@ export const deepSeats=[
     transfer:'回到 AK2。100bb 改成 UTG 開池，大盲還是一組頂兩對都沒有嗎？',
     resolution:'面對 UTG，大盲的 AKo 有 54% 只跟。A❤️ 和 K❤️ 在桌上，剩六組不同花 AK，乘完還有 3.24 組。面對 CO、BTN，這六組翻前就全加回去了。',
     rule:'同花加兩頭順看起來有很多補牌。真要打大，先把對手願意繼續的成牌列出來，接著把同花聽牌分成壓住你的和被你壓住的。少算其中一邊，連換哪張翻牌比較好都可能看反。'
-  }),
-];
+});

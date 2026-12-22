@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deepSeats} from './study/content/flop/deep-seats.js';
+import {topics} from './study/content/flop/index.js';
 import {readingPage,readerData} from './study/reader.js';
 import {articleText} from './study/documents.js';
 import {reportFor,reportPreset,reportHash} from './study/links.js';
@@ -8,9 +8,9 @@ import {distribution} from './study/report-outliers.js';
 import {boardText} from './study/notation.js';
 import nodes from './study/data.js';
 
-const chapter={name:'大盲對開池者',list:deepSeats};
+const chapter=topics.find(t=>t.key==='deep-seats-tens');
 function bySlug(slug){
-  const lesson=deepSeats.find(l=>l.id==='deep-seats-'+slug);
+  const lesson=chapter.list.find(l=>l.id==='deep-seats-'+slug);
   assert.ok(lesson,'Missing lesson '+slug);
   return lesson;
 }

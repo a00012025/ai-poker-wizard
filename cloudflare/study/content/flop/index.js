@@ -15,7 +15,9 @@ import {smallShortLessons} from './small-depth-short.js';
 import {reraiseWheel} from './reraise-depth-wheel.js';
 import {reraiseThree} from './reraise-depth-three.js';
 import {reraiseFour} from './reraise-depth-four.js';
-import {deepSeats} from './deep-seats.js';
+import {deepSeatTens,deepSeatHearts} from './deep-seats.js';
+import {deepSeatHighs} from './deep-seats-high.js';
+import {deepSeatLows} from './deep-seats-low.js';
 import {sb25Lessons} from './sb25-lessons.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
@@ -63,7 +65,7 @@ export const topics=[
     name:'翻牌家族',summary:'逐組看牌面結構如何改變兩家範圍。'},
   {key:'short-seats-eight',list:shortSeats,
     name:'短碼大盲，開池者換了位置',summary:'從 12bb 的 98o 到 25bb 的 77，追蹤哪些牌翻前就推掉了。再看兩家留下的牌，解釋大盲為什麼會在 765、K77 先打。'},
-  {key:'deep-seats-tens',list:deepSeats,
+  {key:'deep-seats-tens',list:[deepSeatTens,...deepSeatLows,...deepSeatHighs,deepSeatHearts],
     name:'大盲跟進來，開池的是誰？',summary:'從 T9 怕的超對開始，換開池位置重算 35bb 的順子、40bb 的雙卡順和 60bb 的頂對。最後看 100bb，為什麼同樣六成權益，CO 在兩張翻牌的下注率能差四十多個百分點。'},
   {key:'button-depth-sevens',list:buttonDepthShort,
     name:'BTN 開到 2bb，短碼的翻牌範圍還剩什麼？',summary:'從 J9o 在 14bb 看得到翻牌開始，拆 17bb 的 654、12bb 的 KQ2 和 10bb 的 A84。把大盲領打率換算成每百萬次輪到 BTN 真會遇見幾次。'},
