@@ -157,6 +157,16 @@ test('77 crosses the 4bet boundary twice despite increasing prices, with a narro
   assert.deepEqual(rows('sevens',4),['66','77','88','AQo'].map(h=>delta(ids[2],h,1,0)));
 });
 
+test('at 60bb the non-jam keeps QQ+ and leaves CO a flop, while AQo releases against the shove',()=>{
+  const small=back60+'-R18',jam=back60+'-RAI';
+  assert.ok(lesson('sevens').nodeIds.includes(small));
+  assert.equal(nodes[small].line[0],nodes[back60].line[0]+'-R18');
+  assert.deepEqual(['AA','KK','QQ'].map(h=>range(back60,h).freq[2]),[1,1,1]);
+  assert.deepEqual(rows('sevens',5),['77','AQo'].flatMap(h=>[small,jam].map(i=>delta(i,h,1,0))));
+  assert.deepEqual(rows('sevens',5),[1.05,.015,.777,-.802]);
+  assert.deepEqual(rows('sevens',6),[94.76,36.91,18.37,76]);
+});
+
 test('a heads-up jam risks the full CO stack and earns only the initial pot when HJ folds',()=>{
   assert.deepEqual(rows('tens',5),[4.6,2.778,8.813]);
   assert.deepEqual(rows('jacks',5),[4.6,-11.325,-11.144,16.788]);

@@ -20,7 +20,7 @@ test('every lesson opens at the exact opener holding under discussion, with two 
     assert.equal(scene.hero,lesson.focus);
     assert.ok(lesson.nodeIds.includes(scene.link.id));
     assert.ok(lesson.nodeIds.includes(scene.link.reply));
-    const count={'jam-jack':5,'jam-seats':5,'jam-opener':6,'jam-depth':6,'jam-prior':5,'jam-fives':4};
+    const count={'jam-jack':5,'jam-seats':5,'jam-opener':6,'jam-depth':6,'jam-prior':5,'jam-fives':5};
     assert.deepEqual(lesson.sections.map(s=>s.chart.rows.length>1),Array(count[lesson.id]).fill(true));
     for(const id of lesson.nodeIds)assert.ok(nodes[id],id);
   }
@@ -107,6 +107,7 @@ test('55 does not interpolate between 44 and 66 and the EV gaps are small',()=>{
   assert.deepEqual(rows('fives',1),[38.72,40.11,42.99]);
   assert.deepEqual(rows('fives',2),[0,100,100]);
   assert.deepEqual(rows('fives',3),[.573,.573,.57]);
+  assert.deepEqual(rows('fives',4),[44.45,42.42,38.53,35.12]);
   assert.deepEqual(['44','55','66'].map(h=>round(100*opposition(b,h).find(g=>g.code==='C').eq)),rows('fives',1));
   assert.equal(f(d,'R7.5','55'),.345);
 });
@@ -122,7 +123,7 @@ test('SB can shove 22, but CO never opens it and can fold only the 33 and 44 tha
 });
 test('CO holding 55 opens the embedded experiment with 44 removed and separates both model results from solver EV',()=>{
   const l=lesson('fives'),s=l.sections[2],scene=readJam(l.jamStudy.split('/'));
-  assert.deepEqual(l.sections.map(t=>!!t.jamExample),[false,false,true,false]);
+  assert.deepEqual(l.sections.map(t=>!!t.jamExample),[false,false,true,false,false]);
   assert.equal(scene.link.slug,'30/CO/SB');
   assert.equal(scene.hero,'55');
   assert.equal(scene.mode,'omit');
