@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {jointDeal} from './study/deal-mass.js';
 import {riverData} from './study/river-study.js';
+import {branchTurnKings} from './study/content/turn/branch-turn-kings.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -55,4 +56,47 @@ test('a guaranteed floor for a nut straight flush does not transfer to 65 of hea
   compare(l,'5h3h','8h7h',[44,0,0]);
   compare(l,'6h5h','8h7h',[1,0,43]);
   assert.ok(body(l).includes('0.67bb'));
+});
+
+const kings=key=>branchTurnKings.find(l=>l.id==='branch-turn-kings-'+key);
+test('the queen kicker pays on quad kings only when the river does not force a split',()=>{
+  const l=kings('nuts');
+  compare(l,'Ac8d','QhJd',[41,3,0]);
+  compare(l,'AdAc','QhJd',[42,2,0]);
+  compare(l,'AcQd','As6s',[0,44,0]);
+  assert.deepEqual(lastPlot(l),[2.52,2.12,2.86]);
+});
+
+test('two extra weighted eights are insufficient to reverse the 66-QQ order, three are enough',()=>{
+  const l=kings('pairs');
+  compare(l,'6d6c','QhJd',[34,4,6]);
+  compare(l,'QdQc','QhJd',[39,5,0]);
+  assert.ok(!jointDeal(l.spectrum).find(p=>p.pos==='BB').rows.some(r=>r.key==='88'));
+  assert.deepEqual(lastPlot(l),[49.43,47.65,48.32,49.33]);
+  assert.ok(body(l).includes('假設'));
+});
+
+test('in the same group of unpaired hands an ace protects the second pair on a river king',()=>{
+  const l=kings('deuce');
+  const a=compare(l,'Ad2d','QhJd',[38,0,6]);
+  const b=compare(l,'4s2s','QhJd',[35,0,9]);
+  assert.equal(a('Kd')[1],1);
+  assert.equal(b('Kd')[1],-1);
+  assert.deepEqual(lastPlot(l),[64.32,86.75,65.15,79.77]);
+});
+
+test('K2 has the same two winning cards against K3 and K9 but loses 23 of the former chops',()=>{
+  const l=kings('kicker');
+  compare(l,'Kd2d','Kh3h',[2,42,0]);
+  compare(l,'Kd2d','Kh9d',[2,19,23]);
+  compare(l,'Kd2d','7s6c',[2,0,42]);
+  assert.deepEqual(lastPlot(l),[95.45,43.18,0]);
+});
+
+test('moving only the folded fours to call lowers the draw EV and increases top-pair EV',()=>{
+  const l=kings('probe');
+  compare(l,'Ts8h','4d4c',[14,0,30]);
+  compare(l,'Kc8s','4d4c',[42,0,2]);
+  assert.deepEqual(lastPlot(l),[-.112,.106]);
+  assert.ok(body(l).includes('0.92 組'));
 });
