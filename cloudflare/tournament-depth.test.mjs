@@ -96,7 +96,7 @@ test('BB shove weights against CO isolate the small-pair exception to the low ag
 test('the larger 15bb opening branch adds just over eight nominal KQo calls for BB',()=>{
   const {focus,nodeIds}=lessons.find(l=>l.id==='bubble-steal');
   assert.equal(focus,'76s');
-  assert.deepEqual(nodeIds.slice(6,8).map(id=>pct(id,a=>a.code==='C','KQo')),[0,67.9]);
+  assert.deepEqual(nodeIds.filter(id=>id.endsWith('-BB-BTN-jam')).slice(-2).map(id=>pct(id,a=>a.code==='C','KQo')),[0,67.9]);
 });
 
 test('sixteen players left, equal-stack LJ separates a near-indifferent 55 from 44 and 66',()=>{

@@ -54,7 +54,7 @@ function grid(lesson,chart){
   const rows=new Map();
   const {unit}=chart;
   const max=Math.max(...chart.rows.map(([,v])=>v));
-  const cols=phases?[180,160,152]:[20,30,50];
+  const cols=phases?[...new Set(chart.rows.map(([key])=>Number(key.split(' · ')[1])))]:[20,30,50];
   let empty=false;
   for(const [key,value] of chart.rows){
     const [name,col]=key.split(phases?' · ':' ');
@@ -62,9 +62,9 @@ function grid(lesson,chart){
     rows.get(name).set(+col,value);
   }
   const ink=chartColor(chart,0)||'var(--mint)';
-  const name=phases?'大盲與對手':'開池者';
+  const name=phases?'BB 對誰':'開池者';
   const cells=Array.from(rows,([group,values])=>{
-    const title=phases?group.replace(' ','bb 對 '):group;
+    const title=phases?group.replace(' ','bb <span>對 ')+'</span>':group;
     return `<tr><th scope="row">${title}</th>${cols.map(col=>{
       const x=values.get(col);
       if(x==null){empty=true;return '<td data-empty>—</td>'}

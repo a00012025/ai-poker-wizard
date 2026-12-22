@@ -58,6 +58,10 @@ export const figureStyle=`
   .trend output{font-size:15px}
   .plot button{font-size:clamp(11px,3.9cqi,14px);letter-spacing:-.05em}
 }
+@container (max-width:330px){
+  .chart .heat th span{display:block}
+  .chart .heat:has(th:nth-child(5)) td{padding-inline:1px}
+}
 
 .fold-window{container-type:inline-size;line-height:1.5}
 .fold-controls,.fold-controls>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
