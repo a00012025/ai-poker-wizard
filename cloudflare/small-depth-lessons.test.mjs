@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {smallDepthLessons} from './study/content/flop/small-depth-lessons.js';
+import {smallDeepLessons} from './study/content/flop/small-depth-deep.js';
 import {readerData,readingPage} from './study/reader.js';
 import {articleText} from './study/documents.js';
 import {reportFor} from './study/links.js';
@@ -8,8 +9,9 @@ import {distribution} from './study/report-outliers.js';
 import {reportSample} from './study/matchups.js';
 import {boardText} from './study/notation.js';
 import nodes from './study/data.js';
+import {classes} from './study/hand-classes.js';
 
-const lessons=smallDepthLessons;
+const lessons=[...smallDepthLessons,...smallDeepLessons];
 const bySlug=slug=>lessons.find(l=>l.id==='small-depth-'+slug);
 const values=(slug,index)=>bySlug(slug).sections[index].chart.rows.map(([,x])=>x);
 
@@ -20,6 +22,10 @@ test('the same 3.5bb open lets the BB transfer weight between the two ends of th
 });
 
 const scenes=[
+  ['density','br-c100-SB-R4','ip','gap1','AhKdJc','KdJcTh','BB','AQo'],
+  ['jacks','br-c60-SB-R4','oop','jack','Jh6d2c','Th6d2c','BB','TT'],
+  ['flush','br-c60-SB-R4','oop','mono','7h6h2h','Th7h6h','SB','98s'],
+  ['check','br-c100-SB-R4','ip','run','6h5d4c','7c6h5d','BB','87s'],
   ['pairs','br-c40-SB-R3.5','ip','pairHigh','AdAcJh','AdAc2h','BB','22'],
   ['broadway','br-c40-SB-R3.5','oop','run','QhJdTc','KcQhJd','SB','AKo'],
   ['hearts','br-c40-SB-R3.5','oop','aceWet','Ad9h4h','Ad9h8h','SB','AKo'],
@@ -82,4 +88,48 @@ test('A94 and A98 differ in open-ended draws, the heart blocker and the frequenc
   assert.deepEqual(values('hearts',3),[5.96,32.42,33.43,52.02]);
   assert.deepEqual(values('hearts',4),[85.22,87.67,79.05,81.6]);
   assert.deepEqual(values('hearts',5),[59.32,37.47,20.32,18.77]);
+});
+
+test('opposite shifts for AKs and AKo leave nearly the same share of top two in the narrower range',()=>{
+  assert.deepEqual(values('density',0),[16.35,12.62,9.94]);
+  assert.deepEqual(values('density',1),[5,48,51.5,19]);
+  assert.deepEqual(values('density',2),[2.07,2.12,2.12]);
+  assert.deepEqual(values('density',3),[2.07,4.59,2.02,6.1]);
+  assert.deepEqual(values('density',4),[80.74,8.91,91.81,67.41]);
+  assert.deepEqual(values('density',5),[53.54,80.55,11.13,5.78]);
+});
+
+test('a ten opens new gutshots but the top set remains a tiny fraction of the opening range',()=>{
+  assert.deepEqual(values('jacks',0),[0,44,7,65.5]);
+  assert.deepEqual(values('jacks',1),[1.28,1.24,1.43,1.44]);
+  assert.deepEqual(values('jacks',2),[1.68,7.75,2.24,7.97]);
+  assert.deepEqual(values('jacks',3),[6.36,20.3,10.4,23.64]);
+  assert.deepEqual(values('jacks',4),[69.11,95.45,65.92,65.93]);
+  assert.deepEqual(values('jacks',5),[45.41,18.97,47.03,22.51]);
+});
+
+test('a heart blocks one straight-flush out and the royal still wins a single runout',()=>{
+  assert.deepEqual(values('flush',0),[28,66,10,30]);
+  assert.deepEqual(values('flush',1),[8.79,4.44,100,99.9]);
+  assert.deepEqual(values('flush',2),[15.8,11.605]);
+  assert.deepEqual(values('flush',3),[98.66,97.38,87.91,88.59]);
+  assert.deepEqual(values('flush',4),[11.07,7.205]);
+  assert.deepEqual(values('flush',5),[58.89,28.28,1.22,.59]);
+});
+
+test('the big blind only gets to act first after a check, not on every flop in a report',()=>{
+  assert.deepEqual(values('check',0),[4.02,2.28,3.58,2.5]);
+  assert.deepEqual(values('check',1),[2.26,2.21,9.63,9.59]);
+  assert.deepEqual(values('check',2),[94.56,94.66,73.38,73.49]);
+  assert.deepEqual(values('check',3),[21.09,2.66,43.95,57.33]);
+  assert.deepEqual(values('check',4),[34.9,72.93,85.45,34.9]);
+  assert.deepEqual(values('check',5),[16.98,10.98,41.92,41.63]);
+});
+
+test('each full-range blind estimate uses a complete starting hand grid before removing the public cards',()=>{
+  const openers=new Set(lessons.flatMap(l=>l.nodeIds).filter(id=>nodes[id].actor==='SB'&&nodes[id].line[0]==='F-F-F-F-F-F'));
+  for(const id of openers){
+    const n=nodes[id],raise=n.actions.findIndex(a=>a.code.startsWith('R')&&!a.jam);
+    assert.ok(classes.every(hand=>Number.isFinite(n.hands[hand]?.freq[raise])&&n.hands[hand].reach>0),id);
+  }
 });
