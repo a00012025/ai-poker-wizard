@@ -51,7 +51,34 @@ test('bottom and top two pair have similar equity despite a fifty point shift in
   assert.deepEqual(size,[41.13,1.02,33.38,4.23,32.8,7.29]);
 });
 
+test('when the blind checks the 60bb HJ bets just as often on 763 and T76, yet arrives far less on 763',()=>{
+  const [cbet,flow,nuts,big,pre,targets,omit,depth]=charts('sixes');
+  assert.deepEqual(cbet,[53.52,53.48]);
+  assert.deepEqual(flow,[34.81,3.39,34.89,51.67]);
+  assert.deepEqual(nuts,[.4,2.144,4,2.832]);
+  assert.deepEqual(big,[3.46,7.49,5.3,6.57]);
+  assert.deepEqual(pre,[64.05,48.56,66.44,50.92]);
+  assert.deepEqual(targets,[79.7,74.55,34.55,22.42]);
+  assert.deepEqual(omit,[63.24,54.3,65.46,56.83]);
+  assert.deepEqual(depth,[21.68,2.91,34.81,3.39,42.72,2.34]);
+});
+
+test('AA9 lets 99 beat pocket fives unless they make quads. On AA2 either ace gives the fives the higher full house',()=>{
+  const [freq,count,density,blocked,against,pockets,rest,depth]=charts('boats');
+  assert.deepEqual(freq,[45.57,90.21,2.01,1.49]);
+  assert.deepEqual(count,[6,5,10,2.98]);
+  assert.deepEqual(density,[1.96,2.96,3.35,1.79]);
+  assert.deepEqual(blocked,[1,0,.665,0]);
+  const high=+((990-166)*100/990).toFixed(2);
+  assert.deepEqual(against,[high,+((990-1.5)*100/990).toFixed(2),high,high]);
+  assert.deepEqual(pockets,[83.21,98.59,94.02,93.83]);
+  assert.deepEqual(rest,[91.35,95.16]);
+  assert.deepEqual(depth,[99.98,99.97,98.4]);
+});
+
 for(const [slug,seat,hand,peer,item] of [
+  ['boats','HJ','99','AhAd2h','AhAd9h'],
+  ['sixes','SB','65s','7h6h3d','Td7h6h'],
   ['two-pair','HJ','JTs','QhJhTd','JhTd9h'],
   ['ducks','HJ','55','4h4d4c','2h2d2c'],
   ['straight','HJ','JTs','8h7d6h','7d6h5h'],
