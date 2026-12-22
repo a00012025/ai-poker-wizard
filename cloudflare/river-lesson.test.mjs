@@ -57,3 +57,29 @@ test('an eight beats KJ but can no longer save K8 from two pair, while JT still 
     'K❤️9🔷 | J♠️T❤️ | 36 | 0 | 8 | 81.82%'
   ])assert.ok(md.includes(line),line);
 });
+
+for(const [lesson,reply,values] of [
+  ['core-turn-xx','xx-2h-vs-R3p15',[.954,.008,1.77,.989]],
+  ['core-turn-bc','c30-BTN-7d6c5c9c-X-vs-R3p15',[2.269,-.114,5.082,4.996]],
+  ['core-turn-xrc','xr-2h-vs-RAI',[-7.086,1.171,13.261]]
+]){
+  test(lesson+' follows the actual responding range, with future bets only when money remains behind',()=>{
+    const page=core.find(l=>l.id===lesson);
+    assert.ok(page.nodeIds.includes(reply));
+    const figure=page.sections.filter(s=>s.chart).at(-1).chart;
+    assert.equal(figure.unit,'bb');
+    assert.deepEqual(figure.rows.map(r=>r[1]),values);
+  });
+}
+
+test('the seven of clubs fills up 76, but the same card cannot save A7 from the T8 flush',()=>{
+  const page=core.find(l=>l.id==='core-turn-xrc');
+  assert.equal(readingPage(page).match(/data-river-card=/g)?.length,44);
+  const md=articleText(neighbors(page));
+  for(const value of [
+    'T☘️8☘️ | 7❤️6❤️ | 14 | 0 | 30 | 31.82%',
+    'T☘️8☘️ | A♠️7❤️ | 21 | 0 | 23 | 47.73%',
+    'T♠️8♠️ | A♠️7❤️ | 14 | 0 | 30 | 31.82%',
+    'T♠️8♠️ | 7❤️6❤️ | 8 | 0 | 36 | 18.18%'
+  ])assert.ok(md.includes(value),value);
+});
