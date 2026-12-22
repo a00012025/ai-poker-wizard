@@ -75,8 +75,8 @@ test('The 2bb raise really is all in, and the 18bb leader can lose at most 16bb'
   assert.deepEqual(leader.stacks.slice(5),[18,8,16]);
   assert.equal(leader.actions.find(a=>a.code==='R16').jam,true);
   assert.deepEqual(values('short',0),[61.09,31.07,46.01,27.01]);
-  assert.deepEqual(values('short',3),[17.57,20.02,14.28,67.23]);
-  assert.deepEqual(lesson('short').sections[3].chart.colors,['raise','jam','raise','jam']);
+  assert.deepEqual(values('short',4),[17.57,20.02,14.28,67.23]);
+  assert.deepEqual(lesson('short').sections[4].chart.colors,['raise','jam','raise','jam']);
 });
 
 test('A 15bb BB pays the same 14bb against two buttons, yet 77 changes from fold to call',()=>{
@@ -214,8 +214,8 @@ test('a wider UTG range drops some connectors while the large CO keeps the chip 
   assert.deepEqual(values('leader',6),[0,100,96.02,6.96]);
 });
 test('the same rotation tightens the short CO but widens the BTN with a different effective stack',()=>{
-  assert.deepEqual(values('short',5),[53.83,0,0,150.84]);
-  assert.deepEqual(values('short',6),[4.92,13.69,16.53,20.07]);
+  assert.deepEqual(values('short',6),[53.83,0,0,150.84]);
+  assert.deepEqual(values('short',7),[4.92,13.69,16.53,20.07]);
 });
 test('AKo encounters a higher proportion of pairs against the cutoff than the lojack shove',()=>{
   assert.deepEqual(values('catch',6),[60.64,67.02,63.04,64.72]);
@@ -333,4 +333,15 @@ test('recount both t17465 opening sizes with four disjoint hands instead of mult
   const exact=[['8s','7s'],['As','Ad']].flatMap(h=>['R2','R11'].map(c=>fourFolds(h,c)));
   assert.deepEqual(exact,[44.56,63.76,55.76,73.99]);
   assert.deepEqual(values('table',9),exact);
+});
+
+test('After two folds a 2bb CO has no fold equity, while 4bb reaches the 54s/43s boundary',()=>{
+  const id='ft-17467-CO-BB-R2',other='ft-17310-CO-BB-R4';
+  const [a,b]=[id,other].map(k=>nodes[k]);
+  assert.deepEqual([a.pot,b.pot,a.line[0],b.line[0]],[4.5,6.5,'F-F-F-F-R2-F-F','F-F-F-F-R4-F-F']);
+  for(const key of [id,other])assert.equal(lesson('short').focusByNode[key],'72o');
+  assert.equal(Object.keys(a.hands).length,169);
+  assert.ok(Object.keys(a.hands).every(h=>rate(id,'C',h)===100));
+  assert.equal(rate(other,'C'),42.99);
+  assert.deepEqual(values('short',2),[.28883,-.37021,.02638,-.07971]);
 });
