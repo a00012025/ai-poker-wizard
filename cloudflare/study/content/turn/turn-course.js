@@ -2,6 +2,12 @@ import nodes from '../../data.js';
 import deals from '../../equity.json' with {type:'json'};
 import {boardText} from '../../notation.js';
 import {gap,handCombos,handEV,pct} from '../../frequency.js';
+import {chart as evidence} from '../../lesson-chart.js';
+import {handClass} from '../../hand-classes.js';
+import {suitDecision,suitDecisions} from '../../suit-decisions.js';
+import {replyEquity} from '../../reply-equity.js';
+import {legalReplies,withThinReplies} from '../../reply-weights.js';
+import thin from '../../thin-replies.json' with {type:'json'};
 
 const co='f80-co-btn-Ad6s2h';
 const small=co+'-9c-B';
@@ -18,6 +24,50 @@ const compare=(label,id,hands,a,b)=>chart(label,hands.map(k=>[k,diff(id,k,a,b)])
 const coLine=[small,co+'-9c',co+'-B',co];
 const coTags=['轉牌','ChipEV','80bb','CO','BTN','4bet pot'];
 const threeTags=['轉牌','ChipEV','30bb','BTN','BB','3bet pot'];
+const percent=x=>+(100*x).toFixed(2);
+const index=(id,code)=>nodes[id].actions.findIndex(a=>a.code===code);
+
+// Rare checks matter here. Count every legal reply after fixing the
+// bettor's suits, then condition on just the action in the chart.
+function replyMass(id,held){
+  const {actor,board,actions}=nodes[id];
+  const all=withThinReplies({actor,board,actions:actions.map(a=>a.code)},suitDecisions(id),thin[id]);
+  const rows=legalReplies(held,all);
+  return (hand,code)=>{
+    const i=index(id,code);
+    return rows.filter(r=>handClass(r.combo)===hand).reduce((sum,r)=>sum+r.reach*r.freq[i],0);
+  };
+}
+
+function queens(){
+  const {mass,equity}=replyEquity(small,'QhQd').actions.find(a=>a.code==='R26.5');
+  const count=replyMass(small,'QhQd');
+  const rows=[['原本的加注',percent(equity)]];
+  let removed=0;
+  for(const pair of ['77','55','88']){
+    removed+=count(pair,'R26.5');
+    // On Ad6s2h9c only the two remaining cards of that rank beat QQ.
+    rows.push([(pair==='77'?'拿掉 ':'再拿掉 ')+pair,percent((mass*equity-removed*42/44)/(mass-removed))]);
+  }
+  rows.push(['跟完就攤牌',percent((26.5-5.35)/(nodes[co+'-9c'].pot+2*26.5))]);
+  return rows;
+}
+
+function pairResponses(){
+  const id=nine+'-vs-R2p7',count=replyMass(id,'9h8h');
+  const {call,raise}=replyEquity(id,'9h8h');
+  return ['KQs','KK'].flatMap(hand=>[
+    [hand+' · 跟注',percent(count(hand,'C')/call.mass)],
+    [hand+' · 全下',percent(count(hand,'RAI')/raise.mass)],
+  ]);
+}
+
+function kingsAndQueens(){
+  const kqs=suitDecisions(paid,'KQs'),i=index(paid,'C');
+  const total=kqs.reduce((sum,r)=>sum+r.reach,0);
+  const profit=include=>+(kqs.filter(include).reduce((sum,r)=>sum+r.reach*r.ev[i],0)/total).toFixed(3);
+  return [['四種都跟',profit(()=>true)],['只跟梅花',profit(r=>r.combo==='KcQc')]];
+}
 
 function suitEquity(id,seat,hands){
   const {rows}=deals[id].players[seat];
@@ -47,13 +97,23 @@ export const turnCourse=[
       {title:'換到對手那邊，真的有足夠多的 88 可打掉嗎？',paragraphs:[
         '轉牌一發出來，CO 的 88 約剩 0.72 組，77 只剩約 0.35 組。拿 88 有 37% 打 5.35bb，77 則是約 42%。把兩項乘起來，CO 拿來打這一槍的 88 約有 0.27 組，77 只有約 0.15 組。',
         '公牌還沒有 8。BTN 拿 88 會讓 CO 的六種 88 只剩一種。假如對方原本要拿這些牌下注棄牌，確實不利於我們詐唬。但即使真的能打掉 88，原本也常是平分，逼走 QQ 卻是把原本會輸掉的底池整個拿走。',
-        '換到 CO 的座位，可以先把 26.5bb 這一注拆開。BTN 拿 6🔷6☘️ 是暗三條，5♠️5🔷 想逼走更好的口袋對，這兩手都超過九成加到這個尺寸。CO 拿 QQ 碰上前者只剩兩張 Q 能反超，碰上後者卻只怕兩張 5。要抓詐唬，關鍵就在這兩類牌各剩多少。',
-        '如果對手拿 QQ 下小注，又捨不得蓋給加注，55 能逼走的好牌就少了一大塊。實戰發現這種傾向時，值得先檢討用小對子詐唬的頻率。圖上只有下注數量，無法據此斷定 CO 一定會蓋哪些牌。',
-        '還有一筆資料得小心。8♠️8❤️ 加到 26.5bb 比跟注少賺 0.261bb，8🔷8☘️ 少賺 0.434bb。拆完六種花色，每一組加注的 EV 都低於跟注，卻每組都混了一些加注。花色解釋不了這個落差，可能受求解收斂程度影響。實戰先找對手會放掉的高口袋對，不需要照抄 88 的混合比例。'
+        '如果對手拿 QQ 下小注，又捨不得蓋給加注，55 能逼走的好牌就少了一大塊。圖上只有下注數量，還不知道 CO 會蓋哪些牌。換到他的座位，看看這筆加注讓 QQ 多難接。'
       ],chart:{label:'CO 在轉牌打 5.35bb 的口袋對，尚未扣掉 BTN 底牌',unit:' 組',colors:'raise',
         rows:['77','88','QQ','KK'].map(hand=>[hand,handCombos(co+'-9c',hand,'R5.35')]),
         insight:'CO 打小注的 QQ 接近 77 和 88 合計的四倍。找能打掉的對象時，先查高口袋對願不願意放手，往往比只計算一兩組低對的阻擋更有用。'
       }},
+      {title:'拿 QQ 抓詐唬，跟拿 AK 有哪裡不同？',paragraphs:[
+        'CO 拿 Q❤️Q🔷，約 62% 打這筆小注。BTN 拿 5♠️5🔷 有 98% 加到 26.5bb，換成 6🔷6☘️ 也有 98.8% 這麼做。對上前者，QQ 只怕兩張 5。對上後者，剩兩張 Q 能反超。',
+        '把 CO 換成 A❤️K❤️。對 55 還是贏 42 張，對 66 連一張都贏不了。即使河牌發 A，對方也湊成葫蘆了。只看這兩個例子，拿 AK 好像還比 QQ 差一點。',
+        '可是把 BTN 所有加到 26.5bb 的牌都算進來，AK 的權益有 67.9%，QQ 只有 32.1%。其中有一批 AQ，同花、不同花都超過一半選這個加注尺寸。QQ 需要對方有夠多詐唬，AK 卻連這批拿來收錢的頂對都打得贏。'
+      ],riverStudy:{board:nodes[small].board,seats:['CO','BTN'],hands:[['QhQd','AhKh'],['5s5d','6d6c']],initial:'5h'}},
+      {title:'對手少拿幾手小對子加注，QQ 還能跟嗎？',paragraphs:[
+        '先把河牌下注拿掉。CO 要補 21.15bb，跟完底池 106.4bb，至少要 19.88% 權益。接著固定自己拿 Q❤️Q🔷，把 BTN 的 77、55、88 依序從加到 26.5bb 的範圍移走，其餘的牌都照原來的打法。',
+        '以第一步為例。扣掉撞牌後，BTN 原本有約 8.27 組加注，其中 0.82 組是 77。QQ 對每一組 77 都贏 42 張。光拿掉這批牌，分子就少了約 0.82 × 42 ÷ 44 組能贏的牌，分母也要減掉 0.82 組。',
+        '拿掉 77 和 55，QQ 還有約 23%。再把 88 拿掉，才跌到約 18%，低於跟完就攤牌的門檻。實際跟完兩人還各有 28.05bb。這是用原本的解試算對手少詐唬的影響，沒有重算河牌，也不能據此斷言 CO 一定該蓋。',
+        '偏偏 88 又最難估。8♠️8❤️ 加到 26.5bb 比跟注少賺 0.261bb，8🔷8☘️ 少賺 0.434bb。六種花色加注的 EV 都低於跟注，卻都混了一些加注，可能受求解收斂程度影響。實戰先觀察對手願不願意把這種有攤牌價值的對子轉成詐唬。'
+      ],chart:evidence('Q❤️Q🔷 對加到 26.5bb 的範圍有多少權益？',queens,
+        '每次都保留上一步的調整。最後拿掉的 88 只有約半組，卻讓 QQ 又少了五個百分點的權益。',null,'%',2)},
     ],
     rule:'拿小對子詐唬，先比加注和跟注的 EV，再找出對手下注後可能棄牌的組合，確認手上兩張牌擋掉幾組。',
     transfer:'既然 55 想讓他蓋，直接推是不是更乾脆？',
@@ -84,16 +144,27 @@ export const turnCourse=[
         '這裡還沒扣掉 BTN 的底牌。看到對手選了 5.35bb，能向 AK 收錢的機會已經比看到 26.7bb 時少。若自己再拿走兩張 A，這個差別就更值得留意。反過來拿 66，除了保留三張 A，也保留了更多對方可能拿來跟加注的頂對。',
         '現在把確切的花色放進去算。BTN 拿 A♠️A❤️，CO 選小注的 AK 加起來只剩約 0.26 組，BTN 有 99.5% 只跟。換成 6🔷6☘️，對手的 AK 還有約 0.81 組，BTN 則有 98.8% 加到 26.5bb。這裡把 CO 各種花色到達的權重乘上小注率，排除撞牌後再相加。',
         '再看等一張牌會不會出事。把 CO 的牌攤開，假設他拿 66 對上 AA，河牌只剩最後一張 6 能翻盤。換他拿 AK，河牌 K 只做兩對，河牌 A 還讓我們成了四條。四種花色已經出齊，也不用擔心同花。這裡可以把重心放在怎樣多收一注。',
-        '反過來，CO 的 K🔷J❤️ 也常選這筆小注。它對兩種暗三條都已經沒機會反超，卻可能在河牌再詐唬。若對手拿這類牌只打兩槍，拿到 AK 又願意跟加注，等到河牌才收錢的好處就小了。'
+        '反過來，CO 的 K🔷J❤️ 有 54.1% 選這筆小注。它對兩種暗三條都已經沒機會反超，卻可能在河牌再詐唬。若對手拿這類牌只打兩槍，拿到 AK 又願意跟加注，等到河牌才收錢的好處就小了。'
       ],chart:{label:'CO 走到轉牌的 AK，各投入多少組打小注或半池？',unit:' 組',colors:'raise',
         rows:['AKs','AKo'].flatMap(hand=>[5.35,26.7].map(size=>
           [hand+' · '+size+'bb',handCombos(co+'-9c',hand,'R'+size)])),
         insight:'只看這兩個尺寸，半池裡的 AK 超過小注的兩倍。評估加注能向誰收錢，要先扣掉改打其他尺寸的牌，再扣自己的阻擋。'
       }},
+      {title:'轉牌才中暗三條的 99，會比較像 AA 還是 66？',paragraphs:[
+        '翻牌面對 4.45bb，BTN 的 A♠️A❤️、9❤️9🔷 都全跟，6🔷6☘️ 也跟了 98.7%。看到同一張 9☘️，三手現在都是暗三條。若只想到「越強越適合慢打」，可能會猜 99 介在另外兩手中間。',
+        '拿 99 和 66 一樣，三張 A 都留給 CO。他可以用 AK、AQ 這些頂對打第二槍，現在就有機會跟加注。拿 99 還能向 66 收錢。兩手加注的比例只差了 1.3 個百分點。',
+        '把頻率換成收益。9❤️9🔷 加到 26.5bb 比跟注多約 0.21bb，6🔷6☘️ 多約 0.48bb。換成 A♠️A❤️ 加注卻少了約 0.96bb。三手翻牌都只跟，到了轉牌才有各自要收錢的對象。'
+      ],chart:evidence('BTN 面對第二槍，加到 26.5bb 的比例',()=>['AsAh','9h9d','6d6c'].map(combo=>
+        [boardText(combo),percent(suitDecision(small,combo).freq[index(small,'R26.5')])]),
+        '翻牌已經是暗三條的 66 和轉牌才中的 99，現在都急著加注。兩手都沒有擋掉對手的頂對。','raise')},
+      {title:'拿 66 急著加注，是因為怕被頂對反超嗎？',paragraphs:[
+        '固定 CO 拿 A☘️K❤️。這一組有 15.1% 打小注。把底下的 44 張河牌看完，BTN 拿 AA 全贏，拿 66 也全贏。對這手 AK，加注多收的錢只能來自他肯付多少，趕走他一點權益都省不到。',
+        '換成 CO 拿 9🔷9❤️，這手有 39.8% 打小注。此時 AA 只怕 9♠️，66 卻只剩 6❤️ 能贏。暗三條也有可能把錢送進比自己更強的牌裡。判斷加注值不值得，還得把肯付錢的頂對和原本就領先自己的牌一起算進來。'
+      ],riverStudy:{board:nodes[small].board,seats:['BTN','CO'],hands:[['AsAh','6d6c'],['AcKh','9d9h']],initial:'6h'}},
     ],
     rule:'慢打前先算河牌還剩多少，再扣掉自己手上的牌，看對方有多少頂對真的可以付兩次。',
-    transfer:'假如 66 對上 AK，河牌發 A，兩家各能排出什麼牌？',
-    resolution:'66 做成 666AA 葫蘆，AK 只有三條 A。剩下的兩張 A 都無法讓 AK 反超 66。'
+    transfer:'假如 CO 這次打 26.7bb，BTN 只跟，河牌要打多大才能全下？',
+    resolution:'底池 106.8bb，兩人各剩 27.85bb，全下只要打約 26% 底池。打光更容易了，但這個尺寸也有更多 AK。現在就向頂對收錢的機會跟著增加，不能把前面對小注的頻率直接拿來用。'
   },
   {
     id:'turn-redraw',title:'3bet pot 的 9☘️，AA 推八成，88 做成順反而不推？',
@@ -111,7 +182,7 @@ export const turnCourse=[
         '先停在 9☘️ 剛發出、BB 還沒過牌的時候。固定 BTN 的一張 A❤️，另一張牌分別用 A🔷 和 A☘️。兩手都是超對，對上 BB 的同一段範圍，攤牌權益卻不同。',
         '假設 BB 拿 K☘️Q☘️。A❤️A🔷 已經沒有勝張。換成 A❤️A☘️，桌上的三張、對手兩張加上自己一張，還剩七張梅花。雙方底牌都知道時，河牌補成更大同花的機會是 7 ÷ 44，約 16%。',
         '圖上的差距不能全部歸功於這七張。換掉一張 A，也改變了對方可能拿的牌。算全下的收益還要再過一道篩選，只拿那些真的願意跟的牌來算攤牌結果。',
-        '更有意思的是，BB 過牌後，A❤️A🔷 有 99.4% 直接推，能補花的 A❤️A☘️ 反而只推 42%，約一半改打 6.7bb。先想 BB 拿 K☘️Q☘️ 時，兩種打法都很難逼走他。再換成 K🔷Q🔷，這手沒花的高牌通常連小注都難付。'
+        '更有意思的是，BB 過牌後，A❤️A🔷 有 99.4% 直接推，能補花的 A❤️A☘️ 反而只推 42%，約一半改打 6.7bb。要解釋為什麼手上少一張梅花更想推，可以先找一手原本能贏，卻不想讓他便宜看河牌的對手。'
       ],chart:{label:'9☘️ 剛發出，BTN 的 AA 對 BB 有多少權益？',unit:'%',
         rows:suitEquity(wet+'9c','BTN',['AhAd','AhAc']),
         insight:'手上多一張 A☘️，權益高約 15 個百分點。它同時排除對手的 A 高同花，又讓自己有機會在河牌補花。遇上同花順，補到 A 高花仍然不夠。'
@@ -126,6 +197,20 @@ export const turnCourse=[
           ([name,code])=>[name,+gap(clubs,'88',code,'X').toFixed(3)]),
         insight:'小注僅略勝過牌。若為了少記一個尺寸而簡化，這手優先考慮保留過牌的選項，把強牌一概改推反而損失較大。'
       }},
+      {title:'打了 2.7bb，誰還肯付錢，誰會推回來？',paragraphs:[
+        '先查剛才的 A☘️K🔷，BB 確實有 99.2% 跟注。K🔷Q🔷 全蓋。換成 K☘️Q☘️ 已經是同花，反而有 99.9% 只跟。A☘️J☘️ 和 A☘️T☘️ 也都只跟。原來不少最強的牌都願意留到河牌再收。',
+        '那推回來的是誰？拿 A♠️A☘️，BB 有 92.6% 推。有一張梅花的 A☘️2❤️ 也推了八成多。若 BTN 拿 8❤️8♠️，光是 AA 就佔了 BB 全下範圍的 38.3%。這批牌已經輸給順子，還願意幫我們把籌碼放進來。',
+        '把 BTN 換成 A❤️A☘️，BB 只剩 A♠️A🔷 這一組 AA，剛好又全跟，連 A☘️2❤️ 也不可能拿到了。反過來，原本被 88 擋住的兩組 98s 都回來了。三種 98s 加總，現在佔了全下範圍的 54.2%。',
+        '所以換成這組 AA，對手直接推的頻率只從 22.6% 變成 22.2%，推進來的是哪些牌卻差很多。這裡只比較 BTN 先打 2.7bb 的分支。A❤️A☘️ 平常只有 5.2% 走這條線，不能把這批回應套到它常用的 6.7bb。'
+      ],chart:evidence('BTN 打 2.7bb，對 BB 兩種回應的攤牌權益',()=>['8h8s','AhAc'].flatMap(c=>{
+        const {call,raise}=replyEquity(clubs+'-vs-R2p7',c);
+        return [[boardText(c)+' · 被跟',percent(call.equity)],[boardText(c)+' · 被推',percent(raise.equity)]];
+      }),'只看對方跟注，兩手的權益很接近。遇到全下，AA 的權益掉到四成多，88 卻還有七成。',['call','jam','call','jam'],'%',2)},
+      {title:'同一張 8☘️，為什麼有時分池，有時獨贏？',paragraphs:[
+        '固定 BB 拿 9🔷8🔷。他已經成順，遇到 2.7bb 有 84.3% 推回來。BTN 拿 A❤️A🔷，剩下三張 8 都讓公牌成順，兩家平分，其他河牌全輸。',
+        '換成 A❤️A☘️。兩張沒有梅花的 8 還是平分，8☘️ 卻能讓我們獨贏。對手手上沒有梅花，所以這次共有九張梅花能反超。再把 BB 換成 K☘️Q☘️，這九張就要扣掉兩張。',
+        '實戰遇到推牌時，先把那兩張底牌蓋回去。要補 14.6bb，打完底池 61.5bb，門檻約 23.7%。剛才的 A❤️A☘️ 對單獨一組 9🔷8🔷 只有約 22.7%，對整批推牌卻有 43.8%。只挑一手順子出來算，會把能跟的牌蓋掉。'
+      ],riverStudy:{board:nodes[clubs].board,seats:['BTN','BB'],hands:[['AhAd','AhAc'],['9d8d','KcQc']],initial:'8c'}},
     ],
     rule:'先把順子的平分、輸給更高順、輸給花三種結果拆開，再問推牌打掉的是哪一段。',
     transfer:'如果拿 A☘️A❤️ 對 8☘️7☘️，River 再來一張普通梅花就贏嗎？',
@@ -152,6 +237,10 @@ export const turnCourse=[
         rows:[['對 A5',+(700/44).toFixed(1)],['接推門檻',+(100*10.6/61.5).toFixed(1)],['對 AK',+(800/44).toFixed(1)]],
         insight:'兩個例子都輸給頂對，卻只有對 AK 時的勝率過了跟注門檻。說有八張牌能成順以前，先確認對手拿走了幾張，補到以後是否真的能贏。'
       }},
+      {title:'把 87 換成 98，河牌 8 還有用嗎？',paragraphs:[
+        'BB 拿 4♠️4🔷，8❤️7❤️ 可以靠四張 5 和四張 T 成順，也能靠三張 8 和三張 7 中對反超，合計贏十四張。對手改成 A☘️K🔷，後面六張一口氣都沒用了。再換成假設的 A♠️5♠️，還要多扣掉 5♠️。',
+        '換 BTN 拿 9❤️8❤️。現在河牌 5 已經接不起來，中 8 卻能湊兩對，贏過 AK。三張 8 加兩張 9，剛好五張。對上 44 就更簡單了，幾乎每張都能贏。判斷要不要下注以前，先想有哪些更差的牌會繼續付錢。'
+      ],riverStudy:{board:nodes[nine].board,seats:['BTN','BB'],hands:[['8h7h','9h8h'],['4s4d','AcKd','As5s']],initial:'5d'}},
       {title:'轉牌這麼好打，翻牌就多拿 98s 打一槍？',paragraphs:[
         '如果只打開轉牌這一格，會看到 98s 約四成三打 6.7bb，還有一成六直接推。87s 則約六成過牌。把時間倒回 A🔷6♠️2❤️，兩手都還沒中對，這次先看 BTN 有多少會跟著過牌，多少剛好選 4.5bb。',
         '翻牌開始，98s 四組都在，87s 則只帶進約 2.48 組。乘上打 4.5bb 的比例，分別剩下約 0.14 和 0.05 組。翻出 9☘️ 又要扣掉 9☘️8☘️。輪到 BTN 再決定時，98s 已經只剩約 0.07 組，87s 還有約 0.05 組。',
@@ -161,10 +250,17 @@ export const turnCourse=[
           ([name,code])=>[hand+' · '+name,pct(dry+'-X',a=>a.code===code,hand)])),
         insight:'兩手大部分時間都先拿免費轉牌，其他下注尺寸也會分走一些組合。遇到這條少見的路線，最值得帶走的是能否接推的算法。'
       }},
+      {title:'如果只打一成池，KQ 和小對子真的會蓋嗎？',paragraphs:[
+        '這次改看另一個有 BB 回應的尺寸。BTN 拿 9❤️8❤️，有 28.8% 打 2.7bb。扣掉這兩張牌，BB 只蓋 7.3%，有 82.2% 跟注，另外 10.5% 全下。剛才那手 4♠️4🔷 有 99.9% 只跟，K☘️Q☘️ 也有 93.2% 跟。',
+        'KQs 總共才剩約 0.15 組，算起來卻佔了 BB 跟注範圍的三成六。怎麼會這麼多？因為一路走到這裡，又跟了 2.7bb 的牌加起來也只有約 0.33 組，其中約 0.12 組就是 KQs。',
+        '把這批會付錢的高張和小對子算進去，9❤️8❤️ 被跟還有 59.5% 權益。碰到全下就不一樣了。光是 KK 就佔了將近三成，AK 也佔了兩成多。9❤️8❤️ 的權益只剩 28.0%，仍高過這個尺寸接推所需的 23.7%。',
+        '這個例子裡，把每一種花色走到這裡的權重不到 0.005 組的牌略過，合計就會漏掉約 43% 的對手範圍。圖裡有把它們算回來。遇到這麼少走的路線，值得帶走的是檢查方法，別把小注引來的跟注範圍直接套到 6.7bb。'
+      ],chart:evidence('9❤️8❤️ 打 2.7bb，這兩手各佔 BB 跟注或全下的幾成？',pairResponses,
+        '看跟注那一列就只拿全部跟注當分母。KQs 在跟注裡比 KK 常見，換成全下剛好反過來。',['call','jam','call','jam'],'%',2)},
     ],
     rule:'多了成順的機會，免費看河牌也更有價值。下注前把可能被推的價格算完。',
-    transfer:'如果 BTN 改打 2.7bb 被推，最後同樣打光，跟注門檻變多少？',
-    resolution:'還要補 14.6bb，14.6 ÷ 61.5 約 23.7%。投入少，遇到推牌時剩下要補的反而比較多。兩個尺寸誘發的推牌範圍也可能不同。'
+    transfer:'假設拿 87 確定有八張乾淨勝張，能接 6.7bb 之後的推，也能接 2.7bb 之後的推嗎？',
+    resolution:'八張是 18.2%。打 6.7bb 被推還要補 10.6bb，門檻 17.2%，剛好夠。只打 2.7bb 卻要補 14.6bb，門檻 23.7%，就差了一截。實際上兩個尺寸還會遇到不同的推牌範圍。'
   },
   {
     id:'turn-club',title:'KQs 跟注有 11.57bb，為什麼還有八成蓋掉？',
@@ -186,9 +282,8 @@ export const turnCourse=[
       insight:'三組沒成花的 KQs 都只有約一成二權益，梅花那一組卻接近九成五。只看平均，會把一組強牌能賺的錢也算到其餘三組頭上。'
     }},
       {title:'先平均再選，跟先選再平均，有什麼差？',paragraphs:[
-        '把 SB 的行動拆開，KQs 很少跟，AKo 卻還有一成多直接推。先看另外一組不同花的高牌 K🔷A☘️。現在沒成花，但河牌只要來一張梅花就能湊 A 高花，還讓 LJ 不可能拿著 A☘️K☘️ 這種強牌。',
+        '把 SB 的行動拆開，KQs 很少跟，AKo 卻還有一成多直接推。先看另外一組不同花的高牌 A☘️K🔷。現在沒成花，但河牌只要來一張梅花就能湊 A 高花，還讓 LJ 不可能拿著 A☘️K☘️ 這種強牌。',
         '即使沒有梅花，A 高跟 K 高也有差別。舉例說，假設河牌 2❤️，雙方都過牌，對方拿同樣沒中的 KQ，AK 能直接收池。把這些攤牌結果加進來，轉牌剛發出時，SB 拿 A❤️K🔷 約有 37% 權益，同樣換成 A☘️K🔷 會提高到約 58%。',
-        '假設有五手牌，跟注比棄牌少賺 1bb 的有四手，多賺 10bb 的有一手。全跟平均多賺 1.2bb。若前四手都蓋，只跟最後一手，平均能多賺 2bb。整體跟注有賺，逐手判斷卻該蓋掉八成，兩件事可以同時成立。',
         '直接查 SB 面對 13.8bb 的四組決策，K☘️Q☘️ 全跟，比蓋多賺 88.98bb。K🔷Q🔷 硬跟卻少賺 6.10bb，和另外兩組沒梅花的 KQs 都全蓋。把各自到達的權重乘回來，梅花佔 18.6%，這才知道整格的跟注究竟是哪一手。'
       ],chart:{label:'SB 過牌面對 13.8bb，兩格牌各怎麼回應？',unit:'%',
         colors:['fold','call','jam','fold','call','jam'],
@@ -196,6 +291,17 @@ export const turnCourse=[
           ([name,code])=>[hand+' · '+name,pct(paid,a=>a.code===code,hand)])),
         insight:'整格跟注收益很接近，能繼續的組合卻相差很遠。遇到這種情形，先判斷自己是哪一種花色，再決定值得花多少錢看河牌。'
       }},
+      {title:'K 高對上 AA，補到 K 或 Q 都沒用，還能拿到多少？',paragraphs:[
+        'LJ 拿 A🔷A☘️ 有 82.4% 打這個尺寸，A❤️A♠️ 則有 41.1%。現在讓 SB 拿 K🔷Q🔷，先對上沒梅花的 AA。三張 K、三張 Q 都贏不了，只有四張 8 可以靠公牌成順分池。把對手換成帶 A☘️ 的那一組，連 8☘️ 都要輸給同花。',
+        '換成 SB 拿 K☘️Q☘️。對沒梅花的 AA，四十四張都贏。對上帶 A☘️ 的 AA，七張梅花會被反超，另外三十七張全贏。剛才的 8☘️ 剛好是其中一張會輸的河牌。',
+        '所以同樣看到 LJ 亮出 AA，沒中花的那三組 KQs 連分池的機會都有限，已經成花的那一組卻希望對手留在底池，最好河牌還願意再付一筆。'
+      ],riverStudy:{board:nodes[paid].board,seats:['SB','LJ'],hands:[['KdQd','KcQc'],['AhAs','AdAc']],initial:'8c'}},
+      {title:'看得見花色，到底多賺多少？',paragraphs:[
+        '假設每次都在這裡拿到 KQs，對手也都已經打了 13.8bb。只跟梅花的話，約 18.6% 的時候可以賺 88.98bb，其餘三種都蓋掉，從這一步算 EV 就是零。把沒有四捨五入的數字乘起來，平均每次賺 16.53bb。',
+        '如果看到 KQs 平均跟注有賺就四種都跟，光是佔了約 78% 的 K🔷Q🔷，每次硬跟要虧 6.10bb，乘起來就吃掉 4.76bb。再扣掉紅心跟黑桃兩組的虧損，剛好回到開頭的 11.57bb。',
+        '那跟注為什麼能賺到比現在的底池 69bb 還多？跟完兩人手上還各有 39.6bb。河牌對手再付錢，會一併算進轉牌跟注的 EV。K☘️Q☘️ 如果現在就推，EV 約 86.10bb，少了約 2.88bb。即使擔心第四張梅花，也值得留一些牌讓對方打河牌。'
+      ],chart:evidence('只計 SB 拿 KQs 面對 13.8bb 的每一次決策',kingsAndQueens,
+        '兩列都用四種花色走到這一步的總量當分母。挑出梅花再跟，平均每次多賺約 4.97bb。這筆差距只發生在來到這裡的 KQs。','call','bb',2)},
     ],
     rule:'若整格只能選一個動作，就比各動作的平均 EV。實戰看得見花色，先分清楚哪一組已成花，再決定該不該跟。',
     transfer:'K☘️Q☘️ 擋掉 A 高花了嗎？',
@@ -229,11 +335,21 @@ export const turnCourse=[
           [boardText(c)+' · '+(hand??'全範圍'),pct(srp+c+'-X',a=>a.code==='R3.15',hand)])),
         insight:'把牌局從 K 換成 9☘️，變化最大的是整個範圍開始常用這個小尺寸。QJo 也跟著改變，但選牌時還要看這一手多了哪些贏法。'
       }},
+      {title:'打 3.15bb，拿著 Q☘️ 能讓對手多蓋多少？',paragraphs:[
+        '回到 9☘️。大盲跟完翻牌確實還會有 K☘️Q☘️ 和 Q☘️J☘️。手上一張 Q☘️ 能把兩手都擋掉。可是 Q❤️J🔷 換成 Q☘️J🔷，對手的棄牌率只從 27.3% 升到 29.8%。更大的差別出現在對手願意跟注的時候。',
+        '被跟以後，帶一張梅花的 QJ 多了將近十七個百分點的攤牌權益。那為什麼反而比較少打這個尺寸？回去看過牌，Q❤️J🔷 只能拿到約 1.06bb，Q☘️J🔷 卻能拿到 3.39bb。這筆改善即使一塊籌碼都不放進去，也一樣享受得到。',
+        '再看下注。兩手分別是 1.09bb 和 3.42bb。換句話說，拿到 Q☘️ 確實更值錢，能夠多賺的部分，過牌就拿得到大半。打 3.15bb 和過牌的差距兩手都只有約 0.03bb，實戰不用刻意重現那十幾個百分點的頻率差。'
+      ],chart:evidence('BTN 打 3.15bb，BB 棄牌率和 BTN 被跟後的攤牌權益',()=>{
+        const hands=['QhJd','QcJd'].map(c=>replyEquity(srp+'9c-X-vs-R3p15',c));
+        return [...hands.map(r=>[boardText(r.combo)+' · 對手蓋',percent(r.fold.share)]),
+          ...hands.map(r=>[boardText(r.combo)+' · 被跟後',percent(r.call.equity)])];
+      },'前兩列算 BB 放棄幾次，後兩列只對願意跟的牌算到攤牌。後者假設河牌不再下注。',['fold','fold','call','call'])},
       {title:'河牌掉 8，QJo 真的有四張勝張嗎？',paragraphs:[
-        '回到 9☘️。手上有一張 Q☘️ 的好處之一，是大盲跟完翻牌確實還會有 K☘️Q☘️ 和 Q☘️J☘️，這兩手能一起擋掉。拿著沒有梅花的 QJo 出手，就得多面對這兩種強牌。',
         '河牌發 8❤️，五張公牌已經排成 5 到 9 的順子。拿 Q☘️J🔷 缺一張 T，無法做出更大的順。對手只要拿 T 或兩張梅花就贏，否則兩家平分。這張 8 沒辦法讓你獨得底池。',
-        '假設 3.15bb 被跟，河牌底池是 15.8bb。兩家都過牌，只要對手也沒有更大的牌，最多拿回 7.9bb。算這張河牌能帶來多少價值時，把分池當成贏下整池，就會高估轉牌下注被跟以後的收益。'
-      ]},
+        '假設 3.15bb 被跟，河牌底池是 15.8bb。兩家都過牌，只要對手也沒有更大的牌，最多拿回 7.9bb。算這張河牌能帶來多少價值時，把分池當成贏下整池，就會高估轉牌下注被跟以後的收益。',
+        '把 BB 的牌攤開來看。對上 A❤️7♠️，Q❤️J🔷 可以中對贏六張，另有四張分池。換成 Q☘️J🔷，九張梅花加上五張沒梅花的 Q 或 J，合計贏十四張。8☘️ 已經算在贏的裡面，剩三張分池。',
+        '可是 BB 這手 A❤️7♠️ 面對小注有 99.5% 蓋掉。更常跟進來的是 A☘️7♠️，這手有 99.9% 跟。A☘️ 在他手上，剩下八張梅花都讓他做出更大的花。Q☘️J🔷 只贏五張中對的牌。光是看到自己多了一張梅花，還不知道能收回多少錢，得先問對手拿哪一張 A 付錢。'
+      ],riverStudy:{board:nodes[srp+'9c-X'].board,seats:['BTN','BB'],hands:[['QhJd','QcJd'],['Ah7s','Ac7s']],initial:'8c'}},
     ],
     rule:'挑第二槍的詐唬牌時，分開算自己新增的勝張、對手少掉的強牌，以及公牌成順只能分池的情況。',
     transfer:'若河牌是 8☘️，BTN 拿 Q☘️J🔷，也只能用公牌的順子嗎？',
