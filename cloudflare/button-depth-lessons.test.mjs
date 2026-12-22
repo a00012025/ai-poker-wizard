@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buttonDepthLessons} from './study/content/flop/button-depth-lessons.js';
+import {readingPage,readerData} from './study/reader.js';
+import {articleText} from './study/documents.js';
+import {reportFor,reportPreset,reportHash} from './study/links.js';
+import {distribution} from './study/report-outliers.js';
+import {boardText} from './study/notation.js';
+import nodes from './study/data.js';
+
+const lessons=buttonDepthLessons;
+const bySlug=slug=>lessons.find(l=>l.id==='button-depth-'+slug);
+const values=(slug,index)=>bySlug(slug).sections[index].chart.rows.map(([,x])=>x);
+
+const cards=[
+  ['straights',100,'oop','run','5h4d3c','6c5h4d','87o','BB'],
+  ['wheel',100,'oop','gap1','6h4d3c','Ah4d3c','75o','BB'],
+  ['gaps',100,'oop','gap2','6h4d2c','8c6h4d','53o','BB'],
+];
+
+for(const [slug,depth,role,family,a,b,hand,seat,spread='matched'] of cards){
+  test(slug+' opens the exact two boards and the intended seat in both article formats',()=>{
+    const lesson=bySlug(slug);
+    assert.ok(lesson,'Missing button-depth-'+slug);
+    const opener='BTN',defender='BB',pot='SRP';
+    const first='c'+depth+'-BB-BTN',m=reportFor(first);
+    assert.equal(lesson.nodeIds[0],first);
+    assert.ok(lesson.nodeIds.includes(nodes[first].parent));
+    const {lesson:{nodeIds,examples}}=readerData(lesson);
+    assert.equal(nodes[nodeIds[0]].actor,seat);
+    assert.equal(examples[0],hand);
+    const action=seat==='BB'?'C':nodes[first].line[0].split('-').filter(c=>c!=='F').at(-1);
+    const start=nodes[nodeIds[0]];
+    assert.ok(start.hands[hand].freq[start.actions.findIndex(a=>a.code===action)]>0);
+    const expected={depth,pot,opener,defender,role,family,spread};
+    assert.deepEqual(lesson.matchup,expected);
+    assert.deepEqual(reportPreset(reportHash(m,role,family,'bet',spread).slice(1)),{...expected,metric:'bet'});
+    const d=distribution(m,role,family,spread);
+    assert.deepEqual([d.peer.board,d.item.board],[a,b]);
+    const chapter={name:'BTN 與 BB',list:lessons};
+    const context={lesson,kind:'advanced',chapter,related:[],index:lessons.indexOf(lesson),back:'#advanced'};
+    const html=readingPage(lesson,context).replace(/<[^>]+>/g,''),markdown=articleText(context);
+    for(const board of [a,b])assert.ok(html.includes(boardText(board))&&markdown.includes(boardText(board)),board);
+    assert.ok(markdown.includes('/spot/'+nodeIds[0]+'/'+hand+'.md'));
+    assert.ok(markdown.includes('/report/'+depth+'/SRP/BTN/BB/'+role+'/'+family));
+    for(const {chart,paragraphs} of lesson.sections){
+      assert.ok(paragraphs[chart.after]&&chart.insight);
+      assert.ok(chart.rows.length>=2&&chart.rows.length<=5);
+      for(const [label,x] of chart.rows)assert.ok(label&&Number.isFinite(x));
+    }
+  });
+}
+
+test('BTN and BB can swap the nut straight advantage at the same opening price',()=>{
+  assert.deepEqual(values('straights',1),[8.56,16,16,12]);
+  assert.deepEqual(values('straights',2),[69.44,76.7,76.71,72.91]);
+  assert.deepEqual(values('straights',3),[46.7,25.96,24.98,11.34]);
+  assert.deepEqual(values('straights',4),[62.56,62.52,57.91,59.05]);
+});
+
+test('only the BB holds a straight on A43, despite almost never leading there',()=>{
+  assert.deepEqual(values('wheel',1),[18,4,4,0]);
+  assert.deepEqual(values('wheel',4),[52.06,.81,24.46,59.71]);
+  assert.deepEqual(values('wheel',5),[11.42,21.47,46.76,43.82]);
+});
+
+test('moving from 40bb to 100bb changes which player can arrive with 53 on 642',()=>{
+  assert.deepEqual(values('gaps',0),[15.4,0,15.6,4]);
+  assert.deepEqual(values('gaps',3),[32.96,38.47,10.76,12.3]);
+  assert.deepEqual(values('gaps',4),[10.13,57.1,5.48,35.83]);
+});
