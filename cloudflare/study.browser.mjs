@@ -945,6 +945,7 @@ test('The blind range follows all 169 hands, ignores stale depth requests and re
   const tree=page.locator('.blind-walk');
   await tree.locator('[data-blind-grid] summary').click();
   const slots=tree.locator('.hand-matrix>*');
+  await slots.first().waitFor(); // The native toggle event renders the grid after the click.
   assert.equal(await slots.count(),169);
   await slots.nth(5).click();
   assert.equal(await tree.locator('[data-blind-hand]').inputValue(),'A9s');

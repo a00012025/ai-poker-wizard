@@ -117,9 +117,9 @@ test('a turn hand can enter the full tree without downloading preflop data befor
   assert.deepEqual(errors,[]);
 });
 
-for(const [lesson,menus,next,hand] of [
-  ['core-turn-xx',['meta-boards'],'5','KQo'],
-  ['core-ip-blinds',['meta','meta-boards'],'3','88'],
+for(const [lesson,menus,spot,hand] of [
+  ['core-turn-xx',['meta-boards'],/轉牌 2.*輪到 BTN/,'KQo'],
+  ['core-ip-blinds',['meta','meta-boards'],/BTN 開到 2\.1bb，SB 棄牌，輪到 BB/,'88'],
 ]){
   test('article hands cover all and only the streets in '+lesson,async t=>{
     const mixed=menus.length===2;
@@ -137,6 +137,7 @@ for(const [lesson,menus,next,hand] of [
     await select.waitFor();
     assert.deepEqual(assetKeys(assets).filter(k=>!k.startsWith('b-')).sort(),menus);
     if(!mixed)assert.deepEqual(early.sort(),assets.sort());
+    const next=await select.locator('option').filter({hasText:spot}).getAttribute('value');
     await select.selectOption(next);
     await page.locator('[aria-busy=true]').first().waitFor({state:'detached'});
     assert.equal(await select.inputValue(),next);
