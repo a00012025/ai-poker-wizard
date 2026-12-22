@@ -22,13 +22,12 @@ import {directory} from './directory.js';
 import {firstFlop,flopLink,flopText} from './flops.js';
 import {bookDepths,bookTitle,ladderPath,stems} from './opening-book.js';
 import {crossText,openingState} from './opening.js';
-import {pressurePath} from './pressure.js';
+import {pressurePath,pressureTable} from './pressure.js';
 import {ladderText} from './ladder.js';
 import {experiments} from './experiments.js';
 import {visualText} from './visual-text.js';
 import {actionLabel,frequencyText as pct} from './evidence.js';
 import {handFrequency} from './hand-classes.js';
-import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
 
 export function articleText(entry,study=lessonStudy(entry.lesson)){
@@ -108,8 +107,8 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     parts.push(visualText(pressurePath(l.rotation,hero,villain,metric,true).split('/')));
   }
   if(p){
-    const t=tables.find(x=>x.track===p.track&&x.remaining===p.remaining);
-    parts.push(visualText(['pressure',t.id,String(p.hero),String(p.villain)]));
+    const t=pressureTable(p);
+    if(t)parts.push(visualText(pressurePath(t,p.hero,p.villain,p.pressureMetric,controls.final).split('/')));
   }
   if(previous)parts.push('上一篇　'+link(previous));
   if(next)parts.push(nextLabel(entry)+'　'+link(next));
