@@ -219,3 +219,117 @@ def test_depth_reach_requires_both_actions_and_the_actual_parent(depth_tables, c
             nodes["competing-caller"] = caller
         with pytest.raises(InvalidReport):
             depth_worklist([], nodes)
+
+
+def test_position_plan_is_separate_and_selects_main_hijack_price(depth_tables):
+    from src.study.matchup_replay import InvalidReport, depth_worklist, replay
+
+    previous = depth_worklist([], depth_tables)
+    baseline = [row for row, role in previous if role == 0]
+    jobs = depth_worklist(baseline, depth_tables, position_comparisons=True)
+    assert len(jobs) == 52
+    for (line, role), (peer, other) in zip(jobs[::2], jobs[1::2], strict=True):
+        assert line == peer and (role, other) == (0, 1)
+        assert line not in baseline
+    lines = [row for row, _ in jobs[::2]]
+    assert [
+        r["depth"] for r in lines if r["pot"] == "SRP" and r["opener"] == "UTG"
+    ] == [10, 12, 14, 17, 25, 35, 40, 60, 100]
+    assert [r["opener"] for r in lines if r["defender"] == "SB"] == [
+        "UTG+1",
+        "LJ",
+        "CO",
+        "BTN",
+    ]
+    assert [(r["line"], r["potBb"]) for r in lines[-3:]] == [
+        ("F-F-F-R2.3-F-F-F-R9.3-C", 20.1),
+        ("F-F-F-F-F-R2.3-F-R11.5-C", 24.5),
+        ("F-F-F-F-F-R2.3-F-R11.5-R24-C", 49.5),
+    ]
+    with pytest.raises(InvalidReport):
+        replay(jobs, baseline, depth_tables, {}.get, depth_examples=True)
+    tampered = deepcopy(jobs)
+    for row, _ in tampered[-6:-4]:
+        row.update(line="F-F-F-R2.3-F-F-F-R14-C", potBb=29.5)
+    with pytest.raises(InvalidReport):
+        replay(tampered, baseline, depth_tables, {}.get, position_comparisons=True)
+
+
+@pytest.mark.parametrize("fault", ["call", "fold", "fold_zero", "other_parent"])
+def test_missing_decision_or_wrong_ancestor_cannot_renumber_position_batch(
+    depth_tables, fault
+):
+    from src.study.matchup_replay import InvalidReport, depth_worklist
+
+    nodes = depth_tables.copy()
+    if fault == "call":
+        del nodes["d10-UTG-BB-2"]
+    elif fault == "fold":
+        del nodes["d10-UTG-SB-2"]
+    elif fault == "fold_zero":
+        node = nodes["d10-UTG-SB-2"] = deepcopy(nodes["d10-UTG-SB-2"])
+        next(a for a in node["actions"] if a["code"] == "F")["freq"] = 0
+    else:
+        nodes["other"] = nodes["c10-UTG"]
+        nodes["d10-UTG-BB-2"] = {**nodes["d10-UTG-BB-2"], "parent": "other"}
+    with pytest.raises(InvalidReport):
+        depth_worklist([], nodes, position_comparisons=True)
+
+
+@pytest.mark.integration
+def test_position_batch_warns_off_stdout_and_preserves_fixed_distributions(
+    tmp_path, capsys, monkeypatch, depth_tables
+):
+    from scripts.study_matchup_replay import main
+
+    study = Path(__file__).resolve().parents[1] / "cloudflare" / "study"
+    data = tmp_path / "cloudflare/study"
+    data.mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    # An intentionally missing class still has a strategy grid. It must not
+    # suppress either report or be mistaken for a hand with zero reach.
+    nodes = {
+        k: n
+        for k, n in depth_tables.items()
+        if n["depth"] in (10, 12, 14, 17, 25, 35, 40, 60, 100)
+    }
+    nodes["c10-UTG"] = deepcopy(nodes["c10-UTG"])
+    del nodes["c10-UTG"]["hands"]["AA"]
+    (data / "depths.json").write_text(json.dumps(nodes))
+    for name in ("nodes", "blinds", "branches", "continuations"):
+        (data / f"{name}.json").write_text("{}")
+    baseline = [
+        m for m in json.loads((study / "matchups.json").read_text()) if m["depth"] == 20
+    ]
+    prior = {
+        k: v
+        for k, v in json.loads((study / "report-spread.json").read_text()).items()
+        if k.startswith("20/")
+    }
+    (data / "matchups.json").write_text(json.dumps(baseline))
+    (data / "report-spread.json").write_text(json.dumps(prior))
+    flag = "--position-comparisons"
+    main([flag, "--plan"])
+    capture = capsys.readouterr()
+    jobs = json.loads(capture.out)
+    assert len(jobs) == 52 and "c10-UTG" in capture.err
+    with pytest.raises(SystemExit):
+        main([flag, "--plan", "--depth-examples"])
+    private = tmp_path / "private"
+    private.mkdir()
+    (private / "worklist.json").write_text(json.dumps(jobs))
+    args = [
+        flag,
+        "--replay-dir",
+        str(private),
+        "--output",
+        "preview.json",
+        "--spread-output",
+        "spread.json",
+    ]
+    with pytest.raises(SystemExit):
+        main(args)
+    args.extend(["--spread-base", str(data / "report-spread.json")])
+    main(args)
+    assert json.loads(Path("preview.json").read_text()) == baseline
+    assert json.loads(Path("spread.json").read_text()) == prior

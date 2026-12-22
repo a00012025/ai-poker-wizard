@@ -1,6 +1,7 @@
 """Offline replay of paired, preflop-reachable, heads-up aggregate reports."""
 
 from collections import Counter, defaultdict
+from itertools import pairwise
 from math import isfinite
 
 from src.hands.position_constants import POSITION_ORDER
@@ -12,6 +13,27 @@ from src.study.priced_replies import _money, _verify_menu
 
 EXTRA_DEPTHS = (40, 60, 100, 25, 35, 17, 14, 12, 10, 6, 7, 8, 9)
 POTS = ("SRP", "3bet", "4bet")
+DEPTH_ROUTES = tuple(
+    (depth, op, df, pot)
+    for (op, df), pot in DEPTH_TARGETS.items()
+    for depth in EXTRA_DEPTHS
+)
+# Each batch has its own stable file numbers. Keep the two BB defence
+# comparisons adjacent at every depth, then isolate SB's 3bets at 25bb.
+POSITION_ROUTES = (
+    (10, "UTG", "BB", "SRP"),
+    *(
+        (depth, op, "BB", "SRP")
+        for depth in (12, 14, 17, 25, 35, 40, 60, 100)
+        for op in ("UTG", "CO")
+    ),
+    *((25, op, "SB", "3bet") for op in ("UTG+1", "LJ", "CO", "BTN")),
+    (35, "CO", "BB", "3bet"),
+    (60, "HJ", "BB", "3bet"),
+    (40, "HJ", "BB", "3bet"),
+    (100, "BTN", "BB", "3bet"),
+    (100, "BTN", "BB", "4bet"),
+)
 
 
 class InvalidReport(ValueError):
@@ -27,46 +49,79 @@ def _route(line):
     return (line["depth"], line["opener"], line["defender"], line["pot"])
 
 
-def _depth_callers(nodes):
+def _verify_position_route(index, nodes, chain, path, gaps):
+    """Position comparisons have published decisions even at each folded seat."""
+    opener = nodes[chain[0]]
+    depth, tree = opener["depth"], opener["gametype"]
+    for parent, child in pairwise(chain):
+        _require(nodes[child]["parent"] == parent, "different preflop parent")
+    parts = path.split("-")
+    for i, code in enumerate(parts):
+        if code != "F":
+            continue
+        keys = index[depth, tree, "-".join(parts[:i])]
+        _require(len(keys) == 1, "missing or ambiguous fold")
+        node = nodes[keys[0]]
+        _require(
+            node["actor"] == POSITION_ORDER[i]
+            and node["positions"] == POSITION_ORDER
+            and node["stacks"] == [depth] * 8
+            and node["line"][1:] == ["", ""]
+            and any(a["code"] == "F" and a["freq"] > 0 for a in node["actions"]),
+            "unreachable fold",
+        )
+    if gaps is not None:
+        from src.study.published_details import missing_hands
+
+        for key in chain:
+            if count := missing_hands(key, nodes[key]):
+                gaps[key] = count
+
+
+def _depth_callers(nodes, *, position_comparisons, gaps):
     """Follow the main nonjam price through published decisions, wherever stored."""
     index = defaultdict(list)
-    for node in nodes.values():
+    for key, node in nodes.items():
         if (
             node["mode"] == "ChipEV"
             and node["street"] == "preflop"
             and not node["board"]
         ):
-            index[node["depth"], node["gametype"], node["line"][0]].append(node)
-    for (op, df), pot in DEPTH_TARGETS.items():
-        for depth in EXTRA_DEPTHS:
-            node = nodes.get(f"c{depth}-{op}")
-            if not node:
-                continue
-            raises = []
-            for _ in range(POTS.index(pot) + 1):
-                code = raise_code(node["actions"])
-                if not code or float(code[1:]) >= depth:
-                    break
-                raises.append(code)
-                path = hu_path(op, df, raises)
-                matches = index[depth, node["gametype"], path]
-                if not matches:
-                    break
-                _require(len(matches) == 1, "ambiguous preflop decision")
-                node = matches[0]
-            else:
-                yield dict(node, opener=op, defender=df, against=len(raises) + 1)
+            index[node["depth"], node["gametype"], node["line"][0]].append(key)
+    routes = POSITION_ROUTES if position_comparisons else DEPTH_ROUTES
+    for depth, op, df, pot in routes:
+        chain = [f"c{depth}-{op}"]
+        if chain[0] not in nodes:
+            continue
+        node = nodes[chain[0]]
+        raises = []
+        for _ in range(POTS.index(pot) + 1):
+            code = raise_code(node["actions"])
+            if not code or float(code[1:]) >= depth:
+                break
+            raises.append(code)
+            path = hu_path(op, df, raises)
+            matches = index[depth, node["gametype"], path]
+            if not matches:
+                break
+            _require(len(matches) == 1, "ambiguous preflop decision")
+            chain.append(matches[0])
+            node = nodes[matches[0]]
+        else:
+            if position_comparisons:
+                full = hu_path(op, df, raises, call=True)
+                _verify_position_route(index, nodes, chain, full, gaps)
+            yield dict(node, opener=op, defender=df, against=len(raises) + 1)
 
 
-def _paths(nodes, *, depth_examples=False):
+def _paths(nodes, callers=None):
     """Walk the published caller's actual parent chain back through each raise."""
     paths = {}
-    callers = _depth_callers(nodes) if depth_examples else nodes.values()
-    for caller in callers:
+    for caller in nodes.values() if callers is None else callers:
         if "against" not in caller or "RAI" in caller["line"][0]:
             continue
         if not any(
-            a["code"] == "C" and a["freq"] > 0 and (not depth_examples or not a["jam"])
+            a["code"] == "C" and a["freq"] > 0 and (callers is None or not a["jam"])
             for a in caller["actions"]
         ):
             continue
@@ -117,22 +172,35 @@ def _paths(nodes, *, depth_examples=False):
     return paths
 
 
-def _schedule(jobs, base, nodes, *, depth_examples=False):
-    old = {_route(line): i for i, line in enumerate(base)}
-    paths = _paths(nodes, depth_examples=depth_examples)
+def _base_routes(base):
+    old = {_route(line): line for line in base}
     _require(len(old) == len(base), "duplicate base route")
-    if depth_examples:
-        # Independently numbered batch. Never reschedule or repair older reports.
-        schedule = []
-        for key, line in paths.items():
-            if key not in old:
-                schedule.append((line, None))
-            else:
-                _require(
-                    all(base[old[key]][k] == v for k, v in line.items()),
-                    "different base path",
-                )
-        return schedule
+    return old
+
+
+def _additional_schedule(base, nodes, *, position_comparisons, gaps=None):
+    """Never reschedule or repair an older batch when adding comparisons."""
+    old = _base_routes(base)
+    callers = _depth_callers(
+        nodes, position_comparisons=position_comparisons, gaps=gaps
+    )
+    paths = _paths(nodes, callers)
+    if position_comparisons:
+        _require(tuple(paths) == POSITION_ROUTES, "missing position comparison")
+    schedule = []
+    for key, line in paths.items():
+        if key not in old:
+            schedule.append((line, None))
+        else:
+            _require(
+                all(old[key][k] == v for k, v in line.items()), "different base path"
+            )
+    return schedule
+
+
+def _schedule(jobs, base, nodes):
+    old = _base_routes(base)
+    paths = _paths(nodes)
     new = paths.keys() - old.keys()
     repairs = []
     for i, row in enumerate(base):
@@ -168,9 +236,12 @@ def _jobs(schedule):
     ]
 
 
-def depth_worklist(base, nodes):
+def depth_worklist(base, nodes, *, position_comparisons=False, gaps=None):
     """Plan a separate set of OOP and IP requests without touching a provider."""
-    return _jobs(_schedule([], base, nodes, depth_examples=True))
+    schedule = _additional_schedule(
+        base, nodes, position_comparisons=position_comparisons, gaps=gaps
+    )
+    return _jobs(schedule)
 
 
 def _table(raw, line, actor, seats):
@@ -356,14 +427,29 @@ def _side(line, checked, proof):
     return dict(actor=actor, **summary)
 
 
-def replay(worklist, base, nodes, read, *, on_verified=None, depth_examples=False):
+def replay(
+    worklist,
+    base,
+    nodes,
+    read,
+    *,
+    on_verified=None,
+    depth_examples=False,
+    position_comparisons=False,
+):
     """Verify even orphaned sides. A local callback may consume each verified raw side.
 
     A later proof can still fail. Persist nothing until replay returns successfully.
     """
     number = 0
     try:
-        schedule = _schedule(worklist, base, nodes, depth_examples=depth_examples)
+        _require(not (depth_examples and position_comparisons), "ambiguous batch")
+        if depth_examples or position_comparisons:
+            schedule = _additional_schedule(
+                base, nodes, position_comparisons=position_comparisons
+            )
+        else:
+            schedule = _schedule(worklist, base, nodes)
         _require(
             worklist == _jobs(schedule) and all(type(j[1]) is int for j in worklist),
             "worklist line or role",

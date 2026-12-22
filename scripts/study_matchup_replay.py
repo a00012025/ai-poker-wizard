@@ -3,13 +3,15 @@
 Keep --base fixed at the snapshot before the batch. Rerun to fill new files, or
 pass --verify to compare without writing. Use --require-complete for a final gate.
 Add --spread-output to generate family distributions for the same accepted sides.
-For a separate depth batch, save --depth-examples --plan stdout as worklist.json.
-Replay with --depth-examples and the same --base. Pair --spread-output with the
-corresponding fixed --spread-base to retain earlier family distributions.
+For a separate batch, choose --depth-examples or --position-comparisons, and
+save --plan stdout as worklist.json in a new directory. Replay with that same
+batch flag and fixed --base. Pair --spread-output with the corresponding
+fixed --spread-base to retain earlier family distributions.
 """
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -69,7 +71,9 @@ def check_target(path, source, bases, verify):
 def _arguments(parser, argv):
     parser.add_argument("--replay-dir", type=Path)
     parser.add_argument("--base", type=Path, default=STUDY / "matchups.json")
-    parser.add_argument("--depth-examples", action="store_true")
+    batch = parser.add_mutually_exclusive_group()
+    batch.add_argument("--depth-examples", action="store_true")
+    batch.add_argument("--position-comparisons", action="store_true")
     parser.add_argument("--plan", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--spread-base", type=Path)
@@ -77,9 +81,10 @@ def _arguments(parser, argv):
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--require-complete", action="store_true")
     args = parser.parse_args(argv)
+    args.additional = args.depth_examples or args.position_comparisons
     target, other = args.output, args.spread_output
     if args.plan:
-        if not args.depth_examples or any(
+        if not args.additional or any(
             (
                 args.replay_dir,
                 target,
@@ -89,11 +94,11 @@ def _arguments(parser, argv):
                 args.require_complete,
             )
         ):
-            parser.error("--plan takes only --depth-examples and --base")
+            parser.error("--plan takes only a batch flag and --base")
     elif not args.replay_dir or not target:
         parser.error("replay requires --replay-dir and --output")
-    if bool(args.spread_base) != bool(args.depth_examples and other):
-        parser.error("use --spread-base with --depth-examples and --spread-output")
+    if bool(args.spread_base) != bool(args.additional and other):
+        parser.error("use --spread-base with an additional batch and --spread-output")
     return args
 
 
@@ -104,14 +109,22 @@ def main(argv=None):
     try:
         base = _load(args.base)
         nodes = {}
-        extra = ("branches", "continuations") if args.depth_examples else ("duels",)
+        extra = ("branches", "continuations") if args.additional else ("duels",)
         for name in ("nodes", "depths", "blinds", *extra):
             table = _load(STUDY / f"{name}.json")
-            if args.depth_examples and not nodes.keys().isdisjoint(table):
+            if args.additional and not nodes.keys().isdisjoint(table):
                 parser.error("duplicate preflop node identifier")
             nodes.update(table)
         if args.plan:
-            print(json.dumps(depth_worklist(base, nodes), allow_nan=False))
+            gaps = {}
+            jobs = depth_worklist(
+                base, nodes, position_comparisons=args.position_comparisons, gaps=gaps
+            )
+            for key, count in gaps.items():
+                print(
+                    f"{key}: missing details for {count} hand classes", file=sys.stderr
+                )
+            print(json.dumps(jobs, allow_nan=False))
             return
         source = args.replay_dir.resolve()
         bases = (args.base, args.spread_base)
@@ -147,6 +160,7 @@ def main(argv=None):
             read,
             on_verified=spread.add if spread else None,
             depth_examples=args.depth_examples,
+            position_comparisons=args.position_comparisons,
         )
         print(f"reports {len(jobs) - len(pending)}/{len(jobs)}, matchups {len(result)}")
         for status in sorted(set(pending.values())):
