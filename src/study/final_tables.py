@@ -177,6 +177,8 @@ def _validate(table, task, node, parent, *, complete):
 class FinalQueue(ColdQueue):
     """First-in and first defence only. A missing opening never implies a 2bb price."""
 
+    prefix = "ft-"
+
     def __init__(self, tables, base, *, published=()):
         super().__init__(tables, base)
         self._checked = set()
@@ -186,7 +188,7 @@ class FinalQueue(ColdQueue):
     def _slot(self, t, name, line, prior):
         path = t.tree, t.stacks, line
         existing = self.index.get(path)
-        route = f"ft-{t.id}-{name}".replace(".", "p")
+        route = f"{self.prefix}{t.id}-{name}".replace(".", "p")
         key = existing or route
         if existing in self._published and key != route:
             raise ValueError(f"Moved final-table decision {key}")

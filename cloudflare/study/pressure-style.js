@@ -140,6 +140,7 @@ export const pressureStyle=`
 }
 @container(max-width:600px){
   .pressure h1{font-size:26px}
+  .risk-controls:not(.final):has([data-filter=id]){grid-template-columns:minmax(0,1fr)}
   .risk-controls.lines{grid-template-columns:1fr 1.6fr}
   .risk-controls.lines label:first-child{grid-column:1/-1}
   .chip-sky{grid-template-columns:repeat(4,minmax(0,1fr))}

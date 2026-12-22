@@ -41,7 +41,7 @@ function pressureText(parts){
     return [number(bf),number(rp,100)];
   };
   const output=[
-    `# ICM 對位壓力 · ${forward} · 剩 ${t.remaining} 人 · ${final?'決賽桌':'賽程比較'} · ${pressureMetric.toUpperCase()}`,
+    `# ICM 對位壓力 · ${forward} · 剩 ${t.remaining} 人 · ${final?'決賽桌':t.track?'賽程比較':'泡沫期'} · ${pressureMetric.toUpperCase()}`,
     `GTO Wizard 八人桌，${t.field} 人賽，${stageText(t)}，${new Set(t.stacks).size===1?'等碼':'非對稱碼量'}。籌碼以 bb 表示，已扣 ante。`,
     md(seats,[t.stacks]),
     'Bubble factor（BF）是打光輸掉的獎金期望對贏得獎金期望的倍數。Risk premium（RP）表示相對 ChipEV 多需要的勝率，單位為百分點。數字描述籌碼配置，不能直接加到任一行動線的底池賠率上。— 表示自己對自己或缺值。',

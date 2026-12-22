@@ -50,6 +50,14 @@ def report_session():
 
 def preflop_client(*, interval=5, stop_on_429=False):
     """Create one owner-scoped request function per export run."""
+    return _study_client("spot-solution", interval, stop_on_429)
+
+
+def pressure_client(*, interval=20, stop_on_429=True):
+    return _study_client("bubble-factors", interval, stop_on_429)
+
+
+def _study_client(endpoint, interval, stop_on_429):
     owner = _owner()
     fetch = paced(
         LiveGTOW().fetch,
@@ -60,11 +68,11 @@ def preflop_client(*, interval=5, stop_on_429=False):
     )
 
     def request(params):
-        query = dict(
-            params, board="", flop_actions="", turn_actions="", river_actions=""
-        )
+        query = dict(params)
+        if endpoint == "spot-solution":
+            query.update(board="", flop_actions="", turn_actions="", river_actions="")
         try:
-            return fetch(owner, "spot-solution", query)
+            return fetch(owner, endpoint, query)
         except ProviderAccessDenied:
             raise RuntimeError("GTOW 403") from None
         except HTTPError as exc:

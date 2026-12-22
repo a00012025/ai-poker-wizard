@@ -94,7 +94,8 @@ function variants(t,final,key){
   const result=ref?[{id:ref,title:'ChipEV',table:null}]:[];
   const others=tables.filter(x=>strategyLines(x,final)[key]&&x.field===t.field&&x.id!==t.id&&
     (final?x.stage==='FT'&&(x.track||x.stacks[5]===t.stacks[5])&&
-      (!original?.open||finalRoute(x,key)?.price===original.price):x.track===t.track));
+      (!original?.open||finalRoute(x,key)?.price===original.price):
+      t.track&&x.track===t.track&&String(x.stacks)===String(t.stacks)));
   if(!final)others.sort((a,b)=>b.remaining-a.remaining);
   for(const x of [t,...others]){
     const title=final?(x.stacks.every(s=>s===x.stacks[0])?'等碼 '+x.stacks[0]+'bb':x.stacks.join(' / ')):'剩 '+x.remaining+' 人';
@@ -143,7 +144,8 @@ export function comparison(t,h,v,final,{spot,hand,metric},panel=(_ids,render)=>r
 const base='https://ai-poker-wizard.app/study/';
 
 export function selection(t,h,v,preferred={},final=true){
-  const lines=Object.keys(strategyLines(t,final));
+  const menu=strategyLines(t,final);
+  const lines=Object.keys(menu);
   const opener=seats[h===7?v:h];
   const defaults=h===7?'BB-'+opener:opener;
   const response=final&&t.stage==='FT'&&h>v&&lines.find(k=>{
@@ -154,10 +156,16 @@ export function selection(t,h,v,preferred={},final=true){
     const r=finalRoute(t,k);
     return r?.h===h&&r.open?.i===v;
   });
+  const standalone=!final&&!t.track;
+  const jam=standalone&&h===7&&defaults+'-jam';
+  const fallback=(final||standalone)&&h===7&&opener;
+  const spot=[preferred.spot,response,other,defaults,jam,fallback].find(k=>lines.includes(k))||lines[0];
+  const node=nodes[menu[spot]];
+  const initial=standalone&&node&&['raise','jam','call'].find(k=>available(node,k));
   return {
-    spot:[preferred.spot,response,other,defaults,final&&h===7?opener:null].find(k=>lines.includes(k))||lines[0],
+    spot,
     hand:Object.hasOwn(handOptions,preferred.hand)?preferred.hand:'',
-    metric:Object.hasOwn(labels,preferred.metric)?preferred.metric:'raise'
+    metric:Object.hasOwn(labels,preferred.metric)?preferred.metric:initial||'raise'
   };
 }
 
@@ -214,7 +222,7 @@ export function strategyText(parts){
     `GTO Wizard 八人桌，${t.field} 人賽，${stageText(t)}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
     `表中的壓力方向為 ${seats[actor]} → ${seats[opponent]}。BF 是打光時損失與收益的獎金期望比值。RP 是相對 ChipEV 額外需要的勝率，單位百分點。策略欄是輪到行動者時的分配，會受其餘玩家影響，不能單靠這一對的 RP 推論。`,
     ...(reading?[reading.delta,reading.risk,reading.note].filter(Boolean):[]),
-    '## '+(final?'決賽桌籌碼分布':'固定八家籌碼看不同賽程'),
+    '## '+(final?'決賽桌籌碼分布':t.track?'固定八家籌碼看不同賽程':'同桌 ICM 與 ChipEV'),
     [header,header.map(()=>'---'),...rows].map(row=>'| '+row.join(' | ')+' |').join('\n'),
     '全下包含有效全下。跟到全下仍計入跟注。約值取 5 個百分點一格，— 表示沒有這個選項或缺少資料。'+
       (final&&reference?'同桌 ChipEV 使用單一尺寸解，EV 只在同一解內比較。':''),
@@ -312,6 +320,7 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
       const beforeY=final&&s.getBoundingClientRect().top;
       const height=final&&el.querySelector('.icm-rows>[data-comparison]')?.offsetHeight;
       preferred[key]=state[key]=s.value;
+      if(key==='spot'&&!final&&!t.track)state.metric=selection(t,h,v,preferred,final).metric;
       const replaced=key==='spot'&&onSpot?.(s.value);
       if(!replaced)draw();
       const panel=replaced||el;

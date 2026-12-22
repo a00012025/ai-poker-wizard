@@ -8,8 +8,9 @@ import {mountRotation} from './seat-rotation.js';
 
 export {pair,rivals};
 
-const shapes={SYMMETRIC:'等碼',ASYMMETRIC_NEAR:'非等碼 · 相近',ASYMMETRIC_FAR:'非等碼 · 分散',ASYMMETRIC_BIGSTACK:'非等碼 · 大碼領先'};
-const tracks={equal:'八人等碼',near:'非等碼 · 相近',far:'非等碼 · 分散'};
+const shapeName={SYMMETRIC:'等碼',ASYMMETRIC_NEAR:'相近',ASYMMETRIC_FAR:'分散',ASYMMETRIC_BIGSTACK:'大碼領先'};
+const shapes=Object.fromEntries(Object.entries(shapeName).map(([k,v])=>[k,k==='SYMMETRIC'?v:'非等碼 · '+v]));
+const tracks={equal:'八人等碼',near:shapes.ASYMMETRIC_NEAR,far:shapes.ASYMMETRIC_FAR};
 const hasLines=t=>!!Object.keys(t.lines||{}).length;
 const comparisons=['open','replies','fields'];
 const mean=t=>+(t.stacks.reduce((a,b)=>a+b,0)/8).toFixed(2);
@@ -20,6 +21,7 @@ const unitLabel=metric=>labels[metric]+'（'+unit(metric)+'）';
 const stage=t=>t.stage==='FT'?'決賽桌':t.remaining<32?'最後 '+t.remaining+' 人':'剩 '+t.remaining+' 人 · '+(100*t.remaining/t.field)+'%';
 
 export function trajectory(rows,anchor){
+  if(!anchor.track)return [];
   return rows.filter(t=>t.field===1000 && t.track===anchor.track &&
     t.stacks.every((d,i)=>d===anchor.stacks[i])).sort((a,b)=>b.remaining-a.remaining);
 }
@@ -131,7 +133,15 @@ function duel(t,state){
 }
 
 function selector(t,state,final){
-  if(!final)return selectControl({track:t.track},'track','籌碼分布',tracks);
+  if(!final){
+    const sameStage=tables.filter(x=>x.stage===t.stage&&x.field===t.field&&x.remaining===t.remaining);
+    if(t.stage!=='FT'&&sameStage.some(x=>!x.track)){
+      const choices=sameStage.sort((a,b)=>mean(a)-mean(b)||a.shape.localeCompare(b.shape))
+        .map(x=>[x.id,`均 ${mean(x)}bb · ${shapeName[x.shape]} · ${x.stacks.slice(-3).join('/')}`]);
+      return selectControl(t,'id','籌碼分布（BTN／SB／BB）',Object.fromEntries(choices));
+    }
+    return selectControl(t,'track','籌碼分布',tracks);
+  }
   const rows=finalTables(tables,t.field,state.shape,state.coverage);
   const opts=Object.fromEntries(rows.map((x,i)=>{
     const {openings,replies,fields}=finalCoverage(x);
@@ -157,8 +167,8 @@ function shortcut(t){
     ${items.length?items.join(' · '):'查看這桌的翻前策略'} ↓</button>`;
 }
 
-function lesson(final){
-  const title=final?'決賽桌的全下壓力':'從泡沫期到決賽桌';
+function lesson(final,t){
+  const title=final?'決賽桌的全下壓力':t.track?'從泡沫期到決賽桌':'泡沫期的全下壓力';
   return `<div class="eyebrow">ICM　／　${final?'八人桌':'千人賽'}</div><h1>${title}</h1>`;
 }
 
@@ -194,15 +204,15 @@ function board(t,final,state){
       aria-label="觀察 ${seats[i]} ${s}bb"><span>${seats[i]}</span><b>${s}</b><i style="--stack:${s/largest*100}%"></i></button>`);
   const opponentView=opponents(t,h,v,metric);
   return `<style>${pressureStyle}</style><section class="pressure">
-    ${lesson(final)}
+    ${lesson(final,t)}
     <div class="risk-controls ${final?'final':''}">${selector(t,state,final)}
       ${selectControl(state,'metric','比較指標',labels)}
     </div>
     <div class="risk-stage"><strong>${final?shapes[t.shape]:stage(t)}</strong><span>點籌碼換位置 · 單位 bb</span></div>
     <div class="chip-sky">${heights.join('')}</div>
     ${final?shortcut(t):''}
-    <div class="risk-pair">${duel(t,state)}${final?opponentView:timeline(t,h,v,metric)}</div>
-    ${final?'':`<details class="risk-extra" data-panel="rivals"><summary>比較 ${seats[h]} 面對七家的壓力</summary>${opponentView}</details>`}
+    <div class="risk-pair">${duel(t,state)}${final||!t.track?opponentView:timeline(t,h,v,metric)}</div>
+    ${final||!t.track?'':`<details class="risk-extra" data-panel="rivals"><summary>比較 ${seats[h]} 面對七家的壓力</summary>${opponentView}</details>`}
     ${matrix(t,h,v,metric)}${explanation()}
     <div class="risk-links">${share(pressurePath(t,h,v,metric,final))}
     <a href="${final?'#icm':'#final'}">${final?'比較泡沫前後':'探索決賽桌配置'} →</a></div>
@@ -267,7 +277,10 @@ export function explore(el,final,preset){
       strategy.spot=undefined;
     }
     else if(k==='metric')state.metric=value;
-    else if(k==='id')t=tables.find(x=>x.id===value);
+    else if(k==='id'){
+      t=tables.find(x=>x.id===value);
+      if(!final)strategy.spot=undefined;
+    }
     else if(k==='track')t=pool.find(x=>x.track===value&&x.remaining===t.remaining);
     else{
       const field=k==='field'?+value:t.field;

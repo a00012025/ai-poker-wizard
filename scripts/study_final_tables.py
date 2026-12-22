@@ -1,4 +1,4 @@
-"""Preview regular FT opens and first defences. Only --fill may use spot-solution."""
+"""Preview FT decisions or --bubble first-in/pressure data. Only --fill can go live."""
 
 import argparse
 import json
@@ -7,9 +7,23 @@ from math import isfinite
 from pathlib import Path
 
 from scripts.study_cold_actions import _save
-from scripts.study_expand_tables import CACHE, FINAL, FOLDER, _publish, _sources
+from scripts.study_expand_tables import (
+    CACHE,
+    FINAL,
+    FOLDER,
+    _check_sources,
+    _publish,
+    _sources,
+)
 from scripts.study_open_defences import _revision
 from src.hands.position_constants import POSITION_ORDER
+from src.study.bubble_tables import (
+    BubbleQueue,
+    bubble_pairs,
+    known_pressure,
+    pressure_evidence,
+    pressure_jobs,
+)
 from src.study.expand_tables import _exact
 from src.study.final_tables import SCOPES, SEATS, FinalQueue, pairings, select
 from src.study.preflop_cache import cached_preflop
@@ -17,7 +31,20 @@ from src.study.preflop_cache import cached_preflop
 
 def _options(argv):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--table", type=int, action="append", help="ICM final table ID")
+    parser.add_argument("--table", type=int, action="append", help="ICM table ID")
+    parser.add_argument(
+        "--bubble",
+        action="store_true",
+        help="Regular 1,000-entry, 152 left, asymmetric 20/30/40bb tables. Missing ICM opens only.",
+    )
+    parser.add_argument(
+        "--pressure",
+        action="store_true",
+        help="With --bubble, collect BF/RP instead of opens",
+    )
+    parser.add_argument(
+        "--modes", type=Path, help="Local .game_modes_cache.json for --pressure"
+    )
     parser.add_argument("--field", type=int, choices=(200, 1000), action="append")
     parser.add_argument("--shape", action="append", help="Exact shape in icm.json")
     parser.add_argument("--mode", choices=("both", "icm", "chip"), default="both")
@@ -43,7 +70,6 @@ def _options(argv):
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("/tmp/study-final-tables.json"),
         help="Staged new, expanded and excluded IDs with sibling .replays proofs",
     )
     parser.add_argument("--details", action="store_true")
@@ -70,6 +96,25 @@ def _options(argv):
         help="Fetch missing decisions only; stop on 429 or denial",
     )
     args = parser.parse_args(argv)
+    if args.pressure and not args.bubble:
+        parser.error("--pressure requires --bubble")
+    if args.modes and not args.pressure:
+        parser.error("--modes requires --pressure")
+    if args.bubble and (args.scope != "open" or args.mode == "chip" or args.same_price):
+        parser.error("--bubble supports ICM openings only")
+    if args.pressure and (args.actor or args.opener or args.cache_dir):
+        parser.error("--pressure uses whole tables and local mode metadata")
+    if args.pressure:
+        args.modes = args.modes or Path(".game_modes_cache.json")
+    if not args.output:
+        name = (
+            "bubble-pressure"
+            if args.pressure
+            else "bubble-opens"
+            if args.bubble
+            else "final-tables"
+        )
+        args.output = Path(f"/tmp/study-{name}.json")
     if args.publish:
         if (
             args.scope != "open"
@@ -101,6 +146,8 @@ def _options(argv):
     if args.output.suffix != ".json":
         parser.error("Use a separate JSON checkpoint")
     for path in (args.output, args.replays):
+        if args.modes and path.resolve() == args.modes.resolve():
+            parser.error("Cannot replace the native mode catalogue")
         if path.is_symlink() or any(
             path.resolve().is_relative_to(root.resolve())
             for root in (FOLDER, Path(".gto_cache"), *args.cache_dir)
@@ -113,30 +160,109 @@ def _read(path):
     return json.loads(path.read_bytes())
 
 
+def _selection(matches, args, *, mode=None):
+    return select(
+        matches,
+        tables=args.table,
+        fields=args.field,
+        matched=args.matched,
+        shapes=args.shape,
+        mode=mode or ("icm" if args.bubble else args.mode),
+    )
+
+
+def _pressure(args, provider):
+    revision = _revision(args.output)
+    catalogue, pressure = FOLDER / "solutions.json", FOLDER / "icm.json"
+    sources = {p: p.read_bytes() for p in (catalogue, pressure, args.modes)}
+    matches = bubble_pairs(json.loads(sources[catalogue]))
+    selected = {f"t{t.id}" for t in _selection(matches, args)}
+    rows = json.loads(sources[pressure])
+    known = known_pressure(matches, rows)
+    jobs = pressure_jobs(matches, json.loads(sources[args.modes]))
+    staged = {}
+    for path in sorted(args.replays.glob("*.json")):
+        key = path.stem
+        if key not in jobs or path.is_symlink():
+            raise ValueError(f"Unknown pressure replay {key}")
+        staged[key] = jobs[key].replay(_read(path))
+        if key in known and _exact(known[key]) != _exact(staged[key]):
+            raise ValueError(f"Conflicting published pressure {key}")
+    previous = _read(args.output) if revision else {}
+    if not isinstance(previous, dict) or any(
+        k not in staged or _exact(staged[k]) != _exact(v) for k, v in previous.items()
+    ):
+        raise ValueError("Staged pressure does not match replay")
+    if args.verify and (not revision or previous.keys() != staged.keys()):
+        raise ValueError("Incomplete pressure checkpoint, resume with --cache-only")
+
+    def save():
+        nonlocal revision
+        if _revision(args.output) != revision:
+            raise ValueError("Pressure export changed during replay")
+        _save(args.output, staged)
+        revision = _revision(args.output)
+
+    pending = sorted(selected - known.keys() - staged.keys())
+    if args.details:
+        print("pending", *pending)
+    count = 0
+    if args.fill or args.cache_only:
+        save()
+    if args.fill and pending:
+        if provider is None:
+            from src.study.access import pressure_client
+
+            provider = pressure_client
+        request = provider(interval=args.interval, stop_on_429=True)
+        for key in pending[: args.limit]:
+            job = jobs[key]
+            print("requesting pressure", key, flush=True)
+            raw = request(job.params)
+            record = {"params": job.params, "response": pressure_evidence(raw)}
+            staged[key] = job.replay(record)
+            proof = args.replays / f"{key}.json"
+            if proof.exists() or _revision(args.output) != revision:
+                raise ValueError("Pressure proof changed during replay")
+            _save(proof, record)
+            save()
+            count += 1
+    if args.publish:
+        additions = [staged[k] for k in sorted(staged.keys() - known.keys())]
+        if additions:
+            _check_sources(sources)
+            if _revision(args.output) != revision:
+                raise ValueError("Pressure export changed during replay")
+            _save(pressure, [*rows, *additions])
+        print(f"Merged {len(additions)} pressure matrices into local study files")
+    print(
+        f"pressure selected={len(selected)} pending={len(pending) - count} live={count}"
+    )
+
+
 def _replay(args, revision):
     # An earlier course may already own a ChipEV control at this exact price.
     originals, files, base = _sources(None, None, published=True)
-    released = files.get(FINAL, {})
+    target = FOLDER / "tournament.json" if args.bubble else FINAL
+    released = files.get(target, {})
     catalogue, pressure = FOLDER / "solutions.json", FOLDER / "icm.json"
     originals[catalogue], originals[pressure] = (
         catalogue.read_bytes(),
         pressure.read_bytes(),
     )
-    matches = pairings(
-        json.loads(originals[catalogue]), json.loads(originals[pressure])
-    )
-    selection = {
-        "tables": args.table,
-        "fields": args.field,
-        "matched": args.matched,
-        "shapes": args.shape,
-    }
-    selected = select(matches, mode=args.mode, **selection)
+    data, rows = json.loads(originals[catalogue]), json.loads(originals[pressure])
+    if args.bubble:
+        matches = bubble_pairs(data)
+        known_pressure(matches, rows)
+        q = BubbleQueue(matches, base, released)
+    else:
+        matches = pairings(data, rows)
+        q = FinalQueue(select(matches), base, published=released)
+    selected = _selection(matches, args)
     pairs = None
     if args.same_price:
-        targets = set(select(matches, mode="icm", **selection))
+        targets = set(_selection(matches, args, mode="icm"))
         pairs = [m for m in matches if m.icm in targets]
-    q = FinalQueue(select(matches), base, published=released)
     records = {p.stem: p for p in args.replays.glob("*.json")}
     previous = _read(args.output) if args.output.exists() else None
     if args.output.exists() and previous is None:
@@ -147,9 +273,10 @@ def _replay(args, revision):
     if args.publish:
         if revision != _revision(args.output):
             raise ValueError("FT export changed during replay")
-        # Existing IDs stay in the file that already owns them. Only truly
-        # new paths enter final-actions; never ship proofs or an overlay.
-        files[FINAL] = {**released, **q.export()["new"]}
+        if args.bubble:
+            q.check_publication()
+        # Existing IDs stay with their owner. Bubble entries never enter final-actions.
+        files[target] = {**released, **q.export()["new"]}
         changes = {
             key: node
             for key, node in q.output.items()
@@ -162,6 +289,8 @@ def _replay(args, revision):
 
 def main(argv=None, *, provider=None):
     args = _options(argv)
+    if args.pressure:
+        return _pressure(args, provider)
     revision = _revision(args.output)
     q, selected, pairs = _replay(args, revision)
     filters = {
@@ -212,7 +341,7 @@ def main(argv=None, *, provider=None):
     misses = set()
     for live in [] if args.verify else [False, True] if args.fill else [False]:
         for s in q.schedule(**filters):
-            if s.status not in ("pending", "partial"):
+            if s.status != "pending" and (s.status != "partial" or args.bubble):
                 continue
             task = s.task
             if task.path not in misses:

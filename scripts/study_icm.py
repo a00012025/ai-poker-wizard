@@ -19,7 +19,7 @@ def main():
     args = parser.parse_args()
     path = Path("cloudflare/study/icm.json")
     known = {r["id"]: r for r in json.loads(path.read_text())} if path.exists() else {}
-    jobs = configurations(_load_game_modes())
+    jobs = configurations(_load_game_modes(), include_ids=known)
     tables = {}
     for t, _, _ in jobs:
         row = known.get(t["id"], t)
