@@ -4,10 +4,11 @@ import {blinds} from './study/content/preflop/blinds.js';
 import {squeeze} from './study/content/preflop/squeeze.js';
 import {cold} from './study/content/preflop/cold.js';
 import {coldCourse} from './study/content/preflop/cold-course.js';
+import {topics} from './study/content/preflop/index.js';
 
 function verify(lessons,checks){
   for(const [id,index,unit,expected,nodes] of checks){
-    test(id+' keeps the follow-up on the same betting line and decision unit',()=>{
+    test(id+' chart '+(index+1)+' keeps the follow-up on the same betting line and decision unit',()=>{
       const l=lessons.find(s=>s.id===id);
       const chart=l.sections[index]?.chart;
       assert.ok(chart?.insight,id);
@@ -17,6 +18,27 @@ function verify(lessons,checks){
     });
   }
 }
+
+const facingBlinds=topics.find(topic=>topic.key==='three-button-price').list;
+const compared=['br-d25-UTG-SB-2-R7.1-F','br-c25-BB-UTG-R7.5'];
+verify(facingBlinds,[
+  ['three-utg-queen',0,'%',[23.74,36.64,26.21,18.13],compared],
+  ['three-utg-queen',1,'bb',[2.589,2.614,1.943,1.938],compared],
+  ['three-utg-queen',2,'%',[1.2,21.8,13,0],['d25-UTG-SB-2','c25-BB-UTG']],
+  ['three-utg-queen',3,' 組',[3.11,4.96,1.49,0],compared.map(id=>id+'-RAI')],
+  ['three-utg-queen',4,'%',[38.03,40.33,38.51,35.83],compared],
+  ['three-utg-queen',5,'%',[38.51,35.83,37.53,37.26],compared],
+  ['three-utg-queen',6,'%',[33.2,31.48,63.01,67.63],compared],
+  ['three-utg-queen',7,'bb',[.025,-.005,0,-.285],compared],
+  ['three-utg-ten',0,'%',[30.86,32.73],compared],
+  ['three-utg-ten',1,'%',[41.13,43.34,36.98,40.32],['d25-UTG-SB-2','c25-BB-UTG']],
+  ['three-utg-ten',2,'bb',[-.203,-.001,.312,.608],compared],
+  ['three-utg-ten',3,'%',[18.74,26.34,34.93,34.38],compared],
+  ['three-utg-ten',4,'%',[20.2,20.2,23.84,51.62],compared],
+  ['three-utg-ten',5,'%',[23.84,51.62,12.22,43.13],compared],
+  ['three-utg-ten',6,'%',[43.13,49.8],compared],
+  ['three-utg-ten',7,'bb',[.708,.935,-.203,-.001],compared],
+]);
 
 verify(blinds,[
   ['blind-entry',2,'%',[28.5,76,3,100],['bc8-C-R2.5','bc8-C-R3.5']],

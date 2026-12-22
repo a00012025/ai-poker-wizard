@@ -28,6 +28,7 @@ import {squeeze} from './squeeze.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
 import {thirdShortLessons} from './third-short-lessons.js';
 import {threebetContinuations} from './threebet-continuations.js';
+import {utgBlindDecisions} from './utg-two-blinds.js';
 
 export const route={key:'preflop',label:'翻前',hint:'開池、跟注與反擊',art:'tree',
   title:'從開池一路打到 5bet',intro:'先看碼量怎麼改變開池範圍，再換到對手的位置，找出平跟、加注和全下的分界。'};
@@ -47,7 +48,7 @@ export const topics=[
     name:'3bet 全下，哪幾手牌最難跟？',summary:'跟著 CO 的 AJo 換位置、換深度，拆開對手的全下範圍，看哪一群牌會把跟注推過打平線。'},
   {key:'jam-button-fours',list:buttonFolds,
     name:'六家棄牌如何改變接推勝率？',summary:'30bb，BTN 開到 2bb，BB 推。從 44 算到 AJo，最後比較 QJs 和 T9s。看看大盲把 AQo 拿去小加，哪些手牌會改變跟棄。'},
-  {key:'three-button-price',list:threebetContinuations,
+  {key:'three-button-price',list:[...threebetContinuations,...utgBlindDecisions],
     name:'3bet 後的攻防',summary:'開池後碰到再加注，原本能跟的牌會去哪裡？換深度、換位置、換尺寸，找出哪些牌改跟、改推或乾脆棄牌。'},
   {key:'hj-co-tens',list:hijackCutoff,
     name:'HJ 開池，CO 怎麼一路打到 4bet？',summary:'從 25bb 的 TT 開始，找出哪些高牌會被打掉。再用 KJs、AJo 和 99 換碼量，算一遍接推的價格與對方剩下的組合。'},
