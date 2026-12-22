@@ -4,9 +4,8 @@ import {gap} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
 import {showdown} from './deep-family.js';
 import {caller,count,equity,firstBets,portion,range,round,sample,shares,sizes,topPair,versus} from './short-report-study.js';
-import {lesson,three} from './sb25-study.js';
+import {flat,lesson,three} from './sb25-study.js';
 
-const flat=(opener,family,depth=25)=>({depth,pot:'SRP',opener,defender:'SB',role:'oop',family,spread:'matched'});
 const wheel={...flat('CO','gap1'),role:'ip'},connected=flat('HJ','run');
 const levels=m=>[20,25,30,50].map(depth=>({...m,depth}));
 const hijack=flat('HJ','gap1'),cutoff=flat('CO','run');
