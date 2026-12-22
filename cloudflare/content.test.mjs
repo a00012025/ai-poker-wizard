@@ -45,3 +45,17 @@ test('every pinned equity example opens the named holding for the acting side',a
   }
   assert.deepEqual(invalid,[]);
 });
+
+test('Instructional passages explain the decision directly, outside quoted thoughts and first-person hand histories',()=>{
+  const asides=[];
+  for(const {lesson:l,kind} of articleById.values()){
+    if(kind==='history')continue;
+    const text=[l.title,l.aim,l.intro,l.question,l.feedback,l.transfer,l.resolution,l.rule,
+      ...l.sections.flatMap(s=>[s.title,...s.paragraphs,s.chart?.label,s.chart?.insight])];
+    for(const part of text){
+      const narration=part?.replace(/「[^」]*」|『[^』]*』/g,'');
+      if(/我(?:不會|會先|習慣|都會先|想先|通常會)/.test(narration))asides.push(l.id);
+    }
+  }
+  assert.deepEqual([...new Set(asides)],[]);
+});
