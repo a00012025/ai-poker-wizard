@@ -29,7 +29,9 @@ const spots=[
   ['middle-short-set',14,'UTG+1','ip','small','9d3h2h','7d3h2h','22'],
   ['middle-short-wheel',14,'HJ','ip','gap1','Ah4d2c','5h4d2c','86s'],
   ['middle-short-ladder',17,'LJ','oop','gap2','7h6d3c','Tc7h6d','76s'],
-  ['middle-short-flush',17,'LJ','ip','mono','7h6h4h','Ah7h6h','53s']
+  ['middle-short-flush',17,'LJ','ip','mono','7h6h4h','Ah7h6h','53s'],
+  ['middle-short-queen',25,'HJ','ip','broad','KhQh8d','AhQh8d','KQo'],
+  ['middle-short-price',25,'LJ','ip','gap1','7h6h4d','9d7h6h','T9s']
 ];
 for(const [id,d,opener,role,family,a,b,hand] of spots){
   test(id+' pairs a playable preflop example with the correct seat and both public boards',()=>{
@@ -182,4 +184,33 @@ test('changing only suits on 764 keeps 32 straights but leaves just two straight
   assert.deepEqual(runouts(id),[[[0,0,44],[44,0,0],[43,0,1],[43,0,1]]]);
   assert.deepEqual(values(id,6),[2.32,30.03,11.38,10.71]);
   assert.deepEqual(values(id,7),[61.77,99.06,57.27,99.25]);
+});
+
+test('KQo jams most at 12bb, disappears at 14bb and removes one extra KQs call at 25bb',()=>{
+  const id='middle-short-queen';
+  assert.deepEqual(values(id,0),[.94,7.46,12.66,21.63,26.01,28.27]);
+  assert.deepEqual(values(id,1),[0,74.5,0,38.5,62.6,46.4]);
+  assert.deepEqual(values(id,2),[100,.5,0,0,0,0]);
+  assert.deepEqual(values(id,3),[1.51,1.509,2.113,2.054]);
+  assert.deepEqual(values(id,4),[2,3,7,6]);
+  assert.deepEqual(values(id,5),[66.32,66.02,38,41.28]);
+  assert.deepEqual(values(id,6),[3,3,3.216,4.824]);
+  assert.deepEqual(values(id,7),[83.58,56.57,84.35,58.55,61.4,91.59]);
+});
+
+test('a 25bb blind can 3bet both T9s and A9o yet only T9s reaches showdown against an HJ shove',()=>{
+  const id='middle-short-price';
+  assert.deepEqual(values(id,0),[100,100,18.4,47.5,0,0]);
+  assert.deepEqual(values(id,1),[18.4,27,54.6,84.6,5.4,10]);
+  assert.deepEqual(values(id,2),[46.86,49.78,21.8,19.49]);
+  assert.deepEqual(values(id,3),[33.79,37.13,32.72]);
+  assert.deepEqual(values(id,4),[40.4,25.79,19.78,28.06,45.37,64.04]);
+  assert.deepEqual(values(id,5),[1.399,.467]);
+  assert.deepEqual(values(id,6),[43.65,61.78,44.61,60.47]);
+  assert.deepEqual(values(id,7),[30.54,63.72,43.82,60.28]);
+  assert.deepEqual(values(id,8),[32,0,3,8]);
+  assert.deepEqual(runouts(id),[[[41,3,0],[0,3,41],[32,3,9],[33,2,9]]]);
+  const spec=entry(id).lesson.sections[8].riverStudy;
+  assert.deepEqual(riverData(spec).games[1].map(r=>riverStats(r).slice(0,3)),
+    [[0,44,0],[0,0,44],[0,8,36],[26,6,12]]);
 });
