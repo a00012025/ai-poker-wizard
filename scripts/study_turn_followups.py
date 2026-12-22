@@ -14,7 +14,8 @@ from scripts.study_family_points import (
     _write,
 )
 from src.study.course import postflop_params
-from src.study.turn_followups import COMPARISONS, TIERS, scan
+from src.study.turn_followups import scan
+from src.study.turn_routes import TIERS
 
 
 def _options(argv):
@@ -26,22 +27,28 @@ def _options(argv):
         default=[],
         help="Default: first/core/kings. Opt in to families (9c across all flops) "
         "or compare (contrasting turn cards at c30-BTN) or check-raise "
-        "(Ks7d2h9c after a called check-raise on six lines). Repeatable.",
+        "(Ks7d2h9c after a called check-raise on six lines). Repeatable. "
+        "Use selected alone for named lines, one board and explicit flop actions.",
     )
     parser.add_argument("--line", action="append", default=[], help="e.g. c30-BTN")
-    parser.add_argument("--board", choices=COMPARISONS, action="append", default=[])
+    parser.add_argument(
+        "--board",
+        action="append",
+        default=[],
+        help="A representative flop, or a single public flop for --tier selected.",
+    )
     parser.add_argument("--branch", choices=("xx", "call"))
     parser.add_argument(
         "--turn",
         action="append",
         default=[],
-        help="Override the families/compare/check-raise card list, e.g. 6c. Repeatable.",
+        help="Choose turn cards outside the legacy waves, e.g. 6c. Repeatable.",
     )
     parser.add_argument(
         "--flop-actions",
         action="append",
         default=[],
-        help="Override families/compare with an exact line, e.g. X-X, R1.9-C, "
+        help="For selected or to override families/compare, give e.g. X-X, R1.9-C, "
         "X-R1.9-C or X-R1.9-R7.1-C. Otherwise select the largest joint called "
         "opening bet. Repeatable.",
     )

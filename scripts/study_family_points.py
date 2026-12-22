@@ -204,7 +204,8 @@ def _options(argv):
         type=lambda spec: (spec, True),
         default=[],
         metavar="PARENT=FLOP",
-        help="Exact HU four-bet call and flop, e.g. d80-HJ-CO-4=Qh8d7h. "
+        help="Exact HU open-call or four-bet call and flop, e.g. c50-BB-CO=Ks7d2h "
+        "or d80-HJ-CO-4=Qh8d7h. "
         "Repeat for additional pairs. Requires the cached preflop response. "
         "Offline --output writes the complete selection separately.",
     )
@@ -250,6 +251,8 @@ def _summary(plan, states, details):
 def _reader_sources(folder, *, include_families):
     """Rebuild each generated file from its predecessors, including on first export."""
     inputs = SELECT_INPUTS if include_families else FAMILY_INPUTS
+    if include_families and (folder / "branches.json").is_file():
+        inputs += ("branches",)
     _, base = read_sources(folder, (*inputs, "duels", "blinds"))
     return base
 

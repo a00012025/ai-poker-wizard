@@ -1,4 +1,4 @@
-"""Explicit four-bet flop contrasts. No access to a live solver or a real cache."""
+"""Explicit HU flop contrasts. No access to a live solver or a real cache."""
 
 import json
 from copy import deepcopy
@@ -26,6 +26,72 @@ SELECTION = [
 def base():
     folder = Path(__file__).parents[1] / "cloudflare/study"
     return _reader_sources(folder, include_families=True)
+
+
+@pytest.mark.parametrize(
+    "key,depth,preflop,oop,ip,pot",
+    [
+        ("c50-BB-CO", 50, "F-F-F-F-R2.3-F-F-C", "BB", "CO", 6.1),
+        ("c80-BB-CO", 80, "F-F-F-F-R2.3-F-F-C", "BB", "CO", 6.1),
+        ("c80-BB-UTG", 80, "R2.3-F-F-F-F-F-F-C", "BB", "UTG", 6.1),
+        ("d50-UTG-BTN-2", 50, "R2.3-F-F-F-F-C-F-F", "UTG", "BTN", 7.1),
+        ("d80-UTG-BTN-2", 80, "R2.3-F-F-F-F-C-F-F", "UTG", "BTN", 7.1),
+    ],
+)
+def test_deep_turn_practice_starts_after_the_real_open_and_all_folds(
+    base, key, depth, preflop, oop, ip, pot
+):
+    from src.study.selected_flops import selected_plan
+
+    [(first, after)] = selected_plan(base, [key + "=Ks7d2h"])
+    assert first.key.startswith(f"srp{depth}-")
+    assert first.node["parent"] == key
+    assert after.node["parent"] == first.key
+    for spot, seat, history in [(first, oop, ""), (after, ip, "X")]:
+        assert spot.node["actor"] == seat
+        assert spot.node["pot"] == pot
+        assert postflop_params(spot.node) == {
+            "gametype": "MTTGeneral",
+            "depth": depth + 0.125,
+            "preflop_actions": preflop,
+            "flop_actions": history,
+            "turn_actions": "",
+            "board": "Ks7d2h",
+        }
+
+
+@pytest.mark.parametrize(
+    "key,change",
+    [
+        ("br-d50-UTG-BTN-2-C", "fold"),
+        ("br-d50-UTG-BTN-2-C-F", "fold"),
+        ("br-d50-UTG-BTN-2-C-F", "parent"),
+        ("br-d50-UTG-BTN-2-C", "depth"),
+        ("c50-UTG", "limp"),
+        ("d50-UTG-BTN-2", "price"),
+        ("d50-UTG-BTN-2", "jam"),
+    ],
+)
+def test_an_open_flat_needs_two_reachable_blind_folds_in_the_same_tree(
+    base, key, change
+):
+    from src.study.selected_flops import selected_plan
+
+    node = deepcopy(base[key])
+    if change == "fold":
+        next(a for a in node["actions"] if a["code"] == "F")["freq"] = 0
+    elif change == "parent":
+        node["parent"] = "d80-UTG-BTN-2"
+    elif change == "depth":
+        node["stacks"][-1] = 80
+    elif change == "limp":
+        node["actions"].append({"code": "C", "freq": 0, "jam": False})
+    elif change == "price":
+        node["line"][0] = "R2-F-F-F-F"
+    else:
+        next(a for a in node["actions"] if a["code"] == "C")["jam"] = True
+    with pytest.raises(ValueError):
+        selected_plan({**base, key: node}, ["d50-UTG-BTN-2=Ks7d2h"])
 
 
 def test_request_only_named_boards_on_the_correct_nonjam_four_bet(base):
@@ -62,6 +128,7 @@ def test_request_only_named_boards_on_the_correct_nonjam_four_bet(base):
         "d80-HJ-CO-3=Kh8d7h",
         "d80-CO-BTN-4=Ad6s2h",
         "d80-CO-BTN-4=Ks7s2s",
+        "c50-BB-BTN=Ks7d2h",
         "no-such-parent=Qh8d7h",
         PARENT + "=KhKh7h",
         PARENT + "=Kx8d7h",
@@ -176,6 +243,26 @@ def sample(board="", checked=False, check=0.25):
         "players_info": players,
         "private": "skip-private-data",
     }
+
+
+def test_a_previously_sampled_parent_can_replay_full_details_but_not_a_changed_hand(
+    base,
+):
+    from src.study.nodes import examples
+    from src.study.selected_flops import selected_checks, selected_plan
+
+    raw = sample()
+    raw["players_info"][0]["range"][HAND_TO_169["T2o"]] = 1
+    parent = base[PARENT]
+    replay = extract(raw, postflop_params(parent), parent["parent"])
+    assert "T2o" not in replay["hands"]
+    replay["hands"] = examples(raw, "CO", complete=True)
+    revised = {**base, PARENT: {**parent, **replay}}
+    plan = selected_plan(revised, [SELECTION[0]])
+    selected_checks(plan, revised, lambda _: raw)
+    replay["hands"]["T2o"]["freq"][0] += 0.01
+    with pytest.raises(ValueError):
+        selected_checks(plan, revised, lambda _: raw)
 
 
 @pytest.fixture

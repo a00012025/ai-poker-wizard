@@ -11,10 +11,12 @@ from src.solver.strategy import combo_index_for_hand as index
 from src.study.course import postflop_params
 from src.study.family_points import family_plan
 from src.study.nodes import extract
-from src.study.turn_followups import routes, scan
+from src.study.turn_followups import scan
+from src.study.turn_routes import routes
 from tests.test_study_priced_replies import raw_node, sample
 from tests.test_study_turn_followups import (
     PAID,
+    PRE,
     XX,
     decision,
     files as turn_files,
@@ -59,6 +61,101 @@ def _study(base, raw, **kwargs):
             raise FileNotFoundError from None
 
     return scan(base, read, lines=["c30-LJ"], **kwargs)
+
+
+def test_selected_turns_use_the_named_public_pair_without_expanding_the_family_grid():
+    base, raw = source()
+    label = "srp30-lj-bb"
+    keys = {k: k.replace("c30-LJ", label) for k in base}
+    base = {
+        keys[k]: dict(node, parent=keys.get(node.get("parent"), node.get("parent")))
+        for k, node in base.items()
+    }
+
+    def read(node):
+        if node["street"] == "turn":
+            raise FileNotFoundError
+        return raw[tuple(node["line"][1:])]
+
+    options = {
+        "tiers": ["selected"],
+        "lines": [label],
+        "boards": ["Ad6s2h"],
+        "turns": ["9c", "Kd"],
+        "flop_actions": [XX, PAID],
+    }
+    states, nodes = scan(base, read, **options)
+    assert not nodes
+    assert len(states) == 8
+    assert {(s.actor, s.route.turn, s.route.flop) for s in states} == {
+        (seat, card, path)
+        for seat in ("LJ", "BB")
+        for card in ("9c", "Kd")
+        for path in (XX, PAID)
+    }
+    with pytest.raises(ValueError, match="Missing public flop pair"):
+        scan(base, read, **(options | {"lines": ["srp50-co-bb"]}))
+
+
+@pytest.mark.integration
+def test_a_selected_training_board_is_replayable_without_becoming_a_family_default():
+    base = {"defend": sample()[0]["defend"]}
+    first = "srp30-lj-bb-As7d2c"
+
+    def read(node):
+        action = node["line"][2 if node["street"] == "turn" else 1]
+        return raw_node(action, board=node["board"], check=1)
+
+    for key, parent, action in [(first, "defend", ""), (first + "-X", first, "X")]:
+        params = {
+            "gametype": "MTTGeneral",
+            "depth": 30.125,
+            "board": "As7d2c",
+            "preflop_actions": PRE,
+            "flop_actions": action,
+            "turn_actions": "",
+        }
+        base[key] = extract(raw_node(action, board="As7d2c", check=1), params, parent)
+
+    options = {
+        "tiers": ["selected"],
+        "lines": ["srp30-lj-bb"],
+        "boards": ["As7d2c"],
+        "turns": ["4h"],
+        "flop_actions": [XX],
+    }
+    _, published = scan(base, read, **options)
+    assert [node["board"] for node in published.values()] == ["As7d2c4h"] * 2
+    _, replayed = scan(
+        base, read, published=published, replay_published=True, **options
+    )
+    assert replayed == published
+    with pytest.raises(ValueError):
+        routes(tiers=["families"], boards=["As7d2c"])
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"lines": []},
+        {"boards": []},
+        {"boards": ["As7d7d"]},
+        {"boards": ["As7d2x"]},
+        {"boards": ["Ks7d2h", "Ks7s2s"]},
+        {"tiers": ["selected", "families"]},
+        {"flop_actions": []},
+        {"turns": ["7d"]},
+    ],
+)
+def test_a_selected_turn_requires_one_board_and_explicit_histories(override):
+    options = {
+        "tiers": ["selected"],
+        "lines": ["srp50-co-bb"],
+        "boards": ["Ks7d2h"],
+        "flop_actions": [XX],
+    }
+    with pytest.raises(ValueError):
+        routes(**(options | override))
 
 
 def _competing_bets(check, *, shove=False):

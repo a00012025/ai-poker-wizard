@@ -83,7 +83,7 @@ def scan(base, raw, **kw):
 
 
 def test_turn_map_closes_each_public_line_and_keeps_independent_flop_histories():
-    from src.study.turn_followups import routes
+    from src.study.turn_routes import routes
 
     planned = routes(tiers=["core"])
     assert len(planned) == 12 * 2 * 2

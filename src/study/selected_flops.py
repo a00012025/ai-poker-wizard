@@ -1,9 +1,10 @@
-"""Exact hand-picked 4-bet flops, independent of the 13-board family grid."""
+"""Exact single-raised and four-bet flops outside the 13-board family grid."""
 
 import re
 from math import isclose
 
 from src.hands.position_constants import POSITION_ORDER
+from src.post_session.aggregate_report import valid_selection
 from src.solver.strategy import (
     _CLASS_INDICES,
     _COMBO_INDEX,
@@ -13,23 +14,60 @@ from src.solver.strategy import (
 )
 from src.study.course import postflop_params
 from src.study.deals import _point as verify_deal
+from src.study.depths import permits_open
 from src.study.family_points import _line, _point
 from src.study.lines import flop_pot, hu_path, raise_code
-from src.study.nodes import extract
+from src.study.nodes import examples, extract
 from src.study.priced_replies import _verify_menu, _weights
 
 
+def _closing_folds(base, key, parent, pot):
+    """After BTN calls, both blinds must still have the option to fold."""
+    for seat, suffix in (("SB", "C"), ("BB", "C-F")):
+        node = base.get(f"br-{key}-{suffix}")
+        if (
+            not node
+            or node["actor"] != seat
+            or node["parent"] != key
+            or node["line"] != [parent["line"][0] + "-" + suffix, "", ""]
+            or node["pot"] != pot
+            or any(
+                node[k] != parent[k]
+                for k in ("gametype", "stacks", "depth", "mode", "street", "board")
+            )
+            or not any(a["code"] == "F" and a["freq"] > 0 for a in node["actions"])
+        ):
+            raise ValueError(f"Unverified {seat} fold after {key}")
+
+
 def _source(base, key):
-    """Only a real non-all-in, heads-up four-bet followed by a live call."""
+    """Follow a live call back to the actual nonjam size at every raise."""
     parent = base.get(key, {})
-    if parent.get("against") != 4:
-        raise ValueError(f"Expected a four-bet response: {key}")
-    depth, op, df = (parent[k] for k in ("depth", "opener", "defender"))
+    four = parent.get("against") == 4
+    if four:
+        op, df = parent["opener"], parent["defender"]
+    else:
+        opener = base.get(parent.get("parent"), {})
+        op, df = opener.get("actor"), parent.get("actor")
+        if (
+            op not in POSITION_ORDER[:-2]
+            or df not in ("BTN", "BB")
+            or parent.get("against", 2) != 2
+            or parent.get("opener", op) != op
+            or parent.get("defender", df) != df
+            or not permits_open(opener["actions"])
+        ):
+            raise ValueError(f"Expected a single raise or a four-bet at {key}")
+    depth = parent["depth"]
     if POSITION_ORDER.index(op) >= POSITION_ORDER.index(df):
         raise ValueError("Invalid opening seats")
+    if not any(
+        a["code"] == "C" and not a["jam"] and a["freq"] > 0 for a in parent["actions"]
+    ):
+        raise ValueError(f"No live nonjam call at {key}")
     path = []
     node = parent
-    for pos in (df, op, df, op):
+    for pos in ((df, op, df, op) if four else (df, op)):
         if (
             node.get("actor") != pos
             or node["stacks"] != [depth] * 8
@@ -50,19 +88,22 @@ def _source(base, key):
             else "-".join(["F"] * POSITION_ORDER.index(op))
         )
         if stage["line"] != [expected, "", ""]:
-            raise ValueError(f"Incorrect four-bet history at {key}")
+            raise ValueError(f"Incorrect preflop history at {key}")
         if stage is not parent:
             code = raise_code(stage["actions"])
             if not code or float(code[1:]) >= depth:
                 raise ValueError(f"No live nonjam raise at {key}")
             raises.append(code)
     seats = (op, df)
+    pot = flop_pot(*seats, raises[-1])
+    if not four and df == "BTN":
+        _closing_folds(base, key, parent, pot)
     return {
         "mode": "ChipEV",
         "street": "flop",
         "gametype": parent["gametype"],
         "depth": depth,
-        "pot": flop_pot(*seats, raises[-1]),
+        "pot": pot,
         "equity": dict.fromkeys(seats),
         "parent": key,
         "line": [hu_path(*seats, raises, call=True), "", ""],
@@ -72,18 +113,23 @@ def _source(base, key):
 def selected_plan(base, selections):
     """Preserve the caller's order. Never cross product lines and flops."""
     plan = []
-    seen = set()
+    seen = {
+        (n["parent"], frozenset(re.findall("..", n["board"])))
+        for n in base.values()
+        if n["street"] == "flop" and not n["line"][1]
+    }
     for spec in selections:
         parent, _, board = spec.partition("=")
-        if not re.fullmatch(r"(?:[AKQJT2-9][cdhs]){3}", board):
+        if not valid_selection("", [board]):
             raise ValueError(f"Expected PARENT=FLOP: {spec}")
         cards = frozenset(re.findall("..", board))
-        if len(cards) != 3 or (parent, cards) in seen:
+        if (parent, cards) in seen:
             raise ValueError(f"Repeated flop or card in {spec}")
         seen.add((parent, cards))
         source = _source(base, parent)
         op, df = source["equity"]
-        label = f"f{source['depth']:g}-{op.lower()}-{df.lower()}"
+        prefix = "f" if base[parent].get("against") == 4 else "srp"
+        label = f"{prefix}{source['depth']:g}-{op.lower()}-{df.lower()}"
         root, checked = (_point(base, label, source, board, x) for x in (False, True))
         _line(root.node, base)
         if root.published or checked.published:
@@ -92,14 +138,16 @@ def selected_plan(base, selections):
     return plan
 
 
-def _project(parent, raw):
+def _project(parent, raw, seats):
     """Recover both players' preflop weights before any board is dealt."""
     actual = extract(raw, postflop_params(parent), parent["parent"])
+    if parent["hands"].keys() - actual["hands"].keys():
+        actual["hands"] = examples(raw, actual["actor"], complete=True)
     if any(parent[k] != value for k, value in actual.items()):
-        raise ValueError("Different four-bet response in cache")
+        raise ValueError("Different preflop response in cache")
     call = next(a for a in raw["action_solutions"] if a["action"]["code"] == "C")
     ranges = {}
-    for pos in (parent["opener"], parent["defender"]):
+    for pos in seats:
         player = _player_info(raw, pos)
         frequencies = call["strategy"] if pos == parent["actor"] else [1] * 169
         ranges[pos] = [w * f for w, f in zip(player["range"], frequencies, strict=True)]
@@ -137,7 +185,7 @@ def selected_checks(plan, base, read_preflop):
         key = root.node["parent"]
         if key not in expected:
             parent = base[key]
-            expected[key] = _project(parent, read_preflop(parent))
+            expected[key] = _project(parent, read_preflop(parent), root.node["equity"])
 
     def verify(point, raw):
         if not point.node["line"][1]:
