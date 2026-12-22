@@ -54,3 +54,18 @@ test('on 765 the player with the higher range average loses the very top of the 
   assert.deepEqual(shove,[80.4,.3,0]);
   assert.deepEqual(delta,[.569,-.12,-.808]);
 });
+
+test('in a 4bet pot only the acting range is filtered by the first flop action',()=>{
+  const l=lesson('club-ten');
+  assert.ok(l);
+  const view=lens(l);
+  assert.deepEqual(view.BTN.averages,['54.5%','48.3%']);
+  assert.deepEqual(view.BTN.examples.find(x=>x.key==='ThTd').values,[59,50]);
+  assert.deepEqual(view.CO.examples.find(x=>x.key==='AsAh').values,[73.2,73.2]);
+  const [reraise,big,all,pairs,profit]=columns(l);
+  assert.deepEqual(reraise,[31.5,29.5,52,95,100]);
+  assert.deepEqual(big,[14.9,26.7]);
+  assert.deepEqual(all,[34,87,55.4,7.4,0]);
+  assert.deepEqual(pairs,[38,31.9,82.2,100,19.1,92.5]);
+  assert.deepEqual(profit,[-.003,.151,-.006,.149]);
+});
