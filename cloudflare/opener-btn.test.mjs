@@ -144,3 +144,19 @@ test('a backdoor diamond turns a losing flop call into a winning one with seven 
   assert.deepEqual(path,[70.2,76.5,12.11,20.74]);
   assert.deepEqual(opposite,[37.38,31.37,99.5,56.2]);
 });
+
+test('44 and 55 account for almost all the A72 equity gap between 33 and 66 in position, yet more such pairs on K72 do not mean more raises',()=>{
+  const id='opener-btn-underpairs',entry=article(id),l=entry.lesson;
+  const {nodeIds,spectrum}=lessonStudy(l).controls;
+  assert.deepEqual([nodeIds[0],spectrum[5]],['srp80-utg-btn-As7d2c-vs-R2p35','3s3d']);
+  assert.ok(nodeIds.includes('srp50-utg-btn-As7d2c-vs-R2p35'));
+  assert.ok(articleText(entry).includes(boardText('As7d2c')));
+  const [pairs,fixed,between,omit,raises,price,depth]=charts(id);
+  assert.deepEqual(pairs,[32.7,20.93,6.98,1.45]);
+  assert.deepEqual(fixed,[41.8,1.3,22.7,.1]);
+  assert.deepEqual(between,[8.38,90,4.07,4.1]);
+  assert.deepEqual(omit,[30.9,34.52,31.86,32.14]);
+  assert.deepEqual(raises,[103,87,87,87]);
+  assert.deepEqual(price,[.0044,-.1496,-.0712,-.732]);
+  assert.deepEqual(depth,[28.5,41.8,1.1,22.7]);
+});

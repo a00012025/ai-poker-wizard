@@ -5,6 +5,7 @@ import {showdownRates} from '../../runout.js';
 import {boardText} from '../../notation.js';
 import {round,range,mass,gain} from '../turn/seated-evidence.js';
 import {dealEquity,percent,rate} from '../core/board-measures.js';
+import {againstBet} from './opener-btn-study.js';
 
 const first='hj-QhQd6h',stab=first+'-X',hj=stab+'-vs-R1p35',btn=first+'-vs-R1p35';
 const clubs='Ac5c',diamonds='Ad5d',hearts='Ah5h';
@@ -13,14 +14,6 @@ const suits=measure=>[clubs,diamonds,hearts].map(h=>[boardText(h),measure(h)]);
 function stopped(h){
   const call=nodes[hj].pot-nodes[stab].pot;
   return round((nodes[hj].pot+call)*dealEquity(hj,h)-call,3);
-}
-
-// Condition on a hypothetical fixed turn by removing both cards of the
-// hero and any opponent holding the turn. No turn strategy is assumed.
-function turnShare(h,card){
-  const rows=range(hj,h).filter(r=>!r.combo.includes(card));
-  const scores=showdownRates(nodes[hj].board+card,h,rows.map(r=>r.combo));
-  return percent(rows.reduce((sum,r,i)=>sum+r.reach*scores[i],0)/mass(rows));
 }
 
 function called(h){
@@ -61,7 +54,7 @@ export const openerButtonBackdoor=dealLesson(hj,clubs,[first,stab,btn],{
       '改成 3🔷，梅花 A5 仍然不到四成。方塊 A5 卻跳到約五成。Q🔷、3🔷 加上自己兩張方塊，現在再來一張方塊就成花。',
       '如果面對第二注，原本想蓋的 A 高牌，這時多了一種能反超三條的機會。這裡固定的是翻牌下注的對手，還沒有根據轉牌下注篩選第二次，不能拿五成直接去跟任何尺寸。'
     ],chart:chart('固定一張轉牌，再把每一組對手剩下的 44 張河牌發完',()=>['3c','3d'].flatMap(t=>
-      [clubs,diamonds].map(h=>[boardText(t)+' · '+boardText(h),turnShare(h,t)])),
+      [clubs,diamonds].map(h=>[boardText(t)+' · '+boardText(h),againstBet(hj,h,{turn:t})])),
       '這張圖是用翻牌解推算的攤牌權益。沒有假設 3☘️ 或 3🔷 上任何一方實際怎麼下注。')},
     {title:'有九張方塊，碰到三條真的有九張能贏嗎？',paragraphs:[
       '固定對方拿 K☘️Q♠️。這手牌在 BTN 翻前約 91% 平跟，翻牌看到 HJ 過牌，約 78% 會打 1.35bb。現在公牌 Q❤️Q🔷6❤️3🔷，A☘️5☘️ 已經一張能贏的河牌都沒有。',

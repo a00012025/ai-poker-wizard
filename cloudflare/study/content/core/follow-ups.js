@@ -228,7 +228,7 @@ export const followUps={
   'board-cold-call':[['short-report-jack','從 J 高換 T 高'],['deep-flat-overpairs','追蹤翻前 AA']],
   'board-top-set':[['deep-flat-broadway','同樣中頂暗三條'],['deep-flat-straight','換成最大順']],
   'board-queen-flush':[['hj-spades','換成最大同花'],['suit-nuts','比較成花和聽花']],
-  'board-sixes':[['opener-btn-nines','把 66 換成 88'],['opener-btn-paired','換兩張 A 看 QQ'],['ace-four-barrel','跟著 A72 到轉牌']],
+  'board-sixes':[['opener-btn-underpairs','換 BTN 拿 33 和 66'],['opener-btn-nines','把 66 換成 88'],['opener-btn-paired','換兩張 A 看 QQ']],
 
   'ip-field':[['wet-stab','改看 A 高面'],['hj-ace','先換翻前行動']],
   'board-stab':[['turn-price-seats-king-high','跟到轉牌'],['hj-hearts','換成同花聽牌']],
