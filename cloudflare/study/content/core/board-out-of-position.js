@@ -57,7 +57,7 @@ const sb='f80-lj-sb-Th8d7c',king='f80-lj-sb-Ks7d2h',quarter=sb+'-vs-R11p5';
 const four={depth:80,pot:'4bet',opener:'LJ',defender:'SB',role:'oop',family:'gap1'};
 
 function fourLead(){
-  return scene('three_oop','four-lead',sb,'9s9c',[king,quarter],{
+  return scene('fourbet','four-lead',sb,'9s9c',[king,quarter],{
     title:'4bet 底池只跟進來的小盲，為什麼在 T87 領打八成？',
     aim:'把兩次加注的比例乘回組數，找出小盲怎麼在翻牌取得強牌優勢',
     tags:['80bb','4bet','LJ','SB','領打','單缺口','翻前範圍'],
@@ -106,7 +106,7 @@ const samples=[['Q♠️Q☘️','QsQc'],['A♠️T🔷','AsTd'],['A♠️J🔷'
 const replies=read=>samples.map(([tag,h])=>[tag,read(replyEquity(shove,h))]);
 
 function fourJam(){
-  return scene('three_oop','four-jam',co,'AsTd',[shove,sb],{
+  return scene('fourbet','four-jam',co,'AsTd',[shove,sb],{
     title:'4bet 底池推 59bb，頂對怎麼和 QQ 賺得差不多？',
     aim:'從兩張阻擋牌推到對手能跟的組合，把全下的兩種收入分開計算',
     tags:['80bb','4bet','CO','BTN','全下','阻擋效應','EV'],

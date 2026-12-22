@@ -8,10 +8,14 @@ test('each /today decision owns one foundation unit, with its lessons in prerequ
   const {chapters=[],core=[],library}=catalog;
   const syllabus={...topics.preflop,...topics.postflop,...topics.mixed};
   const units=chapters.flatMap(c=>c.units);
-  const families=units.filter(u=>!['final_table','pko'].includes(u.topic));
+  const families=units.filter(u=>!['final_table','pko','fourbet'].includes(u.topic));
   assert.deepEqual(families.map(u=>u.topic).sort(),Object.keys(syllabus).sort());
   assert.deepEqual(chapters.map(c=>c.key),['1','2','3','final-table','pko','4','5']);
-  assert.deepEqual(chapters.filter(c=>/^\d/.test(c.key)).map(c=>c.units.length),[7,7,7,7,4]);
+  assert.deepEqual(chapters.filter(c=>/^\d/.test(c.key)).map(c=>c.units.length),[7,7,7,8,4]);
+  const pots=units.filter(u=>u.topic==='fourbet');
+  assert.equal(pots.length,1);
+  assert.equal(chapters[5].units.at(-1),pots[0]);
+  assert.deepEqual(pots[0].list.map(l=>l.id),['core-fourbet','core-fourbet-aces','core-board-four-lead','core-board-four-jam']);
   for(const [i,topic] of [[3,'final_table'],[4,'pko']]){
     assert.ok(chapters[i].units.length>=2);
     assert.ok(chapters[i].list.every(l=>l.topic===topic));

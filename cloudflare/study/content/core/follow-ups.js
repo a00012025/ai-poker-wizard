@@ -227,6 +227,8 @@ export const followUps={
 
   'three-oop':[['post-initiative','先分清主動權'],['reply-pair','超對打完以後'],['report-sb-three','細看小盲']],
   'board-missed-sets':[['second20-fives','追蹤小口袋對'],['fifty-jack','向哪幾對收錢']],
+  'fourbet':[['co-pots','縮到 50bb'],['four-boundary-kings','跟到按鈕的 QQ']],
+  'fourbet-aces':[['fourbet-position-aces','換位置拿 AA'],['four-boundary-queens','反過來面對加注']],
   'board-four-lead':[['report-four-lead','比較整組牌面'],['flop-four-gaps','挑一手 JT'],['fourbet-position-aces','換成 CO 跟注']],
   'board-four-jam':[['deep-reply-shove','轉牌再推'],['flop-four-price','縮到四分之一池'],['fifty-price','拿 AK 推']],
   'board-fourth-king':[['same-flop-trips','從大盲看'],['hj-kings','從按鈕位看'],['branch-turn-kings-nuts','轉牌再來一張 K']],

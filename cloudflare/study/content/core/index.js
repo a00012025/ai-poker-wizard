@@ -1,6 +1,7 @@
 import {equalCourse} from './core-equal.js';
 import {stacksCourse} from './core-stacks.js';
 import {icmCourse} from './core-icm.js';
+import {fourbetPrimer,fourbetAces} from './fourbet-basics.js';
 import {flopCourse} from './core-flop.js';
 import {turnCourseCore} from './core-turn.js';
 
@@ -41,7 +42,7 @@ const unitNames={
   rfi:'開池 RFI',short_rfi:'短碼開池',open:'面對開池',bb:'大盲防守',
   threebet:'面對 3bet',squeeze:'擠壓與反擊',bvb_preflop:'盲戰 BvB',
   ip_blinds:'進攻盲位',blinds_ip:'盲位反擊',oop_field:'前位開池',ip_field:'後位平跟',
-  bvb:'盲戰翻牌',three_ip:'3bet 有位置',three_oop:'3bet 沒位置',
+  bvb:'盲戰翻牌',three_ip:'3bet 有位置',three_oop:'3bet 沒位置',fourbet:'4bet 底池',
   turn_xx:'雙方過牌',turn_bc:'下注被跟',turn_xrc:'過牌加注被跟',mixed_flop:'綜合推演'
 };
 
@@ -105,7 +106,7 @@ export const chapters=[
     formatUnits(bountyLessons,{pko:'賞金換算與等碼對抗','pko-open':'非等碼開池與再加注','pko-bubble':'泡沫期與決賽桌'},boundaries('pko'))),
   chapter('4','翻牌攻防','範圍如何碰上牌面',
     '回到單挑 ChipEV。從翻前行動還原兩家的牌，換位置、換底池，看誰有理由先下注。',
-    decisionUnits(flopCourse,boardLessons,familyGuides,blindBridge)),
+    decisionUnits([...flopCourse,fourbetPrimer],fourbetAces,boardLessons,familyGuides,blindBridge)),
   chapter('5','轉牌與綜合應用','跟著上一街的行動讀牌',
     '同一張翻牌，分別走過雙方過牌、下注跟注、過牌加注。再換一張轉牌，追蹤上一街留下來的牌。',
     decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,turnTrap,mixedBets,mixedFour))

@@ -11,9 +11,9 @@ import reports from './study/matchups.json' with {type:'json'};
 const article=slug=>boardLessons.find(l=>l.id==='core-board-'+slug);
 const values=slug=>article(slug).sections.map(s=>s.chart.rows.map(([,value])=>value));
 
-test('the seven flop seats open the illustrated combo from both lesson and equity tools',()=>{
+test('the flop seats and four-bet comparisons open the illustrated combo from both lesson and equity tools',()=>{
   assert.deepEqual([...new Set(boardLessons.map(l=>l.topic))],
-    ['ip_blinds','blinds_ip','oop_field','ip_field','bvb','three_ip','three_oop']);
+    ['ip_blinds','blinds_ip','oop_field','ip_field','bvb','three_ip','three_oop','fourbet']);
   for(const lesson of boardLessons){
     const {id,combo}=lesson.dealStudy;
     const {actor}=nodes[id];
