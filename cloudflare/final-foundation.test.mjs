@@ -87,6 +87,12 @@ test('A 15bb BB pays the same 14bb against two buttons, yet 77 changes from fold
   assert.deepEqual(values('catch',3),[-.30004,.17722]);
 });
 
+test('The first profitable pair is 66 and losing KJo and QTo costs KQs equity but helps 77',()=>{
+  assert.deepEqual(values('catch',4),[-.17933,.02426,.17722,-.05947,.17635]);
+  assert.deepEqual(values('catch',5),[58.63,59.09,55.87,54.63]);
+  assert.equal(lesson('catch').sections[5].chart.unit,'%');
+});
+
 test('Cold calling, three-betting and re-shoving use distinct conditional ranges',()=>{
   assert.deepEqual(values('flat',1),[12.47,11.35,5.59,7.68]);
   assert.deepEqual(values('flat',4),[.092,.05516,-.01545]);

@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
+import {boardText} from './study/notation.js';
+import {riverOutcomes} from './study/runout.js';
+import {opposition} from './study/opposition.js';
+import {rate} from './study/third-weights.js';
 import {bountyPath,bountyView} from './study/knockout-lab.js';
 import {bountyLessons} from './study/content/core/bounty-lessons.js';
 
@@ -59,12 +63,47 @@ test('Changing seats changes the last caller and the maximum amount he can match
   assert.deepEqual(values('effective',3),[41.89,48.67,42.87,42.78]);
 });
 
+test('Showdown estimates distinguish the complete shove ranges from the 30bb blind’s partial hand detail',()=>{
+  const ids=['k11587-CO','k11587-BTN','k3226-BB-BTN','k3185-BB-BTN'];
+  const detail=ids.map(id=>Object.values(nodes[id].hands).filter(h=>h.freq?.length).length);
+  assert.deepEqual(detail.slice(0,3),[169,169,169]);
+  assert.ok(detail[3]<169);
+  const note=slug=>lesson(slug).sections[3].paragraphs.join(' ');
+  assert.match(note('effective'),/169/);
+  assert.doesNotMatch(note('effective'),/按範圍圖近似/);
+  assert.match(note('wheel'),/20bb[^。]*169/);
+  assert.match(note('wheel'),/30bb[^。]*近似/);
+});
+
+test('The same 27 extra offsuit eights dominate 98s but lose to K8o when both pair the eight',()=>{
+  const examples=lesson('effective').sections[3].paragraphs.join(' ');
+  const eights=['Q8o','J8o','T8o'];
+  for(const h of eights){
+    assert.ok(examples.includes(h));
+    assert.equal(rate('k11587-CO','R20',h),0);
+  }
+  for(const hand of ['K8o','98s']){
+    const jam=opposition(nodes['k11587-BTN'],hand).find(a=>a.code==='R15');
+    const sameRank=jam.kept.filter(r=>eights.includes(r.name));
+    assert.deepEqual(sameRank.map(r=>r.w),[9,9,9]);
+    const equity=sameRank.reduce((sum,r)=>sum+r.w*r.eq,0)/27;
+    assert.ok(examples.includes(Math.round(100*equity)+'%'));
+  }
+});
+
 test('The opener’s exact all-in and the prior flat determine which hands can call back',()=>{
   assert.deepEqual(values('reraise',3),[29.87,35.92,28.07,33.36]);
   assert.deepEqual(values('reraise',4),[-.45759,.18815,-.79184,-.35007]);
   assert.deepEqual(values('squeeze',1),[9.49,97.97,100]);
   assert.deepEqual(values('squeeze',3),[-.71542,.37523]);
   assert.deepEqual(values('squeeze',4),[.01,100,100]);
+});
+
+test('Removing only the SB’s reached calls with 66 after BTN folds has opposite effects on 55 and 77',()=>{
+  const small=nodes['sqp25-BTN-SB-BB-jam-F'];
+  assert.equal(small.hands['66'].reach,4.9422);
+  assert.deepEqual(values('squeeze',5),[44.42,51.54,59.96,53.74]);
+  assert.equal(lesson('squeeze').sections[5].chart.unit,'%');
 });
 
 test('A limp/raise reaches the last call with a fraction of the original offsuit kings',()=>{
@@ -76,6 +115,27 @@ test('Opener position changes the 10bb shove range while the price stays fixed',
   assert.deepEqual(values('bubble',1),[8.53,16.23,19.15]);
   assert.deepEqual(values('bubble',3),[32.84,37.5,40.47]);
   assert.deepEqual(values('bubble',4),[0,11.32,8.3]);
+});
+
+test('A three-way all-in can pay BTN two bounties, just the BB bounty or half the SB bounty',()=>{
+  const spot=nodes['cold-11969-BTN-BB'];
+  assert.deepEqual(spot.stacks.slice(-3),[20,10,15]);
+  const [sb,bb]=spot.bounties.slice(-2);
+  const scenario=lesson('bubble').sections[5];
+  assert.ok(scenario,'Show who wins the 31bb main pot and 10bb side pot');
+  const body=scenario.paragraphs.join(' ');
+  const hands=['AsKs','ThTd','AdJc'];
+  for(const [i,id,hand,code] of [[0,'k11969-BTN','AKs','R2'],[1,'cold-11969-BTN-SB','TT','R10'],[2,'cold-11969-BTN-BB','AJo','R15']]){
+    assert.ok(rate(id,code,hand)>0);
+    assert.ok(body.includes(boardText(hands[i])));
+  }
+  for(const [board,results] of [['Kh8d6s4c2c',[1,1]],['Kh8d6sTc2c',[-1,1]],['AhQhQdQc2s',[1,0]]]){
+    assert.ok(body.includes(boardText(board)));
+    const compare=other=>riverOutcomes(board.slice(0,8),hands[0],other).find(r=>r.card===board.slice(8)).result;
+    assert.deepEqual(hands.slice(1).map(compare),results);
+  }
+  assert.equal(scenario.chart.unit,'bb');
+  assert.deepEqual(values('bubble',5),[+(sb+bb).toFixed(3),bb,sb/2]);
 });
 
 test('The final table keeps both the button and small blind fixed and tracks a 4bb stack moving into BB',()=>{

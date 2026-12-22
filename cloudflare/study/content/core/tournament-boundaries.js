@@ -3,6 +3,7 @@ import {chart} from '../../lesson-chart.js';
 import {gap,handCombos} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
 import {against,five,opponentGroup,premium,progression} from './bubble-charts.js';
+import {equityWithout,percent} from './defence-ranges.js';
 import {ev,points,pressure} from './final-figures.js';
 
 const pairLabels=['BB 4bb','BB 16bb'];
@@ -241,13 +242,6 @@ const button={
   rule:'看到短碼直接推，先算自己要補多少，再站到他的位置看身後有誰。回到自己手上，找出最希望對手留下來、卻可能改成開小或棄牌的那幾手。'
 };
 
-// Preserve the original weights of all other hands. This estimates showdown
-// equity against a different mix, without re-solving either player's choices.
-function equityWithout(id,hero,code,dropped){
-  const keep=opponentGroup(id,hero,code).kept.filter(r=>!dropped.includes(r.name));
-  return +(100*keep.reduce((sum,r)=>sum+r.w*r.eq,0)/keep.reduce((sum,r)=>sum+r.w,0)).toFixed(2);
-}
-
 const defend={
   id:'core-coverage-defend',topic:'final_table',unit:'final-catch',focus:'ATo',
   title:'BTN 都接四分之一的全下，ATo 怎麼整批換掉了？',
@@ -296,11 +290,15 @@ const defend={
       '假設你觀察到第二桌的大盲拿 AKo 一律加到 5bb。只要覺得這個觀察有把握，就能先做個小實驗。從他的全下範圍拿掉 AKo，其他牌的組數保留，重新計算 ATo 的攤牌權益。',
       '假如 AQo 也跟著改成小 3bet，ATo 會進一步增加到約 54.8%。反過來，如果他連 K4s、K9s 也不推，改用這兩手跟注，ATo 就會少掉一些本來領先的對局。',
       '這個算法適合複盤時找出哪個觀察最值得驗證。原解裡的跟注 EV 只對應原來的範圍。改完以後只有新的攤牌權益，還沒有新的獎金 EV。'
-    ],chart:chart('只改第二桌 BB 推的牌，ATo 的攤牌權益',()=>[
-      ['原來的範圍',against(bbRaise[1],'ATo','R20')],
-      ['拿掉 AKo',equityWithout(bbRaise[1],'ATo','R20',['AKo'])],
-      ['再拿掉 AQo',equityWithout(bbRaise[1],'ATo','R20',['AKo','AQo'])],
-      ['再拿掉兩手 K',equityWithout(bbRaise[1],'ATo','R20',['AKo','AQo','K4s','K9s'])]],
+    ],chart:chart('只改第二桌 BB 推的牌，ATo 的攤牌權益',()=>{
+      const jam=opponentGroup(bbRaise[1],'ATo','R20');
+      return [
+        ['原來的範圍',percent(jam.eq)],
+        ['拿掉 AKo',equityWithout(jam,['AKo'])],
+        ['再拿掉 AQo',equityWithout(jam,['AKo','AQo'])],
+        ['再拿掉兩手 K',equityWithout(jam,['AKo','AQo','K4s','K9s'])]
+      ];
+    },
       '每一列接續上一列。只移走 AKo，約多 1.5 個百分點。多拿走的牌如果原本就領先不了你，效果反而會抵銷一部分。')}
   ],
   transfer:'如果只看到第二桌的大盲幾次拿 AA、KK 加到 5bb，能把 ATo 換回跟注嗎？',

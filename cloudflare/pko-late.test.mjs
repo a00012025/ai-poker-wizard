@@ -29,6 +29,12 @@ test('the late PKO series keeps the same CO stacks from 100 to eight left and se
   assert.deepEqual(values(id,5),[74.65,.02,20.64,71.92,100]);
 });
 
+test('The BB loses a quarter of the CO shove combinations when the lowest pair moves to a minraise',()=>{
+  const id='core-pko-cutoff';
+  assert.deepEqual(values(id,6),[55.14,45.19,57.99,49.82]);
+  assert.equal(lesson(id).sections[6].chart.unit,'%');
+});
+
 test('the last two tables use the PKO call range and do not invent an unobserved regular-tournament reply',()=>{
   const id='ko-cutoff-pairs';
   const replies=lesson(id).nodeIds.map(k=>nodes[k]).filter(n=>n.stage==='T2'&&n.actor==='BB');

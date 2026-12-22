@@ -2,6 +2,8 @@ import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
 import {equity,rows} from './bounty-figures.js';
 import {byStage} from './stage-figures.js';
+import {opponentGroup} from './bubble-charts.js';
+import {equityWithout,percent} from './defence-ranges.js';
 
 const twenty=['c20-SB','t3295-SB','k3226-SB'];
 const facingTwenty=['bc20-RAI','t3295-BB-SB-jam','k3226-BB-SB-jam'];
@@ -113,9 +115,9 @@ export const bountyCutoff={
         '剩 100 人到 50 人之間，小開也曾經減少。一路增加的是從剩 50 人開始的這一段。','raise')
     },
     {
-      title:'拿掉賞金，再走一次這五個階段',
+      title:'換成一般賽，再走一次這五個階段',
       paragraphs:[
-        '先只算 ChipEV，這桌 CO 約有 10.5% 直接推。換成一般賽，剩 100 人時已經不到 4%。三個短碼得考慮被淘汰，你也得衡量輸掉半疊以後，還能給誰壓力。',
+        '先只算 ChipEV，這桌 CO 約有 10.5% 直接推。換成一般賽，剩 100 人時已經不到 4%。三個短碼得考慮被淘汰，你也得衡量輸掉半疊以後，還能給誰壓力。和 PKO 比較時，兩場比賽這桌的碼量相同，別桌的籌碼和獎金結構仍可能不同。',
         '一般賽剩兩桌幾乎不推，到了決賽桌卻又有約 3%。同一時期 PKO 反而只剩一半左右。想用「有賞金，所以 CO 多推」來記，這裡就會記反。',
         '再看 PKO 大盲頭上的賞金。剩兩桌折合 2.17bb，決賽桌約 2.34bb。連獎勵變大的方向，也沒跟 CO 的全下率一起走。'
       ],
@@ -151,9 +153,21 @@ export const bountyCutoff={
       ],
       chart:byStage('PKO，CO 拿 K8o 開到 2bb 的比例',knockout,id=>rate(id,'R2','K8o'),
         '這五個解裡，K8o 從來不推。它的變化都在開小和棄牌之間，跟 ATo 是兩種不同的調整。','raise')
+    },
+    {
+      title:'決賽桌只推 1.6%，還能讓大盲的 33 很難決定嗎？',
+      paragraphs:[
+        'CO 拿 22 約九成三直接推，44 卻每次開小。先讓按鈕和小盲都蓋，把 33 發給大盲。碰到 2bb，他每次都反推 15bb。碰到 20bb，扣掉 CO 多放的 5bb，他要補 14bb 才能攤牌，這回只有約 7% 接，跟比蓋少約 0.0006 個原解單位。',
+        '這對 CO 有什麼好處？拿 22 推，有機會讓大一級的 33 棄牌。換成 44，就很樂見 33 把 15bb 推進來。兩種牌都希望打掉對手的兩張高牌，但遇到 33 時想要的結果剛好相反。',
+        '再從大盲看一次。假設 CO 把 22 全改成小開，其他手牌不動。大盲拿 33 時，扣掉自己擋住的牌，原本會碰到的全下約 19.75 組，光 22 就有 5.58 組。對上 22 有八成左右的權益，少了這一手，剩下的對局難打多少？'
+      ],
+      chart:chart('只把 22 移出 CO 的全下範圍，BB 的估計攤牌權益',()=>['33','44'].flatMap(h=>{
+        const jam=opponentGroup(knockout.at(-1),h,'R20');
+        return [[h+' 原本',percent(jam.eq)],[h+' 少了 22',equityWithout(jam,['22'])]];
+      }),'大盲的 33 少了將近十個百分點，44 也少了八個。只改一手就差這麼多，因為原本願意推的牌非常少。圖裡只重算攤牌權益，跟注的獎金 EV 還要另外算。',null,'%',2)
     }
   ],
-  transfer:'到了決賽桌，CO 拿 22，還能沿用 ATo 的小開嗎？',
-  resolution:'22 約九成三直接推。小開會留下很多拿著兩張高牌、花很少錢就能看翻牌的對手。再換到 44，卻又每次小開。要看出差別，可以先從大盲拿 33 接不接推開始。',
+  transfer:'CO 的 22 幾乎全推、44 每次開小，實戰要花多少力氣把這兩手分開？',
+  resolution:'22 推比小開多約 0.0007 個原解單位，44 小開比推多約 0.0023。兩手差距都很小，收斂誤差也可能影響分配。反而是前面的 ATo，小開比推多約 0.054，複盤時更值得先檢查。',
   rule:'把能開的牌和需要直接推的牌分開。先看對方會用哪些牌跟小開，再看其中哪些牌願意一次打光。'
 };
