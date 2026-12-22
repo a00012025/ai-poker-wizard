@@ -6,6 +6,7 @@ import {buttonDepthHigh} from './button-depth-high.js';
 import {buttonDepthPaired} from './button-depth-paired.js';
 import {raiseLastLessons} from './raise-last-lessons.js';
 import {buttonDepthShort} from './button-depth-short.js';
+import {checkReachLessons} from './check-reach-lessons.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -124,6 +125,8 @@ export const topics=[
     name:'20bb，HJ 和 BTN 開池以後',summary:'同樣拿 KQ，翻到最大順和頂對，對手願意付多少？接著算 44 單靠中三條能不能回本，最後從 JTs 回頭看哪些 AA 只跟不推。'},
   {key:'fifty-low',list:fiftyBlinds,
     name:'50bb，盲位 3bet 後誰想多收一筆？',summary:'從 873 的頂對和 987 的超對，追到 KJ 和 A9 想收哪些牌的錢。把開池的人挪一個位置，看差異從哪一手牌開始。'},
+  {key:'check-reach-aces',list:checkReachLessons,
+    name:'50bb，盲位過牌以後，還剩哪些翻牌？',summary:'從 AA4 上的口袋 A 開始。盲位每手都下注時，後位連出手機會都沒有。只換一張花色，哪些牌先回到過牌範圍？'},
   {key:'fifty-wheel',list:fiftyFour,
     name:'50bb，前位 4bet 還有多少後手？',summary:'先看 432 上誰有順子，再看一對 T 最怕哪個位置。最後固定按鈕的接推條件，算出他多接同花聽牌，為什麼 AK 反而少賺。'},
   {key:'deep-flat-straight',list:deepFlatLessons,
