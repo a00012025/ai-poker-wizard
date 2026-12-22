@@ -11,6 +11,7 @@ import {smallDepthLessons} from './small-depth-lessons.js';
 import {smallDeepLessons} from './small-depth-deep.js';
 import {smallMiddleLessons} from './small-depth-middle.js';
 import {smallShortLessons} from './small-depth-short.js';
+import {reraiseThree} from './reraise-depth-three.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -73,6 +74,8 @@ export const topics=[
     name:'40bb，小盲開到 3.5bb 以後',summary:'從 AA2 的葫蘆、KQJ 的最大順，一路看到 A98 上兩種 76。每次只換一張牌，對照兩家的範圍、下注尺寸和真正輪到大盲的次數。'},
   {key:'small-depth-density',list:smallDeepLessons,
     name:'60 到 100bb，同樣開到 4bb',summary:'AK 少了三分之一，頂兩對的占比怎麼沒變？從 J62 與 T62 多出來的卡順、會輸給皇家同花順的 98，看到 654 面對過牌時還能排除哪些牌。'},
+  {key:'reraise-depth-broadway',list:reraiseThree,
+    name:'HJ 跟按鈕的 3bet，誰先打？',summary:'從 JT9 上 AA 和 KK 的差距、982 上 TT 擋掉的聽牌，看到 100bb 的 654 領打和 35bb 的兩對。'},
   {key:'blind-flop-ace',list:flopBlindLessons,
     name:'兩盲單挑，翻前換條路再看翻牌',summary:'SB 補盲、BB 加注或 SB 自己開池。同樣是這兩個人，哪些強牌走到了翻牌？'},
   {key:'same-flop-jack',list:sameFlopLessons,
