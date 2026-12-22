@@ -1,7 +1,9 @@
 import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
+import {gap} from '../../frequency.js';
+import {rate} from '../../third-weights.js';
 import {showdown} from './deep-family.js';
-import {caller,count,equity,firstBets,portion,range,shares,sizes,versus} from './short-report-study.js';
+import {caller,count,equity,firstBets,portion,range,round,sample,shares,sizes,topPair,versus} from './short-report-study.js';
 import {lesson,three} from './sb25-study.js';
 
 const flat=(opener,family,depth=25)=>({depth,pot:'SRP',opener,defender:'SB',role:'oop',family,spread:'matched'});
@@ -137,4 +139,155 @@ const straight=lesson('bottom-straight',connected,'54s',{
   rule:'想知道自己能不能代表最大順，看翻前自己怎麼分配 T9s。手上已經是小順，接著要數的是對手的 T9o。'
 });
 
-export const sb25Flats=[topSet,straight];
+const high=flat('HJ','king'),lateHigh=flat('CO','king');
+const matched=m=>{
+  const {peer,item}=sample(m);
+  return [peer,item];
+};
+
+function kickerDifferences(){
+  const ranks=matched(high).map(({board})=>{
+    const top=range(high,'SB',board).filter(row=>topPair(row,board));
+    return kickers=>count(top,row=>kickers.includes(row.hand[1]));
+  });
+  return [['J','J'],['T','T'],['8','8'],['7、6、5','765']].map(([label,kickers])=>
+    [label+' 踢腳',round(ranks[0](kickers)-ranks[1](kickers),3)]);
+}
+
+const kickerLead=lesson('kicker-lead',high,'K8s',{
+  title:'K92 換成 Q92，小盲兩對變多了，為什麼反而很少領打？',
+  tags:['領打','頂對','兩對','踢腳','卡順','K 高','Q 高'],
+  replayFrom:caller(high),also:[lateHigh,...levels(high)],
+  focusByNode:{'c25-HJ':'QJo','c25-CO':'JJ',[caller(lateHigh)]:'Q8s'},
+  intro:'25bb，HJ 開到 2.1bb，小盲拿 K♠️8♠️ 跟，大盲蓋牌。底池 6.2bb，翻牌 K❤️9🔷2☘️。把手上的 K 跟桌上的 K 一起換成 Q，還是頂對，踢腳都是 8。',
+  question:'剛才小盲拿 K9s，翻前一組都沒跟。現在換成 Q9s，四組都跟。小盲多了頂兩對可以加注，會更常自己先打嗎？',
+  feedback:'小盲領打的比例從約 43% 降到 7%。兩次打的都是小注。這裡有兩件事值得分開看。第一件是翻到頂對的機會，第二件是拿到頂對以後，哪些牌還能跟你搶底池。',
+  sections:[
+    {title:'為什麼會少掉一整手 K9s？',paragraphs:[
+      'HJ 開池，小盲拿 K9s 全推。全下比棄牌多賺 0.274bb，跟注也能多賺 0.263bb。換成 Q9s，全下還有 0.182bb，跟注有 0.196bb。原本是推多賺一點，現在換成平跟多賺一點。',
+      '兩手的頻率一個是全推，一個是全跟。只要一個動作一直比另一個好一點點，解裡就可能差到這麼多。再往下一格，拿 K8s、Q8s 都是平跟，這時硬推就貴得多。'
+    ],chart:chart('小盲全下比平跟多賺多少？',()=>
+      ['K9s','Q9s','K8s','Q8s'].map(h=>[h,gap(caller(high),h,'RAI','C')]),
+      '拿 K9s 偶爾只跟，在原解裡每次少賺約 0.01bb。但如果你一律只跟，後面 K92 的範圍就得多算你帶進來的頂兩對。','jam','bb')},
+    {title:'先把兩對跟暗三條算出來',paragraphs:[
+      '25bb，兩張翻牌小盲都有 2.28 組 22 能中暗三條。K92 還有約 0.07 組 KK，K9 卻一組都沒有。Q92 沒有 QQ，不過桌上的 Q❤️ 和 9🔷 拿走兩種花色，剛好還剩黑桃跟梅花兩組 Q9s。',
+      'HJ 的方向相反。兩張翻牌都能有六組暗三條和兩組同花的頂兩對。不同花的 K9，HJ 還開了一部分，扣掉公牌有 1.89 組。不同花 Q9 就沒有了。'
+    ],chart:chart('翻牌至少有兩對的比例',()=>shares(high,strong),
+      'K92 小盲的兩對以上占比輸給 HJ，到了 Q92 反過來領先。如果只看這張圖，小盲會在哪一張牌更常先打，很容易猜反。')},
+    {title:'如果只中一對，哪邊比較容易拿到頂對？',paragraphs:[
+      '現在把前面的兩對跟暗三條先放一邊。小盲平跟進來的牌平均分到各種花色，扣掉公牌。K92，小盲剩約 123 組，裡面約 27 組是頂對。Q92，剩約 126 組，頂對只有 16 組多。',
+      'HJ 兩次都還有 AK 或 AQ 這種頂對頂踢腳。小盲拿這兩手都沒跟。那小盲在 K92 上面，怎麼有辦法比 HJ 更常拿到頂對？'
+    ],chart:chart('只數一對，頂對占各自全部牌的比例',()=>shares(high,topPair),
+      '在 K92，小盲比 HJ 多了接近四個百分點。換到 Q92，輪到 HJ 多接近四個百分點。去翻前找那些只跟到 2.1bb 的小同花 K。')},
+    {title:'多出來的將近十一組頂對，踢腳都多大？',paragraphs:[
+      '先拿 KQ 當對照。K92 這手是頂對 Q 踢腳，Q92 則是頂對 K 踢腳。兩次都有三種同花、九種不同花的配法，乘上相同的平跟比例，都是 2.466 組。K8s、Q8s 也各有三組。',
+      '真正拉開距離的是 K7s、K6s、K5s。小盲拿它們平跟的比例分別是 100%、92.4%、36%。翻牌拿走一張 K，每手剩三組。換成 Q7s、Q6s、Q5s，翻前就全蓋了。'
+    ],chart:chart('同一種踢腳，K92 的頂對比 Q92 多幾組？',kickerDifferences,
+      '小踢腳合計多了 6.852 組。全部差距是 27.21 減掉 16.374，光是這三手就占了六成多。拿 J 或 T 當踢腳也有差，像是 KTo 超過一半會跟，QTo 只有約三分之一。',null,' 組')},
+    {title:'都是頂對 8 踢腳，都怕一張 T，還差在哪？',paragraphs:[
+      'K❤️9🔷2☘️，你拿 K♠️8♠️，讓 HJ 亮 Q🔷J☘️。兩家都不可能湊成同花。只要來 T，HJ 就成順。如果都沒 T，HJ 得從剩下的六張 Q、J 裡面連拿兩張，湊成兩對或三條才能贏。',
+      'Q❤️9🔷2☘️，換你拿 Q♠️8♠️，HJ 拿 K🔷J☘️。他一樣聽 T，但這次只要來一張 K，就有機會贏過你的 Q。'
+    ],chart:chart('小盲拿頂對，對一手聽牌和對 HJ 全部開池牌各算一次',()=>{
+      const [k,q]=matched(high);
+      return [['K8 對 QJ',showdown(k.board,'Ks8s','QdJc')],['Q8 對 KJ',showdown(q.board,'Qs8s','KdJc')],
+        ['K8 對全部',equity(high,'HJ',k.board,'Ks8s')],['Q8 對全部',equity(high,'HJ',q.board,'Qs8s')]];
+    },'多出來的贏法可以數。發一張 K，配一張 A、9 或 7 到 2。三張 K 各能配三十張，990 種轉河多贏 90 種。另一張若是 8，你會反超。若是 T，原本也會輸。')},
+    {title:'如果你是 HJ，手上的 JJ 是不是也受影響？',paragraphs:[
+      '兩張牌面都有一張比 J 大的高牌。小盲打個小注，你拿 JJ 跟，可以向一對 9 或者還在聽順子的牌收錢。比較麻煩的是，對手連踢腳很小的 K 都能贏你。',
+      '現在把小盲過牌和下注的牌都加進來。還沒看到動作，光是翻前留下來的牌，已經足以改變 JJ 跟 AJ 的處境。'
+    ],chart:chart('HJ 的兩手牌，對小盲平跟範圍的權益',()=>
+      versus(high,'SB',[['JJ','JsJd'],['AJ','AsJd']]),
+      '拿 JJ 或 AJ，兩次都在 Q92 多贏約五、六個百分點。小盲拿 K8 面對這些牌，有機會從 JJ 收一注，也能讓 AJ 為了看轉牌付錢。這是找小注的對象，還沒指定哪一手一定下注。')},
+    {title:'碼量加深，小同花 K 還有這麼多嗎？',paragraphs:[
+      '固定剛才兩張翻牌，換不同深度的小盲平跟範圍。30bb，K9s 又有約 59% 只跟，Q7s 跟 Q6s 也能開始跟了。翻前怎麼分配，不會每個深度都一樣。',
+      '50bb，小盲的 K7s、K6s、K5s 各四組都跟。扣掉那張 K，合計九組，比 25bb 還多。可是整段平跟範圍也從約 123 組增到 177 組，這三手的占比反而從 5.6% 降到 5.1%。'
+    ],chart:chart('小盲的頂對占比，K92 比 Q92 高幾個百分點？',()=>
+      levels(high).map(m=>{
+        const [k,q]=matched(high).map(({board})=>portion(range(m,'SB',board),row=>topPair(row,board)));
+        return [m.depth+'bb',round(k-q)];
+      }),
+      '20bb 開到 2bb，25 和 30bb 開到 2.1bb，50bb 開到 2.3bb。這張圖比較翻前範圍遇到同一張牌的結果，沒有把 25bb 的領打頻率搬到其他深度。',null,' 個百分點')},
+    {title:'再挑一組牌，把 9 換成 5',paragraphs:[
+      '回到 25bb。換 CO 開池，小盲跟，大盲蓋。這次比較 K❤️5🔷2☘️ 和 Q❤️5🔷2☘️。小盲在 K52 有約 23% 頂對，在 Q52 約 17%。兩次都比 CO 多，但在 Q52 只多了不到一個百分點。',
+      '這次還有一個差別。CO 開池，小盲已經把 55 和 22 都拿去加注。K52 還有少量 K5s 和 KK，Q52 卻連一組兩對都沒有。'
+    ],chart:chart('兩個開池位置，各挑一組只差 K 和 Q 的翻牌，看小盲領打率',()=>
+      [high,lateHigh].flatMap(m=>matched(m).sort((a,b)=>a.board.localeCompare(b.board)).map(row=>
+        [m.opener+' '+row.board.replace(/[shdc]/g,''),row.bet])),
+      '四次都是打四成底池以內的小注。每一組裡都是 K 高面打比較多。要比較 HJ 和 CO 本身，還得把第二張牌也固定住。','raise')}
+  ],
+  transfer:'換成小盲拿 K♠️8♠️，翻牌卻是 Q❤️9🔷2☘️。HJ 手上的 JJ，現在還怕這一手嗎？',
+  resolution:'這手 K8 在 K92 對 HJ 的全部開池牌有約 74% 權益。換到 Q92 只剩一張比 JJ 大的 K，對整段範圍只剩約 25%。小盲在 Q92 一樣能拿到 K8，這次 JJ 卻希望它拿來下注。',
+  rule:'看小注能不能常打，除了最強的幾組，還要數普通頂對。再到對面試拿一手比頂對小一點的口袋對，看自己會付錢給誰。'
+});
+
+const lowPair=flat('CO','pairLow'),middlePair=flat('HJ','pairLow');
+const eights=(seat,holding,keep)=>matched(lowPair).map(({board})=>
+  [board.replace(/[shdc]/g,''),equity(lowPair,seat,board,holding,keep)]);
+const madeEight=k=>k.hand.includes('8');
+const jackOnly=k=>k.hand.includes('J')&&!madeEight(k);
+const middlePairs=[['TT','TsTd'],['99','9s9d']];
+const jackLead=lesson('jack-lead',lowPair,'TT',{
+  title:'J88 和 883，CO 拿 TT 的權益為什麼差了十三個百分點？',
+  tags:['領打','低疊對','三條','兩對','TT','QJo','移除效應'],
+  also:[middlePair,...levels(lowPair)],
+  focusByNode:{[caller(lowPair)]:'QJo',[caller(middlePair)]:'KJo'},
+  intro:'25bb，你在 CO 拿 T♠️T🔷 開到 2.1bb，小盲平跟，大盲蓋牌。底池 6.2bb，翻牌 J❤️8🔷8☘️。小盲一拿到 8 就是三條。現在把 J❤️ 換成 3❤️，剩下的兩張 8 還是一樣。',
+  question:'如果小盲拿到三條以上的機會也一樣多，手上的 TT 要怎麼評估？',
+  feedback:'在 J88，小盲有 86% 會先打。在 883，剩不到 10%。兩張翻牌小盲的三條以上都占約 14%。先算出這些 8 從哪裡來，再試著把小盲手上的 J 拿掉。',
+  sections:[
+    {title:'同花的 A8 全推，三條最大的踢腳還在嗎？',paragraphs:[
+      '面對 CO，小盲的 A8s 全推。推比平跟多賺 0.061bb。換成 A8o，跟、加到 6.6bb 跟推都是賺 0.034bb。結果十二組不同花有四成左右留在平跟。',
+      '翻牌拿走 8🔷 和 8☘️，還有 8♠️ 和 8❤️。每張都能配三張不同花的 A。六種配法乘上約四成，剩下 2.4 組 A8。這些三條的踢腳都很大。'
+    ],chart:chart('25bb，小盲面對 CO，拿到一張 8 有多常平跟？',()=>
+      ['A8o','A8s','J8s','87s'].map(h=>[h,rate(caller(lowPair),'C',h)]),
+      '小盲還有 K8s、Q8s、J8s、T8s、98s 和 87s。這裡要特別注意 J8s，因為桌上的紅心要換一張牌。','call')},
+    {title:'少了一組 8，怎麼占比還是差不多？',paragraphs:[
+      '8🔷8☘️3❤️，J8s 剩兩組，黑桃跟紅心。小盲翻前拿 J8s 有 94% 平跟，兩組合計 1.88 組三條。換 J❤️8🔷8☘️，J❤️ 在公牌，紅心那一組拿掉。剩下 0.94 組黑桃已經是葫蘆。',
+      '所以小盲在 883 有 13.28 組三條以上，J88 只剩 12.34 組。但翻牌來 J，KJ、QJ、JT 也各少了幾組。分母原本約 95 組，現在降到約 89 組。'
+    ],chart:chart('兩家的三條、葫蘆和四條，合起來占各自範圍多少？',()=>
+      shares(lowPair,r=>r.category>=3),
+      '兩張牌面都是小盲更常拿到三條以上。CO 自己還有 88 可以做四條，J88 上也有三組 JJ 能做葫蘆。比較整段範圍，跟單看誰拿得到最大牌，答案可以不同。')},
+    {title:'現在把 CO 手上的兩張 T 拿出來',paragraphs:[
+      '先把小盲所有平跟牌放回來，扣掉你手上的兩張 T。假設雙方都不再下注，把轉河發完。J88，小盲拿 QJo、KJo，現在都贏 TT。到了 883，這些牌才剛好是你希望對手拿到的牌。',
+      '把 TT 換成 99。少了一點牌力，這個差距還在嗎？'
+    ],chart:chart('CO 的口袋對，對小盲全部平跟牌的權益',()=>
+      versus(lowPair,'SB',middlePairs),
+      '兩手都差了十三個百分點左右。看起來像是任何超過口袋對的高牌都這麼麻煩。要知道是不是這張 J 特別有影響，先把小盲的牌分開。')},
+    {title:'把 J8 歸給哪一邊？',paragraphs:[
+      '如果小盲拿 8，不管另一張是不是 J，都放在一起。翻牌怎麼換，手上的 TT 都得追。第二批只放有 J 卻沒 8 的牌。像 QJo，放這裡。J8s 已經在第一批，不能再算一次。',
+      '固定自己拿 T♠️T🔷。J88 小盲有 11.37 組 8，另外還有 15.92 組左右的 J。這第二批甚至比三條以上還多。'
+    ],chart:chart('T♠️T🔷 分開對小盲的兩批牌，各能分回多少？',()=>
+      [['有 8',madeEight],['有 J 沒 8',jackOnly]].flatMap(([name,keep])=>
+        eights('SB','TsTd',keep).map(([label,value])=>[name+' · '+label,value])),
+      'J88，只對有 J 沒 8 的牌，TT 的權益約 11%，跟對上三條以上差不多。換到 883，同一類手牌現在能讓 TT 贏回約 77%。')},
+    {title:'只拿掉有 J 沒 8 的牌，十三個百分點還剩多少？',paragraphs:[
+      '在兩張翻牌都做同一件事。保留小盲所有的 8，只拿掉 KJ、QJ、JT、J9。然後用剩下的手牌當分母，再跑一次轉河。',
+      '如果差距主要來自小盲手上的 J，拿掉以後應該會很接近。倘若還差很多，就要回去找還有哪些牌在兩張翻牌上的強弱改變了。'
+    ],chart:chart('三條都留著，只拿掉第二批牌後，CO 口袋對的權益',()=>
+      middlePairs.flatMap(([name,h])=>eights('SB',h,k=>!jackOnly(k)).map(([label,value])=>[name+' · '+label,value])),
+      '現在 TT 在兩張牌面只差不到一個百分點，還是 J88 略高。這個試算只換了攤牌對象。它能幫你找到權益差距的來源，對手拿哪些牌去下注，還得另外看。')},
+    {title:'如果你坐小盲，拿 QJo 打小注想打誰？',paragraphs:[
+      'J❤️8🔷8☘️。把自己換到小盲，拿 Q♠️J🔷。CO 如果拿 TT、99，跟一個小注，你很樂意。CO 如果拿 AK，翻牌兩張高牌都沒中，但轉牌還有三張 A 跟三張 K 有機會超過你。',
+      '如果過牌，AK 也過牌，這六張就能免費看。打小注，對手蓋牌會放棄這些機會，跟注就得先付錢。當然，對手也能拿 AJ、KJ 跟你繼續，那才是 QJ 比較麻煩的地方。'
+    ],chart:chart('小盲拿 Q♠️J🔷，分別對 CO 的兩種牌',()=>
+      [['99、TT',['99','TT']],['AK',['AKo','AKs']]].flatMap(([name,hands])=>
+        eights('CO','QsJd',k=>hands.includes(k.hand)).map(([label,value])=>[name+' · '+label,value])),
+      '883，TT 和 AK 原本就贏你。想拿 QJ 去打，得重新問這兩手有多少會蓋。兩張翻牌都能用一樣多的 8 做後盾，能從更差的牌收錢的 J 卻差很多。')},
+    {title:'真正輪到 CO 先打的有幾次？',paragraphs:[
+      '這組低疊對，把花色一起算有 2,304 張翻牌，小盲平均約 12% 領打。J88 這一張是很明顯的例外，小盲約 86% 先打，而且都沒超過四成底池。',
+      '小盲如果過牌，CO 還有約 53% 會打。但一百次 J88 裡面，小盲只有十四次左右先過牌，CO 真正先下注的次數其實很少。'
+    ],chart:chart('每一百次翻到這張牌，先下注的各是誰？',()=>firstBets(lowPair),
+      '換到 883，小盲有九十次左右過牌，CO 約六成會下注，乘起來有五十四次輪到 CO 先打。這裡是整體下注比例，不能把 86% 當成小盲手上 QJo 的下注頻率。','raise',' 次')},
+    {title:'多五個大盲，TT 在 J88 怎麼又比較好打？',paragraphs:[
+      '30bb，CO 一樣開到 2.1bb，小盲平跟。固定自己拿 T♠️T🔷。小盲有 8 的牌從 11.37 組增加到 12.34 組，有 J 沒 8 也從不到十六組增加到快二十組。照這樣算，TT 好像應該更難打。',
+      '再看小盲全部的牌。25bb 只有約 78 組，30bb 接近 126 組。多出來的牌裡，22 到 77 就有 12.36 組，這些都是 TT 可以贏的牌。結果小盲拿到 J 或 8 的比例從約 35% 降到 25%。'
+    ],chart:chart('固定 J❤️8🔷8☘️，CO 拿 T♠️T🔷 對小盲全部平跟牌',()=>
+      levels(lowPair).map(m=>[m.depth+'bb',equity(m,'SB','Jh8d8c','TsTd')]),
+      '20bb 開到 2bb，50bb 開到 2.3bb。要單看籌碼加深又維持同一個開池尺寸，可以先比 25 和 30bb。TT 在 30bb 多了將近十個百分點的權益。')}
+  ],
+  transfer:'換成 25bb 的 HJ 拿 T♠️T🔷，小盲跟。K❤️9🔷9☘️ 跟 9🔷9☘️3❤️，哪一張比較像剛才的 J88？',
+  resolution:'K99。小盲的三條以上占比約 11%，993 也有約 11%。可是 HJ 的 TT 對平跟範圍，從 K99 的 57% 到 993 的 73%。小盲在 K99 約 61% 領打，993 幾乎全過。可以再從小盲的 KJo 開始數。',
+  rule:'看到公牌成對，先數三條，再看旁邊那一張能幫多少牌贏過你的口袋對。復盤時把那批牌拿掉，看看權益差距還在不在。'
+});
+
+export const sb25Flats=[topSet,straight,kickerLead,jackLead];

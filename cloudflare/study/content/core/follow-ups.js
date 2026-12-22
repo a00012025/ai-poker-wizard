@@ -214,7 +214,7 @@ export const followUps={
   'middle-deep-overpair':[['flop-depth-seven','同樣是 973，換成一對 7'],['deep-seats-tens','換位置重算超對']],
   'middle-deep-trap':[['open-boundary-k72','換成一對 7 面對小注'],['flop-depth-shove','換成三連張看大盲領打']],
   'middle-short-aces':[['short-seats-sevens','換到大盲看 K77'],['middle-short-wheel','換成低張面看 86s']],
-  'middle-short-kings':[['middle-short-kickers','再看 87s 的中對'],['middle-short-straights','把 65s 換到三連張']],
+  'middle-short-kings':[['middle-short-kickers','再看 87s 的中對'],['middle-short-straights','把 65s 換到三連張'],['sb25-kicker-lead','換小盲拿 K8s']],
   'board-lead':[['lead-jam','換按鈕位接推'],['flop-depth-shove','改拿 K8'],['button-depth-straights','碼量再加深']],
   'board-two-pair':[['bb-flop-gaps','從兩對換頂對'],['draw-aces','對手加大尺寸'],['reraise-depth-nine','換 3bet 池的 A9o']],
   'board-six-on-pairs':[['open-boundary-qq6','同樣是 QQ6'],['same-flop-pair','同樣是 J88'],['sb25-boats','99 翻到葫蘆']],
@@ -230,7 +230,7 @@ export const followUps={
   'board-two-high-cards':[['short-report-queens','改拿 KQ'],['short-report-bigs','換成三張大牌']],
 
   'bvb':[['equity-blinds','先換翻前行動'],['reply-blinds','誰先過牌']],
-  'board-blind-pairs':[['blind-flop-pair','換成三條'],['blind-flop-tens','換成 TT']],
+  'board-blind-pairs':[['blind-flop-pair','換成三條'],['blind-flop-tens','換成 TT'],['sb25-jack-lead','換 CO 拿 TT 看 J88']],
   'board-blind-size':[['small-depth-pairs','回看翻前 AA'],['blind-flop-jam','改看超池全下']],
   'board-scattered-nines':[['family-small','同樣是 973'],['small-depth-jacks','換到 J 高面']],
   'blind-path-house':[['blind-flop-kings','換到公牌三條'],['bvb-trips','檢查慢打範圍'],['branch-turn-kings-pairs','轉牌出 A']],
