@@ -71,6 +71,7 @@ export const followUps={
   'field-return-five':[['three-hijack-price','改看小盲加注'],['facing-four','換 BTN 接推']],
   'field-return-queen':[['three-lojack','換 LJ 開池'],['three-facing-twenty-one','改拿 KQ']],
   'field-cold-jack':[['cold-price','加深到 25bb'],['cold-sixes','換成 66']],
+  'field-cold-kings':[['jam-bunching','再看棄牌怎麼影響權益'],['jam-fold-checks','改拿 33 接推']],
   'field-cold-shove':[['cold-five','換成 A5s'],['cold-tens','回到 20bb 的 TT']],
   'field-four':[['hj-co-nines','面對小 4bet'],['deep-early-tens','加深到 100bb']],
 

@@ -3,7 +3,7 @@ import {chart} from '../../lesson-chart.js';
 import {gap} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
 import {byDepth,byHand,callEV,equity,round} from './rfi-evidence.js';
-import {percent,versus} from './defence-ranges.js';
+import {percent,versus,equityWithout} from './defence-ranges.js';
 
 const short=[10,12,14,17,20];
 const first=d=>'d'+d+'-UTG-SB-2';
@@ -200,4 +200,124 @@ const thirdShove={
   rule:'要接推，先看已經承諾攤牌的範圍。要冷推，還得想兩個對手分別會放棄哪一段。'
 };
 
-export const coldDepths=[thirdJack,thirdShove];
+const jamButton='d30-CO-BTN-2';
+const jamSmall='d30-CO-SB-2';
+const smallTurn='br-'+jamButton+'-RAI';
+const bigTurn=smallTurn+'-F';
+const afterSmall='br-'+jamSmall+'-RAI';
+const cutoffButton='d30-CO-BTN-3jam';
+const cutoffSmall='d30-CO-SB-3jam';
+const buttonSeats=[['小盲',smallTurn,29.5],['大盲',bigTurn,29],['CO',cutoffButton,27.9]];
+const kingJack='KJs';
+const jackHands=[kingJack,'AJo'];
+const shoving=(id,hero)=>versus(id,hero,'RAI');
+const matchup=(id,hero,villain)=>percent(shoving(id,hero).kept.find(x=>x.name===villain).eq);
+
+const switches={
+  id:'core-field-cold-kings',topic:'threebet',focus:kingJack,
+  title:'大盲的 KJs 能接 BTN 全下，換成小盲推得更寬，反而要蓋？',
+  aim:'先把同一手牌換三個位置，再看誰在推，找出 KJs 和 AJo 的跟注順序為什麼會對調',
+  tags:['翻前','ChipEV','第三人','CO','BTN','SB','BB','30bb','KJs','AJo','KQs'],
+  nodeIds:[smallTurn,bigTurn,cutoffButton,jamButton,jamSmall,afterSmall,cutoffSmall],
+  focusByNode:{[jamButton]:'AQo',[jamSmall]:'AJo',[cutoffSmall]:'AJo'},
+  intro:'八人桌，每人 30bb。CO 開到 2.1bb，BTN 直接推。小盲拿 K☘️J☘️ 全蓋。如果小盲蓋了，換大盲拿這手牌，卻是全部跟注。',
+  question:'只多放了半個大盲，跟注真的差這麼多嗎？如果 BTN 蓋、小盲直接推，大盲還能不能接？',
+  feedback:'先固定 BTN 全下，看看哪個位置拿到最好的價格。再把自己留在大盲，分別去打 BTN 和小盲主動推進來的那一批牌。',
+  sections:[
+    {
+      title:'小盲、大盲、CO 分別要補多少？',
+      paragraphs:[
+        'BTN 推完，池裡有 34.6bb，沒有其他人跟注。小盲已經付過 0.5bb，還要補 29.5bb。小盲蓋牌，輪到大盲只要補 29bb。如果兩盲都蓋，CO 開池放過 2.1bb，只要再補 27.9bb。',
+        '先假設自己付完錢，接下來所有人都蓋，只和 BTN 攤牌。用這次要補的金額，除以跟注後的底池，就知道單挑要多少權益才打平。',
+        '小盲比大盲多需要約 0.42 個百分點的權益。兩人還有另一個差別。小盲接了，大盲和 CO 都還能跟。大盲接了，只有 CO 還能跟。真正能確定只跟 BTN 單挑的，是最後決定的 CO。'
+      ],
+      chart:chart('BTN 直接全下，假設最後單挑，跟注打平需要的權益',
+        ()=>buttonSeats.map(([p,id,due])=>[p,percent(due/(nodes[id].pot+due))]),
+        '三列各自從前面的人都蓋牌開始。小盲、大盲這兩列是單挑試算，實際仍有人能加入。')
+    },
+    {
+      title:'KJs 在三個位置各值多少？',
+      paragraphs:[
+        '把 BTN 全下的牌攤開，扣掉自己的 KJs，估計單挑攤牌有 46.16% 權益。比剛才三個價格都高，尤其小盲只高了一點點。',
+        '真的把 KJs 依序交給這三個人，直接看跟注和棄牌的 EV，小盲卻已經不夠跟了。',
+        '單挑估算只拿掉自己兩張底牌，沒有還原其他人蓋過哪些牌，也沒把有人再跟的情況算進去。拿它找邊界很方便，靠近邊界就要回到自己這個位置的解。'
+      ],
+      chart:chart('面對 BTN 全下，KJs 跟注相對棄牌的 EV',()=>buttonSeats.map(([p,id])=>[p,callEV(id,kingJack)]),
+        '從小盲換到大盲，跟注多了約 0.51bb。這裡價格和身後人數一起改變。','call','bb')
+    },
+    {
+      title:'先看大盲整體會怎麼調整',
+      paragraphs:[
+        '接下來固定自己在大盲。第一桌 CO 開到 2.1bb，BTN 推，小盲蓋。第二桌 CO 一樣開，BTN 蓋，換成小盲推。兩桌都是大盲先決定，CO 還在後面。',
+        '小盲已經付過 0.5bb。由他推滿，池裡會比 BTN 推少 0.5bb。大盲一樣要補 29bb，單挑打平需要的權益從 45.60% 升到 45.96%。',
+        '雖然稍微貴一點，小盲的全下範圍比 BTN 寬了一倍多。大盲整體也確實多跟了約 1.4 個百分點。要是只記得對方推得寬就接得寬，很容易把剛才的 KJs 一起留下來。'
+      ],
+      chart:chart('BTN 和小盲的全下率，以及大盲分別接多少',()=>[
+        ['BTN 推',rate(jamButton,'RAI')],['小盲推',rate(jamSmall,'RAI')],
+        ['大盲接 BTN',rate(bigTurn,'C')],['大盲接小盲',rate(afterSmall,'C')]
+      ],'前兩列的分母各是輪到該位置面對 CO 開池的全部手牌。後兩列只看已經遇到全下的大盲。',['jam','jam','call','call'])
+    },
+    {
+      title:'結果 KJs 被換掉，AJo 進來了',
+      paragraphs:[
+        '先把兩手牌的踢腳都固定成 J。面對 BTN，KJs 跟比蓋多賺約 0.2bb，AJo 卻要少賺 1.43bb。換成小盲推進來，反而是 AJo 能接、KJs 要蓋。',
+        '如果只有價格變貴，兩手牌都應該更難跟。這裡一手變差、另一手變好，先回去找兩個人推的牌裡，有哪幾種會特別影響這兩手。',
+        '先看 AJo 最不想遇到的組合。對上 AQ 和 AK，翻牌發一張 A，兩個人都中頂對，自己的 J 卻不夠大。'
+      ],
+      chart:chart('大盲拿 KJs、AJo 接推，跟注相對棄牌的 EV',()=>jackHands.flatMap(h=>[
+        [h+' 對 BTN',callEV(bigTurn,h)],[h+' 對小盲',callEV(afterSmall,h)]
+      ]),'同樣拿 AJo，換一個人推，跟注的價值多了 1.686bb。KJs 卻少了近 1.3bb。','call','bb')
+    },
+    {
+      title:'BTN 全下裡的 AQ、AK 多不多？',
+      paragraphs:[
+        'BTN 面對 CO，AQo 有 84% 全下，AKo 有 60.5% 全下。自己拿 AJo，已經把這兩手不同花 A 各從十二組擋到九組。乘上剛才的全下率，兩手合計還有約十三組。',
+        '這十三組占扣牌後 BTN 全下範圍的約 39%。碰到它們，AJo 大約只剩四分之一的權益。KJs 打 AQo 的時候，至少 K、J 兩張都有機會中一對反超。',
+        'KJs 碰到 AKo，K 被壓住，這個好處就小了很多。所以看到對方常推不同花大牌，要再分一次，有多少是 AQ、多少是 AK。'
+      ],
+      chart:chart('分別遇到 BTN 的 AQo、AKo，兩手牌的單挑權益',
+        ()=>['AQo','AKo'].flatMap(v=>jackHands.map(h=>[h+' 對 '+v,matchup(jamButton,h,v)])),
+        '這張圖一次只跟一種牌比，還沒有加權到整個全下範圍。')
+    },
+    {
+      title:'小盲多推了一整手 AJo',
+      paragraphs:[
+        'BTN 的 AJo 有 98.5% 跟，剩下加到 6.3bb，沒有直接推。換成小盲，AJo 每次都推進去。',
+        '這次大盲拿 KJs，擋掉一張 J，小盲還有九組 AJo。翻牌來一張 J，本來以為中了一對不錯，現在卻被對方的 A 壓住。',
+        '換成大盲自己也拿 AJo，對方剩下七組不同花 AJ，多數時候平分。換成 KQs，對方的 A、J 一張都沒擋到，卻還有兩張不同的高張能反超。能擋幾組和碰到以後有多少勝率，得分開看。'
+      ],
+      chart:chart('假設小盲拿 AJo，大盲各手牌的單挑權益',
+        ()=>byHand([...jackHands,'KQs'],h=>matchup(jamSmall,h,'AJo')),
+        '大盲拿 KJs、AJo、KQs 時，小盲的 AJo 分別還有九、七、十二組。')
+    },
+    {
+      title:'只把 AJo 抽掉看看',
+      paragraphs:[
+        '再做一個簡單的比較。把小盲的全下範圍照原本的組數加權一次，接著先抽掉 AJo，其他牌用原本的比例重新加權。',
+        '對 KJs 來說，去掉這一批牌，單挑權益多了約兩個百分點。對 AJo 來說，反而少了約 0.37 個百分點。原本遇到可以平分的牌，還比碰到其他手牌的平均結果好。',
+        '這一步只用來看 AJo 對整體的影響。實戰小盲如果把 AJo 拿去加小，其他牌也可能一起改。CO 還能接，目前也沒有把他加進試算，不能用這張圖替新打法算跟注 EV。'
+      ],
+      chart:chart('大盲對小盲全下的估計單挑權益，抽掉 AJo 前後',
+        ()=>jackHands.flatMap(h=>{
+          const group=shoving(jamSmall,h);
+          return [[h+' 原本',percent(group.eq)],[h+' 抽掉後',equityWithout(group,['AJo'])]];
+        }),'保留其餘手牌的相對權重，沒有重新求解。')
+    },
+    {
+      title:'最後換回 CO，KJs 值得接嗎？',
+      paragraphs:[
+        '小盲推 30bb，大盲蓋牌。CO 已經放了 2.1bb，只要補 27.9bb 就能保證單挑。這時 KJs 跟注的價值剛好回到棄牌附近。',
+        '原解有 96% 跟，跟和蓋只差 0.005bb。換成 AJo，兩個位置都跟，但 CO 比大盲多賺將近兩個大盲。',
+        '這樣就能分出兩種調整。對手換人推，回去看哪些牌進入全下範圍。推的人沒換、自己換了位置，先扣掉已經付的錢，再數身後還有誰。KJs 這手牌，光是改變其中一個條件，答案就可能不一樣。'
+      ],
+      chart:chart('小盲全下，跟注相對棄牌的 EV',()=>jackHands.flatMap(h=>[
+        ['大盲 '+h,callEV(afterSmall,h)],['CO '+h,callEV(cutoffSmall,h)]
+      ]),'兩列 CO 都在大盲棄牌之後才輪到他。CO 的棄牌 EV 是 0.015bb，圖上已經扣掉。','call','bb')
+    }
+  ],
+  transfer:'如果大盲把 KJs 的 J 換成 Q，遇到小盲全下還會蓋嗎？',
+  resolution:'KQs 全跟，跟比蓋多賺 0.481bb。遇到小盲的 AJo，KQs 不會再因為同中一張 J 卻輸踢腳而吃虧。',
+  rule:'對手推得更寬，先確認多出來的牌壓住誰。整體能接更多，不代表原本能跟的每一手牌都會留下。'
+};
+
+export const coldDepths=[thirdJack,thirdShove,switches];

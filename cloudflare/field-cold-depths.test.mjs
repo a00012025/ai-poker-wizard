@@ -41,6 +41,28 @@ test('20bb BB AJs prefers to cold shove over a 5.5bb raise yet cannot call a dir
   assert.deepEqual(other,[.06,.244,-.248]);
 });
 
+test('30bb KJs leaves the small blind once, then the big blind flips KJs and AJo as the jammer changes',()=>{
+  const [price,calls,frequency,edge,ace,king,without,close]=values('kings');
+  assert.deepEqual(price,[46.02,45.6,44.64]);
+  assert.deepEqual(calls,[-.311,.197,1.38]);
+  assert.deepEqual(frequency,[2.95,6.7,6.79,8.22]);
+  assert.deepEqual(edge,[.197,-1.102,-1.427,.259]);
+  assert.deepEqual(ace,[40.8,26.12,29.92,25.9]);
+  assert.deepEqual(king,[29.88,50,43.82]);
+  assert.deepEqual(without,[45.77,47.78,46.35,45.98]);
+  assert.deepEqual(close,[-1.102,.005,.259,2.127]);
+  assert.equal(entry('shove').next.id,'core-field-cold-kings');
+  const {lesson}=entry('kings');
+  assert.deepEqual(lesson.nodeIds.slice(0,3).map(id=>nodes[id].actor),['SB','BB','CO']);
+  for(const id of lesson.nodeIds){
+    const n=nodes[id];
+    assert.equal(n.gametype,'MTTGeneral');
+    assert.equal(n.depth,30);
+    assert.match(n.line[0],/^F-F-F-F-R2\.1(?:-F)?(?:-RAI(?:-F){0,2})?$/);
+    assert.ok(!n.line[0].includes('C'));
+  }
+});
+
 test('the blind can still face an overcall while the opener acts after a fold',()=>{
   assert.equal(entry('jack')?.next.id,'core-field-cold-shove');
   for(const slug of ['jack','shove']){
