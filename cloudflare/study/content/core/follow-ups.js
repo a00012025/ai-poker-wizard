@@ -60,6 +60,8 @@ export const followUps={
   'defence-four-ak':[['four-small','小加後怎麼打'],['deep-button-aq','全下後誰會接']],
   'defence-five-aq':[['deep-blind-forty','看大盲怎麼加'],['deep-opener-returns','改拿 AKo']],
   'defence-cold-nines':[['cold-sixes','小盲直接推'],['third-cold-blinds','泡沫期看兩盲'],['sb25-eights','換開池者拿 99']],
+  'field-cold-jack':[['cold-price','加深到 25bb'],['cold-sixes','換成 66']],
+  'field-cold-shove':[['cold-five','換成 A5s'],['cold-tens','回到 20bb 的 TT']],
   'field-four':[['hj-co-nines','面對小 4bet'],['deep-early-tens','加深到 100bb']],
 
   'squeeze':[['squeeze-blinds','換到小盲'],['squeeze-origin','換到大盲'],['squeeze-thirty-ak','細看 AK']],
