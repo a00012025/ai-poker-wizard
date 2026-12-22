@@ -155,8 +155,12 @@ test('KJo goes from a pair to the nut straight and the HJ versus BTN ordering re
   assert.deepEqual(rows[0],[12,0,0,0,2.88]);
   assert.deepEqual(rows[1],[7.14,2.48,8.35,10.27]);
   assert.deepEqual(rows[2],[70.62,64.4,72.73,70.87]);
-  assert.deepEqual(rows[3],[68.11,40.05,10.85,.33]);
-  assert.deepEqual(rows[4],[25.3,48.02,58.04,40.38]);
+  // On QJ9 + Td, KJ shares all 44 rivers against KK and just the three
+  // remaining aces against AK.  Js and Qd have different redraws against KK.
+  assert.deepEqual(rows[3],[50,3.41,93.18,9.09]);
+  assert.equal(nodes['c20-LJ'].hands.AKs.freq[1],1);
+  assert.deepEqual(rows[4],[68.11,40.05,10.85,.33]);
+  assert.deepEqual(rows[5],[25.3,48.02,58.04,40.38]);
   assert.equal(nodes['d20-LJ-HJ-2'].hands.KJo.freq[1],0);
   assert.equal(rankDraws('QhTd9c','KJo').top,'K');
 });

@@ -1,12 +1,14 @@
 import {chart} from '../../lesson-chart.js';
+import {showdownRates} from '../../runout.js';
 import {handCombos} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
-import {caller,count,equity,firstBets,flow,group,lesson,portion,range,sample,sizes,spot,versus} from './short-report-study.js';
+import {caller,count,equity,firstBets,flow,group,lesson,portion,range,round,sample,sizes,spot,versus} from './short-report-study.js';
 
 const jacks=spot('UTG+1','HJ','pairHigh'),fives=spot('LJ','CO','pairLow','ip');
 const hearts=spot('UTG','CO','mono'),straight=spot('LJ','HJ','run');
 const gap=spot('LJ','BTN','gap1');
 const near={...gap,defender:'HJ'};
+const jackShare=(turn,opponent)=>round(100*showdownRates('QhJd9c'+turn,'KhJc',[opponent])[0]);
 const byHand=hand=>row=>row.hand===hand;
 const byRank=rank=>row=>row.hand.slice(0,2)===rank;
 const depths=[20,30,50,80];
@@ -253,8 +255,16 @@ export const shortReportStrength=[
         '各自固定兩張底牌，對上按鈕所有相容的平跟牌，每一組都發完 990 種轉河牌。平手各半，按翻前組數平均。QT9 這一面，KK 還能分到約 71% 的底池，AA 只剩約 64%。'
       ],chart:chart('LJ 拿黑桃方塊 AA 或黑桃梅花 KK，假設兩家不再下注',()=>versus(gap,'BTN',[['AA','AsAd'],['KK','KsKc']]),
         '原本比較大的口袋對，對整個範圍未必多分到錢。還不能據此決定哪一手打大，得再看下注會留住哪些牌。')},
+      {title:'轉牌補到順子，能不能把整個底池拿走？',paragraphs:[
+        '翻牌 Q❤️J🔷9☘️，換你坐 BTN 拿 K❤️J☘️。現在是中對。假設 LJ 亮出 K♠️K☘️，轉牌發 T🔷，有沒有追過他？',
+        '把五張牌排出來。公牌有 Q、J、T、9，兩家各拿一張 K 接上去，都是 K 高順。剩下的 44 張河牌發哪一張都平分。再把 LJ 的牌換成 A♠️K♠️，同一張 T🔷 讓他做成 A 高順。這次你連一半都很難拿，只有河牌再來一張 A 才能平分。',
+        '對上那對 KK，真正讓你反超的轉牌是剩下兩張 J。發 Q 就差很多。你從一對變兩對，對手也跟著變成兩對，還是大你一截。'
+      ],chart:chart('固定 BTN 的 K❤️J☘️，轉牌發完，44 張河牌各算一次',()=>[
+        ['T🔷 對 KK',jackShare('Td','KsKc')],['T🔷 對 AK',jackShare('Td','AsKs')],
+        ['J♠️ 對 KK',jackShare('Js','KsKc')],['Q🔷 對 KK',jackShare('Qd','KsKc')]
+      ],'假設兩家走到攤牌，平分各拿一半。對 AK 的 3.41% 來自三張 A 各分半池，三除以 44 還要再除以二。')},
       {title:'小注希望哪一手牌做決定？',paragraphs:[
-        '回到 QJ9，BTN 拿 K❤️J☘️ 有中對，轉牌補 T 可以拿最大順。LJ 拿 KK 打小，這是目前落後、卻有理由付一次的牌。若下一張補 Q，兩家都做成兩對，KK 還是領先。',
+        '回到翻牌，LJ 拿 KK 打小，BTN 的 K❤️J☘️ 就是一手目前落後，卻有中對和順子聽牌、有理由付一次錢的牌。',
         '用這兩手把轉牌、河牌都發完。QJ9 上 K♠️K☘️ 對 K❤️J☘️ 有 83.64% 的權益。只把公牌 J 換成 T，兩張 K 卻剩 8.33%。手裡有兩張 K 的確讓對手少一半最大順，但眼前這一組沒有被擋掉，還是很難贏。',
         '換成 QT9，同一手 K❤️J☘️ 已經是最大順。LJ 的 KK 現在想收錢，要往只有一對的 QJ、KQ 或者配到 T 的 JT 找。碰到加注時，剛才那六組 KJo 的威脅也得加回去。',
         '這裡有個選牌陷阱。K♠️ 和 K☘️ 已經在自己手上，再舉例就得從剩下的 K❤️、K🔷 挑。每次練阻擋牌，把雙方花色都寫出來，才不會挑到兩家不可能同時拿的牌。',
