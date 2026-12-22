@@ -1,0 +1,138 @@
+import nodes from '../../data.js';
+import {squeezeOpening} from '../../coverage.js';
+import {gap,handEV} from '../../frequency.js';
+import {chart} from '../../lesson-chart.js';
+import {handFrequency} from '../../hand-classes.js';
+import {rate} from '../../third-weights.js';
+import {combinations,round,withSqueezeStudy} from './field-squeeze-evidence.js';
+
+const first='br-d50-UTG-UTG+1-2-C',button=first+'-F-F-F',blind=button+'-F-F';
+const prior='br-d40-UTG-UTG+1-2-C-F-F-F',later='br-d50-UTG-LJ-2-C-F-F';
+const depths=[30,35,40,50];
+const kings=['sq30-CO-SB-BB','br-d35-CO-SB-2-C','br-d40-CO-SB-2-C','br-d50-CO-SB-2-C'];
+
+// Seat triples survive ID changes and changing opening prices. Keep IDs
+// here, never decoded hands. An unavailable action has no frequency.
+function trios(){
+  const rows=new Map();
+  for(const [id,n] of Object.entries(nodes)){
+    if(!depths.includes(n.depth))continue;
+    const start=squeezeOpening(n);
+    if(!start)continue;
+    const key=start.seats+'-'+n.actor;
+    if(!rows.has(key))rows.set(key,{});
+    rows.get(key)[n.depth]=id;
+  }
+  return Array.from(rows.values());
+}
+
+function menus(){
+  const rows=trios();
+  const offered=rows.filter(r=>nodes[r[50]].actions.some(a=>a.code==='C')).length;
+  return [['能平跟',offered],['未提供',rows.length-offered]];
+}
+
+function falling(){
+  const rows=trios(),jam=id=>nodes[id].actions.find(a=>a.jam).freq;
+  return depths.slice(1).map((d,i)=>[depths[i]+' 到 '+d,rows.filter(r=>jam(r[d])<jam(r[depths[i]])).length]);
+}
+
+function tens(){
+  const rows=trios();
+  return depths.map(d=>[d+'bb',rows.filter(r=>{
+    const n=nodes[r[d]],jam=n.actions.findIndex(a=>a.jam);
+    return handFrequency('TT',n.hands.TT)[jam]>.5;
+  }).length]);
+}
+
+export const squeezeDepths=[
+  {
+    id:'field-squeeze-menu',title:'UTG 開、UTG+1 跟，按鈕位的 99 為什麼到了 50bb 全部加注？',
+    focus:'99',tags:['ChipEV','50bb','40bb','擠壓','squeeze','UTG','UTG+1','LJ','BTN','BB','99','解樹'],
+    nodeIds:[button,prior,later,blind,'d50-UTG-UTG+1-2','d50-UTG-LJ-2',first,first+'-F',first+'-F-F',button+'-F'],
+    intro:'50bb，UTG 開到 2.3bb，UTG+1 跟，中間都棄牌。你在按鈕位拿 9♠️9🔷。40bb 的同一桌，99 有 81% 平跟。現在多了 10bb，原解突然每次都加到 8.1bb。若你想把這手記成「愈深愈該擠」，先找找平跟值多少。',
+    question:'一手牌的範圍圖上沒有綠色，怎麼分辨是平跟不划算，還是根本沒有拿平跟來算？',
+    feedback:'打開這手的可選動作，只有棄牌、加到 8.1bb 和全下。沒有平跟的 EV。可以說加到 8.1bb 贏過蓋牌和推，單靠這桌沒辦法知道它能不能贏過跟注。',
+    sections:[
+      {title:'沿著前兩家的行動，逐一換到後面的座位',paragraphs:[
+        '先看這桌到底解了哪些選擇。解樹就是求解時容許玩家採取的各種動作，以及每一步之後可以怎麼繼續。實戰規則允許的動作，未必每一份解都有放進去。',
+        '固定 50bb、UTG 開、UTG+1 跟。接下來從 LJ、HJ、CO、BTN 到小盲，依序假設前面其他人都蓋。這五個位置都只有棄牌和兩種加注。一直到大盲，才重新出現平跟。',
+        '八人桌一開一跟，輪到第三家作決定，總共能排出 56 組位置。逐一看過這 56 組，50bb 少了平跟選項的正是剛才五組。前面都蓋時，非盲位不能只付 1bb 進池，和有人開到 2.3bb 後可不可以跟，是兩件分開的事。'
+      ],chart:chart('50bb 的 56 種位置，第三家有幾種情況能平跟？',menus,
+        '每種位置只算一次。未提供的五組都集中在最早兩席先進池。這裡沒有資料可以判斷求解時為何採用這種限制。',null,' 種',2)},
+      {title:'只能加或蓋，88、99 和 TT 要從哪裡開始加？',paragraphs:[
+        '回到按鈕位。99 加到 8.1bb 值 0.085bb，蓋牌為零，直接推虧 0.860bb。若先接受這三個選項，最有把握的選擇就是小加。別看到一整格深紅色，就以為它能多賺一大筆。',
+        '換成 88，約 22% 也會擠到 8.1bb，其他蓋。小加只值 0.001bb，跟蓋牌幾乎打平，可能是求解收斂或取整誤差。再往上一格看 TT，同樣全部小加，卻已經比蓋多賺 0.959bb。',
+        '這裡還藏著一個容易漏看的差異。TT 直接推也賺 0.161bb，只是輸給小加。99 的全下則已經低於棄牌。兩手小加的顏色完全一樣，換成另一種尺寸要冒的代價卻不同。'
+      ],chart:chart('只有兩種加注可選時，按鈕位加到 8.1bb 比蓋好多少？',()=>['22','ATs','88','99','TT'].map(h=>
+        [h,gap(button,h,'R8.1','F')]),'ATs 加注已經是負值，所以這份解裡全蓋。它若能先跟 2.3bb 會怎麼打，仍是另一個問題。','raise','bb')},
+      {title:'找兩張有平跟的表，看看能不能補回答案',paragraphs:[
+        '第一張固定三個位置，改看 40bb。UTG 一樣開到 2.3bb，UTG+1 跟，按鈕位能跟或加到 8bb。99 平跟賺 1.058bb，小加有 1.052bb。這一手在淺一點的桌子，有很值得保留的跟注。',
+        '第二張固定 50bb，UTG 開，這次 UTG+1 蓋、LJ 跟。按鈕位照樣可以擠到 8.1bb，也有 2.3bb 的平跟。99 有 77.6% 跟、22.4% 加，兩個 EV 都是 1.232bb。',
+        '兩次平跟都很賺。可是第一張少了 10bb，第二張換了平跟者。直接挑一個數字填回原題，再拿來減掉原題小加的 0.085bb，就把兩桌完全不同的對手策略湊成一次決定了。'
+      ],chart:chart('按鈕位平跟的 EV，只列確實有平跟的兩桌',()=>['22','99','TT'].flatMap(h=>[prior,later].map(id=>
+        [nodes[id].depth+'bb '+h,handEV(id,h,'C')])),
+        '40bb 是 UTG+1 跟，50bb 是 LJ 跟。連最小的 22 在兩桌都能平跟，原題卻連這個選項的價值都沒算。','call','bb')},
+      {title:'換了一個平跟者，究竟換了多少強牌？',paragraphs:[
+        '都留在 50bb，回到 UTG 剛開完。UTG+1 拿 QQ 有 62% 跟，JJ 有 81.6% 跟。若他棄牌，LJ 拿 QQ 只跟 35.4%，JJ 跟 67%。把 KK 和 AA 一起算進來，前一位有約 9.86 組大對，後一位約 6.14 組。',
+        '再看兩高張。UTG+1 的 AKo 有 75.2% 平跟，AKs 也留了一小部分。兩種 AK 合計 9.4 組。換成 LJ，AKs 全部先加走，AKo 約一半跟，合計約 6.05 組。按鈕位的兩張 9 一組都擋不到。',
+        '這幾手已經足以說明，換成 LJ 跟的那桌可以幫忙想問題，卻不能代替原題。連身後的人可以怎麼加、怎麼跟，都可能影響 UTG+1 願意先拿什麼牌進來。'
+      ],chart:chart('50bb，兩位平跟者各自帶進來的 JJ 以上和 AK',()=>[['JJ 以上',['AA','KK','QQ','JJ']],['AK',['AKs','AKo']]].flatMap(([label,list])=>
+        ['UTG+1','LJ'].map(s=>[s+' '+label,round(combinations('d50-UTG-'+s+'-2','C',list))])),
+        '只看第一次平跟。這些是各家原先拿來跟注的組合數，尚未換算占整個範圍的比例，也沒有假設它們都接推。','call',' 組')},
+      {title:'同樣前兩家都沒換，大盲卻可以跟',paragraphs:[
+        '回到 UTG 開、UTG+1 跟，現在一路蓋到大盲。大盲拿 99 只要補 1.3bb，後面沒人能再加。這一格有 99% 平跟，剩下加到 10.4bb。跟有 2.053bb，小加 2.021bb。',
+        '22 更清楚。按鈕位那三個選項裡，兩個加注都虧，所以蓋牌。大盲的 22 卻能用跟注賺 1.626bb。先檢查有沒有這條路，再看走這條路的價格和翻後位置，才能分辨是哪些條件改變了答案。'
+      ],chart:chart('原本兩家進池，50bb 大盲各手牌的平跟 EV',()=>['22','88','99','TT'].map(h=>[h,handEV(blind,h,'C')]),
+        '大盲是同一對開池者和平跟者之後，這個深度唯一能讀到平跟 EV 的位置。這些收益仍然不能填到按鈕位。','call','bb')},
+    ],
+    transfer:'如果賽後看到自己在原題跟了 99，可以照著這一格記成少賺 0.085bb 嗎？',
+    resolution:'0.085bb 是加到 8.1bb 和棄牌的差。這手實際選的是跟，得找到同碼量、同位置而且有開放平跟的解，才能拿它和最佳行動比。',
+    rule:'看見一手牌從混合變成純加注，先核對可選動作。未提供的路線沒有 EV，不能拿零代替，也不能把隔壁那桌的收益補進來。'
+  },
+  {
+    id:'field-squeeze-depth',title:'56 種位置的全下率都降了，大盲的 KTs 卻從全跟變全推',
+    focus:'KTs',tags:['ChipEV','30bb','35bb','40bb','50bb','擠壓','squeeze','CO','SB','BB','KTs','TT'],
+    nodeIds:[kings[3],kings[2],kings[1],kings[0],...depths.map(d=>'d'+d+'-CO-SB-2'),'c40-CO','c50-CO'],
+    focusByNode:{'d40-CO-SB-2':'KJs','d50-CO-SB-2':'KJs'},
+    intro:'CO 開到 2.3bb，按鈕位蓋，小盲跟。你在大盲拿 K♠️T♠️，面前 6.6bb，補 1.3bb 就能看牌。40bb 原解全部平跟。多了 10bb，本來願意直接推的牌少了一大半，KTs 反而整手改推。這四組是怎麼擠進來的？',
+    question:'若想把「籌碼加深，減少全下」當成復盤原則，從原本最常推的牌往下刪，會漏掉什麼？',
+    feedback:'40bb 換到 50bb，八人桌全部 56 種位置搭配的整體全下率都下降。可是全下範圍縮小的同時，也會換牌。先用 TT 看哪些位置少推，再看一個連平跟的 EV 都變好、卻改成全推的例子。',
+    sections:[
+      {title:'先把三個座位一一對上',paragraphs:[
+        '八人桌選三個位置，按行動順序，第一個人開、第二個人跟、第三個人考慮擠壓，其餘已經輪過的人都蓋。八個位置取三個，共有 56 種搭配。30、35、40、50bb 各看一次，合計 224 個翻前決定。',
+        '每次只拿相同的三席互比。30bb 到 35bb，56 組裡有 51 組的全下比例下降。35bb 到 40bb 有 52 組下降。到了 40bb 換 50bb，這次一組例外都沒有。',
+        '這裡看的是第三家整體拿多少牌推，每組位置只記一次上升或下降。實戰當然不會一樣常遇到這 56 種情況。前兩次開池價格各加了 0.1bb，最後兩個深度雖然都開 2.3bb，小加尺寸和能不能平跟也有差異。'
+      ],chart:chart('每次加深，56 組位置有幾組整體全下率下降？',falling,
+        '50bb 有五組沒有平跟選項。只看其他 51 組，40bb 到 50bb 依然全部少推。這是已收錄的等碼解，沒有拿現場出現次數加權。','jam',' 組',2)},
+      {title:'拿 TT 追一次，少推的六組牌去了哪裡？',paragraphs:[
+        '先挑一手容易一路套用的 TT。30bb 時，56 組裡有 52 組拿 TT 推的頻率超過一半。到了 50bb，只剩 13 組。先看各桌六組 TT 的打法，有超過三組拿來推，這一桌就算一次。',
+        '挑出 CO 開、小盲跟、大盲決定。大盲的 TT 在 30bb 全推，35bb 還有約 82% 推，40bb 有 66.5% 推。到了 50bb 全部加到 10.3bb，沒有一組平跟。',
+        '若只記得少推，把 50bb 的 TT 改成補 1.3bb，跟注有 3.933bb，卻會放掉加到 10.3bb 的 7.285bb，差 3.352bb。就算這次仍照舊推，還有 7.020bb。這桌最貴的錯誤，反而是退得太遠。'
+      ],chart:chart('各深度的 56 組位置，TT 有幾組搭配過半直接推？',tens,
+        '超過一半只是用來追蹤範圍變動的切點。跨過這條線不等於兩個尺寸的 EV 一定差很多。','jam',' 組')},
+      {title:'同一桌，剛好有四組新的全下',paragraphs:[
+        '這一組 CO、小盲、大盲很適合拿來比較。四個深度大盲都能跟、小加或推。30bb、35bb 面對 2.1、2.2bb，40bb 和 50bb 都面對 2.3bb。可選的非全下尺寸依序是 8.1、8.9、9.7 和 10.3bb。',
+        '從 40bb 走到 50bb，大盲的全下從 8.13% 降到 3.13%。剛才的 TT 全離開，AJs 也從 83.5% 推變成全加到 10.3bb。T9s 則有 67.2% 回到跟注。光是這三手，離開全下的牌就去了兩個地方。',
+        'KTs 在前三桌都只跟。一直到全下範圍最窄的 50bb，四組 KTs 反而全部進去。假如你的作法是把 40bb 的推牌表縮到原來一半，不論從哪一端開始刪，都找不到這四組。'
+      ],chart:chart('固定 CO 開、小盲跟，大盲整段範圍有多常全下？',()=>kings.map(id=>[nodes[id].depth+'bb',rate(id,'RAI')]),
+        '大盲的整體推牌範圍每次都縮小。單看最後一桌的 3.13%，很難猜對裡面有 KTs，卻沒有一組 TT。','jam')},
+      {title:'平跟沒有變差，為什麼還要推？',paragraphs:[
+        '40bb 的 KTs 平跟有 1.455bb，推只有 1.239bb。50bb 平跟漲到 1.578bb，推卻漲到 1.663bb。兩桌相較，平跟多賺 0.123bb，全下的 EV 卻增加 0.424bb。',
+        '再把加到 10.3bb 放回來，KTs 只賺 1.524bb，比直接推少 0.139bb。和剛才的 TT 放在一起看，兩手都值得加注，卻各自想用不同的尺寸。',
+        '換成 KJs，推能賺 1.945bb，比 KTs 還多，但跟也有 1.948bb。原解有 95% 會跟，兩條路只差 0.003bb，可能只是收斂或取整誤差。再上去的 KQs 卻全加到 10.3bb，小加比推多 0.152bb。'
+      ],chart:chart('大盲 KTs 直接推，比平跟多賺多少？',()=>kings.map(id=>[nodes[id].depth+'bb',gap(id,'KTs','RAI','C')]),
+        '從 40bb 的負 0.216bb 走到 50bb 的正 0.085bb。跟和推的相對價值確實換了方向，這次不只是顏色換了。','jam','bb')},
+      {title:'哪些原本會贏你踢腳的牌，這次更常先跟進來？',paragraphs:[
+        '回到小盲。40bb 面對 CO，他拿 KJs 有 41% 已經先推，另有 47.5% 跟。到了 50bb，這手有 99.2% 先跟。你拿走 K♠️，剩三種花色，平跟進來的 KJs 從約 1.43 組變成 2.98 組。',
+        '把不同花 KJ 一起加進去，40bb 約 6.78 組，50bb 約 7.79 組。若翻牌 K🔷6☘️2❤️，KTs 會輸給這批牌。若推能讓其中一部分放棄，就有機會把壓住自己的踢腳打掉。',
+        '不過再數 KQ，這次卻略少。會壓住你 T 頂對的 AT 也少了一組多。兩桌沒有收錄這條線上 CO 和小盲面對全下的回應，不能把剛才多出來的 0.424bb 歸給 KJ。能先確定的是，這三群對手並沒有一起增加。'
+      ],chart:chart('扣掉 KTs，小盲在兩個深度先跟進來的組合',()=>['KJ','KQ','AT'].flatMap(ranks=>[40,50].map(d=>
+        [d+'bb '+ranks,round(combinations('d'+d+'-CO-SB-2','C',[ranks+'s',ranks+'o'],'KTs'))])),
+        '把同花、不同花合計，扣掉自己的牌。要再往下研究，最值得查的是兩家拿這些牌會跟小加、再推，還是連全下也願意接。','call',' 組',2)},
+    ],
+    transfer:'同樣 50bb，KTs 全推，KJs 多半跟，那 K9s 要不要一起推？',
+    resolution:'K9s 跟有 1.114bb，推只剩 0.892bb，原解全跟。KTs 是這一桌的特定組合，沒辦法拿來畫一條所有更小同花 K 都能推的線。',
+    rule:'比較兩張範圍圖，對離開全下的牌追問它改去哪裡，再反過來找新加入的牌。兩邊都用各行動的 EV 差驗證一次。'
+  },
+].map(withSqueezeStudy);
