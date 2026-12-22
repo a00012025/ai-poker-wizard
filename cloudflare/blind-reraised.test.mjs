@@ -79,3 +79,30 @@ test('the same five suited hands hurt AA but help KK relative to the actual 4bet
   game('KsKd','8s7s',[36,0,8]);
   assert.deepEqual([draw('5h'),draw('Th'),draw('Ah'),draw('4s'),spades('5h')],[-1,-1,1,1,1]);
 });
+
+test('on A97 AK beats more single aces than A9, until the rest of the 4bet calls return',()=>{
+  const l=study('ace-nine',80,'4bet','oop','aceDry','A9o');
+  assert.deepEqual(plot(l,0),[98.79,77.14,.31,21.78]);
+  assert.deepEqual(plot(l,1),[-1.488,-4.927,24.218,30.662]);
+  assert.deepEqual(plot(l,2),[80.96,82.73,69.9,65.76]);
+  assert.deepEqual(plot(l,3),[82.95,84.72,89.9,83.64]);
+  assert.deepEqual(plot(l,4),[84.27,79.9]);
+  const game=river(l);
+  const low=game('Ac9h','AdQd',[38,0,6]),high=game('AcKs','AdQd',[41,0,3]);
+  const house=game('Ac9h','Ts8s',[4,0,40]),drawn=game('AcKs','Ts8s',[0,0,44]);
+  assert.deepEqual([low('Jh'),high('Jh'),house('9s'),drawn('9s')],[-1,1,1,-1]);
+});
+
+test('the rare 20bb non-all-in 3bet still reaches A97; pairing the board, a diamond or an ace has three different effects',()=>{
+  const l=study('ace-flat',20,'3bet','ip','aceDry','AKs');
+  assert.deepEqual(plot(l,0),[.52,13.1,13.38,0]);
+  assert.deepEqual(plot(l,1),[550,12242]);
+  assert.deepEqual(plot(l,2),[99.71,97.59,5.66,16.32]);
+  assert.deepEqual(plot(l,3),[85.15,71.31,3.64,.2]);
+  assert.deepEqual(plot(l,4),[85.83,81.93,82.9,79.28,70.39,61.94]);
+  const game=river(l);
+  const top=game('AdKd','AsTs',[42,0,2]),two=game('9h7d','AsTs',[36,0,8]);
+  const set=game('AdKd','AsAc',[8,0,36]);
+  game('9h7d','AsAc',[0,0,44]);
+  assert.deepEqual([top('Td'),two('Td'),top('3s'),two('3s'),set('7d'),set('Td')],[1,-1,1,-1,-1,1]);
+});
