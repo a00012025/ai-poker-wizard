@@ -4,6 +4,7 @@ import nodes from './study/data.js';
 import {jointDeal} from './study/deal-mass.js';
 import {riverData} from './study/river-study.js';
 import {branchTurnKings} from './study/content/turn/branch-turn-kings.js';
+import {branchTurnSuits} from './study/content/turn/branch-turn-suits.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -99,4 +100,53 @@ test('moving only the folded fours to call lowers the draw EV and increases top-
   compare(l,'Kc8s','4d4c',[42,0,2]);
   assert.deepEqual(lastPlot(l),[-.112,.106]);
   assert.ok(body(l).includes('0.92 組'));
+});
+
+const suits=key=>branchTurnSuits.find(l=>l.id==='branch-turn-suits-'+key);
+test('a river five of spades beats the nut flush only when both wheel spades survive',()=>{
+  const l=suits('queen');
+  const game=compare(l,'QsJs','4s3s',[43,0,1]);
+  assert.equal(game('5s')[4],8);
+  compare(l,'Qs8c','Ac7d',[40,0,4]);
+  compare(l,'Qs8c','Ts8h',[44,0,0]);
+});
+
+test('moving the spade from four to jack beats T8 on eight more cards but never the nut draw',()=>{
+  const l=suits('four'),id=l.nodeIds[1];
+  compare(l,'Jc4s','Tc8s',[28,3,13],id);
+  compare(l,'Js4c','Tc8s',[36,3,5],id);
+  compare(l,'Jc4s','AsTc',[5,0,39],id);
+  compare(l,'Js4c','AsTc',[5,0,39],id);
+});
+
+test('the low extra spade makes a difference against 54 suited even though both opponents flopped flushes',()=>{
+  const l=suits('seven'),id=l.nodeIds[1];
+  compare(l,'7d6d','5s4s',[10,0,34],id);
+  compare(l,'7d6s','5s4s',[17,0,27],id);
+  compare(l,'7d6s','QsJs',[10,0,34],id);
+});
+
+test('a river king counterfeits bottom two but gives the other two pair a full house',()=>{
+  const l=suits('two');
+  const a=compare(l,'5d2d','AdTc',[36,0,8]);
+  const b=compare(l,'Kd2d','AdTc',[39,0,5]);
+  assert.equal(a('Ks')[1],-1);
+  assert.equal(b('Ks')[2],6);
+  compare(l,'5d2d','Kc2c',[2,0,42]);
+});
+
+test('the gap between the two heart draws narrows against a pair without a heart',()=>{
+  const l=suits('heart');
+  compare(l,'Ah6d','QhTc',[11,0,33]);
+  compare(l,'Ad6h','QhTc',[2,0,42]);
+  compare(l,'Ah6d','6c5s',[12,0,32]);
+  compare(l,'Ad6h','6c5s',[11,0,33]);
+});
+
+test('if all naked tens called at the same price, the swing from a fold changes sign for K2',()=>{
+  const l=suits('five');
+  compare(l,'9d5d','QdTc',[5,0,39]);
+  compare(l,'Kc2c','QdTc',[35,0,9]);
+  assert.deepEqual(lastPlot(l),[-12.41,3.31]);
+  assert.ok(body(l).includes('假設'));
 });
