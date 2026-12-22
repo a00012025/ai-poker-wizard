@@ -1,7 +1,7 @@
 """Known folded hands are conditional observations, not extra dead money."""
 
-from copy import deepcopy
 import json
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -243,3 +243,188 @@ def test_fold_checks_keep_the_pair_and_offsuit_reversals_distinct(nodes):
         # worse board distribution. ATo vs SB sees the opposite interaction.
         assert end["composition"] * end["runout"] < 0
         assert (end["runout"] < 0) == (hero == "33")
+
+
+@pytest.fixture(scope="module")
+def button_nodes():
+    result = {}
+    for name in ("approach-actions", "cold-actions"):
+        for key, node in json.loads((FOLDER / f"{name}.json").read_bytes()).items():
+            if "7979" in key:
+                result[key] = node
+    return result
+
+
+def test_button_call_uses_the_2bb_open_and_the_actual_small_blind_fold(button_nodes):
+    from src.study.bunching import button_profile
+
+    spot = button_profile(button_nodes)
+    assert spot.jam == "ap-7979-BTN-BB-R2"
+    assert spot.decision == spot.jam + "-RAI"
+    assert spot.pot == 61.5 and button_nodes[spot.decision]["pot"] == 33.5
+    assert len(spot.folds) == 6
+    assert spot.folds[0]["44"] == 0.4679
+    assert spot.folds[-1]["97s"] == pytest.approx(0.624 / 1.0001)
+    # The four-decimal action weights for A4o add up to 0.9999.
+    # Weighting the shove by 0.9999 again would double count reach.
+    assert spot.shoves["A4o"] == pytest.approx(0.1358)
+    assert spot.shoves["88"] == 1 and spot.shoves["AKo"] == 0
+
+
+@pytest.mark.parametrize(
+    "key,change",
+    [
+        ("f7979-CO", {"gametype": "MTTGeneral"}),
+        ("f7979-HJ", {"parent": "f7979-UTG"}),
+        ("cold-7979-BTN-SB", {"line": ["F-F-F-F-F-R2.1", "", ""]}),
+        ("ap-7979-BTN-BB-R2", {"parent": "f7979-CO"}),
+        ("ap-7979-BTN-BB-R2-RAI", {"pot": 33.6}),
+    ],
+)
+def test_button_folds_never_mix_the_co_and_button_trees(button_nodes, key, change):
+    from src.study.bunching import button_profile
+
+    with pytest.raises(ValueError):
+        button_profile({**button_nodes, key: {**button_nodes[key], **change}})
+
+
+@pytest.mark.parametrize("key", ["f7979-BTN", "ap-7979-BTN-BB-R2-RAI"])
+def test_all_studied_button_hands_must_reach_the_exact_replay(button_nodes, key):
+    from src.study.bunching import button_profile
+
+    item = deepcopy(button_nodes[key])
+    if key == "f7979-BTN":
+        item["hands"]["QJs"]["freq"] = [0, 0, 1]
+    else:
+        del item["hands"]["QJs"]
+    with pytest.raises(ValueError):
+        button_profile({**button_nodes, key: item})
+
+
+@pytest.mark.integration
+def test_button_audit_keeps_only_the_88_pairs_in_the_fixed_opponent_benchmark(button_nodes):
+    from math import comb
+
+    from src.study.bunching import button_study
+
+    # The full range keeps two pocket pairs, the benchmark only one.
+    data = {**button_nodes}
+    bb = data["ap-7979-BTN-BB-R2"] = deepcopy(data["ap-7979-BTN-BB-R2"])
+    for name, hand in bb["hands"].items():
+        hand["freq"] = [0, 0, 0, 1] if name in ("44", "88") else [1, 0, 0, 0]
+        hand["reach"] = 6 if len(name) == 2 else 4 if name.endswith("s") else 12
+    example = button_study(data, batches=4, per_batch=80)
+    assert example["pot"] == 61.5 and example["call"] == 28
+    assert [button_nodes[k]["actor"] for k in example["folds"]] == [
+        "UTG",
+        "UTG+1",
+        "LJ",
+        "HJ",
+        "CO",
+        "SB",
+    ]
+    against_eights = example["eights"]["44"]["base"]
+    assert against_eights == pytest.approx(0.18858304, abs=1e-8)
+    # Hero's 44 leaves only one matching pair of fours and six pairs of eights.
+    assert example["hands"]["44"]["base"] == pytest.approx((0.5 + 6 * against_eights) / 7)
+    assert [x["folds"] for x in example["hands"]["AJo"]["steps"]] == [4, 6]
+    for hand, outs in (("44", 2), ("AJo", 6)):
+        hits = example["eights"][hand]["hits"]
+        assert hits["base"] == pytest.approx(1 - comb(48 - outs, 5) / comb(48, 5))
+        assert "hits" not in example["hands"][hand]
+
+
+@pytest.mark.integration
+def test_ranks_absent_from_the_deck_never_appear_on_the_board(button_nodes):
+    from src.study.bunching import compiled, simulate
+
+    hands = button_nodes["f7979-UTG"]["hands"]
+    uniform = dict.fromkeys(hands, 1)
+    folds = [uniform] * 5 + [{h: float(h == "44") for h in hands}]
+    options = {
+        "hero": "44",
+        "folds": folds,
+        "batches": 16,
+        "per_batch": 10_000,
+        "seed": 3,
+        "track_hits": True,
+    }
+    with compiled() as exe:
+        # BTN and the last folder between them hold all four fours.
+        shoves = {h: float(h == "88") for h in hands}
+        hits = simulate(shoves, exe=exe, **options)["hits"]
+        assert hits["rate"] == hits["margin"] == 0
+        # The fixed benchmark shortcut assumes no rank overlaps with BB.
+        shoves["A4o"] = 1
+        with pytest.raises(ValueError):
+            simulate(shoves, exe=exe, **options)
+
+
+@pytest.mark.parametrize(
+    "section,metric", [("hands", "share"), ("hands", "equity"), ("eights", "rate")]
+)
+def test_agreeing_total_equity_cannot_hide_a_bad_group_or_board_rate(section, metric):
+    from src.study.bunching import verify_sample
+
+    source = json.loads((FOLDER / "button-folds.json").read_bytes())[section]["44"]
+    comparison = deepcopy(source)
+    group = comparison["hits"] if section == "eights" else comparison["groups"]["aqAk"]
+    group[metric] += 0.02
+    with pytest.raises(ValueError):
+        verify_sample(source, comparison)
+
+
+@pytest.fixture(scope="module")
+def blind_decisions():
+    raw = {}
+    for name in ("foundations", "branches"):
+        raw.update(json.loads((FOLDER / f"{name}.json").read_bytes()))
+    return {k: v for k, v in raw.items() if k.startswith(("as20-", "br-as20-"))}
+
+
+def test_only_the_four_blind_call_is_at_risk_after_six_folds(blind_decisions):
+    from src.study.bunching import blind_profile
+
+    spot = blind_profile(blind_decisions)
+    assert spot.pot == 9
+    assert spot.seat == "SB"
+    assert len(spot.folds) == 6
+    assert spot.shoves["72o"] == 0
+    assert spot.shoves["65o"] == .0001
+    assert spot.shoves["54s"] == pytest.approx(.9991)
+    assert all(row["72o"] > row["AA"] for row in spot.folds)
+    assert spot.decision == "br-as20-BTN-F-R4"
+
+
+@pytest.mark.parametrize(("key", "field", "value"), [
+    ("as20-CO", "stacks", [50, 18, 22, 24, 12, 16, 14, 4]),
+    ("br-as20-BTN-F", "parent", "as20-CO"),
+    ("br-as20-BTN-F", "mode", "ICM"),
+    ("br-as20-BTN-F-R4", "pot", 16),
+    ("br-as20-BTN-F-R4", "depth", 14),
+])
+def test_do_not_replay_another_short_stack_or_an_unmatched_shove(blind_decisions, key, field, value):
+    from src.study.bunching import blind_profile
+
+    changed = {**blind_decisions, key: {**blind_decisions[key], field: value}}
+    with pytest.raises(ValueError):
+        blind_profile(changed)
+
+
+@pytest.mark.integration
+def test_folded_cards_change_the_runout_more_than_the_opponent_mix_for_65o(blind_decisions):
+    from src.study.bunching import blind_study
+
+    source = json.loads((FOLDER / "blind-folds.json").read_bytes())
+    repeat = blind_study(blind_decisions, batches=4, per_batch=80)
+    assert source["pot"] == repeat["pot"] == 9
+    assert source["call"] == repeat["call"] == 3
+    assert source["folds"] == repeat["folds"]
+    assert set(source["hands"]) == set(repeat["hands"])
+    for hero, hand in source["hands"].items():
+        assert hand["base"] == pytest.approx(repeat["hands"][hero]["base"], abs=1e-10)
+        assert [s["folds"] for s in hand["steps"]] == [4, 6]
+    result = source["hands"]["65o"]["steps"][-1]
+    assert result["runout"] < -.025 < result["composition"] < 0
+    assert source["hands"]["K5o"]["steps"][-1]["runout"] > 0
+    assert 0 < 9 * result["equity"] - 3 < .1

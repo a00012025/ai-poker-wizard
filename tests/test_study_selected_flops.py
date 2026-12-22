@@ -1,4 +1,4 @@
-"""Explicit four-bet flop contrasts. No access to a live solver or a real cache."""
+"""Explicit HU flop contrasts. No access to a live solver or a real cache."""
 
 import json
 from copy import deepcopy
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.study_equity import _cache_path
+from scripts.study_equity import SELECT_INPUTS, _cache_path
 from scripts.study_family_points import _reader_sources, main
 from src.hands.position_constants import POSITION_ORDER
 from src.solver.strategy import _CLASS_INDICES, HAND_TO_169
@@ -14,6 +14,8 @@ from src.study.course import postflop_params
 from src.study.nodes import extract
 
 PARENT = "d80-HJ-CO-4"
+THREE = "x-MTTGeneral-40.0-F-F-F-R2.3-F-R6.8-F-F"
+BRANCH = "br-d60-CO-BTN-2-R7.5-F-F-R17"
 SELECTION = [
     PARENT + "=Qh8d7h",
     PARENT + "=Kh8d7h",
@@ -25,7 +27,167 @@ SELECTION = [
 @pytest.fixture(scope="module")
 def base():
     folder = Path(__file__).parents[1] / "cloudflare/study"
-    return _reader_sources(folder, include_families=True)
+    return _reader_sources(folder, SELECT_INPUTS)
+
+
+@pytest.mark.parametrize(
+    "key,depth,preflop,oop,ip,pot",
+    [
+        ("c50-BB-CO", 50, "F-F-F-F-R2.3-F-F-C", "BB", "CO", 6.1),
+        ("c80-BB-CO", 80, "F-F-F-F-R2.3-F-F-C", "BB", "CO", 6.1),
+        ("c80-BB-UTG", 80, "R2.3-F-F-F-F-F-F-C", "BB", "UTG", 6.1),
+        ("d50-UTG-BTN-2", 50, "R2.3-F-F-F-F-C-F-F", "UTG", "BTN", 7.1),
+        ("d80-UTG-BTN-2", 80, "R2.3-F-F-F-F-C-F-F", "UTG", "BTN", 7.1),
+    ],
+)
+def test_deep_turn_practice_starts_after_the_real_open_and_all_folds(
+    base, key, depth, preflop, oop, ip, pot
+):
+    from src.study.selected_flops import selected_plan
+
+    [(first, after)] = selected_plan(base, [key + "=Ks7d2h"])
+    assert first.key.startswith(f"srp{depth}-")
+    assert first.node["parent"] == key
+    assert after.node["parent"] == first.key
+    for spot, seat, history in [(first, oop, ""), (after, ip, "X")]:
+        assert spot.node["actor"] == seat
+        assert spot.node["pot"] == pot
+        assert postflop_params(spot.node) == {
+            "gametype": "MTTGeneral",
+            "depth": depth + 0.125,
+            "preflop_actions": preflop,
+            "flop_actions": history,
+            "turn_actions": "",
+            "board": "Ks7d2h",
+        }
+
+
+@pytest.mark.parametrize(
+    "key,change",
+    [
+        ("br-d50-UTG-BTN-2-C", "fold"),
+        ("br-d50-UTG-BTN-2-C-F", "fold"),
+        ("br-d50-UTG-BTN-2-C-F", "parent"),
+        ("br-d50-UTG-BTN-2-C", "depth"),
+        ("c50-UTG", "limp"),
+        ("d50-UTG-BTN-2", "price"),
+        ("d50-UTG-BTN-2", "jam"),
+    ],
+)
+def test_an_open_flat_needs_two_reachable_blind_folds_in_the_same_tree(
+    base, key, change
+):
+    from src.study.selected_flops import selected_plan
+
+    node = deepcopy(base[key])
+    if change == "fold":
+        next(a for a in node["actions"] if a["code"] == "F")["freq"] = 0
+    elif change == "parent":
+        node["parent"] = "d80-UTG-BTN-2"
+    elif change == "depth":
+        node["stacks"][-1] = 80
+    elif change == "limp":
+        node["actions"].append({"code": "C", "freq": 0, "jam": False})
+    elif change == "price":
+        node["line"][0] = "R2-F-F-F-F"
+    else:
+        next(a for a in node["actions"] if a["code"] == "C")["jam"] = True
+    with pytest.raises(ValueError):
+        selected_plan({**base, key: node}, ["d50-UTG-BTN-2=Ks7d2h"])
+
+
+@pytest.mark.parametrize(
+    "parent,label,history,pot",
+    [
+        ("d30-HJ-BTN-3", "three30-hj-btn", "F-F-F-R2.1-F-R6.3-F-F-C", 15.1),
+        (THREE, "three40-hj-btn", "F-F-F-R2.3-F-R6.8-F-F-C", 16.1),
+        ("d50-HJ-BTN-3", "three50-hj-btn", "F-F-F-R2.3-F-R6.9-F-F-C", 16.3),
+        ("d80-HJ-CO-3", "three80-hj-co", "F-F-F-R2.3-R8-F-F-F-C", 18.5),
+        (BRANCH, "f60-co-btn", "F-F-F-F-R2.3-R7.5-F-F-R17-C", 36.5),
+        (
+            "br-d100-CO-BTN-2-R8-F-F-R21",
+            "f100-co-btn",
+            "F-F-F-F-R2.3-R8-F-F-R21-C",
+            44.5,
+        ),
+    ],
+)
+def test_flop_uses_each_actual_nonjam_raise_across_reader_sources(
+    base, parent, label, history, pot
+):
+    from src.study.selected_flops import selected_plan
+
+    board = "Kh8d7h" if parent == "d80-HJ-CO-3" else "AhKhKd"
+    [(root, checked)] = selected_plan(base, [parent + "=" + board])
+    _, oop, ip = label.upper().split("-")
+    assert root.key == f"{label}-{board}" and checked.key == root.key + "-X"
+    assert root.node["parent"] == parent and checked.node["parent"] == root.key
+    for point, seat, action in [(root, oop, ""), (checked, ip, "X")]:
+        assert point.node["actor"] == seat
+        assert point.node["pot"] == pot
+        assert point.node["line"] == [history, action, ""]
+        assert set(point.node["equity"]) == {oop, ip}
+        assert postflop_params(point.node)["depth"] == base[parent]["depth"] + 0.125
+
+
+@pytest.mark.parametrize(
+    "key,field,value",
+    [
+        ("c40-HJ", "limp", None),
+        ("d40-HJ-BTN-2", "jam", None),
+        (THREE, "line", ["F-F-F-R2.3-F-R6.8-F", "", ""]),
+        (THREE, "against", 4),
+        (THREE, "defender", "CO"),
+        (BRANCH, "parent", "d60-CO-BTN-2"),
+        ("br-d60-CO-BTN-2-R7.5-F-F", "actor", "HJ"),
+        ("c60-CO", "limp", None),
+    ],
+)
+def test_reraised_flop_requires_the_entire_live_no_limp_chain(base, key, field, value):
+    from src.study.selected_flops import selected_plan
+
+    node = deepcopy(base[key])
+    if field == "limp":
+        node["actions"].append({"code": "C", "freq": 0, "jam": False})
+    elif field == "jam":
+        next(a for a in node["actions"] if a["code"] == "R6.8")["jam"] = True
+    else:
+        node[field] = value
+    parent = THREE if node["depth"] == 40 else BRANCH
+    with pytest.raises(ValueError):
+        selected_plan({**base, key: node}, [parent + "=AhKhKd"])
+
+
+@pytest.mark.integration
+def test_turn_and_reply_readers_keep_the_earlier_preflop_sources(tmp_path):
+    from scripts.study_equity import PRICE_INPUTS
+    from scripts.study_turn_followups import _sources
+    from src.study.priced_replies import opening_pairs
+
+    folder = Path(__file__).parents[1] / "cloudflare/study"
+    for source in (*PRICE_INPUTS, "duels", "blinds", "branches", "continuations"):
+        if source != "selected-flops":
+            (tmp_path / f"{source}.json").symlink_to(folder / f"{source}.json")
+    selected = {
+        label: {
+            "actor": seat,
+            "equity": dict.fromkeys(seats),
+            "mode": "ChipEV",
+            "gametype": "MTTGeneral",
+            "street": "flop",
+            "depth": depth,
+            "parent": parent,
+            "board": "AhKhKd",
+            "line": [pre, "", ""],
+        }
+        for label, seat, seats, depth, parent, pre in [
+            ("three", "HJ", ("HJ", "BTN"), 40, THREE, "F-F-F-R2.3-F-R6.8-F-F-C"),
+            ("four", "CO", ("CO", "BTN"), 60, BRANCH, "F-F-F-F-R2.3-R7.5-F-F-R17-C"),
+        ]
+    }
+    (tmp_path / "selected-flops.json").write_text(json.dumps(selected))
+    current, _ = _sources(tmp_path)
+    assert set(selected) <= dict(opening_pairs(current)).keys()
 
 
 def test_request_only_named_boards_on_the_correct_nonjam_four_bet(base):
@@ -59,9 +221,10 @@ def test_request_only_named_boards_on_the_correct_nonjam_four_bet(base):
     "spec",
     [
         "d80-HJ-CO-4jam=Kh8d7h",
-        "d80-HJ-CO-3=Kh8d7h",
+        "d30-HJ-BTN-3=Ks7s2s",
         "d80-CO-BTN-4=Ad6s2h",
         "d80-CO-BTN-4=Ks7s2s",
+        "c50-BB-BTN=Ks7d2h",
         "no-such-parent=Qh8d7h",
         PARENT + "=KhKh7h",
         PARENT + "=Kx8d7h",
@@ -176,6 +339,26 @@ def sample(board="", checked=False, check=0.25):
         "players_info": players,
         "private": "skip-private-data",
     }
+
+
+def test_a_previously_sampled_parent_can_replay_full_details_but_not_a_changed_hand(
+    base,
+):
+    from src.study.nodes import examples
+    from src.study.selected_flops import selected_checks, selected_plan
+
+    raw = sample()
+    raw["players_info"][0]["range"][HAND_TO_169["T2o"]] = 1
+    parent = base[PARENT]
+    replay = extract(raw, postflop_params(parent), parent["parent"])
+    assert "T2o" not in replay["hands"]
+    replay["hands"] = examples(raw, "CO", complete=True)
+    revised = {**base, PARENT: {**parent, **replay}}
+    plan = selected_plan(revised, [SELECTION[0]])
+    selected_checks(plan, revised, lambda _: raw)
+    replay["hands"]["T2o"]["freq"][0] += 0.01
+    with pytest.raises(ValueError):
+        selected_checks(plan, revised, lambda _: raw)
 
 
 @pytest.fixture

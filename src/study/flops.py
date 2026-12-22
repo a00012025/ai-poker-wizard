@@ -111,7 +111,7 @@ def labels(board: str) -> list[str]:
     return groups
 
 
-def summarize(rows, actor, pot, remaining=float("inf")):
+def summarize(rows, actor, pot, remaining=float("inf"), *, exclude_examples=()):
     values = []
     for row in rows:
         freq = row["frequencies"]
@@ -141,7 +141,10 @@ def summarize(rows, actor, pot, remaining=float("inf")):
     bet, small, eq, ev = (sum(t[1] * t[i] for t in values) / count for i in range(2, 6))
     # Rounded solver frequencies may sum a few units above one.
     small = min(small, bet)
-    example = min(values, key=lambda t: abs(t[2] - bet))
+    example = min(
+        (t for t in values if t[0] not in exclude_examples),
+        key=lambda t: abs(t[2] - bet),
+    )
 
     def endpoint(pick):
         item = pick(values, key=lambda t: t[2])

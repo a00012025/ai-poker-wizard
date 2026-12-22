@@ -1,5 +1,6 @@
+import {available} from '../../hand-classes.js';
 import {handCombos,handEV,gap,pct} from "../../frequency.js";
-import {available,opposition} from "../../opposition.js";
+import {opposition} from '../../opposition.js';
 import nodes from "../../data.js";
 
 function deucesWhenCalled() {

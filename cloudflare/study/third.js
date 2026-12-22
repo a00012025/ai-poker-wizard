@@ -4,7 +4,7 @@ import {thirdStyle} from './third-style.js';
 import {amount,buttonReturn,coldIndex,connectReplies,openers,replyNote,replySteps,stack} from './third-replies.js';
 import {movesText,showMoves} from './range-moves.js';
 import {blindOptions} from './blind-options.js';
-import {events,historyText,pct,seatOrder} from './notation.js';
+import {events,historyText,pct,precisePct,seatOrder} from './notation.js';
 import {actionLabel,bar,renderEvidence} from './evidence.js';
 import {classes,handFrequency} from './hand-classes.js';
 import {actionKind} from './strategy-profile.js';
@@ -133,9 +133,7 @@ const leader=(row,v)=>terms(row).reduce((a,b)=>v[a.i]>=v[b.i]?a:b);
 const rate=(x,hand)=>{
   if(x==null)return '—';
   if(hand==='all')return pct(x);
-  if(x>0&&x<.00005)return '＜0.01%';
-  if(x<1&&x>.99995)return '＞99.99%';
-  return +(100*x).toFixed(2)+'%';
+  return precisePct(x);
 };
 const magnitude=(x,hand)=>Math.abs(x)<1e-9?'0':rate(Math.abs(x),hand).slice(0,-1);
 function shift(x,hand){

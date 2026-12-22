@@ -8,6 +8,7 @@ export const finalOpeningStyle=`
   font-variant-numeric:tabular-nums
 }
 .fmt-wrap h3{font-size:19px}
+.fmt-prompt{font-size:15px;color:var(--copy);line-height:1.75;margin:10px 0 0;text-wrap:pretty}
 .fmt-hands{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0;color:var(--dim);font-size:14px}
 .fmt-hands button{
   font:600 15px/1.4 var(--code);color:var(--fg);
@@ -20,6 +21,9 @@ export const finalOpeningStyle=`
 .fmt-shifts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:15px 0}
 .fmt-shifts p{margin:0;background:var(--well);border-radius:10px;font-size:15px;padding:14px;line-height:1.7}
 .fmt-shifts strong{display:block;margin-bottom:5px;color:var(--fg)}
+.fmt-field{display:grid;grid-template-columns:4.4em minmax(0,1fr);align-items:center;color:var(--dim);font-size:13px;gap:8px;line-height:1.8}
+.fmt-field>span{display:flex;height:10px;border-radius:3px;overflow:hidden}
+.fmt-field:last-of-type{margin-bottom:6px}
 .fmt-wrap table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px}
 .fmt-wrap th,.fmt-wrap td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right}
 .fmt-wrap th:first-child{width:28%;text-align:left}

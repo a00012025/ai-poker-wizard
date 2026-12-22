@@ -1,4 +1,4 @@
-import {handFrequency,classSize} from './hand-classes.js';
+import {available,handFrequency,classSize} from './hand-classes.js';
 import nodes from './data.js';
 import eq from './showdown.json' with {type:'json'};
 import {historyText} from './notation.js';
@@ -34,15 +34,6 @@ export function paths(parent){
   }
   group.paths=list;
   return list;
-}
-
-export function available(hero,k){
-  const [a,b]=k;
-  const remaining=r=>4-Number(hero[0]===r)-Number(hero[1]===r);
-  if(a===b)return remaining(a)*(remaining(a)-1)/2;
-  const matching=Number(a===hero[0]||b===hero[0])+Number(a===hero[1]||b===hero[1]);
-  const suited=4-(hero[2]==='s'?Math.min(1,matching):matching);
-  return k[2]==='s'?suited:remaining(a)*remaining(b)-suited;
 }
 
 const cache=new WeakMap();

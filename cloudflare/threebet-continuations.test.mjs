@@ -102,8 +102,8 @@ test('the 21bb 4-bet returns to the correct position, with only the earlier 3-be
     return [n.actor,n.pot,n.depth];
   }),[['HJ',31.5,100],['CO',31.5,100],['BTN',31.5,100]]);
   assert.deepEqual(series(lesson.id,0),[7.68,.98,3.36,.76]);
-  assert.deepEqual(series(lesson.id,1),[42.44,34.75,34.78,33.05,42.22]);
-  assert.deepEqual(series(lesson.id,2),[29.21,34.19,37.54,37.8,37.82]);
+  assert.deepEqual(series(lesson.id,1),[42.46,34.76,34.79,33.07,42.23]);
+  assert.deepEqual(series(lesson.id,2),[29.21,34.21,37.56,37.81,37.83]);
   assert.deepEqual(series(lesson.id,3),[-.701,1.784,-.388,1.261]);
   const facing=lesson.nodeIds.filter(id=>nodes[id].actor==='BTN'&&nodes[id].line[0].endsWith('-R21'));
   assert.deepEqual(facing.map(id=>gap(id,'KQo','C','F')),[-.256,-.001,.025]);

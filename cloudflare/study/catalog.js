@@ -1,6 +1,7 @@
 import {collections,routes} from './series.js';
 import {archive} from './content/archive/index.js';
-import {chapters,core,followUps} from './content/core/index.js';
+import {chapters,core} from './content/core/index.js';
+import {followUps} from './content/core/follow-ups.js';
 import {palettes} from './chart-color.js';
 import {coreNotes} from './core-notes.js';
 import {openNotes} from './open-notes.js';
@@ -45,13 +46,14 @@ function register(chapter,kind,chapterNumber){
   const required=kind==='core';
   const sequence=required?core:chapter.list;
   const offset=required?articleById.size:0;
-  const back=required?'#chapter/'+chapterNumber:kind==='history'?'#advanced':topicURL(chapter);
+  const back=required?'#chapter/'+chapter.key+'/':kind==='history'?'#advanced':topicURL(chapter);
   for(const [index,lesson] of chapter.list.entries()){
     const {id}=lesson;
     if(!id||articleById.has(id))throw Error('Invalid or duplicate lesson '+id);
     const i=offset+index;
+    const unit=chapter.units?.find(u=>u.list.includes(lesson));
     articleById.set(id,{
-      lesson,kind,chapter,chapterNumber,index,back,number:i+1,
+      lesson,kind,chapter,chapterNumber,unit,index,back:required?back+unit.key:back,number:i+1,
       previous:sequence[i-1],next:sequence[i+1],related:[],
     });
   }
@@ -61,11 +63,26 @@ for(const [i,chapter] of chapters.entries())register(chapter,'core',i+1);
 for(const series of readingTracks)register(series,series===archive?'history':'advanced');
 export const library=Array.from(articleById.values(),entry=>entry.lesson);
 export const neighbors=lesson=>articleById.get(lesson.id);
+
+export function unitPosition({lesson,unit}){
+  const i=unit.list.indexOf(lesson);
+  return '本單元 '+(i+1)+' / '+unit.list.length;
+}
+
+export function nextLabel({kind,next,chapter,unit}){
+  if(kind!=='core')return '下一篇';
+  const other=next&&neighbors(next);
+  if(!other||other.unit===unit)return '下一課';
+  return other.chapter===chapter?'下一單元 · '+other.unit.name:'下一章 · '+other.chapter.name;
+}
 for(const lesson of core){
-  neighbors(lesson).related=followUps[lesson.topic].map(id=>{
-    const entry=articleById.get(id);
-    if(entry?.kind!=='advanced')throw Error('Invalid follow-up '+lesson.id+' → '+id);
-    return entry.lesson;
+  const entry=neighbors(lesson);
+  const comparisons=followUps[lesson.id.slice(5)]??followUps[entry.unit.key];
+  if(!comparisons)throw Error('Missing follow-ups for '+lesson.id);
+  entry.related=comparisons.map(([id,via])=>{
+    const target=articleById.get(id);
+    if(target?.kind!=='advanced')throw Error('Invalid follow-up '+lesson.id+' → '+id);
+    return {lesson:target.lesson,via};
   });
 }
 

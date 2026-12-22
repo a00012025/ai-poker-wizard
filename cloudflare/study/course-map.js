@@ -4,7 +4,7 @@ import {illustration} from './illustration.js';
 import {articleLink,icon} from './navigation.js';
 
 export function chapterLinks(current){
-  return `<ol class="steps">${chapters.map((c,i)=>`<li><a href="#chapter/${i+1}" data-chapter="${i+1}" ${current===i?'aria-current="step"':''}>
+  return `<ol class="steps">${chapters.map((c,i)=>`<li><a href="#chapter/${c.key}" data-chapter="${c.key}" ${current===i?'aria-current="step"':''}>
     <span class="step-no">${i+1}</span><span>${c.name}<small>${c.subtitle}</small></span>
     ${icon('next',16)}</a></li>`).join('')}</ol>`;
 }
@@ -13,11 +13,11 @@ export function courseMap(i=0){
   const first=core[0];
   return `<section class="opening">
     <div><h1>從翻前學到轉牌</h1>
-      <p>用 ${core.length} 堂課讀懂一手牌。從哪些牌值得開池，到翻牌後兩家的範圍怎麼變。</p>
+      <p>從一手牌開始，換位置、換碼量，再跟著兩家的範圍走到轉牌。基礎課共 ${chapters.length} 章，${core.length} 課。</p>
       ${articleLink(first,`從第 1 課開始 ${icon('forward',21)}`,'primary')}</div>
     ${illustration()}
   </section>
-  <div id="path" class="course-layout">
+  <div id="path" class="course-layout" data-link="/study">
     <aside><h2>學習順序</h2>${chapterLinks(i)}
       <a class="after-core" href="#advanced">${icon('layers')} 進階專題 ${icon('next',16)}</a>
     </aside>
@@ -27,12 +27,30 @@ export function courseMap(i=0){
   </div>`;
 }
 
+function unitLink(i,u){
+  return '#chapter/'+chapters[i].key+'/'+u.key;
+}
+
+function lessons(i,u,j){
+  const next=chapters[i].units[j+1],later=chapters[i+1];
+  const href=next?unitLink(i,next):later?'#chapter/'+later.key:'#advanced';
+  const onward=next?'下一單元　'+next.name:later?'下一章　'+later.name:'學完基礎，挑選進階專題';
+  const bonus=u.topic==='rfi'?articleLink(openingTrack.list[0],`<span><b>進階選讀 · 開池深度</b><small>從 2 到 100bb，逐段看七個位置的分界</small></span>${icon('next',18)}`,'lesson bonus-track'):'';
+  return `<section class="unit-lessons" data-unit-lessons="${u.key}" ${j?'hidden':''}>
+    <h3>${u.name}<small>單元 ${j+1} ／ 共 ${u.list.length} 課</small></h3>
+    <ol>${u.list.map(l=>`<li>${articleLink(l,`<span class="lesson-no">${pad(neighbors(l).number)}</span>
+      <span><b>${l.title}</b><small>${l.aim}</small></span>${icon('next',18)}`)}</li>`).join('')}</ol>
+    <a class="advance" href="${href}">${onward} ${icon('forward')}</a>
+    ${bonus}
+  </section>`;
+}
+
 export function syllabus(i){
   const c=chapters[i];
   return `<div class="chapter-heading"><span>第 ${i+1} 章</span><h2>${c.name}</h2></div>
-      <p>${c.description}</p>
-      <ol>${c.list.map(l=>`<li>${articleLink(l,`<span class="lesson-no">${pad(neighbors(l).number)}</span>
-        <span><b>${l.title}</b><small>${l.aim}</small></span>${icon('next',18)}`)}</li>`).join('')}</ol>
-      ${i===0?articleLink(openingTrack.list[0],`<span><b>開池深讀 · ${openingTrack.list.length} 篇</b><small>從 2 到 100bb，逐段看七個位置的分界</small></span>${icon('next',18)}`,'lesson bonus-track'):''}
-      <a class="advance" href="${i+1===chapters.length?'#advanced':'#chapter/'+(i+2)}">${i+1===chapters.length?'學完基礎，挑選進階專題':'下一章　'+chapters[i+1].name} ${icon('forward')}</a>`;
+    <p>${c.description}</p>
+    <nav class="unit-links" aria-label="第 ${i+1} 章單元">${c.units.map((u,j)=>
+      `<a data-unit="${u.key}" href="${unitLink(i,u)}" ${j?'':'aria-current="location"'}>${u.name}</a>`
+    ).join('')}</nav>
+    ${c.units.map((u,j)=>lessons(i,u,j)).join('')}`;
 }

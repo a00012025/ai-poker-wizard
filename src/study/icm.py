@@ -30,7 +30,7 @@ def configuration(family, mode):
     }
 
 
-def configurations(catalog):
+def configurations(catalog, *, include_ids=()):
     chosen = []
     for family in catalog:
         name = family["name"]
@@ -43,7 +43,7 @@ def configurations(catalog):
             if not mode.get("is_subscribed") or mode["info"].get("hidden"):
                 continue
             table = configuration(family, mode)
-            if table["stage"] == "FT" or table["track"]:
+            if table["stage"] == "FT" or table["track"] or table["id"] in include_ids:
                 chosen.append((table, family, mode))
     return sorted(
         chosen,

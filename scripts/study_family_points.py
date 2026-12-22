@@ -204,7 +204,8 @@ def _options(argv):
         type=lambda spec: (spec, True),
         default=[],
         metavar="PARENT=FLOP",
-        help="Exact HU four-bet call and flop, e.g. d80-HJ-CO-4=Qh8d7h. "
+        help="Exact HU call versus open, 3bet or 4bet and flop, e.g. c50-BB-CO=Ks7d2h, "
+        "d30-HJ-BTN-3=AhKhKd or d80-HJ-CO-4=Qh8d7h. "
         "Repeat for additional pairs. Requires the cached preflop response. "
         "Offline --output writes the complete selection separately.",
     )
@@ -247,16 +248,24 @@ def _summary(plan, states, details):
     print("Total", len(states), dict(Counter(states.values())), flush=True)
 
 
-def _reader_sources(folder, *, include_families):
+def _reader_sources(folder, inputs):
     """Rebuild each generated file from its predecessors, including on first export."""
-    inputs = SELECT_INPUTS if include_families else FAMILY_INPUTS
+    if "family-points" in inputs:
+        # Selected flops can start from any of these preflop data sets.
+        # Replies and turn replays also need the original closing caller.
+        inputs += tuple(
+            name
+            for name in ("depths", "continuations", "branches")
+            if (folder / f"{name}.json").is_file()
+        )
     _, base = read_sources(folder, (*inputs, "duels", "blinds"))
     return base
 
 
 def main(argv=None, *, provider=_provider, wait=time.sleep):
     args = _options(argv)
-    base = _reader_sources(args.study_dir, include_families=bool(args.point))
+    inputs = SELECT_INPUTS if args.point else FAMILY_INPUTS
+    base = _reader_sources(args.study_dir, inputs)
 
     def cached(node):
         return cached_solution(args.cache_dir, **postflop_params(node))

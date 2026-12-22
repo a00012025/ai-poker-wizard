@@ -94,3 +94,31 @@ test('the Single Size sequence keeps the same solution and spot in its ribbon an
     assert.doesNotMatch(text,/2bb 到 100bb/);
   }
 });
+
+test('the shareable RFI comparison names the hand, seat, and mixed actions at each depth',()=>{
+  const text=studyText('/study/lesson/core-rfi');
+  const caption='A9o · 位置與碼量';
+  assert.ok(text.includes(caption));
+  const data=text.split(caption)[1].split('##')[0];
+  for(const depth of depths)assert.ok(data.includes('\n'+depth+'bb　'),String(depth));
+  assert.match(data.split('\n').find(s=>s.startsWith('20bb　')),/BTN 開到 2bb 65%、全下 35%/);
+  assert.match(data.split('\n').find(s=>s.startsWith('9bb　')),/UTG 開到 2bb 35%、全下 8.5%、棄牌 56.5%/);
+});
+
+test('the opening lesson isolates the check-down against two BB calls from the value of the whole 17bb tree',()=>{
+  const lesson=core[0],bb='c17-BB-BTN',jam='d17-BTN-BB-2jam';
+  const text=studyText('/study/lesson/'+lesson.id);
+  for(const id of [bb,jam]){
+    assert.equal(nodes[id].parent,'c17-BTN');
+    assert.ok(text.includes('/spot/'+id+'/Q9o.md'),id);
+    const action=id===bb?'C':'F';
+    for(const hand of ['JTo','Q9o']){
+      const node=nodes[id];
+      assert.equal(node.hands[hand].freq[node.actions.findIndex(a=>a.code===action)],1);
+    }
+  }
+  const fig=lesson.sections.find(s=>['JTo','Q9o'].every(h=>s.chart?.rows.some(([label])=>label.includes(h))))?.chart;
+  assert.equal(fig?.unit,'bb');
+  assert.deepEqual(fig.rows.map(([,v])=>v),[1.99,1.07,2.5]);
+  assert.deepEqual(nodes['c17-BTN'].hands.A9o.ev,[0,1.216,1.308]);
+});

@@ -76,7 +76,7 @@ test('the follow-up readings enter from the related core unit and preserve their
   const {studyText}=await import('./study/documents.js');
   for(const [topic,follow] of [['bvb_preflop','blind-jacks'],['threebet','three-hijack-sizes']]){
     const start=library.find(l=>l.topic===topic);
-    const reading=neighbors(start).related.find(l=>l.id===follow);
+    const reading=neighbors(start).related.find(r=>r.lesson.id===follow)?.lesson;
     assert.ok(reading,follow);
     const text=studyText('/study/lesson/'+follow);
     for(const s of reading.sections)assert.ok(text.includes(s.chart.insight));

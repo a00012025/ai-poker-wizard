@@ -13,7 +13,7 @@ before(async()=>{
 });
 after(()=>browser?.close());
 
-async function open(t,selection,width,article,base=path){
+async function open(t,selection,width,article,base=path,selector='[data-spread-panel]'){
   const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
   t.after(()=>page.close());
   const errors=[],chunks=[],preflop=[];
@@ -33,7 +33,7 @@ async function open(t,selection,width,article,base=path){
     assert.equal(assets.filter(s=>s.includes('/spread-80-4bet/')).length,1);
     await page.locator('[data-material=report]>summary').click();
   }
-  const panel=page.locator('[data-spread-panel]');
+  const panel=page.locator(selector);
   await panel.waitFor({timeout:5000});
   async function check(addr){
     await page.waitForURL(origin+addr);
@@ -158,4 +158,32 @@ test('the greater-than 99.99 label fits its column beside the matched LJ versus 
     const spill=await counts.evaluateAll(labels=>labels.map(el=>el.scrollWidth-el.clientWidth));
     assert.ok(spill.length>0&&spill.every(px=>px<=0),width+'px overflow '+spill);
   }
+});
+
+test('a zero-check board stays out of the 50bb IP aggregate and its shareable mobile view',async t=>{
+  const url='/study/report/50/4bet/UTG/LJ/ip/';
+  const {page,panel,chunks,check}=await open(t,'all',320,null,url,'[data-checked-flops]');
+  await check(url+'all');
+  assert.match(await panel.innerText(),/22,088/);
+  await page.selectOption('[data-filter=family]','pairHigh');
+  await check(url+'pairHigh');
+  assert.match(await panel.innerText(),/1,428/);
+  const result=await site.fetch(new Request(origin+url+'pairHigh.md'));
+  assert.equal(result.status,200);
+  assert.match(await result.text(),/43\.71%/);
+  await page.selectOption('[data-filter=family]','king');
+  await check(url+'king');
+  assert.doesNotMatch(await panel.innerText(),/A❤️A🔷4❤️/);
+  assert.deepEqual(chunks,[]);
+});
+
+test('a depth bar switches both the current metric and its link while keeping the family and positions',async t=>{
+  const tail='/SRP/BTN/BB/ip/pairHigh/small';
+  const {page,panel,check}=await open(t,'35'+tail,390,null,'/study/report/','.match-depth');
+  await check('/study/report/35'+tail);
+  assert.equal(await page.locator('.report-figure').innerText(),'85.7%');
+  await panel.locator('[data-sweep="25"]').click();
+  await check('/study/report/25'+tail);
+  assert.equal(await page.locator('.report-figure').innerText(),'87.7%');
+  assert.equal(await page.locator('[data-filter=depth]').inputValue(),'25');
 });

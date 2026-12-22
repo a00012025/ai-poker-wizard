@@ -5,6 +5,7 @@ import {thirdLinks} from './third.js';
 import nodes from './data.js';
 import tables from './icm.json' with {type:'json'};
 import equity from './equity.json' with {type:'json'};
+import {checkedReport} from './checked-report.js';
 import reports from './matchups.json' with {type:'json'};
 
 const base='https://ai-poker-wizard.app/study/';
@@ -48,7 +49,9 @@ export function listing(key){
   }else if(key==='reports'){
     rows.push('無位置的一方先行，有位置的一方只看對手過牌後的決策。');
     for(const m of reports)for(const r of ['oop','ip']){
-      if(m[r].groups)rows.push(line([m.depth+'bb',m.pot,m.opener,m.defender,r.toUpperCase(),m[r].actor].join(' · '),['report',m.depth,m.pot,m.opener,m.defender,r,'all'].join('/')));
+      const subset=checkedReport(m,r);
+      if(m[r].groups||subset)rows.push(line([m.depth+'bb',m.pot,m.opener,m.defender,r.toUpperCase(),m[r].actor,
+        subset?'有過牌的 '+subset.groups.all.n+' 類翻牌':''].filter(Boolean).join(' · '),['report',m.depth,m.pot,m.opener,m.defender,r,'all'].join('/')));
     }
   }else{
     rows.push('座位依序為 UTG、UTG+1、LJ、HJ、CO、BTN、SB、BB。翻後只收錄部分牌型。');

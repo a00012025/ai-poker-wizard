@@ -110,7 +110,7 @@ test('JJ faces two different opponents, AA is already included among all holding
 
 test('every article can be reached as an extension of the relevant core street',async()=>{
   const {core,neighbors}=await import('./study/catalog.js');
-  const read=topic=>neighbors(core.find(l=>l.topic===topic)).related.map(l=>l.id);
+  const read=topic=>neighbors(core.find(l=>l.topic===topic)).related.map(({lesson})=>lesson.id);
   for(const [topic,name] of [
     ['blinds_ip','connect'],['blinds_ip','kicker'],['ip_blinds','spades'],
     ['turn_bc','ace'],['three_ip','draw'],['turn_xrc','reraise'],['mixed_flop','jacks']

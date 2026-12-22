@@ -71,7 +71,9 @@ function count(n){
   return n>0&&n<.01?'不到 0.01':String(Math.round(n*100+1e-8)/100);
 }
 
+const knownWeight=counts=>counts.reduce((sum,n)=>n==null?sum:sum+n,0);
 function movement(name,x,y){
+  if(x==null||y==null)return name+' 缺少這手牌的明細';
   const a=count(x),b=count(y);
   if(x===0&&y===0)return name+' 在這條線留下 0 組';
   return name+(a===b?' 在兩個牌面各有 '+a+' 組':' 從 '+a+' 組變成 '+b+' 組');
@@ -87,7 +89,7 @@ function madeText(hand,a,b){
   const change=`${name} 從${x.made}變成${y.made}`;
   if(x.straight&&y.next.length)return change+'，'+drawText(y)+'。';
   const removed=a.match(/../g).filter(c=>!b.includes(c));
-  if(removed.length===1&&left[0]+left[1]<right[0]+right[1]-.01&&y.made==='高牌'){
+  if(removed.length===1&&knownWeight(left)<knownWeight(right)-.01&&y.made==='高牌'){
     return change+`。公牌少了一張 ${removed[0][0]}，原本被擋掉的 ${name} 又能出現，組數反而增加。`;
   }
   return change+'。';
@@ -99,7 +101,7 @@ function handChange(d){
   const a=d.peer.board,b=d.item.board;
   const candidates=[];
   for(const row of survivingPairs(d.arrivals?.rows??[],a,b)){
-    const support=Math.min(row.left[0]+row.left[1],row.right[0]+row.right[1]);
+    const support=Math.min(knownWeight(row.left),knownWeight(row.right));
     if(support<1)continue;
     const x=rankDraws(a,row.name),y=rankDraws(b,row.name);
     if(x.made!==y.made||String(x.next)!==String(y.next))candidates.push({...row,x,y,support});
@@ -120,8 +122,11 @@ function handChange(d){
   out.push(madeText(top,a,b)+counts.join('，')+'。');
   const reverse=x.made!==y.made&&candidates.find(h=>h.x.made===y.made&&h.y.made===x.made);
   if(reverse){
-    const [oop,ip]=reverse.right;
-    out.push(`${reverse.name} 剛好相反，在 ${boardText(b)} ${x.made==='高牌'?'只剩':'成了'}${x.made}。這個牌面上，${d.oopSeat} 有 ${count(oop)} 組，${d.ipSeat} 有 ${count(ip)} 組。`);
+    const amounts=[d.oopSeat,d.ipSeat].map((seat,i)=>{
+      const n=reverse.right[i];
+      return n==null?seat+' 缺少這手牌的明細':seat+' 有 '+count(n)+' 組';
+    });
+    out.push(`${reverse.name} 剛好相反，在 ${boardText(b)} ${x.made==='高牌'?'只剩':'成了'}${x.made}。這個牌面上，${amounts.join('，')}。`);
   }
   const {aggressor,price,caller}=d.arrivals;
   out.push(`組數依翻前 ${aggressor} 加到 ${price}bb、${caller} 跟注的頻率估算，已扣掉公牌擋住的組合，還沒按 ${d.oopSeat} 的過牌策略篩選。`);

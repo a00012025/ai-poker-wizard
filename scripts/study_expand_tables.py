@@ -109,12 +109,14 @@ def _published(args, provider):
         if not args.source or path.stem in args.source
     }
     changes, missing = {}, []
-    skipped, counts = Counter(), Counter()
-    pending_rows = 0
+    skipped = Counter()
     replays = args.replay_dir
-    for task in queue.pending(owners):
+    for task in queue.pending(owners, prioritize=args.prioritize):
         key = task.id
-        proof = replays and _cache_path(replays, task.params).exists()
+        path = replays and _cache_path(replays, task.params)
+        if path and path.is_symlink():
+            raise ValueError(f"Unexpected replay link at {key}")
+        proof = path and path.exists()
         reasons = Counter()
         raw = cached_preflop(
             [replays] if proof else args.cache_dir, task.params, reasons
@@ -124,8 +126,6 @@ def _published(args, provider):
             if proof:
                 raise ValueError(f"Unverified saved replay at {key}")
             missing.append(task)
-            pending_rows += queue.gaps[key]
-            counts[owners[key]] += 1
             if args.details:
                 print(
                     "pending",
@@ -137,12 +137,19 @@ def _published(args, provider):
                 )
         else:
             changes[key] = queue.replay(task, raw)
-    print(
-        f"{len(changes)} verified ({sum(queue.gaps[k] for k in changes)} added hands), "
-        f"{len(missing)} missing ({pending_rows} hands) {dict(counts)}, "
-        f"skipped={dict(skipped)}",
-        flush=True,
-    )
+
+    def report():
+        counts = Counter(owners[t.id] for t in missing)
+        pending_rows = sum(queue.gaps[t.id] for t in missing)
+        added = sum(queue.gaps[k] for k in changes)
+        print(
+            f"{len(changes)} verified ({added} added hands), "
+            f"{len(missing)} missing ({pending_rows} hands) {dict(counts)}, "
+            f"skipped={dict(skipped)}",
+            flush=True,
+        )
+
+    report()
     if args.write and missing:
         raise ValueError("Cannot apply while exact solutions are missing")
     if args.write or args.write_available:
@@ -158,11 +165,14 @@ def _published(args, provider):
     for task in missing[: args.limit]:
         print("requesting", task.id, flush=True)
         raw = request(task.params)
-        queue.replay(task, raw)
+        full = queue.replay(task, raw)
         proof = {
             k: raw[k] for k in ("game", "players_info", "action_solutions", "warning")
         }
         _verified_cache_entry(replays, task.params, proof)
+        changes[task.id] = full
+    del missing[: args.limit]
+    report()
 
 
 def main(argv=None, *, provider=None):
@@ -184,6 +194,13 @@ def main(argv=None, *, provider=None):
         choices=PUBLISHED,
         action="append",
         help="Restrict --published to these file stems (repeatable)",
+    )
+    parser.add_argument(
+        "--prioritize",
+        metavar="ID",
+        action="append",
+        default=[],
+        help="Check this --published decision and missing ancestors first, then the remaining queue (repeatable)",
     )
     parser.add_argument(
         "--details", action="store_true", help="List outstanding IDs and hand counts"
@@ -238,12 +255,13 @@ def main(argv=None, *, provider=None):
             parser.error("--limit requires --live")
         if args.replay_dir and any(
             args.replay_dir.resolve().is_relative_to(path.resolve())
-            for path in (FOLDER, *args.cache_dir)
+            for path in (FOLDER.parent, FOLDER, *args.cache_dir)
         ):
             parser.error("Keep --replay-dir outside public and input folders")
         return _published(args, provider)
     if (
         args.source
+        or args.prioritize
         or args.details
         or args.limit is not None
         or args.replay_dir

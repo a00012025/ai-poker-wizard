@@ -10,11 +10,18 @@ import {depthCourse} from './depth-course.js';
 import {foldChecksLesson} from './fold-checks-lesson.js';
 import {hijackCutoff} from './hijack-cutoff.js';
 import {jamLessons} from './jam-lessons.js';
+import {buttonFolds} from './button-fold-lessons.js';
 import {openingCourse} from './opening-course.js';
 import {preflop} from './preflop.js';
 import {reraises} from './reraises.js';
 import {singleOpeningLessons} from './single-opening-lessons.js';
 import {smallBlind} from './small-blind.js';
+import {squeezeDepths} from './field-squeeze-depths.js';
+import {squeezePositions} from './field-squeeze-positions.js';
+import {squeezeReplies} from './field-squeeze-replies.js';
+import {squeezeHundred} from './squeeze-hundred.js';
+import {squeezeEighty} from './squeeze-eighty.js';
+import {squeezeSixty} from './squeeze-sixty.js';
 import {squeezeThirtyFive} from './squeeze-thirty-five.js';
 import {squeezeThirty} from './squeeze-thirty.js';
 import {squeeze} from './squeeze.js';
@@ -38,6 +45,8 @@ export const topics=[
     name:'平跟與再加注',summary:'選一手能跟的牌，看看它當 3bet bluff 犧牲多少，再回到開池者的角度。'},
   {key:'jam-jack',list:[...jamLessons,bunchingLesson,foldChecksLesson],
     name:'3bet 全下，哪幾手牌最難跟？',summary:'跟著 CO 的 AJo 換位置、換深度，拆開對手的全下範圍，看哪一群牌會把跟注推過打平線。'},
+  {key:'jam-button-fours',list:buttonFolds,
+    name:'六家棄牌如何改變接推勝率？',summary:'30bb，BTN 開到 2bb，BB 推。從 44 算到 AJo，最後比較 QJs 和 T9s。看看大盲把 AQo 拿去小加，哪些手牌會改變跟棄。'},
   {key:'three-button-price',list:threebetContinuations,
     name:'3bet 後的攻防',summary:'開池後碰到再加注，原本能跟的牌會去哪裡？換深度、換位置、換尺寸，找出哪些牌改跟、改推或乾脆棄牌。'},
   {key:'hj-co-tens',list:hijackCutoff,
@@ -60,6 +69,14 @@ export const topics=[
     name:'30bb 的 56 組擠壓對局',summary:'先找 AKs 跟 AKo 會分開打的原因。再固定同一手牌，輪流換開池、跟注和擠壓的位置，看哪些組合從跟注變成小加或全下。'},
   {key:'squeeze-thirty-five-ten',list:squeezeThirtyFive,
     name:'從 30bb 到 35bb，哪些牌反而更想推？',summary:'56 組位置裡，有 51 組擠壓全下減少。先找 T9s 逆著走的條件，再從 KQs 和 55 看整體頻率掩蓋了哪些換牌。'},
+  {key:'field-squeeze-ato',list:[...squeezePositions,...squeezeReplies,...squeezeDepths],
+    name:'進階擠壓｜40 到 50bb，換位讀範圍',summary:'從按鈕位的 ATo 開始，固定兩個位置、換一個人，逐手比較平跟、小加和直接推。走到 50bb，換到對手的位置，看看你想趕走的牌真的會不會蓋。'},
+  {key:'deep-squeeze-exceptions',list:squeezeSixty,
+    name:'擠壓到 60bb，誰還想全下？',summary:'先找全下反而變多的兩個盲位，再用 AQo 接一次推。看誰需要被打掉，誰手裡還有更好的平跟或小加。'},
+  {key:'deep-squeeze-seats',list:squeezeEighty,
+    name:'80bb，兩家進池以後怎麼選牌？',summary:'先看 QJs 從 LJ 到按鈕位多了幾組擠壓，再拆開 Q9s 和 J9s 的聽牌、A5o 的平跟和 99 對上大盲全下的價錢。'},
+  {key:'hundred-squeeze-deuces',list:squeezeHundred,
+    name:'100bb 擠壓，哪些牌值得再加一次？',summary:'從 22、88 到大盲的 72s，換座位找平跟和加注的分界。再拆開兩種 A5 和小盲罕見的 100bb 全下。'},
   {key:'deep-button-aq',list:deepReraises,
     name:'4bet 和 5bet 之後',summary:'從 60bb 的 AQ 跟到 100bb 的再加注。先看誰願意接全下，再換到另一邊，算清楚加到 40bb 和直接推的差別。'},
   {key:'third-cold-blinds',list:thirdColdLessons,

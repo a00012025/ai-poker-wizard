@@ -47,16 +47,16 @@ a svg,button svg{flex-shrink:0}
 .skip-link:not(:focus){clip-path:inset(50%)}
 .skip-link:focus{transform:none}
 .top{border-bottom:1px solid var(--line);background:var(--bg)}
-.top .wrap,.identity,nav,.find,footer.wrap,.line,.primary,.secondary,.back,.advance,.tool-crumb{display:flex;align-items:center}
+.top .wrap,.identity,.top nav,.find,footer.wrap,.line,.primary,.secondary,.back,.advance,.tool-crumb{display:flex;align-items:center}
 .top .wrap{height:74px;gap:clamp(24px,4vw,64px)}
 .identity{gap:8px;font-size:21px;letter-spacing:-.025em;white-space:nowrap}
 .identity svg{color:var(--mint)}
 .identity b{font-weight:850}
-nav{gap:clamp(22px,3vw,44px);height:100%}
-nav a,.find{font-size:15px;color:var(--dim);font-weight:600}
-nav a{height:100%;display:grid;align-items:center;position:relative}
-nav [aria-current],.find[aria-current]{color:var(--mint)}
-nav [aria-current]::after{content:"";position:absolute;bottom:-1px;height:3px;inset-inline:0;background:currentColor;border-radius:3px 3px 0 0}
+.top nav{gap:clamp(22px,3vw,44px);height:100%}
+.top nav a,.find{font-size:15px;color:var(--dim);font-weight:600}
+.top nav a{height:100%;display:grid;align-items:center;position:relative}
+.top nav [aria-current],.find[aria-current]{color:var(--mint)}
+.top nav [aria-current]::after{content:"";position:absolute;bottom:-1px;height:3px;inset-inline:0;background:currentColor;border-radius:3px 3px 0 0}
 .top-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
 .top-actions button{display:flex;align-items:center;justify-content:center;gap:6px;width:94px;min-height:35px;color:var(--copy);font-size:13px;font-weight:600;white-space:nowrap;background:var(--paper);border-color:var(--line)}
 .top-actions button:hover{color:var(--mint);border-color:var(--mint)}
@@ -112,7 +112,13 @@ footer.wrap span{margin-right:auto}
 .chapter-heading{display:flex;align-items:center;gap:14px}
 .chapter-heading span{font-size:15px;color:var(--mint);font-weight:700}
 .chapter-heading h2{font-size:26px}
-.syllabus>p{margin:10px 0 24px;color:var(--dim);max-width:40em}
+.syllabus>p{margin:10px 0 20px;color:var(--dim);max-width:40em}
+.unit-links{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 26px}
+.unit-links a{display:inline-flex;align-items:center;padding:7px 13px;font-size:14px;line-height:1.65;border-radius:9px;color:var(--dim);font-weight:600;border:1px solid var(--line)}
+.unit-links a:hover{background:var(--paper);color:var(--mint)}
+.unit-links [aria-current]{background:var(--pale);border-color:var(--mint);color:var(--mint)}
+.unit-lessons h3{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:19px;margin-bottom:12px}
+.unit-lessons h3 small{color:var(--dim);font-size:14px;font-weight:400}
 .lesson{padding:19px 10px;border-top:1px solid var(--line);gap:22px}
 .lesson-no{color:var(--mint);font:600 17px/1.4 var(--code);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}
 .lesson b,.tool-rows b{font-size:18px;line-height:1.6;display:block}
@@ -167,8 +173,8 @@ footer.wrap span{margin-right:auto}
   .top .wrap{height:64px;gap:18px}
   .identity{font-size:18px;gap:6px}
   .identity svg{width:31px}
-  nav{gap:16px}
-  nav a{font-size:14px}
+  .top nav{gap:16px}
+  .top nav a{font-size:14px}
   .find{padding:12px}.top .wrap{gap:10px}.top-actions button{width:87px}
   .opening h1{font-size:32px}
   .opening{grid-template-columns:60% 40%;padding-block:28px}
@@ -182,6 +188,8 @@ footer.wrap span{margin-right:auto}
   .syllabus{margin-top:28px}
   .chapter-heading h2{font-size:23px}
   .syllabus>p{margin:8px 0 16px}
+  .unit-links{gap:6px;margin-bottom:20px}
+  .unit-links a{padding:7px 10px}
   .tool-rows{grid-template-columns:1fr}
   .hub{padding-top:26px}
   .lesson{padding:16px 2px}
@@ -190,8 +198,8 @@ footer.wrap span{margin-right:auto}
 }
 @media(max-width:555px){
   .top .wrap{display:grid;grid-template-columns:1fr auto;gap:0;height:auto}
-  nav{grid-column:1/-1;grid-row:2;height:44px;justify-content:space-between;padding:0 6px}
-  nav a{font-size:15px}
+  .top nav{grid-column:1/-1;grid-row:2;height:44px;justify-content:space-between;padding:0 6px}
+  .top nav a{font-size:15px}
   .identity{height:50px}
   .find{margin-right:0}
   .opening{display:block;padding-block:24px}

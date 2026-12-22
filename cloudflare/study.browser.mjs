@@ -336,8 +336,13 @@ test('moving the first example hand to BTN changes the live opponents and its op
   await page.locator('.opening-map [data-slot="A9s"]').click();
   await page.locator('.opening-map [data-open="UTG"]').click();
   assert.match(await page.locator('.opening-key').innerText(),/UTG.*A9s.*100%/);
+  await page.locator('[data-material=hands]>summary').click();
+  const hand=page.locator('[data-material=hands] [data-ev-hand]');
+  await hand.waitFor();
+  assert.equal(await hand.inputValue(),'A9s');
   await page.locator('.opening-map [data-slot="A9o"]').click();
   assert.match(await page.locator('.opening-key').innerText(),/UTG.*A9o.*0%/);
+  assert.equal(await hand.inputValue(),'A9o');
 });
 
 test('a full-page capture can include the end of the search directory without scrolling each title into view',async t=>{
@@ -519,6 +524,36 @@ test('all two-digit links to depth lessons stay intact beside a wrapped Chinese 
     }));
     assert.ok(lines.length>=9 && lines.every(count=>count===1),width+'px '+lines);
   }
+});
+
+test('opening comparisons follow the hand authored for each reply even after the replay reorders them',async t=>{
+  const page=await article(t,'core-rfi-early',390);
+  const panel=page.locator('[data-material=hands]');
+  const replay=page.locator('.replay select');
+  const picker=panel.locator('[data-ev-node]'),hand=panel.locator('[data-ev-hand]');
+  const current=async(seat,name,loss)=>{
+    await panel.locator('[aria-busy=true]').waitFor({state:'hidden'});
+    assert.equal(await panel.locator('.ev-top strong').first().innerText(),seat);
+    assert.equal(await hand.inputValue(),name);
+    assert.equal(await panel.locator('.ev-matrix [aria-pressed=true]').getAttribute('data-hand'),name);
+    const values=await panel.locator('.ev-detail .ev-numbers:not(.ev-titles)>span:last-child').allTextContents();
+    assert.equal(Math.max(...values.map(Number)),loss);
+  };
+  await panel.locator('> summary').click();
+  await picker.selectOption('4');
+  await current('BTN 30bb','KTo',.257);
+  await replay.selectOption('6');
+  await current('BB 30bb','AQo',2.234);
+  // The button moved down one row when the BB moved to the front.
+  await picker.selectOption('5');
+  await current('BTN 30bb','KTo',.257);
+  await page.locator('.opening-track [data-bb="60"]').click();
+  await current('UTG+1 60bb','87s',1.564);
+  await hand.selectOption('KQo');
+  await picker.selectOption('7');
+  await current('BB 30bb','KQo',1.346);
+  await replay.selectOption('4');
+  await current('BTN 30bb','KQo',.447);
 });
 
 test('lesson examples follow the current node until the reader explicitly picks a hand',async t=>{
@@ -769,4 +804,175 @@ test('all advanced routes and the ICM start fit above the fold, with shareable h
   await page.goBack();
   await start.waitFor();
   assert.ok(page.url().endsWith('/study#advanced/icm'));
+});
+
+test('a blind battle chapter link opens its whole unit, survives Back and stays inside the lightweight reader',async t=>{
+  const page=await article(t,'',320);
+  const unit=page.locator('.unit-links a[href="#chapter/1/bvb-preflop"]');
+  assert.equal(await unit.count(),1);
+  await unit.click();
+  const route='/study#chapter/1/bvb-preflop';
+  const first=page.locator('.syllabus [data-read="core-bvb-preflop"]');
+  await first.waitFor();
+  assert.ok(!await page.locator('.syllabus [data-read="core-rfi"]').isVisible());
+  const order=await page.locator('.syllabus [data-read]:visible').evaluateAll(a=>a.map(b=>b.dataset.read));
+  assert.ok(order.length>1);
+  await first.click();
+  await page.waitForSelector('.reading-title');
+  assert.equal(await page.locator('.next-read').getAttribute('data-read'),order[1]);
+  await page.locator('.lesson-nav a.back').click();
+  await page.waitForURL('**'+route);
+  await first.waitFor();
+  await page.locator('.syllabus a[href="#chapter/1/rfi"]').click();
+  await page.waitForSelector('.syllabus [data-read="core-rfi"]');
+  await page.goBack();
+  await first.waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  assert.deepEqual(await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.endsWith('/study.js'))),[]);
+});
+
+test('one opening hand crosses seats and stacks without changing the 13×13 orientation or loading research',async t=>{
+  const page=await article(t,'core-rfi',320);
+  const map=page.locator('.open-cross');
+  assert.equal(await map.count(),1);
+  const at=(player,depth)=>map.locator('[data-cross="'+player+','+depth+'"]');
+  await at('BTN',20).click();
+  assert.match(await map.locator('output').innerText(),/BTN.*20bb.*A9o.*65%.*35%/s);
+  assert.equal(await page.locator('.opening-map [data-depth-select]').inputValue(),'20');
+  assert.equal(await page.locator('.open-range [aria-pressed=true]').textContent(),'A9o');
+  await map.locator('[data-more-depths]').click();
+  assert.equal(await map.locator('[data-cross]').count(),21*7);
+  await page.locator('.open-range [data-slot=KQs]').click();
+  assert.match(await at('BTN',20).getAttribute('aria-label'),/KQs/);
+  await at('SB',100).click();
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await map.locator('[aria-pressed=true][data-cross]').getAttribute('data-cross'),'BTN,100');
+  await page.locator('.opening-map [data-book=single]').click();
+  assert.equal(await map.locator('[data-cross]').count(),17*7);
+  assert.equal(await at('UTG',20).count(),0);
+  await at('UTG',200).click();
+  assert.match(await page.locator('.opening-key').innerText(),/Single Size.*UTG.*200bb.*KQs/);
+  assert.ok(await map.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.ok(!await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/study.js'))));
+});
+
+test('the blind lesson can rotate the hero and replay both 20bb JTo calls in the light reader',async t=>{
+  const page=await article(t,'core-bvb-preflop',320);
+  const tree=page.locator('.blind-walk');
+  assert.equal(await tree.count(),1);
+  await tree.locator('[data-blind-depth]').selectOption('20');
+  await tree.locator('[data-blind-hand]').selectOption('JTo');
+  const pane=i=>tree.locator('.blind-step').nth(i);
+  const take=async(i,label)=>pane(i).getByRole('button',{name:new RegExp(label)}).click();
+  await take(0,'加到 3bb');
+  await take(1,'全下');
+  assert.match(await pane(2).locator('header').innerText(),/SB.*JTo/);
+  assert.match(await pane(2).locator('footer').innerText(),/0\.72 組/);
+  assert.match(await pane(2).locator('.blind-option').filter({hasText:'跟全下'}).innerText(),/100%.*\+0\.204bb/s);
+  await tree.locator('[data-blind-hero]').selectOption('BB');
+  await take(0,'補盲');
+  await take(1,'加到 3bb');
+  await take(2,'全下');
+  assert.match(await pane(3).locator('header').innerText(),/BB.*JTo/);
+  assert.match(await pane(3).locator('footer').innerText(),/0\.432 組/);
+  assert.match(await pane(3).locator('.blind-option').filter({hasText:'跟全下'}).innerText(),/0%.*[−-]0\.800bb/s);
+  assert.ok(!await pane(2).innerText().then(s=>s.includes('0.204bb')));
+  await tree.locator('[data-blind-depth]').selectOption('2');
+  await tree.locator('[data-current-depth="2"]').waitFor();
+  assert.equal(await tree.locator('.blind-step').count(),2);
+  assert.ok(!await tree.innerText().then(s=>s.includes('補盲')));
+  assert.ok(await tree.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.ok(!await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/study.js'))));
+});
+
+test('unit links wrap above the list and keep each lesson clear of the site header',async t=>{
+  const page=await article(t,'',390);
+  for(const width of [390,1360,320,768]){
+    await page.setViewportSize({width,height:860});
+    for(const chapter of [1,2,3,'final-table','pko',4,5]){
+      await page.locator('[data-chapter="'+chapter+'"]').click();
+      await page.waitForSelector('[data-chapter="'+chapter+'"][aria-current]');
+      const problem=await page.locator('.unit-links').evaluate(el=>{
+        const buttons=[...el.children].map(a=>a.getBoundingClientRect());
+        const heading=el.parentElement.querySelector('.unit-lessons:not([hidden]) h3');
+        const line=heading.getBoundingClientRect().top;
+        return buttons.filter(r=>r.bottom>line||r.height>68||r.right>innerWidth).length;
+      });
+      assert.equal(problem,0,width+'px chapter '+chapter);
+    }
+  }
+});
+
+test('the turn reader can retake the same river card with a different hole card on a narrow phone',async t=>{
+  const p=await article(t,'core-turn-barrel-three',320);
+  const box=p.locator('.rv-lab');
+  const rivers=box.locator('[data-river-card]');
+  assert.equal(await rivers.count(),44);
+  await box.locator('[data-river-card="8c"]').click();
+  const result=box.locator('output');
+  assert.match(await result.innerText(),/平分/);
+  await box.locator('[data-hole="JcJd"]').click();
+  assert.match(await result.innerText(),/同花/);
+  assert.equal(await box.locator('[data-river-card="8c"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await box.locator('[data-river-card="Jc"]').count(),0);
+  await box.locator('[data-river-card="Jh"]').click();
+  await box.locator('[data-hole="JdJh"]').click();
+  assert.equal(await box.locator('[data-river-card="Jh"]').count(),0);
+  assert.equal(await box.locator('[data-river-card][aria-pressed="true"]').count(),1);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+test('the split-pot lesson changes who contests the last chips without losing the original example',async t=>{
+  const p=await article(t,'core-chip-squeeze',320);
+  const box=p.locator('.pots-lab');
+  const result=box.locator('output');
+  assert.equal(await box.locator('[data-contested]').textContent(),'90bb');
+  assert.equal(await result.locator('[data-pot-layer]').count(),2);
+  await box.locator('[data-pot-call=BB]').click();
+  assert.equal(await box.locator('[data-contested]').textContent(),'125bb');
+  assert.equal(await result.locator('[data-pot-layer]').count(),3);
+  assert.ok((await result.locator('[data-pot-layer]').last().textContent()).includes('4bb'));
+  for(const seat of ['CO','BTN','BB'])await box.locator('[data-pot-call='+seat+']').click();
+  assert.ok((await result.innerText()).includes('32bb'));
+  assert.equal(await box.locator('[data-contested]').textContent(),'8bb');
+  await box.locator('button[data-pot-reset]').click();
+  assert.equal(await box.locator('[data-contested]').textContent(),'90bb');
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+test('The blind range follows all 169 hands, ignores stale depth requests and retries an unavailable depth',async t=>{
+  const page=await article(t,'core-bvb-preflop',320);
+  const tree=page.locator('.blind-walk');
+  await tree.locator('[data-blind-grid] summary').click();
+  const slots=tree.locator('.hand-matrix>*');
+  await slots.first().waitFor(); // The native toggle event renders the grid after the click.
+  assert.equal(await slots.count(),169);
+  await slots.nth(5).click();
+  assert.equal(await tree.locator('[data-blind-hand]').inputValue(),'A9s');
+  assert.match(await tree.locator('.blind-step header').first().innerText(),/A9s/);
+  let release,started;
+  const hold=new Promise(r=>release=r),seen=new Promise(r=>started=r);
+  await page.route('**/study/blinds/10.json',async r=>{
+    started();await hold;
+    await r.continue();
+  });
+  const depth=tree.locator('[data-blind-depth]');
+  await depth.selectOption('10');
+  await seen;
+  await depth.selectOption('17');
+  await tree.locator('[data-current-depth="17"]').waitFor();
+  const outdated=page.waitForResponse(r=>r.url().endsWith('/study/blinds/10.json'));
+  release();
+  await (await outdated).finished();
+  await page.route('**/study/blinds/25.json',r=>r.fulfill({status:503}),{times:1});
+  await depth.selectOption('25');
+  const retry=tree.locator('[data-blind-retry]');
+  await retry.waitFor();
+  assert.equal(await depth.inputValue(),'17');
+  assert.ok(await tree.locator('[data-current-depth="17"]').isVisible());
+  await retry.click();
+  await tree.locator('[data-current-depth="25"]').waitFor();
+  assert.equal(await depth.inputValue(),'25');
+  assert.equal(await tree.locator('[data-blind-hand]').inputValue(),'A9s');
+  assert.ok(await tree.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 });

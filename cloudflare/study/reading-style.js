@@ -1,7 +1,11 @@
+import {growthStyle} from './growth-style.js';
+import {potStyle} from './pot-style.js';
+import {riverStyle} from './river-style.js';
 import {familyTurnStyle} from './family-turn-guide-style.js';
 import {boardLessonStyle} from './board-lesson-style.js';
+import {blindStyle} from './blind-style.js';
 import {openingStyle} from './opening-style.js';
-export const readingStyle=boardLessonStyle+familyTurnStyle+`
+export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+familyTurnStyle+`
 .reader{
   display:grid;
   grid-template-columns:minmax(200px,252px) minmax(0,724px);
@@ -20,6 +24,7 @@ export const readingStyle=boardLessonStyle+familyTurnStyle+`
 .lesson-nav [aria-current]{background:var(--pale);color:var(--mint);font-weight:700}
 .reading-column{min-width:0;font-size:18px}
 .reading-index{font-size:15px;font-weight:650;color:var(--mint);padding:5px 0}
+.unit-position{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);color:var(--dim);font-weight:500;font-variant-numeric:tabular-nums}
 .reading-title h1{margin:8px 0 20px;line-height:1.38}
 .reading-column :is(.reading-title,.passage,.lead-in,.transfer,.takeaway)>p{line-height:1.96;margin:16px 0;color:var(--copy)}
 .reading-title>p{font-size:19px}
@@ -49,6 +54,7 @@ export const readingStyle=boardLessonStyle+familyTurnStyle+`
   .track{height:8px}
 }
 ${openingStyle}
+${blindStyle}
 .takeaway{padding:22px 26px;border-radius:14px;background:var(--pale)}
 .takeaway h2{font-size:16px;color:var(--mint)}
 .reader .takeaway>p{font-weight:580;margin:8px 0 0}
@@ -68,8 +74,14 @@ ${openingStyle}
 .next-read:hover{background:#c4daff;color:var(--on-accent)}
 .return-row{display:flex;justify-content:space-between;margin:10px 0 30px}
 .return-row a{font-size:15px}
-.onward details{font-size:16px;border-top:1px solid var(--line);padding-top:16px}
-.see-also{display:block;color:var(--mint);margin:10px 0}
+.related-reading h2{font-size:18px;margin-bottom:10px}
+.see-also{display:grid;grid-template-columns:8em minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.6;color:var(--mint)}
+.see-also small{color:var(--dim);font-size:14px}
+.next-read>span,.see-also>span{text-wrap:balance}
+@media(max-width:600px){
+  .see-also{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+  .see-also>svg{grid-column:2;grid-row:1/3}
+}
 @media(min-width:981px){
   .reader #data,.reader .onward{grid-column:2}
   .reader #data:has(.support[open]){grid-column:1/-1}

@@ -9,6 +9,7 @@ import {studyText} from './study/documents.js';
 import {library} from './study/catalog.js';
 import {topicData,searchData} from './study/browse.js';
 import {census} from './study/coverage.js';
+import {depths,openingID} from './study/opening-book.js';
 import nodes from './study/data.js';
 import {sliceStudy} from './study-slices.mjs';
 
@@ -342,7 +343,18 @@ test('static failures do not expose internal data or trigger an expensive fallba
 });
 
 test('each published lesson keeps one canonical HTML page and its exact source Markdown',()=>{
-  assert.equal(Object.keys(parts.assets).length,5+2*library.length);
+  // The blind lesson already carries its 30bb tree. The other stacks
+  // are separate static resources, each anchored to the correct SB.
+  const otherDepths=depths.filter(d=>d!==30);
+  assert.equal(Object.keys(parts.assets).length,5+2*library.length+otherDepths.length);
+  assert.ok(!Object.hasOwn(parts.assets,'/study/blinds/30.json'));
+  for(const depth of otherDepths){
+    const path='/study/blinds/'+depth+'.json';
+    const decisions=JSON.parse(parts.assets[path]);
+    const sb=openingID('multi',depth,'SB');
+    assert.equal(decisions[sb].actor,'SB',path);
+    for(const id of Object.keys(decisions))assert.equal(nodes[id].stacks[6],depth,id);
+  }
   for(const {id}of library){
     const url='/study/lesson/'+id,body=parts.assets[url+'.html'],doc=parts.assets[url+'.md'];
     assert.ok(doc===studyText(url),id);

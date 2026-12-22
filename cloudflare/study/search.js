@@ -1,7 +1,8 @@
 import {matching} from './learning.js';
 import {articleLink,icon} from './navigation.js';
 
-export function lessonRows(list){
+const preview=24;
+function lessonRows(list){
   return list.map(l=>articleLink(l,`<span><b>${l.title}</b><small>${l.aim||l.tags.slice(0,4).join('　')}</small></span>${icon('next',16)}`)).join('');
 }
 
@@ -15,23 +16,53 @@ function select(key,title,values){
 export function search(el,index){
   const {lessons,nodes,positions,depths}=index;
   filters=history.state?.studySearch||filters;
-  const store=()=>history.replaceState({...history.state,studySearch:filters},'');
-  el.innerHTML=`<section class="hub small-hub"><h1>搜尋課程</h1>
+  const expanded=new Set(history.state?.studyExpanded);
+  const store=()=>history.replaceState({...history.state,studySearch:filters,studyExpanded:[...expanded]},'');
+  el.innerHTML=`<section class="hub small-hub"><h1>搜尋課程 <output class="eyebrow"></output></h1>
     <div class="filters search-filters"><input type="search" name="query" autocomplete="off" aria-label="搜尋課程" placeholder="搜尋手牌、牌面或主題，例如 A5s、765、泡沫…">
     ${select('position','位置',positions)}${select('depth','碼量',depths)}${select('mode','賽制',['ChipEV','ICM','PKO'])}</div>
-    <div id="results" aria-live="polite"></div></section>`;
+    <div id="results"></div></section>`;
   const input=el.querySelector('input');
   input.value=filters.query||'';
-  const refresh=()=>{
-    const out=el.querySelector('#results');
-    const matches=lessons.filter(l=>matching(l,nodes,filters));
-    const group=(title,items)=>items.length?`<section><h2>${title} <small>${items.length}</small></h2>${lessonRows(items)}</section>`:'';
-    out.innerHTML=matches.length?group('基礎課程',matches.filter(l=>l.core))+group('進階專題',matches.filter(l=>!l.core)):
-      '<p class="quiet">沒有符合的課程。可試著換一個位置或移除碼量限制。</p><button class="secondary">清除條件</button>';
-    const clear=out.querySelector('button');
-    if(clear)clear.onclick=()=>{filters={};store();search(el,index)};
+  const out=el.querySelector('#results');
+  function group(core,items){
+    if(!items.length)return;
+    const section=document.createElement('section');
+    const title=core?'基礎課程':'進階專題';
+    const limit=expanded.has(core)?items.length:preview;
+    section.innerHTML=`<h2>${title} <small>${items.length}</small></h2>${lessonRows(items.slice(0,limit))}`;
+    out.append(section);
+    if(items.length<=limit)return;
+    const more=document.createElement('button');
+    more.className='secondary';
+    more.textContent='顯示其餘 '+(items.length-limit)+(core?' 堂':' 篇')+title;
+    more.onclick=()=>{
+      const last=more.previousElementSibling;
+      more.insertAdjacentHTML('beforebegin',lessonRows(items.slice(limit)));
+      more.remove();
+      last.nextElementSibling.focus();
+      expanded.add(core);
+      store();
+    };
+    section.append(more);
+  }
+  function refresh(){
+    const matches=Object.values(filters).some(Boolean)?lessons.filter(l=>matching(l,nodes,filters)):lessons;
+    el.querySelector('output').textContent='共 '+matches.length+' 篇';
+    out.replaceChildren();
+    if(matches.length){
+      for(const core of [true,false])group(core,matches.filter(l=>l.core===core));
+      return;
+    }
+    out.innerHTML='<p class="quiet">沒有符合的課程。可試著換一個位置或移除碼量限制。</p><button class="secondary">清除條件</button>';
+    out.querySelector('button').onclick=()=>{filters={};store();search(el,index)};
+  }
+  const update=()=>{
+    expanded.clear();
+    store();
+    refresh();
   };
-  input.oninput=()=>{filters.query=input.value;store();refresh()};
-  el.querySelectorAll('select').forEach(s=>s.onchange=()=>{filters[s.dataset.key]=s.value;store();refresh()});
+  input.oninput=()=>{filters.query=input.value;update()};
+  el.querySelectorAll('select').forEach(s=>s.onchange=()=>{filters[s.dataset.key]=s.value;update()});
   refresh();
 }

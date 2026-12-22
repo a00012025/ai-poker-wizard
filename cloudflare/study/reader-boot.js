@@ -1,3 +1,7 @@
+import {enableGrowth} from './growth-display.js';
+import {enablePots} from './pot-display.js';
+import {enableRivers} from './river-display.js';
+import {enableBlindWalk} from './blind-walk.js';
 import {table} from './table.js';
 import {preloadCode,currentTool,preloadModules,loadModule} from './tool-assets.js';
 import {enableOpening,openingState,exampleRows} from './opening.js';
@@ -52,9 +56,10 @@ async function research(panel){
 const directories=new Map();
 function directory(name){
   if(!directories.has(name)){
-    const request=fetch('/study/'+name+'.json').then(response=>{
+    const index=name==='map';
+    const request=fetch(index?'/study.md':'/study/'+name+'.json').then(response=>{
       if(!response.ok)throw new Error(response.statusText);
-      return response.json();
+      return index?response.text():response.json();
     }).catch(error=>{
       directories.delete(name);
       throw error;
@@ -91,7 +96,11 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,boards},state){
+function attachLesson({lesson,rows,boards,blind,pots,rivers,growth},state){
+  if(growth)enableGrowth(view,growth);
+  if(pots)enablePots(view,pots);
+  if(rivers)enableRivers(view,rivers);
+  if(blind)enableBlindWalk(view.querySelector('.blind-walk'),blind);
   enableTrends(view);
   if(boards)enableBoardLesson(view,boards);
   const lab=view.querySelector('.lab');
@@ -152,13 +161,23 @@ function attachLesson({lesson,rows,boards},state){
 }
 
 function chapter(hash){
-  const index=Number(hash.split('/')[1])-1;
-  const current=page.chapters[index]?index:0;
+  const [,key,unit]=hash.split('/');
+  const chapters=[...view.querySelectorAll('[data-chapter]')];
+  const current=Math.max(0,chapters.findIndex(el=>el.dataset.chapter===key));
   const list=document.getElementById('syllabus');
-  if(!view.querySelector('[data-chapter="'+(current+1)+'"][aria-current]')){
+  if(!chapters[current].hasAttribute('aria-current')){
     view.querySelector('[data-chapter][aria-current]').removeAttribute('aria-current');
-    view.querySelector('[data-chapter="'+(current+1)+'"]').setAttribute('aria-current','step');
+    chapters[current].setAttribute('aria-current','step');
     list.innerHTML=page.chapters[current];
+  }
+  const groups=[...list.querySelectorAll('[data-unit]')];
+  const selected=groups.find(a=>a.dataset.unit===unit)||groups[0];
+  for(const a of groups){
+    if(a===selected)a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  }
+  for(const group of list.querySelectorAll('[data-unit-lessons]')){
+    group.hidden=group.dataset.unitLessons!==selected.dataset.unit;
   }
   if(hash==='path'||hash.startsWith('chapter/')){
     const target=matchMedia('(max-width:760px)').matches?list:document.getElementById('path');
@@ -256,7 +275,7 @@ function navigate(){
 }
 
 if(page.lesson)attachLesson(page,opening);
-enableCopy(()=>page.doc,session.signal);
+enableCopy(path=>path==='/study'?directory('map'):page.doc,session.signal);
 enableNavigation(navigate,session.signal);
 // The fallback directory and source text are for script-free browsers.
 // Leave them in place if a reader has already started reading there.

@@ -1,5 +1,6 @@
 import {gap,handCombos} from '../../frequency.js';
 import {bountyView} from '../../knockout-lab.js';
+import {equity} from '../core/bounty-figures.js';
 
 function stages(id,metric){
   const {series}=bountyView(['bounty',id,'all',metric]);
@@ -20,6 +21,8 @@ const covering=stages('k11587-BTN','enter');
 const facingButton=stages('k11587-BB-BTN-jam','call');
 const facingSmall=stages('k11587-BB-SB-jam','call');
 const small=stages('k11587-SB','jam');
+const vsSmall=equity(small.get(750).knockout.id,'98s','R10');
+const vsButton=equity(covering.get(750).knockout.id,'98s','R15');
 const tags=['翻前','ICM','PKO','非等碼','BTN','BB'];
 const points=' 個百分點';
 const ev=' GTOW EV';
@@ -77,7 +80,7 @@ export const knockoutPatterns=[
   {
     id:'ko-big-blind-calls',title:'BB 十個階段都多接，98s 就能一路跟到底嗎？',
     tags:[...tags,'SB','15bb','接全下','98s','87s','K6s'],focus:'98s',
-    nodeIds:[...sources(facingSmall,750,500,152,100),...sources(facingButton,750,500,100),...sources(covering,750,500),...sources(small,100)],
+    nodeIds:[...sources(facingSmall,750,500,152,100),...sources(facingButton,750,500,100),...sources(covering,750,500),...sources(small,750,100)],
     bountyStudy:{id:'k11587-BB-SB-jam',metric:'call'},
     intro:'千人 PKO，BTN 20bb，SB 10bb，BB 15bb。先把自己放在大盲，拿 98s。剩 750 人，小盲推 10bb，這手全接。換成 BTN 先推到 15bb，小盲蓋牌，98s 卻全蓋。多補的 5bb 到底差在哪裡？',
     question:'接誰的全下，輸了還能留下 5bb？',
@@ -86,12 +89,12 @@ export const knockoutPatterns=[
       {title:'先把自己的大盲扣掉',paragraphs:[
         '小盲推完，底池有 12bb，包含 1bb 的全桌前注和自己已經放進去的 1bb。再補 9bb，最後的底池是 21bb。如果只算籌碼，打平需要的勝率是 9 除以 21，約 42.9%。',
         '換成 BTN 推，算進小盲的 0.5bb，補 14bb 後底池是 31.5bb，打平需要約 44.4%。兩個價格換成勝率只差約 1.6 個百分點。兩個接推範圍差多少呢？',
-        '剩 750 人，拿 98s 分別去對兩家的全下範圍。用 169 格的推牌比重扣掉手牌擋住的組合，估計對 SB 有 41.40% 勝率，對 BTN 有 42.78%。勝率較低的那邊反而全接，兩邊甚至都沒達到籌碼打平價。',
-        '先算忽略賞金與名次的跟注結果。接小盲大約少 0.31bb，接 BTN 少 0.52bb。接小盲多了能直接淘汰他的獎勵，輸了又有 5bb 能繼續打。這兩點都在幫第一個選擇，不能只拿攤牌勝率來排順序。'
+        `剩 750 人，分別扣掉 98s 擋住的組合，再按對手 169 種起手牌各自的推牌頻率加權。平手各分一半，估計 98s 對 SB 能分到 ${vsSmall.toFixed(2)}% 的底池，對 BTN 有 ${vsButton.toFixed(2)}%。兩邊都沒達到籌碼打平價，攤牌權益比較低的那邊反而全接。`,
+        `把權益乘上最後的底池，再扣掉跟注要補的籌碼。接小盲平均少 ${(9-21*vsSmall/100).toFixed(2)}bb，接 BTN 少 ${(14-31.5*vsButton/100).toFixed(2)}bb。接小盲的代價本來就比較低，贏了還能領賞金，輸了又有 5bb 能繼續打。這三件事都讓 98s 比較願意接小盲。`
       ],chart:{
         label:'PKO 的 BB，面對兩種全下各接多少？',unit:'%',colors:'call',
         rows:[750,100].flatMap(n=>[['SB · '+n,+(100*facingSmall.get(n).knockout.value).toFixed(1)],['BTN · '+n,+(100*facingButton.get(n).knockout.value).toFixed(1)]]),
-        insight:'剩 750 人，對小盲多接約三成的起手牌。兩種價格只差一點，但對手推的牌、輸掉後的處境、贏了能否拿賞金，三件事都變了。'
+        insight:'剩 750 人，對小盲的跟注率比對 BTN 高約 30 個百分點。打平需要的勝率只差一點，但對手推的牌、輸掉後的處境、贏了能否拿賞金，三件事都變了。'
       }},
       {title:'先說清楚，這裡的「多接」是跟誰比？',paragraphs:[
         '剩 750 人，BB 面對小盲全下，一般賽接約 43%，PKO 接約 64%，多了約 21 個百分點。面對 BTN，從約 23% 到 34%，多了約 11 個百分點。能領賞金的那邊擴得更寬。',

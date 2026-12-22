@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
-import {unpackStudy} from './study-wire.mjs';
+import {packStudy,unpackStudy} from './study-wire.mjs';
 import {sliceStudy,applySlice,readSlices} from './study-slices.mjs';
 
 function decision(board='',extra={}){
@@ -184,6 +184,27 @@ test('one render shares each selected preflop table, the next releases both inde
   assert.deepEqual(calls,[chunks.pre,chunks.pre,chunks.first]);
 });
 
+test('report families retain source order and precision and expand per seat per request',()=>{
+  const trips={bet:-0,eq:0.123456789,board:'AsAdAc'},pairLow={bet:97.07,eq:null,board:'2d2s4h'};
+  const files={'matchups.json':[
+    {oop:{groups:{trips,pairLow}},ip:{groups:{pairLow,trips}}},
+    {oop:{status:'missing'},ip:{groups:{trips,pairLow:{...pairLow,extra:0}}}},
+  ]};
+  const wire=packStudy(files,{report:{callers:['a','b']}});
+  const memo=new Map(),worker=unpackStudy(wire,memo);
+  const {oop,ip}=worker['matchups.json'][0];
+  assert.equal(memo.size,0);
+  const first=oop.groups;
+  assert.deepEqual(Object.keys(first),['trips','pairLow']);
+  assert.equal(oop.groups,first);
+  assert.equal(memo.size,1);
+  assert.deepEqual(Object.keys(ip.groups),['pairLow','trips']);
+  memo.clear();
+  assert.notEqual(oop.groups,first);
+  assert.deepEqual(worker,files);
+  assert.deepEqual(unpackStudy(wire),files);
+});
+
 test('every published decision and all exact rows survive the independent slices',()=>{
   const dir=new URL('./study/',import.meta.url);
   const files=Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b))
@@ -197,7 +218,8 @@ test('every published decision and all exact rows survive the independent slices
   // The report can arrive with neither decision catalogue present. Its
   // backlinks and sample counts must be correct even before a tool switch.
   const report=part(bundle,'matchups');
-  assert.deepEqual(Object.keys(report),['matchups.json']);
+  assert.deepEqual(Object.keys(report),['matchups.json','report-checks.json']);
+  assert.deepEqual(report['report-checks.json'],files['report-checks.json']);
   const plainSize=gzipSync(JSON.stringify(files['matchups.json'])).length;
   assert.ok(gzipSync(data.slice(...index.matchups)).length<plainSize*1.04,'keep full catalogues outside the report');
   const listed=report['matchups.json'];

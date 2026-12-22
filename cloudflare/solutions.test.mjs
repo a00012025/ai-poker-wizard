@@ -33,7 +33,9 @@ test('20bb Single, blind play in the regular Multi tree and no-limp Multi never 
   assert.ok(decisions(open).includes('c20-UTG'));
   assert.ok(!decisions(open).includes('c20-SB'));
   assert.match(blind,/非盲位/);
-  const single=doc('chipev/all/all/equal-20/single/missing/1/7927');
+  const twenty=doc('chipev/all/all/equal-20/single/all/1/7927');
+  assert.ok(decisions(twenty).every(id=>nodes[id].gametype==='MTTGeneral_8m'&&nodes[id].stacks.every(v=>v===20)));
+  const single=doc('chipev/all/all/equal-1/single/missing/1/7963');
   assert.match(single,/僅列配置/);
   assert.deepEqual(decisions(single),[]);
   assert.equal(doc('chipev/all/all/equal/no-limp/decisions/1/257/c20-SB'),null);
@@ -50,10 +52,13 @@ test('the same eight stacks and stage give PKO and ICM different strategy and pr
   assert.ok(decisions(icm).every(k=>nodes[k].gametype===nodes['t11601-BB-BTN-jam'].gametype));
 });
 
-test('pressure only and strategy only are both valid, with links limited to that exact table',()=>{
+test('pressure and strategy links stay limited to that exact table, including same-stack cross-field openings',()=>{
+  const ft=doc('icm/200/8/equal-15/single/pressure/1/18776');
+  assert.match(ft,/\/pressure\/t18776\/5\/7\.md/);
+  assert.ok(decisions(ft).includes('ft-18776-BTN'));
+  assert.ok(decisions(ft).every(k=>nodes[k].gametype==='MTTGeneral_ICM8m200PTFT'&&nodes[k].stacks.every(n=>n===15)));
   const final=doc('icm/200/8/big/single/pressure/1/18703');
   assert.match(final,/\/pressure\/t18703\/5\/7\.md/);
-  assert.deepEqual(decisions(final),[]);
   const names=doc('icm/200/8/big/single/pressure/1').match(/^### \[[^\]]+\]/gm);
   assert.equal(new Set(names).size,names.length,'different positions for the same stacks need distinct previews');
   assert.match(final,/UTG 12bb.*BB 14bb/);

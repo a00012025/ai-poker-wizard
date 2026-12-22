@@ -117,9 +117,9 @@ test('a turn hand can enter the full tree without downloading preflop data befor
   assert.deepEqual(errors,[]);
 });
 
-for(const [lesson,menus,next,hand] of [
-  ['core-turn-xx',['meta-boards'],'5','KQo'],
-  ['core-ip-blinds',['meta','meta-boards'],'3','88'],
+for(const [lesson,menus,spot,hand] of [
+  ['core-turn-xx',['meta-boards'],/轉牌 2.*，BB 過牌，輪到 BTN/,'KQo'],
+  ['core-ip-blinds',['meta','meta-boards'],/BTN 開到 2\.1bb，SB 棄牌，輪到 BB/,'88'],
 ]){
   test('article hands cover all and only the streets in '+lesson,async t=>{
     const mixed=menus.length===2;
@@ -137,11 +137,22 @@ for(const [lesson,menus,next,hand] of [
     await select.waitFor();
     assert.deepEqual(assetKeys(assets).filter(k=>!k.startsWith('b-')).sort(),menus);
     if(!mixed)assert.deepEqual(early.sort(),assets.sort());
+    const next=await select.locator('option').filter({hasText:spot}).getAttribute('value');
     await select.selectOption(next);
     await page.locator('[aria-busy=true]').first().waitFor({state:'detached'});
     assert.equal(await select.inputValue(),next);
     assert.equal(await page.locator('.ev-lab [data-ev-hand]').inputValue(),hand);
     assert.equal(await page.locator('.ev-lab [data-post-rank]').count(),mixed?0:1);
+    if(!mixed){
+      const pot=page.locator('.ev-lab .ev-row > span').filter({hasText:/底池/});
+      assert.match(await pot.innerText(),/5\.7bb/);
+      const bet=select.locator('option').filter({hasText:/轉牌 2.*，BB 下注 3\.15bb，輪到 BTN/});
+      await select.selectOption(await bet.getAttribute('value'));
+      await page.locator('[aria-busy=true]').first().waitFor({state:'detached'});
+      assert.match(await pot.innerText(),/8\.85bb/);
+      assert.equal(await page.locator('.ev-lab [data-ev-hand]').inputValue(),hand);
+      assert.deepEqual(assetKeys(assets).filter(k=>!k.startsWith('b-')).sort(),menus);
+    }
     assert.equal(assets.length,new Set(assets).size);
     assert.deepEqual(errors,[]);
   });

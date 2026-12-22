@@ -114,11 +114,10 @@ test('the suited connector displaces some offsuit ace combinations even while to
 });
 
 test('readers can follow the short PKO series from the tournament path and a blind battle',async()=>{
-  const {collections}=await import('./study/catalog.js');
-  const {followUps}=await import('./study/content/core/index.js');
+  const {collections,articleById}=await import('./study/catalog.js');
   const topics=collections.flatMap(c=>c.topics);
   const chapter=topics.find(t=>t.list.includes(find('cover')));
   assert.ok(chapter);
   assert.deepEqual(chapter.list.map(l=>l.id),shortBountyLessons.map(l=>l.id));
-  assert.ok(followUps.icm_bvb_preflop.includes(find('blind').id));
+  assert.ok(articleById.get('core-bubble-short-blind').related.some(({lesson})=>lesson===find('blind')));
 });

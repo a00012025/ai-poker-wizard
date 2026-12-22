@@ -82,3 +82,12 @@ test('both final tables compare the same 2bb price, with the 15bb shove isolated
   assert.deepEqual(rowValues('ko-final-close',0),[43.3,38.8]);
   assert.deepEqual(rowValues('ko-final-close',1),[14.34,14.17]);
 });
+
+test('the 8bb range distinguishes higher pairs from two unpaired overcards after removing TT or QQ',()=>{
+  // 24 and 12 higher pairs, then 47.033 and 16 two-overcard combos.
+  assert.deepEqual(rowValues('ko-button-fourbet',4),[11.97,6.52,23.45,8.69]);
+});
+
+test('99 faces more underpairs and fewer overpairs when the big blind reshoves than when calling',()=>{
+  assert.deepEqual(rowValues('ko-final-open',4),[13.87,30.93,14.32,7.24]);
+});

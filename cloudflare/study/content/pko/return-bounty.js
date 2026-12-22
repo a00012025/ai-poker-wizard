@@ -3,6 +3,7 @@ import {gap} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {opposition} from '../../opposition.js';
 import {rate} from '../../third-weights.js';
+import {subset} from './range-slice.js';
 
 // Each pair lists the ordinary payout first. The earlier 152-player SB
 // decision is reused by both the opening tree and the three-seat panel.
@@ -20,15 +21,6 @@ const shove=(id,h)=>facing(id,h,'R34');
 const button=(id,h)=>facing(id+'back',h,'R32');
 const coPush=h=>facing(pkCO+'back',h,'R24');
 const bigAces=['AKs','AKo','AQs','AQo'];
-
-function subset(range,hands){
-  const rows=range.kept.filter(r=>hands.includes(r.name));
-  const weight=rows.reduce((w,r)=>w+r.w,0);
-  return {
-    share:pct(weight/range.weight),
-    equity:pct(rows.reduce((s,r)=>s+r.w*r.eq,0)/weight),
-  };
-}
 
 export const returnBounty=[
   {

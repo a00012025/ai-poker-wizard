@@ -108,7 +108,9 @@ test('a middle stack can jam while both comparable ends call, with opposite smal
     assert.doesNotMatch(insight,/25bb|30bb/);
   }
   const general=squeezeComparison(depths,anchor,'A7o').insight;
-  assert.doesNotMatch(general,/12bb|14bb|20bb|25bb/);
+  const compared=[...general.matchAll(/(?<![\d.])(\d+)bb/g)].map(m=>Number(m[1]));
+  assert.ok(compared.includes(30) && compared.some(d=>d>30),general);
+  assert.ok(compared.every(d=>d>=30),general);
   const tiny=depths.filter(d=>d.depth<=20);
   assert.match(squeezeComparison(tiny,id,'KJs').note,/收斂/);
   assert.doesNotMatch(squeezeComparison(tiny,id,'A7o').note,/收斂/);

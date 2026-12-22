@@ -1,17 +1,26 @@
+import {growthData} from './growth-study.js';
+import {growthFigure} from './growth-display.js';
+import {potData} from './pot-study.js';
+import {potLesson} from './pot-display.js';
+import {riverData} from './river-study.js';
+import {riverLesson} from './river-display.js';
 import {familyTurnGuide} from './family-turn-guide.js';
 import {inlineCards,boardText} from './notation.js';
 import {boardLesson,boardViews} from './board-lesson.js';
 import nodes from './data.js';
 import {experiments} from './experiments.js';
-import {openingTrack,core,neighbors} from './catalog.js';
+import {openingTrack,neighbors,nextLabel,unitPosition} from './catalog.js';
 import {pad} from './content/core/index.js';
 import {articleLink,icon} from './navigation.js';
 import {tableMarkup} from './table.js';
 import {openingState,openingMap,depthFigure,exampleRows} from './opening.js';
 import {figure} from './figures.js';
+import {foldSource} from './fold-window.js';
 import {bookDepths,openingID,stems} from './opening-book.js';
 import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
+import {blindTree} from './blind-trees.js';
+import {blindWalk} from './blind-walk.js';
 import {lessonStudy} from './lesson-study.js';
 
 function support(id,name){
@@ -19,25 +28,30 @@ function support(id,name){
 }
 
 function passage(l,opening){
-  return l.sections.map(({title,paragraphs,chart,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
+  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${openingGrid&&j===0?openingMap(opening):''}`).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
+      ${l.id==='core-bvb-preflop'&&i===2?blindWalk(blindTree()):''}
       ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖追蹤 '+l.focus+' · ChipEV 到泡沫期'):''}
       ${l.squeezeStudy&&i===0?`<a class="back" href="/study/${l.squeezeStudy}">${icon('layers')} <span>拿 ${l.focus} 看擠壓範圍與可選碼量</span> ${icon('next',16)}</a>`:''}
       ${jamExample?support('jam',jamExample):''}
-      ${showBoards?boardLesson():''}
+      ${growth?growthFigure(growthData(growth)):''}
+      ${potStudy?potLesson(potData(potStudy)):''}
+      ${riverStudy?riverLesson(riverData(riverStudy)):''}
+      ${showBoards?boardLesson(showBoards):''}
       ${depthTrack||l.openingStudy&&i===0?depthFigure(opening):''}
       ${experiments[l.id]&&i===0?'<div class="lab"></div>':''}</section>`
   ).join('');
 }
 
-function sidebar(l,{chapter,chapterNumber,kind,index=0,number=1,back='#advanced'}){
-  const items=chapter.list;
+function sidebar(l,{chapter,chapterNumber,kind,unit,index:chapterIndex=0,number=1,back='#advanced'}){
+  const items=unit?.list||chapter.list;
+  const index=unit?items.indexOf(l):chapterIndex;
   const start=items.length>7?Math.max(0,Math.min(items.length-5,index-2)):0;
   const nearby=items.length>7?items.slice(start,start+5):items;
   const history=kind==='history';
-  const link=`<a href="${back}" class="back">${icon('order',18)} ${chapterNumber?'第 '+chapterNumber+' 章　':''}${history?'進階專題':chapter.name}${!history&&items.length>7?' · 共 '+items.length+' 篇':''}</a>`;
+  const link=`<a href="${back}" class="back">${icon('order',18)} ${chapterNumber?'第 '+chapterNumber+' 章　':''}${history?'進階專題':unit?.name||chapter.name}${kind==='advanced'&&items.length>7?' · 共 '+items.length+' 篇':''}</a>`;
   const list=history?'':`<ol>${nearby.map((a,i)=>{
     const no=pad(number-index+start+i);
     const text=`<span>${no}</span>${a.title}`;
@@ -46,14 +60,19 @@ function sidebar(l,{chapter,chapterNumber,kind,index=0,number=1,back='#advanced'
   return `<div class="chapter-column"><aside class="lesson-nav">${link}${list}</aside></div>`;
 }
 
-function onward({previous,next,kind,back='#advanced',related}){
+function onward(entry){
+  const {previous,next,kind,back='#advanced',related}=entry;
   const required=kind==='core';
   return `<section class="onward">
-    ${next?articleLink(next,`<span><small>${required?'下一課':'下一篇'}</small>${inlineCards(next.title)}</span>${icon('forward',22)}`,'next-read'):
+    ${next?articleLink(next,`<span><small>${nextLabel(entry)}</small>${inlineCards(next.title)}</span>${icon('forward',22)}`,'next-read'):
       `<a href="#advanced" class="next-read">${required?'學完基礎，探索進階專題':'回到進階專題'} ${icon('forward',22)}</a>`}
     <div class="return-row">${previous&&kind!=='history'?articleLink(previous,'回到上一'+(required?'課':'篇'),'back'):''}
-      <a href="${back}" class="back">${required?'本章目錄':'返回目錄'}</a></div>
-    ${related.length?`<details><summary>延伸閱讀</summary>${related.map(a=>articleLink(a,a.title,'see-also')).join('')}</details>`:''}
+      <a href="${back}" class="back">${required?'單元目錄':'返回目錄'}</a></div>
+    ${related.length?`<nav class="related-reading" aria-label="進階選讀">
+      <h2>進階選讀</h2>
+      ${related.map(({lesson,via})=>articleLink(lesson,
+        `<small>${via}</small><span>${inlineCards(lesson.title)}</span>${icon('next',16)}`,'see-also')).join('')}
+    </nav>`:''}
   </section>`;
 }
 
@@ -77,7 +96,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
     ${sidebar(l,context)}
     <div class="reading-column">
       <div class="reading-title">
-        <div class="reading-index">${kind==='core'?'第 '+number+' 課　／　共 '+core.length+' 課':kind==='history'?'歷史復盤':'進階專題'}</div>
+        <div class="reading-index">${kind==='core'?`第 ${number} 課<span class="unit-position">${unitPosition(context)}</span>`:kind==='history'?'歷史復盤':'進階專題'}</div>
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>
@@ -86,8 +105,8 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
       ${passage(l,opening)}
       <section class="transfer"><h2>${inlineCards(l.transfer)}</h2><p>${inlineCards(l.resolution)}</p></section>
       <section class="takeaway"><h2>帶回牌桌</h2><p>${inlineCards(l.rule)}</p></section>
-      ${l.topic==='rfi'?`<details class="depth-reading"><summary>逐段比較開池深度 · ${openingTrack.list.length} 篇延伸閱讀</summary>
-        <p>想繼續看同一個問題，可以從自己最常打的碼量讀起。要按基礎課程走，下一課接著看短碼開池。</p>
+      ${l.id==='core-rfi'?`<details class="depth-reading"><summary>逐段比較開池深度 · ${openingTrack.list.length} 篇延伸閱讀</summary>
+        <p>想繼續看同一個問題，可以從自己最常打的碼量讀起。照課程順序閱讀，直接點下方的下一課。</p>
         ${openingTrack.list.map((a,i)=>articleLink(a,'<span>'+pad(i+1)+'</span><b>'+a.title+'</b>'+icon('next',16),'read-depth')).join('')}</details>`:''}
       ${l.flopStudy?`<a class="back" href="/study/${compare}">${icon('layers')} 延伸比較同一手牌在不同對局的策略 ${icon('next',16)}</a>`:''}
       ${familyTurnGuide(l)}
@@ -97,7 +116,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
       ${turn?`<a class="back" href="/study/${turn.path}">${icon('layers')} <span>${inlineCards(turn.label)}</span> ${icon('next',16)}</a>`:''}
       ${turn?.rangePath?`<a class="back" href="/study/${turn.rangePath}">${icon('layers')} <span>${turn.rangeLabel}</span> ${icon('next',16)}</a>`:''}<div class="lesson-origin">
         ${l.source?`<a href="${l.source}" target="_blank" rel="noreferrer">查看 Threads 原文</a>`:
-          '資料來自 GTO Wizard。圖表呈現指定解，策略原因是根據數據的推論。'}
+          foldSource(l)??'資料來自 GTO Wizard。圖表呈現指定解，策略原因是根據數據的推論。'}
       </div>
     </div>
     ${references(l)}
@@ -112,7 +131,7 @@ function replayNode({positions,stacks,actor,depth,board,line,mode,stage,gametype
 }
 
 function openingData(l){
-  if(!l.openingStudy&&l.topic!=='rfi')return;
+  if(!l.openingStudy&&l.id!=='core-rfi')return;
   const seats=l.openingStudy?[l.openingStudy.seat]:nodes[l.nodeIds[0]].positions.slice(0,-1);
   const keys=l.openingStudy?[l.openingStudy.hand]:classes;
   const samples={};
@@ -124,10 +143,18 @@ function openingData(l){
 }
 
 export function readerData(lesson,{controls}=lessonStudy(lesson)){
+  const growth=lesson.sections.filter(s=>s.growth).map(s=>growthData(s.growth));
+  const pots=lesson.sections.filter(s=>s.potStudy).map(s=>potData(s.potStudy));
+  const rivers=lesson.sections.filter(s=>s.riverStudy).map(s=>riverData(s.riverStudy));
+  const comparison=lesson.sections.find(s=>s.boardLesson)?.boardLesson;
   return {
     lesson:controls,
     rows:controls.nodeIds?.map(id=>replayNode(nodes[id])),
     opening:openingData(lesson),
-    boards:lesson.sections.some(s=>s.boardLesson)?boardViews():undefined,
+    blind:lesson.id==='core-bvb-preflop'?blindTree():undefined,
+    growth:growth.length?growth:undefined,
+    pots:pots.length?pots:undefined,
+    rivers:rivers.length?rivers:undefined,
+    boards:comparison?boardViews(comparison):undefined,
   };
 }

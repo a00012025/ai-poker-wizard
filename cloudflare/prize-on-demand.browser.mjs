@@ -54,6 +54,40 @@ test('FT comparisons defer other tables and the three-format study until opened'
   assert.deepEqual(errors,[]);
 });
 
+
+test('two final-table fields keep their real chip controls on demand as the selected hand and event change',async t=>{
+  const {page,chunks,errors}=await open(t,'strategy/t18776/5/7/BTN/all/jam');
+  const panel=page.locator('.risk-strategy');
+  const fields=panel.locator('[data-panel=opening-fields]');
+  await page.setViewportSize({width:320,height:790});
+  await panel.locator('[data-review=ft-18776-BTN]').waitFor();
+  assert.deepEqual(chunks,[]);
+  assert.equal(await fields.locator('table').count(),0);
+  await fields.locator('summary').click();
+  await fields.locator('table').waitFor();
+  assert.ok(chunks.length>0&&chunks.length<=3,chunks.join(','));
+  assert.ok(chunks.every(k=>!k.startsWith('p-pko-')),chunks.join(','));
+  const button=fields.locator('[data-format-hand]').first();
+  const hand=await button.getAttribute('data-format-hand');
+  await button.click();
+  const check=async()=>{
+    assert.equal(await panel.locator('[data-filter=hand]').inputValue(),hand);
+    for(const id of ['f8048-BTN','t17468-BTN','ft-18776-BTN']){
+      await fields.locator('a[href="/study/spot/'+id+'/'+hand+'"]').waitFor();
+    }
+    assert.equal(await fields.locator('[aria-pressed=true]').textContent(),hand);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  };
+  await check();
+  assert.ok(page.url().endsWith('/strategy/t18776/5/7/BTN/'+hand+'/jam'));
+  await page.locator('.pressure [data-filter=coverage]').selectOption('fields');
+  await page.locator('.pressure [data-filter=field]').selectOption('1000');
+  assert.equal(await page.locator('.pressure [data-filter=id]').inputValue(),'t17468');
+  await page.setViewportSize({width:1280,height:850});
+  await check();
+  assert.deepEqual(errors,[]);
+});
+
 test('PKO rotates a hand with its exact control and ignores the late response of an old selection',async t=>{
   const {page,chunks,errors}=await open(t,'bounty/f17125-BTN/all/enter');
   const hand=page.locator('.ko-filters [data-filter=hand]');
@@ -90,14 +124,20 @@ test('PKO rotates a hand with its exact control and ignores the late response of
   assert.deepEqual(errors,[]);
 });
 
-test('catalogue and pressure-only rows work without downloading hand decisions',async t=>{
-  const {page,chunks,errors}=await open(t,'solutions/icm/200/8/big/single/pressure/1/18703');
-  await page.locator('a[href="/study/pressure/t18703/5/7"]').click();
+test('catalogue, pressure and opening summaries work without downloading hand decisions',async t=>{
+  const {page,chunks,errors}=await open(t,'solutions/icm/200/8/equal-15/single/pressure/1/18776');
+  await page.locator('a[href="/study/pressure/t18776/5/7"]').click();
   await page.locator('.risk-reading').first().waitFor();
-  assert.equal(await page.locator('.risk-strategy [data-review]').count(),0);
+  await page.locator('.risk-strategy [data-review=ft-18776-BTN]').waitFor();
+  assert.equal(await page.locator('.risk-strategy [data-review=ft-18776-BB]').count(),0);
   await page.locator('[data-reverse]').click();
-  assert.ok(page.url().endsWith('/pressure/t18703/7/5'));
+  assert.ok(page.url().endsWith('/pressure/t18776/7/5'));
   assert.deepEqual(chunks,[]);
+  await page.locator('.pressure [data-filter=coverage]').selectOption('fields');
+  await page.locator('[data-panel=opening-fields] table').waitFor();
+  assert.equal(await page.locator('.risk-strategy [data-filter=spot]').inputValue(),'BTN');
+  assert.equal(await page.locator('.pressure [data-filter=hero]').inputValue(),'5');
+  assert.equal(await page.locator('.pressure [data-filter=villain]').inputValue(),'7');
   assert.deepEqual(errors,[]);
 });
 
@@ -148,5 +188,34 @@ test('FT line picker stays in place when changing the seat rotates the table abo
   const after=await line.boundingBox();
   assert.ok(Math.abs(after.y-before.y)<before.height,`line moved from ${before.y} to ${after.y}`);
   assert.equal(await line.evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(errors,[]);
+});
+
+test('an FT seat comparison opens only the chosen peer and keeps the hand in the evidence',async t=>{
+  const {page,chunks,errors}=await open(t,'strategy/t17214/5/7/BTN/all/jam');
+  await page.setViewportSize({width:320,height:824});
+  const panel=page.locator('.risk-strategy');
+  await panel.locator('[data-review=f17214-BTN]').waitFor();
+  const compare=panel.locator('[data-panel=seating]');
+  assert.equal(await compare.count(),1);
+  await compare.locator('summary').click();
+  const select=compare.locator('[data-seating]');
+  await select.selectOption('t17213');
+  await compare.locator('[data-review=f17213-BTN]').waitFor();
+  assert.deepEqual(chunks,[]);
+  await panel.locator('[data-filter=hand]').selectOption('KJs');
+  await compare.getByText(/65\.91%/).first().waitFor();
+  const row=compare.locator('.ft-mix').first();
+  const label=await row.locator('strong').boundingBox();
+  const edge=await row.boundingBox();
+  assert.ok(Math.abs(label.x+label.width-edge.x-edge.width)<2,'action value is aligned with its bar');
+  assert.ok(chunks.length>0&&chunks.length<=3,chunks.join(','));
+  await select.selectOption('t17638');
+  await panel.locator('[data-filter=metric]').selectOption('raise');
+  assert.equal(await select.inputValue(),'t17638');
+  assert.equal(await compare.locator('[data-review=f17213-BTN]').count(),0);
+  await compare.locator('[data-review=f17638-BTN]').click();
+  assert.equal(await panel.locator('[data-ev-hand]').inputValue(),'KJs');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
 });

@@ -80,12 +80,22 @@ def _route(line, role):
     )
 
 
+def _verify_entry(entry):
+    if len(entry) != 13 or sum(sum(g["bins"]) for g in entry.values()) != 22100:
+        raise ValueError("incomplete spread")
+
+
 class SpreadBatch:
     """Receive only replay's verified sides and emit those on published routes."""
 
-    def __init__(self):
-        self._entries = {}
+    def __init__(self, initial=None, *, matchups=()):
+        self._entries = {} if initial is None else dict(initial)
         self._waiting = {}
+        if initial is not None:
+            for entry in self._entries.values():
+                _verify_entry(entry)
+            if self.published(matchups) != initial:
+                raise ValueError("spread baseline does not match report baseline")
 
     def add(self, line, checked, raw):
         actor = order(line["opener"], line["defender"])[checked]
@@ -106,8 +116,7 @@ class SpreadBatch:
             name: family_spread(rows, actor, line["potBb"], remaining)
             for name, rows in groups.items()
         }
-        if len(entry) != 13 or sum(sum(g["bins"]) for g in entry.values()) != 22100:
-            raise ValueError("incomplete spread")
+        _verify_entry(entry)
         self._entries[key] = entry
         # Joining averages loses which flops were actually checked. Keep
         # just the check rates until the other side has passed replay.

@@ -90,6 +90,18 @@ test('vs a single open BTN and SB can cover CO but can both still lose chips to 
   assert.equal(btn.stacks[4],24);
 });
 
+test('CO holding 88 sees two distinct SB pair distributions and only risks 24bb against the larger one',()=>{
+  assert.deepEqual(values('chip_open','99 到 AA'),[25.7,9.6,4.1,18.1]);
+  const lesson=course.find(l=>l.topic==='chip_open');
+  const branch=lesson.nodeIds.filter(id=>lesson.focusByNode?.[id]==='88').map(id=>nodes[id]);
+  assert.deepEqual(branch.map(n=>n.line[0]),['F-F-F-F-R2-F-R6.5-F','F-F-F-F-R2-F-R34-F']);
+  const [small,shove]=branch;
+  assert.equal(small.hands['88'].freq[1],.9202);
+  assert.equal(shove.hands['88'].freq[1],1);
+  const amount=shove.stacks[4]-2;
+  assert.equal(amount/(shove.pot-(34-shove.stacks[4])+amount),.44);
+});
+
 test('squeeze decisions separate SB and BB responses from CO facing the 8bb raise',()=>{
   assert.deepEqual(values('chip_squeeze','小盲直接推'),[-.25,.52,1.92]);
   assert.deepEqual(values('chip_squeeze','CO 跟注'),[-.24,.16,.62]);

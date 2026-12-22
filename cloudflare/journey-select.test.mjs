@@ -35,6 +35,20 @@ test('table labels follow the actual solution and seat order, including referenc
   }
 });
 
+test('the 200-player final table keeps both equal-stack opening books selectable from every seat',()=>{
+  const index=journeyIndex();
+  for(const seat of ['UTG','UTG+1','LJ','HJ','CO','BTN','SB']){
+    const shallow=index.origin('ft-18776-'+seat);
+    const deep=index.origin('ft-19254-'+seat);
+    assert.ok(shallow&&deep,seat);
+    assert.deepEqual([shallow.row.field,deep.row.field],[200,200]);
+    assert.deepEqual([shallow.row.stage,deep.row.stage],['FT','FT']);
+    assert.equal(index.change(shallow,'depth','30').row.roots[seat],'ft-19254-'+seat);
+    assert.equal(index.change(deep,'depth','15').row.roots[seat],'ft-18776-'+seat);
+    assert.deepEqual(index.change(shallow,'seat','SB').row.roots,shallow.row.roots);
+  }
+});
+
 test('a blind-only root records folds before the SB and never borrows the BTN open tree',()=>{
   const text=treeText(['tree','c20-SB','A5s']);
   assert.match(text,/前面都棄牌.*SB/);

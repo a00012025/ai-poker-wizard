@@ -1,16 +1,18 @@
 # 公開 MTT 學堂
 
-[課程地圖](https://ai-poker-wizard.app/study) 用於賽後研究。先讀五章主線，再按行動線選擇延伸文章。每篇都有推導和圖表，讀者能直接閱讀，也能播放牌局、切換手牌和對照情境。網站公開，無須登入，不保存個人紀錄。只提供已發佈的情境。
+[課程地圖](https://ai-poker-wizard.app/study) 用於賽後研究。先讀七章主線，再按行動線選擇延伸文章。每個單元從一個決策開始，在單元裡逐步換位置、碼量、行動或牌面。每篇都有推導和圖表，讀者能直接閱讀，也能播放牌局、切換手牌和對照情境。網站公開，無須登入，不保存個人紀錄。只提供已發佈的情境。
 
 [進階專題](https://ai-poker-wizard.app/study#advanced) 分成翻前、翻牌、轉牌、ICM、決賽桌、PKO 與反例。[ICM 路徑](https://ai-poker-wizard.app/study#advanced/icm) 從全桌 30bb 的 UTG 開池開始，五個賽程入口固定 A9o，接著按順序讀盲位、面對開池、反加注與其他賽制比較。
 
 翻後限定 ChipEV 單挑。ICM 與 PKO 的教學和解庫只到翻前。討論翻前行動的可玩性時，可以推論哪些情況較難實現權益，但不能把 ChipEV 數字標成獎金賽翻後解。
 
-本輪停在 [12 月 20 日的 670 篇審閱版](handoffs/2026-12-20-mtt-review.md)。站主看過後再決定後續範圍。文章、整批報表、單牌面與翻前補解都暫停，沒有自動續作。
+[12 月 20 日的審閱紀錄](handoffs/2026-12-20-mtt-review.md) 對應第一版。[12 月 23 日的基礎課改版](handoffs/2026-12-23-mtt-course.md)涵蓋等碼翻前、非對稱碼量、賽程中的 ICM、決賽桌、PKO、翻牌與轉牌。非盲位學習不開放先入池 limp 的翻前樹。盲戰保留補盲、再加注與全下等實際分支。
 
 ## 分享與 AI 閱讀
 
 頁首只有一個「複製文章」按鈕。文章頁複製完整推導和圖表的 Markdown，保留作者設定的起點。獨立工具會依網址還原手牌、位置和圖表設定。分享特定一手牌時，可複製獨立工具的網址。網站不呼叫模型或傳送訪客輸入。
+
+課程地圖保留完整的純文字索引。從地圖或章節按下「複製文章」才下載 Markdown 目錄，下載失敗可按「重試複製」。[搜尋課程](https://ai-poker-wizard.app/study#search) 顯示符合條件的總數，基礎課程和進階專題各先列 24 筆。可分別展開其餘結果，從文章返回時會保留篩選條件與已展開的清單。
 
 - [全站閱讀索引](https://ai-poker-wizard.app/llms.txt) 與 [Markdown 目錄](https://ai-poker-wizard.app/study.md) 按章節和資料類型列出連結。每個個別網址加上 `.md` 會回傳純文字圖表、單位、假設和來源。
 - 例如[同一個翻前決策](https://ai-poker-wizard.app/study/spot/d30-CO-SB-2/66.md)可以更換最後一段手牌名稱。翻後僅能查詢節點已收錄的牌型。尚未收錄的組合回傳 404。所有查找皆使用隨版本發布的本地摘要。
@@ -22,7 +24,7 @@
 
 | 主題目錄 | `index.js` 的登記位置 |
 | --- | --- |
-| `core/` 基礎課程 | `chapters` 排章節，`followUps` 指定各堂課的延伸閱讀 |
+| `core/` 基礎課程 | `chapters` 排章節，`follow-ups.js` 指定各課的進階選讀與比較角度 |
 | `preflop/` 翻前、`flop/` 翻牌、`turn/` 轉牌、`edges/` 反例 | 各自的 `topics` |
 | `icm/` | `approach` 接近泡沫、`bubblePlay` 泡沫前後與三家攻防、`lateRounds` 泡沫之後 |
 | `final/` 決賽桌 | `firstTable` 入門、`seats` 座位與碼量 |
@@ -52,9 +54,15 @@ import {cutoffReturn} from './cutoff-return.js';
 
 ### 新增基礎章節
 
-在 `content/core/` 寫課文陣列，於同目錄的 `index.js` 匯入，將 `{name,subtitle,description,list}` 加入 `chapters`。章節網址使用 `#chapter/序號`，新增時在末尾接續能保留原有書籤。`catalog.js` 會接好跨章的上一篇和下一篇。
+在 `content/core/` 寫課文陣列，於同目錄的 `index.js` 匯入。`chapters` 的排列決定顯示順序，`chapter(key,name,subtitle,description,units)` 的 `key` 決定固定書籤。課程地圖支援 `#chapter/<key>` 與 `#chapter/<key>/<unit>`。決賽桌和 PKO 插入中段，原有翻牌、轉牌的鍵依舊是 `4`、`5`。`catalog.js` 負責跨單元、跨章的上一篇和下一篇。
 
-每堂核心課指定 `topic` 和 `aim`，並在 `followUps[topic]` 放進階文章的 `id`。目前五章 32 堂對應 `src/training/daily_topics.json` 的每個 `/today` 情境各一次。新增練習情境時一起核對這份對照。如果章節數有變，更新 `documents.js` 的文字目錄說明及 `path.test.mjs` 的預期章節長度。
+每堂核心課指定 `topic` 和 `aim`。`decisionUnits` 將 `src/training/daily_topics.json` 的 32 個 `/today` 情境各對應一堂入門，後面的比較課依相同 `topic` 接在這堂課之後。翻牌另有 4bet 底池的入門和比較課，與 3bet 分開，獨立於 `/today`。決賽桌、PKO 另用 `formatUnits` 按策略問題編排，在後續比較課上用 `unit` 指明要接續的組別。新增練習情境時一起核對這份對照。
+
+課末保留「下一課」的主線，再從這堂課的手牌或決策挑 1 到 3 篇進階比較。到 `content/core/follow-ups.js` 用去掉 `core-` 的課程 ID 登記 `[進階文章 ID, 比較角度]`。例如 `core-rfi-sizing` 選讀 `['defend-switch','換到大盲']`，讓讀者看完開池尺寸後，接著看防守方。新課還沒指定時沿用單元首課的選讀。網頁和 Markdown 共用這份設定，連結標題取自進階文章本身。
+
+翻牌課可在 `sections[].growth` 指定一組或多組 `[決策 ID, 預選下注]`，參見 `core-fourbet`、`post-stacks`。`growth-study.js` 重播翻前到兩人都還沒下注的翻牌。讀者切換實際可選尺寸，或讓兩家過牌，查看假設被跟到轉牌的底池、後手，以及一次推滿和轉河用等比例下注打光的尺寸。這裡只用籌碼守恆計算，沒有把尺寸試算當成 solver 的後續策略。複製文章時保留每一桌的所有試算結果。
+
+轉牌課的 `sections[].riverStudy` 可提供四張公牌 `board`、兩個位置 `seats`、各自可選的兩張底牌列表 `hands` 和預設河牌 `initial`。例如 `core-turn-barrel-nines`。`runout.js` 在建置時逐一驗證底牌與公牌不重複，產生 44 張合法河牌與兩方的最佳五張。`river-study.js` 由同一份結果輸出文章中的互動資料和 Markdown。這是固定兩手牌的攤牌試算，不會替代 solver 依出牌範圍加權的 EV。
 
 在 `cloudflare/` 執行系列測試，核對決策、到達條件、圖表分母、研究連結和關鍵反例。執行 `node --test content.test.mjs advanced-paths.test.mjs path.test.mjs documents.test.mjs` 查漏登、錯分主題、課序及文字版。發布前再跑 `site-modules.test.mjs`、`site.test.mjs` 和相關瀏覽器案例。
 
@@ -86,7 +94,7 @@ import {cutoffReturn} from './cutoff-return.js';
 
 ## 資料更新
 
-單挑翻牌報表已停在第 62 份。若站主確認恢復，先核對[限流紀錄與原始清單](handoffs/2026-12-20-mtt-flop-reports.md)。一次只執行一批，每份報表完成後至少隔兩分鐘，遇到 HTTP 429 立即停。單牌面的解與整批報表分開核對。
+單挑翻牌報表依[限流紀錄與原始清單](handoffs/2026-12-20-mtt-flop-reports.md)逐份核驗。一次只執行一批，每份報表完成後至少隔兩分鐘，遇到 HTTP 429 立即停。HTTP 204 不補成零頻率。單牌面的解與整批報表分開核對。
 
 `src/study/` 負責計算，`scripts/study_*.py` 是離線匯出入口，`cloudflare/study/` 放課程、介面和衍生摘要。公開站只讀打包內容。不要提交 GTOW 憑證、本機快取、原始回應或使用者牌局記錄。重新抓取時限用本人的授權。以下指令由 repo 根目錄執行。
 
@@ -109,12 +117,18 @@ uv run python scripts/agent_change_guard.py --base origin/main
    - `scripts.study_squeeze --depth 30 --all-depths --output-dir <本人暫存目錄> --verify` 純離線重播已暫存的 30 至 100bb 等碼首輪 squeeze。改用 `--merge` 會先核對全部所選碼量的私有重播與匯出，再依原 ID 擴充 `squeeze.json` 和 `continuations.json`，新增行動線寫入 `branches.json`。重複執行保留每一手的原值。`--depth` 可重複指定，`--all-depths` 單獨使用選取 35 至 100bb。
 3. `scripts.study_continuations` 僅查本機 GTOW 快取。可用 `GTO_CACHE_DIR` 指向本人解庫。這一步會重建快取延伸線，先確認有完整來源，避免覆蓋已核對的案例。
 4. `scripts.study_flops` 重建 BB 基準報表。`scripts.study_matchups /tmp/study-lines.json --pending` 離線列出尚未查詢的路徑。過去只取得部分翻牌的回應需要另外核對。已存下原解的批次按[離線重播流程](handoffs/2026-12-20-mtt-flop-reports.md#從本機原解重建)一次比對兩邊的摘要和分布。
+   - `scripts.study_matchup_replay` 使用同一份原始基準和工作清單離線重播。比較更多碼量、位置時，先封存上一批已核對的結果，再以新基準排列這批的請求。已儲存的請求序號只能搭配產生當時的參數、工作清單和基準。
+   - `scripts.study_matchup_replay` 可選 `--depth-examples`、`--position-comparisons` 或 `--coverage`，分別有 66、52、330 份，互相獨立。每批的 `--plan`、離線重播與 `--verify` 須用相同的選項。`--coverage --through 108` 要求前 54 組的兩個角色都取得回應，允許經確認的空回應。之後的檔案如已存在也會核驗。`--require-complete` 則要求整批都有完整報表。不得重新編號或將上一批的空回應排入新批。
+   - `scripts.study_check_reach` 對原清單中部分缺牌的 IP 報表，逐一比對同局、同翻牌的先行者原解。只有每張缺牌都確定沒有過牌組合，才將其餘牌面另列。先在公開資料夾外產出，再以同樣參數加 `--verify` 比對，最後檢查公開欄位並放進 `report-checks.json`。`--require-complete` 要求每條候選路徑都有證據。`matchups.json` 保留原始缺漏狀態。位置矩陣和跨深度折線僅使用完整報表。個別摘要依實際涵蓋的牌面及其花色組合數計算，保留權益合計異常的提示。
 5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非等碼 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。
+   - `scripts.study_final_tables` 以 `--field 200 --matched --mode both --scope open` 核對同座位、相同碼量的決賽桌開池。`--bubble --pressure --modes <本人賽事目錄>` 另查非等碼泡沫桌的泡沫係數與雙向風險溢價，`--bubble` 核對開池。三個任務分開指定 `--output`，以 `--dry-run` 先盤點，再以 `--cache-only` 讀本機，授權時才用 `--fill --limit N`。保存每批對應的證據檔，重播同一批 `--verify` 成功後才 `--publish`。只發布已驗證的完整桌型，沒有接推資料的座位不借用別桌。
    - `scripts.study_expand_tables --approach` 檢查上述五個階段三組碼量的翻前逐手資料。`scripts.study_approach_actions` 核對等碼 2bb 的大盲回應、BTN 再行動及每桌 BB 面對 BTN 4bet 的原生分支。兩者預設離線，按需指定 `--cache-dir`。只在完整核對後以 `--write` 匯出。`--live` 會對缺少的翻前決策發出請求，間隔至少 20 秒。不要和其他取解程序並行。
    - `scripts.study_approach_actions --scope five` 只核對 BB 5bet 全下後的 BTN。等碼 30bb 的 ChipEV 小 4bet 太稀，低於權重門檻的分支不當成棄牌。
    - `scripts.study_open_defences` 重播 315 個首輪決策，其中 42 個沿用已收錄的節點。先用 `--order position --details` 檢查，指定 `--opener`、`--actor` 或 `--stage` 可縮小範圍。`--cache-only` 只接受完全相符的解，`--fill` 需設定 `--limit`，中斷後用相同的 `--output` 續跑。
    - `scripts.study_cold_actions --tier 180` 核對剩 180 人的三張桌。先建主要決策，再加 `--replies` 建回應。最後以完整資料執行 `scripts.study_cold_actions --panels cloudflare/study/third.json` 匯出全站索引，省略限定桌型與回應的參數。
    - `scripts.study_cold_actions --replies` 沿既有 SB、BB 與開池者的實際順序重播接推。預設離線，`--cache-only` 僅寫入已驗證的快取，`--fill` 按需補單點。若原表沒有這個行動、幾乎沒有手牌會走到此處，或解庫回傳空範圍，保留空白。公開工具從已發布決策連接後續回應，`--panels` 只輸出索引。
+   - `scripts.study_family_points --point <跟注決策 ID>=<翻牌>` 會從實際接下最後一次加注的位置往前核對。指定單加注、3bet 或 4bet 底池時，逐步檢查尺寸、兩位存活玩家和中間棄牌，再核對單一牌面的 OOP 決策與過牌後的 IP 決策。若過牌不可達，僅在取得先行者證據後使用 `--oop-only`。重建 `selected-flops.json` 時保留所有舊的指定牌面。
    - `scripts.study_turn_followups` 沿實際走到轉牌的路徑列出待補單挑解。`scripts.study_priced_replies` 查核每個下注尺寸對應的跟棄與加注。兩者預設只讀快取。補齊單一牌面後，用同一份快取依序重建 `scripts.study_equity`、`scripts.study_deals` 和 `node cloudflare/build-reply-equity.mjs`，比對下注前後的實體花色、權重、底池和行動者。
+   - `scripts.study_turn_followups --cache-dir <本人快取目錄> --tier check-raise --details` 固定 `Ks7d2h9c`，核對六條翻牌過牌加注被跟的路徑。`--turn` 可重複指定其他轉牌。若顯示 `needs-price`，先將該列的 `PARENT=CODE` 交給 `scripts.study_priced_replies --street flop --price PARENT=CODE`，以同一快取離線匯出 `--output cloudflare/study/priced-replies.json` 再重播轉牌。兩個命令都只在另加 `--fill --limit N` 時補查，匯出轉牌用 `--output cloudflare/study/turn-followups.json`。比例以翻牌時兩家不撞牌的組合加權，`flop-wager` 算到待查的下注或加注，`flop-complete` 算到翻牌行動結束，兩者都未計入轉牌發牌率。
 6. 單挑勝率表由 `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt --with eval7==0.1.11 python -m scripts.study_showdown` 離線產生。有固定種子，每對不同牌型取 25 萬次，不必隨報表更新重跑。
 7. 更新後核對文章的參考數字、親子節點、報表涵蓋率和公開連結。執行離線驗證，透過既有 Cloudflare site Worker 部署。打包入口為 `cloudflare/bundle-site.mjs`，瀏覽器和伺服器共用同一份資料。

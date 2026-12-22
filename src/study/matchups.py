@@ -10,6 +10,12 @@ from src.solver.tree_policy import select_mtt_analysis_gametype
 from src.study.flops import family, summarize
 
 FLOP_ORDER = POSITION_ORDER[-2:] + POSITION_ORDER[:-2]
+DEPTH_TARGETS = {
+    ("BTN", "BB"): "SRP",
+    ("SB", "BB"): "SRP",
+    ("HJ", "BTN"): "3bet",
+    ("CO", "BTN"): "4bet",
+}
 
 
 def order(opener, defender):
@@ -65,23 +71,34 @@ def collect(source, owner, line, checked, actor):
         for r in rows
     ):
         return {"status": "mismatch"}
+    try:
+        groups = summarize_report(line, actor, rows)
+    except ValueError:
+        return {"status": "incomplete"}
+    return {
+        "url": report_url(params, checked),
+        "groups": {k: compact(v) for k, v in groups.items()},
+    }
+
+
+def report_url(params, checked):
+    history = len(params["preflop_actions"].split("-")) + int(checked)
+    return build_solution_url(dict(params, history_spot=history), "BOARD")
+
+
+def summarize_report(line, actor, rows, *, exclude_examples=()):
     groups = defaultdict(list)
     for row in rows:
         groups[family(row["board"])].append(row)
     groups["all"] = rows
     actions = line["line"].split("-")
     remaining = line["depth"] - max(float(a[1:]) for a in actions if a.startswith("R"))
-    try:
-        summaries = {
-            k: compact(summarize(v, actor, line["potBb"], remaining))
-            for k, v in groups.items()
-        }
-    except ValueError:
-        return {"status": "incomplete"}
-    url = build_solution_url(
-        dict(params, history_spot=len(actions) + int(checked)), "BOARD"
-    )
-    return {"url": url, "groups": summaries}
+    return {
+        k: summarize(
+            v, actor, line["potBb"], remaining, exclude_examples=exclude_examples
+        )
+        for k, v in groups.items()
+    }
 
 
 def matchup(source, owner, line, reports):
@@ -108,20 +125,16 @@ def selected_paths(depths, base, fetch):
     """Teach depth changes for a few fixed HU matchups, without querying the full tree."""
     from src.study.lines import heads_up
 
-    targets = {
-        ("BTN", "BB"): "SRP",
-        ("SB", "BB"): "SRP",
-        ("HJ", "BTN"): "3bet",
-        ("CO", "BTN"): "4bet",
-    }
     for depth in depths:
         spots = {
-            pair: pot for pair, pot in targets.items() if f"c{depth}-{pair[0]}" in base
+            pair: pot
+            for pair, pot in DEPTH_TARGETS.items()
+            if f"c{depth}-{pair[0]}" in base
         }
         if not spots:
             continue
         for row in heads_up(depth, base, fetch, {}, spots=spots):
-            if targets[row["opener"], row["defender"]] == row["pot"]:
+            if spots[row["opener"], row["defender"]] == row["pot"]:
                 yield row
 
 

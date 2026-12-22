@@ -211,7 +211,10 @@ test("a shared article URL serves its question, chart numbers and reasoning with
   assert.ok(!text.includes('secret-marker'));
   const html=await (await open('/study/lesson/two-pair')).text();
   assert.ok(html.includes('62s')&&html.includes("0.379bb")&&html.includes('rel="alternate"'));
-  assert.ok((await (await open('/study')).text()).includes('/study/lesson/two-pair'));
+  const map=await (await open('/study')).text();
+  const state=JSON.parse(map.match(/id="reader-data">([^<]+)<\/script>/)[1]);
+  assert.ok(map.match(/<details class="policy">([\s\S]+?)<\/details>/)[1].includes('/study/lesson/two-pair.md'));
+  assert.ok(!Object.hasOwn(state,'doc'),'the full index must not travel a second time inside the reader state');
   assert.equal((await open('/study/lesson/constructor')).status,404);
 });
 test("a selected spot can be read as markdown with fold and call equity context, ignoring unexpected parameters",async()=>{
@@ -250,7 +253,7 @@ test('the first paint offers the actual first lesson before the directory and an
   const cta=page.match(/<a[^>]+class="[^"]*primary[^"]*"[^>]*>/);
   assert.ok(cta && cta[0].includes('/study/lesson/core-rfi'));
   assert.ok(page.indexOf('/study/lesson/core-rfi') < page.indexOf('/study/lesson/two-pair'));
-  assert.equal(page.match(/data-chapter="/g).length,5);
+  assert.equal(page.match(/data-chapter="/g).length,7);
   assert.doesNotMatch(page.slice(0,cta.index),/no limp|實戰選讀/i);
 });
 
@@ -258,7 +261,9 @@ test('a reader can see the lesson figures, actual table, previous and next pages
   const html=await (await open('/study/lesson/core-icm-squeeze')).text();
   assert.match(html,/<figure[^>]*class="chart"/);
   assert.match(html,/<[^>]*class="table-scene"/);
-  assert.match(html,/class="next-read" href="\/study\/lesson\/core-icm-bvb-preflop"/);
+  assert.match(html,/class="next-read" href="\/study\/lesson\/core-bubble-middle-pairs"/);
+  const last=await (await open('/study/lesson/core-bubble-sevens')).text();
+  assert.match(last,/class="next-read" href="\/study\/lesson\/core-icm-bvb-preflop"/);
   assert.ok(html.includes('SB')&&html.includes('BTN 跟注'));
 });
 

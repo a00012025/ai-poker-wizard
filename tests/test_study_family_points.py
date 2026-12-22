@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from requests import HTTPError, Response
 
-from scripts.study_equity import _cache_path
+from scripts.study_equity import FAMILY_INPUTS, _cache_path
 from scripts.study_family_points import _reader_sources
 from src.hands.position_constants import POSITION_ORDER
 from src.solver.strategy import combo_index_for_hand
@@ -19,7 +19,7 @@ from src.study.nodes import extract
 @pytest.fixture(scope="module")
 def base():
     folder = Path(__file__).parents[1] / "cloudflare/study"
-    return _reader_sources(folder, include_families=False)
+    return _reader_sources(folder, FAMILY_INPUTS)
 
 
 def test_reader_grid_reuses_both_streets_without_extending_bets(base):

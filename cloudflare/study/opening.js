@@ -31,7 +31,7 @@ function mix(n,key,markup=false){
 }
 
 export function openingState(lesson,data){
-  if(!lesson.openingStudy&&lesson.topic!=='rfi')return;
+  if(!lesson.openingStudy&&lesson.id!=='core-rfi')return;
   // The server already has full nodes. In the reader, build each grid only
   // when the table or depth ribbon first shows its seat.
   if(data.keys){
@@ -113,7 +113,76 @@ export function openingMap(s){
     <div class="open-range hand-matrix range-actions" role="group" aria-label="選擇起手牌">${grid(s)}</div>
     <small>上方是整個範圍的比例。底色代表最常用的行動，色條顯示混合比例。選一格，再換位置或碼量。</small>
     <output aria-live="polite">${detail(s)}</output>
-  </div>`;
+  </div>
+  <figure class="open-cross">${crossGrid(s)}</figure>`;
+}
+
+function crossRows(s){
+  const depths=s.bookDepths(s.book);
+  const picks=s.book==='multi'?[8,9,10,17,20,30,50,100]:[11,15,19,30,45,70,130,200];
+  return depths.filter(d=>s.allDepths||d===s.depth||picks.includes(d));
+}
+
+function crossHint(s){
+  // Compare only the six no-limp seats. In the small blind even the
+  // cheapest way to enter changes, so its defence is a separate question.
+  const seats=s.seats.slice(0,-1);
+  const row=seats.map((_,i)=>parts(s.node(i),s.key));
+  const changes=seats.slice(1).flatMap((to,i)=>['fold','jam'].map(k=>{
+    const freq=r=>k==='fold'?r.open+r.jam:r.jam;
+    const a=freq(row[i]),b=freq(row[i+1]);
+    return {from:seats[i],to,a,b,k,gap:Math.abs(a-b)};
+  }));
+  const {from,to,k,a,b,gap}=changes.sort((a,b)=>b.gap-a.gap)[0];
+  if(gap<.001)return '從 UTG 到 BTN，這手牌的打法幾乎相同。換一個碼量再看。';
+  return '從 '+from+' 往後移到 '+to+'，'+s.key+' 的'+(k==='fold'?'入池':'直接全下')+'率從 '+pct(a)+' 變成 '+pct(b)+'。';
+}
+
+export function crossText(s){
+  return ['### '+s.key+' · 位置與碼量',
+    ...s.bookDepths(s.book).map(d=>d+'bb　'+s.seats.map(p=>
+      p+' '+mix(s.nodes[s.openingID(s.book,d,p)],s.key)
+    ).join(' ／ '))].join('\n');
+}
+
+function crossGrid(s){
+  const {book,seats,key,depth,seat,nodes,openingID}=s;
+  const headers=seats.map(p=>`<span class="${p===seat?'lit':''}">${p}</span>`).join('');
+  const rows=crossRows(s).map(d=>
+    `<span class="${depth===d?'lit':''}">${d}</span>`+seats.map(p=>{
+      const match=depth===d&&seat===p;
+      const n=nodes[openingID(book,d,p)];
+      const title=p+' '+d+'bb，'+key+'，'+mix(n,key);
+      return `<button type="button" data-cross="${p},${d}" aria-pressed="${match}" tabindex="${match?0:-1}" aria-label="${title}" title="${title}">${track(parts(n,key))}</button>`;
+    }).join('')
+  ).join('');
+  return `<figcaption>${key} · 位置與碼量</figcaption>
+    <small>${bookTitle(book)}。橫看同一手牌換位置，直看同一個位置換碼量。點一格，上方的範圍和牌桌會一起切換。</small>
+    <div class="ribbon-legend">${Object.keys(names).map(k=>`<span style="--chip:${colors[k]}">${names[k]}</span>`).join('')}</div>
+    <div class="cross-grid" role="group" aria-label="${key} 在各個位置的打法"><span>bb</span>${headers}${rows}</div>
+    <output aria-live="polite"><b>${seat} · ${depth}bb · ${key}　${mix(source(s),key,true)}</b>${crossHint(s)}</output>
+    <button type="button" data-more-depths aria-expanded="${!!s.allDepths}">${s.allDepths?'只看代表碼量':'展開全部 '+s.bookDepths(book).length+' 種碼量'}</button>`;
+}
+
+function enableCross(el,s,set){
+  const move=(p,d)=>set({seat:p,depth:+d},'.cross-grid [aria-pressed=true]');
+  el.onclick=event=>{
+    const btn=event.target.closest('button');
+    if(btn?.hasAttribute('data-more-depths')){
+      s.allDepths=!s.allDepths;
+      el.innerHTML=crossGrid(s);
+      el.querySelector('[data-more-depths]').focus({preventScroll:true});
+    }else if(btn?.dataset.cross)move(...btn.dataset.cross.split(','));
+  };
+  el.onkeydown=event=>{
+    if(!event.target.dataset.cross)return;
+    const steps={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+    if(!Object.hasOwn(steps,event.key))return;
+    event.preventDefault();
+    const [x,y]=steps[event.key],depths=crossRows(s);
+    const nextSeat=s.seats[s.seats.indexOf(s.seat)+x],nextDepth=depths[depths.indexOf(s.depth)+y];
+    if(nextSeat&&nextDepth)move(nextSeat,nextDepth);
+  };
 }
 
 function ribbonContent(s){
@@ -151,6 +220,7 @@ export function exampleRows(rows,state){
 export function enableOpening(el,lesson,s,show,onChange){
   const root=el.querySelector('.opening-map');
   const ribbon=el.querySelector('.ribbon-body');
+  const cross=el.querySelector('.open-cross');
   if(!root&&!ribbon)return;
   const gridEl=root?.querySelector('.open-range');
   const switches=el.querySelectorAll('[data-book]');
@@ -171,6 +241,7 @@ export function enableOpening(el,lesson,s,show,onChange){
     }
     onChange?.(s);
     if(ribbon)ribbon.innerHTML=ribbonContent(s);
+    if(cross)cross.innerHTML=crossGrid(s);
     if(restore)el.querySelector(restore)?.focus({preventScroll:true});
   }
   function set(next,restore){
@@ -182,6 +253,7 @@ export function enableOpening(el,lesson,s,show,onChange){
     }else show(s.seat,s.key);
     draw(restore);
   }
+  if(cross)enableCross(cross,s,set);
   switches.forEach(btn=>btn.onclick=()=>{
     if(btn.dataset.book!==s.book)set({book:btn.dataset.book});
   });

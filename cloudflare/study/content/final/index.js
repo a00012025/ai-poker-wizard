@@ -1,3 +1,9 @@
+import {fieldLessons} from './field-lessons.js';
+import {equalSeats} from './seat-equal.js';
+import {shortSeats} from './seat-short.js';
+import {middleSeats} from './seat-middle.js';
+import {cutoffSeats} from './seat-cutoff.js';
+import {blindSeats} from './seat-blinds.js';
 import {finalDuelLessons} from './final-duel-lessons.js';
 import {coverageLessons} from './coverage-lessons.js';
 import {finalLessons} from './final-lessons.js';
@@ -17,6 +23,8 @@ export const firstTable=[
 ];
 
 export const seats=[
+  {key:'ft-cross-queen',list:fieldLessons,
+    name:'200 人賽和千人賽的決賽桌',summary:'同樣八家等碼，追蹤 15bb 按鈕的 Q5s、HJ 留下的 5bb，以及小盲從 15bb 到 30bb 的兩條分界。'},
   {key:'third-final-even-king',list:thirdFinalEven,
     name:'決賽桌八人都拿 30bb，誰先承擔淘汰風險？',summary:'從 UTG 開到 2bb，看小盲為什麼把全下集中在 AK。接著換 CO 開池，先看大盲拿 AQo 的冷 4bet，再找出小盲加到 6bb 時，CO 為什麼推 TT 和 QQ，卻留下 JJ。'},
   {key:'third-final-near-nine',list:thirdFinalLessons,
@@ -29,6 +37,8 @@ export const seats=[
     name:'誰的籌碼能淘汰誰',summary:'讓 40 組決賽桌各打三次。同樣的位置和籌碼，從 ChipEV 換成一般賽、再加上賞金，哪些手牌值得改打？'},
   {key:'final-duel-last-blind',list:finalDuelLessons,
     name:'決賽桌，換回 ChipEV 會怎麼打？',summary:'跟著 BTN 手上的 22 看留下最後 1bb 有什麼用。再換到兩個大碼、能覆蓋全桌的 BB 和等碼盲位，對照同一桌、同一個價錢下的選擇。'},
+  {key:'seat-wheel',list:[...equalSeats,...shortSeats,...middleSeats,...cutoffSeats,...blindSeats],
+    name:'換了座位，原本會推的牌去哪了？',summary:'從等碼的 A2s 和 A9s 出發，追蹤最大碼與短碼換座後，哪些牌改開小、哪些直接蓋掉。最後固定小盲 10bb，換兩個大盲，拆開看 87o、AQs 和 88。'},
   {key:'rotation-lojack',list:rotationLessons,
     name:'決賽桌換座位',summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
   {key:'ft-size',list:shortFinal,

@@ -5,7 +5,7 @@ import json
 import time
 from collections import Counter
 
-from scripts.study_equity import cached_solution
+from scripts.study_equity import PRICE_INPUTS, cached_solution
 from scripts.study_family_points import (
     _Batch,
     _batch_options,
@@ -15,7 +15,8 @@ from scripts.study_family_points import (
     _write,
 )
 from src.study.course import postflop_params
-from src.study.turn_followups import COMPARISONS, TIERS, scan
+from src.study.turn_followups import scan
+from src.study.turn_routes import TIERS
 
 
 def _options(argv):
@@ -26,23 +27,31 @@ def _options(argv):
         action="append",
         default=[],
         help="Default: first/core/kings. Opt in to families (9c across all flops) "
-        "or compare (contrasting turn cards at c30-BTN). Repeatable.",
+        "or compare (contrasting turn cards at c30-BTN) or check-raise "
+        "(Ks7d2h9c after a called check-raise on six lines). Repeatable. "
+        "Use selected alone for named lines, one board and explicit flop actions.",
     )
     parser.add_argument("--line", action="append", default=[], help="e.g. c30-BTN")
-    parser.add_argument("--board", choices=COMPARISONS, action="append", default=[])
+    parser.add_argument(
+        "--board",
+        action="append",
+        default=[],
+        help="A representative flop, or a single public flop for --tier selected.",
+    )
     parser.add_argument("--branch", choices=("xx", "call"))
     parser.add_argument(
         "--turn",
         action="append",
         default=[],
-        help="Override the families/compare card list, e.g. 6c. Repeatable.",
+        help="Choose turn cards outside the legacy waves, e.g. 6c. Repeatable.",
     )
     parser.add_argument(
         "--flop-actions",
         action="append",
         default=[],
-        help="Override families/compare with an exact line, e.g. X-X, R1.9-C "
-        "or X-R1.9-C. Otherwise select the largest joint called branch. Repeatable.",
+        help="For selected or to override families/compare, give e.g. X-X, R1.9-C, "
+        "X-R1.9-C or X-R1.9-R7.1-C. Otherwise select the largest joint called "
+        "opening bet. Repeatable.",
     )
     args = _batch_options(parser, argv, minimum_interval=20)
     if args.fill and not args.tier:
@@ -53,13 +62,10 @@ def _options(argv):
 
 
 def _sources(folder):
-    base = _reader_sources(folder, include_families=True)
-    prices = folder / "priced-replies.json"
-    if prices.exists():
-        replies = json.loads(prices.read_text())
-        if base.keys() & replies.keys():
-            raise ValueError("Duplicate price IDs")
-        base.update(replies)
+    inputs = PRICE_INPUTS
+    if (folder / "priced-replies.json").exists():
+        inputs += ("priced-replies",)
+    base = _reader_sources(folder, inputs)
     target = folder / "turn-followups.json"
     prior = json.loads(target.read_text()) if target.exists() else {}
     return base, prior
@@ -68,7 +74,7 @@ def _sources(folder):
 def _summary(states, details):
     if details:
         for s in states:
-            stage = "flop-bet" if s.status == "needs-price" else "flop-complete"
+            stage = "flop-wager" if s.status == "needs-price" else "flop-complete"
             route = s.route
             print(
                 s.status,

@@ -1,9 +1,8 @@
 import nodes from '../../data.js';
 import {squeezeOpening} from '../../coverage.js';
 import {handEV,gap} from '../../frequency.js';
-import {classes,classSize} from '../../hand-classes.js';
+import {available,classes,classSize} from '../../hand-classes.js';
 import {chart} from '../../lesson-chart.js';
-import {available} from '../../opposition.js';
 import {comboWeight,rate} from '../../third-weights.js';
 import showdown from '../../showdown.json' with {type:'json'};
 

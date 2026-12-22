@@ -14,6 +14,15 @@ import {hijackTurnLessons} from './hijack-turn-lessons.js';
 import {kingTurnLessons} from './king-turn-lessons.js';
 import {limpTurnLessons} from './limp-turn-lessons.js';
 import {positionTurnLessons} from './position-turn-lessons.js';
+import {raisedButton} from './raised-button.js';
+import {raisedDepth} from './raised-depth.js';
+import {raisedHijack} from './raised-hijack.js';
+import {raisedIsolation} from './raised-isolation.js';
+import {raisedSeats} from './raised-seats.js';
+import {seatedAce} from './seated-ace.js';
+import {seatedBlind} from './seated-blind.js';
+import {seatedCutoff} from './seated-cutoff.js';
+import {seatedSeven} from './seated-seven.js';
 import {turnCourse} from './turn-course.js';
 import {turnPriceBlinds} from './turn-price-blinds.js';
 import {turnPriceDepth} from './turn-price-depth.js';
@@ -66,4 +75,22 @@ export const topics=[
     name:'兩盲在轉牌怎麼選尺寸？',summary:'比較小盲開池、補盲和大盲隔離。從半池看到超池，分清楚一手牌有多常打，以及它在下注範圍裡占多少。'},
   {key:'turn-price-reraised-queens',list:turnPriceReraised,
     name:'30bb 打 3bet 底池，轉牌能打光嗎？',summary:'翻牌誰先打，會改變轉牌願意推的組合。拿 AA 面對不同位置的全下，再看 T9、Q9 和 TT 怎麼選。'},
+  {key:'seated-turn-eight-seven',heading:'同一張 9☘️，換一條翻牌路線',list:seatedAce,
+    name:'30bb，HJ 在 A62 跟過一筆小注',summary:'拿 87 轉出雙頭順，換成 K6 面對四分之一池。各打一次翻牌雙過與下注跟注，找出散牌和暗三條去了哪裡。'},
+  {key:'seated-turn-button',list:seatedSeven,
+    name:'765 轉出第三張梅花，換座位打 AT',summary:'先站到 BTN 的位置選第二槍，再換 HJ 算能不能跟。手上換一張梅花，誰最害怕被推？'},
+  {key:'seated-turn-ace-jack',list:seatedBlind,
+    name:'80bb，小盲跟完 LJ 的 4bet',summary:'從 A62 的頂對到 765 的順子，先找出願意跟的口袋對。再看看小盲過牌以後，哪幾組牌會主動下注。'},
+  {key:'seated-turn-ace-queen',list:seatedCutoff,
+    name:'80bb，CO 的 AQ 推進 BTN 的 Q9',summary:'在 765 的 4bet 底池各坐一邊。先算 A 高的全下收益，再算頂對要遇到多少半詐唬才有錢跟。'},
+  {key:'raised-turn-jack-ten',heading:'K72 過牌加注被跟，兩家再交手',list:raisedHijack,
+    name:'3bet 底池只剩三分之一池',summary:'先拿 JT 接全下，再換到 BTN 選 AA、AK 和 KK 的價格。最後讓 HJ 先打十分之一池，算 A 高能跟到哪裡。'},
+  {key:'raised-turn-draws',list:raisedIsolation,
+    name:'盲戰隔離加注後，四分之一池或半池？',summary:'小盲三手雙頭順各自怕哪一對？再換到大盲拿 88 和 TT，看看一對 9 都用什麼價格下注。'},
+  {key:'raised-turn-queens',list:raisedSeats,
+    name:'固定 7.3bb，把開池者從 LJ 換到 BTN',summary:'大盲過牌，QQ 和 TT 輪流收薄價值。遇到大盲先打，拿 K8 回頭看翻前，查暗三條 2 還在不在。'},
+  {key:'raised-turn-nine',list:raisedButton,
+    name:'30bb，BTN 跟完加注，誰願意再付一筆？',summary:'9☘️ 上拿 JT、QT 和 86 接兩個價格。7☘️ 上用 AQ 試一筆小注，再到 A☘️ 看大盲的 KQ 怎麼抓詐唬。'},
+  {key:'raised-turn-depth',list:raisedDepth,
+    name:'20bb 和 50bb，換邊算同一張 9☘️',summary:'先用 AA、AK 和 K8 比較平跟、加注和全下。再坐回大盲，用 A7、Q7 和 87 看第三對還能拿幾張牌反超。'},
 ];

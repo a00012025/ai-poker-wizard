@@ -9,7 +9,9 @@ import {preflopIndex,buildPreflopIndex,preflopEdge} from './preflop-index.js';
 const equal=(a,b)=>a?.length===b.length&&b.every((v,i)=>a[i]===v);
 const groups=new Map(catalogue.map(g=>[g.gametype,g]));
 const stack=(row,seat)=>row.stacks[seats.indexOf(seat)];
-const treeOf=id=>id.replace(/^br-/,'').split('-')[0];
+// Opening ids end in the acting seat. The table part can contain a dash
+// (ft-18776). A fold-through blind entry instead names the previous branch.
+const treeOf=id=>id.startsWith('br-')?id.split('-')[1]:id.slice(0,id.lastIndexOf('-'));
 
 function isOpener(n){
   if(n?.street!=='preflop'||n.board||!equal(n.positions,seats))return false;

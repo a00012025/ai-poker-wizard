@@ -1,4 +1,4 @@
-"""Offline CO blocker experiments, not a description of any solver's assumptions.
+"""Independent offline fold-conditioning estimates for the CO, BTN and blind lessons.
 
 Every 169-class strategy treats suits of the same class identically. We can
 fix a representative holding, expand each shover's classes into physical holdings and enumerate
@@ -6,13 +6,13 @@ all C(48,5) legal boards for each. Ties count half. For conditioning on folds,
 see bunching.cpp. Every sampled hand and the board are mutually disjoint.
 """
 
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from math import comb, fsum, isfinite, sqrt
 from pathlib import Path
 from statistics import stdev
-import subprocess
 from tempfile import TemporaryDirectory
 
 from src.hands.position_constants import POSITION_ORDER
@@ -24,6 +24,11 @@ CALL = 27.9
 CHECKS = ("33", "ATo", "KJs", "A5s")
 BOARDS = comb(48, 5)
 GROUPS = ("pairs", "aqAk")
+BUTTON_HANDS = ("44", "55", "66", "AJo", "AKo", "QJs", "QTs", "T9s", "A9o", "KQo")
+BUTTON_FOLDS = ["f7979-" + seat for seat in POSITION_ORDER[:5]] + ["cold-7979-BTN-SB"]
+BUTTON_OPEN = "f7979-BTN"
+BLIND_FOLDS = ["as20-" + seat for seat in POSITION_ORDER[:6]]
+BLIND_HANDS = ("65o", "54s", "98s", "K5o", "22", "33")
 
 
 @dataclass
@@ -38,21 +43,23 @@ class Profile:
     folds: list[dict[str, float]]
 
 
-def _check(node, actor, line, pot):
+def _check(node, actor, line, pot, game="MTTGeneral", stacks=None):
+    if stacks is None:
+        stacks = [30] * 8
     if (
         node["actor"] != actor
         or node["line"] != [line, "", ""]
         or node["mode"] != "ChipEV"
-        or node["gametype"] != "MTTGeneral"
-        or node["stacks"] != [30] * 8
-        or node["depth"] != 30
+        or node["gametype"] != game
+        or node["stacks"] != stacks
+        or node["depth"] != stacks[POSITION_ORDER.index(actor)]
         or node["positions"] != POSITION_ORDER
         or node["unit"] != "bb"
         or node["board"]
         or node["street"] != "preflop"
         or node["pot"] != pot
     ):
-        raise ValueError(f"Unexpected 30bb seat or line at {actor} {line}")
+        raise ValueError(f"Unexpected seat or line at {actor} {line}")
 
 
 def _strategy(node, action):
@@ -60,26 +67,47 @@ def _strategy(node, action):
     if node["hands"].keys() != _CLASS_INDICES.keys() or codes.count(action) != 1:
         raise ValueError(f"Need the complete 169-class {action} strategy for {node['actor']}")
     idx = codes.index(action)
+    weighted = node["gametype"] == "MTTGeneral_8m"
     result = {}
     for name, row in node["hands"].items():
         reach, freq = row["reach"], row["freq"]
         if (
             len(freq) != len(codes)
             or not all(type(x) in (int, float) and 0 <= x <= 1 for x in freq)
-            or abs(fsum(freq) - 1) > len(freq) * 5e-6 + 1e-9
+            or abs(fsum(freq) - 1) > len(freq) * (5e-5 if weighted else 5e-6) + 1e-9
             # These seats have not acted before. Rounded partial mixes may
             # sum to 1.005 (BTN 99) rather than exactly one.
             or not 0.99 <= reach / len(_CLASS_INDICES[name]) <= 1.01
         ):
             raise ValueError(f"Invalid preflop strategy for {name}")
-        # Fold likelihood is conditional on the deal. Weight the starting
-        # shove range by the published class mass, not by class count.
-        result[name] = freq[idx]
+        # The single-size tables report four-decimal action masses.
+        # Recover the conditional rate before weighting a shove by reach.
+        if weighted and abs(fsum(freq) - reach / len(_CLASS_INDICES[name])) > 1e-9:
+            raise ValueError(f"Unexpected action mass for {name}")
+        result[name] = freq[idx] / fsum(freq) if weighted else freq[idx]
         if action == "RAI":
             result[name] *= reach / len(_CLASS_INDICES[name])
     if not any(result.values()):
         raise ValueError(f"Unreachable action {action}")
     return result
+
+
+def _validate_jam(nodes, key, decision, heroes, code="RAI"):
+    answer = nodes.get(decision, {})
+    if (
+        answer.get("parent") != key
+        or [a["code"] for a in answer["actions"]] != ["F", "C"]
+        or not any(a["code"] == code and a["jam"] and a["freq"] > 0 for a in nodes[key]["actions"])
+    ):
+        raise ValueError(f"No exact call after {key}")
+    for hero in heroes:
+        hand = answer["hands"].get(hero, {})
+        if (
+            not hand.get("reach", 0) > 0
+            or len(hand["ev"]) != 2
+            or not all(map(isfinite, hand["ev"]))
+        ):
+            raise ValueError(f"No exact final price for {hero} after {key}")
 
 
 def profiles(nodes, hero="AJo"):
@@ -98,19 +126,7 @@ def profiles(nodes, hero="AJo"):
         seat = POSITION_ORDER[5 + i]
         _check(nodes[key], seat, line, 4.6)
         decision = f"d30-CO-{seat}-3jam"
-        answer = nodes.get(decision, {})
-        hand = answer.get("hands", {}).get(hero, {})
-        if (
-            answer.get("parent") != key
-            or [a["code"] for a in answer["actions"]] != ["F", "C"]
-            or not any(
-                a["code"] == "RAI" and a["jam"] and a["freq"] > 0 for a in nodes[key]["actions"]
-            )
-            or not hand.get("reach", 0) > 0
-            or len(hand["ev"]) != 2
-            or not all(map(isfinite, hand["ev"]))
-        ):
-            raise ValueError(f"No exact final CO decision after {key}")
+        _validate_jam(nodes, key, decision, [hero])
         pot = 34.6 - i * 0.5
         end = line + "-RAI"
         _check(nodes[decision], "CO", end + "-F" * (2 - i), pot)
@@ -144,6 +160,46 @@ def profiles(nodes, hero="AJo"):
             )
         )
     return result
+
+
+def button_profile(nodes):
+    """Keep the 2bb BTN open separate from the 2.1bb CO tree."""
+    game = "MTTGeneral_8m"
+    for i, key in enumerate(BUTTON_FOLDS[:5] + [BUTTON_OPEN]):
+        _check(nodes[key], POSITION_ORDER[i], "-".join(["F"] * i), 2.5, game)
+        if nodes[key]["parent"] != (BUTTON_FOLDS[i - 1] if i else None):
+            raise ValueError(f"Wrong sequence of folds at {key}")
+    opened = _strategy(nodes[BUTTON_OPEN], "R2")
+    if not all(opened.get(hero) for hero in BUTTON_HANDS):
+        raise ValueError("A studied BTN hand never opens to 2bb")
+    jam = "ap-7979-BTN-BB-R2"
+    decision = jam + "-RAI"
+    for key, actor, suffix in [(BUTTON_FOLDS[-1], "SB", ""), (jam, "BB", "-F")]:
+        _check(nodes[key], actor, "F-F-F-F-F-R2" + suffix, 4.5, game)
+        if nodes[key]["parent"] != BUTTON_OPEN:
+            raise ValueError(f"Wrong opener for {actor}")
+    _validate_jam(nodes, jam, decision, BUTTON_HANDS)
+    _check(nodes[decision], "BTN", "F-F-F-F-F-R2-F-RAI", 33.5, game)
+    shoves = _strategy(nodes[jam], "RAI")
+    if not shoves["88"]:
+        raise ValueError("88 cannot shove")
+    folds = [_strategy(nodes[k], "F") for k in BUTTON_FOLDS]
+    return Profile("BB", jam, decision, 61.5, BUTTON_FOLDS[4:], [], shoves, folds)
+
+
+def blind_profile(nodes):
+    """BB risks its last 3bb. SB has 14bb but cannot offer more than 4bb."""
+    stacks = [50, 18, 22, 24, 16, 12, 14, 4]
+    jam = "br-as20-BTN-F"
+    decision = jam + "-R4"
+    for i, key in enumerate(BLIND_FOLDS + [jam]):
+        _check(nodes[key], POSITION_ORDER[i], "-".join(["F"] * i), 2.5, "MTTGeneral_8m", stacks)
+        if nodes[key]["parent"] != (BLIND_FOLDS[i - 1] if i else None):
+            raise ValueError(f"Wrong sequence of folds at {key}")
+    _check(nodes[decision], "BB", "-".join(["F"] * 6 + ["R4"]), 6, "MTTGeneral_8m", stacks)
+    _validate_jam(nodes, jam, decision, BLIND_HANDS, "R4")
+    folds = [_strategy(nodes[key], "F") for key in BLIND_FOLDS]
+    return Profile("SB", jam, decision, 9, [], [], _strategy(nodes[jam], "R4"), folds)
 
 
 def ratio(numerators, weights):
@@ -228,7 +284,7 @@ def anchored(numerators, weights, observations):
     return fsum(estimates) / len(estimates), stdev(estimates) / sqrt(len(estimates))
 
 
-def _summarize(output, n, batches, use_anchors):
+def _summarize(output, n, batches, use_anchors, hit_base):
     # W is the product of conditional mean fold probabilities. E[W] is the
     # probability of the observed folds under the original deck distribution.
     # e(V) is the exact two-hand showdown equity for a given opponent V.
@@ -256,13 +312,13 @@ def _summarize(output, n, batches, use_anchors):
             change = fsum(composition) / fsum(mass)
             boards = fsum(runout) / fsum(mass)
         steps.append(
-            dict(
-                folds=count,
-                equity=base + delta,
-                margin=1.96 * se,
-                composition=change,
-                runout=boards,
-            )
+            {
+                "folds": count,
+                "equity": base + delta,
+                "margin": 1.96 * se,
+                "composition": change,
+                "runout": boards,
+            }
         )
     groups = {}
     for i, key in enumerate(GROUPS):
@@ -277,18 +333,24 @@ def _summarize(output, n, batches, use_anchors):
         else:
             fraction, share_error = ratio(weights, mass)
             equity, equity_error = ratio(earned, weights)
-        groups[key] = dict(
-            baseShare=share,
-            share=fraction,
-            shareMargin=1.96 * share_error,
-            baseEquity=won / share,
-            equity=equity,
-            margin=1.96 * equity_error,
-        )
-    return dict(base=base, steps=steps, groups=groups)
+        groups[key] = {
+            "baseShare": share,
+            "share": fraction,
+            "shareMargin": 1.96 * share_error,
+            "baseEquity": won / share,
+            "equity": equity,
+            "margin": 1.96 * equity_error,
+        }
+    result = {"base": base, "steps": steps, "groups": groups}
+    if hit_base is not None:
+        rate, error = ratio([row[-1] for row in block], mass)
+        result["hits"] = {"base": hit_base, "rate": rate, "margin": 1.96 * error}
+    return result
 
 
-def simulate(shoves, folds, *, hero="AJo", batches, per_batch, seed, direct=False, exe=None):
+def simulate(
+    shoves, folds, *, hero="AJo", batches, per_batch, seed, direct=False, exe=None, track_hits=False
+):
     """Choose the weighted proposal or a uniform, independently weighted replay."""
     if batches < 2 or per_batch < 1 or not 0 <= seed < 2**64:
         raise ValueError("Invalid simulation parameters")
@@ -297,6 +359,12 @@ def simulate(shoves, folds, *, hero="AJo", batches, per_batch, seed, direct=Fals
     use_anchors = hero != "AJo" and not direct
     if hero not in _CLASS_INDICES or use_anchors and (batches < 4 or batches % 2):
         raise ValueError("Need a valid hand and paired proposal batches")
+    hit_base = None
+    if track_hits:
+        if any(weight and set(hero[:2]) & set(hand[:2]) for hand, weight in shoves.items()):
+            raise ValueError("Counting unobstructed outs needs distinct ranks")
+        outs = 2 if len(hero) == 2 else 6
+        hit_base = 1 - comb(48 - outs, 5) / BOARDS
     holding = (hero[0] + "c", hero[1] + ("c" if hero.endswith("s") else "d"))
     header = [_CARD_INDEX[c] for c in holding] + [
         batches,
@@ -309,7 +377,38 @@ def simulate(shoves, folds, *, hero="AJo", batches, per_batch, seed, direct=Fals
     text = " ".join(map(str, header)) + "\n" + "\n".join(_expand(shoves, folds)) + "\n"
     with compiled() if exe is None else nullcontext(exe) as binary:
         output = subprocess.check_output([binary], text=True, input=text)
-    return _summarize(output, len(folds), batches, use_anchors)
+    return _summarize(output, len(folds), batches, use_anchors, hit_base)
+
+
+def verify_sample(result, check):
+    """Compare two independent estimates at six combined standard errors."""
+
+    def compare(a, b, key, margin="margin"):
+        se = sqrt(a[margin] ** 2 + b[margin] ** 2) / 1.96
+        if abs(a[key] - b[key]) > 6 * se + 1e-12:
+            raise ValueError(f"Direct sampling disagrees on {key}: {a[key]} vs {b[key]}")
+
+    for a, b in zip(result["steps"], check["steps"], strict=True):
+        compare(a, b, "equity")
+    for name, group in result.get("groups", {}).items():
+        other = check["groups"][name]
+        compare(group, other, "share", "shareMargin")
+        compare(group, other, "equity")
+    if "hits" in result:
+        compare(result["hits"], check["hits"], "rate")
+
+
+def _replay(shoves, folds, seed, verify_seed, **options):
+    result = simulate(shoves, folds, seed=seed, **options)
+    if verify_seed is not None:
+        check = simulate(shoves, folds, seed=verify_seed, direct=True, **options)
+        try:
+            verify_sample(result, check)
+        except ValueError as error:
+            raise ValueError(
+                f"Failed independent check for {options['hero']} at seed {seed}"
+            ) from error
+    return result
 
 
 def study(nodes, *, hero="AJo", batches=128, per_batch=80000, seed=20261222, verify=False):
@@ -319,14 +418,8 @@ def study(nodes, *, hero="AJo", batches=128, per_batch=80000, seed=20261222, ver
 
         def one(item):
             i, p = item
-            args = dict(hero=hero, batches=batches, per_batch=per_batch, exe=exe)
-            result = simulate(p.shoves, p.folds, seed=seed + i, **args)
-            if verify:
-                check = simulate(p.shoves, p.folds, seed=seed + i + 3, direct=True, **args)
-                for a, b in zip(result["steps"], check["steps"], strict=True):
-                    se = sqrt(a["margin"] ** 2 + b["margin"] ** 2) / 1.96
-                    if abs(a["equity"] - b["equity"]) > 6 * se + 1e-12:
-                        raise ValueError(f"Direct sampling disagrees for {p.seat}")
+            args = {"hero": hero, "batches": batches, "per_batch": per_batch, "exe": exe}
+            result = _replay(p.shoves, p.folds, seed + i, seed + i + 3 if verify else None, **args)
             return p.seat, dict(
                 jam=p.jam,
                 decision=p.decision,
@@ -338,13 +431,70 @@ def study(nodes, *, hero="AJo", batches=128, per_batch=80000, seed=20261222, ver
 
         with ThreadPoolExecutor(max_workers=3) as pool:
             spots = dict(pool.map(one, enumerate(scenarios)))
-    return dict(
-        hand=hero,
-        seed=seed,
-        batches=batches,
-        perBatch=per_batch,
-        boards=BOARDS,
-        call=CALL,
-        early=EARLY,
-        spots=spots,
+    return {
+        "hand": hero,
+        "seed": seed,
+        "batches": batches,
+        "perBatch": per_batch,
+        "boards": BOARDS,
+        "call": CALL,
+        "early": EARLY,
+        "spots": spots,
+    }
+
+
+def button_study(nodes, *, batches=128, per_batch=80000, seed=20261223, verify=False):
+    """Repeat BTN vs BB with the original jam range and only the 88 combinations."""
+    return _seat_study(
+        button_profile(nodes), BUTTON_HANDS, BUTTON_FOLDS, 28,
+        batches, per_batch, seed, verify, opener=BUTTON_OPEN,
     )
+
+
+def blind_study(nodes, *, batches=128, per_batch=80000, seed=20261224, verify=False):
+    return _seat_study(
+        blind_profile(nodes), BLIND_HANDS, BLIND_FOLDS, 3,
+        batches, per_batch, seed, verify,
+    )
+
+
+def _seat_study(spot, hands, folds, price, batches, per_batch, seed, verify, *, opener=None):
+    runs = [(hero, "hands") for hero in hands]
+    output = {
+        "seed": seed,
+        "batches": batches,
+        "perBatch": per_batch,
+        "boards": BOARDS,
+        "jam": spot.jam,
+        "decision": spot.decision,
+        "folds": folds,
+        "call": price,
+        "pot": spot.pot,
+        "hands": {},
+    }
+    if opener:
+        output.update(open=opener, eights={})
+        fixed = {k: float(k == "88") for k in spot.shoves}
+        runs.extend([("44", "eights"), ("AJo", "eights")])
+    with compiled() as exe:
+
+        def one(i):
+            hero, key = runs[i]
+            return _replay(
+                fixed if key == "eights" else spot.shoves,
+                spot.folds,
+                seed + i,
+                seed + i + len(runs) if verify else None,
+                track_hits=key == "eights",
+                hero=hero,
+                batches=batches,
+                per_batch=per_batch,
+                exe=exe,
+            )
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for (hero, key), result in zip(runs, pool.map(one, range(len(runs))), strict=True):
+                if key == "eights":
+                    del result["groups"]
+                output[key][hero] = result
+    return output

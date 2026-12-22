@@ -3,12 +3,19 @@ import {familyTurnGuideText} from './family-turn-guide.js';
 import {approachText} from './approach-text.js';
 import {thirdText} from './third.js';
 import {jamText} from './jam-text.js';
+import {blindTree} from './blind-trees.js';
+import {blindText} from './blind-walk.js';
+import {growthText} from './growth-study.js';
+import {potText} from './pot-study.js';
+import {riverText} from './river-study.js';
 import {lessonStudy} from './lesson-study.js';
+import {foldDetails,foldSource} from './fold-window.js';
 import {boardLessonText} from './board-lesson.js';
-import {readingTracks,chapters,articleById,neighbors,openingTrack} from './catalog.js';
+import {readingTracks,chapters,articleById,neighbors,nextLabel,unitPosition,openingTrack} from './catalog.js';
 import {directory} from './directory.js';
 import {flopText} from './flops.js';
-import {bookDepths,bookTitle,ladderPath} from './opening-book.js';
+import {bookDepths,bookTitle,ladderPath,stems} from './opening-book.js';
+import {crossText,openingState} from './opening.js';
 import {pressurePath} from './pressure.js';
 import {ladderText} from './ladder.js';
 import {experiments} from './experiments.js';
@@ -19,34 +26,39 @@ import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
 
 export function articleText(entry,study=lessonStudy(entry.lesson)){
-  const {lesson:l,number,chapter,chapterNumber,previous,next,related}=entry;
+  const {lesson:l,number,chapter,chapterNumber,unit,previous,next,related}=entry;
   const {turn,compare,bounty,report,controls}=study;
   const link=a=>'['+a.title+']('+base+'/lesson/'+a.id+'.md)';
   const parts=['# '+l.title,
-    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ 第 '+number+' 課',l.aim]:[]),
+    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
     l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
-  for(const {title,paragraphs,chart,boardLesson} of l.sections){
+  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
       if(chart&&i===(chart.after??0)){
-        const values=chart.rows.map(([label,x])=>'- '+label+'　'+Number(x.toFixed(5))+chart.unit);
+        const details=chart.folds?foldDetails(chart.folds):[];
+        const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+chart.unit+(details[k]??''));
         parts.push('### '+chart.label,values.join('\n'),chart.insight);
       }
     });
-    if(boardLesson)parts.push(boardLessonText());
+    if(growth)parts.push(growthText(growth));
+    if(potStudy)parts.push(potText(potStudy));
+    if(riverStudy)parts.push(riverText(riverStudy));
+    if(boardLesson)parts.push(boardLessonText(boardLesson));
   }
   parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
+  if(l.id==='core-bvb-preflop')parts.push(blindText(blindTree(),base));
   if(l.family)parts.push(familyTurnGuideText(l,base));
   if(turn)parts.push('['+turn.label+']('+base+'/'+turn.path+'.md)');
   if(turn?.rangePath)parts.push('['+turn.rangeLabel+']('+base+'/'+turn.rangePath+'.md)');
-  if(l.topic==='rfi'||l.openingStudy){
+  if(l.id==='core-rfi'||l.openingStudy){
     const {book='multi',seat,hand,depth}=l.openingStudy||{seat:'UTG',hand:l.focus,depth:30};
     const depths=bookDepths(book);
     const path=ladderPath(book,seat,depth,hand);
     parts.push('## '+bookTitle(book)+' · 從 '+depths[0]+'bb 到 '+depths.at(-1)+'bb 的行動分布',ladderText(path.split('/')),
       '[比較 '+seat+' 的 '+hand+' 在各碼量的頻率與 EV]('+base+'/'+path+'.md)');
-    if(l.topic==='rfi')parts.push('## 分段閱讀開池策略',openingTrack.list.map(link).join('\n'),
+    if(l.id==='core-rfi')parts.push(crossText(openingState(l,{nodes,stems})),'## 分段閱讀開池策略',openingTrack.list.map(link).join('\n'),
       '### 各席位的資料',nodes[l.nodeIds[0]].positions.slice(0,-1).map(s=>'- ['+s+' 的開池頻率與尺寸]('+base+'/ladder/'+s+'/30/all.md)').join('\n'));
   }
   if(l.jamStudy)parts.push('## 跟棄分界的試算',jamText(l.jamStudy.split('/')).replace(/^#/gm,'##'));
@@ -56,6 +68,8 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   if(l.squeezeStudy)parts.push('[追蹤 '+l.focus+' 的擠壓策略與可比較的碼量]('+base+'/'+l.squeezeStudy+'.md)');
   if(l.strategyStudy)parts.push('[同桌對照 '+l.focus+' 的 ChipEV 與決賽桌策略]('+base+'/'+l.strategyStudy+'.md)');
   if(l.source)parts.push('[實戰復盤原文]('+l.source+')');
+  const note=foldSource(l);
+  if(note)parts.push(note);
   if(l.nodeIds){
     parts.push('## 解庫證據','每一行連到完整決策說明。EV 僅限同節點比較。動機為教學推論。');
     for(const [i,id] of controls.nodeIds.entries()){
@@ -87,17 +101,17 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     parts.push(visualText(['pressure',t.id,String(p.hero),String(p.villain)]));
   }
   if(previous)parts.push('上一篇　'+link(previous));
-  if(next)parts.push('下一篇　'+link(next));
-  if(related.length)parts.push('進階選讀　'+related.map(link).join('、'));
+  if(next)parts.push(nextLabel(entry)+'　'+link(next));
+  if(related.length)parts.push('## 進階選讀',related.map(({lesson,via})=>'- '+via+'　'+link(lesson)).join('\n'));
   parts.push('[互動文章]('+base+'/lesson/'+l.id+')','[學堂索引]('+base+'.md)');
   return parts.join('\n\n');
 }
 
 export function studyText(path){
   if(path==='/study'){
-    return ['# MTT 學堂','依序學習五章核心課程，再進入進階專題。圖表已轉成文字，移除 .md 可開啟互動版。',
+    return ['# MTT 學堂','依序學習 '+chapters.length+' 章核心課程，再進入進階專題。各課末尾的「進階選讀」可以比較其他手牌或情境。圖表已轉成文字，移除 .md 可開啟互動版。',
       ...chapters.flatMap((c,i)=>['## 第 '+(i+1)+' 章　'+c.name,c.description,
-        c.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')]),
+        ...c.units.flatMap(u=>['### '+u.name,u.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')])]),
       '## 進階專題',
       ...readingTracks.flatMap(t=>['## '+t.name,t.list.map(l=>'- ['+l.title+']('+base+'/lesson/'+l.id+'.md)').join('\n')]),
       '## 依位置、碼量與賽制查資料','[從剩 25% 到泡沫期]('+base+'/approach/near/HJ/250/33/raise/chip.md) · [解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md) · [轉牌對照]('+base+'/turns.md)',directory,

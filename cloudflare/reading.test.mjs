@@ -44,3 +44,22 @@ test('the flop starts with both original ranges before a check changes the equit
     assert.ok(before>=0&&before<text.lastIndexOf('52.5%'));
   }
 });
+
+test('course position resets per unit, and the next link names a new unit or chapter in HTML and copied text',async()=>{
+  const {chapters}=await import('./study/catalog.js');
+  const {articleText}=await import('./study/documents.js');
+  const [chapter,next]=chapters;
+  const [start,second]=chapter.units;
+  for(const [unit,i,action] of [
+    [start,1,'下一課'],
+    [start,start.list.length-1,'下一單元 · '+second.name],
+    [second,0,'下一課'],
+    [chapter.units.at(-1),chapter.units.at(-1).list.length-1,'下一章 · '+next.name]
+  ]){
+    const lesson=unit.list[i],entry=neighbors(lesson);
+    const html=reader.readingPage(lesson,entry),copy=articleText(entry);
+    const position='本單元 '+(i+1)+' / '+unit.list.length;
+    assert.ok(html.includes(position)&&copy.includes(position),lesson.id);
+    assert.ok(html.includes('<small>'+action+'</small>')&&copy.includes(action+'　['),lesson.id);
+  }
+});

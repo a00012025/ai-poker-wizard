@@ -2,10 +2,11 @@ import {boardText,inlineCards} from './notation.js';
 
 export const boards=['Ad6s2h','7d6c5c'];
 export const pct=x=>(100*x).toFixed(1)+'%';
-export const interval=i=>i*10+'–'+(i===9?100:i*10+9)+'%';
+export const interval=(i,exact=false)=>i*10+'–'+(i===9?100:i*10+(exact?10:9))+'%';
 export const labels=boards.map(boardText);
-const barHeight=share=>share*100/0.35+'%';
-const activeBin=eq=>Math.min(9,Math.floor(eq/10));
+const barHeight=(view,share)=>share*100/view.ceiling+'%';
+export const activeBin=eq=>Math.max(0,Math.min(9,Math.floor(eq/10)));
+const bucket=(e,i)=>e.bins?.[i]??activeBin(e.values[i]);
 
 function cards(key){
   return key.match(/../g).map(c=>`<b>${inlineCards(boardText(c))}</b>`).join('');
@@ -15,20 +16,20 @@ function buttons(items,active){
 }
 const handButtons=(v,example)=>buttons(v.examples.map(({key})=>[key,cards(key)]),example.key);
 function row(v,i){
-  return `<div class="bl-caption"><span>${cards(boards[i])}</span>範圍平均 ${v.averages[i]}</div>`;
+  return `<div class="bl-caption"><span>${v.labels?inlineCards(v.labels[i]):cards(boards[i])}</span>範圍平均 ${v.averages[i]}</div>`;
 }
 function bars(v,e,i){
   return `<div class="bl-bars">${v.bins[i].map((x,b)=>
-    `<i style="height:${barHeight(x)}" class="${activeBin(e.values[i])===b?'hit':''}"></i>`
+    `<i style="height:${barHeight(v,x)}" class="${bucket(e,i)===b?'hit':''}"></i>`
   ).join('')}</div>`;
 }
 const curve=([a,b])=>`M${a} 0 V18 C${a} 64 ${b} 36 ${b} 82 V100`;
-const alt=v=>v.seat+' 的平均權益，'+labels.map((l,i)=>l+' 為 '+v.averages[i]).join('，');
+const alt=v=>v.seat+' 的平均權益，'+(v.labels??labels).map((l,i)=>l+' 為 '+v.averages[i]).join('，');
 const point=value=>`<span class="bl-point" style="left:${value}%"><b class="${value>50?'left':''}">${value}%</b></span>`;
 const reading=(v,e)=>`<strong>${v.seat}　${inlineCards(boardText(e.key))}　${e.values.join('% → ')}%</strong>${inlineCards(e.note)}`;
 function table(v){
-  return `<table><thead><tr><th>手牌權益</th>${labels.map(l=>`<th>${inlineCards(l)}</th>`).join('')}</tr></thead>
-    <tbody>${v.bins[0].map((_,i)=>`<tr><th>${interval(i)}</th>${v.bins.map(row=>`<td>${pct(row[i])}</td>`).join('')}</tr>`).join('')}</tbody>
+  return `<table><thead><tr><th>手牌權益</th>${(v.labels??labels).map(l=>`<th>${inlineCards(l)}</th>`).join('')}</tr></thead>
+    <tbody>${v.bins[0].map((_,i)=>`<tr><th>${interval(i,!!v.labels)}</th>${v.bins.map(row=>`<td>${pct(row[i])}</td>`).join('')}</tr>`).join('')}</tbody>
     </table>`;
 }
 
@@ -61,7 +62,7 @@ export function boardLens(v,{title,stage,method,seats}){
 export function enableBoardLesson(el,views){
   const root=el.querySelector('.board-lens');
   if(!root)return;
-  let v=views.BTN,current=v.examples[0];
+  let v=Object.values(views)[0],current=v.examples[0];
   const controls=root.querySelector('.bl-controls');
   controls.hidden=false;
   const [seatGroup,handGroup]=controls.children;
@@ -81,9 +82,9 @@ export function enableBoardLesson(el,views){
       root.querySelector('.bl-table').innerHTML=table(v);
     }else current=v.examples.find(e=>e.key===key);
     root.querySelectorAll('.bl-bars').forEach((bars,i)=>{
-      const hit=activeBin(current.values[i]);
+      const hit=bucket(current,i);
       [...bars.children].forEach((bar,b)=>{
-        bar.style.height=barHeight(v.bins[i][b]);
+        bar.style.height=barHeight(v,v.bins[i][b]);
         bar.classList.toggle('hit',hit===b);
       });
     });

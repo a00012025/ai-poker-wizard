@@ -1,5 +1,7 @@
 import nodes from '../../data.js';
 import {pct} from '../../frequency.js';
+import {opposition} from '../../opposition.js';
+import {chart as lazyChart} from '../../lesson-chart.js';
 
 const jam = a => a.jam && a.code.startsWith('R');
 const minraise = a => a.code === 'R2';
@@ -83,9 +85,11 @@ const shortRfi = {
   sections:[
     {
       title:'兩盲都很短，卻有一家能讓你出局',
+      potStudy:{id:'as20-BTN',calls:['BB']},
       paragraphs:[
         '從 HJ 開始看。HJ 有 24bb，後面最深的是 CO 的 16bb。換到 CO，後面最深的是 SB 的 14bb。再蓋到 BTN，輪到你自己成為跟小盲交手時比較短的那一家。',
-        '所以圖上的 CO 雖然有 16bb，直接推其實只要加到 14bb。假設 SB 不接，換成 BTN 跟注，CO 輸了還有 4bb。看到別人推了多少，還得看最後是誰接。',
+        '所以圖上的 CO 雖然有 16bb，直接推其實只要加到 14bb。假設只有 BTN 跟注，兩個盲位都棄牌，CO 輸了還有 4bb。看到別人推了多少，還得看最後是誰接。',
+        '現在回到 BTN。假設兩盲都跟，三人各出 4bb，加上前注，大盲最多能贏 13bb。你跟小盲各多放的 8bb 另算。就算 BB 的牌最大，只要你贏過 SB，光是邊池的 16bb 就比你開局時的 12bb 還多。',
       ],
       chart:chart('前面都蓋牌，直接推占全部起手牌的比例',[
         ['HJ 24bb',pct('as20-HJ',jam)],['CO 16bb',pct('as20-CO',jam)],['BTN 12bb',pct('as20-BTN',jam)],
@@ -98,7 +102,7 @@ const shortRfi = {
         'BB 只有 4bb，BTN 多推出去的 8bb 沒人能接，得退回去。兩家各出 4bb，再加上小盲的 0.5bb 和 1bb 前注，最後能爭 9.5bb。BB 已放了 1bb，只要再補 3bb，打平需要約 32% 的權益。',
         '假設 BTN 拿 A5s。BB 願意拿 K5o 接，也願意拿 ATo 接。前者中一對 5 會輸給你的 A 踢腳，後者跟你一起中 A 卻是你輸。換到 SB，這兩手只有 ATo 會接。',
         '對 BTN 來說，單獨被 BB 接，輸了還有 8bb。被 SB 接，輸了就出局。想評估這一推，除了被接的機會，還要看每家願意拿哪些牌接、能接多少，以及兩家一起接會怎樣。',
-        '固定兩家都拿 22，比較各自輪到跟注的情況。SB 接比蓋少約 0.06bb，換成 BB 反而多 1.41bb。SB 只要從 22 升到 33，跟注就已經多賺將近半個盲。這裡最難決定的是小盲拿最小的口袋對，不是只剩 4bb 的大盲。',
+        '分別讓兩個盲位拿 22，比較輪到各自跟注時的情況。SB 接比蓋少約 0.06bb，換成 BB 反而多 1.41bb。SB 只要從 22 升到 33，跟注就已經多賺將近半個盲。這裡最難決定的是小盲拿最小的口袋對，不是只剩 4bb 的大盲。',
       ],
       chart:{
         label:'BTN 推 12bb，輪到各盲位時的接推率',unit:'%',colors:'call',after:1,
@@ -124,12 +128,26 @@ const shortRfi = {
   resolution:'三家各出 4bb，加上 1bb 前注，BB 能爭的是 13bb 的主池。BTN 和 SB 多放的 8bb 各自留在另一個底池，叫做邊池。BB 拿不到這 16bb，而且得同時贏過兩家才有辦法獨得主池。',
 };
 
+function pairsAgainstEights(){
+  const groups=opposition(nodes['as30-SB'],'88');
+  const share=(code,ranks)=>{
+    const g=groups.find(a=>a.code===code);
+    const pairs=g.kept.filter(h=>h.name.length===2&&ranks.includes(h.name[0]));
+    return +(100*pairs.reduce((sum,h)=>sum+h.w,0)/g.weight).toFixed(1);
+  };
+  return [
+    ['小加 · 99 以上',share('R6.5','9TJQKA')],['推 · 99 以上',share('R34','9TJQKA')],
+    ['小加 · 77 以下',share('R6.5','234567')],['推 · 77 以下',share('R34','234567')],
+  ];
+}
+
 const facingOpen = {
   topic:'chip_open', id:'core-chip-open',
   title:'面對同一個開池，先看身後誰能再加注',
   aim:'把開池者和身後玩家分開看，比較平跟、小 3bet 和直接推',
   tags:[...tags,'Facing Open','CO','BTN','SB','3bet','24bb'],
-  focus:'A5s', nodeIds:['as30-BTN','as30-SB','s17657-CO'],
+  focus:'A5s', nodeIds:['as30-BTN','as30-SB','s17657-CO','cold-8011-CO-back','cold-8011-CO-jam-back'],
+  focusByNode:{'cold-8011-CO-back':'88','cold-8011-CO-jam-back':'88'},
   intro:'CO 有 24bb，開到 2bb。BTN 有 32bb，SB 有 36bb，BB 有 34bb。你在 BTN 拿到 A5s。再換個位置，假設 BTN 蓋了，你在 SB 拿到 A5s。兩次對 CO 都是有效 24bb，會用一樣的方式防守嗎？',
   question:'CO 只有 24bb，為什麼 SB 可以推到 34bb？',
   feedback:'SB 如果只加到 24bb，身後的 BB 還能推到 34bb。直接加到 34bb，BB 就只剩跟或蓋。如果他蓋了，只有 CO 接，SB 多放的 10bb 會退回。',
@@ -166,13 +184,24 @@ const facingOpen = {
         '剛才的 AQo 推比跟多賺約 0.72bb。這能回答要不要主動加注，卻還沒回答一定要加到 34bb 嗎？把第三個選項放回來，假設只加到 6.5bb，哪些牌會更喜歡這個尺寸？',
         'SB 拿 QQ 全部加到 6.5bb。假設 BB 蓋掉，CO 還有機會跟進來，或者自己推回 24bb。能讓對手拿比較差的牌繼續加錢，對大對子特別有價值。',
         '再看 KJo。雖然加到 6.5bb 比推好，跟注的 EV 卻幾乎和小加注相同。KJo 可以擋掉 KK、JJ，但假設對手拿 AK、KQ、AJ 接推，常常兩家一起中對，自己卻輸踢腳。這桌 KJo 以平跟為主，偶爾用小 3bet，完全不推。',
-        '把 99、TT、JJ 放回 SB。99 全推，TT 有些推、有些加到 6.5bb，JJ 全加小。小尺寸裡同時看得到 JJ 以上和一部分 KJo，中間卻有整手 99 跳過去推。這就是為什麼單看 3bet 的總比例，很難判斷 CO 拿 88 遇到哪個尺寸更常撞到大對子。要比較兩邊各占多少，還得把其他牌也算進分母。',
+        '把 99、TT、JJ 放回 SB。99 全推，TT 有些推、有些加到 6.5bb，JJ 全加小。小尺寸裡同時看得到 JJ 以上和一部分 KJo，中間卻有整手 99 跳過去推。現在換你坐 CO 拿 88，看到哪個尺寸比較容易撞到大對子？',
       ],
       chart:{
         label:'CO 開池，SB 加到 6.5bb 比推到 34bb 多賺多少？',unit:'bb',
         rows:['KJo','QQ','AQo'].map(h=>[h,gap('as30-SB',h,'R6.5','R34')]),
         insight:'AQo 改用小 3bet，跟直接推只差約 0.1bb，比改平跟少損失很多。QQ 則是反過來，只要讓對手還有再加注的空間，就比自己先推更賺。'
       },
+    },
+    {
+      title:'拿 88，看到小加反而更常撞到大對子',
+      paragraphs:[
+        '先固定手上的兩張 8。小盲的 88 從六組剩一組，A8s 從四組剩兩組。把每手剩下的組合乘上它選這個尺寸的頻率，加起來，小加約有 100 組，推約有 101 組。兩邊總數很接近。',
+        '只看比 88 大的口袋對。小加有 JJ、QQ、幾乎全部的 KK 和大部分的 AA，再加上一部分 TT，合計約 26 組。換成直接推，只剩六組 99 和不到四組 TT。再往下看，77 和 66 又幾乎都跑到全下那邊去了。',
+        '假設 BB 蓋掉。遇到 6.5bb，CO 的 88 約 92% 平跟，花 4.5bb 看翻牌。遇到 34bb，先退回小盲多出的 10bb。CO 補 22bb 爭 50bb，只需要 44% 權益。小對子多、大對子少，這手全部跟，跟比蓋多賺約 5.11bb。',
+        '這張圖只扣掉手上的兩張 8，方便比較兩種尺寸的組成，沒有再按其他人的棄牌調整。跟注的 EV 則直接看大盲棄牌後，輪到 CO 決定的解。',
+      ],
+      chart:lazyChart('CO 拿 88，99 到 AA 和 22 到 77 各占小盲這個尺寸的幾成？',
+        pairsAgainstEights,'每一列都除以該尺寸的全部組合。看到小加，約四手就有一手是更大的口袋對。看到全下，約十手才有一手。',['raise','jam','raise','jam'],'%',2),
     },
   ],
   rule:'面對開池，先看平跟能換到什麼位置和價格，再看小 3bet 能留住哪些較差的牌。評估直接推時，連還沒行動的人也要算進去。',
@@ -185,7 +214,7 @@ const defense = {
   title:'大盲防守，先拆開小開和全下的範圍',
   aim:'從對方保留在哪個尺寸的牌，判斷大盲該跟、推還是蓋',
   tags:[...tags,'BB 防守','UTG','BTN','15bb'],
-  focus:'96o', nodeIds:['s17636-BB-BTN','s17636-BB-UTG',btnShortBlinds,'s17636-UTG','s17636-BB-BTN-jam','s17636-BTN-BB3-jam'],
+  focus:'96o', replayFrom:'s17636-BB-UTG', nodeIds:['s17636-BB-BTN','s17636-BB-UTG',btnShortBlinds,'s17636-UTG','s17636-BB-BTN-jam','s17636-BTN-BB3-jam'],
   intro:'回到 BTN 有 20bb、SB 有 10bb 的那一桌。這次你坐 BB，只有 15bb。先假設 UTG 45bb 開到 2bb，其他人都蓋了。再換成 BTN 開到 2bb，SB 蓋。兩次都只要補 1bb。',
   question:'對 BTN 的小開，BB 反而蓋得更多',
   feedback:'面對 UTG，BB 約四手蓋一手。換成 BTN，卻接近三手就蓋一手。要解釋這個差別，先把開池者拿去直接推的牌移開，再看留下的是哪些。',
@@ -248,7 +277,7 @@ const reraised = {
   title:'面對 3bet，跟完還有多少後手？',
   aim:'分清接全下的勝率門檻，和有後手時平跟、再加注的價值',
   tags:[...tags,'Facing 3bet','BTN','BB','15bb','32bb'],
-  focus:'A5s', nodeIds:['s17657-BTN-BB3-jam','s17636-BTN-BB3-jam','s17657-BTN-BB3','s17636-BTN-BB3','s17657-BB-BTN','s17636-BB-BTN',btnShortBlinds,'s17657-BTN'],
+  focus:'A5s', replayFrom:'s17636-BTN-BB3-jam', nodeIds:['s17657-BTN-BB3-jam','s17636-BTN-BB3-jam','s17657-BTN-BB3','s17636-BTN-BB3','s17657-BB-BTN','s17636-BB-BTN',btnShortBlinds,'s17657-BTN'],
   intro:'現在換你坐 BTN，拿 A5s 開到 2bb。SB 蓋，BB 推回來。一桌你有 20bb，BB 推 15bb。另一桌你有 32bb，BB 有 34bb，推到 32bb 就能讓你打光。',
   question:'要接一個全下，先算自己還要補多少',
   feedback:'第一桌，BTN 原本有 20bb，已經開到 2bb，現在只要再補 13bb。手上剩下的 5bb 不參與這個底池。換到第二桌，BTN 則得把後手全部放進去。',
@@ -294,7 +323,7 @@ const reraised = {
   ],
   rule:'遇到 3bet，先算跟完還有多少有效後手。接推要比價格和權益，跟完還有籌碼，就得把位置、後續下注和主動 4bet 的價值一起比較。',
   transfer:'同樣是 A5s，15bb 那桌 BB 只加到 5bb。既然對方直接推都能接，這次是不是應該自己推回去？',
-  resolution:'這次只要補 3bb 就能有位置看翻牌。BB 加到 5bb 的範圍也跟直接推不一樣，像 QQ 全部加到 5bb。這個節點 A5s 平跟，直接推反而比跟少約 0.10bb。',
+  resolution:'這次只要補 3bb 就能有位置看翻牌。BB 加到 5bb 的範圍也跟直接推不一樣，像 QQ 全部加到 5bb。這次 A5s 選擇平跟，直接推反而比跟少賺約 0.10bb。',
 };
 
 const squeeze = {
@@ -307,6 +336,15 @@ const squeeze = {
   question:'兩家都接，跟誰打到最後一個盲注？',
   feedback:'SB 推到 34bb，假設 BB 蓋了，CO 和 BTN 都接。CO 只能跟到 24bb，多出來的部分叫邊池。SB 和 BTN 各再放 8bb，兩人單獨爭這 16bb。最後沒人能接的 2bb 退回 SB。',
   sections:[
+    {
+      title:'小盲有 36bb，為什麼最後只要出 32bb？',
+      potStudy:{id:'as30-SB-sq',calls:['CO','BTN']},
+      paragraphs:[
+        '先看剩下的三家，誰能接最多？大盲有 34bb，所以小盲推到 34bb 就夠了，手上還有 2bb。大盲如果棄牌，剩下最深的對手就換成有 32bb 的 BTN，桌上又有 2bb 要退給小盲。',
+        '讓 CO 和 BTN 都跟。三家先各拿出 24bb，算上大盲蓋掉的 1bb 和 1bb 前注，主池是 74bb。再看多出來的 16bb，只有你跟 BTN 能拿。假設 CO 拿 AA、BTN 拿 66，你拿 77，五張公牌發完，三手都還是一對。主池歸 CO，你拿邊池，加上手上留下的 4bb，下一手還有 20bb。',
+        '現在只改一件事，讓大盲也跟。四家各出 24bb，加上前注，主池變成 97bb。CO 的籌碼用完了，剩下三家各出 8bb，第一個邊池是 24bb。接著 BTN 也到頂了，兩盲各出的最後 2bb 另成一池。這 4bb 只看兩個盲位誰贏，前面兩家都拿 AA 也碰不到。'
+      ]
+    },
     {
       title:'多出這 2bb，小盲就更想擠壓嗎？',
       paragraphs:[
@@ -381,7 +419,7 @@ const blinds = {
         '小盲拿 QQ 約 98% 先補盲。假設 BB 加到 2.5bb，QQ 這時全部跟注。翻牌底池有 6bb，剩下的 7.5bb 一兩次下注就能放完。留住對手用來加注的弱牌，仍然來得及在翻後拿大底池。',
         '把 QQ 換成 99，還有一樣多的籌碼，為什麼現在就想推回去？先想像 BB 拿 KQo 加到 2.5bb。K 和 Q 任何一張配對都可能反超 99。換成 QQ，對手只配到一張 Q，反倒幫你做出三條。',
         '換成 96o，雖然一開始也常補盲，遇到 2.5bb 大多蓋掉。如果 BB 直接推，96o 全蓋，QQ 和 99 則都跟。從同一個補盲動作出發，就能走出棄牌、跟注、再推三種後續。',
-        '回頭找 BB 有哪些牌會加到 2.5bb。BB 自己拿 96o 就有 54.7% 這樣打，加注跟過牌的 EV 差不到 0.001bb。假設你是補盲的 SB，QQ 只跟，就能讓這類牌繼續留在底池裡。99 等一張公牌，也可能碰到剛才提過的 KQo，留下對手的代價就不一樣。',
+        '回頭找 BB 有哪些牌會加到 2.5bb。BB 自己拿 96o 就有 54.7% 這樣打，加注跟過牌的 EV 差不到 0.001bb。假設你是補盲的 SB，QQ 只跟，就能讓這類牌繼續留在底池裡。99 等到翻牌，也可能碰到剛才提過的 KQo，留下對手的代價就不一樣。',
       ],
       chart:{
         label:'SB 補盲遇到 2.5bb，推回 10bb 比跟注多賺多少？',unit:'bb',after:1,

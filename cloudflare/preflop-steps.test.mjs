@@ -42,7 +42,7 @@ test('bubble examples distinguish award EV changes from percentage-point changes
   compare('icm_open',unit,'AJs','AJo',[.018,-.015]);
   compare('icm_open','%','BTN 平跟','SB 平跟',[15.4,100,13.6,0]);
   compare('icm_bb',unit,'66','77',[-.488,-.142,.155,.543]);
-  compare('icm_threebet',unit,'A9o','ATo',[-.424,-.001,.579]);
+  compare('icm_threebet',unit,'A9o','ATo',[-.424,-.001,.579,-.154,.242]);
   compare('icm_squeeze','%','A9o','JTs',[40.5,39.3]);
   compare('icm_bvb_preflop',unit,'加注比過牌','加注比跟注',[.008,-.075]);
 });

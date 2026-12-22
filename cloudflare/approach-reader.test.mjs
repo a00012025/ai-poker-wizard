@@ -59,11 +59,17 @@ test('ICM chapters link to ChipEV and 25% or, on return decisions, strictly the 
 });
 
 test('the response lesson reaches equal and asymmetric first defences, each priced at all five stages',()=>{
-  const {related}=neighbors(library.find(l=>l.topic==='icm_open'));
+  const start=library.find(l=>l.topic==='icm_open');
+  const related=neighbors(start).related.map(({lesson})=>lesson);
   assert.equal(related[0]?.id,'approach-patterns-quarter');
   const study=l=>approachState(l?.approachStudy?.split('/')||[]);
   const routes=related.filter(l=>l?.approachStudy&&study(l)?.lines.get(study(l).spot).defence);
   assert.deepEqual(new Set(routes.map(l=>study(l).track)),new Set(['equal','near','far']));
+  const copied=studyText('/study/lesson/'+start.id);
+  for(const route of routes){
+    assert.ok(copied.includes('/study/lesson/'+route.id),route.id);
+    assert.deepEqual(study(route).points.map(p=>p.step),['chip','250','180','160','152']);
+  }
   const groups=collections.flatMap(c=>c.topics).filter(t=>t.list[0]?.id.match(/^approach-(even|near|far)-(early|late)-/));
   const series=new Set();
   for(const {list} of groups)for(const l of list){

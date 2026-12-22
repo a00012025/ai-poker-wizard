@@ -130,7 +130,7 @@ function bars(chart){
 export function figure(lesson,chart){
   const long=chart.rows.length>7;
   let visual;
-  if(chart.folds)visual=foldWindow(chart.folds,chart.foldHand,chart.foldSeat);
+  if(chart.folds)visual=foldWindow(chart.folds,chart.foldHand,chart.foldSeat,chart.foldOpener);
   else if(long&&lesson.id==='sb-ace-five')visual=blinds(chart);
   else if(long&&['position-depth','bubble-defend'].includes(lesson.id))visual=grid(lesson,chart);
   else if(long&&chart.rows.every(([x])=>/^\d+( 人)?$/.test(x)))visual=timeline(chart);

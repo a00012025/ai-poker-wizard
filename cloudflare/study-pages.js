@@ -1,3 +1,4 @@
+import {blindFiles} from './study/blind-trees.js';
 import {initialAssets} from './study/first-assets.js';
 export {solutionLinks} from './study/solution-links.js';
 export {turnShapes} from './study/turn-shapes.js';
@@ -23,6 +24,7 @@ export const readerMenu={aliases:[...articleById.keys()],defaults:preload.reader
 // Each lesson owns one source. Generate its accessible HTML, reader state
 // and Markdown in a single pass over the verified solver snapshot.
 export function* publication(sheet){
+  yield* blindFiles();
   yield [sheet,'text/css',bookStyle];
   yield ['/study/topics.json','application/json',JSON.stringify(topicData(STUDY_COVERAGE))];
   yield ['/study/search.json','application/json',JSON.stringify(searchData())];
@@ -33,7 +35,8 @@ export function* publication(sheet){
     const doc=lesson?articleText(entry,study):studyText(path);
     const {html,title}=documentContent(doc);
     const state=lesson?readerData(lesson,study):{chapters:chapters.map((_,i)=>syllabus(i))};
-    const json=JSON.stringify({...state,doc,preload:{panels:preload.reader(state,study?.report).panels}}).replaceAll('<','\\u003c');
+    if(lesson)state.doc=doc;
+    const json=JSON.stringify({...state,preload:{panels:preload.reader(state,study?.report).panels}}).replaceAll('<','\\u003c');
     const reader='<script type="application/json" id="reader-data">'+json+'</script>';
     const view=lesson?readingPage(lesson,entry,study):courseMap();
     const summary=lesson?'圖表數值與解庫來源':'全部課程文字索引';
