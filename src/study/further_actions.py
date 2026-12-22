@@ -40,12 +40,12 @@ class FurtherQueue(ColdQueue):
             self._anchors[path] = State(table, key, "existing", task)
         return self._anchors[path]
 
-    def _prices(self, t, prior, name):
+    def _prices(self, t, prior, name, *, required=True):
         if prior.id not in self.nodes:
             return
         actions = self.nodes[prior.id]["actions"]
         prices = [a["code"] for a in actions if a["code"].startswith("R")]
-        if not prices:
+        if required and not prices:
             yield name, State(
                 t, f"fu-{t.id}-{name}", "unreachable", note=f"{prior.id} has no raise"
             )
@@ -133,6 +133,12 @@ class FurtherQueue(ColdQueue):
         bb = self._anchor(t, hu_path(opener, "BB", ["R2"]))
         yield from self._prices(t, bb, f"{opener}-BB")
 
+    def _bb_return(self, t, opener):
+        # The opener's actual response determines the legal 4bet sizes. A
+        # completed all-in branch only offers call/fold and needs no BB reply.
+        for name, prior in self._vs_bb(t, opener):
+            yield from self._prices(t, prior, name, required=False)
+
     def _third(self, t):
         for opener in ("UTG+1", "LJ", "HJ"):
             yield from self._small_blind(t, opener, "*")
@@ -203,6 +209,11 @@ TOPICS = {
     # BTN has its own multi-raise continuation in ApproachQueue.
     **{
         f"{seat.lower()}-bb": partial(FurtherQueue._vs_bb, opener=seat)
+        for seat in OPENERS
+        if seat != "BTN"
+    },
+    **{
+        f"{seat.lower()}-bb-return": partial(FurtherQueue._bb_return, opener=seat)
         for seat in OPENERS
         if seat != "BTN"
     },

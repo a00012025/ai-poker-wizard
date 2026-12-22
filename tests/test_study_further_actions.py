@@ -445,3 +445,23 @@ def test_existing_single_size_response_preempts_an_equivalent_further_price(tmp_
     assert (
         json.loads(output.read_bytes())["7979"]["UTG-BB-RAI"] == "ft-7979-UTG-BB-R2-RAI"
     )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("table_id,small", [(11601, "R5"), (9524, "R4.5")])
+def test_bb_reply_only_after_an_offered_fourbet(tables, published, table_id, small):
+    from src.study.further_actions import FurtherQueue
+
+    filters = dict(topics=["utg-bb-return"], tables=[table_id])
+    assert not list(FurtherQueue(tables, published).schedule(**filters))
+    saved = json.loads((FOLDER / "further-actions.json").read_bytes())
+    q = FurtherQueue(tables, published, saved)
+    # Both BB raises have an UTG response, but only the small one allows
+    # another raise. A future saved decision should resolve to the same path.
+    entries = [state for _, _, state in q.schedule(**filters) if state.task]
+    assert len(entries) == 1
+    slot = entries[0]
+    assert slot.id == f"fu-{table_id}-UTG-BB-{small}-R15"
+    assert slot.task.actor == "BB"
+    assert slot.task.parent == f"fu-{table_id}-UTG-BB-{small}"
+    assert slot.task.line == f"R2-F-F-F-F-F-F-{small}-R15"
