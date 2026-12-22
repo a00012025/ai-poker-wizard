@@ -6,6 +6,7 @@ import {riverData} from './study/river-study.js';
 import {branchTurnKings} from './study/content/turn/branch-turn-kings.js';
 import {branchTurnSuits} from './study/content/turn/branch-turn-suits.js';
 import {branchTurnSeven} from './study/content/turn/branch-turn-seven.js';
+import {branchTurnMovement} from './study/content/turn/branch-turn-movement.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -194,4 +195,42 @@ test('33 with the low club wins a formerly chopped board, unless the caller hold
   const loss=compare(l,'3h3c','Qc7s',[5,3,36]);
   assert.deepEqual([split,win,loss].map(game=>game('8c')[1]),[0,1,-1]);
   assert.deepEqual(lastPlot(l),[30.24,12.34,31.17,24.15]);
+});
+
+const movement=key=>branchTurnMovement.find(l=>l.id==='branch-turn-movement-'+key);
+const groups=l=>l.sections.at(-2).chart.rows.map(r=>r[1]);
+test('a nine-high straight chops with 87 but already beats the small straights in the calling range',()=>{
+  const l=movement('flush'),id=l.nodeIds[1];
+  compare(l,'8s5s','4d3d',[41,3,0],id);
+  compare(l,'8s5s','8h7s',[0,44,0],id);
+  compare(l,'Ac2c','8h7s',[44,0,0],id);
+  compare(l,'Ac2c','8c7c',[0,0,44],id);
+  assert.deepEqual(groups(l),[45.73,6.53,27.46,.79]);
+});
+
+test('the same check-call by a pocket pair can leave sevens with 42 winners or two',()=>{
+  const l=movement('sevens');
+  compare(l,'7s7h','4s4h',[42,0,2]);
+  compare(l,'7s7h','KdKc',[2,0,42]);
+  compare(l,'Tc8c','KdKc',[4,0,40]);
+  assert.deepEqual(groups(l),[30.67,12.03,.73,19.78]);
+});
+
+test('against T9 the low straight is over half of the shove mass and it blocks no winning eights',()=>{
+  const l=movement('raise');
+  compare(l,'Td9d','4h3c',[4,0,40]);
+  compare(l,'Ks6s','4h3c',[0,0,44]);
+  compare(l,'Td9d','Tc8h',[37,0,7]);
+  compare(l,'Ks6s','Tc8h',[30,0,14]);
+  assert.deepEqual(groups(l),[28.62,16.55,.59,54.24]);
+});
+
+test('AQ overbet calls contain more unpaired 87 and other high cards combined than one-pair Ax',()=>{
+  const l=movement('limp'),id=l.nodeIds[1];
+  compare(l,'AsQh','8h7s',[36,0,8],id);
+  compare(l,'AsQh','Ks9s',[39,0,5],id);
+  const game=compare(l,'AsQh','9h6h',[8,0,36],id);
+  assert.equal(game('2s')[1],1);
+  compare(l,'Kc7c','Ks9s',[0,0,44],id);
+  assert.deepEqual(groups(l),[9.85,28.09,23.65,14.37,14.63]);
 });
