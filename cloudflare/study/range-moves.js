@@ -10,8 +10,8 @@ const reached=r=>Math.abs(r.afterReach-r.beforeReach)>=.005;
 const method='每手牌的到達組數乘上選這個行動的比例。兩邊取較小的組數算重疊，多出來的才算增加或減少。';
 const caution='兩邊走到這一步的牌不同，組數的變化也包含前面幾步的影響。';
 
-function top(rows,dir){
-  return rows.filter(r=>dir*change(r)>=.005).sort((a,b)=>abs(b)-abs(a)).slice(0,3);
+export function topMoves(rows,dir,limit=3){
+  return rows.filter(r=>dir*change(r)>=.005).sort((a,b)=>abs(b)-abs(a)).slice(0,limit);
 }
 
 function series({row,other}){
@@ -22,7 +22,7 @@ function series({row,other}){
   for(const [kind,label] of Object.entries(labels)){
     const values=actionOverlap(other.n,n,kind);
     if(!values||Math.max(values.before,values.after)<.005)continue;
-    groups.push({...values,kind,label,less:top(values.rows,-1),more:top(values.rows,1)});
+    groups.push({...values,kind,label,less:topMoves(values.rows,-1),more:topMoves(values.rows,1)});
   }
   return groups;
 }

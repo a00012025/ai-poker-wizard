@@ -4,6 +4,7 @@ import {riverStyle} from './river-style.js';
 import {familyTurnStyle} from './family-turn-guide-style.js';
 import {boardLessonStyle} from './board-lesson-style.js';
 import {blindStyle} from './blind-style.js';
+import {openingPairStyle} from './opening-pair-style.js';
 import {openingStyle} from './opening-style.js';
 export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+familyTurnStyle+`
 .reader{
@@ -54,6 +55,7 @@ export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+famil
   .track{height:8px}
 }
 ${openingStyle}
+${openingPairStyle}
 ${blindStyle}
 .takeaway{padding:22px 26px;border-radius:14px;background:var(--pale)}
 .takeaway h2{font-size:16px;color:var(--mint)}

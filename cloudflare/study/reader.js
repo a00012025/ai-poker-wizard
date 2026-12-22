@@ -4,6 +4,8 @@ import {potData} from './pot-study.js';
 import {potLesson} from './pot-display.js';
 import {riverData} from './river-study.js';
 import {riverLesson} from './river-display.js';
+import {openingPairAfter,openingPairData} from './opening-pair-study.js';
+import {openingPairFigure} from './opening-pair-display.js';
 import {familyTurnGuide} from './family-turn-guide.js';
 import {inlineCards,boardText} from './notation.js';
 import {boardLesson,boardViews} from './board-lesson.js';
@@ -28,9 +30,12 @@ function support(id,name){
 }
 
 function passage(l,opening){
-  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
+  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,openingPair,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
-      ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${openingGrid&&j===0?openingMap(opening):''}`).join('')}
+      ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>`+
+        (chart&&j===(chart.after??0)?figure(l,chart):'')+
+        (openingPair&&j===openingPairAfter(paragraphs)?openingPairFigure(openingPairData(openingPair)):'')+
+        (openingGrid&&j===0?openingMap(opening):'')).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
       ${l.id==='core-bvb-preflop'&&i===2?blindWalk(blindTree()):''}
       ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖追蹤 '+l.focus+' · ChipEV 到泡沫期'):''}
@@ -146,6 +151,7 @@ export function readerData(lesson,{controls}=lessonStudy(lesson)){
   const growth=lesson.sections.filter(s=>s.growth).map(s=>growthData(s.growth));
   const pots=lesson.sections.filter(s=>s.potStudy).map(s=>potData(s.potStudy));
   const rivers=lesson.sections.filter(s=>s.riverStudy).map(s=>riverData(s.riverStudy));
+  const openingPairs=lesson.sections.filter(s=>s.openingPair&&s.paragraphs.length).map(s=>openingPairData(s.openingPair).reader);
   const comparison=lesson.sections.find(s=>s.boardLesson)?.boardLesson;
   return {
     lesson:controls,
@@ -155,6 +161,7 @@ export function readerData(lesson,{controls}=lessonStudy(lesson)){
     growth:growth.length?growth:undefined,
     pots:pots.length?pots:undefined,
     rivers:rivers.length?rivers:undefined,
+    openingPairs:openingPairs.length?openingPairs:undefined,
     boards:comparison?boardViews(comparison):undefined,
   };
 }

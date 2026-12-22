@@ -1,6 +1,7 @@
 import {enableGrowth} from './growth-display.js';
 import {enablePots} from './pot-display.js';
 import {enableRivers} from './river-display.js';
+import {enableOpeningPairs} from './opening-pair-display.js';
 import {enableBlindWalk} from './blind-walk.js';
 import {table} from './table.js';
 import {preloadCode,currentTool,preloadModules,loadModule} from './tool-assets.js';
@@ -96,10 +97,11 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,boards,blind,pots,rivers,growth},state){
+function attachLesson({lesson,rows,boards,blind,pots,rivers,growth,openingPairs},state){
   if(growth)enableGrowth(view,growth);
   if(pots)enablePots(view,pots);
   if(rivers)enableRivers(view,rivers);
+  if(openingPairs)enableOpeningPairs(view,openingPairs);
   if(blind)enableBlindWalk(view.querySelector('.blind-walk'),blind);
   enableTrends(view);
   if(boards)enableBoardLesson(view,boards);

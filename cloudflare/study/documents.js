@@ -8,6 +8,7 @@ import {blindText} from './blind-walk.js';
 import {growthText} from './growth-study.js';
 import {potText} from './pot-study.js';
 import {riverText} from './river-study.js';
+import {openingPairAfter,openingPairText} from './opening-pair-study.js';
 import {lessonStudy} from './lesson-study.js';
 import {foldDetails,foldSource} from './fold-window.js';
 import {boardLessonText} from './board-lesson.js';
@@ -32,7 +33,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   const parts=['# '+l.title,
     ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
     l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
-  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy} of l.sections){
+  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy,openingPair} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
@@ -41,6 +42,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
         const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+chart.unit+(details[k]??''));
         parts.push('### '+chart.label,values.join('\n'),chart.insight);
       }
+      if(openingPair&&i===openingPairAfter(paragraphs))parts.push(openingPairText(openingPair,base));
     });
     if(growth)parts.push(growthText(growth));
     if(potStudy)parts.push(potText(potStudy));
