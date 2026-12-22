@@ -31,6 +31,7 @@ import {familyGuides} from './family-guides.js';
 import {mixedFour} from './mixed-four.js';
 import {responseRanges} from './response-ranges.js';
 import {blindBridge} from './blind-bridge.js';
+import {turnTrap} from './turn-trap.js';
 const unitNames={
   rfi:'開池 RFI',short_rfi:'短碼開池',open:'面對開池',bb:'大盲防守',
   threebet:'面對 3bet',squeeze:'擠壓與反擊',bvb_preflop:'盲戰 BvB',
@@ -95,7 +96,7 @@ export const chapters=[
     decisionUnits(flopCourse,boardLessons,familyGuides,blindBridge)),
   chapter('5','轉牌與綜合應用','跟著上一街的行動讀牌',
     '同一張翻牌，分別走過雙方過牌、下注跟注、過牌加注。再換一張轉牌，追蹤上一街留下來的牌。',
-    decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,mixedBets,mixedFour))
+    decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,turnTrap,mixedBets,mixedFour))
 ];
 
 export const core = chapters.flatMap(c=>c.list);

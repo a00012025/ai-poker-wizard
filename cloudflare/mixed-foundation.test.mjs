@@ -96,3 +96,23 @@ test('after checking, only a specific part of the original BTN betting range rem
   const replies=columns(lesson('overpairs')).at(-2);
   assert.deepEqual(replies,[3.24,0]);
 });
+
+test('after the flop raise, very few top pairs but almost all K9 and K7 check into the turn bet',()=>{
+  const l=core.find(l=>l.id==='core-turn-raise-trap');
+  assert.ok(l);
+  const view=lens(l);
+  assert.deepEqual(view.BB.examples.find(x=>x.key==='KhJd').values,[80.9,72.1]);
+  assert.deepEqual(view.BB.examples.find(x=>x.key==='Kh9d').values,[93.3,93.9]);
+  assert.deepEqual(view.BTN.examples.find(x=>x.key==='AhKd').values,[85.1,83.2]);
+  const [checks,arrivals,shoves,delta,defend,river]=columns(l);
+  assert.deepEqual(checks,[5.1,14.2,91,97.1]);
+  assert.deepEqual(arrivals,[.137,.823,3.934,3.683]);
+  assert.deepEqual(shoves,[100,100,0,.2]);
+  assert.deepEqual(delta,[.492,.275,-.534,-.167]);
+  assert.deepEqual(defend,[100,100,100,83.3,0,0]);
+  assert.deepEqual(river,[49.3,42.4,54.4,50.2]);
+  for(const seat of ['BTN','LJ']){
+    const thru='c30-'+seat+'-Ks7d2h-X-vs-R1p15-vs-R3p8-C-9c-X-vs-R7p3';
+    assert.ok([thru,thru+'-vs-RAI'].every(id=>l.nodeIds.includes(id)));
+  }
+});
