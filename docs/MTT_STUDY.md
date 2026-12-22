@@ -24,7 +24,7 @@
 
 | 主題目錄 | `index.js` 的登記位置 |
 | --- | --- |
-| `core/` 基礎課程 | `chapters` 排章節，`followUps` 指定各堂課的延伸閱讀 |
+| `core/` 基礎課程 | `chapters` 排章節，`follow-ups.js` 指定各課的進階選讀與比較角度 |
 | `preflop/` 翻前、`flop/` 翻牌、`turn/` 轉牌、`edges/` 反例 | 各自的 `topics` |
 | `icm/` | `approach` 接近泡沫、`bubblePlay` 泡沫前後與三家攻防、`lateRounds` 泡沫之後 |
 | `final/` 決賽桌 | `firstTable` 入門、`seats` 座位與碼量 |
@@ -56,7 +56,9 @@ import {cutoffReturn} from './cutoff-return.js';
 
 在 `content/core/` 寫課文陣列，於同目錄的 `index.js` 匯入。`chapters` 的排列決定顯示順序，`chapter(key,name,subtitle,description,units)` 的 `key` 決定固定書籤。課程地圖支援 `#chapter/<key>` 與 `#chapter/<key>/<unit>`。決賽桌和 PKO 插入中段，原有翻牌、轉牌的鍵依舊是 `4`、`5`。`catalog.js` 負責跨單元、跨章的上一篇和下一篇。
 
-每堂核心課指定 `topic` 和 `aim`，並在 `followUps[topic]` 放進階文章的 `id`。`decisionUnits` 將 `src/training/daily_topics.json` 的 32 個 `/today` 情境各對應一堂入門，後面的比較課依相同 `topic` 接在這堂課之後。決賽桌、PKO 另用 `formatUnits` 按策略問題編排，在後續比較課上用 `unit` 指明要接續的組別。新增練習情境時一起核對這份對照。
+每堂核心課指定 `topic` 和 `aim`。`decisionUnits` 將 `src/training/daily_topics.json` 的 32 個 `/today` 情境各對應一堂入門，後面的比較課依相同 `topic` 接在這堂課之後。決賽桌、PKO 另用 `formatUnits` 按策略問題編排，在後續比較課上用 `unit` 指明要接續的組別。新增練習情境時一起核對這份對照。
+
+課末保留「下一課」的主線，再從這堂課的手牌或決策挑 1 到 3 篇進階比較。到 `content/core/follow-ups.js` 用去掉 `core-` 的課程 ID 登記 `[進階文章 ID, 比較角度]`。例如 `core-rfi-sizing` 選讀 `['defend-switch','換到大盲']`，讓讀者看完開池尺寸後，接著看防守方。新課還沒指定時沿用單元首課的選讀。網頁和 Markdown 共用這份設定，連結標題取自進階文章本身。
 
 轉牌課的 `sections[].riverStudy` 可提供四張公牌 `board`、兩個位置 `seats`、各自可選的兩張底牌列表 `hands` 和預設河牌 `initial`。例如 `core-turn-barrel-nines`。`runout.js` 在建置時逐一驗證底牌與公牌不重複，產生 44 張合法河牌與兩方的最佳五張。`river-study.js` 由同一份結果輸出文章中的互動資料和 Markdown。這是固定兩手牌的攤牌試算，不會替代 solver 依出牌範圍加權的 EV。
 

@@ -100,14 +100,14 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   }
   if(previous)parts.push('上一篇　'+link(previous));
   if(next)parts.push(nextLabel(entry)+'　'+link(next));
-  if(related.length)parts.push('進階選讀　'+related.map(link).join('、'));
+  if(related.length)parts.push('## 進階選讀',related.map(({lesson,via})=>'- '+via+'　'+link(lesson)).join('\n'));
   parts.push('[互動文章]('+base+'/lesson/'+l.id+')','[學堂索引]('+base+'.md)');
   return parts.join('\n\n');
 }
 
 export function studyText(path){
   if(path==='/study'){
-    return ['# MTT 學堂','依序學習 '+chapters.length+' 章核心課程，再進入進階專題。圖表已轉成文字，移除 .md 可開啟互動版。',
+    return ['# MTT 學堂','依序學習 '+chapters.length+' 章核心課程，再進入進階專題。各課末尾的「進階選讀」可以比較其他手牌或情境。圖表已轉成文字，移除 .md 可開啟互動版。',
       ...chapters.flatMap((c,i)=>['## 第 '+(i+1)+' 章　'+c.name,c.description,
         ...c.units.flatMap(u=>['### '+u.name,u.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')])]),
       '## 進階專題',

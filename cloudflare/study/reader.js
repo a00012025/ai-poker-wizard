@@ -65,7 +65,11 @@ function onward(entry){
       `<a href="#advanced" class="next-read">${required?'學完基礎，探索進階專題':'回到進階專題'} ${icon('forward',22)}</a>`}
     <div class="return-row">${previous&&kind!=='history'?articleLink(previous,'回到上一'+(required?'課':'篇'),'back'):''}
       <a href="${back}" class="back">${required?'單元目錄':'返回目錄'}</a></div>
-    ${related.length?`<details><summary>延伸閱讀</summary>${related.map(a=>articleLink(a,a.title,'see-also')).join('')}</details>`:''}
+    ${related.length?`<nav class="related-reading" aria-label="進階選讀">
+      <h2>進階選讀</h2>
+      ${related.map(({lesson,via})=>articleLink(lesson,
+        `<small>${via}</small><span>${inlineCards(lesson.title)}</span>${icon('next',16)}`,'see-also')).join('')}
+    </nav>`:''}
   </section>`;
 }
 

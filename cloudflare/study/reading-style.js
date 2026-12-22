@@ -73,8 +73,14 @@ ${blindStyle}
 .next-read:hover{background:#c4daff;color:var(--on-accent)}
 .return-row{display:flex;justify-content:space-between;margin:10px 0 30px}
 .return-row a{font-size:15px}
-.onward details{font-size:16px;border-top:1px solid var(--line);padding-top:16px}
-.see-also{display:block;color:var(--mint);margin:10px 0}
+.related-reading h2{font-size:18px;margin-bottom:10px}
+.see-also{display:grid;grid-template-columns:8em minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.6;color:var(--mint)}
+.see-also small{color:var(--dim);font-size:14px}
+.next-read>span,.see-also>span{text-wrap:balance}
+@media(max-width:600px){
+  .see-also{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+  .see-also>svg{grid-column:2;grid-row:1/3}
+}
 @media(min-width:981px){
   .reader #data,.reader .onward{grid-column:2}
   .reader #data:has(.support[open]){grid-column:1/-1}

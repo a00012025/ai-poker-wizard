@@ -1,6 +1,7 @@
 import {collections,routes} from './series.js';
 import {archive} from './content/archive/index.js';
-import {chapters,core,followUps} from './content/core/index.js';
+import {chapters,core} from './content/core/index.js';
+import {followUps} from './content/core/follow-ups.js';
 import {palettes} from './chart-color.js';
 import {coreNotes} from './core-notes.js';
 import {openNotes} from './open-notes.js';
@@ -75,10 +76,13 @@ export function nextLabel({kind,next,chapter,unit}){
   return other.chapter===chapter?'下一單元 · '+other.unit.name:'下一章 · '+other.chapter.name;
 }
 for(const lesson of core){
-  neighbors(lesson).related=followUps[lesson.topic].map(id=>{
-    const entry=articleById.get(id);
-    if(entry?.kind!=='advanced')throw Error('Invalid follow-up '+lesson.id+' → '+id);
-    return entry.lesson;
+  const entry=neighbors(lesson);
+  const comparisons=followUps[lesson.id.slice(5)]??followUps[entry.unit.key];
+  if(!comparisons)throw Error('Missing follow-ups for '+lesson.id);
+  entry.related=comparisons.map(([id,via])=>{
+    const target=articleById.get(id);
+    if(target?.kind!=='advanced')throw Error('Invalid follow-up '+lesson.id+' → '+id);
+    return {lesson:target.lesson,via};
   });
 }
 

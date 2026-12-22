@@ -111,14 +111,13 @@ test('the public document carries the decision, a comparable suit, the cost and 
 });
 
 test('the postflop curriculum links to the full seven-lesson series and preserves the first suit in its tool',async()=>{
-  const {tracks}=await import('./study/catalog.js');
-  const {followUps}=await import('./study/content/core/index.js');
+  const {tracks,articleById}=await import('./study/catalog.js');
   const {suitlineLessons}=await import('./study/content/flop/suitline-lessons.js');
   const {lessonEquity}=await import('./study/equity-lines.js');
   const topic=tracks.find(t=>t.list.includes(suitlineLessons[0]));
   assert.ok(topic);
   assert.deepEqual(topic.list.map(l=>l.id),suitlineLessons.map(l=>l.id));
-  assert.ok(followUps.turn_xrc.includes('suitline-queen-eight'));
+  assert.ok(articleById.get('core-turn-xrc').related.some(({lesson})=>lesson.id==='suitline-queen-eight'));
   for(const lesson of topic.list){
     const point=lesson.sections.find(s=>s.followCombo).followCombo;
     assert.equal(lessonEquity(lesson).at(-1),point);

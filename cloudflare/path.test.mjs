@@ -33,7 +33,7 @@ test('each /today decision owns one foundation unit, with its lessons in prerequ
     assert.equal(ctx.next,core[i+1]);
     assert.equal(ctx.previous,core[i-1]);
     assert.ok(l.aim&&library.includes(l)&&ctx.chapter.list.includes(l));
-    assert.ok(ctx.related.every(a=>a&&!a.topic&&!a.source));
+    assert.ok(ctx.related.every(({lesson:a,via})=>a&&!a.topic&&!a.source&&via));
     assert.ok(ctx.related.length>0);
   }
 });
