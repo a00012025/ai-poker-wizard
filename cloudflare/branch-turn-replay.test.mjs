@@ -7,6 +7,7 @@ import {branchTurnKings} from './study/content/turn/branch-turn-kings.js';
 import {branchTurnSuits} from './study/content/turn/branch-turn-suits.js';
 import {branchTurnSeven} from './study/content/turn/branch-turn-seven.js';
 import {branchTurnMovement} from './study/content/turn/branch-turn-movement.js';
+import {branchTurnLinks} from './study/content/turn/branch-turn-links.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -233,4 +234,49 @@ test('AQ overbet calls contain more unpaired 87 and other high cards combined th
   assert.equal(game('2s')[1],1);
   compare(l,'Kc7c','Ks9s',[0,0,44],id);
   assert.deepEqual(groups(l),[9.85,28.09,23.65,14.37,14.63]);
+});
+
+const links=key=>branchTurnLinks.find(l=>l.id==='branch-turn-links-'+key);
+test('the club draw improves six rank outs rather than drawing to a winning flush versus AcJc',()=>{
+  const l=links('draw');
+  const clubs=compare(l,'KcQc','AcJc',[6,0,38]);
+  const hearts=compare(l,'KhQh','AcJc',[4,0,40]);
+  assert.equal(clubs('9c')[1],-1);
+  assert.equal(hearts('Kc')[1],-1);
+  assert.deepEqual(lastPlot(l),[13.64,47.55,8.85,45.16]);
+});
+
+test('holding T9 improves equity against Tx but T7 has more equity versus J9',()=>{
+  const l=links('pair');
+  compare(l,'Td7d','Qs8h',[2,0,42]);
+  compare(l,'Td9d','Qs8h',[10,0,34]);
+  compare(l,'Td7d','Jc9c',[5,0,39]);
+  compare(l,'Td9d','Jc9c',[3,3,38]);
+  assert.deepEqual(lastPlot(l),[41.33,13.55,68.32,12.38]);
+});
+
+test('the lower diamond straight has nine wins versus QTo but only one against QT of diamonds',()=>{
+  const l=links('low');
+  const game=compare(l,'6d5d','QdTd',[1,0,43]);
+  compare(l,'6d5d','QcTs',[9,0,35]);
+  compare(l,'6s5s','QcTs',[0,0,44]);
+  assert.equal(game('7d')[2],8);
+  assert.deepEqual(lastPlot(l),[0,2.8,18.2,21.01]);
+});
+
+test('a redrawing king takes twelve former chops versus T8 and eleven wins versus QT',()=>{
+  const l=links('ten');
+  compare(l,'Th8h','KsTc',[0,40,4]);
+  compare(l,'Th8h','KdTd',[0,32,12]);
+  compare(l,'QsTs','KdTd',[33,0,11]);
+  assert.deepEqual(lastPlot(l),[42.06,30.12,90.39,67.41]);
+});
+
+test('the high-card hand wants a nine to fold much more often than the made pair',()=>{
+  const l=links('ace');
+  const g=compare(l,'Ks8s','QcJc',[5,0,39]);
+  compare(l,'Ks8s','Qh9h',[7,0,37]);
+  compare(l,'Ks9c','Qh9h',[35,6,3]);
+  assert.equal(g('Tc')[1],-1);
+  assert.deepEqual(lastPlot(l),[8.29,13.63,11.36,78.87]);
 });
