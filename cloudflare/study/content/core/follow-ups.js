@@ -238,6 +238,7 @@ export const followUps={
   'board-heart-kicker':[['deep-three-hearts','頂對換踢腳'],['three-boundary-queen','紅心換到 A']],
 
   'board-ace-king':[['reraise-depth-wheel','翻牌換成 543'],['reraise-depth-sevens','再看 HJ 何時領打'],['sb25-kings','換小盲拿 AA 看 KKT']],
+  'bb-three-ranges':[['reraise-depth-bb-jack-nine','追蹤兩種尺寸的 J9'],['reraise-depth-bb-red-king','換成有紅心的 KK'],['reraise-depth-bb-fives','收到過牌的次數']],
   'three-oop':[['post-initiative','先分清主動權'],['reply-pair','超對打完以後'],['report-sb-three','細看小盲']],
   'board-missed-sets':[['second20-fives','追蹤小口袋對'],['fifty-jack','向哪幾對收錢']],
   'fourbet':[['co-pots','縮到 50bb'],['four-boundary-kings','跟到按鈕的 QQ'],['reraise-depth-royal','換到 JT7 看 AK']],
