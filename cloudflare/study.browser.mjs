@@ -866,3 +866,22 @@ test('unit links wrap above the list and keep each lesson clear of the site head
     }
   }
 });
+
+test('the turn reader can retake the same river card with a different hole card on a narrow phone',async t=>{
+  const p=await article(t,'core-turn-barrel-three',320);
+  const box=p.locator('.rv-lab');
+  const rivers=box.locator('[data-river-card]');
+  assert.equal(await rivers.count(),44);
+  await box.locator('[data-river-card="8c"]').click();
+  const result=box.locator('output');
+  assert.match(await result.innerText(),/平分/);
+  await box.locator('[data-hole="JcJd"]').click();
+  assert.match(await result.innerText(),/同花/);
+  assert.equal(await box.locator('[data-river-card="8c"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await box.locator('[data-river-card="Jc"]').count(),0);
+  await box.locator('[data-river-card="Jh"]').click();
+  await box.locator('[data-hole="JdJh"]').click();
+  assert.equal(await box.locator('[data-river-card="Jh"]').count(),0);
+  assert.equal(await box.locator('[data-river-card][aria-pressed="true"]').count(),1);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+});

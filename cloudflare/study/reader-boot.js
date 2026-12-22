@@ -1,3 +1,4 @@
+import {enableRivers} from './river-display.js';
 import {enableBlindWalk} from './blind-walk.js';
 import {table} from './table.js';
 import {preloadCode,currentTool,preloadModules,loadModule} from './tool-assets.js';
@@ -93,7 +94,8 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,boards,blind},state){
+function attachLesson({lesson,rows,boards,blind,rivers},state){
+  if(rivers)enableRivers(view,rivers);
   if(blind)enableBlindWalk(view.querySelector('.blind-walk'),blind);
   enableTrends(view);
   if(boards)enableBoardLesson(view,boards);

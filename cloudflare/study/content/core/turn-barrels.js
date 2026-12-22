@@ -1,7 +1,8 @@
 import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {pct} from '../../frequency.js';
-import {bets,margin,rate,share,win} from './turn-measures.js';
+import {replyEquity} from '../../reply-equity.js';
+import {bets,margin,percent,rate,share,win} from './turn-measures.js';
 
 const topic='turn_bc';
 const shared=['轉牌','ChipEV','下注被跟'];
@@ -152,6 +153,176 @@ const position={
   rule:'同樣大小的第二槍，先看從翻前到翻牌每手還剩幾組，再乘上它打這個尺寸的比例。最後回到自己拿的兩張牌，分開比較跟注能贏誰、加注希望打掉誰。'
 };
 
+const facing=['c30-BB-BTN','c30-BB-LJ'];
+const flopPrice=seats.map(id=>nodes[nodes[id].parent].parent);
+const switched=[[raised[0],'QhQd'],[raised[0],'Kh9h'],[raised[1],'Kh9h']];
+const showHands=read=>switched.map(([id,h],i)=>[['BTN · Q❤️Q🔷','BTN · K❤️9❤️','LJ · K❤️9❤️'][i],read(id,h)]);
+const nines={
+  id:'core-turn-barrel-nines',topic,title:'QQ 要蓋，K9 卻可以繼續。大盲加注的時候拿了什麼？',
+  aim:'把一對、兩對分開發完 44 張河牌，找出拿比較小的對子反而更容易追上的條件',
+  tags:[...shared,'30bb','BTN','LJ','BB','SRP','反超','兩對'],focus:'K9s',spectrum:raised[0],
+  nodeIds:[...raised,...prices,...facing,flopPrice[1]],
+  focusByNode:{[prices[0]]:'A7o',[prices[1]]:'96o',[facing[0]]:'66',[facing[1]]:'66',[flopPrice[1]]:'66'},
+  intro:'30bb，BTN 開到 2.1bb，大盲跟注。翻牌 A🔷6♠️2❤️，大盲過牌跟了 1.9bb。轉牌 9☘️ 再過牌，我們打 7.9bb，大盲加到 16.25bb。先把這個畫面停在這裡。',
+  question:'你想拿 Q❤️Q🔷 還是 K❤️9❤️ 繼續玩？',
+  feedback:'如果大盲拿 TT，當然希望自己有 QQ。但這桌大盲的 TT 在翻前已經全推了。想靠 QQ 的點數多贏一點，要先看對手加注裡面，有多少剛好比 K9 大又比 QQ 小的牌。',
+  sections:[
+    {
+      title:'先從一個看起來不太合理的數字開始',followCombo:'Kh9h',
+      paragraphs:[
+        '對上大盲這一段加注，BTN 拿 QQ 約有 28.5% 權益，拿 K9 卻多了三個百分點。把開池位置換到 LJ，K9 的優勢又縮小了。',
+        '這裡每手都固定兩張底牌，先扣掉大盲不可能有的組合，再把大盲實際會加到這個尺寸的牌，按頻率一手一手算到攤牌。假設轉牌到這裡就不再下注，才會剛好拿到圖上的比例。'
+      ],
+      chart:chart('同樣面對 16.25bb，直接發完河牌可以分到多少底池？',()=>showHands(win),
+        'LJ 這條線的 QQ 沒走到這裡。換位置時只比較兩邊都有的 K❤️9❤️。')
+    },
+    {
+      title:'假設大盲只有一對 A',
+      paragraphs:[
+        '翻開他的底牌，先放 A☘️7🔷。如果你拿 QQ，現在落後。想追上，剩兩張 Q。河牌發 K 沒有用，發一張 9 也沒用，你有 Q 和 9 兩對，對手有 A 和 9 兩對。',
+        '換成 K❤️9❤️。現在河牌發 K 會變成 K 和 9 兩對，發 9 會變三條。三張 K 加兩張 9，原本只能贏兩張，現在可以贏五張。你在轉牌少了一點牌力，換到三張真的能反超的牌。',
+        '這個推論有條件。假如對手是 AK，發 K 剛好也幫他補成更大的兩對。能不能把三張 K 都算進來，得先知道大盲會拿哪些 A 加注。'
+      ]
+    },
+    {
+      title:'把大盲換成 9🔷6☘️，先發一張 A♠️',
+      paragraphs:[
+        '你拿 QQ，河牌 A♠️ 一出，手裡是 AAQQ9。大盲原本有 9 和 6 兩對，攤牌卻只能用 AA996。輪到桌上的一對 A 把他比較小的那一對擠掉了。',
+        '再試一張 2。這次你用 QQ22A，大盲還是 9966A。三張 A、三張 2，加上兩張 Q，一共八張能贏。剛才看到一對 A 的時候，明明還只剩兩張。',
+        '換回 K9，三張 A 出來，兩家都有 A 和 9 兩對，我們贏在 K 踢腳。三張 K 也能贏。剩下那一張 9 呢？你會中三條，但他拿著 96，三條 9 配一對 6，已經是葫蘆了。'
+      ],
+      riverStudy:{board:'Ad6s2h9c',seats:['開池者','BB'],hands:[['QhQd','Kh9h'],['Ac7d','9d6c']],initial:'As'}
+    },
+    {
+      title:'哪一桌比較常遇到剛才的 A7？',
+      paragraphs:[
+        '現在把兩家的牌蓋回去。大盲面對 BTN 第二槍，A7o 幾乎都會加到 16.25bb，96o 卻都跟注。開池者換成 LJ，同一手 A7o 全部平跟，反而是 96o 有四分之一會加到這個尺寸。',
+        '先想一下 A7 加注以後的處境。它希望打掉一部分仍然有機會反超的牌，也需要比它差的牌願意付錢。如果付錢的幾乎都是踢腳更大的 A，原本領先的牌又都蓋了，這筆加注就很貴。'
+      ],
+      chart:chart('大盲拿到這手牌，有多少會加到 16.25bb？',()=>['A7o','96o'].flatMap(h=>
+        bySeat(prices,id=>pct(id,a=>a.code==='R16.25',h)).map(([name,x])=>['對 '+name+' · '+h,x])),
+        '每一列都從大盲手上已經有這手牌開始算。要估自己到底會撞上多少 A，還差一步。','raise')
+    },
+    {
+      title:'把問題倒過來。已經加了，裡面有多少是 A？',
+      paragraphs:[
+        '把每手走到轉牌的組數乘上剛才的加注頻率，再除以加注的總組數。大盲對 BTN 加完，將近七成有 A，光是 A7o 和 A8o 就是相當大的一塊。對 LJ 加完，拿 96 的快占一半。',
+        '看回翻前還會發現一個差別。30bb 對 BTN，大盲的 66 直接全下，到了翻牌連一組都沒有。對 LJ，66 有 82.6% 跟注。翻牌中了暗三條，其中 42.8% 過牌跟注，轉牌再拿一部分來加。',
+        '所以第二桌還多了一段 66。拿 QQ 可以靠河牌出 Q 贏它。拿 K9，出 K 只有兩對，出 9 又會讓 66 做成葫蘆，已經沒牌能贏了。'
+      ],
+      chart:chart('大盲加注範圍裡，各有多少是這些牌？',()=>['有 A','拿 96'].flatMap((label,i)=>
+        bySeat(raised,id=>share(id,'BB',r=>i?r.key.startsWith('96'):r.key.includes('A'))).map(([name,x])=>['對 '+name+' · '+label,x])),
+        '這裡先看大盲自己的範圍。固定我們拿 K9 之後，還會再擋掉部分 96，不能把圖上的比例直接拿來算跟注。')
+    },
+    {
+      title:'還差 8.35bb，能跟嗎？',
+      paragraphs:[
+        '底池 33.65bb，跟完 42bb。如果能直接攤牌，只要 8.35 ÷ 42，約 19.9% 就夠。那剛才三手明明都有 28% 以上，怎麼會有跟不了的？',
+        '因為跟完還剩 9.75bb。河牌發一張沒幫助的牌，大盲再推，你得重新決定要不要拿這對牌接。轉牌還領先他的詐唬，到了河牌卻可能拿不到底池。好不容易追上，他也可以停手，少付最後一注。',
+        '把後面的行動算進去，只有按鈕位的 K❤️9❤️ 跟注還賺。這手還可以直接推回去。下一篇來算，把剩下的 18.1bb 全推進去，有多少錢靠對手棄牌賺回來。'
+      ],
+      chart:chart('跟 8.35bb 相對直接棄牌，平均多拿多少？',()=>showHands((id,h)=>margin(id,h,'C','F')),
+        '這裡已經把河牌的下注算進去。用底池賠率檢查門檻時，要先確認跟注能不能直接攤牌。','call','bb')
+    }
+  ],
+  transfer:'如果對手從來不拿一對 A 在這裡加注呢？',
+  resolution:'先找他補進來的牌。換成 96 或 66，K9 那三張 K 不見得夠用。要是連聽順也都拿去跟注，則兩手都少了原本就領先的對象。先改估加注範圍，再比較自己能追過哪些牌。',
+  rule:'比較兩手抓詐唬的牌，先把對手最常見的價值牌翻開。各發一張讓公牌成對的河牌，再發一張自己的踢腳，看看誰的最佳五張真的改變。'
+};
+
+const shoved=raised.map(id=>id+'-vs-RAI');
+function jamResult(id){
+  const {fold,call}=replyEquity(id,'Kh9h');
+  const collected=nodes[nodes[id].parent].pot;
+  const risk=nodes[id].pot-collected;
+  const finalPot=nodes[id].pot+9.75;
+  const cost=risk-finalPot*call.equity;
+  return {fold,call,won:fold.share*collected,lost:-call.share*cost,required:cost/(collected+cost)};
+}
+
+const pairOfRows=read=>shoved.flatMap((id,i)=>{
+  const label=nodes[seats[i]].actor+' · ';
+  return read(jamResult(id)).map(([name,x])=>[label+name,+x.toFixed(3)]);
+});
+const shove={
+  id:'core-turn-barrel-shove',topic,title:'K9 推回去，被跟只剩 16.5%，錢從哪裡來？',
+  aim:'固定自己的兩張牌，把大盲棄牌、跟注兩種結果分開算，再和自己只跟注比較',
+  tags:[...shared,'30bb','BTN','LJ','BB','SRP','全下','棄牌率'],focus:'K9s',
+  nodeIds:[raised[0],shoved[0],raised[1],shoved[1],...prices],
+  focusByNode:{[shoved[0]]:'87s',[shoved[1]]:'87s',[prices[0]]:'A7o',[prices[1]]:'96o'},
+  spectrum:raised[0],replyStudy:{id:shoved[0],combo:'Kh9h'},
+  intro:'30bb，BTN 開 2.1bb，大盲跟。翻牌 A🔷6♠️2❤️，我們打 1.9bb，大盲過牌跟注。轉牌 9☘️ 又過到我們，打了 7.9bb，大盲加到 16.25bb。手上 K❤️9❤️，後面還有 18.1bb。',
+  question:'我們推回去，大盲只要再跟 9.75bb。他還會捨得蓋牌嗎？',
+  feedback:'跟完總池 61.5bb，他只需要拿到 9.75 ÷ 61.5，約 15.9%。如果是你，拿一手聽順會想跟嗎？先看你可以拿幾張牌來追。',
+  sections:[
+    {
+      title:'先看大盲已經加了，卻還會放棄多少',
+      paragraphs:[
+        '這裡我們拿著 K❤️9❤️，先刪掉大盲範圍裡所有用到 K❤️ 或 9❤️ 的組合。剩下的牌，要先經過翻前平跟、翻牌過牌跟注、轉牌過牌再加到 16.25bb，最後才輪到他決定接不接全下。',
+        '對按鈕位，大盲還會放掉約五分之一。換成 LJ 開池，前面的下注跟加注金額完全不變，棄牌率只少了三個百分點。像這種價錢，少三個百分點差很多嗎？'
+      ],
+      chart:chart('手上是 K❤️9❤️，反推後大盲棄牌多少？',()=>bySeat(shoved,id=>percent(jamResult(id).fold.share)),
+        '每一列都從該桌已經加到 16.25bb 的牌開始算。第一桌的大盲本來就比較常加注，兩排牌的組數不同。','fold')
+    },
+    {
+      title:'兩頭順跟卡順，哪一手付得起最後這一注？',
+      paragraphs:[
+        '換到大盲，對方是 BTN。拿 87s，5 和 T 都能讓你完成順子。假設對方就是這手 K9，八張都能贏，8 ÷ 44 約 18.2%，比剛才的 15.9% 多了一點。',
+        '拿 43o，最想看到的是 5。河牌發 3 或 4，雖然配到一對，還是贏不了 K9。四張 5 只有 9.1%。換成 53o，能成順的也只有四張 4。',
+        '當然，大盲看不到我們的底牌。把 BTN 整段全下範圍放回去，87s 接這一注平均還能多賺 1.13bb，43o 跟了反而少掉 4.29bb。這兩手都能拿來加注，遇到反推卻要分開。'
+      ],
+      chart:chart('大盲加到 16.25bb 又遇到 BTN 反推，接多少？',()=>['87s','43o','53o'].map(h=>
+        [h,pct(shoved[0],call,h)]),'這三手都有一部分會走到最後的決策。圖上只算已經加注的那部分。','call')
+    },
+    {
+      title:'我們推掉的，剛好是原本就領先的牌',
+      paragraphs:[
+        '大盲加注後願意放棄的牌，發完河牌我們原本就能拿到接近九成。推回去可以讓這些聽牌直接失去追上的機會，卻沒有把 A7o 這種比我們大的牌打掉。A7o 面對這一推全部跟。',
+        '所以不要一看到對手蓋兩成，就以為這一推把很多更好的牌打掉了。大盲留下來的是 A、兩對、部分強聽牌。真正被跟的時候，我們只剩 16.5% 左右。',
+        '再看 LJ。大盲會拿來接的 96 和 66 讓 K9 更難追，剩下 15.9%。有趣的是，兩個數字看起來都跟大盲需要的 15.9% 差不多。那是他補 9.75bb 的門檻，我們這次要推的是 18.1bb。'
+      ],
+      chart:chart('把大盲分成兩組，K❤️9❤️ 各能拿到多少權益？',()=>pairOfRows(({fold,call})=>[
+        ['對棄牌',percent(fold.equity)],['對跟注',percent(call.equity)]]),
+        '對棄牌的權益是假設對手沒有蓋，兩家直接發完最後一張。實際上他一蓋，我們就拿走整個底池。')
+    },
+    {
+      title:'把兩種結果都換成 bb',
+      paragraphs:[
+        '從現在棄牌開始算。先前打進去的 7.9bb 已經在底池裡，不再算一次成本。大盲一蓋，我們拿走 33.65bb。乘上約 20.83%，這邊平均貢獻 7.01bb。',
+        '大盲跟注，總池變成 61.5bb。我們平均分到 61.5 × 16.49%，約 10.14bb。但剛才推了 18.1bb，每次被跟平均要付出 7.96bb。乘上被跟的 79.17%，這邊平均少 6.30bb。',
+        '兩邊加在一起還剩 0.71bb。換成 LJ，光是大盲少蓋那三個百分點，直接拿下底池的收入就少了約 1bb。剩下的牌更難打贏，也更常需要攤牌，原本賺的 0.71bb 還夠嗎？'
+      ],
+      chart:chart('每次選擇反推，兩種結果各貢獻多少？',()=>pairOfRows(({won,lost})=>[
+        ['大盲蓋',won],['大盲跟',lost]]),
+        '同一位置的兩列相加，才是整手反推相對棄牌的 EV。用公開數字重算，尾數會受權益和頻率四捨五入影響。',null,'bb')
+    },
+    {
+      title:'實戰不用重算整張表，只要估出分界',
+      paragraphs:[
+        '還在 BTN。被跟一次大概賠 8bb，成功一次拿 33.65bb。假設平均每五次有一次成功，拿到 33.65bb，另外四次各賠 8bb，還有一點剩。換句話說，對手大約要蓋兩成。',
+        '精確一點，拿被跟時的平均損失，除以這個損失加上直接贏的底池。按鈕位要 19.1%，實際有 20.8%。LJ 被跟時更吃虧，門檻升到 19.8%，實際卻只有 17.8%。'
+      ],
+      chart:chart('同一手牌推回去，大盲要蓋多少才打平？',()=>pairOfRows(({required,fold})=>[
+        ['打平',percent(required)],['實際',percent(fold.share)]]),
+        '這個分界固定了被跟時的權益。如果大盲改用另一批牌來跟，連門檻也會變。',[null,'fold',null,'fold'])
+    },
+    {
+      title:'過了分界，還有另一個選擇',
+      paragraphs:[
+        '按鈕位也可以只跟 8.35bb，讓大盲拿 43 繼續打河牌。他偶爾會補到順子，也可能沒中卻再推一次。前者是推回去可以省下的損失，後者是只跟才有機會賺到的錢。',
+        '把河牌的決策也算進去，K❤️9❤️ 平跟和反推都比棄牌多賺約 0.71bb。解裡幾乎都推，但兩個選擇相差不到 0.01bb。小到這個程度，求解收斂和數字精度都可能影響排序。',
+        '開池位置換成 LJ 之後，兩種打法都比放棄差。這一手更值得記住的變化，是從兩個選項都能繼續，變成以棄牌為主。'
+      ],
+      chart:chart('K❤️9❤️ 面對加注，平跟與全下各比棄牌多賺多少？',()=>raised.flatMap((id,i)=>
+        ['C','RAI'].map((a,j)=>[(i?'LJ':'BTN')+' · '+(j?'反推':'平跟'),margin(id,'Kh9h',a,'F')])),
+        '直接讀取兩桌各自的決策 EV。LJ 很少拿這手牌走到這裡，解裡還留有少量跟注和全下。',['call','jam','call','jam'],'bb')
+    }
+  ],
+  transfer:'如果對手會拿 87 加注，卻從來不拿 43、53 加注，你還想照樣推嗎？',
+  resolution:'先把那幾手加完會蓋的牌拿掉。原本要靠兩成棄牌撐起來的反推，少了最容易打掉的對象。再看他留下的 A 和兩對，估一下跟注後有哪些河牌能真正反超，連平跟也得重新檢查。',
+  rule:'先算被跟一次要付出多少，才知道需要打掉幾手牌。會蓋的牌原本就落後時，最後再問一次，留下它們打河牌能不能賺得更多。'
+};
+
 const earlier=['c30-BB3-7d6c5c-B-C-9c','c30-BB3-7d6c5c9c'];
 const allIn=earlier[0]+'-vs-RAI';
 const little=['2p7','6p7'].map(s=>earlier[0]+'-vs-R'+s);
@@ -222,6 +393,7 @@ const three={
     },
     {
       title:'改成小注，哪一張梅花開始重要？',
+      riverStudy:{board:'7d6c5c9c',seats:['BTN','BB'],hands:[['JdJh','JcJd'],['AsAh','AcAh']],initial:'8c'},
       paragraphs:[
         '還是大盲在翻牌先打的這一桌。現在用 JJ 試一次。拿 J🔷J❤️，遇到轉牌 2.7bb，九成多會跟。把這一注換成 6.7bb，幾乎每次都蓋。拿 J☘️J🔷，面對 6.7bb 反而全部跟。',
         '先看一張河牌就好。假設對手拿 A♠️A❤️，河牌出 3☘️。你拿 J🔷J❤️，兩家都還只有一對，AA 照樣贏。換成 J☘️J🔷，手上剛好多了完成同花的第五張。換一張 8☘️ 再試，連原本會平分的底池都變成你獨贏。',
@@ -237,4 +409,4 @@ const three={
   rule:'記住底池大小，也記住誰打誰跟。先用這兩個動作還原手牌，再把可能平分的河牌找出來，有時候小一點的踢腳反而能多贏半池。'
 };
 
-export const turnBarrels=[depth,position,three];
+export const turnBarrels=[depth,position,nines,shove,three];
