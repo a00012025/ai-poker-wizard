@@ -35,3 +35,33 @@ test('66 faces similar fold equity but a progressively weaker calling range from
 test('excluding all QJo still leaves the LJ shove above the BB KJo break-even price',()=>{
   assert.deepEqual(values('call-ten'),[41.96,41.9,43.38,42.39]);
 });
+
+test('the Q62 example removes the actual Q, 6 and 2 and does not count two pair as inferior top pair',()=>{
+  assert.deepEqual(values('defend'),[23.99,32,.01,16]);
+});
+
+test('a checked BB option is worth 1.239bb and does not vanish when calibrating required postflop equity',()=>{
+  assert.deepEqual(values('free-flop'),[37.77,38.29,37.7,36.91]);
+});
+
+test('with all 30bb stacks the BB calls more but never jams at 15.2 percent, despite the same minraise',()=>{
+  const lesson=preflop.find(l=>l.id==='icm-big-blind');
+  for(const prefix of ['i25','t10237','t11594','i15']){
+    for(const p of ['UTG','BTN']){
+      const key=prefix+'-BB-'+p;
+      assert.ok(lesson.nodeIds.includes(key)&&lesson.nodeIds.includes(prefix+'-'+p));
+      assert.ok(nodes[key].stacks.every(d=>d===30));
+      assert.equal(nodes[key].pot,4.5);
+    }
+  }
+  assert.deepEqual(values('icm-big-blind'),[65.9,55,59.6,70.2,78]);
+  assert.deepEqual(lesson.sections[5]?.chart.rows.map(([,v])=>v),[11.6,6.1,3.7,.8,0]);
+});
+
+test('the 8bb line counts both flats and reraises for KQo while the shove receives only 0.03 calls',()=>{
+  assert.deepEqual(values('bounty-defense'),[6,3.22,6,6,12,.03]);
+});
+
+test('the same 77 to 99 group strengthens the 66 caller pool but weakens it against TT',()=>{
+  assert.deepEqual(values('bounty-blinds'),[43.28,45.76,54.45,51.44]);
+});
