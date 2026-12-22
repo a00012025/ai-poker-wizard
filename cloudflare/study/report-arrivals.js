@@ -62,8 +62,10 @@ export function reportArrivals(m,caller,raiser){
   const {call,raise,price}=pair;
   const result=[];
   for(const hand of classes){
-    const a=weight(raiser,hand,raise),b=weight(caller,hand,call);
-    if(a==null||b==null||a+b<=0)continue;
+    // Missing detail on one side conveys nothing about the other player's
+    // action. Keep null distinct from a verified zero through JSON packing.
+    const a=weight(raiser,hand,raise)??null,b=weight(caller,hand,call)??null;
+    if(!(a>0||b>0))continue;
     result.push(raiser.actor===m.oop.actor?[hand,a,b]:[hand,b,a]);
   }
   return result.length?{rows:result,price,aggressor:raiser.actor,caller:caller.actor}:null;
@@ -88,14 +90,15 @@ export function survivingPairs(rows,a,b){
   for(const [hand,oop,ip] of rows){
     const n=available(left,hand),m=available(right,hand);
     if(!n||!m)continue;
-    const key=hand.slice(0,2);
+    // Never collapse AKs into AKo if one of the two totals is unknown.
+    const key=oop==null||ip==null?hand:hand.slice(0,2);
     const row=byRanks.get(key)??{name:hand,left:[0,0],right:[0,0]};
     if(row.name!==hand)row.name=key;
     const size=classSize(hand);
-    row.left[0]+=oop*n/size;
-    row.left[1]+=ip*n/size;
-    row.right[0]+=oop*m/size;
-    row.right[1]+=ip*m/size;
+    for(const [i,mass] of [oop,ip].entries()){
+      row.left[i]=mass==null?null:row.left[i]+mass*n/size;
+      row.right[i]=mass==null?null:row.right[i]+mass*m/size;
+    }
     byRanks.set(key,row);
   }
   return [...byRanks.values()];

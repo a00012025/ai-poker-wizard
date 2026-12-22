@@ -6,6 +6,7 @@ import samples from './study/flops-data.json' with {type:'json'};
 import nodes from './study/data.js';
 import {distribution,spreadText} from './study/report-outliers.js';
 import {lookup} from './study/matchups.js';
+import {count,range} from './study/content/flop/short-report-study.js';
 import {reportArrivals,survivingPairs} from './study/report-arrivals.js';
 import {visualText} from './study/visual-text.js';
 import {sliceStudy,readSlices,applySlice} from './study-slices.mjs';
@@ -47,9 +48,14 @@ test('the report slice carries both players once, without touching the preflop a
   assert.equal(first.$arrivals,files['report-spread.json'][key+'oop'].$arrivals);
   assert.ok(!opened.some(k=>k.startsWith('p-')));
   assert.deepEqual(first,source['report-spread.json'][key+'ip']);
-  for(const [hand] of first.$arrivals.rows){
-    assert.ok(nodes[call].hands[hand]&&nodes[raise].hands[hand],
-      hand+' must have detailed data for both players, not just coarse colour tiles');
+  for(const [hand,oop,ip] of first.$arrivals.rows){
+    // This HJ vs CO line has detailed weights for both seats. A colour
+    // tile cannot replace the actual 4bet or call frequency.
+    for(const [node,code,mass] of [[nodes[raise],'R21.8',oop],[nodes[call],'C',ip]]){
+      const detail=node.hands[hand];
+      assert.ok(detail,hand);
+      assert.equal(mass,detail.reach*detail.freq[node.actions.findIndex(a=>a.code===code)],hand);
+    }
   }
 });
 
@@ -138,8 +144,55 @@ test('a missing frequency is unknown, even when the alternative size has a colou
   assert.ok(AKs);
   const {rows}=reportArrivals(matchup,{...c,hands},nodes[raise]);
   assert.ok(rows.some(([k])=>k==='AKo'));
-  assert.ok(rows.every(([k])=>k!=='AKs'));
+  assert.deepEqual(rows.find(([k])=>k==='AKs'),['AKs',4,null]);
   const pairs=survivingPairs(rows,'Kh9d3c','Qh9d3c');
   assert.ok(pairs.some(x=>x.name==='AKo'));
   assert.ok(!pairs.some(x=>x.name==='AK'));
+  const suited=pairs.find(x=>x.name==='AKs');
+  assert.deepEqual(suited.left,[3,null]);
+  assert.deepEqual(suited.right,[4,null]);
+});
+
+test('a missing opposing hand keeps the independent AA4, K96, KJJ and 977 weights in both seat orders',()=>{
+  const early=lookup(matches,50,'4bet','UTG','LJ');
+  const bb=lookup(matches,50,'3bet','HJ','BB');
+  // UTG four-bets 4 x .16 A4s and .56 x .44286 K7s. AhAd4h leaves
+  // two A4s and four K7s. A K-high board leaves all A4s and three K7s.
+  for(const [board,total,aces,kings] of [
+    ['AhAd4h',20.376,.32,.248],['Kh9h6d',25.838,.64,.186],['KhJhJd',23.788,.64,.186]
+  ]){
+    const rows=range(early,'UTG',board);
+    assert.equal(count(rows,()=>true),total,board);
+    assert.equal(count(rows,r=>r.hand==='A4s'),aces);
+    assert.equal(count(rows,r=>r.hand==='K7s'),kings);
+  }
+  // BB three-bets to 9.8, HJ calls. Two sevens block six of BB's twelve
+  // A7o, while all twelve A5o are legal.
+  const blind=range(bb,'BB','9h7h7d');
+  assert.equal(count(blind,r=>r.hand==='A7o'),.54);
+  assert.equal(count(blind,r=>r.hand==='A5o'),2.4);
+  assert.equal(count(blind,()=>true),111.665);
+  const againstA4=range(early,'LJ','AhAd4h','Ac4c');
+  assert.ok(againstA4.length>0);
+  assert.ok(againstA4.every(r=>!r.combo.includes('Ac')&&!r.combo.includes('4c')));
+  // BTN three-bets only .20 effective combos of 65s and calls all of them.
+  const late=lookup(matches,50,'4bet','UTG+1','BTN');
+  assert.equal(count(range(late,'BTN','8h7d3h'),r=>r.hand==='65s'),.2);
+  assert.equal(count(range(late,'UTG+1','8h7d3h'),r=>r.hand==='A3s'),.42);
+});
+
+test('a one-sided spread survives packing and never calls a missing frequency a zero',()=>{
+  const {AKs,...hands}=nodes[call].hands;
+  assert.ok(AKs);
+  const {data,index,manifest}=sliceStudy(sample({[call]:{...nodes[call],hands}}));
+  const files=readSlices(data,index,manifest,unpackStudy);
+  const arrivals=files['report-spread.json'][key+'ip'].$arrivals;
+  assert.deepEqual(arrivals.rows.find(([h])=>h==='AKs'),['AKs',4,null]);
+  const d=distribution(matchup,'ip','king','matched');
+  const text=spreadText({...d,arrivals:{...arrivals,rows:[['AKs',4,null]]}},k=>k);
+  assert.match(text,/AKs.*HJ.*3.*4.*CO.*(不明|未|缺)/);
+  assert.doesNotMatch(text,/CO 在這條線留下 0 組/);
+
+  const reverse=spreadText({...d,arrivals:{...arrivals,rows:[['AKs',4,1],['AQo',null,2]]}},k=>k);
+  assert.match(reverse,/AQo.*HJ.*(未|缺|不明).*CO.*1\.5 組/);
 });

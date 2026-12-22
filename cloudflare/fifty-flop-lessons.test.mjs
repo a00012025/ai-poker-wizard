@@ -86,7 +86,9 @@ test('the HJ loses two pair candidates as top pairs move from the flat to the BB
   assert.deepEqual(rows[0],[90.69,86.62,64.71,96.48]);
   assert.deepEqual(rows[1],[4,0,5.49,0]);
   assert.deepEqual(rows[2],[3,1.995,1.77,.72]);
-  assert.deepEqual(rows[3],[3.12,7.08,4.67,3.71]);
+  // BB's 7.95 top pairs include 1.98 A8o. A7o (.81) and A5o (2.4)
+  // also survive, bringing the denominator to 115.545 combinations.
+  assert.deepEqual(rows[3],[3.12,6.88,4.67,3.71]);
   assert.deepEqual(rows[4],[49.86,51.88,70.4,71.68]);
   assert.deepEqual(rows[5],[31.56,51.59,33.15,44.89]);
 });
@@ -105,7 +107,8 @@ test('BB’s extra checks on high boards come from smaller bets even when AK gai
   const rows=values('queen');
   assert.deepEqual(rows[0],[52.03,43.83,36.92,36.88]);
   assert.deepEqual(rows[1],[10.22,12,4.9,7.74]);
-  assert.deepEqual(rows[2],[28.34,25.56,17.53,15.16]);
+  // Against LJ and HJ respectively: 25.668 / 93.974 and 26.115 / 105.645.
+  assert.deepEqual(rows[2],[27.31,24.72,17.53,15.16]);
   assert.deepEqual(rows[3],[42.53,45.42,47.07,49.91]);
   assert.deepEqual(rows[4],[10.374,13.195,4.562,6.4]);
 });
@@ -137,23 +140,31 @@ test('UTG reaches fewer wheels than either caller while holding many more kings'
   assert.deepEqual(rows[3],[1.648,.724,.074]);
   assert.deepEqual(rows[4],[43.67,47.71,66.12,59.19]);
   assert.deepEqual(rows[5],[47.46,44.92,30.87,35.2]);
+  // HJ's 76s adds .04 combinations even though UTG has no such entry.
+  const hj={depth:50,pot:'4bet',opener:'UTG',defender:'HJ'};
+  assert.equal(count(range(hj,'HJ','4d3h2h'),r=>r.hand==='76s'),.04);
+  assert.equal(equity(hj,'HJ','4d3h2h','AhKh'),67.76);
+  assert.equal(equity(hj,'HJ','4d3h2h','KsKc'),60.3);
 });
 
 test('removing sets and two pair narrows but does not eliminate the gap for TT against CO',()=>{
   const rows=values('middle');
   assert.deepEqual(rows[0],[98.59,69.92,82.04]);
   assert.deepEqual(rows[1],[.708,1.538,1.12]);
-  assert.deepEqual(rows[2],[53.53,48.22,49.81]);
-  assert.deepEqual(rows[3],[54.63,50.42,51.36]);
-  assert.deepEqual(rows[4],[67.25,63.26,63.3]);
+  // BTN keeps .2 of 65s throughout, before and after removing sets and AA.
+  assert.deepEqual(rows[2],[53.53,48.22,49.9]);
+  assert.deepEqual(rows[3],[54.63,50.42,51.44]);
+  assert.deepEqual(rows[4],[67.25,63.26,63.29]);
 });
 
 test('including heart draws improves AK equity when called but lowers the whole jam by losing folds',()=>{
   const rows=values('price');
   assert.deepEqual(rows[0],[81.88,71.61,15.5,24.57]);
-  assert.deepEqual(rows[1],[65.25,77.52,42.82]);
+  // AsKd faces 18.142 combos. Adding 1.606 heart draws including .05 of
+  // 6h5h increases the 7.476 combinations of top pair or better to 9.082.
+  assert.deepEqual(rows[1],[65.48,77.65,43.21]);
   assert.deepEqual(rows[2],[38.25,62.72,7.51]);
-  assert.deepEqual(rows[3],[22.51,22.29,26.75,33.02]);
-  assert.deepEqual(rows[4],[41.67,50.34,38.25,41.63]);
-  assert.deepEqual(rows[5],[34.5,25.34,22.29,21.5]);
+  assert.deepEqual(rows[3],[22.59,22.43,26.79,33.03]);
+  assert.deepEqual(rows[4],[41.21,50.06,38.25,41.74]);
+  assert.deepEqual(rows[5],[34.5,25.44,22.43,21.62]);
 });

@@ -36,6 +36,8 @@ export function sizes(m,left,right){
 
 // Each cell in the validated preflop report contains reach × action frequency.
 // Distribute that mass equally across the suits, then remove the known cards.
+// Only positive weights published for this seat enter the estimate. Missing
+// opposite-seat details neither remove those weights nor prove a zero.
 // No later bet, check or folded seat is inferred from these marginal ranges.
 export function range(m,seat,board,hero=''){
   // A range needs the last two preflop decisions, even when the report
@@ -47,9 +49,13 @@ export function range(m,seat,board,hero=''){
   if(hero){
     madeCategory(board,hero);
     const key=handClass(hero),own=col===1?2:1;
-    if(!arrivals.rows.some(row=>row[0]===key&&row[own]>0))throw Error(key+' did not reach '+caller(m));
+    if(!arrivals.rows.some(row=>row[0]===key&&row[own]>0))throw Error('No verified arrival for '+key+' at '+caller(m));
   }
-  const byHand=new Map(arrivals.rows.map(row=>[row[0],row[col]/classSize(row[0])]));
+  const byHand=new Map();
+  for(const row of arrivals.rows){
+    if(row[col]>0)byHand.set(row[0],row[col]/classSize(row[0]));
+  }
+  if(!byHand.size)throw Error('Missing preflop weights for '+seat+' at '+caller(m));
   const deckLeft=deck.filter(c=>!board.includes(c)&&!hero.includes(c));
   const rows=[];
   for(let i=0;i<deckLeft.length;i++)for(let j=0;j<i;j++){
