@@ -13,6 +13,8 @@ import {branchTurnDraws} from './study/content/turn/branch-turn-draws.js';
 import {branchTurnWheel} from './study/content/turn/branch-turn-wheel.js';
 import {seatedSeven} from './study/content/turn/seated-seven.js';
 import {seatedCutoff} from './study/content/turn/seated-cutoff.js';
+import {seatedBlind} from './study/content/turn/seated-blind.js';
+import {riverOutcomes} from './study/runout.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -470,4 +472,25 @@ test('adding equal mass of AQ or AT to the jam can move Q9 to opposite sides of 
   for(const c of ['AcQh','AcTd'])assert.ok(mass(nodes[l.spectrum].parent,c)-mass(l.spectrum,c)>.024);
   assert.ok(mass(l.spectrum,'AcTd')<.005);
   assert.deepEqual(lastPlot(l),[-.208,.022,-.024]);
+});
+
+const blind=key=>seatedBlind.find(l=>l.id==='seated-turn-'+key);
+test('a higher kicker does not remove any AK from the LJ barrel but restores AJ',()=>{
+  const l=blind('ace-jack'),id=l.nodeIds[8];
+  const j=compare(l,'AhJh','AsJd',[0,44,0],id);
+  const q=compare(l,'AhQh','AsJd',[41,0,3],id);
+  for(const h of ['AhJh','AhQh'])compare(l,h,'AsKs',[3,0,41],id);
+  assert.deepEqual([j('Js')[1],q('Js')[1]],[0,-1]);
+  assert.deepEqual(lastPlot(l),[.536,.536,.089,.139]);
+});
+
+test('the nut flush wins all 44 rivers against every live LJ barrel, but the straight does not',()=>{
+  const l=blind('straight'),id=l.nodeIds[7];
+  compare(l,'9d8d','KsKc',[33,2,9],id);
+  compare(l,'8h7h','KsKh',[41,3,0],id);
+  compare(l,'AcQc','KsKc',[44,0,0],id);
+  const live=jointDeal(id).find(p=>p.pos==='LJ').rows.filter(r=>!r.combo.includes('Ac')&&!r.combo.includes('Qc'));
+  assert.equal(live.length,85);
+  for(const {combo} of live)assert.ok(riverOutcomes(nodes[id].board,'AcQc',combo).every(r=>r.result===1),combo);
+  assert.deepEqual(lastPlot(l),[25.71,21.67]);
 });
