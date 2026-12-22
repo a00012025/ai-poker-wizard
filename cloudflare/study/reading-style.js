@@ -5,6 +5,7 @@ import {familyTurnStyle} from './family-turn-guide-style.js';
 import {boardLessonStyle} from './board-lesson-style.js';
 import {blindStyle} from './blind-style.js';
 import {handCompareStyle} from './hand-compare-style.js';
+import {suitMixStyle} from './suit-mixture-style.js';
 import {denialStyle} from './denial-style.js';
 import {replyPairStyle} from './reply-pair-style.js';
 import {rangeSwapStyle} from './range-swap-style.js';
@@ -64,6 +65,7 @@ ${handCompareStyle}
 ${rangeSwapStyle}
 ${replyPairStyle}
 ${denialStyle}
+${suitMixStyle}
 ${blindStyle}
 .takeaway{padding:22px 26px;border-radius:14px;background:var(--pale)}
 .takeaway h2{font-size:16px;color:var(--mint)}

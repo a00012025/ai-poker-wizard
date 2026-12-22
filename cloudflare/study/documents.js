@@ -9,6 +9,7 @@ import {growthText} from './growth-study.js';
 import {potText} from './pot-study.js';
 import {riverText} from './river-study.js';
 import {afterSetup} from './lesson-chart.js';
+import {suitMixText} from './suit-mixture.js';
 import {denialText} from './denial.js';
 import {replyPairText} from './reply-pair-study.js';
 import {rangeSwapText} from './range-swap-study.js';
@@ -37,7 +38,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   const parts=['# '+l.title,
     ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
     l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
-  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy,openingPair,rangeSwap,replyPair,denial} of l.sections){
+  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy,openingPair,rangeSwap,replyPair,denial,suitMix} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
@@ -48,6 +49,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
       }
       if(openingPair&&i===afterSetup(paragraphs))parts.push(openingPairText(openingPair,base));
       if(rangeSwap&&i===afterSetup(paragraphs))parts.push(rangeSwapText(rangeSwap));
+      if(suitMix&&i===afterSetup(paragraphs))parts.push(suitMixText(suitMix));
       if(denial&&i===afterSetup(paragraphs))parts.push(denialText(denial));
       if(replyPair&&i===afterSetup(paragraphs))parts.push(replyPairText(replyPair));
     });

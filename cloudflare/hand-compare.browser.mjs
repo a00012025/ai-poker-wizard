@@ -136,3 +136,28 @@ test('each price splits the fold mass without changing rank ink on white cards',
   }
   assert.deepEqual(requests,[]);
 });
+
+test('suit widths encode reach and the area equals calls even after switching opener at 320px',async t=>{
+  const item=articleById.get('ace-mixture').lesson.sections.find(s=>s.suitMix);
+  const {page,requests}=await scriptFreeReader(t,[item]);
+  const fig=page.locator('.suit-mix');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for(const width of [320,390,768,1280]){
+    await page.setViewportSize({width,height:760});
+    for(const [i,expected] of [.85846,.06973].entries()){
+      await fig.locator('label').nth(i).click();
+      const metric=await fig.locator('output:visible').evaluate(el=>{
+        const area=el.querySelector('.sm-area');
+        const bars=[...area.querySelectorAll(':scope>span>i')];
+        const total=bars.reduce((sum,bar)=>sum+bar.getBoundingClientRect().width*
+          bar.firstElementChild.getBoundingClientRect().height,0);
+        return [bars.length,total/area.getBoundingClientRect().width/bars[0].getBoundingClientRect().height,
+          [...el.querySelectorAll('.sm-row,.sm-row>*,.sm-area>span,.sm-totals')].every(x=>x.scrollWidth<=x.clientWidth+1)];
+      });
+      assert.equal(metric[0],4);
+      assert.ok(Math.abs(metric[1]-expected)<.0006,width+'px '+metric[1]);
+      assert.ok(metric[2],width+'px');
+    }
+  }
+  assert.deepEqual(requests,[]);
+});
