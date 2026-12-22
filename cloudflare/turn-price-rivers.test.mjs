@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {turnPriceReraised} from './study/content/turn/turn-price-reraised.js';
 import {turnPriceDepth} from './study/content/turn/turn-price-depth.js';
+import {limpTurnLessons} from './study/content/turn/limp-turn-lessons.js';
 import {fourTurnLessons} from './study/content/turn/four-turn-lessons.js';
 import {turnPriceSeats} from './study/content/turn/turn-price-seats.js';
 import {answers} from './study/content/turn/turn-responses.js';
@@ -367,4 +368,43 @@ test('CO shoves bare Kc more often than the nut flush, and QhQc has the price to
   const share=weights.reduce((s,w,i)=>s+w*eq[i],0)/weights.reduce((a,b)=>a+b);
   assert.deepEqual([round(100*share),round(share*162.5-31.2)],[40.61,34.79]);
   assert.ok(body(l).includes('34.79bb'));
+});
+
+const limp=name=>limpTurnLessons.find(l=>l.id==='limp-turn-'+name);
+
+test('after a limp overbet, AJ leaves more single nines and sixes to pay than 96, and fewer lone aces',()=>{
+  const l=limp('gutter'),id=l.spectrum+'-vs-R7p5';
+  replay(l,'5c4h','Ks8h',[10,0,34],l.spectrum);
+  replay(l,'KcQh','Kh6c',[3,0,41],l.spectrum);
+  assert.ok(l.nodeIds.includes(id));
+  assert.equal(suitDecision(id,'Ks8h').freq[0],1);
+  assert.equal(suitDecision(id,'Kh6c').freq[1],1);
+  assert.deepEqual(lastPlot(l),[51.73,9.86,41.22,16.93]);
+});
+
+test('QQ only denies three king outs to the K high hands the half-pot barrel actually folds',()=>{
+  const l=limp('kings'),id=l.spectrum+'-vs-R6';
+  replay(l,'QsQh','KdJc',[41,0,3],l.spectrum);
+  replay(l,'KsKh','KdJc',[44,0,0],l.spectrum);
+  assert.ok(l.nodeIds.includes(id));
+  assert.deepEqual(lastPlot(l),[71.35,27.9,.75]);
+  const rows=answers(id,'QsQh');
+  const folded=rows.filter(r=>/^K.[QJT87543]/.test(r.combo)).reduce((s,r)=>s+r.reach*r.freq[0],0);
+  assert.equal(round(12*folded/mass(rows)*3/44),.18);
+  assert.ok(body(l).includes('0.18bb'));
+});
+
+test('jamming Kc8h is hypothetical, and the larger redraw gains more against the same straight than against all calls',()=>{
+  const l=limp('eight'),id=l.spectrum+'-vs-RAI';
+  replay(l,'Kc8h','8c4h',[7,36,1],l.spectrum);
+  replay(l,'Kd8h','8c4h',[0,35,9],l.spectrum);
+  assert.ok(l.nodeIds.includes(id));
+  assert.equal(suitDecision(l.spectrum,'Kc8h').freq.at(-1),0);
+  assert.deepEqual(lastPlot(l),[57.49,44.48,70.35,58.65]);
+  assert.ok(body(l).includes('假設'));
+  for(const c of ['Kd8h','Kc8h']){
+    const rows=answers(id,c),rates=showdownRates(nodes[id].board,c,rows.map(r=>r.combo));
+    const gain=rows.reduce((s,r,i)=>s+r.reach*(r.freq[0]*20+r.freq[1]*(rates[i]*61-20.5)),0)/mass(rows);
+    assert.equal(round(gain,3),round(suitDecision(l.spectrum,c).ev.at(-1),3));
+  }
 });
