@@ -5,6 +5,7 @@ import {jointDeal} from './study/deal-mass.js';
 import {riverData} from './study/river-study.js';
 import {branchTurnKings} from './study/content/turn/branch-turn-kings.js';
 import {branchTurnSuits} from './study/content/turn/branch-turn-suits.js';
+import {branchTurnSeven} from './study/content/turn/branch-turn-seven.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -149,4 +150,48 @@ test('if all naked tens called at the same price, the swing from a fold changes 
   compare(l,'Kc2c','QdTc',[35,0,9]);
   assert.deepEqual(lastPlot(l),[-12.41,3.31]);
   assert.ok(body(l).includes('假設'));
+});
+
+const seven=key=>branchTurnSeven.find(l=>l.id==='branch-turn-seven-'+key);
+test('with top pair versus aces a lower kicker gains clean outs, but only ties a made straight',()=>{
+  const l=seven('king');
+  compare(l,'Kc9d','AsAh',[9,0,35]);
+  compare(l,'Kc8d','AsAh',[13,0,31]);
+  compare(l,'KcQd','AsAh',[5,0,39]);
+  compare(l,'Kc8d','9s8s',[0,3,41]);
+});
+
+test('protection against a fold and actually wanting a call at 26bb are distinct questions',()=>{
+  const l=seven('jam');
+  compare(l,'Qh7h','As8s',[30,0,14]);
+  compare(l,'Qc7c','As8s',[34,0,10]);
+  compare(l,'Jh8c','As8s',[3,8,33]);
+  assert.deepEqual(lastPlot(l),[30,34,7].map(w=>+(w/44*61.5-26-9.5).toFixed(2)));
+  assert.ok(body(l).includes('假設'));
+});
+
+test('changing the trip kicker moves the probability of a bet with clubs more than the overall bet rate',()=>{
+  const l=seven('trips');
+  compare(l,'Ac7h','Ks7c',[35,6,3]);
+  compare(l,'Jc7h','Ks7c',[3,6,35]);
+  compare(l,'Jc7h','As6s',[44,0,0]);
+  assert.deepEqual(lastPlot(l),[54.03,32.62,53.96,38.49]);
+});
+
+test('a small flush can beat 98 of clubs on a fourth club but not 87',()=>{
+  const l=seven('flush');
+  const win=compare(l,'3c2c','9c8c',[1,0,43]);
+  const loss=compare(l,'3c2c','8c7c',[0,0,44]);
+  assert.equal(win('4c')[2],8);
+  assert.equal(loss('4c')[4],8);
+  assert.deepEqual(lastPlot(l),[99.97,51.59,89.01,42.11]);
+});
+
+test('33 with the low club wins a formerly chopped board, unless the caller holds the higher club',()=>{
+  const l=seven('threes');
+  const split=compare(l,'3h3d','7s4d',[3,4,37]);
+  const win=compare(l,'3h3c','7s4d',[11,3,30]);
+  const loss=compare(l,'3h3c','Qc7s',[5,3,36]);
+  assert.deepEqual([split,win,loss].map(game=>game('8c')[1]),[0,1,-1]);
+  assert.deepEqual(lastPlot(l),[30.24,12.34,31.17,24.15]);
 });
