@@ -214,7 +214,7 @@ const shoving=(id,hero)=>versus(id,hero,'RAI');
 const matchup=(id,hero,villain)=>percent(shoving(id,hero).kept.find(x=>x.name===villain).eq);
 
 const switches={
-  id:'core-field-cold-kings',topic:'threebet',focus:kingJack,
+  slug:'cold-kings',topic:'threebet',focus:kingJack,
   title:'大盲的 KJs 能接 BTN 全下，換成小盲推得更寬，反而要蓋？',
   aim:'先把同一手牌換三個位置，再看誰在推，找出 KJs 和 AJo 的跟注順序為什麼會對調',
   tags:['翻前','ChipEV','第三人','CO','BTN','SB','BB','30bb','KJs','AJo','KQs'],
