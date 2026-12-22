@@ -80,6 +80,8 @@ test('the button’s preflop traps and field c-bets use the corresponding opener
   assert.deepEqual(traps,[27.5,30.5,43.2,58,100]);
   assert.deepEqual(checks,[84.3,70.2,84.2]);
   assert.deepEqual(replies,[38.3,96.6,0.1]);
+  // BTN has no AK in this stab, and holding QQ removes almost half of the remaining KQ.
+  assert.deepEqual(values('cold-call')[4],[0,1.21,2.24,4.04]);
 });
 
 test('T87 checks keep sets but remove two tens from BTN top-pair combinations',()=>{
