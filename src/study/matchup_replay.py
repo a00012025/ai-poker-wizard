@@ -244,19 +244,8 @@ def depth_worklist(base, nodes, *, position_comparisons=False, gaps=None):
     return _jobs(schedule)
 
 
-def _table(raw, line, actor, seats):
-    point = raw["game_point"]
-    game = point["game"]
-    _require(
-        raw["custom_tree_id"] is None
-        and point["custom_solution_id"] is None
-        and point["is_node_locked"] is False
-        and point["is_edited"] is False
-        and point["forced_fold"] is False
-        and point["merged_actions"] == []
-        and point["preset_action_code"] == "X",
-        "modified tree",
-    )
+def verify_seats(game, line, actor, seats):
+    """Reports and exact board solutions share stakes, active seats and dead money."""
     _require(
         game["active_position"] == actor
         and game["current_street"]["type"] == "FLOP"
@@ -266,18 +255,6 @@ def _table(raw, line, actor, seats):
         "flop, actor or pot",
     )
     roles = dict(zip(seats, ("OOP", "IP")))
-    _require(
-        len(raw["players"]) == 2
-        and {p["position"] for p in raw["players"]} == set(roles)
-        and [p["position"] for p in game["players"]] == POSITION_ORDER,
-        "player count or positions",
-    )
-    for p in raw["players"]:
-        _require(
-            roles[p["position"]] == p["relative_position"]
-            and p["is_hero"] is (p["position"] == actor),
-            "report positions",
-        )
     for p in game["players"]:
         pos = p["position"]
         _require(
@@ -298,6 +275,35 @@ def _table(raw, line, actor, seats):
                 and _money(p["chips_on_table"]) == 0,
                 "dead money",
             )
+    return roles
+
+
+def _table(raw, line, actor, seats):
+    point = raw["game_point"]
+    game = point["game"]
+    _require(
+        raw["custom_tree_id"] is None
+        and point["custom_solution_id"] is None
+        and point["is_node_locked"] is False
+        and point["is_edited"] is False
+        and point["forced_fold"] is False
+        and point["merged_actions"] == []
+        and point["preset_action_code"] == "X",
+        "modified tree",
+    )
+    roles = verify_seats(game, line, actor, seats)
+    _require(
+        len(raw["players"]) == 2
+        and {p["position"] for p in raw["players"]} == set(roles)
+        and [p["position"] for p in game["players"]] == POSITION_ORDER,
+        "player count or positions",
+    )
+    for p in raw["players"]:
+        _require(
+            roles[p["position"]] == p["relative_position"]
+            and p["is_hero"] is (p["position"] == actor),
+            "report positions",
+        )
     menu = point["available_actions"]
     node = dict(
         depth=line["depth"],
@@ -331,7 +337,8 @@ def _number(value):
     return value
 
 
-def _rows(raw, seats, codes):
+def verified_rows(raw, seats, codes):
+    """Check every returned orbit and reproduce its footer using its own denominator."""
     seen, board_weights = set(), Counter()
     actions, metrics = Counter(), Counter()
     for row in raw["solutions"]:
@@ -363,12 +370,11 @@ def _rows(raw, seats, codes):
             for field in ("ev", "eq", "eqr"):
                 metrics[p["position"], field] += weight * _number(p[field])
             _require(-1e-6 <= p["eq"] <= 1 + 1e-6, "invalid equity")
+    n, count = len(seen), board_weights.total()
     _require(
-        len(seen) == 1755
-        and raw.get("solved_board_count") in (None, 1755)
-        and raw.get("total_board_count") in (None, 1755)
-        and len(board_weights) == 13
-        and board_weights.total() == 22100,
+        raw.get("solved_board_count") in (None, n)
+        and raw.get("total_board_count") in (None, n)
+        and len(board_weights) == 13,
         "incomplete flop space",
     )
     _require(
@@ -383,16 +389,17 @@ def _rows(raw, seats, codes):
     )
     for a in raw["action_totals"]:
         # Body frequencies are rounded to five places, footer to six.
-        expected = actions[a["action_code"]] / 22100
+        expected = actions[a["action_code"]] / count
         _require(
-            a["solved_action_count"] == 1755
+            a["solved_action_count"] == n
             and abs(_number(a["frequency"]) - expected) <= 5.51e-6,
             "weighted action totals",
         )
     for p in raw["player_totals"]:
         for field in ("ev", "eq", "eqr"):
-            actual = metrics[p["position"], field] / 22100
+            actual = metrics[p["position"], field] / count
             _require(abs(_number(p[field]) - actual) < 1e-8, "weighted player totals")
+    return seen, count
 
 
 class _Recording:
@@ -409,7 +416,7 @@ class _Recording:
         return self.proof["response"]
 
 
-def _side(line, checked, proof):
+def verify_header(line, checked, proof):
     seats = order(line["opener"], line["defender"])
     actor = seats[checked]
     _require(proof["line"] == line and proof["actor"] == actor, "line or actor")
@@ -419,12 +426,36 @@ def _side(line, checked, proof):
         "collect mismatch",
     )
     raw = proof["response"]
+    codes = None
     if raw and (raw.get("game_point") or raw.get("status") == "done"):
         codes = _table(raw, line, actor, seats)
-        if "groups" in summary:
-            _rows(raw, seats, codes)
-            _require(len(summary["groups"]) == 14, "missing family")
-    return dict(actor=actor, **summary)
+    return dict(actor=actor, **summary), seats, codes
+
+
+def _side(line, checked, proof):
+    side, seats, codes = verify_header(line, checked, proof)
+    if "groups" in side:
+        seen, count = verified_rows(proof["response"], seats, codes)
+        _require(len(seen) == 1755 and count == 22100, "incomplete flop space")
+        _require(len(side["groups"]) == 14, "missing family")
+    return side
+
+
+def verified_schedule(
+    worklist, base, nodes, *, depth_examples=False, position_comparisons=False
+):
+    _require(not (depth_examples and position_comparisons), "ambiguous batch")
+    if depth_examples or position_comparisons:
+        schedule = _additional_schedule(
+            base, nodes, position_comparisons=position_comparisons
+        )
+    else:
+        schedule = _schedule(worklist, base, nodes)
+    _require(
+        worklist == _jobs(schedule) and all(type(j[1]) is int for j in worklist),
+        "worklist line or role",
+    )
+    return schedule
 
 
 def replay(
@@ -443,22 +474,18 @@ def replay(
     """
     number = 0
     try:
-        _require(not (depth_examples and position_comparisons), "ambiguous batch")
-        if depth_examples or position_comparisons:
-            schedule = _additional_schedule(
-                base, nodes, position_comparisons=position_comparisons
-            )
-        else:
-            schedule = _schedule(worklist, base, nodes)
-        _require(
-            worklist == _jobs(schedule) and all(type(j[1]) is int for j in worklist),
-            "worklist line or role",
+        schedule = verified_schedule(
+            worklist,
+            base,
+            nodes,
+            depth_examples=depth_examples,
+            position_comparisons=position_comparisons,
         )
         result = list(base)
         pending = {}
         for line, existing in schedule:
             pair = dict(line) if existing is None else dict(base[existing])
-            for k in ((0, 1) if existing is None else (1,)):
+            for k in (0, 1) if existing is None else (1,):
                 number += 1
                 proof = read(number)
                 if proof is None:
