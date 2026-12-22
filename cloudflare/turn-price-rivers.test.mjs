@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
+import {turnPriceDepth} from './study/content/turn/turn-price-depth.js';
 import {turnPriceSeats} from './study/content/turn/turn-price-seats.js';
 import {answers} from './study/content/turn/turn-responses.js';
 import {turnPriceBlinds} from './study/content/turn/turn-price-blinds.js';
@@ -135,9 +136,8 @@ test('on all non-eights T7 and J9 are neck and neck against a barrel, but not af
 
 test('the counterfactual tiny KT bets use the actual check-jams, not a check-raise average or a lead',()=>{
   const l=seatLesson('low-card'),id=l.replyStudy.id;
-  const i=nodes[id].actions.findIndex(a=>a.code==='RAI');
   const price=['KsTh','KsTc','KcTh'].map(h=>{
-    const jams=answers(id,h).map(r=>({...r,reach:r.reach*r.freq[i]})).filter(r=>r.reach);
+    const jams=replies(l,h,'RAI');
     const eq=showdownRates(nodes[id].board,h,jams.map(r=>r.combo));
     return round(62.5*jams.reduce((s,r,j)=>s+r.reach*eq[j],0)/mass(jams)-14.2);
   });
@@ -167,4 +167,88 @@ test('the suited part of AK is not all overcards on a three-club turn',()=>{
   replay(l,'JsJh','AdKd',[34,4,6]);
   replay(l,'JsJh','AcKc',[0,0,44]);
   replay(l,'JhJc','KhKd',[11,3,30]);
+});
+
+const depth=name=>turnPriceDepth.find(l=>l.id==='turn-price-depth-'+name);
+
+function replies(l,hero,code){
+  const {id}=l.replyStudy,i=nodes[id].actions.findIndex(a=>a.code===code);
+  assert.notEqual(i,-1,id+' '+code);
+  return answers(id,hero).map(r=>({combo:r.combo,reach:r.reach*r.freq[i]})).filter(r=>r.reach);
+}
+
+function equity(l,hero,rows){
+  const rates=showdownRates(nodes[l.replyStudy.id].board,hero,rows.map(r=>r.combo));
+  return round(100*rows.reduce((s,r,i)=>s+r.reach*rates[i],0)/mass(rows),1);
+}
+
+test('removing wheel draws from the non-all-in raise hurts A3 while top two does better',()=>{
+  const l=depth('wheel');
+  const kept=['Ah3d','Ac9d'].map(h=>equity(l,h,replies(l,h,'R14.9')
+    .filter(({combo:c})=>!['43','53','54'].includes(c[0]+c[2]))));
+  assert.deepEqual(kept,[36,98.5]);
+  replay(l,'Ah3d','As5h',[3,34,7]);
+  replay(l,'Ac9d','As5h',[44,0,0]);
+  replay(l,'Ah3d','5h4h',[41,0,3]);
+});
+
+test('a river eight almost always wins for T6 against calls and much less often against jams',()=>{
+  const l=depth('gutshot');
+  const wins=['C','RAI'].map(code=>{
+    let total=0,won=0;
+    for(const {combo,reach} of replies(l,'Ts6s',code)){
+      for(const {card,result} of riverOutcomes('Ks7d2h9c','Ts6s',combo)){
+        if(card[0]!=='8')continue;
+        total+=reach;
+        if(result===1)won+=reach;
+      }
+    }
+    return round(100*won/total,1);
+  });
+  assert.deepEqual(wins,[99.8,79.1]);
+  for(const value of wins)assert.ok(body(l).includes(value+'%'));
+  replay(l,'Ts6s','JhTd',[3,0,41]);
+  replay(l,'JsTs','8d7s',[13,0,31]);
+});
+
+test('without the four small one-spade ace bluffs, only KT with a spade clears the jam price',()=>{
+  const l=depth('king');
+  const kept=['KdTs','KdTh'].map(h=>equity(l,h,replies(l,h,'RAI').filter(r=>!/^A[hdc][3458]s$/.test(r.combo))));
+  assert.deepEqual(kept,[33.6,17.9]);
+  for(const value of kept)assert.ok(body(l).includes(value+'%'));
+  replay(l,'KdTs','7h7d',[8,0,36]);
+  replay(l,'KdTh','Ac3s',[33,0,11]);
+});
+
+test('conditioning on BB’s J9 on all three stacks separates the A8 class from diamonds',()=>{
+  const l=depth('ace');
+  const cuts=l.nodeIds.filter(id=>nodes[id].actor==='BB').sort((a,b)=>nodes[a].depth-nodes[b].depth);
+  const shares=cuts.map(id=>{
+    const bets=legalReplies('Jc9d',jointDeal(id).find(s=>s.pos==='BTN').rows);
+    const portion=chosen=>round(100*mass(chosen)/mass(bets));
+    return [portion(bets.filter(r=>r.combo==='Ad8d')),portion(bets.filter(r=>r.key.startsWith('A8')))];
+  });
+  assert.deepEqual(shares,[[.7,2.56],[.14,2.07],[.15,2.22]]);
+  replay(l,'As8d','6d5s',[37,0,7]);
+  replay(l,'Ad8d','6d5s',[28,0,16]);
+});
+
+test('both AA hands face identical check-jam combinations despite seeing different call ranges',()=>{
+  const l=depth('aces'),jams=replies(l,'AsAh','RAI');
+  assert.equal(jams.length,53);
+  assert.ok(jams.every(r=>!r.combo.includes('A')));
+  assert.deepEqual(jams,replies(l,'AhAc','RAI'));
+  assert.notDeepEqual(replies(l,'AsAh','C'),replies(l,'AhAc','C'));
+  replay(l,'AsAh','4c3h',[0,3,41]);
+  replay(l,'AhAc','4c3h',[8,3,33]);
+  replay(l,'AhAc','7c6d',[15,3,26]);
+});
+
+test('two A8s see the same subset of 17.3bb raises after excluding both aces, but have different redraws',()=>{
+  const l=depth('straight');
+  const kept=['Ad8d','Ac8d'].map(h=>replies(l,h,'R17.3').filter(r=>!r.combo.includes('Ac')&&!r.combo.includes('Ad')));
+  assert.deepEqual(kept[0],kept[1]);
+  assert.deepEqual(['Ad8d','Ac8d'].map(h=>equity(l,h,kept[0])),[40.8,54.6]);
+  replay(l,'Ac8d','8c6d',[7,36,1]);
+  replay(l,'Ac8d','7c2c',[6,0,38]);
 });
