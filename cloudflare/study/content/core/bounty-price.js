@@ -3,6 +3,8 @@ import {gap} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
 import {equity,ev,rows} from './bounty-figures.js';
+import {opponentGroup} from './bubble-charts.js';
+import {percent} from './defence-ranges.js';
 
 const early='k11587-BB-SB-jam',regular='t10275-BB-SB-jam';
 const stages=[['剩 750 人',early],['剩 152 人','k11969-BB-SB-jam'],['決賽桌','k17128-BB-SB-jam']];
@@ -171,6 +173,23 @@ export const bountyPrice=[
         chart:chart('PKO 的 BTN 面對 13.12bb，兩種 4bet 各用多少？',
           ()=>['AKo','AKs'].flatMap(h=>[[h+' 加到 28.86',rate(deep,'R28.86',h)],[h+' 全下',rate(deep,'RAI',h)]]),
           '兩手幾乎都要再加一次。只記「AK 要加」會漏掉同花時主要用哪一個尺寸，以及改變尺寸的代價。',['raise','jam','raise','jam'])
+      },
+      {
+        title:'把 KQs 和 88 攤開來，TT 希望誰跟？',
+        paragraphs:[
+          '先做一個試算。大盲的四組 KQs、接近六組 88 都有加到 13.12bb。假設看得到對手的牌，現在只算籌碼。你推 100bb 時，希望他跟，還是直接把 17.12bb 留給你？',
+          '從 BTN 面對 3bet 的這一刻算，推要多付 97.5bb。被跟後底池 201.5bb。要比直接收下 17.12bb 好，至少得分到（97.5 ＋ 17.12）÷ 201.5，約 56.9%。拿 TT 打 KQs 估計只有 53.8%，打 88 卻有 81.7%。',
+          '再把 TT 換成 AA，對同一手 KQs 估計能分約 83%。對方肯跟到底當然很好，問題是他未必肯付。若他會對全下棄牌，卻願意在 K 高翻牌多付兩次，平跟就有機會留下這些錢。',
+          '這裡兩人等碼，大盲跟輸會出局，BTN 有機會另外拿到折合約 25bb 的賞金。反過來也是一樣。這張圖刻意只計籌碼，不能拿 56.9% 當成 PKO 的判斷線。大盲真正會用哪幾組接，還會影響主動推的收益。'
+        ],
+        chart:chart('從 BTN 遇到 3bet 算起，假設推到 100bb 的籌碼淨收益',()=>{
+          const pot=nodes[deep].pot,cost=100-2.5,final=pot+cost+(100-13.12);
+          const calls=[['TT','KQs'],['TT','88'],['AA','KQs']].map(([hero,villain])=>{
+            const {eq}=opponentGroup(big,hero,'R13.12').kept.find(r=>r.name===villain);
+            return [hero+' 對 '+villain,+(final*eq-cost).toFixed(2)];
+          });
+          return [['對方蓋',pot],...calls];
+        },'第一列是直接收池，後三列假設對方拿指定的手牌接推。TT 雖然打 KQs 贏面過半，對方蓋掉反而多收約 6bb。對 88 則巴不得他付錢。',null,'bb',2)
       }
     ],
     transfer:'同樣的 100bb 牌局回到一般賽，拿 TT 要怎麼安排？',
@@ -244,6 +263,19 @@ export const bountyPrice=[
         chart:chart('BB 直接推，BTN 跟注相對於蓋牌的期望值',
           ()=>[small20,small30].flatMap((id,i)=>['A5s','A9s'].map(h=>[(i?'30bb ':'20bb ')+h,gap(id+'-jam',h,'C','F')])),
           '20bb 的 A5s 若面對 6bb 可以主動打光，換成被推就要放掉。在 30bb，想保留 A5s 的價值主要靠平跟小幅加注。','call',ev)
+      },
+      {
+        title:'要把分界畫在 A7s 還是 A8s？',
+        paragraphs:[
+          '回到各有 20bb 的這桌。A7s 和 A8s 都是四組小開。遇到大盲直接推，A7s 跟比蓋少約 0.166，A8s 跟卻多約 0.280。第二張牌差一級，會多贏到哪幾手？',
+          '先找大盲的 A7o。自己拿 A7s，對手三張 A 配三張 7，扣掉三組同花，剩六組不同花。改拿 A8s，對手的 7 一張都沒少，剩九組不同花。乘上大盲推的比例，前者會遇到約 4.25 組，後者約 6.38 組。',
+          '碰到它時也有差。A7s 打 A7o，主要靠同花多贏一點。A8s 打 A7o，多了一張踢腳可以贏。換大盲拿 77，A8s 又比 A7s 多一張高牌。雖然會撞上六組 77，比原本多三組，撞到時卻沒這麼難受。',
+          '碰到 88，剛才那張 8 又變成對方中暗三條的牌。要把所有全下放回去看。A7s 和 A8s 對整段推牌的估計權益約 47.6% 和 49.7%，兩手都高過籌碼價格，這桌卻只有後者能接。'
+        ],
+        chart:chart('大盲推 20bb，BTN 對兩種指定手牌的估計攤牌權益',
+          ()=>['A7o','77'].flatMap(v=>['A7s','A8s'].map(h=>
+            [h+' 對 '+v,percent(opponentGroup(twenties,h,'RAI').kept.find(r=>r.name===v).eq)])),
+          'A8s 放回去的 A7o 是很想遇到的牌，77 則仍然領先你。只數多放了幾組，會漏掉自己對它們的勝率也變了。',null,'%',2)
       }
     ],
     transfer:'30bb 的 A5s 只要看到 7.5bb 都先跟嗎？',
