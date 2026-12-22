@@ -49,6 +49,14 @@ test('The risk reference is directional and does not become an opening percentag
   assert.deepEqual(values('table',3),[2.2,27.44,16.09,43.08]);
 });
 
+test('A lone caller pays only the unmatched amount and can win only the matched part of HJ’s shove',()=>{
+  const {stacks,pot}=nodes['f17465-HJ'];
+  assert.deepEqual([stacks.slice(4),pot],[[5,6,10,11],2.5]);
+  const prices=values('table',4);
+  const cases=[[5,12.5],[6,14.5],[9.5,22],[10,23.5]];
+  assert.deepEqual(prices,cases.map(([due,total])=>+(100*due/total).toFixed(2)));
+});
+
 test('The same leader sits in two seats while each ChipEV reference keeps all eight stacks',()=>{
   const ids=lesson('leader').nodeIds;
   for(const [id,ref] of [['f17213-UTG','f7949-UTG'],['f17214-CO','f7941-CO']]){
