@@ -259,6 +259,19 @@ test('every published decision and all exact rows survive the independent slices
     assert.equal(node.line[0],m.line.replace(/-C(-F)*$/,''));
     assert.ok(node.actions.some(a=>a.code==='C'&&a.freq>0));
   }
+  const flopSlice=part(bundle,'flops-data')['flops-data.json'];
+  assert.deepEqual(flopSlice,files['flops-data.json']);
+  const oldSize=gzipSync(JSON.stringify(files['flops-data.json'])).length;
+  assert.ok(gzipSync(data.slice(...index['flops-data'])).length<oldSize*.86,
+    'keep the expanded board comparisons smaller than the plain JSON on the wire');
+  for(const role of ['ip','bb']){
+    // This line carries less than 1% of all HJ holdings, unlike a typical open.
+    const thin=flopSlice['10-HJ-'+role].$thinRaise;
+    assert.equal(thin.rate,.009375);
+    assert.equal(thin.jam,.261124);
+    assert.equal(thin.price,'2');
+    assert.equal(flopSlice['30-HJ-'+role].$thinRaise,undefined);
+  }
   for(const {groups} of Object.values(files['flops-data.json'])){
     for(const [name,{n,count}] of Object.entries(groups))assert.deepEqual(listed.$counts[name],{n,count});
   }

@@ -1,4 +1,4 @@
-import {packMatchups} from './study-report-wire.mjs';
+import {packReport} from './study-report-wire.mjs';
 
 // JSON normally merges +0 and -0. Keep both the wire and dictionary keys exact.
 const stringify=value=>JSON.stringify(value,(_,v)=>Object.is(v,-0)?JSON.rawJSON('-0'):v);
@@ -386,9 +386,9 @@ export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
       plain[name]=packEquity(data,rows=>packDealRows(rows,decimals,append,ranges));
     }else if(name==='equity.json'){
       plain[name]=packEquity(data,rows=>packRows(rows,append));
-    }else if(name==='matchups.json'&&report){
+    }else if((name==='matchups.json'||name==='flops-data.json')&&report){
       const layouts=dictionary();
-      plain[name]=packMatchups(data,layouts,{append,cards,digits});
+      plain[name]=packReport(data,layouts,{append,cards,digits});
       report={...report,layouts:layouts.values};
     }else plain[name]=data;
   }
@@ -416,41 +416,43 @@ export function unpackStudy(text,memo,pause){
   }
   if(report){
     const matches=plain['matchups.json'];
-    if(report.layouts)for(const {oop,ip} of matches)for(const seat of [oop,ip]){
+    const flops=plain['flops-data.json'];
+    if(report.layouts)for(const seat of matches?matches.flatMap(m=>[m.oop,m.ip]):Object.values(flops)){
       const columns=seat?.groups;
       if(!Array.isArray(columns))continue;
       const [families,fields,scales,stride,offset]=report.layouts[columns[0]];
       const slot=columns[1];
       lazy(seat,'groups',()=>{
-        const groups={};
-        for(let i=0;i<families.length;i++){
-          const row={};
-          for(let j=0;j<fields.length;j++){
-            const key=fields[j];
-            if(typeof slot!=='number'){
-              row[key]=columns[j+1][i];
-              continue;
-            }
-            // Three digits in adjacent columns; each column has one per seat.
-            const p=start+offset+slot+3*stride*(j*families.length+i);
-            const a=digits.indexOf(text[p]),b=digits.indexOf(text[p+stride]),c=digits.indexOf(text[p+2*stride]);
-            if(Math.min(a,b,c)<0)throw new Error('Invalid study snapshot');
-            row[key]=scales[j]?(a*4096+b*64+c)/scales[j]:cards[a]+cards[b]+cards[c];
-          }
-          groups[families[i]]=row;
+        const rows=families.map(()=>({}));
+        // Three digits in adjacent columns. A board extreme adds its own rate.
+        let p=start+offset+slot;
+        function read(scale){
+          const a=digits.indexOf(text[p]),b=digits.indexOf(text[p+stride]),c=digits.indexOf(text[p+2*stride]);
+          p+=3*stride;
+          if(Math.min(a,b,c)<0)throw new Error('Invalid study snapshot');
+          return scale?(a*4096+b*64+c)/scale:cards[a]+cards[b]+cards[c];
         }
-        return groups;
+        for(let j=0;j<fields.length;j++)for(let i=0;i<rows.length;i++){
+          rows[i][fields[j]]=typeof slot!=='number'?columns[j+1][i]
+            :scales[j]===-1?{board:read(0),bet:read(100)}:read(scales[j]);
+        }
+        return Object.fromEntries(families.map((family,i)=>[family,rows[i]]));
       });
     }
-    Object.defineProperty(matches,'$counts',{value:report.counts});
-    if(report.spreads){
-      Object.defineProperty(matches,'$spreads',{value:report.spreads});
-      Object.defineProperty(plain,'$paths',{value:report.paths});
+    if(matches){
+      Object.defineProperty(matches,'$counts',{value:report.counts});
+      if(report.spreads){
+        Object.defineProperty(matches,'$spreads',{value:report.spreads});
+        Object.defineProperty(plain,'$paths',{value:report.paths});
+      }
+      matches.forEach((row,i)=>Object.defineProperties(row,{
+        $caller:{value:report.callers[i]},
+        $thinRaise:{value:report.thinRaises?.[i]??null},
+      }));
     }
-    matches.forEach((row,i)=>Object.defineProperties(row,{
-      $caller:{value:report.callers[i]},
-      $thinRaise:{value:report.thinRaises?.[i]??null},
-    }));
+    for(const [id,info] of Object.entries(report.flopRaises??{})){
+      Object.defineProperty(flops[id],'$thinRaise',{value:info});
+    }
   }
   if(meta){
     // Preserve the original field order, including slots still to arrive.

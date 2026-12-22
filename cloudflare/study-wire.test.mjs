@@ -151,3 +151,19 @@ test('moving a lazy field onto an existing browser object caches its first read 
   assert.equal(mounted.hands,once);
   assert.equal(Object.getOwnPropertyDescriptor(mounted,'hands').value,once);
 });
+
+test('flop extremes preserve board, precision, keys and signed zero without leaking into adjacent seats',()=>{
+  const make=(min)=>({groups:{high:{max:{board:'AhKd5s',bet:99.96},min,n:3,count:24,eq:51.14}}});
+  const first=make({board:'Kh4h2d',bet:12.33});
+  const table={
+    a:first,b:make({board:'Ah3sTs',bet:-0}),c:make({board:'2d4s3h',bet:.0005}),
+    d:make({bet:45.34,board:'4s6c9d'}),e:make(null),f:make({board:'Ad2h3d',bet:50.88}),
+  };
+  const files={'flops-data.json':table};
+  const text=packStudy(files,{report:{flopRaises:{}}});
+  const actual=unpackStudy(text);
+  assert.deepEqual(actual,files);
+  assert.deepEqual(Object.keys(actual['flops-data.json'].d.groups.high.min),['bet','board']);
+  actual['flops-data.json'].f.groups.high.min.bet=64;
+  assert.deepEqual(actual['flops-data.json'].a,first);
+});

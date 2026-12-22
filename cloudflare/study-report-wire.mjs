@@ -2,10 +2,18 @@
 // seats. Keep the same digit of the same family together so gzip and zstd
 // can exploit the small differences in neighbouring rates and equities.
 const scale=new Map([
-  ['bet',100],['small',100],['eq',100],['exampleBet',100],['ev',1000],['board',0]
+  ['bet',100],['small',100],['eq',100],['exampleBet',100],['ev',1000],['board',0],
+  ['n',1],['count',1],['min',-1],['max',-1]
 ]);
 
 function code(value,factor,cards){
+  // An extremum travels as one six-digit (board, frequency) pair.
+  if(factor===-1){
+    if(!value||JSON.stringify(Object.keys(value))!=='["board","bet"]')return;
+    const board=code(value.board,0,cards),bet=code(value.bet,100,cards);
+    if(board&&bet)return [...board,...bet];
+    return;
+  }
   if(factor===0){
     if(typeof value!=='string'||value.length!==6)return;
     const indices=[0,2,4].map(i=>cards.indexOf(value.slice(i,i+2)));
@@ -19,7 +27,7 @@ function code(value,factor,cards){
 
 // Keep ordinary ordered columns for a seat with extra precision, an unknown
 // field, or missing data. An exception consumes no space in the packed rows.
-export function packMatchups(matches,layouts,{append,cards,digits}){
+export function packReport(data,layouts,{append,cards,digits}){
   const blocks=new Map();
   function packSeat(seat){
     if(!seat?.groups)return seat;
@@ -41,7 +49,9 @@ export function packMatchups(matches,layouts,{append,cards,digits}){
     return {...seat,groups:[layout,slot]};
   }
 
-  const result=matches.map(m=>({...m,oop:packSeat(m.oop),ip:packSeat(m.ip)}));
+  const result=Array.isArray(data)
+    ?data.map(m=>({...m,oop:packSeat(m.oop),ip:packSeat(m.ip)}))
+    :Object.fromEntries(Object.entries(data).map(([id,seat])=>[id,packSeat(seat)]));
   for(const [layout,rows] of blocks){
     const spec=layouts.values[layout];
     const columns=rows[0].map((_,i)=>rows.map(r=>digits[r[i]]).join(''));
