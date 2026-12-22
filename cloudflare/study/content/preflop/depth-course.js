@@ -1,7 +1,7 @@
 import nodes from "../../data.js";
 import {pct,gap} from "../../frequency.js";
 import {chart as figure} from "../../lesson-chart.js";
-import {percent,versus} from "../core/defence-ranges.js";
+import {percent,shareOf,versus} from "../core/defence-ranges.js";
 
 const seat = (depth, pos) => "c" + depth + "-" + pos;
 const jam = action => action.jam;
@@ -343,7 +343,21 @@ export const depthCourse = [
           ])),
           insight:"99 在 80bb 仍然每次都繼續，卻只有 1.5% 直接推。少掉的全下大部分換了尺寸，單查 CO 的總棄牌率看不出這個變化。"
         }
-      }
+      },
+      {
+        title:"AKo 明明推得更少，為什麼更容易撞上它？",
+        paragraphs:[
+          "把 BTN 的 AQo 翻開，扣掉一張 A。CO 還有九組 AKo。50bb 遇到 BTN 的 3bet，這九組全推。80bb 只剩 37.5% 推，換算約 3.38 組，連一半都不到。",
+          "接著數 CO 真正會推到 80bb 的所有牌。把每手在前一步開池的權重乘上推的比例，扣掉 AQo 造成的阻擋，加總只剩約 8.81 組。這時 AKo 的 3.38 組反而占了 38%。回頭看 50bb，分母還有約 49.18 組，那九組只占約 18%。",
+          "再問剩下的 AKo 去哪了。80bb 的九組裡，約 5.63 組改加到 21bb。這邊的 AKo 比直接推的還多，卻只占小 4bet 約一成，因為還有約 3.78 組 AJo、3.46 組 ATo，連同其他牌合計約 55.9 組。AQo 中了 A，這次有更多機會贏到踢腳較小的牌。",
+          "實戰如果大部分 AKo 都拿去加到 21bb，先看他還會拿什麼牌推。若他連 A3s、A4s 也不推，不能只因為比較少碰到 AK 就放寬接推。這些被 AQo 壓制的牌也少了。"
+        ],
+        chart:figure("已知 BTN 拿 AQo，CO 選了這個尺寸後有幾成是 AKo？",()=>
+          [[50,"RAI","50bb 推"],[80,"RAI","80bb 推"],[80,"R21","80bb 到 21"]].map(([d,a,label])=>[
+            label,shareOf(versus("d"+d+"-CO-BTN-3","AQo",a),["AKo"])
+          ]),
+          "只比較當前尺寸用到的組合。80bb 的 3.38 組與 5.63 組分別從 3.375、5.625 四捨五入，合計仍是九組。"),
+      },
     ],
     rule: "先把對手的小 4bet 和 4bet 全下分開，再各自算價格。小 4bet 被跟後還有翻後決策，直接推則可以用攤牌勝率和底池賠率比較。",
     transfer: "80bb 面對 CO 加到 21bb，既然 AQo 願意跟，拿著 A 擋住對方強牌，可以直接反推嗎？",

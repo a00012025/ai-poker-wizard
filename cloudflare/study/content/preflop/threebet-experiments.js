@@ -1,5 +1,6 @@
 import nodes from '../../data.js';
 import {gap} from '../../frequency.js';
+import {available,classSize} from '../../hand-classes.js';
 import {chart} from '../../lesson-chart.js';
 import {percent,versus} from '../core/defence-ranges.js';
 
@@ -54,4 +55,29 @@ export const afterFlat={
       [h+' 原解',percent((5.5+gap(id,h,'C','F'))/(nodes[id].pot+5.5))]
     ]);
   },'原解把跟注比蓋牌多賺的錢加回跟注額，再除以 17.6bb。這是扣掉之後投入的籌碼後，平均能分回多少，跟攤牌勝率有別。')
+};
+
+function switchAceKicker(hero,moved){
+  const {weight,won,kept}=versus('c50-BB-BTN',hero,'RAI');
+  // Change BB's frequencies before accounting for BTN's two cards.
+  const take=moved*available(hero,'AQo')/classSize('AQo');
+  const add=moved*available(hero,'AJo')/classSize('AJo');
+  const eq=h=>kept.find(r=>r.name===h).eq;
+  return percent((won-take*eq('AQo')+add*eq('AJo'))/(weight-take+add));
+}
+
+export const exchangeBroadways={
+  title:'大盲多推幾組 AJo，兩手牌就會換位置嗎？',
+  jamExample:'先看少了 AQo 的影響。把手牌從 KQs 換成 JTs 比一次',
+  paragraphs:[
+    '還記得大盲的 AQo 有約 5.46 組推，AJo 只有約 1.92 組嗎？現在假設對手少推兩組 AQo，多推兩組 AJo。其他推牌不動，也先不考慮少推的牌會去哪裡。',
+    '拿 JTs，剛好一張 J 擋掉四分之一的 AJo，所以少遇到兩組 AQo，實際上只多遇到一組半 AJo。換成 KQs，這次擋到的是 AQo，少遇到的只剩一組半，多遇到的 AJo 卻有兩組。兩個分母都要重算。',
+    '按剩下的組合數加權模擬，平手各算一半。換兩組之後，JTs 的勝率還領先一些。改成換四組，KQs 就反過來領先。可以先用下面的試算只把 AQo 拿掉，看看少了壓住自己的對手，跟同時多遇到一批壓住 JTs 的牌，差別在哪裡。',
+    '這個實驗用來比較哪手受影響更大。原解 KQs 接全下只比蓋牌少 0.024bb，換算回攤牌勝率約 46.97%，跟表裡重新加權的 45.80% 有落差。模擬沒有還原其他人可能放棄的牌，組合權重也有精度限制。實戰不能光靠這個差距，斷定要多推到第幾組 AJo 才夠接。'
+  ],
+  chart:chart('固定 50bb，把大盲的 AQo 換成 AJo，BTN 對全下的估計勝率',()=>
+    [0,2,4].flatMap(moved=>['JTs','KQs'].map(h=>[
+      h+(moved?' 換 '+moved+' 組':' 原範圍'),switchAceKicker(h,moved)
+    ])),
+    '圖中每換一組都同時少一組 AQo、多一組 AJo，再扣掉 BTN 的底牌。互動試算只做移除，能單獨看到少碰到 AQo 的影響。',null,'%',2)
 };

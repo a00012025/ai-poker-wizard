@@ -1,7 +1,8 @@
 import nodes from "../../data.js";
 import {gap,handCombos,pct as percentage} from "../../frequency.js";
 import {allInEquity,squeezeChoices,jackPrices,jackResponse,tenFolds,
-  hijackTrial,hijackExample,buttonTrial,buttonExample} from './reraise-experiments.js';
+  hijackTrial,hijackExample,buttonTrial,buttonExample,missingAceTen,blindSqueeze,
+  overpairOrOvercards,lighterShoves,strongestShoves} from './reraise-experiments.js';
 
 const confrontations = ["UTG-CO", "HJ-BTN", "LJ-SB"];
 const branch = (pair, level) => "d30-" + pair + "-" + level;
@@ -137,6 +138,7 @@ export const reraises = [
           insight:"同樣有一張 A，推的結果差了超過一個大盲。先看自己減少哪些棄牌，再看被接後還有哪些贏法，最後跟平跟的價值比較。"
         }
       },
+      missingAceTen,
     ],
     rule: "拿 A 當作再加注的理由前，分開數打光的牌跟會蓋掉的牌各少幾組，再回頭比較只跟注值多少。",
     transfer: "UTG 換拿 ATo 也有一張 A，可以照 A5s 的打法推嗎？",
@@ -194,6 +196,7 @@ export const reraises = [
           insight:"大盲 KQs 推得少，其餘全加到 8.8bb。若只看全下率，還會低估 BTN 跟了卻沒辦法照原價看到翻牌的機會。"
         }
       },
+      blindSqueeze,
     ],
     rule: "BTN 想把一手平常會跟的牌改成 3bet，分三欄比平跟、小 3bet 跟全下。不要因為兩端都能選，就把中間的尺寸當成折衷。",
     transfer: "假設 HJ 開得偏緊，還需要花很多心力執行 JTs 純推嗎？",
@@ -311,6 +314,7 @@ export const reraises = [
           insight:"這三手都會跟到 16bb，也都會蓋給直接全下。拿 AA 想讓哪批牌付錢，先從這兩欄之間找。"
         }
       },
+      overpairOrOvercards,
     ],
     rule: "遇到非全下 4bet，先算平跟後的 SPR，再回頭查對手通常會把哪些牌拿去直接推。估算小 4bet 的範圍時，只保留這些牌選小尺寸的比例。",
     transfer: "尺寸跟深度都一樣，換成 UTG 對 CO，CO 的 TT 也有將近八成會再推嗎？",
@@ -373,7 +377,7 @@ export const reraises = [
     resolution: "面對小 3bet，A5s 有 90.2% 推回去，EV 和平跟只差 0.003bb。面對直接推卻全蓋，因為跟注比蓋牌少賺 2.489bb。主動推有機會讓對手蓋牌，接全下就只能靠攤牌勝率。",
   },
   {
-    id: "different-shoves", focus:"AQo", title: "開池遇到 30bb 全下，AQo 對誰接得起？",
+    id: "different-shoves", focus:"AQo", jamStudy:"jam/30/LJ/SB/AQo/omit/AJo+JTs", title: "開池遇到 30bb 全下，AQo 對誰接得起？",
     tags: ["翻前","ChipEV","30bb","UTG","LJ","3bet jam"],
     nodeIds: ["UTG-CO","LJ-BTN","LJ-SB"].flatMap(pair => [2,3,"3jam"].map(level => branch(pair,level))),
     intro: "比較三個 30bb 的對局。UTG 開池遇到 CO 推，LJ 開池遇到 BTN 或 SB 推。三次開池者都拿 AQo 開到 2.1bb，面對 30bb 全下，其他人都已蓋牌。",
@@ -424,6 +428,7 @@ export const reraises = [
           insight:"換成小盲推，三手都移到打平附近。這是最容易因對手少推幾組同花連張，就需要調整的地方。"
         }
       },
+      lighterShoves,
     ],
     rule: "遇到 30bb 直接推，先看對手會把哪些兩高張或同花連張留在平跟範圍，再評估 AQo 對推牌範圍的勝率能否達到跟注門檻。",
     transfer: "如果三家都只做小 3bet，拿 AQo 也要照這個順序蓋掉、跟注、打光嗎？",
@@ -480,6 +485,7 @@ export const reraises = [
           insight:"依次是 CO 對 UTG、BTN 對 HJ、SB 對 LJ。跟到 AJo 的兩個位置，還不能順勢跟到 ATo。"
         }
       },
+      strongestShoves,
     ],
     rule: "小 3bet 前先想好如果被推還要補多少。回頭查原開池者的 4bet 全下牌型，尤其留意有哪些牌會選平跟。",
     transfer: "三個位置都改拿 ATo，SB 付的比例最低，這次足夠跟了嗎？",

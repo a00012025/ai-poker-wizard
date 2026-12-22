@@ -1,7 +1,7 @@
 import nodes from '../../data.js';
 import {gap,handCombos,pct} from '../../frequency.js';
 import {opposition} from '../../opposition.js';
-import {afterFlat,moreThrees,nineOrEight} from './threebet-experiments.js';
+import {afterFlat,moreThrees,nineOrEight,exchangeBroadways} from './threebet-experiments.js';
 
 const ev=(id,h,a)=>gap(id,h,a,'F');
 const rate=(id,action,hand)=>pct(id,a=>a.code===action,hand);
@@ -208,7 +208,7 @@ export const threebetContinuations=[
     resolution:'22 約九成四直接蓋，推比蓋僅多 0.001bb。兩手最一致的地方是平跟都不划算。若大盲先推，22 跟注比蓋少了 5.171bb，更不該勉強接。',
   },
   {
-    id:'three-jack-ten',title:'大盲推 50bb，為什麼 BTN 拿 JTs 接比 KQs 賺？',focus:'JTs',
+    id:'three-jack-ten',jamStudy:'jam/50/BTN/BB/KQs/omit/AQo',title:'大盲推 50bb，為什麼 BTN 拿 JTs 接比 KQs 賺？',focus:'JTs',
     tags:['ChipEV','BTN','BB','3bet','阻擋牌','攤牌勝率','35bb','50bb'],
     nodeIds:[buttonCalls[1],buttonCalls[0],bigBlind[2],bigBlind[1]],
     intro:'50bb，BTN 開到 2.3bb，小盲蓋掉，大盲全下。拿 KQs 和 JTs，兩手都是同花連張，KQs 的兩張牌還各高了兩級。遇到這一推，反而是 JTs 接得比較舒服。',
@@ -281,6 +281,7 @@ export const threebetContinuations=[
           insight:'35bb 圖裡三手都推滿六組，50bb 只剩兩端。看到對手偶爾推小對，不能順手把所有更大的對子填進去。'
         },
       },
+      exchangeBroadways,
     ],
     rule:'比較兩手接推牌，先找它們各自怕的對手，再看這些對局在全下範圍裡占多少。換成主動推的人，還要把直接收池的收益算進來。',
     transfer:'如果大盲在 50bb 也常拿 AJo、ATo 推，還能直接套用這裡的排名嗎？',

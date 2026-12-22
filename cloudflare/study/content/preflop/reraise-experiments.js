@@ -2,7 +2,7 @@ import nodes from '../../data.js';
 import {gap} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {jamScenario,selectJam} from '../../jam-pressure.js';
-import {percent,versus} from '../core/defence-ranges.js';
+import {equityWithout,percent,shareOf,versus} from '../core/defence-ranges.js';
 
 // Closed ChipEV all-ins only. At either level the caller's previous raise
 // supplies the amount already in the pot. Fold need not be quoted as zero.
@@ -97,4 +97,89 @@ export const buttonExample={
   ],
   chart:chart('BTN 接推的估計勝率，只改小盲的 KQo',buttonTrial.rows,
     '實戰先想少了哪幾組。對 A9o 和 A5s，少的是 A 高有機會贏的牌。對 QJs，少的是中一對 Q 還常常會輸的牌。')
+};
+
+export const missingAceTen={
+  title:'對手不拿 ATo 加注，A5s 還推得動嗎？',
+  paragraphs:[
+    '先算 UTG 拿 A5s 要打蓋多少牌。前面開的 2.1bb 已經放進去了，現在再推 27.9bb。被接就爭 62.5bb。扣掉 A5s，再按 CO 拿各手牌加到 6.3bb 又願意接推的組合數加權，模擬到攤牌，A5s 平均能分到約 31.09%。',
+    '這表示被接一次，平均少拿 27.9 減去 62.5 × 31.09%，約 8.47bb。反過來，CO 蓋牌能拿 10.9bb。兩邊打平需要約 8.47 ÷（8.47 加 10.9），也就是 43.72% 的棄牌率。',
+    '回頭數牌。大約 50.34 組加到 6.3bb，其中約 22.77 組遇到推就蓋，占 45.23%。假設 CO 不再拿 ATo 加注，這 4.59 組從加注和棄牌兩邊一起消失。現在只剩 18.18 組會蓋，除以新的 45.75 組，約 39.74%。',
+    '就算只少一半 ATo，棄牌率也已經掉到試算的門檻下面。所以實戰問這裡能不能拿 A5s 推，先問 CO 會不會拿一手怕被推的 A 做 3bet。若把那批 A 全換成願意打光的牌，手上有阻擋也救不回同樣多的棄牌。'
+  ],
+  chart:chart('UTG 拿 A5s 推，CO 加到 6.3bb 的範圍有幾成會蓋？',()=>{
+    const id='d30-UTG-CO-4jam';
+    const calls=versus(id,'A5s','C'),folds=versus(id,'A5s','F');
+    const aceTen=folds.kept.find(x=>x.name==='ATo').w;
+    const loss=27.9-62.5*calls.eq;
+    return [['打平門檻',percent(loss/(loss+nodes['d30-UTG-CO-3'].pot))],
+      ...[0,.5,1].map((removed,i)=>{
+        const left=folds.weight-removed*aceTen;
+        return [['原本','少一半 ATo','拿掉 ATo'][i],percent(left/(left+calls.weight))];
+      })];
+  },'試算只拿掉會加又會蓋的牌，接推的對手不變。沒還原其他人的棄牌，平手各分一半。原解推只比跟多 0.037bb，對手改變後也得重新比較跟注。',[null,'fold','fold','fold'],'%',2)
+};
+
+export const blindSqueeze={
+  title:'如果 HJ 已經蓋了，BTN 跟得起大盲的全下嗎？',
+  paragraphs:[
+    '先只算平跟的代價。BTN 拿 JTs 跟了 2.1bb，小盲棄牌，大盲推，HJ 放棄。輪到 BTN 補 27.9bb，爭的是兩家各 30bb，加上 HJ 的 2.1bb、小盲 0.5bb 和前注 1bb。底池 63.6bb，打平要約 43.87%。',
+    '大盲那些會推的 AJo，扣掉手上一張 J 還有約 8.86 組。對上 AJo，JTs 單挑只有約 32.6%。把其他會推的牌也放回去，按剩下的組合數加權模擬，平手各算一半，平均能分到約 40.78%，還不到需要的 43.87%。',
+    '換成小盲推，大盲和 HJ 棄牌，多留下半個大盲，價格好一點。小盲推的牌裡卻有完整四組 KQs、大約 2.6 組 JJ。大盲推的牌裡這兩手各只有約一組半。JTs 這次的估計勝率反而再低一些。',
+    '這就是平跟需要付的另一種成本。有位置、牌漂亮，先得看得到翻牌才用得上。假如身後兩家拿這些兩高張都只跟，原來擔心看不到翻牌的那部分就變小了。至於多打幾次多人池能賺多少，得再看翻牌之後。'
+  ],
+  chart:chart('BTN 跟進後遇到其中一盲全下，JTs 的估計勝率夠嗎？',()=>
+    [['SB',64.1],['BB',63.6]].flatMap(([seat,pot])=>[
+      [seat+' 推 · 門檻',percent(27.9/pot)],
+      [seat+' 推 · 勝率',percent(versus('sq30-HJ-BTN-'+seat,'JTs','RAI').eq)]
+    ]),
+    '兩次都假設 HJ 和另一盲已經棄牌。只用出手那家的推牌範圍試算，沒估計其他人放棄哪些牌，也沒有把試算當成 BTN 的跟注 EV。',null,'%',2)
+};
+
+export const overpairOrOvercards={
+  title:'同樣一筆 16bb，哪一手會希望 77 再付 34bb？',
+  paragraphs:[
+    '先固定 HJ 真的拿 77。六組裡約有 1.02 組加到 16bb，BTN 拿 AA 或 AKo 都沒有擋到。現在假設 BTN 推，想知道 HJ 蓋掉和跟到底，哪個結果對自己比較好。',
+    'HJ 如果蓋，BTN 相對現在棄牌可以拿到 25.4bb。如果 HJ 跟，最後底池 102.5bb，BTN 自己還要放 43.1bb。想讓對方的跟注更划算，要分到超過（25.4 加 43.1）除以 102.5，約 66.83%。',
+    'AA 對 77 約有 80.42% 勝率，打光比直接收池多賺約 13.93bb。AKo 對 77 卻只有約 45.03%，雖然打光平均還有賺，仍比讓他蓋牌少賺約 22.34bb。兩張高牌都還得靠公牌幫忙，現在能讓一個對子放棄，對 AKo 就特別有價值。',
+    '換成 KJo，AKo 也希望對方付錢。兩家一起中 K 時，J 踢腳很可能還要再付一筆。這時候得把問題往前移，如果 HJ 願意拿 KJo 加到 16bb，卻未必接最後一推，平跟能不能讓他把更多籌碼放進來？'
+  ],
+  chart:chart('假設 BTN 推，指定 HJ 接到底，相較於 HJ 棄牌會多賺多少？',()=>
+    ['77','KJo','QQ'].flatMap(hj=>['AA','AKo'].map(h=>{
+      const {eq}=versus('d50-HJ-BTN-3',h,'R16').kept.find(x=>x.name===hj);
+      return [h+' 對 '+hj,+(102.5*eq-43.1-nodes['d50-HJ-BTN-4'].pot).toFixed(3)];
+    })),
+    '三手都會加到 16bb。圖裡只比較假設他跟到底或蓋掉，沒有假定他真的都會接。每列固定兩手模擬發完公牌，平手各算一半。',null,'bb',2)
+};
+
+export const lighterShoves={
+  title:'小盲多推的牌裡，究竟哪一批最有幫助？',
+  jamExample:'先扣掉小盲的 AJo、JTs，再試著只扣 AQo',
+  paragraphs:[
+    '把 LJ 手上的 AQo 扣掉。BTN 推約 21.89 組，裡面的 AKo 約 7.54 組，占三分之一。小盲換成約 47.47 組推，AKo 仍有 7.56 組，卻只占約 16%。分母變大，確實比較少碰上 AK。',
+    '可是多出來的 AQo 自己能貢獻多少？先把小盲約 6.64 組 AQo 抽掉，其他牌照原比例推。按剩下的組合數加權，LJ 拿 AQo 的估計勝率從 50.90% 變成 51.05%，居然還高一點。兩手 AQo 平均各分一半，本來就很接近整段的平均值。',
+    '換個實驗。把 AQo 放回去，只拿掉小盲的 AJo 和 JTs。第一手因為我們握有一張 A，剩九組，其中約 44.8% 推。第二手四組全推。這八組多，換成 BTN 一組也沒推。拿掉這批對手，LJ 的 AQo 才真的掉了三個多百分點。',
+    '這兩手的作用又不一樣。小盲拿 AJo，跟 AQo 一起中 A 容易被壓制。拿 JTs 兩張都活著，也有順子和同花的機會，卻仍需要翻出公牌追過 A 高。問 AQo 要不要多接，可以先找出對手會主動推哪些踢腳較差的 A，再找他拿去推的同花連張。'
+  ],
+  chart:chart('LJ 拿 AQo，換一批對手推，單挑估計勝率怎麼變？',()=>{
+    const sb=versus('d30-LJ-SB-2','AQo','RAI');
+    return [['BTN 推',percent(versus('d30-LJ-BTN-2','AQo','RAI').eq)],
+      ['SB 推',percent(sb.eq)],['SB 去掉 AQo',equityWithout(sb,['AQo'])],
+      ['SB 去掉兩手',equityWithout(sb,['AJo','JTs'])]];
+  },'最後一列拿掉 AJo、JTs。各列都假設只打推進來的一家，沒有還原其他人的棄牌，平手各分一半。小盲那三列接推門檻都是 45%。',null,'%',2)
+};
+
+export const strongestShoves={
+  title:'拿 AQo 最怕的那幾手，真的少了很多嗎？',
+  paragraphs:[
+    '先把 88 放旁邊。AQo 對 AA、KK、QQ，最多只有一張比對方大對子更高的牌，對 AK 則常遇到兩家一起中 A，還輸給踢腳。把這幾手放一起看，先數它們在兩家的全下範圍裡各有幾組。',
+    '扣掉自己手上的 A 和 Q，兩家都剩九組 AKo、三組 AKs、六組 KK 和三組 QQ，全部推。到這裡都是二十一組。AA 則不全推，UTG 留下約 0.78 組推，HJ 約 0.43 組。兩家的差距連半組都不到。',
+    '接著把整個分母算回來。UTG 的反推約有 37.52 組，剛才的強牌占 58%。HJ 的反推卻有 58.86 組，強牌只占 36%。HJ 除了加進 77 到 99，還多了接近八組 AQ。遇到後面這批，AQo 就能分回接近一半。',
+    '再試著把 HJ 的 77、88、99 暫時拿掉。依剩下的組合數加權單挑模擬，平手各算一半，AQo 的勝率只從約 42.59% 降到 42.16%。中對雖然多了不少，對它們的勝率和整段平均值卻差不多。想解釋那 3.3bb 的差距，還得把其他牌放回來一起看。'
+  ],
+  chart:chart('拿 AQo 被推，每一百次有幾次對上 QQ 以上或 AK？',()=>
+    ['UTG-CO','HJ-BTN'].map(pair=>[
+      pair.split('-')[0]+' 推',shareOf(versus('d30-'+pair+'-3','AQo','RAI'),['AA','KK','QQ','AKs','AKo'])
+    ]),
+    '分母只用各家真正會推的牌，扣去 AQo 擋住的組合，不含平跟，也不含其他玩家棄牌可能造成的影響。',null,'%',2)
 };
