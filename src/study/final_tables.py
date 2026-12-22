@@ -160,11 +160,11 @@ def _offers(node):
     return offers
 
 
-def _supported_raises(node):
+def _supported(node, prefix="R"):
     """Keep the native code, including numeric all-ins and small nonzero mixes."""
     for i, action in enumerate(node["actions"]):
         if (
-            action["code"].startswith("R")
+            action["code"].startswith(prefix)
             and action["freq"]
             and any(row["freq"][i] for row in node["hands"].values())
         ):
@@ -210,7 +210,7 @@ def _validate(table, task, node, parent, *, complete, opening=None):
 
 
 class FinalQueue(ColdQueue):
-    """FT openings, first defences and opt-in opener responses to a BB 3bet."""
+    """FT openings, first defences and opt-in opener responses to a blind 3bet."""
 
     prefix = "ft-"
 
@@ -243,8 +243,8 @@ class FinalQueue(ColdQueue):
             parent = prior.id
         if existing:
             node = self.nodes[key]
-            if via and node["parent"] != prior.id:
-                raise ValueError(f"Wrong BB parent at {key}")
+            if prior and prior.task.line.strip("F-") and node["parent"] != prior.id:
+                raise ValueError(f"Wrong return parent at {key}")
             parent = self.nodes.get(node["parent"])
             task = published_task(t, key, node, parent)
             count = sum(bool(w) for w in node["mass"]) if via else 169
@@ -326,30 +326,41 @@ class FinalQueue(ColdQueue):
                             yield s
 
     def _returns(self, blind):
-        """Only an actual BB raise after a non-jam open reopens heads-up action."""
-        if not blind.task or blind.task.actor != "BB" or blind.id not in self.nodes:
+        """Trace a non-jam open, a blind raise and any intervening BB fold."""
+        task = blind.task
+        if (
+            not task
+            or task.actor not in ("SB", "BB")
+            or not task.line.strip("F-")
+            or blind.id not in self.nodes
+        ):
             return
         t = blind.table
-        codes = blind.task.line.split("-")
+        codes = task.line.split("-")
         i = next(i for i, code in enumerate(codes) if code != "F")
         price = codes[i]
         key = self.index[t.tree, t.stacks, "-".join(codes[:i])]
-        opening, bb = self.nodes[key], self.nodes[blind.id]
-        if len(opening["hands"]) != 169 or len(bb["hands"]) != 169:
+        opening, defence = self.nodes[key], self.nodes[blind.id]
+        if len(opening["hands"]) != 169 or len(defence["hands"]) != 169:
             return
-        if not any(
-            a["code"] == price and not a["jam"] for a in _supported_raises(opening)
-        ):
+        if not any(a["code"] == price and not a["jam"] for a in _supported(opening)):
             return
-        for action in _supported_raises(bb):
+        for action in _supported(defence):
             code = action["code"]
-            reply = self._slot(
-                t,
-                f"{SEATS[i]}-BB-{price}-{code}",
-                f"{blind.task.line}-{code}",
-                blind,
-                via=key,
-            )
+            name = f"{SEATS[i]}-{task.actor}-{price}-{code}"
+            line = f"{task.line}-{code}"
+            prior = blind
+            if task.actor == "SB":
+                # The BB's cold decision is a separate, explicit prerequisite.
+                # Absence of a response must not be treated as a supported fold.
+                prior = self._slot(t, f"{name}-BB", line, blind)
+                yield prior
+                bb = self.nodes.get(prior.id)
+                if not bb or len(bb["hands"]) != 169 or not any(_supported(bb, "F")):
+                    continue
+                line += "-F"
+                name += "-F"
+            reply = self._slot(t, name, line, prior, via=key)
             if blind.note and not reply.note:
                 reply = replace(reply, note=blind.note)
             yield reply
@@ -359,7 +370,10 @@ class FinalQueue(ColdQueue):
         # ID before yielding the first one, including exact native prices.
         selected = {}
         for blind in self.schedule(
-            scope="defend", tables=tables, openers=openers, actors=["BB"]
+            scope="defend",
+            tables=tables,
+            openers=openers,
+            actors=["SB", "BB"] if decisions else ["BB"],
         ):
             for row in self._returns(blind):
                 if actors and row.task.actor not in actors:
@@ -374,7 +388,9 @@ class FinalQueue(ColdQueue):
         if decisions:
             missing = set(decisions) - selected.keys()
             if missing:
-                raise ValueError(f"Unavailable BB return decisions: {sorted(missing)}")
+                raise ValueError(
+                    f"Unavailable blind return decisions: {sorted(missing)}"
+                )
             for key in dict.fromkeys(decisions):
                 yield selected[key]
 

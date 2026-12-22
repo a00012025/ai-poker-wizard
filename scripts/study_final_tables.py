@@ -64,12 +64,12 @@ def _options(argv):
         "--scope",
         choices=SCOPES,
         default="open",
-        help="open = first in; key = blinds vs UTG, CO, BTN or SB; defend = all first replies; all = opens and first replies; return = opener vs a verified BB 3bet",
+        help="open = first in; key = blinds vs UTG, CO, BTN or SB; defend = all first replies; all = opens and first replies; return = opener vs a verified BB 3bet or explicit SB branch",
     )
     parser.add_argument(
         "--decision",
         action="append",
-        help="With --scope return only. Repeat exact IDs from --details to select a batch, including rare branches.",
+        help="With --scope return only. Repeat exact IDs for a batch. After an SB raise, select ft-<table>-<opener>-SB-<open>-<raise>-BB first, then the same ID ending in -F instead of -BB if BB can fold.",
     )
     parser.add_argument("--cache-dir", type=Path, action="append")
     parser.add_argument(

@@ -818,3 +818,124 @@ def test_publication_cannot_silently_ignore_scope(project):
     _, args, _ = project
     with pytest.raises(SystemExit):
         main(args + ["--publish"])
+
+
+@pytest.fixture
+def small_blind_raise(table):
+    q = queue(table)
+    advance(q, table, 6)
+    task = next(q.schedule(scope="defend", openers=["BTN"], actors=["SB"])).task
+    q.resolve(task, _response(table, "SB", SEATS[:5], {"BTN": 2.1}, price="R7"))
+    return q
+
+
+def _after_sb(table, actor="BB"):
+    folded = SEATS[:5] + ([] if actor == "BB" else ["BB"])
+    raw = _response(table, actor, folded, {"BTN": 2.1, "SB": 7}, price="C")
+    if actor == "BTN":
+        raw["players_info"][0]["range"] = [0.3] * 169
+        raw["players_info"].extend(
+            {"player": {"position": pos}, "range": [weight] * 169, "total_eq": None}
+            for pos, weight in [("SB", 0.3), ("BB", 0.7)]
+        )
+    return raw
+
+
+COLD_BB = "ft-19254-BTN-SB-R2p1-R7-BB"
+BACK_BTN = "ft-19254-BTN-SB-R2p1-R7-F"
+
+
+def test_sb_reraise_needs_explicit_cold_decision_then_actual_bb_fold(
+    small_blind_raise, table
+):
+    from src.study.final_tables import FinalQueue
+
+    q = small_blind_raise
+    assert not list(q.schedule(scope="return"))
+    with pytest.raises(ValueError):
+        list(q.schedule(scope="return", decisions=[COLD_BB, BACK_BTN]))
+    (cold,) = q.schedule(scope="return", decisions=[COLD_BB])
+    assert cold.task.actor == "BB"
+    assert cold.task.parent == "ft-19254-BTN-SB-R2p1"
+    assert cold.task.line == "F-F-F-F-F-R2.1-R7"
+    q.resolve(cold.task, _after_sb(table))
+    assert not list(q.schedule(scope="return"))
+    (back,) = q.schedule(scope="return", decisions=[BACK_BTN], actors=["BTN"])
+    assert back.task.actor == "BTN"
+    assert back.task.parent == COLD_BB
+    assert back.task.line == "F-F-F-F-F-R2.1-R7-F"
+    assert back.via == "ft-19254-BTN"
+    child = q.resolve(back.task, _after_sb(table, "BTN"))
+    assert child["hands"]["AA"]["reach"] == pytest.approx(1.8)
+    FinalQueue([table], q.output, published=q.output).replay({}, None, read=None)
+    assert not any(s.id in (BACK_BTN, COLD_BB) for s in q.schedule(scope="all"))
+
+
+@pytest.mark.parametrize("absent", ["all_folds", "hand_support", "complete_range"])
+def test_sb_return_cannot_infer_bb_folds_from_a_possible_line(
+    small_blind_raise, table, absent
+):
+    q = small_blind_raise
+    (cold,) = q.schedule(scope="return", decisions=[COLD_BB])
+    raw = _after_sb(table)
+    fold, call = raw["action_solutions"]
+    if absent == "all_folds":
+        fold.update(total_frequency=0, strategy=[0] * 169)
+        call.update(total_frequency=1, strategy=[1] * 169)
+    if absent == "hand_support":
+        fold["strategy"] = [0] * 169
+        call["strategy"] = [1] * 169
+    q.resolve(cold.task, raw)
+    if absent == "complete_range":
+        del q.output[COLD_BB]["hands"]["AA"]
+        q = queue(table, q.output)
+    with pytest.raises(ValueError):
+        list(q.schedule(scope="return", decisions=[BACK_BTN]))
+
+
+@pytest.mark.parametrize("seat", ["BTN", "SB", "BB"])
+def test_sb_return_checks_all_three_ranges_before_staging(
+    small_blind_raise, table, seat
+):
+    q = small_blind_raise
+    (cold,) = q.schedule(scope="return", decisions=[COLD_BB])
+    q.resolve(cold.task, _after_sb(table))
+    (back,) = q.schedule(scope="return", decisions=[BACK_BTN])
+    raw = _after_sb(table, "BTN")
+    next(row for row in raw["players_info"] if row["player"]["position"] == seat)[
+        "range"
+    ][0] = 0.9
+    with pytest.raises(ValueError):
+        q.resolve(back.task, raw)
+    assert BACK_BTN not in q.output
+
+
+@pytest.mark.integration
+def test_explicit_sb_return_survives_a_restart_between_bb_and_opener(
+    project, small_blind_raise, table
+):
+    from scripts.study_final_tables import main
+
+    output, args, _ = project
+    Path("cloudflare/study/final-actions.json").write_text(
+        json.dumps(small_blind_raise.output)
+    )
+    calls = []
+
+    def provider(**kwargs):
+        def request(params):
+            line = params["preflop_actions"]
+            calls.append(line)
+            return _after_sb(table, "BTN" if line.endswith("-F") else "BB")
+
+        return request
+
+    run = args + ["--scope", "return", "--opener", "BTN", "--fill", "--limit", "1"]
+    with pytest.raises(ValueError):
+        main(run + ["--decision", BACK_BTN], provider=provider)
+    assert not calls and not output.exists()
+    for key in (COLD_BB, BACK_BTN, BACK_BTN):
+        main(run + ["--decision", key], provider=provider)
+    assert calls == ["F-F-F-F-F-R2.1-R7", "F-F-F-F-F-R2.1-R7-F"]
+    assert json.loads(output.read_bytes())["new"][BACK_BTN]["parent"] == COLD_BB
+    main(args + ["--verify"])
