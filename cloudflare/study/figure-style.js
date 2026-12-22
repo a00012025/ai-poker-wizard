@@ -48,7 +48,7 @@ export const figureStyle=`
 .plot button[aria-pressed=true]{color:var(--mint);font-weight:800}
 .plot button[aria-pressed=true]:after{opacity:.6}
 .plot button[aria-pressed=true]:before{background:var(--curve,var(--mint));box-shadow:0 0 0 5px #91baff36}
-.baseline{position:absolute;right:calc(100% + 5px);transform:translateY(-50%);font-size:13px;color:var(--dim)}
+.baseline{position:absolute;white-space:nowrap;right:calc(100% + 5px);transform:translateY(-50%);font-size:13px;color:var(--dim)}
 @container (max-width:420px){
   .chart table.heat{font-size:14px;border-spacing:3px}
   .chart .heat td{padding:9px 4px 12px}

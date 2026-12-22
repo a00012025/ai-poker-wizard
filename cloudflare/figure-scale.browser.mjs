@@ -102,6 +102,8 @@ test('field-size frequency curves show their actual scale and fit nine ticks at 
     const plot=figs.nth(i).locator('.plot');
     const scale=await plot.locator('.baseline').allTextContents();
     assert.ok(scale.includes(cap+'%'));
+    const heights=await plot.locator('.baseline').evaluateAll(labels=>labels.map(el=>el.offsetHeight));
+    assert.equal(heights[0],heights[1],cap+'% wraps vertically');
     const {ratio,ticks,inside}=await plot.evaluate(el=>{
       const line=el.querySelector('polyline');
       const y=line.points.getItem(0).y;
