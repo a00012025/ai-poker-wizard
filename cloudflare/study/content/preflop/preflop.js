@@ -1,5 +1,6 @@
 import nodes from "../../nodes.json" with {type: "json"};
 import {pct,handEV,handCombos,gap} from "../../frequency.js";
+import {checkingHands} from './limp-comparisons.js';
 import {price} from "../../learning.js";
 
 const seats = ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN"];
@@ -456,7 +457,8 @@ export const preflop = [
           rows:['76s','98s','K5o'].map(h=>[h,gap('c10-BB-SB',h,'C','F')]),
           insight:"同花連張從 76s 換到 98s 就站上接推邊界，K5o 甚至還有半個大盲的利潤。要估 Q9o 推了能趕走誰，先扣掉這些願意付錢的牌。"
         }
-      }
+      },
+      checkingHands,
     ],
     rule: "小盲先比較推和補盲差多少，再看有哪些牌有足夠的翻後價值值得留下。換深度要重新比一次。",
     transfer: "同樣 10bb，BTN 拿 JTs，還能用一個大盲看翻牌嗎？",

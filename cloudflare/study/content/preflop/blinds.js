@@ -1,3 +1,4 @@
+import {bigBlindReshove,freeFlop,inducingJam} from './limp-comparisons.js';
 import {available} from '../../hand-classes.js';
 import {handCombos,handEV,gap,pct} from "../../frequency.js";
 import {opposition} from '../../opposition.js';
@@ -77,6 +78,7 @@ export const blinds = [
           insight:"大盲多加 1bb，T9s 幾乎從每次平跟變成每次全下，AA 也更常推。兩手的頻率一起動，還看不出哪一手改打另一個動作會比較吃虧。"
         },
       },
+      inducingJam,
     ],
     rule:"比較兩個深度，先確認各自允許哪些行動。少了補盲，原本會補盲的牌就得重新分配到其他選項。",
     transfer:"實戰只剩 7bb，看到小盲補盲，能照這組 7bb 的解決定大盲怎麼打嗎？",
@@ -127,6 +129,7 @@ export const blinds = [
           insight:"33 的六組只分了約一組去推，兩旁的 22 和 44 都不推。用最小那手仍會推的對子當分界，會把已經改成補盲的 22 也算進去。"
         },
       },
+      freeFlop,
     ],
     rule:"調整短碼小盲的口袋對，先看讓大盲免費看翻牌的代價。大盲隨便中一對就能反超 22，對 66 卻未必夠。",
     transfer:"如果是 30bb，22 從純推改成補盲，是因為推已經比蓋差了嗎？",
@@ -332,6 +335,7 @@ export const blinds = [
           insight:"同樣先加到 15bb，JTs 可以接，A9o 還是得蓋。比較手裡有沒有一張高牌之前，先確認它成對時能贏過對手哪些牌。"
         },
       },
+      bigBlindReshove,
     ],
     rule:"比較兩個回加尺寸時，先查大盲多蓋哪些牌，再把跟注後的底池一路算到能打光的那一街。",
     transfer:"如果大盲推回來，先加到 10bb 和 15bb，接推需要的勝率差多少？",

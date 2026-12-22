@@ -123,7 +123,7 @@ export const defense=[
     tags:['翻前','ChipEV','BTN','BB','10bb','12bb','14bb','17bb','25bb','3bet jam'],
     nodeIds:[...bb,'c10-BTN','c12-BTN','c14-BTN','c17-BTN','c25-BTN',...reply17,...shortReplies],
     focusByNode:Object.fromEntries(shortReplies.map(k=>[k,'K8o'])),
-    intro:'BTN 開到 2bb，SB 蓋牌。10bb 時，BB 拿 22 只跟，拿 JTs 直接推。加深到 12bb，22 改推，JTs 卻以平跟為主。再到 17bb，換成 BTN 拿 98s，看看面對兩種加注會在哪裡放棄。',
+    intro:'BTN 開到 2bb，SB 蓋牌。10bb 時，BB 拿 22 只跟，拿 JTs 直接推。加深到 12bb，22 改推，JTs 卻以平跟為主。我們會回頭看 BTN 拿 K8o 能不能接，還有 17bb 時拿 98s 面對兩種加注會在哪裡放棄。',
     question:'10bb 和 12bb，哪一手拿去推，會比平跟少賺最多？',
     feedback:'10bb 的 22 會少賺 0.245bb。到了 12bb，22 推比跟多賺 0.014bb，JTs 剛好是跟比推多賺 0.014bb。要看出這兩手牌往哪個方向變，可以先固定跟注，再單獨比較推的收益。',
     sections:[
@@ -226,7 +226,7 @@ export const defense=[
     tags:['翻前','ChipEV','25bb','BB','BTN','3bet','同花連張'],
     nodeIds:['c25-BB-BTN','c17-BB-BTN','c25-BTN','d25-BTN-SB-2',buttonReply,'br-c25-BB-BTN-R6.3',faceFour25,direct25],
     focusByNode:{[direct25]:'77'},
-    intro:'25bb，BTN 開到 2.1bb，SB 蓋牌。BB 拿 87s，平跟就能看到翻牌，卻有四成多加到 6.3bb，完全不直接推。',
+    intro:'25bb，BTN 開到 2.1bb，SB 蓋牌。BB 拿 87s，平跟就能看到翻牌，卻有四成多加到 6.3bb，完全不直接推。假設改成推，BTN 的 77 會不會蓋？',
     question:'平跟和小加注賺得一樣，翻牌還能打多少？',
     feedback:'87s 的三個選項裡，直接推只比另外兩個少賺 0.015bb。先把頻率放一邊，假設兩家都想看翻牌，算算小加注被跟之後，還有多少籌碼能留到轉牌。',
     sections:[
