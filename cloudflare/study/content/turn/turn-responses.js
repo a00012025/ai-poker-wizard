@@ -1,9 +1,38 @@
 import nodes from '../../data.js';
 import {replyEquity} from '../../reply-equity.js';
-import {showdownRates} from '../../runout.js';
+import {jointDeal} from '../../deal-mass.js';
+import {boardText} from '../../notation.js';
+import {madeCategory,showdownRates} from '../../runout.js';
 import {encodeReply,legalReplies,weightReply,withThinReplies} from '../../reply-weights.js';
 import {suitDecisions} from '../../suit-decisions.js';
 import thin from '../../thin-replies.json' with {type:'json'};
+const mass=rows=>rows.reduce((s,r)=>s+r.reach,0);
+const pct=x=>+(100*x).toFixed(2);
+
+// These condition on the acting player's two cards at the current decision.
+// No bet has yet been applied to the other player's reach.
+export function matchups(id,hands,groups){
+  const {board,actor}=nodes[id];
+  const other=jointDeal(id).find(p=>p.pos!==actor);
+  return hands.flatMap(h=>{
+    const rows=legalReplies(h,other.rows);
+    return groups.map(([label,accept])=>{
+      const chosen=rows.filter(r=>accept(r.combo,madeCategory(board,r.combo)));
+      const rates=showdownRates(board,h,chosen.map(r=>r.combo));
+      const points=chosen.reduce((s,r,i)=>s+r.reach*rates[i],0);
+      return [boardText(h)+' 對 '+label,pct(points/mass(chosen))];
+    });
+  });
+}
+
+// Only BTN combos whose turn decisions were recorded; normalize within the
+// named subset after removing BB's two cards, not across all BTN bets.
+export function betAfterCheck(id,hero,keep=()=>true){
+  const legal=legalReplies(hero,suitDecisions(id)).filter(r=>keep(r.combo));
+  const check=nodes[id].actions.findIndex(a=>a.code==='X');
+  return pct(legal.reduce((s,r)=>s+r.reach*(1-r.freq[check]),0)/mass(legal));
+}
+
 
 // Keep rare replies when a lesson asks which hands call or raise. A hypothetical
 // bet can still quote the opponent’s policy even when this exact bettor never bets.

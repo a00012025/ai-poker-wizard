@@ -9,6 +9,7 @@ import {branchTurnSeven} from './study/content/turn/branch-turn-seven.js';
 import {branchTurnMovement} from './study/content/turn/branch-turn-movement.js';
 import {branchTurnLinks} from './study/content/turn/branch-turn-links.js';
 import {branchTurnPaired} from './study/content/turn/branch-turn-paired.js';
+import {branchTurnDraws} from './study/content/turn/branch-turn-draws.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -326,4 +327,56 @@ test('under a fixed passive river the same extra A6 call hurts 77 but rewards 99
   compare(l,'9s9c','8s5c',[4,0,40]);
   assert.deepEqual(lastPlot(l),[-6.74,1.04]);
   assert.ok(body(l).includes('假設'));
+});
+
+const draws=key=>branchTurnDraws.find(l=>l.id==='branch-turn-draws-'+key);
+test('versus the same two hand classes AA improves on JJ by changing how often each is encountered',()=>{
+  const l=draws('jacks');
+  const small=compare(l,'JsJc','Ah4h',[9,0,35]);
+  const big=compare(l,'JsJc','6d4s',[10,0,34]);
+  assert.deepEqual([small,big].map(g=>g('2h')[1]),[-1,1]);
+  compare(l,'AsAc','Ah4h',[0,3,41]);
+  assert.deepEqual(lastPlot(l),[90.37,22.41,84.44,1.02]);
+  assert.ok(body(l).includes('假設'));
+});
+
+test('a naked draw has more equity against one pair but less against unpaired hands',()=>{
+  const l=draws('diamond');
+  compare(l,'Qd2d','6d4c',[31,0,13]);
+  compare(l,'6s4s','6d4c',[0,44,0]);
+  compare(l,'6s4s','Jh8c',[6,0,38]);
+  assert.deepEqual(lastPlot(l),[35.85,5.85,26.45,15.57]);
+});
+
+test('a check-back with K6 on Kh is not representative of all unblocked top pairs',()=>{
+  const l=draws('wheel'),id=l.nodeIds[1];
+  compare(l,'Jh8h','Ac4c',[9,0,35],id);
+  compare(l,'Jh8h','Ah4h',[0,0,44],id);
+  compare(l,'6d4s','Ah4h',[33,2,9],id);
+  assert.deepEqual(lastPlot(l),[51.7,48.24,69.66]);
+});
+
+test('on Ts an ordinary high hand may crack the weaker straight and lose to the draw',()=>{
+  const l=draws('exchange');
+  const straight=compare(l,'8s6s','Qc8c',[37,3,4]);
+  const draw=compare(l,'KdQh','Qc8c',[37,0,7]);
+  assert.deepEqual([straight,draw].map(g=>g('Jh')[1]),[-1,1]);
+  assert.deepEqual(lastPlot(l),[95.93,3.41,20.19,6.82]);
+});
+
+test('86 hearts can have more winners than J8 against QJ hearts while trailing versus BB straights',()=>{
+  const l=draws('straight');
+  compare(l,'Jd8c','QhJh',[30,0,14]);
+  const draw=compare(l,'8h6h','QhJh',[33,0,11]);
+  assert.deepEqual(['5h','Th'].map(c=>draw(c)[2]),[8,8]);
+  assert.deepEqual(lastPlot(l),[49.47,95.59,22.46,60.23]);
+});
+
+test('JT has four additional clean eights against KT, three ties versus J8 and three wins versus 86',()=>{
+  const l=draws('ten'),id=l.nodeIds[1];
+  compare(l,'QdTd','KdTh',[3,0,41],id);
+  compare(l,'JdTd','KdTh',[7,0,37],id);
+  compare(l,'JdTd','Jc8s',[0,3,41],id);
+  compare(l,'JdTd','8s6s',[3,0,41],id);
+  assert.deepEqual(lastPlot(l),[59.43,0,61.6,5.49]);
 });

@@ -6,6 +6,7 @@ import {boardText} from '../../notation.js';
 import {legalReplies} from '../../reply-weights.js';
 import {madeCategory,showdownRates} from '../../runout.js';
 import {suitDecision} from '../../suit-decisions.js';
+import {matchups} from './turn-responses.js';
 
 // Both flops start with a BB check. The paid turns use different flop sizes.
 function paths(flop,size,eight){
@@ -56,20 +57,6 @@ function share(id,c,match){
   return pct(mass(rows.filter(match))/mass(rows));
 }
 const river=(id,h,v)=>pct(showdownRates(nodes[id].board,h,[v])[0]);
-// Compare two opposing subsets for each holding. Use the opponent's reach
-// within each subset after card removal, never a nine-out assumption.
-function matchups(id,hands,groups){
-  const {board}=nodes[id];
-  return hands.flatMap(h=>{
-    const rows=opponent(id,h);
-    return groups.map(([label,accept])=>{
-      const chosen=rows.filter(r=>accept(r.combo,madeCategory(board,r.combo)));
-      const rates=showdownRates(board,h,chosen.map(r=>r.combo));
-      const points=chosen.reduce((s,r,i)=>s+r.reach*rates[i],0);
-      return [boardText(h)+' 對 '+label,pct(points/mass(chosen))];
-    });
-  });
-}
 
 export const branchTurnLinks=[
   {

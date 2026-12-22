@@ -8,6 +8,7 @@ import {replyEquity} from '../../reply-equity.js';
 import {legalReplies,withThinReplies} from '../../reply-weights.js';
 import {madeCategory,showdownRates} from '../../runout.js';
 import {suitDecision,suitDecisions} from '../../suit-decisions.js';
+import {betAfterCheck} from './turn-responses.js';
 
 const flop='c30-BTN-7d6c5c',lead=flop+'-vs-R1p9';
 // Same 9.5bb pot, different aggressor. The old unsuffixed Kd is BB check/call.
@@ -56,13 +57,6 @@ function share(id,c,match){
 }
 const river=(id,hero,villain)=>pct(showdownRates(nodes[id].board,hero,[villain])[0]);
 const lowHands=['Qh7h','Qc7c','Jh8c','9h8s'];
-// Only BTN combos whose turn decisions were recorded; normalize within the
-// named subset after removing BB's two cards, not across all BTN bets.
-function betAfterCheck(id,hero,keep=()=>true){
-  const legal=legalReplies(hero,suitDecisions(id)).filter(r=>keep(r.combo));
-  const check=index(id,'X');
-  return pct(legal.reduce((s,r)=>s+r.reach*(1-r.freq[check]),0)/mass(legal));
-}
 function straightBet(id,keep=()=>true){
   return betAfterCheck(id,'3c2c',c=>madeCategory(nodes[id].board,c)===4&&keep(c));
 }
