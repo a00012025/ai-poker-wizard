@@ -121,3 +121,17 @@ test('on the same 876 more straights can mean fewer nuts, and the lower straight
   game('5s4s','Ts9s',[0,0,44]);
   assert.deepEqual([eight('7h'),ten('7h'),full('7h'),full('Ah')],[1,-1,1,-1]);
 });
+
+test('A82 monotone leaves a single 94s flush at 30bb, but 54 can steal a flush out from AK',()=>{
+  const l=study('wheel',30,'3bet','oop','mono','54s');
+  assert.deepEqual(plot(l,0),[37.05,17.37,26.29,13.08]);
+  assert.deepEqual(plot(l,1),[4.97,10.57,.07,1.57]);
+  assert.deepEqual(plot(l,2),[0,1.13,4.56,10.53]);
+  assert.deepEqual(plot(l,3),[97.17,97.17,72.73,68.38]);
+  assert.deepEqual(plot(l,4),[88.86,87.93,89.26,87.69]);
+  assert.deepEqual(plot(l,5),[88.86,88.36,89.04]);
+  const game=river(l);
+  const low=game('5h4h','AcKh',[34,0,10]),middle=game('6h4h','AcKh',[33,0,11]);
+  game('6h4h','AcKs',[40,0,4]);
+  assert.deepEqual([low('3h'),middle('3h'),low('8s'),middle('As')],[1,-1,-1,-1]);
+});
