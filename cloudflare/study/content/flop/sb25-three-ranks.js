@@ -23,7 +23,7 @@ function withoutAces(line,h){
   return percent(fold/(fold+weight('C')));
 }
 
-const eights=lesson('eights',low,'88',{
+export const eights=()=>lesson('eights',low,'88',{
   title:'HJ 面對小盲 3bet，為什麼 88 全推，99 卻全跟？',
   tags:['口袋對','阻擋','4bet','小牌面'],
   replayFrom:hj.raise,also:[late],extra:[hj.four,co.four],
@@ -99,7 +99,7 @@ const highPairs=['AhAd9c','KhKd9c','QhQd9c'];
 const nines='9h9d';
 const byPair=read=>highPairs.map(b=>[b.replace(/[shdc]/g,''),read(b)]);
 
-const boats=lesson('boats',paired,'99',{
+export const boats=()=>lesson('boats',paired,'99',{
   title:'99 翻到葫蘆，AA9 跟 KK9 上各想碰到誰？',
   tags:['公對','葫蘆','四條','踢腳','移除效應'],
   replayFrom:hj.raise,also:[three('CO','pairHigh')],
@@ -167,5 +167,3 @@ const boats=lesson('boats',paired,'99',{
   resolution:'A☘️9♠️ 這一組依然可以發出來，但小盲面對 CO 只用 18% 的 A9o 加到 6.6bb。所以剩 0.18 組，對 HJ 時還有 0.374 組。這次 99 對小盲三條以上約有 68% 權益。',
   rule:'翻到葫蘆時，先找對手能留下來的三條，再數打贏你的葫蘆和四條。最強的牌多一點，能收錢的牌也可能多出好幾倍。'
 });
-
-export const sb25Reraised=[eights,boats];
