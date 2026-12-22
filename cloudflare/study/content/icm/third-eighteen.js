@@ -7,6 +7,7 @@ import {rate} from '../../third-weights.js';
 
 const equal=[9648,10237,11594],near=[9765,10246,11623],short=[9572,9524,11588,11601];
 const openers=['UTG','CO','BTN'];
+const coverStages=[...near,11617];
 const stage=(tables,read)=>tables.map((t,i)=>[['剩 25%','剩 18%','剩 16%','剩 15.2%'][i],read(t)]);
 const at=(t,slot)=>panels[t][slot]??'cold-'+t+'-'+slot;
 const points=(tables,...slots)=>tables.flatMap(t=>slots.map(s=>at(t,s)));
@@ -17,6 +18,26 @@ const tags=['翻前','ICM','泡沫','SB','BB','3bet'];
 
 function against(t,slot,h,move){
   return opposition(nodes[at(t,slot)],h).find(g=>g.code===move);
+}
+
+// With two offsuit AKs the ranks match. Only a board with at least
+// four cards from an occupied suit could break the tie. Excluding all
+// of these boards is conservative even if a board plays for both hands.
+function splitFloor(){
+  const four=n=>n*(n-1)*(n-2)*(n-3)/24;
+  const five=n=>four(n)*(n-4)/5;
+  const possibleFlush=n=>four(n)*(48-n)+five(n);
+  const floors=[0,1,2].map(shared=>{
+    const excluded=(4-2*shared)*possibleFlush(12)+shared*possibleFlush(11);
+    return 1-excluded/five(48);
+  });
+  const mirror=(2*floors[0]+4*floors[1]+floors[2])/7;
+  const shoves=against(10237,'UTG-SB','AKo','R30');
+  const fraction=shoves.kept.find(x=>x.name==='AKo').w/shoves.weight;
+  return [
+    ['四種花色',pct(floors[0])],['共用一種',pct(floors[1])],['共用兩種',pct(floors[2])],
+    ['七組 AKo 合計',pct(mirror)],['全部推牌',pct(mirror*fraction)],
+  ];
 }
 
 function study(t,slot,focus,axis,peer,...more){
@@ -66,7 +87,7 @@ export const thirdEighteen=[
       ],chart:chart('扣掉 UTG 底牌後，小盲還能推幾組？',()=>['QQ','AKo'].flatMap(h=>{
         const g=against(10237,'UTG-SB',h,'R30'),ak=g.kept.find(x=>x.name==='AKo').w;
         return [[h+' 對 AKo',two(ak)],[h+' 對其他',two(g.weight-ak)]];
-      }),'你拿 AKo 時，對方大約 85% 也拿 AKo。這是碰到同牌型的比例。剛才的發牌試算只算四種花色各一張的例子，沒有套用到每一種配色。','jam',' 組')},
+      }),'你拿 AKo 時，對方大約 85% 也拿 AKo。這是碰到同牌型的比例。剛才只算四種花色各一張的例子，稍後再把其餘配色放回去。','jam',' 組')},
       {title:'哪些牌值得重新估一次接推範圍？',paragraphs:[
         '回到原解，在各自的決定裡用跟注的獎金期望值減去棄牌，單位沿用解庫的 GTOW EV。UTG 的 QQ 是負值，AKo 是正值。換成 CO，兩手都全接。',
         'QQ 還混了三成多跟注，帳面上跟卻比蓋少了 0.13484。若兩個行動都值得混，通常會期待兩邊的 EV 更接近。這條全下很少發生，求解收斂可能有影響。平分能解釋兩手值得分開看，不能從這裡倒推出精確混合比例。'
@@ -79,9 +100,15 @@ export const thirdEighteen=[
       ],chart:chart('小盲推 30bb，開池者拿 AQs 對他的估計攤牌勝率',()=>
         openers.map(o=>[o+' 開',pct(against(10237,o+'-SB','AQs','R30').eq)]),
         '大盲蓋了以後，UTG 的 AQs 全蓋，CO 和 BTN 全跟。若對手不分位置都只肯推很強的 A，坐到 BTN 也別預期能拿到最後一列的勝率。')},
+      {title:'把七組 AKo 全放回去，至少有多常能平分？',paragraphs:[
+        '你還是拿 A♠️K🔷。對方的七組 AKo 裡，兩組像 A❤️K☘️，四張牌花色全不同。四組像 A❤️K♠️，兩人共用一種花色。最後一組 A🔷K♠️，兩種花色都重疊。',
+        '要讓兩手分出高下，公牌必須至少有四張同一花色，而且有人手上得有那個花色。以黑桃為例，若兩人各拿一張黑桃，剩十一張能發。把公牌正好四張黑桃和五張全黑桃的情況都扣掉。每個用過的花色都這樣做，剩下的牌面一定平分。',
+        '先按兩組、四組、一組的比例加權。再乘上小盲推牌中約 85.32% 是 AKo。就算其餘手牌都不平分，也能估出整段推牌的平分下限。'
+      ],chart:chart('UTG 拿 AKo，保守估計有多少牌面平分？',splitFloor,
+        '照這組推牌頻率，光是兩家都拿 AKo 就有約 82.66% 的機會平分。這裡假設七種配色同頻，沒推測其他人的棄牌。若實戰小盲也常推高對子，最後一列會先下降，前面四列不變。',null,'%',2)},
     ],
     rule:'接推時除了估自己能分到多少底池，還要拆開常常平分和常常打到出局的牌。對手的推牌越集中在一手，這個差別越值得查。',
-    transfer:'拿到同樣的 QQ，小盲改加到 6bb，大盲蓋了，剛才那九組多推牌還能沿用嗎？',
+    transfer:'UTG 拿 QQ，小盲改加到 6bb，大盲蓋了。還能拿小盲原本那九組多全下來分析這手嗎？',
     resolution:'這桌小盲加到 6bb 的範圍約有 80 組，包含 AA、KK 各六組。UTG 的 QQ 約 69% 平跟，其餘推回去。對手換了尺寸，連自己能選的行動也一起換了。',
   },
   {
@@ -89,7 +116,8 @@ export const thirdEighteen=[
     tags:[...tags,'等碼','30bb','CO','KJs','AJs','AJo','4bet'],
     ...study(10237,'CO-back','KJs','model',11594,
       points(equal,'CO','CO-SB','CO-BB','CO-back','CO-catch'),
-      points([10237],'UTG-back','UTG-catch','BTN-back','BTN-catch')),
+      points([10237],'UTG-back','UTG-catch','BTN-back','BTN-catch'),
+      points([11564],'CO-SB','CO-BB','CO-back')),
     intro:'千人賽剩 180 人，八人桌各有 30bb。CO 開到 2bb，BTN 棄牌，小盲加到 6bb。如果你在大盲拿 K♠️J♠️，約 97% 推。換到 CO 拿這手，等大盲蓋掉，也有將近 99% 推。',
     question:'再淘汰二十人，兩家都很少推 KJs，這手接下來該放在哪裡？',
     feedback:'CO 約 96% 改成平跟，大盲約 93% 蓋掉。兩個位置遇到同一個加注，一家能花 4bb 買到翻牌，另一家連這個選項都沒有。',
@@ -138,16 +166,24 @@ export const thirdEighteen=[
         [(i?'16%':'18%')+' BB',gap(at(t,'CO-BB'),'KJs','R30','F')],
         [(i?'16%':'18%')+' CO',gap(at(t,'CO-back'),'KJs','R30','C')],
       ]),'這張圖留住了每個位置真正能選的替代動作。剩 16% 時，CO 平跟比棄牌仍多 0.17179，遠沒有到要放棄 KJs 的程度。',null,unit,2)},
+      {title:'再過八人，小盲多加 1bb，大盲又開始推了',paragraphs:[
+        '剩 152 人，小盲的價格從 6bb 換成 7bb。大盲拿 KJs 直接推的比例又回到七成，CO 卻還是九成多平跟。這時大盲推比蓋只多 0.00540。推得很頻繁，偶爾蓋掉的代價卻很小。',
+        '遇到 7bb，現在池裡有 11bb，兩家都蓋能比先前多收 1bb。小盲的牌也變了。你拿 KJs，扣掉手上的 J，小盲加注的 AJo 從約 5.86 組變成 1.31 組。這手原本能在兩家一起中 J 時壓住你。'
+      ],chart:chart('小盲從 6bb 改加到 7bb，KJs 推到 30bb 的比例',()=>['BB','back'].flatMap(slot=>
+        [11594,11564].map((t,i)=>[(slot==='BB'?'BB':'CO')+' 對 '+(i+6)+'bb',rate(at(t,'CO-'+slot),'R30','KJs')])),
+        'CO 平跟要多付 1bb，仍能關門看翻牌。大盲只能在加注和棄牌之間選。這次價格、範圍和離錢圈的距離同時變動，不能解讀成對手多加 1bb 就該多推六成。','jam')},
     ],
     rule:'看到對手小加，先列出自己有哪些走法。想靠全下趕走一手牌，也要想想平跟把它留下來，有沒有機會贏得更多。',
     transfer:'剩 180 人，大盲拿 QJs 還能照 KJs 推嗎？',
     resolution:'QJs 全蓋，推比蓋少 0.08410 GTOW EV。換成 CO 拿 QJs，約三分之一跟、三分之二推，兩條路只差約 0.001，混合比例可能受收斂誤差影響。',
   },
   {
-    id:'third-eighteen-cover',title:'小盲蓋過兩家，KQs 怎麼從小加再接，改成先推，最後又只跟？',
+    id:'third-eighteen-cover',title:'小盲蓋過兩家，KQs 怎麼從小加再接，改成先推，最後多半平跟？',
     tags:[...tags,'非等碼','CO','KQs','AJs','24bb','36bb','4bet'],
     ...study(10246,'CO-SB','KQs','model',11623,
-      points(near,'CO','CO-SB','CO-back','CO-catch'),points([10246],'CO-BB','CO-jam-BB','CO-jam-back')),
+      points(near,'CO-back','CO-catch'),points([10246],'CO-BB','CO-jam-BB'),
+      points(coverStages,'CO','CO-SB','CO-jam-back')),
+    focusByNode:Object.fromEntries(coverStages.map(t=>[at(t,'CO-jam-back'),'AJo'])),
     intro:'千人賽剩 180 人。CO 有 24bb，開到 2bb，按鈕位棄牌。你坐小盲，36bb，身後大盲有 34bb。拿到 K♠️Q♠️，解裡幾乎都直接推到 34bb。換成 A♠️J♠️，卻幾乎都只加到 5bb。',
     question:'兩手都是同花大牌。如果是想少冒一點風險，為什麼 AJs 小加以後，遇到 CO 推回來又全接？',
     feedback:'先決定想讓哪一手牌繼續，再看對手會用什麼方式繼續。拿 AJs，有些你很樂意接的推，得先給對方一次讓你棄牌的機會才會出現。',
@@ -189,6 +225,18 @@ export const thirdEighteen=[
       ],chart:chart('小盲推 34bb 的 EV 減去平跟 EV',()=>['KQs','KJs'].flatMap(h=>
         near.slice(1).map((t,i)=>[h+(i?' 16%':' 18%'),gap(at(t,'CO-SB'),h,'R34','C')])),
         '正值偏向推，負值偏向跟。兩次各自用原解的獎金期望值判斷，不能把兩次的差額全歸因於 CO 少開了幾手牌。',null,unit,2)},
+      {title:'CO 比較常接，為什麼願意接的牌反而更少？',paragraphs:[
+        '繼續打到剩 152 人，還是 CO 開 2bb、小盲推到 34bb、大盲蓋。看 CO 已經開池的牌，接推率從剩 160 人的 21.96% 回升到 23.74%。乍看之下，你推 KQs 好像能多等到一些比較弱的牌。',
+        '先把分母放回去。CO 願意開到 2bb 的牌從 22.63% 縮到 19.92%。你拿 KQs，扣掉一張 K 和一張 Q，再把每手開池的組數乘上接推頻率，最後反而少了將近三組。'
+      ],chart:chart('小盲拿 KQs，CO 先開 2bb 再接全下的組數',()=>
+        stage(coverStages,t=>two(against(t,'CO-jam-back','KQs','C').weight)),
+        '上面的兩個接推率是 CO 原解的整體比例，這張圖才扣除小盲的底牌。這裡只數 CO 自己兩步走完留下幾組，還沒有乘上小盲推、大盲蓋的機會。','call',' 組')},
+      {title:'少了哪些牌，讓 KQs 被接時更難贏？',paragraphs:[
+        '你拿 KQs，剩 250 人時，對手拿 77、88 約有十二組會接。這兩手雖然暫時領先，你有兩張高牌可以反超。到剩 152 人，77 和 88 已經幾乎看不到。可是那九組 AKo 還在，一起中 K 就輪到你吃虧。',
+        '一路把每個階段的接推範圍算完。最後一次，小盲的 KQs 約 86.56% 平跟，13.44% 推。平跟能留下 CO 那批只願意開 2bb 的牌，也得承擔大盲還可以再加的風險。'
+      ],chart:chart('大盲蓋、CO 接到 24bb，KQs 的估計攤牌勝率',()=>
+        stage(coverStages,t=>pct(against(t,'CO-jam-back','KQs','C').eq)),
+        '被接時的勝率一路往下，推牌率卻先大增再下降。回到剩 180 人那一手，推牌還有讓 AJo 先蓋的好處。剩 152 人，CO 拿 AJo 已經全蓋，整個範圍卻仍有近四分之一會接。')},
     ],
     rule:'先加再接和自己先推，就算最後打的籌碼一樣，願意把錢放進來的人也可能完全不同。還要把能跟到更深的那家單獨算進去。',
     transfer:'剩 180 人，如果 CO 和大盲都跟到各自的上限，小盲還能拿回那 10bb 嗎？',
@@ -197,7 +245,7 @@ export const thirdEighteen=[
   {
     id:'third-eighteen-isolate',title:'小盲推 10bb，大盲的 ATo 對 UTG 全蓋，對 BTN 卻全推？',
     tags:[...tags,'短碼','UTG','CO','BTN','ATo','10bb','15bb','4bet'],
-    ...study(9524,'CO-BB','ATo','opener','BTN',points(short,'CO-BB','BTN-BB'),
+    ...study(9524,'CO-BB','ATo','opener','BTN',points(short,'CO-BB','BTN-BB','CO-SB'),
       ...openers.map(o=>points([9524],o,o+'-SB',o+'-BB',o+'-back'))),
     intro:'千人賽剩 180 人。前面有人開到 2bb，其餘人都蓋了。小盲把手上的 10bb 全推出來。你在大盲，15bb 拿 A♠️T🔷，要不要多推 5bb，想辦法跟小盲單挑？',
     question:'同樣的價格，為什麼開池的人從 UTG 換到 BTN，大盲就從全蓋變成全推？',
@@ -235,6 +283,12 @@ export const thirdEighteen=[
       ],chart:chart('CO 開，小盲推，大盲的 ATo 再推比蓋多多少 EV？',()=>
         stage(short,t=>gap(at(t,'CO-BB'),'ATo','R15','F')),
         '正負號來自各階段自己的獎金期望值。如果桌上小盲連 A8o 都不願意推，先調低剛才的單挑勝率，再評估後面的人會不會付滿 15bb。',null,unit)},
+      {title:'從剩 25% 到 16%，對小盲勝率提高，大盲卻越推越少',paragraphs:[
+        '固定 CO 開 2bb。剩 250 人，ATo 對小盲推滿 10bb 的牌大約有 49.67% 勝率。到剩 160 人，勝率繼續往上，剛才大盲推牌的 EV 卻從正轉負。若只用單挑勝率判斷，會把調整方向看反。',
+        '一個差別在於還沒表態的 CO。把大盲和 CO 單獨拿出來看，大盲對 CO 的風險溢酬從約 5.92 升到 16.41 個百分點。CO 有 40bb，跟輸還有 25bb。你只有 15bb，一旦連邊池都輸掉就出局。'
+      ],chart:chart('CO 開池，ATo 只對小盲全下的估計攤牌勝率',()=>
+        stage(short,t=>pct(against(t,'CO-SB','ATo','R10').eq)),
+        '前三列越來越高，大盲卻從全推變成全蓋。最後一列連單挑也稍微變差。風險溢酬只描述大盲對 CO 這一對玩家，不能把它直接加到單挑小盲的 39.13%。')},
     ],
     rule:'大盲要推過短碼，先看短碼有沒有足夠多會輸你踢腳的牌。再看開池者是哪幾手強牌已經提早推掉，哪幾手仍留在小開池裡。',
     transfer:'剩 180 人，改拿 A♠️9♠️，多了同花機會，對 CO 就可以輕鬆推嗎？',
@@ -243,7 +297,8 @@ export const thirdEighteen=[
   {
     id:'third-eighteen-queen',title:'CO 接推範圍越縮越小，QJo 怎麼從幾乎全蓋變成全跟？',
     tags:[...tags,'短碼','CO','QJo','QJs','10bb','40bb','接全下'],
-    ...study(9524,'CO-back','QJo','model',11588,points(short,'CO','CO-SB','CO-BB','CO-back')),
+    ...study(9524,'CO-back','QJo','model',11588,points(short,'CO','CO-SB','CO-BB','CO-back'),
+      'fu-11588-CO-R9.9-back'),
     intro:'千人賽，CO 有 40bb，後面三家依序是 20、10、15bb。你拿 Q♠️J🔷 開到 2bb，BTN 棄牌，小盲推 10bb，大盲也蓋了。剩 250 人，QJo 幾乎都蓋。到剩 180 人約接一半，剩 160 人全接。',
     question:'離錢圈越近，連 QJo 都接了，CO 是不是可以多抓小盲幾手？',
     feedback:'先把自己開到 2bb 的每一組牌都放回去。如果只看 QJo，會錯過比跟棄更早的一次選擇。',
@@ -280,6 +335,14 @@ export const thirdEighteen=[
         ...stage(short,t=>handCombos(at(t,'CO'),'QJo','R2')).map(([s,v])=>[s+' QJo',v]),
         ['剩 15.2% QJs',handCombos(at(11601,'CO'),'QJs','R2')],
       ],'假設你實戰都拿 QJo 開到 2bb，這裡就有十二組，不會只剩 0.03 組。先處理開池打法的差異，再拿這份跟棄表調整。','raise',' 組')},
+      {title:'同一手 QJo，小盲改成加到 9.9bb 呢？',paragraphs:[
+        '退回剩 160 人。CO 開到 2bb 的 QJo 都是 5.17 組。小盲推滿 10bb，你補 8bb 就結束。小盲如果留了 0.1bb，你能補 7.9bb 先看翻牌，也能加到他剩下的上限 10bb。',
+        '兩條路都不想蓋，跟注率卻從 100% 換成 0%。遇到 9.9bb 的 QJo 都選擇補到 10bb。若資料只留跟注率，就會把同樣願意付到 10bb 的兩次決定讀成相反的策略。'
+      ],chart:chart('剩 160 人，QJo 繼續打的 EV 比棄牌多多少？',()=>[
+        ['對 9.9bb 跟',gap('fu-11588-CO-R9.9-back','QJo','C','F')],
+        ['對 9.9bb 再加',gap('fu-11588-CO-R9.9-back','QJo','R10','F')],
+        ['對 10bb 跟',gap(at(11588,'CO-back'),'QJo','C','F')],
+      ],'前兩列只差 0.00005，求解精度足以影響排序。實戰真正有用的是這兩個價格都想繼續打。小盲拿來加到 9.9bb 的牌和全下的牌仍得分開看。',null,unit)},
     ],
     rule:'要把一手邊界牌帶到另一個階段，先數它還剩幾組走同一條路，再估對方會推哪些牌。對手沒變得更好打，你輸掉這一池的代價仍可能改變。',
     transfer:'剩 160 人，CO 如果拿 JTo 或 QTo 開到 2bb，還能照剩 180 人時一起蓋掉嗎？',

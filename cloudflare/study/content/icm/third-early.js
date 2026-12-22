@@ -12,13 +12,16 @@ const short=[9572,9524,11588,11601],near=[9765,10246,11623,11617],even=[11594,11
 const seats=['UTG+1','LJ','HJ'],tags=['ICM','翻前','泡沫','SB','BB','3bet'];
 const ev=' GTOW EV';
 const two=x=>+x.toFixed(2),pct=x=>two(100*x);
-const stage=(tables,read)=>tables.map((t,i)=>[['剩 25%','剩 18%','剩 16%','剩 15.2%'][i],read(t)]);
+const table=t=>tables.find(v=>v.id==='t'+t);
+const stage=(rounds,read)=>rounds.map(t=>{
+  const {remaining,field}=table(t);
+  return ['剩 '+100*remaining/field+'%',read(t)];
+});
 const row=(keys,read)=>keys.map(k=>[k,read(k)]);
 const sb=(t,p)=>'od-'+t+'-'+p+'-SB';
 const bb=(t,p)=>'fu-'+t+'-'+p+'-BB';
 const back=(t,p)=>'fu-'+t+'-'+p+'-back';
-const remaining={9572:250,9765:250,11594:160,11564:152,11601:152,11617:152};
-const both=(rounds,read)=>rounds.flatMap(t=>read(t,'剩 '+remaining[t]));
+const both=(rounds,read)=>rounds.flatMap(t=>read(t,'剩 '+table(t).remaining));
 
 function study(t,p,role,focus,peer,...more){
   const isPosition=typeof peer==='string';
@@ -31,17 +34,38 @@ function study(t,p,role,focus,peer,...more){
 
 function risk(t,from,to){
   const seats=nodes[panels[t].LJ].positions;
-  return pct(pair(tables.find(v=>v.id==='t'+t),seats.indexOf(from),seats.indexOf(to)).rp);
+  return pct(pair(table(t),seats.indexOf(from),seats.indexOf(to)).rp);
+}
+
+const smallAction=(t,p,code,h)=>opposition(nodes[sb(t,p)],h).find(g=>g.code===code);
+
+function showdown(rows){
+  const mass=rows.reduce((s,r)=>s+r.w,0);
+  return {mass,equity:mass?pct(rows.reduce((s,r)=>s+r.w*r.eq,0)/mass):null};
 }
 
 function facing(t,p,code,h,keep=()=>true){
-  const group=opposition(nodes[sb(t,p)],h).find(g=>g.code===code);
-  const rows=group.kept.filter(r=>keep(r.name));
-  const mass=rows.reduce((s,r)=>s+r.w,0);
-  return {
-    mass:two(mass),share:pct(mass/group.weight),
-    equity:mass?pct(rows.reduce((s,r)=>s+r.w*r.eq,0)/mass):null,
-  };
+  const group=smallAction(t,p,code,h);
+  const {mass,equity}=showdown(group.kept.filter(r=>keep(r.name)));
+  return {mass:two(mass),share:pct(mass/group.weight),equity};
+}
+
+const dominated=h=>['KTs','QJs','JTs'].includes(h);
+function kingJackScenarios(){
+  const shoves=t=>smallAction(t,'HJ','R10','KJs').kept;
+  const at160=shoves(11588),at152=shoves(11601);
+  // Replace only these weights. Keep card removal and the rest of the
+  // 152-player range intact, including hands that never changed price.
+  const restored=[
+    ...at152.filter(r=>!dominated(r.name)),
+    ...shoves(9524).filter(r=>dominated(r.name)),
+  ];
+  return [
+    ['160 人原解',showdown(at160).equity],
+    ['160 人去掉 AA',showdown(at160.filter(r=>r.name!=='AA')).equity],
+    ['152 人原解',showdown(at152).equity],
+    ['152 人補回三手',showdown(restored).equity],
+  ];
 }
 
 // Conditional on BB's cards, the opener's 2bb and SB's exact response.
@@ -108,10 +132,16 @@ export const thirdEarly=[
         'A5s 對這段比 A6s 多約 1.3 個百分點。換成只碰到 55、66，A6s 約有 42%，A5s 卻只剩 35%。哪手更好接，仍要看各段占多少。')},
       {title:'回到整個範圍，哪幾手剛好跨過跟棄邊界？',paragraphs:[
         '底池 14bb，補 8bb 分 22bb，單看籌碼約需要 36.36%。對小盲整段推牌，A5s 估計有 37.49%，A6s 約 36.80%，A9o 約 36.30%。前兩手都過了籌碼門檻，原解卻只有 A5s 全跟。',
-        '你輸掉仍有 40bb。錦標賽裡，輸掉一筆籌碼的代價往往大過贏到同樣籌碼的好處，因此需要多一些勝率才適合接推。UTG+1 對小盲的這項風險溢酬從約 1.87 降到 0.98 個百分點。這是桌上兩人的參考值，不能直接加到這一池的賠率。實際跟棄看同一手兩個行動的 EV。'
+        '這裡的勝率用每對起手牌的單挑模擬估計，沒有猜其他玩家棄了哪兩張牌。差距小到只剩零點幾個百分點，先別急著切分界。把贏、輸、平分換成獎金價值，再看跟注能比蓋牌多賺多少。'
       ],chart:chart('剩 152 人，跟注 EV 減去棄牌 EV',()=>row(['A4s','A5s','A6s','A9o','A9s'],h=>
         gap(back(11601,'UTG+1'),h,'C','F')),
         'A4s 也有小順子的機會，卻只跟約一成。A9s 保留了 9 和同花，反而有更大的跟注空間。用單一牌力特徵畫一條線，兩端都容易漏掉。',null,ev)},
+      {title:'越接近泡沫，兩家都更怕輸嗎？',paragraphs:[
+        '拿 A5s 跟輸了，UTG+1 從 50bb 剩 40bb。小盲推輸了卻從 10bb 變成零。兩個人冒的風險不一樣，越靠近錢圈，這個差別可能越大。',
+        '把兩家單獨拿出來，比較打到全下時，考慮獎金要比只看籌碼多多少勝率才打平。這個差距叫風險溢酬。固定 50bb 和 10bb，分別從兩家的座位看這筆輸贏。'
+      ],chart:chart('兩人單挑的風險溢酬，從各自的座位看',()=>both([9572,11601],(t,label)=>[
+        [label+' UTG+1',risk(t,'UTG+1','SB')],[label+' 小盲',risk(t,'SB','UTG+1')],
+      ]),'小盲從約 4 增到接近 20 個百分點，大碼卻從 1.87 降到 0.98。這裡可以比較壓力方向。真正這一手已經開了 2bb，還有大盲和前注留在池裡，不能把圖上的數字直接加到 36.36%。',null,' 個百分點')},
     ],
     rule:'拿中小 A 接短碼全下，先估對方會推幾組更差的 A。若那一段很薄，再看你對大 A 有沒有其他贏法，最後用自己輸了還剩多少籌碼判斷能不能接邊界牌。',
     transfer:'剩 250 人，A5s 對小盲的估計勝率約 37.98%，比剩 152 人還高，為什麼當時反而少接？',
@@ -131,7 +161,7 @@ export const thirdEarly=[
         '下圖每一列都在當下的同一手牌裡，把跟注的期望值減掉棄牌。正值代表這一手適合接。不同賽事階段的獎金價值會變，先看正負和哪一次已經很接近零。'
       ],chart:chart('HJ 拿 KJs 接小盲 10bb，跟注減棄牌',()=>
         stage(short,t=>gap(back(t,'HJ'),'KJs','C','F')),
-        '到剩 152 人，先前的小幅正值轉負了。這段期間 HJ 對小盲的風險溢酬反而從約 3.26 降到 2.14 個百分點。若只靠泡沫壓力解釋，還缺了小盲改推哪些牌。',null,ev)},
+        '到剩 152 人，先前的小幅正值轉負了。這段期間 HJ 對小盲的風險溢酬反而從約 3.26 降到 2.14 個百分點。要解釋這個變化，還得看小盲改推了哪些牌。',null,ev)},
       {title:'AA 去哪裡了？',paragraphs:[
         '剩 250 人，面對 HJ 開池，小盲幾乎把六組 AA 都推進去。剩 160 人，他可以加到 4bb、9.9bb 或推滿 10bb，真正直接全下的 AA 已不足兩組。剩 152 人，AA 約 99.99% 加到 4bb，推牌這一欄完全看不到它。',
         '這時拿 KJs 看見他推，的確可以少擔心一種很難打贏的牌。可是小盲同時也在減少其他全下，整體推牌率從剩 250 人的 17.05% 降到剩 152 人的 10.10%。消失的牌還有很多。'
@@ -142,7 +172,7 @@ export const thirdEarly=[
         '先想像你拿 K♠️J♠️。對手拿 K❤️T❤️，兩個人都中 K，你的 J 領先他的 T。對方若拿 Q❤️J❤️ 或 J☘️T☘️，兩人一起中 J，你也有比較大的踢腳。這類兩手共用一個點數、另一個點數由你領先的對局，通常稱為支配。',
         '取小盲的同花 KTs、QJs、JTs 來算。你各擋掉一組黑桃，三手合計最多九組。用剩下每組實際推牌的比例加權，剩 180 人幾乎全在，剩 152 人連四分之一組都不到。'
       ],chart:chart('拿 KJs，小盲推的 KTs、QJs、JTs 合計',()=>
-        stage(short,t=>facing(t,'HJ','R10','KJs',h=>['KTs','QJs','JTs'].includes(h)).mass),
+        stage(short,t=>facing(t,'HJ','R10','KJs',dominated).mass),
         '這三手若真的推，KJs 對它們單挑約有七成勝率。少掉近九組這樣的牌，會抵銷一部分少碰到 AA 的好處。','jam',' 組')},
       {title:'有些壓住 KJs 的牌仍然推滿',paragraphs:[
         '反過來看 AK、AJ 和 KQ。對 AK、KQ 一起中 K，你的 J 會輸給 A 或 Q。對 AJ 一起中 J，你的 K 還是輸給 A。',
@@ -156,6 +186,11 @@ export const thirdEarly=[
       ],chart:chart('剩 152 人，只對小盲推的 KQ 攤牌',()=>
         row(['KJs','KQs'],h=>facing(11601,'HJ','R10',h,k=>k.startsWith('KQ')).equity),
         '回到完整推牌範圍，KQs 約有 41.91%，接比棄多 0.19011 的原解 EV。若實戰對方不拿 KQo 推，這張圖對兩手差距的解釋力就會變小。')},
+      {title:'少撞 AA 和少遇到弱踢腳，哪個影響比較大？',paragraphs:[
+        '固定拿 KJs。先回到剩 160 人，假設小盲把還會推的 1.71 組 AA 全部改成小加，其餘牌照舊。把少掉的組數從分母扣掉，再算一次，攤牌勝率只多約半個百分點。',
+        '接著換到剩 152 人。小盲本來就不推 AA，這次只把 KTs、QJs、JTs 改成剩 180 人時的推牌頻率。原本還有的那一點 QJs 要先拿掉，否則會重複算到。'
+      ],chart:chart('只改小盲的推牌組成，KJs 的估計攤牌勝率',kingJackScenarios,
+        '第二次增加約 2.2 個百分點。實戰遇到喜歡拿同花大牌推的短碼，先問他的範圍到 KTs 還是只到 KQs。這個試算固定其他手牌，沒有重算對手調整後的跟注 EV。')},
     ],
     rule:'看到短碼把大牌留著小加注，再多問一步。他還會不會用你支配的牌全下？如果弱 K、弱 J 先退掉，拿 KJs 看見全下時，不能因為少撞 AA 就跟得更寬。',
     transfer:'剩 160 人，小盲只加到 9.9bb，換你拿 KJs，直接跟就好嗎？',
@@ -166,7 +201,8 @@ export const thirdEarly=[
     tags:[...tags,'UTG+1','LJ','HJ','15bb','AQo','隔離','邊池','阻擋'],
     ...study(11601,'HJ','BB','AQo','UTG+1',
       [9572,11601].flatMap(t=>seats.flatMap(p=>[panels[t][p],sb(t,p),bb(t,p)])),
-      seats.map(p=>back(11601,p))),
+      seats.map(p=>back(11601,p)),[9524,11588].flatMap(t=>[sb(t,'HJ'),bb(t,'HJ')]),
+      'fu-11588-HJ-R9.9-BB'),
     intro:'千人賽剩 152 人。你在大盲有 15bb，前面一家開到 2bb，小盲直接推 10bb，輪到你拿 A♠️Q🔷。開池的是 UTG+1，原解八成多會推回去。往後移兩個位置才開池，遇到 HJ 卻只推一成多。',
     question:'平常越晚開池的範圍越寬，怎麼這次反而更難隔離小盲？',
     feedback:'先把兩家的碼量放回桌上。這裡的 UTG+1 有 50bb，LJ 有 35bb，HJ 剩 25bb。誰有本錢多開，和誰後面剩比較少人，這次指向不同方向。',
@@ -190,7 +226,7 @@ export const thirdEarly=[
       ],chart:chart('大盲拿 AQo，至少一家有 QQ 以上或 AK 的估計比例',()=>
         both([9572,11601],(t,label)=>['UTG+1','HJ'].map(p=>[label+' '+p,eitherStrong(t,p,'R10','AsQd')])),
         '剩 250 人，遇到前位比較容易碰到這批強牌。剩 152 人順序反過來，中間的 LJ 約 23.78%。兩家的牌一起換，不能把差異全部歸給開池位置。',null,'%',2)},
-      {title:'多推了七成，EV 也差很多嗎？',paragraphs:[
+      {title:'推牌率差了七十多個百分點，EV 也差很多嗎？',paragraphs:[
         '大盲拿 AQo 對這三個位置的全下頻率差了一大截。若改看推和棄各自的期望值，三次都非常接近。對 HJ 推只多 0.00010，幾乎無法靠這個數字分出好壞。',
         '換兩手相鄰的牌來定位。AQs 對三家推都比棄多約 0.20 的原解 EV。少一級踢腳拿 AJs，三次都低了 0.25 以上。AQo 卡在這兩手中間，對組成的微小差別也容易出現不同的混合比例。'
       ],chart:chart('剩 152 人，大盲 AQo 推牌 EV 減棄牌 EV',()=>
@@ -202,16 +238,29 @@ export const thirdEarly=[
       ],chart:chart('大盲棄牌後，原開池者拿 QJs 接小盲',()=>
         row(seats,p=>rate(back(11601,p),'C','QJs')),
         'UTG+1 全跟，LJ 只跟一點，HJ 全棄。即使已經確定只要單挑，三家的跟棄分界也不相同。','call')},
+      {title:'只看小盲，AQo 其實一直有五成以上',paragraphs:[
+        '固定 HJ 開到 2bb，先假設他一定會棄牌。拿 AQo，對小盲整段推滿 10bb 的牌，四個階段都高過單挑所需的籌碼勝率。只算有對手能跟到的部分，你再付 9bb，底池最後是 23bb，門檻約 39.13%。',
+        '可是 HJ 根本還沒蓋。假設他也跟，你推的 15bb 就都算數了。小盲贏主池、你贏邊池，能拿回 10bb。對照現在蓋牌能保留的 14bb，連這個結果都少了 4bb。'
+      ],chart:chart('HJ 開池，AQo 只對小盲推滿 10bb 的估計勝率',()=>
+        stage(short,t=>facing(t,'HJ','R10','AQo').equity),
+        '從 55% 降到約 52%，單挑依然有利。現在回想剩 152 人只推 12.11%，就知道不能拿對小盲的勝率去回答有兩家對手的問題。')},
+      {title:'同樣幾乎全推，為什麼連最後的 0.1bb 都要分開？',paragraphs:[
+        '退回剩 160 人。面對 HJ 開池，小盲可以加到 9.9bb，也可以推滿 10bb。大盲拿 AQo 遇到兩個價格都約 99.7% 推到 15bb，推比蓋多的 EV 卻分別是 0.14182 和 0.03433。',
+        '9.9bb 那一邊留了較多 ATo。兩家一起中 A，你的 Q 比 T 大。10bb 那一邊則有較多 AK，現在你的 Q 反而吃虧。扣掉自己手上的 A 和 Q，按小盲選各個價格的頻率算組數。'
+      ],chart:chart('大盲拿 AQo，小盲用了幾組 AK 和 ATo？',()=>['AK','ATo'].flatMap(hand=>
+        ['9.9','10'].map(price=>[hand+' · '+price+'bb',
+          facing(11588,'HJ','R'+price,'AQo',h=>h.startsWith(hand)).mass])),
+        '只看攤牌，AQo 對兩段分別約 54.66% 和 53.23%。小盲留 0.1bb 時也還能對你的全下做決定。這兩類牌能說明範圍組成的差別，解釋不了所有的 EV 差距。',['raise','jam','raise','jam'],' 組')},
     ],
     rule:'短碼推在中間，先把多推出去的部分分成可能退回的錢和真的要打的邊池。再檢查前位大碼是不是已經比後位開得更寬，最後才決定邊界牌值不值得隔離。',
-    transfer:'把 AQo 換成口袋對，也需要記三套不同的推牌率嗎？',
+    transfer:'回到剩 152 人，小盲推滿 10bb。把 AQo 換成口袋對，也需要記三套不同的推牌率嗎？',
     resolution:'這桌剩 152 人，TT 對三家都推，99 都蓋。先圈出這些穩定的牌，再把時間留給 AQo 這種一換開池者就有明顯差異的組合。',
   },
   {
     id:'third-early-double',title:'KQs 在兩個位置都少推了，為什麼大盲蓋、LJ 卻平跟？',
     tags:[...tags,'LJ','UTG+1','HJ','等碼','30bb','KQs','平跟','4bet'],
     ...study(11564,'LJ','back','KQs',11594,
-      even.flatMap(t=>[panels[t].LJ,sb(t,'LJ'),bb(t,'LJ')]),
+      even.flatMap(t=>[panels[t].LJ,sb(t,'LJ'),bb(t,'LJ')]),[9648,10237].map(t=>back(t,'LJ')),
       ['UTG+1','HJ'].flatMap(p=>[sb(11564,p),bb(11564,p),back(11564,p)])),
     intro:'八家都是 30bb，LJ 開到 2bb，小盲再加到 7bb。千人賽從剩 160 人打到剩 152 人，籌碼分布先固定。這手有兩個地方可以拿 KQs 推，兩邊的頻率都從接近全推掉到只剩約 5%。',
     question:'兩個位置都少推了九成左右，哪個位置真的放棄這手牌？',
@@ -248,10 +297,16 @@ export const thirdEarly=[
       ],chart:chart('剩 152 人，大盲棄牌後，各家拿 KQs 推牌',()=>
         row(seats,p=>rate(back(11564,p),'R30','KQs')),
         '換成 HJ 開池，連大盲拿 KQs 推的比例也回到 99.82%。這桌的風險溢酬各位置一樣，換了對手範圍，邊界還是會移動。','jam')},
+      {title:'同樣擋到 AK、AQ，KQo 也能拿去平跟嗎？',paragraphs:[
+        '把小盲加注的價格放回來看。LJ 已經開到 2bb，剩 250 人要再補 4.5bb，剩 180 人補 4bb，最後兩次各補 5bb。KQs 平跟相對棄牌的 EV，四次都有明顯的正值。',
+        '換成 K♠️Q🔷，對方的 AK、AQ 各剩十二組，跟拿 K♠️Q♠️ 一樣。可是翻牌若有兩張黑桃，前一手得轉牌、河牌都再發黑桃才湊得成同花。後一手只要再來一張。'
+      ],chart:chart('大盲蓋，LJ 平跟比棄牌多多少 EV？',()=>both([9648,11564],(t,label)=>
+        ['KQs','KQo'].map(h=>[label+' '+h,gap(back(t,'LJ'),h,'C','F')])),
+        '拿 KQo，剩 250 人已經接近打平，剩 152 人甚至是負值。兩列的價格、小盲範圍和獎金壓力都有變。每次先在同一桌比較兩手，才看得出同花多留了多少空間。',null,ev)},
     ],
     rule:'遇到再加注，先找自己能保留多少籌碼看翻牌、還有誰能再加。能平跟關門的座位，全下要贏過平跟才值得優先考慮。',
-    transfer:'剩 152 人，LJ 換拿 KQo，同樣擋住一張 K 和一張 Q，還能照 KQs 平跟嗎？',
-    resolution:'KQo 沒有平跟，約 98.82% 直接蓋。KQs 可以保留的同花機會已經不在，平跟比棄少 0.01548。兩張牌都擋大牌，仍不足以讓它們在翻後用同樣的方式實現勝率。',
+    transfer:'剩 152 人，LJ 的 KQo 連平跟都不划算。還有沒有機會拿去推，逼走原本能贏你的牌？',
+    resolution:'KQo 推比蓋少 0.09932，平跟比蓋少 0.01548。原解約 98.82% 棄牌，剩下加到 14bb。能讓對手先棄牌的好處，還不夠彌補被接時的代價。',
   },
   {
     id:'third-early-sixes',title:'LJ 開池、小盲加到 7bb，為什麼大盲會推 66 卻蓋 JJ？',
@@ -298,6 +353,12 @@ export const thirdEarly=[
       ],chart:chart('剩 152 人，大盲全下 EV 減棄牌 EV',()=>
         row(['55','66','JJ','QQ'],h=>gap(bb(11617,'LJ'),h,'R34','F')),
         '66 的優勢很薄。如果小盲少拿不同花的大牌做小加注，或者兩家更願意接，這一點好處很可能就不見了。',null,ev)},
+      {title:'66 從推四分之一變成推八成，值得大幅調整嗎？',paragraphs:[
+        '把 66 單獨拉出來，從剩 250 人到剩 152 人，推牌率依序約 0.25%、7%、26%、80%。這手如果真的是越靠近泡沫越適合推，推比蓋多賺的 EV 有沒有一起拉開？',
+        '比較四次，前兩次原解的推牌 EV 都低於棄牌。後兩次雖然高於棄牌，差距都不到 0.004。尤其最後八個人出局，比例多了五十多個百分點，兩次卻都還在推和蓋的分界附近。'
+      ],chart:chart('大盲拿 66 推到 34bb，推牌 EV 減棄牌 EV',()=>
+        stage(near,t=>gap(bb(t,'LJ'),'66','R34','F')),
+        '這種混合比例可能受收斂影響。實戰如果小盲很少拿 KJo、QJo 加到 7bb，連你期待他棄掉的牌都少了，照抄八成的理由就更薄弱。',null,ev)},
     ],
     rule:'冷四注全下前，分開看誰能讓你出局、你的牌拿走了誰的棄牌，以及真碰到強牌時還剩幾成勝率。只看對整段加注範圍的勝率，最容易把這一手排錯。',
     transfer:'大盲自己手上有 JJ，至少也能擋掉對手的 JJ，這不算嗎？',
@@ -348,6 +409,12 @@ export const thirdEarly=[
       ],chart:chart('剩 160 人，三手推到 28bb 的 EV 減棄牌 EV',()=>
         row(['ATs','AJs','KQs'],h=>gap(back(11623,'LJ'),h,'R28','F')),
         '如果弱 A 多半棄牌，KQs 保留更多可以逼走的牌，同時少撞強牌。它對整段範圍的勝率雖低，推牌的優勢反而最明顯。',null,ev)},
+      {title:'既然願意推，先加一半會比較有彈性嗎？',paragraphs:[
+        '剩 160 人，LJ 有 28bb，已經開到 2bb。面對小盲的 7bb，平跟只補 5bb。你若改加到 14bb，小盲再跟，翻牌底池已經 30bb，你手上只剩 14bb。',
+        '小盲如果直接推回來，你要再付 14bb 去分 58bb。純看籌碼只要約 24.14% 就能接，可是一旦接輸就出局。先只加一半，還是得想好另一半要怎麼處理。'
+      ],chart:chart('以平跟為基準，LJ 加到 14bb 或推 28bb 的 EV 差',()=>['AJs','KQs'].flatMap(h=>
+        ['14','28'].map(size=>[h+' · '+size+'bb',gap(back(11623,'LJ'),h,'R'+size,'C')])),
+        'AJs 三條路相差不到 0.004。KQs 則是全下略贏平跟，加到 14bb 卻明顯落後。自己推能讓對方現在就交出一部分勝率，小加還會給他跟注和再推兩個機會。',null,ev)},
     ],
     rule:'面對大碼的非全下再加注，先找自己最想打哪一段，再想全下會不會剛好把它逼走。能逼走多少牌、被接有多難贏、輸了會不會出局，三件事要分開估。',
     transfer:'剩 160 人，換成 AQo，看到它有約 46% 推牌，就能把它歸到穩定的價值全下嗎？',
