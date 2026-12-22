@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {turnPriceReraised} from './study/content/turn/turn-price-reraised.js';
 import {turnPriceDepth} from './study/content/turn/turn-price-depth.js';
+import {hijackTurnLessons} from './study/content/turn/hijack-turn-lessons.js';
 import {limpTurnLessons} from './study/content/turn/limp-turn-lessons.js';
 import {fourTurnLessons} from './study/content/turn/four-turn-lessons.js';
 import {turnPriceSeats} from './study/content/turn/turn-price-seats.js';
@@ -407,4 +408,40 @@ test('jamming Kc8h is hypothetical, and the larger redraw gains more against the
     const gain=rows.reduce((s,r,i)=>s+r.reach*(r.freq[0]*20+r.freq[1]*(rates[i]*61-20.5)),0)/mass(rows);
     assert.equal(round(gain,3),round(suitDecision(l.spectrum,c).ev.at(-1),3));
   }
+});
+
+const hijack=name=>hijackTurnLessons.find(l=>l.id==='hijack-turn-'+name);
+test('QT gets more immediate folds than 87, but keeps only one percent after a half-pot call',()=>{
+  const l=hijack('queen-high'),id=l.spectrum+'-vs-R7p55';
+  assert.ok(l.nodeIds.includes(id));
+  replay(l,'QdTd','KsKd',[0,0,44],l.spectrum);
+  replay(l,'8h7h','AsAh',[8,0,36],l.spectrum);
+  assert.deepEqual(lastPlot(l),[28.86,1.09,27.95,18.25]);
+  const bet=suitDecision(l.spectrum,'QdTd');
+  assert.ok(bet.reach*bet.freq[3]<.005);
+  assert.ok(body(l).includes('0.4%'));
+});
+
+test('checking the price against both AJo suits explains the gain while accounting for the exact QQ response',()=>{
+  const l=hijack('jam'),id=l.spectrum+'-vs-RAI';
+  replay(l,'AhJc','QhQc',[2,3,39],id);
+  replay(l,'AcJh','QhQc',[11,3,30],id);
+  assert.deepEqual(lastPlot(l),[39.67,17.03,43.32,26.89]);
+  assert.deepEqual(['QhQd','QsQh','QhQc'].map(c=>suitDecision(id,c).freq[1]),[.367,.917,1]);
+  for(const [f,e,ev] of [[.3967,.1703,3.42],[.4332,.2689,8.08]]){
+    assert.equal(round(f*22.7+(1-f)*(62.5*e-19.9)),ev);
+  }
+});
+
+test('a set or T-high straight can raise where a nut flush does not, and 7c makes Qc8c a straight flush',()=>{
+  const l=hijack('flush'),id=l.spectrum+'-vs-R5p7';
+  replay(l,'Kc7c','6h6d',[35,0,9],l.spectrum);
+  replay(l,'Qc8c','Ac2c',[1,0,43],l.spectrum);
+  assert.ok(l.nodeIds.includes(id));
+  assert.deepEqual(lastPlot(l),[83,100,0,0]);
+  const river=riverOutcomes(nodes[id].board,'Qc8c','6h6d').find(r=>r.card==='7c');
+  assert.equal(river.result,1);
+  assert.equal(river.villain.category,6);
+  assert.equal(river.hero.category,8);
+  assert.ok(body(l).includes('7☘️'));
 });
