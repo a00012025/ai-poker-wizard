@@ -9,23 +9,30 @@ const amount=(n,m)=>m.code==='C'?1:m.code==='RAI'?n.stacks[n.positions.indexOf(m
 
 function branch(n){
   const {actor,line}=n;
-  if(n.board||n.street!=='preflop'||actor==='BB'||
+  if(n.board||n.street!=='preflop'||
     !line[0]?.includes('R')||String(n.positions)!==String(seatOrder))return;
   const moves=events(n).filter(e=>e.code!=='F');
-  if(!moves.length||moves.length>2)return;
-  const [first,last]=moves;
+  if(!moves.length||moves.length>3)return;
+  const [first,second,third]=moves;
   const {seat}=first;
-  const bet=last||first;
+  const bet=moves.at(-1);
   if(!bet.code.startsWith('R'))return;
   const size=amount(n,bet),price=size+(bet.jam?'-jam':'');
   const action=(bet.jam?'推 ':'加到 ')+bb(size);
-  if(!last){
+  if(third){
+    if(actor!=='BB'||second.seat!=='BB'||third.seat!==seat||first.jam||second.jam||
+      !first.code.startsWith('R')||!second.code.startsWith('R'))return;
+    const open=amount(n,first),three=amount(n,second);
+    return {group:'大盲面對 4bet',spot:'BB-vs-'+seat+'-'+open+'-'+three+'-'+price,
+      title:seat+' '+bb(open)+'，BB '+bb(three)+'，'+seat+' '+action};
+  }
+  if(!second){
     if(!(seat==='CO'&&['BTN','SB'].includes(actor)||seat==='BTN'&&actor==='SB')||
       !first.jam&&size!==14.9)return;
     return {group:'面對後位大額開池',spot:actor+'-vs-'+seat+'-'+price,first:true,shove:first.jam,seat,size,
       title:actor+' 對 '+seat+' '+action};
   }
-  if(actor!==seat||last.seat!=='BB')return;
+  if(actor!==seat||second.seat!=='BB')return;
   const limp=first.code==='C';
   if(limp&&seat!=='SB'||!limp&&(!first.code.startsWith('R')||first.jam))return;
   const start=limp?'limp':amount(n,first);
@@ -94,7 +101,7 @@ export function priceToContinue(node){
   const bet=moves.at(-1),size=amount(node,bet),actor=node.actor;
   const first=moves.length===1;
   const behind=first?node.positions.slice(node.positions.indexOf(actor)+1):[];
-  const paid=first?(actor==='SB'?.5:0):amount(node,moves[0]);
+  const paid=first?(actor==='SB'?.5:0):amount(node,moves.at(-2));
   const cost=round(Math.min(size,node.depth)-paid);
   const refund=round(Math.max(0,size-node.depth));
   return {cost,refund,final:round(node.pot+cost-refund),behind,closed:bet.jam||size>=node.depth};
