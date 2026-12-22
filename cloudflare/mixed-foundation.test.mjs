@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {core,neighbors} from './study/catalog.js';
+import {boardViews,boardLessonText} from './study/board-lesson.js';
+import {readingPage} from './study/reader.js';
+import {articleText} from './study/documents.js';
+
+const lesson=k=>core.find(l=>l.id==='core-mixed-'+k);
+function lens(l){
+  const setting=l.sections.find(s=>s.boardLesson).boardLesson;
+  assert.ok(setting);
+  const views=boardViews(setting);
+  for(const item of Object.values(views)){
+    for(const bins of item.bins)assert.ok(Math.abs(bins.reduce((a,b)=>a+b,0)-1)<1e-6);
+    for(const e of item.examples)assert.ok(e.values.every(v=>Number.isFinite(v)&&v>=0&&v<=100));
+  }
+  return views;
+}
+const columns=l=>l.sections.filter(s=>s.chart).map(s=>s.chart.rows.map(([,v])=>v));
+
+test('on A62, the same pair can gain for the button and lose for HJ when BTN reraises preflop',()=>{
+  const l=lesson('eights');
+  assert.ok(l);
+  const view=lens(l);
+  const [defend,aces,checks,raises,paid]=columns(l);
+  assert.deepEqual(defend,[63.6,18.6,17.8]);
+  assert.deepEqual(aces,[23.2,35.6]);
+  assert.deepEqual(checks,[49.1,98.9]);
+  assert.deepEqual(raises,[14.7,.2,26.2,92.5]);
+  assert.deepEqual(paid,[2.155,.175]);
+  assert.deepEqual(Object.keys(view),['HJ','BTN']);
+  assert.deepEqual(view.HJ.examples.find(r=>r.key==='8h8d').values,[54.9,29.1]);
+  assert.deepEqual(view.BTN.examples.find(r=>r.key==='8h8d').values,[52,57.6]);
+  assert.deepEqual(view.HJ.averages,['50.4%','38.0%']);
+  assert.deepEqual(view.HJ.bins.map(row=>+((row[0]+row[1]+row[2])*100).toFixed(1)),[28.7,56.5]);
+  const md=boardLessonText(l.sections.find(s=>s.boardLesson).boardLesson);
+  assert.ok(articleText(neighbors(l)).includes(md));
+  assert.ok(readingPage(l).includes('class="board-lens"'));
+  assert.ok(md.includes('54.9%')&&md.includes('29.1%'));
+});
+
+test('on 765 the player with the higher range average loses the very top of the distribution',()=>{
+  const l=lesson('overpairs');
+  assert.ok(l);
+  const view=lens(l);
+  assert.deepEqual(view.BTN.averages,['50.0%','52.1%']);
+  assert.deepEqual(view.BTN.examples.find(e=>e.key==='AsAh').values,[76.4,70.8]);
+  assert.deepEqual(view.HJ.examples.find(e=>e.key==='AsAh').values,[74.2,82.2]);
+  const [over,high,wet,play,shove,delta]=columns(l);
+  assert.deepEqual(over,[4.2,18.5]);
+  assert.deepEqual(high,[99.2,.8,99.4,.6]);
+  assert.deepEqual(wet,[5.2,10.3,7.8,1]);
+  assert.deepEqual(play,[55.6,57]);
+  assert.deepEqual(shove,[80.4,.3,0]);
+  assert.deepEqual(delta,[.569,-.12,-.808]);
+});
