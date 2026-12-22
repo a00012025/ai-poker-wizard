@@ -17,17 +17,22 @@ function view(t,h,v,metric){
   return {t,h,v,live:v>h,leaders,...pair(t,h,v)};
 }
 
-export function seatRotations(rows,t,h,v,metric='rp'){
-  if(!regular(t)||h===v||![h,v].every(i=>Number.isInteger(i)&&seats[i])||
-    !['rp','bf'].includes(metric))return [];
-  const current=view(t,h,v,metric);
+export function arrangedTables(rows,t,h){
+  if(!regular(t))return [];
   const key=distribution(t);
   // Prefer a comparison that lets the reader keep the same stack in the same seat.
   const score=u=>(u.stacks[h]===t.stacks[h]?seats.length:0)+
     u.stacks.filter((s,i)=>s===t.stacks[i]).length;
   return rows.filter(u=>regular(u)&&u.field===t.field&&u.shape===t.shape&&u.id!==t.id&&
     key===distribution(u)&&u.stacks.some((s,i)=>s!==t.stacks[i]))
-    .sort((a,b)=>score(b)-score(a)).map(u=>({
+    .sort((a,b)=>score(b)-score(a));
+}
+
+export function seatRotations(rows,t,h,v,metric='rp'){
+  if(!regular(t)||h===v||![h,v].every(i=>Number.isInteger(i)&&seats[i])||
+    !['rp','bf'].includes(metric))return [];
+  const current=view(t,h,v,metric);
+  return arrangedTables(rows,t,h).map(u=>({
       current,position:view(u,h,v,metric),
       tracked:matching(u,t.stacks[h]).flatMap(i=>matching(u,t.stacks[v])
         .filter(j=>i!==j).map(j=>view(u,i,j,metric)))

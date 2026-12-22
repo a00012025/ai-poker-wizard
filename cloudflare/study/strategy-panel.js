@@ -10,6 +10,7 @@ import {openingStudies,finalOpeningPanel,finalOpeningText} from './final-opening
 import {available,finalIndex,finalDirection,finalLabels,finalReading,finalTitle} from './final-match.js';
 export {actionShares,lineKey,lineName};
 
+import {finalAlternatives,seatingPanel,seatingText} from './final-arrangement.js';
 import {strategyLegend,strategySegments} from './strategy-bars.js';
 import {events,describe,historyText,stageText} from './notation.js';
 
@@ -84,7 +85,7 @@ export function matchedDecision(t,h,v,scope,preferred){
 
 export function finalSeats(t,spot,v){
   const r=finalRoute(t,spot);
-  if(!r||r.kind==='later')return;
+  if(!r)return;
   return finalDirection(r,r.h,v);
 }
 
@@ -92,14 +93,14 @@ function variants(t,final,key){
   const ref=baseline(t,key);
   const original=final&&finalRoute(t,key);
   const result=ref?[{id:ref,title:'ChipEV',table:null}]:[];
-  const others=tables.filter(x=>strategyLines(x,final)[key]&&x.field===t.field&&x.id!==t.id&&
-    (final?x.stage==='FT'&&(x.track||x.stacks[5]===t.stacks[5])&&
-      (!original?.open||finalRoute(x,key)?.price===original.price):
+  const matches=tables.filter(x=>x.field===t.field&&x.id!==t.id&&strategyLines(x,final)[key]&&
+    (final?original&&x.stage==='FT'&&finalRoute(x,key)?.price===original.price:
       t.track&&x.track===t.track&&String(x.stacks)===String(t.stacks)));
-  if(!final)others.sort((a,b)=>b.remaining-a.remaining);
-  for(const x of [t,...others]){
+  const others=original?finalAlternatives(matches,t,original.h):
+    matches.sort((a,b)=>b.remaining-a.remaining).map(table=>({table}));
+  for(const {table:x,group} of [{table:t},...others]){
     const title=final?(x.stacks.every(s=>s===x.stacks[0])?'等碼 '+x.stacks[0]+'bb':x.stacks.join(' / ')):'剩 '+x.remaining+' 人';
-    result.push({id:strategyLines(x,final)[key],title,table:x});
+    result.push({id:strategyLines(x,final)[key],title,table:x,group});
   }
   return result;
 }
@@ -119,17 +120,19 @@ function row({id,title,table},t,hand,h,v,metric,final){
     <span class="icm-bar" title="${distribution}">${mix}</span><b>${value}</b></button>`;
 }
 
-export function comparison(t,h,v,final,{spot,hand,metric},panel=(_ids,render)=>render()){
+export function comparison(t,h,v,final,state,panel=(_ids,render)=>render()){
+  const {spot,hand,metric}=state;
   const data=variants(t,final,spot);
   const route=final&&finalRoute(t,spot);
   const [actor,opponent]=finalDirection(route,h,v);
   const render=d=>row(d,t,hand,actor,opponent,metric,final);
   const primary=data.filter(d=>!d.table||d.table===t);
-  const more=data.filter(d=>d.table&&d.table!==t);
+  const more=data.filter(d=>d.table&&d.table!==t&&!d.group);
+  const seatsPanel=seatingPanel(primary.at(-1),data.filter(d=>d.group),actor,opponent,state,panel);
   const formats=openingStudies(t,route,opponent,{spot,hand,metric}).map(({key,label,ids,read})=>
     `<details class="risk-extra opening-formats" data-panel="${key}">
     <summary>${label}</summary>${panel(ids,()=>finalOpeningPanel(read(),metric))}</details>`).join('');
-  const detail=final?'各組籌碼依 UTG 到 BB 排列，另列三組基準桌及 BTN 碼量相同的配置。':'固定八家籌碼，對照各階段有收錄的解。';
+  const detail=final?'基準桌依 UTG 到 BB 列出籌碼。輪到你時的碼量可能不同。':'固定八家籌碼，對照各階段有收錄的解。';
   const group=items=>panel(hand?items.map(d=>d.id):[],()=>{
     const r=items===primary&&finalReading(t,route,nodes,h,v,{hand,metric});
     const lead=r?`<div class="ft-contrast">
@@ -137,7 +140,7 @@ export function comparison(t,h,v,final,{spot,hand,metric},panel=(_ids,render)=>r
       ${r.risk?`<p>${r.risk}</p>`:''}<small>${r.note}</small></div>`:'';
     return lead+items.map(render).join('');
   });
-  return group(primary)+formats+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
+  return group(primary)+seatsPanel+formats+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
     <small>${detail}</small>${group(more)}</details>`:'');
 }
 
@@ -206,12 +209,15 @@ export function strategyText(parts){
   const frequencies=x=>(100*x).toFixed(2)+'%';
   const names=final?finalLabels(nodes[strategyLines(t)[spot]]):labels;
   const header=['情境','UTG 到 BB 籌碼','行動線','行動者','BF','RP 百分點',...Object.values(names),'資料'];
-  const rows=variants(t,final,spot).map(({id:key,table})=>{
+  const data=variants(t,final,spot);
+  const choices=data.filter(d=>d.group);
+  const rows=data.map(({id:key,table,group})=>{
     const n=nodes[key],mix=actionShares(n,hand);
     const bf=table?.bf[actor*8+opponent],rp=table?.rp[actor*8+opponent];
     const approx=hand&&!n.hands[hand]?'約 ':'';
     const source=base+'spot/'+key+(hand?'/'+hand:'')+'.md';
-    return [table?(table===t?'◆ ':'')+stageText(n)+' · 剩 '+table.remaining+' 人':'ChipEV',
+    const tag=table===t?'◆ ':group?'對照桌 '+(choices.findIndex(d=>d.id===key)+1)+' · ':'';
+    return [table?tag+stageText(n)+' · 剩 '+table.remaining+' 人':'ChipEV',
       n.stacks.join(' / '),historyText(n),n.actor,bf??'—',rp==null?'—':(100*rp).toFixed(3),
       ...Object.keys(names).map(k=>mix&&(!final||available(n,k))?approx+frequencies(mix[k]):'—'),'[節點]('+source+')'];
   });
@@ -226,8 +232,9 @@ export function strategyText(parts){
     [header,header.map(()=>'---'),...rows].map(row=>'| '+row.join(' | ')+' |').join('\n'),
     '全下包含有效全下。跟到全下仍計入跟注。約值取 5 個百分點一格，— 表示沒有這個選項或缺少資料。'+
       (final&&reference?'同桌 ChipEV 使用單一尺寸解，EV 只在同一解內比較。':''),
-    (final?'比較有節點的基準桌和 BTN 同碼量的例子。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
+    (final?'決賽桌只列同一賽事規模、相同行動與價格的比較。保留行動者碼量、同一批籌碼換座位的配置優先，另列有解的基準桌。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
       (reading?'':referenceNote(reference)),
+    ...seatingText(data.find(d=>d.table===t),choices,actor,opponent,s),
     ...formats,
     '[同桌壓力矩陣]('+base+'pressure/'+id+'/'+h+'/'+v+(t.stage==='FT'&&!final?'/timeline':'')+'.md) · [互動策略比較]('+base+path(t,h,v,final,s)+')'
   ].join('\n\n');
@@ -280,10 +287,20 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
       el.querySelector('.strategy-share').innerHTML=share(path(t,h,v,final,state));
       const rows=el.querySelector('.icm-rows');
       const groups=[];
-      rows.innerHTML=comparison(t,h,v,final,state,(ids,render)=>{
+      rows.innerHTML=comparison(t,h,v,final,{...state,compared:preferred.compared},(ids,render)=>{
         groups.push({ids,render});
         return `<div data-comparison="${groups.length-1}"></div>`;
       });
+      const choose=rows.querySelector('[data-seating]');
+      if(choose)choose.onchange=()=>{
+        preferred.compared=choose.value;
+        preferred.seating=true;
+        const top=choose.getBoundingClientRect().top;
+        refreshComparison(rows.querySelector('[data-panel=variants]')?.open);
+        const next=rows.querySelector('[data-seating]');
+        next.focus({preventScroll:true});
+        window.scrollBy({top:next.getBoundingClientRect().top-top,behavior:'instant'});
+      };
       for(const box of rows.querySelectorAll('[data-comparison]')){
         const {ids,render}=groups[box.dataset.comparison];
         const show=()=>withDecisions(box,ids,()=>{

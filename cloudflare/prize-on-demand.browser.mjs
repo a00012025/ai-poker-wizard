@@ -190,3 +190,32 @@ test('FT line picker stays in place when changing the seat rotates the table abo
   assert.equal(await line.evaluate(el=>el===document.activeElement),true);
   assert.deepEqual(errors,[]);
 });
+
+test('an FT seat comparison opens only the chosen peer and keeps the hand in the evidence',async t=>{
+  const {page,chunks,errors}=await open(t,'strategy/t17214/5/7/BTN/all/jam');
+  await page.setViewportSize({width:320,height:824});
+  const panel=page.locator('.risk-strategy');
+  await panel.locator('[data-review=f17214-BTN]').waitFor();
+  const compare=panel.locator('[data-panel=seating]');
+  assert.equal(await compare.count(),1);
+  await compare.locator('summary').click();
+  const select=compare.locator('[data-seating]');
+  await select.selectOption('t17213');
+  await compare.locator('[data-review=f17213-BTN]').waitFor();
+  assert.deepEqual(chunks,[]);
+  await panel.locator('[data-filter=hand]').selectOption('KJs');
+  await compare.getByText(/65\.91%/).first().waitFor();
+  const row=compare.locator('.ft-mix').first();
+  const label=await row.locator('strong').boundingBox();
+  const edge=await row.boundingBox();
+  assert.ok(Math.abs(label.x+label.width-edge.x-edge.width)<2,'action value is aligned with its bar');
+  assert.ok(chunks.length>0&&chunks.length<=3,chunks.join(','));
+  await select.selectOption('t17638');
+  await panel.locator('[data-filter=metric]').selectOption('raise');
+  assert.equal(await select.inputValue(),'t17638');
+  assert.equal(await compare.locator('[data-review=f17213-BTN]').count(),0);
+  await compare.locator('[data-review=f17638-BTN]').click();
+  assert.equal(await panel.locator('[data-ev-hand]').inputValue(),'KJs');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(errors,[]);
+});

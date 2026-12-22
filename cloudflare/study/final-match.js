@@ -1,4 +1,4 @@
-import {seatOrder as seats,frequencyText} from './notation.js';
+import {seatOrder as seats,frequencyText,events} from './notation.js';
 import {actionKind,actionShares,lineName} from './strategy-profile.js';
 import {pair,exposure} from './pressure-pair.js';
 
@@ -53,7 +53,13 @@ function route(n,nodes){
     return {key:n.actor,h,kind:'open',price:'first'};
   }
   // Keep earlier 3bet/4bet links, with a reference only on an identical history.
-  if(live.length>1)return {kind:'later',price:n.line[0]};
+  if(live.length>1){
+    const actions=events(n).filter(a=>a.code!=='F');
+    const rival=seats.indexOf(actions.at(-1).seat);
+    // A shove can use the same RAI code at very different effective prices.
+    const price=[n.line[0],n.pot,...actions.map(a=>a.jam)].join('/');
+    return {kind:'later',price,h,rival};
+  }
   if(h!==codes.length)return;
   const open=offer(n,nodes,codes,codes.indexOf(live[0]));
   if(!open||Math.abs(n.pot-open.amount-(open.i===6?2:2.5))>.000001)return;
@@ -115,6 +121,7 @@ export function finalTitle(match,spot){
 }
 
 export function finalDirection(match,h,v){
+  if(match?.kind==='later')return [match.h,match.rival];
   if(match?.kind==='open')return [match.h,v>match.h?v:7];
   return match?.open?[match.h,match.open.i]:[h,v];
 }
