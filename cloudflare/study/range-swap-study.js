@@ -1,5 +1,6 @@
 import nodes from './data.js';
-import {boardText,faceCards} from './notation.js';
+import {boardText} from './notation.js';
+import {flopCaption,handChoices} from './hand-compare.js';
 import {actionColors} from './action-colors.js';
 import {rangeSwap} from './range-swap.js';
 
@@ -56,11 +57,12 @@ function meter(pct){
   return `<span class="rs-meter" aria-hidden="true" style="--freq:${trim(pct)}%"></span>`;
 }
 
-function handPanel({a,b,mass,summary},r,id,selected){
-  const key=id+'-'+r.hand,impact=signed(r.pp);
-  return `<input type="radio" name="${id}" id="${key}" ${selected?'checked':''}>
-    <label for="${key}" data-shift="${sign(r.pp)}"><b>${r.hand}</b><span>${impact}</span></label>
-    <output for="${key}" aria-label="${r.hand} 對整體下注率的影響" data-shift="${sign(r.pp)}">
+function handPanel({a,b,mass,summary},r){
+  const impact=signed(r.pp);
+  return {
+    label:`<b>${r.hand}</b><span>${impact}</span>`,
+    description:r.hand+' 對整體下注率的影響',shift:sign(r.pp),
+    panel:`
       <span class="rs-bars">
         <span>${a}</span>${meter(r.fromPct)}<b>${trim(r.fromPct)}%</b>
         <span>${b}</span>${meter(r.toPct)}<b>${trim(r.toPct)}%</b>
@@ -72,18 +74,15 @@ function handPanel({a,b,mass,summary},r,id,selected){
         <i>≈</i>
         <span><span>整體變化</span><strong>${impact==='≈0'?'0':impact}</strong>個百分點</span>
       </span>
-      <span class="rs-one">只換 ${r.hand}，${a} 的總下注率是 <b>${r.onePct}</b>。<span>${summary}</span></span>
-    </output>`;
+      <span class="rs-one">只換 ${r.hand}，${a} 的總下注率是 <b>${r.onePct}</b>。<span>${summary}</span></span>`
+  };
 }
 
-// Native radio groups work by touch and keyboard. Only the five visible
-// examples are published, and each passage has its own independent group.
 export function rangeSwapFigure(spec,index){
   const data=view(spec);
-  const {board,depth,pot,stages,note,picks}=data;
-  return `<figure class="range-swap" style="--bet:${actionColors.raise}">
-    <figcaption>${faceCards(board)}<span><strong>開池方的總下注率</strong>
-      <small>${depth}bb · 底池 ${pot}bb · BB 過牌</small></span></figcaption>
+  const {stages,note,picks}=data;
+  return `<figure class="range-swap hand-compare" style="--bet:${actionColors.raise}">
+    ${flopCaption(data,'開池方的總下注率')}
     <ol>${stages.map(({name,cards,pct,delta},i)=>`<li>
       <span class="rs-num">${i+1}</span>
       <span><b>${name}</b><small>${cards}</small></span>
@@ -93,9 +92,7 @@ export function rangeSwapFigure(spec,index){
     <p>${note}</p>
     <fieldset>
       <legend>只換一格，總下注率變動幾個百分點？</legend>
-      <div class="rs-picks" style="--picks:${picks.length}">
-        ${picks.map((r,i)=>handPanel(data,r,'rs-'+index,!i)).join('')}
-      </div>
+      ${handChoices('rs-'+index,picks.map(r=>handPanel(data,r)))}
     </fieldset>
   </figure>`;
 }

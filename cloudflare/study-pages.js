@@ -41,7 +41,7 @@ export function* publication(sheet){
     const view=lesson?readingPage(lesson,entry,study):courseMap();
     const summary=lesson?'圖表數值與解庫來源':'全部課程文字索引';
     const reference='<details class="policy"><summary>'+summary+'</summary><article class="document">'+html+'</article></details>';
-    const page=frame(!entry||entry.kind==='core'?'map':'advanced',view+reference).replace(/<(button|input|select)\b/g,'<$1 inert data-pending');
+    const page=frame(!entry||entry.kind==='core'?'map':'advanced',view+reference);
     yield [path,'text/html',documentPage({path,title,page,sheet:lesson?sheet:null,reader})];
     yield [path+'.md','text/markdown',doc];
   }

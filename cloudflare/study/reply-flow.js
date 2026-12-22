@@ -26,9 +26,11 @@ export function replyFlow(id,seat,combo,requested=''){
 function branches(r){
   const list=[['fold','棄牌'],['call','跟注']];
   if(!r.shove)list.push(['raise',r.jamOnly?'全下':'加注']);
-  return list;
+  return list.map(([key,label])=>{
+    const x=r[key],color=actionColors[key==='raise'&&r.jamOnly?'jam':key];
+    return {key,label,color,mass:mass(x.mass),share:pct(x.share),equity:pct(x.equity)};
+  });
 }
-const ink=(r,k)=>actionColors[k==='raise'&&r.jamOnly?'jam':k];
 const exact=x=>x==null?'—':+(100*x).toFixed(3)+'%';
 function pct(x){
   if(x==null)return '—';
@@ -76,18 +78,19 @@ function note(r,k){
 
 // The three ribbons begin at their true share of the responding range.
 // All ribbons taper by the same ratio. Hit targets stay the same size.
-function fork(r,split){
-  const width=300/split.length;
+export function replyFork(r){
+  const split=branches(r),width=300/split.length;
   let edge=0;
-  const paths=split.map(([k],i)=>{
+  const paths=split.map(({key:k,color},i)=>{
     const start=edge;
     edge+=r[k].share*300;
     if(!r[k].mass)return '';
     const center=(i+.5)*width,half=.47*width*r[k].share;
     const left=center-half,right=center+half;
-    return `<path fill="${ink(r,k)}" d="M${start} 0 H${edge} V8 C${edge} 38 ${right} 30 ${right} 66 H${left} C${left} 30 ${start} 38 ${start} 8 Z"/>`;
+    return `<path fill="${color}" d="M${start} 0 H${edge} V8 C${edge} 38 ${right} 30 ${right} 66 H${left} C${left} 30 ${start} 38 ${start} 8 Z"/>`;
   }).join('');
-  return `<svg class="reply-fan" aria-hidden="true" viewBox="0 0 300 66" preserveAspectRatio="none">${paths}</svg>`;
+  const fan=`<svg class="reply-fan" aria-hidden="true" viewBox="0 0 300 66" preserveAspectRatio="none">${paths}</svg>`;
+  return {split,fan};
 }
 
 function panel(r,k,selected){
@@ -101,11 +104,11 @@ function panel(r,k,selected){
 
 export function replyFlowHTML(r,preferred){
   if(!r)return '';
-  const n=nodes[r.id],split=branches(r);
-  const selected=split.some(([k])=>k===preferred&&r[k].mass)?preferred:
+  const n=nodes[r.id],{split,fan}=replyFork(r);
+  const selected=split.some(({key:k})=>k===preferred&&r[k].mass)?preferred:
     r.call.mass?'call':r.raise.mass?'raise':'fold';
-  const choices=split.map(([k,title])=>`<button type="button" data-response-pick="${k}" style="--reply:${ink(r,k)}" aria-pressed="${selected===k}" ${r[k].mass?'':'disabled'}>
-    <b>${title}</b><span>${pct(r[k].share)}</span></button>`).join('');
+  const choices=split.map(({key:k,label,color,share})=>`<button type="button" data-response-pick="${k}" style="--reply:${color}" aria-pressed="${selected===k}" ${r[k].mass?'':'disabled'}>
+    <b>${label}</b><span>${share}</span></button>`).join('');
   const ip=orderedPlayers(charts[r.id])[0][0]===r.hero;
   const sides=ip?'--p1:var(--mint);--p2:var(--coral)':'--p1:var(--coral);--p2:var(--mint)';
   const rows=r.actions.map((a,i)=>`<tr><th><i style="--reply:${actionColor(n.actions[i],n)}"></i>${actionLabel(n.actions[i],n)}</th><td>${mass(a.mass)}</td><td>${exact(a.share)}</td><td>${exact(a.equity)}</td></tr>`).join('');
@@ -115,8 +118,8 @@ export function replyFlowHTML(r,preferred){
     ${cutoff(r)?'<p class="reply-thin">'+cutoff(r)+'</p>':''}
     <div class="reply-art">
       <b>${r.actor} 會怎麼回應？</b>
-      ${fork(r,split)}<div class="reply-buttons" role="group" aria-label="指定對手的回應">${choices}</div>
-      ${split.map(([k])=>panel(r,k,selected===k)).join('')}
+      ${fan}<div class="reply-buttons" role="group" aria-label="指定對手的回應">${choices}</div>
+      ${split.map(({key:k})=>panel(r,k,selected===k)).join('')}
     </div>
     <small>上方比例是 ${r.actor} 的行動頻率，點選一個動作，看雙方的攤牌勝率。${caveat(r)}</small>
     <details><summary>逐個尺寸比較組合數和勝率</summary>

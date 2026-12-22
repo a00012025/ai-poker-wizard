@@ -5,6 +5,7 @@ import {potLesson} from './pot-display.js';
 import {riverData} from './river-study.js';
 import {riverLesson} from './river-display.js';
 import {afterSetup} from './lesson-chart.js';
+import {replyPairFigure} from './reply-pair-study.js';
 import {rangeSwapFigure} from './range-swap-study.js';
 import {openingPairData} from './opening-pair-study.js';
 import {openingPairFigure} from './opening-pair-display.js';
@@ -32,12 +33,13 @@ function support(id,name){
 }
 
 function passage(l,opening){
-  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,openingPair,rangeSwap,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
+  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,openingPair,rangeSwap,replyPair,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>`+
         (chart&&j===(chart.after??0)?figure(l,chart):'')+
         (openingPair&&j===afterSetup(paragraphs)?openingPairFigure(openingPairData(openingPair)):'')+
         (rangeSwap&&j===afterSetup(paragraphs)?rangeSwapFigure(rangeSwap,i):'')+
+        (replyPair&&j===afterSetup(paragraphs)?replyPairFigure(replyPair,i):'')+
         (openingGrid&&j===0?openingMap(opening):'')).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
       ${l.id==='core-bvb-preflop'&&i===2?blindWalk(blindTree()):''}

@@ -23,7 +23,7 @@ test('a reader can switch opening books and follow a hand without resetting the 
   const path='/study/lesson/'+lesson.id;
   const html=documentPage({path,title:lesson.title,sheet:'/book.css',
     reader:'<script id="reader-data" type="application/json">'+JSON.stringify(state).replaceAll('<','\\u003c')+'</script>',
-    page:frame('advanced',readingPage(lesson,entry)).replace(/<(button|input|select)\b/g,'<$1 inert data-pending')
+    page:frame('advanced',readingPage(lesson,entry))
   });
   const script=await build({entryPoints:[new URL('study/reader-boot.js',import.meta.url).pathname],
     define:{STUDY_MENU:'{"aliases":[]}'},bundle:true,format:'esm',write:false});

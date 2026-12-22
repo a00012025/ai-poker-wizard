@@ -26,6 +26,10 @@ function context(n){
   return [n.gametype,n.positions.join(','),n.depth,n.pot,n.board,open.code,...menu.sort()].join('/');
 }
 
+export function sameCheckedFlop(left,right){
+  return context(left)===context(right);
+}
+
 function range(n){
   const hands=new Map(),weights=n.actions.map(()=>0);
   const check=n.actions.findIndex(a=>a.code==='X');
@@ -56,7 +60,7 @@ function range(n){
 // Percentages are on a 0–100 scale. Each row contributes percentage points
 // to the change from the first range to the borrowed strategy, in that order.
 export function rangeSwap(left,right){
-  if(context(left)!==context(right))invalid('incompatible decisions');
+  if(!sameCheckedFlop(left,right))invalid('incompatible decisions');
   const a=range(left),b=range(right),rows=[];
   let borrowed=0;
   for(const [hand,first] of a.hands){

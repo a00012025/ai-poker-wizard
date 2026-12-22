@@ -8,6 +8,9 @@ export function documentContent(doc){
 }
 
 export function documentPage({title,path,page,sheet,reader='',hints=''}){
+  // Script-driven controls wait for reader hydration. Native hand choices
+  // update their panels in CSS and work even if the script never arrives.
+  if(reader)page=page.replace(/<(button|select|input(?![^>]*\sdata-native\b))\b/g,'<$1 inert data-pending');
   return `<!doctype html><html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1019"><link rel="icon" href="/logo.png">
