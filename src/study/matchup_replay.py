@@ -1,14 +1,17 @@
 """Offline replay of paired, preflop-reachable, heads-up aggregate reports."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from math import isfinite
 
 from src.hands.position_constants import POSITION_ORDER
 from src.post_session.aggregate_report import _flop_key, valid_selection
 from src.study.flops import family, multiplicity
 from src.study.lines import flop_pot, hu_path, raise_code
-from src.study.matchups import collect, current_tree, order
+from src.study.matchups import DEPTH_TARGETS, collect, current_tree, order
 from src.study.priced_replies import _money, _verify_menu
+
+EXTRA_DEPTHS = (40, 60, 100, 25, 35, 17, 14, 12, 10, 6, 7, 8, 9)
+POTS = ("SRP", "3bet", "4bet")
 
 
 class InvalidReport(ValueError):
@@ -24,13 +27,48 @@ def _route(line):
     return (line["depth"], line["opener"], line["defender"], line["pot"])
 
 
-def _paths(nodes):
+def _depth_callers(nodes):
+    """Follow the main nonjam price through published decisions, wherever stored."""
+    index = defaultdict(list)
+    for node in nodes.values():
+        if (
+            node["mode"] == "ChipEV"
+            and node["street"] == "preflop"
+            and not node["board"]
+        ):
+            index[node["depth"], node["gametype"], node["line"][0]].append(node)
+    for (op, df), pot in DEPTH_TARGETS.items():
+        for depth in EXTRA_DEPTHS:
+            node = nodes.get(f"c{depth}-{op}")
+            if not node:
+                continue
+            raises = []
+            for _ in range(POTS.index(pot) + 1):
+                code = raise_code(node["actions"])
+                if not code or float(code[1:]) >= depth:
+                    break
+                raises.append(code)
+                path = hu_path(op, df, raises)
+                matches = index[depth, node["gametype"], path]
+                if not matches:
+                    break
+                _require(len(matches) == 1, "ambiguous preflop decision")
+                node = matches[0]
+            else:
+                yield dict(node, opener=op, defender=df, against=len(raises) + 1)
+
+
+def _paths(nodes, *, depth_examples=False):
     """Walk the published caller's actual parent chain back through each raise."""
     paths = {}
-    for caller in nodes.values():
+    callers = _depth_callers(nodes) if depth_examples else nodes.values()
+    for caller in callers:
         if "against" not in caller or "RAI" in caller["line"][0]:
             continue
-        if not any(a["code"] == "C" and a["freq"] > 0 for a in caller["actions"]):
+        if not any(
+            a["code"] == "C" and a["freq"] > 0 and (not depth_examples or not a["jam"])
+            for a in caller["actions"]
+        ):
             continue
         op, df = caller["opener"], caller["defender"]
         depth, tree = caller["depth"], caller["gametype"]
@@ -43,7 +81,7 @@ def _paths(nodes):
             "preflop tree",
         )
         path = hu_path(op, df, raises, call=True)
-        pot = ("SRP", "3bet", "4bet")[len(raises) - 1]
+        pot = POTS[len(raises) - 1]
         line = dict(
             depth=depth,
             opener=op,
@@ -79,10 +117,22 @@ def _paths(nodes):
     return paths
 
 
-def _schedule(jobs, base, nodes):
+def _schedule(jobs, base, nodes, *, depth_examples=False):
     old = {_route(line): i for i, line in enumerate(base)}
-    paths = _paths(nodes)
+    paths = _paths(nodes, depth_examples=depth_examples)
     _require(len(old) == len(base), "duplicate base route")
+    if depth_examples:
+        # Independently numbered batch. Never reschedule or repair older reports.
+        schedule = []
+        for key, line in paths.items():
+            if key not in old:
+                schedule.append((line, None))
+            else:
+                _require(
+                    all(base[old[key]][k] == v for k, v in line.items()),
+                    "different base path",
+                )
+        return schedule
     new = paths.keys() - old.keys()
     repairs = []
     for i, row in enumerate(base):
@@ -107,16 +157,20 @@ def _schedule(jobs, base, nodes):
         new.remove(key)
         schedule.append((paths[key], None))
     schedule.extend(repairs)
-    expected = [
+    return schedule
+
+
+def _jobs(schedule):
+    return [
         [line, role]
         for line, index in schedule
         for role in ((0, 1) if index is None else (1,))
     ]
-    _require(
-        jobs == expected and all(type(j[1]) is int for j in jobs),
-        "worklist line or role",
-    )
-    return schedule
+
+
+def depth_worklist(base, nodes):
+    """Plan a separate set of OOP and IP requests without touching a provider."""
+    return _jobs(_schedule([], base, nodes, depth_examples=True))
 
 
 def _table(raw, line, actor, seats):
@@ -302,14 +356,18 @@ def _side(line, checked, proof):
     return dict(actor=actor, **summary)
 
 
-def replay(worklist, base, nodes, read, *, on_verified=None):
+def replay(worklist, base, nodes, read, *, on_verified=None, depth_examples=False):
     """Verify even orphaned sides. A local callback may consume each verified raw side.
 
     A later proof can still fail. Persist nothing until replay returns successfully.
     """
     number = 0
     try:
-        schedule = _schedule(worklist, base, nodes)
+        schedule = _schedule(worklist, base, nodes, depth_examples=depth_examples)
+        _require(
+            worklist == _jobs(schedule) and all(type(j[1]) is int for j in worklist),
+            "worklist line or role",
+        )
         result = list(base)
         pending = {}
         for line, existing in schedule:

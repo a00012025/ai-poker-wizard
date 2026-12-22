@@ -48,12 +48,15 @@ def boards():
 
 
 def game_point(checked, line):
-    seats = ("CO", "BTN")
+    seats = ("BB", "BTN") if line["defender"] == "BB" else ("CO", "BTN")
     actor, other = seats[checked], seats[1 - checked]
     pot = line["potBb"]
-    behind = 27.9 if line["pot"] == "SRP" else 23.7
+    depth = line["depth"]
+    behind = depth - max(
+        float(a[1:]) for a in line["line"].split("-") if a.startswith("R")
+    )
     street = dict(type="FLOP", start_pot=pot, end_pot=pot)
-    role = {"CO": "OOP", "BTN": "IP"}
+    role = {seats[0]: "OOP", seats[1]: "IP"}
     players = [
         dict(position=p, relative_position=role[p], is_hero=p == actor, profile=None)
         for p in seats
@@ -62,8 +65,10 @@ def game_point(checked, line):
         dict(
             position=p,
             relative_postflop_position=role.get(p),
-            stack="30.125",
-            current_stack=behind if p in seats else 30 - {"SB": 0.5, "BB": 1}.get(p, 0),
+            stack=str(depth + 0.125),
+            current_stack=behind
+            if p in seats
+            else depth - {"SB": 0.5, "BB": 1}.get(p, 0),
             chips_on_table="0",
             is_dealer=p == "BTN",
             is_folded=p not in seats,
@@ -180,8 +185,8 @@ def proof(boards, checked=0, line=LINE):
         total_board_count=None,
     )
     params = dict(
-        gametype="MTTGeneral",
-        depth=30.125,
+        gametype=line["gametype"],
+        depth=line["depth"] + 0.125,
         stacks="",
         preflop_actions=line["line"],
         flop_actions="X" if checked else "",
@@ -543,3 +548,65 @@ def test_only_published_pairs_and_repaired_roles_are_in_the_compact_spread(
     result[0]["ip"]["groups"]["mono"]["board"] = "different"
     with pytest.raises(ValueError):
         batch.published(result)
+
+
+@pytest.mark.integration
+def test_extra_depth_plan_and_replay_preserve_prior_spread_and_unfinished_ip(
+    tmp_path, capsys, local_replay, boards
+):
+    from scripts.study_matchup_replay import main
+
+    cache, base, preview, args = local_replay
+    depths = json.loads((STUDY / "depths.json").read_text())
+    nodes = {k: depths[k] for k in ("c40-BTN", "c40-BB-BTN", "c60-BTN", "c60-BB-BTN")}
+    (base.parent / "depths.json").write_text(json.dumps(nodes))
+    for name in ("branches", "continuations"):
+        (base.parent / f"{name}.json").write_text("{}")
+    previous = tmp_path / "spread-base.json"
+    old = json.loads((STUDY / "matchups.json").read_text())
+    groups = json.loads((STUDY / "report-spread.json").read_text())
+    key = next(k for k in groups if k.startswith("20/"))
+    prior = [m for m in old if m["depth"] == 20] + json.loads(base.read_text())
+    base.write_text(json.dumps(prior))
+    spread = tmp_path / "spread.json"
+    main(["--depth-examples", "--plan"])
+    worklist = cache / "worklist.json"
+    jobs = json.loads(capsys.readouterr().out)
+    assert len(jobs) == 4
+    branch = base.parent / "branches.json"
+    branch.write_text(json.dumps({"c40-BTN": {**nodes["c40-BTN"], "actions": []}}))
+    with pytest.raises(SystemExit):
+        main(["--depth-examples", "--plan"])
+    branch.write_text("{}")
+    worklist.write_text(json.dumps(jobs))
+    (cache / "001.json").write_text(json.dumps(proof(boards, 0, jobs[0][0])))
+    args += ["--depth-examples", "--spread-output", str(spread)]
+    with pytest.raises(SystemExit):
+        main(args)
+    args += ["--spread-base", str(previous)]
+    for invalid in (None, {key: {}}):
+        previous.write_text(json.dumps(invalid))
+        with pytest.raises(SystemExit):
+            main(args)
+    previous.write_text(json.dumps({key: groups[key]}))
+    main(args)
+    assert json.loads(preview.read_text()) == prior
+    assert json.loads(spread.read_text()) == {key: groups[key]}
+    (cache / "002.json").write_text(json.dumps(proof(boards, 1, jobs[1][0])))
+    main(args)
+    rows = json.loads(preview.read_text())
+    assert rows[:-1] == prior
+    assert (rows[-1]["oop"]["actor"], rows[-1]["ip"]["actor"]) == ("BB", "BTN")
+    assert set(json.loads(spread.read_text())) == {
+        key,
+        "40/SRP/BTN/BB/oop",
+        "40/SRP/BTN/BB/ip",
+    }
+    main(args + ["--verify"])
+    with pytest.raises(SystemExit):
+        main(args + ["--require-complete"])
+    with pytest.raises(SystemExit):
+        main(args + ["--output", str(previous)])
+    worklist.write_text(json.dumps(jobs[2:] + jobs[:2]))
+    with pytest.raises(SystemExit):
+        main(args)

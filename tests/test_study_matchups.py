@@ -1,3 +1,6 @@
+import json
+from copy import deepcopy
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -150,3 +153,69 @@ def test_missing_depth_roots_never_trigger_other_tree_queries():
     from src.study.matchups import selected_paths
 
     assert list(selected_paths([25], {}, lambda **q: pytest.fail(str(q)))) == []
+
+
+@pytest.fixture(scope="module")
+def depth_tables():
+    study = Path(__file__).resolve().parents[1] / "cloudflare" / "study"
+    return {
+        key: node
+        for name in ("nodes", "depths", "blinds", "branches", "continuations")
+        for key, node in json.loads((study / f"{name}.json").read_text()).items()
+    }
+
+
+def test_depth_plan_uses_published_prices_and_only_call_reachable_routes(depth_tables):
+    from src.study.matchup_replay import depth_worklist
+
+    jobs = depth_worklist([], depth_tables)
+    by_pair = {}
+    for (line, first), (peer, second) in zip(jobs[::2], jobs[1::2], strict=True):
+        assert line == peer and (first, second) == (0, 1)
+        group = (line["opener"], line["defender"], line["pot"])
+        by_pair.setdefault(group, []).append(line["depth"])
+    all_depths = [40, 60, 100, 25, 35, 17, 14, 12, 10, 6, 7, 8, 9]
+    assert list(by_pair.items()) == [
+        (("BTN", "BB", "SRP"), all_depths),
+        (("SB", "BB", "SRP"), all_depths),
+        (("HJ", "BTN", "3bet"), all_depths[:5]),
+        (("CO", "BTN", "4bet"), [60, 100]),
+    ]
+    assert [(jobs[i][0]["line"], jobs[i][0]["potBb"]) for i in (0, 26, 52, 64)] == [
+        ("F-F-F-F-F-R2.3-F-C", 6.1),
+        ("F-F-F-F-F-F-R3.5-C", 8),
+        ("F-F-F-R2.3-F-R6.8-F-F-C", 16.1),
+        ("F-F-F-F-R2.3-R8-F-F-R21-C", 44.5),
+    ]
+    assert jobs[6][0]["gametype"] == "MTTMRonlyGeneral"
+    assert jobs[32][0]["gametype"] == "MTTGeneral"
+
+
+@pytest.mark.parametrize(
+    "change", ["open", "call", "jam", "parent", "stack", "duplicate"]
+)
+def test_depth_reach_requires_both_actions_and_the_actual_parent(depth_tables, change):
+    from src.study.matchup_replay import InvalidReport, depth_worklist
+
+    nodes = {k: deepcopy(depth_tables[k]) for k in ("c6-BTN", "d6-BTN-BB-2")}
+    jobs = depth_worklist([], nodes)
+    assert len(jobs) == 2
+    assert depth_worklist([jobs[0][0]], nodes) == []
+    caller = nodes["d6-BTN-BB-2"]
+    if change in ("open", "call", "jam"):
+        if change == "open":
+            nodes["c6-BTN"]["actions"][1]["freq"] = 0
+        else:
+            caller["actions"][1].update(
+                {"freq": 0} if change == "call" else {"jam": True}
+            )
+        assert depth_worklist([], nodes) == []
+    else:
+        if change == "parent":
+            caller["parent"] = "c6-CO"
+        elif change == "stack":
+            caller["stacks"][1] = 5
+        else:
+            nodes["competing-caller"] = caller
+        with pytest.raises(InvalidReport):
+            depth_worklist([], nodes)

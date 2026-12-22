@@ -3,6 +3,9 @@
 Keep --base fixed at the snapshot before the batch. Rerun to fill new files, or
 pass --verify to compare without writing. Use --require-complete for a final gate.
 Add --spread-output to generate family distributions for the same accepted sides.
+For a separate depth batch, save --depth-examples --plan stdout as worklist.json.
+Replay with --depth-examples and the same --base. Pair --spread-output with the
+corresponding fixed --spread-base to retain earlier family distributions.
 """
 
 import argparse
@@ -10,7 +13,12 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from src.study.matchup_replay import InvalidReport, check_previous, replay
+from src.study.matchup_replay import (
+    InvalidReport,
+    check_previous,
+    depth_worklist,
+    replay,
+)
 from src.study.report_spread import SpreadBatch
 
 STUDY = Path("cloudflare/study")
@@ -47,40 +55,77 @@ def _write(outputs):
             tmp_path.unlink(missing_ok=True)
 
 
-def check_target(path, source, base, verify):
+def check_target(path, source, bases, verify):
     if path.is_symlink() or path.resolve().is_relative_to(source.resolve()):
         raise InvalidReport("output must be separate from the private inputs")
     if not verify and path.resolve() in {
-        base.resolve(),
+        *(base.resolve() for base in bases if base),
         (STUDY / "matchups.json").resolve(),
         (STUDY / "report-spread.json").resolve(),
     }:
         raise InvalidReport("use a separate preview output")
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--replay-dir", type=Path, required=True)
+def _arguments(parser, argv):
+    parser.add_argument("--replay-dir", type=Path)
     parser.add_argument("--base", type=Path, default=STUDY / "matchups.json")
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--depth-examples", action="store_true")
+    parser.add_argument("--plan", action="store_true")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--spread-base", type=Path)
     parser.add_argument("--spread-output", type=Path)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--require-complete", action="store_true")
     args = parser.parse_args(argv)
-    source, target = args.replay_dir.resolve(), args.output
-    other = args.spread_output
-    spread = SpreadBatch() if other else None
+    target, other = args.output, args.spread_output
+    if args.plan:
+        if not args.depth_examples or any(
+            (
+                args.replay_dir,
+                target,
+                other,
+                args.spread_base,
+                args.verify,
+                args.require_complete,
+            )
+        ):
+            parser.error("--plan takes only --depth-examples and --base")
+    elif not args.replay_dir or not target:
+        parser.error("replay requires --replay-dir and --output")
+    if bool(args.spread_base) != bool(args.depth_examples and other):
+        parser.error("use --spread-base with --depth-examples and --spread-output")
+    return args
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    args = _arguments(parser, argv)
+    target, other = args.output, args.spread_output
     try:
-        check_target(target, source, args.base, args.verify)
-        if other:
-            check_target(other, source, args.base, args.verify)
-            if target.resolve() == other.resolve():
-                parser.error("outputs must be distinct")
-        jobs = _load(source / "worklist.json")
         base = _load(args.base)
         nodes = {}
-        for name in ("nodes", "depths", "blinds", "duels"):
-            nodes.update(_load(STUDY / f"{name}.json"))
+        extra = ("branches", "continuations") if args.depth_examples else ("duels",)
+        for name in ("nodes", "depths", "blinds", *extra):
+            table = _load(STUDY / f"{name}.json")
+            if args.depth_examples and not nodes.keys().isdisjoint(table):
+                parser.error("duplicate preflop node identifier")
+            nodes.update(table)
+        if args.plan:
+            print(json.dumps(depth_worklist(base, nodes), allow_nan=False))
+            return
+        source = args.replay_dir.resolve()
+        bases = (args.base, args.spread_base)
+        check_target(target, source, bases, args.verify)
+        spread = None
+        if other:
+            check_target(other, source, bases, args.verify)
+            if target.resolve() == other.resolve():
+                parser.error("outputs must be distinct")
+            previous_spread = _load(args.spread_base) if args.spread_base else None
+            if args.spread_base and not isinstance(previous_spread, dict):
+                parser.error("invalid spread baseline")
+            spread = SpreadBatch(previous_spread, matchups=base)
+        jobs = _load(source / "worklist.json")
         expected = {f"{i:03d}.json" for i in range(1, len(jobs) + 1)}
         present = {p.name for p in source.glob("*.json") if p.stem.isdigit()}
         if present - expected:
@@ -96,7 +141,12 @@ def main(argv=None):
             return proof
 
         result, pending = replay(
-            jobs, base, nodes, read, on_verified=spread.add if spread else None
+            jobs,
+            base,
+            nodes,
+            read,
+            on_verified=spread.add if spread else None,
+            depth_examples=args.depth_examples,
         )
         print(f"reports {len(jobs) - len(pending)}/{len(jobs)}, matchups {len(result)}")
         for status in sorted(set(pending.values())):
@@ -126,7 +176,7 @@ def main(argv=None):
             _write(outputs)
     except InvalidReport as exc:
         parser.error(str(exc))
-    except (KeyError, OSError, TypeError, ValueError):
+    except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError):
         parser.error("unreadable or invalid input/output")
 
 
