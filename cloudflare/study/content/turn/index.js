@@ -14,6 +14,10 @@ import {hijackTurnLessons} from './hijack-turn-lessons.js';
 import {kingTurnLessons} from './king-turn-lessons.js';
 import {limpTurnLessons} from './limp-turn-lessons.js';
 import {positionTurnLessons} from './position-turn-lessons.js';
+import {seatedAce} from './seated-ace.js';
+import {seatedBlind} from './seated-blind.js';
+import {seatedCutoff} from './seated-cutoff.js';
+import {seatedSeven} from './seated-seven.js';
 import {turnCourse} from './turn-course.js';
 import {turnPriceBlinds} from './turn-price-blinds.js';
 import {turnPriceDepth} from './turn-price-depth.js';
@@ -66,4 +70,12 @@ export const topics=[
     name:'兩盲在轉牌怎麼選尺寸？',summary:'比較小盲開池、補盲和大盲隔離。從半池看到超池，分清楚一手牌有多常打，以及它在下注範圍裡占多少。'},
   {key:'turn-price-reraised-queens',list:turnPriceReraised,
     name:'30bb 打 3bet 底池，轉牌能打光嗎？',summary:'翻牌誰先打，會改變轉牌願意推的組合。拿 AA 面對不同位置的全下，再看 T9、Q9 和 TT 怎麼選。'},
+  {key:'seated-turn-eight-seven',heading:'同一張 9☘️，換一條翻牌路線',list:seatedAce,
+    name:'30bb，HJ 在 A62 跟過一筆小注',summary:'拿 87 轉出雙頭順，換成 K6 面對四分之一池。各打一次翻牌雙過與下注跟注，找出散牌和暗三條去了哪裡。'},
+  {key:'seated-turn-button',list:seatedSeven,
+    name:'765 轉出第三張梅花，換座位打 AT',summary:'先站到 BTN 的位置選第二槍，再換 HJ 算能不能跟。手上換一張梅花，誰最害怕被推？'},
+  {key:'seated-turn-ace-jack',list:seatedBlind,
+    name:'80bb，小盲跟完 LJ 的 4bet',summary:'從 A62 的頂對到 765 的順子，先找出願意跟的口袋對。再看看小盲過牌以後，哪幾組牌會主動下注。'},
+  {key:'seated-turn-ace-queen',list:seatedCutoff,
+    name:'80bb，CO 的 AQ 推進 BTN 的 Q9',summary:'在 765 的 4bet 底池各坐一邊。先算 A 高的全下收益，再算頂對要遇到多少半詐唬才有錢跟。'},
 ];
