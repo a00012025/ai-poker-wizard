@@ -1,3 +1,4 @@
+import {fieldLessons} from './field-lessons.js';
 import {equalSeats} from './seat-equal.js';
 import {shortSeats} from './seat-short.js';
 import {middleSeats} from './seat-middle.js';
@@ -22,6 +23,8 @@ export const firstTable=[
 ];
 
 export const seats=[
+  {key:'ft-cross-queen',list:fieldLessons,
+    name:'200 人賽和千人賽的決賽桌',summary:'同樣八家等碼，追蹤 15bb 按鈕的 Q5s、HJ 留下的 5bb，以及小盲從 15bb 到 30bb 的兩條分界。'},
   {key:'third-final-even-king',list:thirdFinalEven,
     name:'決賽桌八人都拿 30bb，誰先承擔淘汰風險？',summary:'從 UTG 開到 2bb，看小盲為什麼把全下集中在 AK。接著換 CO 開池，先看大盲拿 AQo 的冷 4bet，再找出小盲加到 6bb 時，CO 為什麼推 TT 和 QQ，卻留下 JJ。'},
   {key:'third-final-near-nine',list:thirdFinalLessons,

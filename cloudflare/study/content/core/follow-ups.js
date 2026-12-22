@@ -106,6 +106,9 @@ export const followUps={
   'asym-short-squeeze':[['squeeze-trap','跟完再推'],['approach-far-late-flat','加入 ICM']],
   'asym-deep-squeeze':[['field-squeeze-offsuit','AJo 先擠壓'],['third-cover-king-jack','同桌加上 ICM'],['third-pko-nines','再加入賞金']],
 
+  'blind-last-three':[['blind-entry','從小盲看起'],['late-call','跟到錢圈後']],
+  'blind-shove-depth':[['blind-switch','先看短碼'],['single-blind-fours','回到等碼'],['seat-eight-seven','換到決賽桌']],
+  'blind-four':[['late-call','換賽程'],['bubble-blind-switch','換推牌者']],
   'chip-bvb-preflop':[['limp-short','改看 JTs'],['blind-switch','改看口袋對']],
   'asym-blind-limp':[['limp-short','改拿 JTs'],['blind-connectors','再遇到 4bet']],
   'asym-blind-raise':[['raise-call','先看怎麼開'],['blind-seventeen','4bet 後遇推']],
@@ -154,6 +157,8 @@ export const followUps={
   'final-leader':[['coverage-seats','換成 45bb'],['seat-leader','移動第二大碼'],['rotation-cover','改看小口袋對']],
   'final-short':[['seat-threes','短碼換座位'],['short-bounty-last-pair','加入賞金']],
 
+  'final-cross-depth':[['ft-cross-queen','改看 Q5s'],['ft-cross-ten','換到 HJ']],
+  'final-cross-position':[['ft-cross-nine','看小盲的邊界'],['ft-cross-jack','縮到 15bb']],
   'final-catch':[['ft-short','小盲改成推'],['final-duel-catch','比較 55 和 A5s']],
   'final-flat':[['third-final-even-jacks','換成 JJ'],['third-final-even-king','從小盲看']],
   'final-resteal':[['third-final-near-nine','比較兩手 9x'],['edge-ace-king','改拿 AKo']],
