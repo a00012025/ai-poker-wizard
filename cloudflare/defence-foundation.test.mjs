@@ -9,7 +9,7 @@ const figures=slug=>lessonFor(slug).sections.map(s=>s.chart.rows.map(([,value])=
 
 test('each additional chapter can replay its example and render its chart after the setup',()=>{
   assert.deepEqual(Object.fromEntries(['open','bb','threebet','squeeze'].map(topic=>
-    [topic,defenceLessons.filter(l=>l.topic===topic).length])),{open:6,bb:3,threebet:4,squeeze:3});
+    [topic,defenceLessons.filter(l=>l.topic===topic).length])),{open:6,bb:3,threebet:6,squeeze:3});
   assert.equal(new Set(defenceLessons.map(l=>l.id)).size,defenceLessons.length);
   for(const lesson of defenceLessons){
     const group=lessonSequence(lesson).map(id=>nodes[id]);
@@ -28,6 +28,32 @@ test('each additional chapter can replay its example and render its chart after 
       if(Array.isArray(chart.colors))assert.equal(chart.colors.length,chart.rows.length);
     }
   }
+});
+
+test('the 25bb opener with kings can receive almost the same fold rate from BB while the surrendered equity changes',()=>{
+  const [raise,edge,reply,opponents,without,callers,seats,aces]=figures('opener-kings');
+  assert.deepEqual(raise,[4.59,5.26,2.63,14.64]);
+  assert.deepEqual(edge,[10.186,10.223,9.499,8.927]);
+  assert.deepEqual(reply,[42.21,43,64.5,63.87]);
+  assert.deepEqual(opponents,[71.75,70.94,87.12,88.79]);
+  assert.deepEqual(without,[78.04,82.96,88.44,87.99]);
+  assert.deepEqual(callers,[0,7.19,21.49,26.08]);
+  assert.deepEqual(seats,[1.5,0,38.2,85.5]);
+  assert.deepEqual(aces,[1.216,1.928,-.037,.572]);
+  assert.equal(lessonFor('opener-kings').nodeIds[0],'br-c25-BB-UTG-R7.5');
+});
+
+test('same 17bb price with K6s flips between CO and BTN and taking out three light BB reraises reverses the equity order',()=>{
+  const [open,edge,price,blocked,mix,hands,without,flop]=figures('opener-six');
+  assert.deepEqual(open,[.026,.111,-.182,-.007]);
+  assert.deepEqual(edge,[-.008,.044,-1.078,-1.029]);
+  assert.deepEqual(price,[29.63,42.25,39.91,40.27]);
+  assert.deepEqual(blocked,[22.61,37.66,8.24,11.33]);
+  assert.deepEqual(mix,[36.46,30.07,4.99,13.7]);
+  assert.deepEqual(hands,[27.69,28.84,65.05,65.84]);
+  assert.deepEqual(without,[40.8,41.9,39.49,38.16]);
+  assert.deepEqual(flop,[13.54,71.21,86.77,95.66]);
+  assert.equal(lessonFor('opener-six').nodeIds[0],'br-c17-BB-CO-R6');
 });
 
 test('the SB chart distinguishes its overall increase in jams from KJs going the other way',()=>{
