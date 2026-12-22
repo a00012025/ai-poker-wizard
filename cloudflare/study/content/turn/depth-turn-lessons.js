@@ -4,6 +4,7 @@ import {suitDecision} from '../../suit-decisions.js';
 import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {legalReplies} from '../../reply-weights.js';
+import {fixedReply,shareOnEight} from './turn-responses.js';
 
 const depths=[20,30,50];
 const tags=['ChipEV','SRP','BTN','BB','20bb','30bb','50bb','轉牌'];
@@ -13,6 +14,7 @@ const called=(d,b)=>flop(d,b)+(d===30?'9c':'-XB-C-9c');
 const checked=(d,b)=>d===30&&b===low?'xx-9c':flop(d,b)+'-X-X-9c';
 const led=d=>flop(d,low)+(d===20?'-vs-R1p8':'-vs-R1p9')+'-C-9c';
 const barrel=called(30,ace)+'-X-vs-R7p9';
+const reraised=barrel+'-vs-R16p25',tiny=led(30)+'-vs-R1p9';
 const probe=checked(30,low)+'-vs-R1p15';
 const round=(v,d=2)=>+v.toFixed(d);
 const pct=v=>round(100*v);
@@ -75,7 +77,7 @@ const priceLesson={
   tags:[...tags,'A 高乾面','底池賠率','權益實現'],
   spectrum:barrel,focus:'KQo',nodeIds:[
     barrel,...depths.map(d=>called(d,ace)+'-X'),...depths.map(d=>checked(d,ace)),
-    ...depths.map(d=>flop(d,ace)+'-X'),
+    ...depths.map(d=>flop(d,ace)+'-X'),reraised,
   ],
   intro:'30bb，BTN 開到 2.1bb，BB 拿 K❤️Q☘️ 跟注。翻牌 A🔷6♠️2❤️，BB 過牌跟了 1.9bb。轉牌 9☘️，BB 再過，BTN 往 9.5bb 的底池打了 7.9bb。',
   question:'假設可以看到 BTN 整個下注範圍，知道 K 高還有 37.4% 的攤牌權益。這樣夠跟嗎？',
@@ -98,7 +100,8 @@ const priceLesson={
       return [['有 A',part(c=>c.includes('A'))],['有 9 無 A',part(c=>!c.includes('A')&&c.includes('9'))],
         ['其餘成對',part(c=>!/[A9]/.test(c)&&(/[62]/.test(c)||c[0]===c[2]))],
         ['沒有對子',part(c=>!/[A962]/.test(c)&&c[0]!==c[2])]];
-    },'拿到 A9 先歸到有 A，口袋對也算成對。39.35% 描述的是 BTN 此刻的牌型，和河牌會再詐唬幾成是兩個問題。')},
+    },'拿到 A9 先歸到有 A，口袋對也算成對。39.35% 描述的是 BTN 此刻的牌型，和河牌會再詐唬幾成是兩個問題。'),
+        riverStudy:{board:nodes[barrel].board,seats:['BB','BTN'],hands:[['KhQc','Qd6d'],['AsJs','Kd9d','Tc5c']],initial:'Qh'}},
     {title:'把河牌的下注拿掉一次',paragraphs:[
       '先做一個假設。兩邊的轉牌範圍完全不改，跟完河牌強制過牌。KQ 拿回 25.3bb 的 37.41%，扣掉剛付的 7.9bb，約賺 1.57bb。換成 Q🔷6🔷，這個數字又高了一截。',
       '現在恢復河牌的所有選擇，直接看原解跟注和棄牌的期望值差。KQ 變成明顯虧損，Q6 則落在邊界，約 54% 跟注。兩個選項差不到 0.01bb，排序可能受求解誤差影響。',
@@ -117,6 +120,16 @@ const priceLesson={
       '實戰遇到常常跟著過牌的對手，先分清楚他會留下弱 A、口袋對，還是連沒中的高牌也一起過。三種人給 BB 拿一對 9 主動收錢的空間不同。原解這條罕見分支很難替你回答。',
     ],chart:chart('翻牌雙過再發 9☘️，BTN 剩多少加權組合？',()=>byDepth(d=>round(jointDeal(checked(d,ace))[0].mass,4)),
       '這裡加總 BTN 自己每種底牌的到達權重。它衡量範圍還剩多厚，不能解讀成這條線的發生機率。',null,' 組')},
+    {title:'跟注不行，把 K 高拿來過牌加注呢？',paragraphs:[
+      '回到 30bb 那桌。BB 拿 K❤️Q☘️ 每次都蓋。現在試算另一條路，假設加到 16.25bb，BTN 仍照原解回應。先扣掉 16.25bb 的成本，對方棄牌能拿走原本的 17.4bb。如果只靠他棄牌賺錢，要有 48.29% 才夠。',
+      '哪些牌真的會蓋？T☘️5☘️、Q❤️3❤️、K☘️7❤️ 都蓋了，但它們原本就輸給 KQ。想打掉的 K🔷9🔷 和 A♠️J♠️ 卻都推回來。合計 BTN 只蓋約 45%，有 53% 以上直接推，剩下約 1% 平跟。',
+      '這時 BB 還能花 9.75bb 爭 61.5bb，需要 15.85%。KQ 對上實際推回來的範圍卻只剩 2.84%。轉牌一開始的 37% 有很大一部分來自剛才被自己趕走的牌。',
+      '加注整條路比直接棄牌少約 0.98bb。下次遇到不想跟的高牌，先列出加注後預期能逼走的成牌。連一手都很難舉出來，再看看被推時還有沒有補牌。這兩件事都做不到，就有很好的理由放棄。',
+    ],chart:chart('假設 BB 用 K❤️Q☘️ 加到 16.25bb，兩個門檻過得了嗎？',()=>{
+      const {fold,raise}=fixedReply(reraised,'KhQc');
+      return [['BTN 棄牌',pct(fold.share)],['純詐唬門檻',pct(16.25/(16.25+nodes[barrel].pot))],
+        ['KQ 對全下',pct(raise.equity)],['接推門檻',pct(9.75/61.5)]];
+    },'前兩列比較現在能不能只靠對手棄牌取勝。後兩列只有被推時才用得到。平跟之後的河牌決定另計。',['fold','raise','jam','call'])},
   ],
   transfer:'對手常在河牌放棄沒中的牌，K 高就可以跟這一槍嗎？',
   resolution:'先確認他在轉牌也會拿那些牌打 7.9bb。少了這些第二槍，原本 37.4% 的起點就可能變低。即使轉牌組成一樣，還需要知道河牌會放棄多少，才有辦法估計能否轉虧為盈。',
@@ -135,7 +148,7 @@ const leadLesson={
   tags:[...tags,'三連面','領打','同花順','阻擋效應'],
   spectrum:lead,focus:'KQs',nodeIds:[
     lead,called(30,low),led(20),called(20,low),...depths.map(d=>flop(d,low)),
-    called(50,low),'c50-BTN-7d6c5c-X-vs-R3p35-C-9c',
+    called(50,low),'c50-BTN-7d6c5c-X-vs-R3p35-C-9c',tiny,
   ],
   intro:'30bb，BTN 開到 2.1bb，BB 拿 K☘️Q☘️ 跟注。翻牌 7🔷6☘️5☘️，一家打 1.9bb，另一家跟。轉牌 9☘️，BB 成了 K 高同花，底池 9.5bb，雙方各剩 26bb。',
   question:'剛才那筆 1.9bb 是誰打的？為什麼換個人打，BB 拿 K 高花就從轉牌全過，變成幾乎每次都下注？',
@@ -169,7 +182,8 @@ const leadLesson={
     ],chart:chart('30bb，固定 BB 底牌後，BTN 成花和成順的比例',()=>['KcQc','8c7c'].flatMap((c,i)=>{
       const part=buttonGiven(lead,c),name=i?'同花順':'K 高花';
       return [[name+' 對花',part(flush)],[name+' 對順',part(straight)]];
-    }),'BB 拿 K☘️Q☘️，BTN 的同花以上約有 10.35 組。其中 5.21 組 A 高同花和 0.23 組同花順已經領先。第一列超過一半的牌，反而是 BB 怕遇到的。')},
+    }),'BB 拿 K☘️Q☘️，BTN 的同花以上約有 10.35 組。其中 5.21 組 A 高同花和 0.23 組同花順已經領先。第一列超過一半的牌，反而是 BB 怕遇到的。'),
+        riverStudy:{board:nodes[lead].board,seats:['BB','BTN'],hands:[['KcQc','KcQd','Kc6d'],['AcJd','Th8h','Js9s']],initial:'8c'}},
     {title:'只有一張 K☘️，另一張牌決定要不要打',paragraphs:[
       '先把 K☘️ 留著，Q☘️ 改成 Q🔷。現在只有 K 高，遇到 A☘️J🔷 就落後。BB 約 89% 下注，最常打 5.2bb。換成 K☘️6🔷，雖然還能追同一門花，卻全部過牌。',
       '拿一對 6 已經贏 A 高，也贏對手不少帶一張梅花的高張。下注把它們趕走，留下 J♠️9♠️、A♠️7❤️ 這些更好的牌，並不划算。改成 KQ，能讓 A 高放棄就有額外收益。這是用來評估下注的假設，沒有推定對手一定棄牌。',
@@ -177,6 +191,15 @@ const leadLesson={
     ],chart:chart('30bb，最佳下注尺寸比過牌多賺多少？',()=>['KcQd','Kc6d','6h2h'].map(c=>
       [boardText(c),betGain(lead,c)]),
       '6❤️2❤️ 翻牌只有 11.9% 先打。即使轉牌在這裡幾乎全打，翻牌拿到這手時更常遇到的，還是先過牌之後的決定。',null,'bb')},
+    {title:'拿 K☘️6🔷 打小，真的能趕走想趕的牌嗎？',paragraphs:[
+      '先把價格固定在轉牌 1.9bb。K☘️Q🔷 有 24% 選它，K☘️6🔷 在原解裡則完全不打。假設兩手都用這個尺寸，BTN 面對同一批下注，光看棄牌率幾乎分不出差別。',
+      '把 BTN 放棄的每一手牌暫時翻回來，發完河牌。如果 BB 拿 K 高，對這批棄牌只能分到約 45%。換成一對 6，卻能拿到約 86%。同樣只讓對手蓋掉約六分之一的牌，K 高搶回來的底池多得多。',
+      '還有一手適合拿來檢查價格。A☘️J🔷 遇到 1.9bb 完全不蓋，跟了 69%，其餘加注。前面只是假設 A 高可能棄牌，遇到有 A☘️、還能追最大同花的這一手，就得把它留在繼續打的那一邊。',
+      '用前面的河牌圖對照。K☘️Q🔷 對 A☘️J🔷 只剩五張 K 或 Q 能獨贏，K☘️6🔷 卻已經領先，能贏 28 張。這兩組手牌都帶 K☘️，願不願意讓對方免費看河牌，起點差很多。',
+    ],chart:chart('BB 小注 1.9bb，對手蓋多少？這些牌原本有多難贏？',()=>['KcQd','Kc6d'].flatMap(hero=>{
+      const {fold}=fixedReply(tiny,hero);
+      return [[boardText(hero)+' 對手棄',pct(fold.share)],[boardText(hero)+' 對棄牌',pct(fold.equity)]];
+    }),'「對棄牌」是假設雙方不再下注，BB 對 BTN 原本會蓋掉的牌有多少攤牌勝率。對手真的棄牌時，當然是 BB 拿整池。',['fold','call','fold','call'],'%',0)},
   ],
   transfer:'50bb 在同一張翻牌，BB 還要用這套先打被跟的頻率嗎？',
   resolution:'50bb 的 BB 翻牌約 98% 過牌。BTN 打 2bb 或 3.35bb 被跟後，轉牌 BB 主動下注都不到 1.2%。這兩筆是翻牌跟注者的資料，不能拿來替 50bb 翻牌先打的那一方填答案。',
@@ -212,7 +235,8 @@ const probeLesson={
       '現在指定對手拿 8❤️2❤️。牌堆裡還有三張 8，任何一張都會讓五張公牌排成順子。QJ 只能平分，JT 卻能用 7、8、9、T、J 排出更大的順子，三張都獨贏。',
     ],chart:chart('BTN 面對兩成池，跟注回本線和攤牌權益',()=>[
       ['回本線',callPrice(probe).required],...['QdJh','JhTd'].map(c=>[boardText(c),pct(equity(probe,c))])],
-      '指定 8❤️2❤️ 時，JT 對這手順子比較有機會。把 BB 所有會打小注的牌放回來，QJ 反而領先。兩次比較的對手不同。')},
+      '指定 8❤️2❤️ 時，JT 對這手順子比較有機會。把 BB 所有會打小注的牌放回來，QJ 反而領先。兩次比較的對手不同。'),
+        riverStudy:{board:nodes[probe].board,seats:['BTN','BB'],hands:[['QdJh','JhTd','QcJh'],['8h2h','Ac8d','8c2c']],initial:'8s'}},
     {title:'一張能獨贏的 8，還有機會多收一筆',paragraphs:[
       '先讓兩邊跟完就過到攤牌。QJ 按權益分回 8bb 再扣 1.15bb，可以多賺約 0.40bb。JT 約賺 0.24bb。把河牌後續決定放回來，QJ 跟注意願消失，JT 跟注的期望值反而升到約 0.59bb。',
       '河牌若來 8♠️，BB 拿 A☘️8🔷 只能用公牌的順子。BTN 拿 QJ 連下注被跟也只能平分，拿 JT 則有機會向想平分的牌多收錢。這種補到牌後還可能多賺的空間，就是評估隱含賠率時想找的東西。',
@@ -226,6 +250,16 @@ const probeLesson={
     ],chart:chart('把一張方塊換成梅花，跟注相對棄牌的期望值',()=>['QdJh','QcJh','JhTd','JhTc'].map(c=>
       [boardText(c),callGain(probe,c)]),
       'Q☘️J❤️ 加到 3.8bb 只比跟注多約 0.008bb，可能受求解誤差影響。先別把有梅花的 QJ 跟著蓋，才是這次最有價值的調整。',null,'bb')},
+    {title:'把整個小注範圍放回來，每張 8 一樣值錢嗎？',paragraphs:[
+      '先發一張 8♠️。把大盲會用 8♠️ 下注的牌從範圍裡拿掉，剩下每手都按實際打 1.15bb 的比例計算。JT 做出 J 高順，除非對手有同花或也是 JT，否則能拿走整池。QJ 卻頂多用公牌的順子平分，還要輸給任何一張 T。',
+      '算完這一張，JT 可以分到約 95% 的底池，QJ 只剩約 36%。換成 8☘️，多了一整批只帶一張梅花就能贏兩手牌的對手。JT 這次能分到六成，QJ 只有兩成多。',
+      '這就說明為什麼算總勝率時 JT 輸，偏偏在這幾張河牌上優勢特別大。拿去練習時，找出一張你打算補到以後再收錢的牌。試著把它換種花色，然後問一次，能向同一批牌收嗎？',
+    ],chart:chart('BB 打了 1.15bb，指定一張河牌，BTN 能分走多少？',()=>{
+      const bets=jointDeal(probe).find(p=>p.pos==='BB').rows;
+      return ['8s','8c'].flatMap(card=>['QdJh','JhTd'].map(hero=>[
+        boardText(card)+'　'+hero[0]+hero[2],pct(shareOnEight(hero,card,legalReplies(hero,bets)))
+      ]));
+    },'每一列都先固定 BTN 手上的牌和一張河牌。沒有預設河牌一定有人下注，平手算半池。','call','%',0)},
   ],
   transfer:'如果 BB 的翻牌過牌範圍留了更多兩張梅花，看到 9☘️ 就要少跟 JT 嗎？',
   resolution:'還要看這些花有多少會打 1.15bb。若多出的花全用其他尺寸，面對小注時就不能全算進去。若它們取代小注裡的弱牌，沒梅花的 JT 會更常遇到連出 8 都贏不了的對手。',

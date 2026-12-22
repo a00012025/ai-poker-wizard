@@ -5,7 +5,7 @@ import {handClass} from '../../hand-classes.js';
 import {boardText} from '../../notation.js';
 import {planReplay} from '../../replay-motion.js';
 import {replyEquity} from '../../reply-equity.js';
-import {answers} from './turn-responses.js';
+import {answers,shareOnEight} from './turn-responses.js';
 import {legalReplies} from '../../reply-weights.js';
 import {showdownRates} from '../../runout.js';
 import {suitDecision} from '../../suit-decisions.js';
@@ -23,7 +23,6 @@ const rounded=(x,d=2)=>+x.toFixed(d);
 const pct=x=>rounded(x*100);
 const index=(id,code)=>nodes[id].actions.findIndex(a=>a.code===code);
 const rate=(id,combo,code)=>pct(suitDecision(id,combo).freq[index(id,code)]);
-const hasClub=r=>r.combo.includes('c');
 const suitedClubs=r=>r.combo[1]==='c'&&r.combo[3]==='c';
 const mass=rows=>rows.reduce((s,r)=>s+r.reach,0);
 const share=(rows,test)=>pct(mass(rows.filter(test))/mass(rows));
@@ -65,16 +64,9 @@ function duels(id,heroes,villains){
 // upgrades the board. Remove the specific river from LJ's range as well.
 function onEight(hero,river,afterProbe=false){
   const range=afterProbe
-    ?answers(probe,hero).map(({combo,reach,freq})=>({combo,key:handClass(combo),reach:reach*freq[index(probe,'C')]}))
+    ?answers(probe,hero).map(({combo,reach,freq})=>({combo,reach:reach*freq[index(probe,'C')]}))
     :opponents(small[0],hero);
-  const rows=range.filter(r=>!r.combo.includes(river));
-  const beatsTen=r=>(river==='8c'?hasClub(r):suitedClubs(r))||r.key.startsWith('JT');
-  const points=rows.reduce((s,r)=>{
-    if(beatsTen(r))return s;
-    const higher=Number(hero.includes('T'))-Number(r.combo.includes('T'));
-    return s+r.reach*(1+higher)/2;
-  },0);
-  return pct(points/mass(rows));
+  return pct(shareOnEight(hero,river,range));
 }
 
 const kingHigh=['KdTd','KdQd'],queens=['QsQh','QhQc'];

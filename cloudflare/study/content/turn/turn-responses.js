@@ -25,3 +25,19 @@ export function fixedReply(id,hero){
   const rates=showdownRates(board,hero,rows.map(r=>r.combo));
   return weightReply(codes,rows,encodeReply(codes,rows,rates));
 }
+
+// On 7d6c5c9c an eight makes the board a straight. A non-club hero
+// can play that nine-high straight, extend it with a ten, or use JT.
+// No board pair is possible, so only a flush can outrank the last one.
+export function shareOnEight(hero,river,rows){
+  const high=c=>c.includes('T')?(c.includes('J')?2:1):0;
+  const ours=high(hero);
+  let total=0,points=0;
+  for(const {combo,reach} of rows){
+    if(combo.includes(river))continue;
+    total+=reach;
+    if(river==='8c'?combo.includes('c'):combo[1]==='c'&&combo[3]==='c')continue;
+    points+=reach*(1+Math.sign(ours-high(combo)))/2;
+  }
+  return points/total;
+}

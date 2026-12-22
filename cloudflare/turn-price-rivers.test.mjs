@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {turnPriceReraised} from './study/content/turn/turn-price-reraised.js';
 import {turnPriceDepth} from './study/content/turn/turn-price-depth.js';
+import {positionTurnLessons} from './study/content/turn/position-turn-lessons.js';
+import {depthTurnLessons} from './study/content/turn/depth-turn-lessons.js';
 import {kingTurnLessons} from './study/content/turn/king-turn-lessons.js';
 import {planReplay} from './study/replay-motion.js';
 import {hijackTurnLessons} from './study/content/turn/hijack-turn-lessons.js';
@@ -477,4 +479,61 @@ test('red TT and spade TT face the same price but a different legal jam range on
   assert.equal(round((left-4.4)/(pot+2*left)*100),36.34);
   assert.deepEqual(lastPlot(l),[21.19,23.3,36.02,36.34]);
   assert.ok(body(l).includes('61.5bb'));
+});
+
+const byDepth=name=>depthTurnLessons.find(l=>l.id==='turn-depth-'+name);
+test('KQ has more showdown equity than the call price but fails both the raise and the re-shove tests',()=>{
+  const l=byDepth('price'),id=l.spectrum+'-vs-R16p25';
+  assert.ok(l.nodeIds.includes(id));
+  replay(l,'KhQc','Kd9d',[3,0,41],l.spectrum);
+  replay(l,'Qd6d','AsJs',[5,0,39],l.spectrum);
+  assert.equal(suitDecision(l.spectrum,'KhQc').freq[2],0);
+  assert.deepEqual(lastPlot(l),[45.3,48.29,2.84,15.85]);
+});
+
+test('with Kc6d BB folds out hands it usually beats, unlike KcQd at the same fifth-pot price',()=>{
+  const l=byDepth('lead'),id=l.spectrum+'-vs-R1p9';
+  assert.ok(l.nodeIds.includes(id));
+  replay(l,'Kc6d','AcJd',[28,3,13],l.spectrum);
+  replay(l,'KcQd','AcJd',[5,3,36],l.spectrum);
+  assert.equal(suitDecision(id,'AcJd').freq[0],0);
+  assert.deepEqual(lastPlot(l),[15.17,44.84,16.18,86.46]);
+});
+
+test('after checking the flop, QJ and JT diverge on both eights, with live draws and board chops counted',()=>{
+  const l=byDepth('probe'),id=l.spectrum;
+  replay(l,'JhTd','Ac8d',[2,0,42],id);
+  replay(l,'QcJh','8c2c',[6,0,38],id);
+  const odds=['8s','8c'].flatMap(river=>['QdJh','JhTd'].map(hero=>{
+    const rows=legalReplies(hero,jointDeal(id).find(p=>p.pos==='BB').rows).filter(r=>!r.combo.includes(river));
+    const total=rows.reduce((s,row)=>{
+      const run=riverOutcomes(nodes[id].board,hero,row.combo).find(r=>r.card===river);
+      return s+row.reach*(run.result+1)/2;
+    },0);
+    return round(100*total/mass(rows));
+  }));
+  assert.deepEqual(odds,[35.9,95.08,21.9,60.38]);
+  assert.deepEqual(lastPlot(l),odds);
+});
+const atSeat=name=>positionTurnLessons.find(l=>l.id==='turn-position-'+name);
+test('BB can face a similar fold percentage but the two check-raises have very different composition',()=>{
+  const l=atSeat('six');
+  replay(l,'6d5d','As5s',[2,0,42],l.spectrum);
+  replay(l,'6d3d','As5s',[5,0,39],l.spectrum);
+  const odds=['LJ','BTN'].flatMap(pos=>{
+    const id=l.spectrum.replace('LJ',pos)+'-vs-R16p25';
+    assert.ok(l.nodeIds.includes(id));
+    const rows=legalReplies('Kd9d',jointDeal(id).find(p=>p.pos==='BB').rows);
+    return [/^(96|66)/,/^(A7|A8)/].map(re=>round(100*mass(rows.filter(r=>re.test(r.key)))/mass(rows)));
+  });
+  assert.deepEqual(odds,[54.92,0,0,43.36]);
+  assert.deepEqual(lastPlot(l),odds);
+});
+
+test('BTN T8 changes showdown value across two raise sizes, without assuming it folded',()=>{
+  const l=atSeat('club');
+  replay(l,'Qc4d','Tc8c',[6,0,38],l.spectrum);
+  replay(l,'Qd4c','Tc8s',[0,0,44],l.spectrum);
+  assert.deepEqual(lastPlot(l),[72.64,60.2,63.06,49.34]);
+  assert.ok(body(l).includes('26.2%'));
 });
