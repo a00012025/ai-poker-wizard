@@ -166,9 +166,11 @@ export const followUps={
   'final-button-size':[['seat-nine','比較 A9s 和 A9o'],['seat-ace-queen','改看小盲的 AQs']],
   'final-short':[['seat-threes','短碼換座位'],['short-bounty-last-pair','加入賞金']],
 
+  'final-depth-ten':[['ft-depth-six','看 A6o 面對兩種 3bet'],['ft-depth-wheel','換到 15bb 前位'],['ft-depth-cutoff','追蹤 CO 的 K7s']],
+  'final-depth-position':[['ft-depth-lojack','換到 LJ'],['ft-depth-five','按鈕的 53s 與 74s'],['ft-depth-forty','盲戰的 40bb 全下']],
   'final-cross-depth':[['ft-cross-queen','改看 Q5s'],['ft-cross-ten','換到 HJ']],
   'final-cross-position':[['ft-cross-nine','看小盲的邊界'],['ft-cross-jack','縮到 15bb']],
-  'final-catch':[['ft-short','小盲改成推'],['final-duel-catch','比較 55 和 A5s']],
+  'final-catch':[['ft-short','小盲改成推'],['final-duel-catch','比較 55 和 A5s'],['ft-depth-split','跟注前先拆開平手']],
   'final-flat':[['third-final-even-jacks','換成 JJ'],['third-final-even-king','從小盲看']],
   'final-resteal':[['third-final-near-nine','比較兩手 9x'],['edge-ace-king','改拿 AKo']],
   'final-defend':[['final-duel-switch','細看不同花 A'],['ft-defend','改看口袋對']],
@@ -178,7 +180,7 @@ export const followUps={
   'coverage-defend':[['rotation-button','盲位換人'],['return-final-two-calls','比較出手順序']],
 
   'final-four':[['ft-four','縮小 3bet'],['third-final-even-queen','多一家在池裡'],['final-duel-sizes','大盲怎麼選']],
-  'final-blinds':[['ft-blinds','先看補盲範圍'],['final-duel-free','換到大盲']],
+  'final-blinds':[['ft-blinds','先看補盲範圍'],['final-duel-free','換到大盲'],['ft-depth-twos','小盲拿 22 如何改尺寸']],
   'final-squeeze':[['third-final-short-side','小盲直接推'],['return-final-two-calls','換開池者看']],
   'coverage-tens':[['seat-eight-seven','改看 87o'],['seat-ace-queen','改看 AQs']],
 
