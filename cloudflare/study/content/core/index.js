@@ -29,6 +29,7 @@ import {finalLessons} from './final-lessons.js';
 import {bountyLessons} from './bounty-lessons.js';
 
 import {aceFourCore} from './turn-ace-four.js';
+import {kingChecks} from './turn-king-checks.js';
 import {turnBarrels} from './turn-barrels.js';
 import {singleOpenings} from './single-openings.js';
 import {turnRaises} from './turn-raises.js';
@@ -113,7 +114,7 @@ export const chapters=[
     decisionUnits([...flopCourse,fourbetPrimer],fourbetAces,boardLessons,aceCaller,familyGuides,blindBridge,threeAceKing)),
   chapter('5','轉牌與綜合應用','跟著上一街的行動讀牌',
     '同一張翻牌，分別走過雙方過牌、下注跟注、過牌加注。再換一張轉牌，追蹤上一街留下來的牌。',
-    decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,turnTrap,aceFourCore,mixedBets,mixedFour))
+    decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,turnTrap,aceFourCore,kingChecks,mixedBets,mixedFour))
 ];
 
 export const core = chapters.flatMap(c=>c.list);

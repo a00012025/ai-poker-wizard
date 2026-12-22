@@ -14,6 +14,9 @@ import {branchTurnWheel} from './branch-turn-wheel.js';
 import {depthTurnLessons} from './depth-turn-lessons.js';
 import {fourTurnLessons} from './four-turn-lessons.js';
 import {hijackTurnLessons} from './hijack-turn-lessons.js';
+import {kingCheckAir} from './king-check-air.js';
+import {kingCheckPairs} from './king-check-pairs.js';
+import {kingCheckSets} from './king-check-sets.js';
 import {kingTurnLessons} from './king-turn-lessons.js';
 import {limpTurnLessons} from './limp-turn-lessons.js';
 import {positionTurnLessons} from './position-turn-lessons.js';
@@ -78,6 +81,12 @@ export const topics=[
     name:'兩盲在轉牌怎麼選尺寸？',summary:'比較小盲開池、補盲和大盲隔離。從半池看到超池，分清楚一手牌有多常打，以及它在下注範圍裡占多少。'},
   {key:'turn-price-reraised-queens',list:turnPriceReraised,
     name:'30bb 打 3bet 底池，轉牌能打光嗎？',summary:'翻牌誰先打，會改變轉牌願意推的組合。拿 AA 面對不同位置的全下，再看 T9、Q9 和 TT 怎麼選。'},
+  {key:'king-check-nines',heading:'K72 翻牌雙過，轉牌 9☘️ 或 A☘️',list:kingCheckSets,
+    name:'大盲有幾組三條？',summary:'從 50bb 和 80bb 翻前怎麼處理 99 開始。再比較 77、22，看看小三條為什麼打得更大。'},
+  {key:'king-check-tens',list:kingCheckPairs,
+    name:'大盲再過，哪些口袋對想收錢？',summary:'從 CO 換到按鈕位，跟著 TT 打出 7.6bb。回到大盲，算一遍 A6 和 QJ 的跟注期望值。'},
+  {key:'king-check-wheel',list:kingCheckAir,
+    name:'沒有一對，誰能打兩倍池？',summary:'大盲拿 43 和 QJ 都聽順，再換 CO 拿 65。沿著權益分布，找出想逼走的那一手牌。'},
   {key:'ace-four-pairs',heading:'A72 轉出 4❤️，翻牌怎麼打到這裡？',list:aceFourDelayed,
     name:'翻牌雙過，UTG 等到轉牌才打',summary:'80bb，拿 88 和 KK 打一樣多，算大盲棄牌放棄了多少權益。再拿兩組聽順，分辨同一張 5 能獨贏還是平分。'},
   {key:'ace-four-barrel',list:aceFourButton,

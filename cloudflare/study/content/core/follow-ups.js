@@ -243,6 +243,8 @@ export const followUps={
   'board-fourth-king':[['same-flop-trips','從大盲看'],['hj-kings','從按鈕位看'],['branch-turn-kings-nuts','轉牌再來一張 K']],
 
   // 轉牌與綜合推演，保留上一街的選擇再比較價格和牌力。
+  'turn-king-probe':[['king-check-nines','回到翻前找 99'],['king-check-sets','換成兩種暗三條'],['king-check-wheel','改拿卡順打大']],
+  'turn-king-queens':[['king-check-tens','比較 TT 和 QQ'],['king-check-price','大盲面對超池'],['king-check-tail','比較權益分布']],
   'turn-ace-delay':[['ace-four-pairs','拿口袋對打 2bb'],['ace-four-gutshot','換大盲聽順'],['ace-four-raise','改走翻牌加注']],
   'turn-xx':[['turn-depth-probe','換成接小注'],['branch-turn-paired-pair','轉牌再配對']],
   'turn-check-position':[['turn-pair-draw','細看一張 9'],['branch-turn-draws-exchange','固定整體權益']],
