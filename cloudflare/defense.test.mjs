@@ -57,3 +57,8 @@ test("the squeeze after SB flats and the BTN call after BB folds are different b
     .find(n=>n.actor==='BTN'&&n.parent==='d25-BTN-SB-2');
   assert.equal(branch?.line[0],'F-F-F-F-F-R2.1-R6-F');
 });
+
+test("10bb JTs sees only the minraise-call segment and loses most of its edge without the low J and T calls",()=>{
+  assert.deepEqual(chart('tiny-open',4).map(r=>r[1]),[29.44,37.19,31.28]);
+  assert.deepEqual(chart('tiny-open',5).map(r=>r[1]),[.543,.037,.909,.962]);
+});
