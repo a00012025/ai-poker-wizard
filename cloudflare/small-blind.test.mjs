@@ -94,3 +94,24 @@ test('A5s versus BTN has opposite jam and call preferences across seven sampled 
   assert.deepEqual(matched,[12,14,17,20,25,30,35]);
   assert.deepEqual(numbers('sb-ace-five',3),gaps);
 });
+
+test('BB responds before the CO call and creates different immediate wins for SB holdings',()=>{
+  const cold='br-d30-CO-SB-2-RAI';
+  assert.equal(nodes[cold].actor,'BB');
+  assert.equal(nodes[cold].line[0]+'-F',nodes['d30-CO-SB-3jam'].line[0]);
+  for(const id of ['sb-aces','sb-six','sb-ace-five','sb-queen']){
+    assert.ok(smallBlind.find(l=>l.id===id).nodeIds.includes(cold));
+  }
+  assert.deepEqual(numbers('sb-aces',4),[12,0,6,0,18,0]);
+  assert.deepEqual(numbers('sb-six',4),[69.44,91.44,63.7]);
+  assert.deepEqual(numbers('sb-ace-five',4),[71.78,66.52,71.61,66.6]);
+});
+
+test('removing two branches together can cross the ATo call price when neither alone does',()=>{
+  assert.deepEqual(numbers('sb-ten',4),[36.29,39.63,36.81,38.33,34.55]);
+  assert.deepEqual(numbers('sb-jack',4),[37.35,35.41,35.39,36.5]);
+});
+
+test('dead blinds and the folded open give different net prices to AQo when a single opponent calls',()=>{
+  assert.deepEqual(numbers('sb-queen',5),[47.58,50.45,46.75,45.05]);
+});
