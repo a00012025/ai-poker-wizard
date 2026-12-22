@@ -249,3 +249,24 @@ test('the second flop in the A5s versus A6s comparison has two straight turn ran
   assert.deepEqual(completes(5),[2,6]);
   assert.deepEqual(completes(6),[5]);
 });
+
+test('BB facing the small four-bet flats AA more often in combinations despite the reverse in conditional frequencies',()=>{
+  const {hands}=nodes['t17488-BB-BTN4'];
+  assert.deepEqual([hands.AA.reach,hands.AQs.reach],[6,.1456]);
+  assert.deepEqual([hands.AA.freq[1],hands.AQs.freq[1]],[.0213,.707]);
+  assert.deepEqual(values('four',5),[.13,.1,.04,.04]);
+});
+
+test('After a limp-reraise K2o preserves more SB folds and has less showdown equity than A2o',()=>{
+  assert.deepEqual(values('blinds',5),[42.45,51.11,32.7,21.16]);
+  const bb=nodes['bift-C-R7-R17.5'];
+  assert.deepEqual([bb.hands.A2o.reach,bb.hands.K2o.reach],[.4116,6.1212]);
+  assert.deepEqual(values('blinds',6),[.50808,.23619]);
+});
+
+test('BB facing SB 3bet keeps both value and near-indifferent AQo in its small cold four-bet',()=>{
+  assert.deepEqual(values('squeeze',5),[6,0,6.59,1.07]);
+  assert.deepEqual(values('squeeze',6),[.27117,-.1351,.00181,-.18097]);
+  const {hands}=nodes['cold-17657-BTN-BB'];
+  assert.deepEqual(hands.KJo.ev,[0,-.00291,-.08887]);
+});
