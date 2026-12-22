@@ -3,7 +3,7 @@ import {inlineCards,boardText} from './notation.js';
 import {boardLesson,boardViews} from './board-lesson.js';
 import nodes from './data.js';
 import {experiments} from './experiments.js';
-import {openingTrack,core,neighbors} from './catalog.js';
+import {openingTrack,neighbors,nextLabel,unitPosition} from './catalog.js';
 import {pad} from './content/core/index.js';
 import {articleLink,icon} from './navigation.js';
 import {tableMarkup} from './table.js';
@@ -41,7 +41,7 @@ function sidebar(l,{chapter,chapterNumber,kind,unit,index:chapterIndex=0,number=
   const start=items.length>7?Math.max(0,Math.min(items.length-5,index-2)):0;
   const nearby=items.length>7?items.slice(start,start+5):items;
   const history=kind==='history';
-  const link=`<a href="${back}" class="back">${icon('order',18)} ${chapterNumber?'第 '+chapterNumber+' 章　':''}${history?'進階專題':unit?.name||chapter.name}${!history&&items.length>7?' · 共 '+items.length+' 篇':''}</a>`;
+  const link=`<a href="${back}" class="back">${icon('order',18)} ${chapterNumber?'第 '+chapterNumber+' 章　':''}${history?'進階專題':unit?.name||chapter.name}${kind==='advanced'&&items.length>7?' · 共 '+items.length+' 篇':''}</a>`;
   const list=history?'':`<ol>${nearby.map((a,i)=>{
     const no=pad(number-index+start+i);
     const text=`<span>${no}</span>${a.title}`;
@@ -50,10 +50,11 @@ function sidebar(l,{chapter,chapterNumber,kind,unit,index:chapterIndex=0,number=
   return `<div class="chapter-column"><aside class="lesson-nav">${link}${list}</aside></div>`;
 }
 
-function onward({previous,next,kind,back='#advanced',related}){
+function onward(entry){
+  const {previous,next,kind,back='#advanced',related}=entry;
   const required=kind==='core';
   return `<section class="onward">
-    ${next?articleLink(next,`<span><small>${required?'下一課':'下一篇'}</small>${inlineCards(next.title)}</span>${icon('forward',22)}`,'next-read'):
+    ${next?articleLink(next,`<span><small>${nextLabel(entry)}</small>${inlineCards(next.title)}</span>${icon('forward',22)}`,'next-read'):
       `<a href="#advanced" class="next-read">${required?'學完基礎，探索進階專題':'回到進階專題'} ${icon('forward',22)}</a>`}
     <div class="return-row">${previous&&kind!=='history'?articleLink(previous,'回到上一'+(required?'課':'篇'),'back'):''}
       <a href="${back}" class="back">${required?'單元目錄':'返回目錄'}</a></div>
@@ -81,7 +82,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
     ${sidebar(l,context)}
     <div class="reading-column">
       <div class="reading-title">
-        <div class="reading-index">${kind==='core'?'第 '+number+' 課　／　共 '+core.length+' 課':kind==='history'?'歷史復盤':'進階專題'}</div>
+        <div class="reading-index">${kind==='core'?`第 ${number} 課<span class="unit-position">${unitPosition(context)}</span>`:kind==='history'?'歷史復盤':'進階專題'}</div>
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>

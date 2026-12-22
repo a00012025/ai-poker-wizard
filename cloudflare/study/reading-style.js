@@ -21,6 +21,7 @@ export const readingStyle=boardLessonStyle+familyTurnStyle+`
 .lesson-nav [aria-current]{background:var(--pale);color:var(--mint);font-weight:700}
 .reading-column{min-width:0;font-size:18px}
 .reading-index{font-size:15px;font-weight:650;color:var(--mint);padding:5px 0}
+.unit-position{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);color:var(--dim);font-weight:500;font-variant-numeric:tabular-nums}
 .reading-title h1{margin:8px 0 20px;line-height:1.38}
 .reading-column :is(.reading-title,.passage,.lead-in,.transfer,.takeaway)>p{line-height:1.96;margin:16px 0;color:var(--copy)}
 .reading-title>p{font-size:19px}

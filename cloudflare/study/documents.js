@@ -7,7 +7,7 @@ import {blindSample} from './blind-samples.js';
 import {blindText} from './blind-walk.js';
 import {lessonStudy} from './lesson-study.js';
 import {boardLessonText} from './board-lesson.js';
-import {readingTracks,chapters,articleById,neighbors,openingTrack} from './catalog.js';
+import {readingTracks,chapters,articleById,neighbors,nextLabel,unitPosition,openingTrack} from './catalog.js';
 import {directory} from './directory.js';
 import {flopText} from './flops.js';
 import {bookDepths,bookTitle,ladderPath,stems} from './opening-book.js';
@@ -26,7 +26,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   const {turn,compare,bounty,report,controls}=study;
   const link=a=>'['+a.title+']('+base+'/lesson/'+a.id+'.md)';
   const parts=['# '+l.title,
-    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+' ／ 第 '+number+' 課',l.aim]:[]),
+    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
     l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
   for(const {title,paragraphs,chart,boardLesson} of l.sections){
     parts.push('## '+title);
@@ -92,7 +92,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     parts.push(visualText(['pressure',t.id,String(p.hero),String(p.villain)]));
   }
   if(previous)parts.push('上一篇　'+link(previous));
-  if(next)parts.push('下一篇　'+link(next));
+  if(next)parts.push(nextLabel(entry)+'　'+link(next));
   if(related.length)parts.push('進階選讀　'+related.map(link).join('、'));
   parts.push('[互動文章]('+base+'/lesson/'+l.id+')','[學堂索引]('+base+'.md)');
   return parts.join('\n\n');

@@ -62,6 +62,18 @@ for(const [i,chapter] of chapters.entries())register(chapter,'core',i+1);
 for(const series of readingTracks)register(series,series===archive?'history':'advanced');
 export const library=Array.from(articleById.values(),entry=>entry.lesson);
 export const neighbors=lesson=>articleById.get(lesson.id);
+
+export function unitPosition({lesson,unit}){
+  const i=unit.list.indexOf(lesson);
+  return '本單元 '+(i+1)+' / '+unit.list.length;
+}
+
+export function nextLabel({kind,next,chapter,unit}){
+  if(kind!=='core')return '下一篇';
+  const other=next&&neighbors(next);
+  if(!other||other.unit===unit)return '下一課';
+  return other.chapter===chapter?'下一單元 · '+other.unit.name:'下一章 · '+other.chapter.name;
+}
 for(const lesson of core){
   neighbors(lesson).related=followUps[lesson.topic].map(id=>{
     const entry=articleById.get(id);
