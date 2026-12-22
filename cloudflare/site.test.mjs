@@ -328,10 +328,12 @@ test("only the landing page opts into same-origin scripts for the card flight",a
   }
   const html=await home.text();
   const [,url]=html.match(/<script src="(\/[^"]+)"/);
-  const poster=html.match(/<img [^>]*src="([^"]+\.webp)"/)?.[1];
-  assert.ok(poster,"the opening scene needs a static fallback");
-  const response=await open(poster);
-  assert.equal(response.headers.get("content-type"),"image/webp");
-  assert.equal(Buffer.from(await response.arrayBuffer()).toString("ascii",8,12),"WEBP");
+  const images=[...html.matchAll(/<img [^>]*src="([^"]+\.webp)"/g)].map(m=>m[1]);
+  assert.deepEqual(new Set(images),new Set(["/conjurer.webp","/deck.webp"]));
+  for(const url of images){
+    const response=await open(url);
+    assert.equal(response.headers.get("content-type"),"image/webp");
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString("ascii",8,12),"WEBP");
+  }
   assert.match((await open(url,"HEAD")).headers.get("content-type"),/^text\/javascript/);
 });

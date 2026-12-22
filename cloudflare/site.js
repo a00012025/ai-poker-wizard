@@ -1,18 +1,27 @@
 import logo from '../chrome-extension/icons/icon128.png';
 import {version} from "../chrome-extension/manifest.json";
+import { styles } from "./site-styles.js";
 
 const release = `https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v${version}`;
 const issues = "https://github.com/a00012025/ai-poker-wizard/issues";
 const bot = "https://t.me/ai_poker_wizard_bot";
 
 import poster from "./conjurer.webp";
-import { styles } from "./site-styles.js";
+import deck from "./deck.webp";
+import cinzel from "./fonts/cinzel.woff2";
+import ming from "./fonts/ming.woff2";
+
+const assets=new Map([
+  ["/conjurer.webp",[poster,"image/webp"]],["/deck.webp",[deck,"image/webp"]],
+  ["/cinzel.woff2",[cinzel,"font/woff2"]],["/ming.woff2",[ming,"font/woff2"]],
+]);
 
 const home = `
 <section class="flight">
   <div class="lens">
     <div class="conjurer"><img src="/conjurer.webp" alt="" fetchpriority="high"></div>
     <canvas aria-hidden="true"></canvas>
+    <div class="rift" aria-hidden="true"></div>
     <div class="hero">
       <h1>POKER <span>WIZARD</span></h1>
       <p>找出最該練的牌，用實戰驗證進步。</p>
@@ -21,18 +30,23 @@ const home = `
     <a class="scroll" href="#tools">探索訓練方式　↓</a>
   </div>
 </section>
-<script src="/deal.js" defer></script>
+<script src="/deal.js?v=rift" defer></script>
 <section class="paths" id="tools">
-  <h2>練過的打法，<br>在牌桌上見效了嗎？</h2>
-  <p>用自己的線上手牌找出期望值（EV）損失最大的情境，集中練習。下一次打完，再看同類決策的損失有沒有下降。</p>
-  <a href="/study"><strong>♠　看懂範圍</strong><span>從按鈕位換到前位，哪些牌還能加注？在多桌錦標賽（MTT）學堂切換位置、籌碼深度與賽段，免登入就能比較。</span><b>MTT 學堂 ↗</b></a>
-  <a href="#mcp"><strong>♥　研究打法</strong><span>在 ChatGPT 或 Claude 找策略文章。連上自己的 GTO Wizard 後，還能比較跟注和加注的 EV，追問差距從哪裡來。</span><b>設定 MCP ↓</b></a>
-  <a href="#install"><strong>♣　專練弱點</strong><span>從一手實戰挑出要練的決策，例如大盲位面對按鈕位加注。用 Chrome 側欄建立同類練習，在 GTO Wizard 反覆作答。</span><b>安裝擴充功能 ↓</b></a>
-  <a href="${bot}"><strong>♦　驗證進步</strong><span>配對後在 Telegram 收週報。對照同類線上實戰的樣本數和每百次決策的 EV 損失，決定下週要繼續練什麼。</span><b>開啟 Telegram ↗</b></a>
+  <div class="feature">
+    <div>
+      <h2>練過的打法，<br>實戰見效了嗎？</h2>
+      <p>用自己的線上手牌找出期望值（EV）損失最大的情境，集中練習。下一次打完，再看同類決策的損失有沒有下降。</p>
+    </div>
+    <img src="/deck.webp" alt="" width="990" height="660">
+  </div>
+  <a href="/study"><strong><i aria-hidden="true">♠</i>看懂範圍</strong><span>從按鈕位換到前位，哪些牌還能加注？在多桌錦標賽（MTT）學堂切換位置、籌碼深度與賽段，免登入就能比較。</span><b>MTT 學堂 ↗</b></a>
+  <a href="#mcp"><strong><i aria-hidden="true">♥</i>研究打法</strong><span>在 ChatGPT 或 Claude 找策略文章。連上自己的 GTO Wizard 後，還能比較跟注和加注的 EV，追問差距從哪裡來。</span><b>設定 MCP ↓</b></a>
+  <a href="#install"><strong><i aria-hidden="true">♣</i>專練弱點</strong><span>從一手實戰挑出要練的決策，例如大盲位面對按鈕位加注。用 Chrome 側欄建立同類練習，在 GTO Wizard 反覆作答。</span><b>安裝擴充功能 ↓</b></a>
+  <a href="${bot}"><strong><i aria-hidden="true">♦</i>驗證進步</strong><span>配對後在 Telegram 收週報。對照同類線上實戰的樣本數和每百次決策的 EV 損失，決定下週要繼續練什麼。</span><b>開啟 Telegram ↗</b></a>
 </section>
 <section id="mcp" class="guide">
   <div>
-    <h2>設定 MCP<br>讓 AI 查撲克資料</h2>
+    <h2>設定 MCP</h2>
     <p>MCP（Model Context Protocol）讓你的聊天助手呼叫唯讀工具。用本人 Telegram 登入就能搜尋策略文章，查解庫另需<a href="#install">配對並同步 GTO Wizard</a>。</p>
   </div>
   <div>
@@ -57,16 +71,16 @@ const home = `
 </section>
 <section id="install" class="guide">
   <div>
-    <h2>把弱點排進<br>每日課表</h2>
+    <h2>安裝訓練側欄</h2>
     <p>需要桌面版 Chrome 116 以上、Telegram 和本人 GTO Wizard 帳號。配對後會自動同步登入憑證至後端，以你的帳號查詢與建立練習。請先閱讀<a href="/privacy">隱私權政策</a>。</p>
     <a class="cta" href="${release}">下載擴充功能 v${version} ↗</a>
   </div>
   <div class="steps">
-    <section><h3>1. 安裝與固定</h3>
+    <section><h3>安裝與固定</h3>
       <p>從<a href="${release}">發行頁</a>下載 <code>ai-poker-wizard-gtow-sync-v${version}.zip</code> 並解壓縮。開啟 <code>chrome://extensions</code>，啟用開發人員模式，選「載入未封裝項目」並選取解壓後的資料夾。將圖示固定到工具列。</p></section>
-    <section><h3>2. 配對這台瀏覽器</h3>
+    <section><h3>配對這台瀏覽器</h3>
       <p>私訊 <a href="${bot}">@ai_poker_wizard_bot</a>，輸入 <code>/pair</code>。五分鐘內點開擴充功能，貼上 12 碼配對碼，選「配對並自動同步」。每台瀏覽器都要使用新的配對碼。首次同步成功後會自動開啟每日匯入、訓練同步與週報，可用 <code>/schedule off</code> 停用。</p></section>
-    <section><h3>3. 開啟側欄</h3>
+    <section><h3>開啟側欄</h3>
       <p>登入自己的 <a href="https://app.gtowizard.com/">GTO Wizard</a>，再點「開啟訓練與查詢側欄」。建立今日兩組練習，或帶入本人的分享手牌，選擇想練的決策點。可用題目依訂閱與解庫涵蓋範圍而定。</p></section>
     <p>用「收藏」記下手牌或練習連結，在「進度」查看各組成績。<a href="/support">配對與使用疑難排解 →</a></p>
   </div>
@@ -139,7 +153,7 @@ function html(path, title, content) {
     <style>${styles}</style></head><body class="${path === "/" ? "home" : "document"}">
     <header><a class="brand" href="/"><img src="/logo.png" alt="" width="42" height="42">AI Poker Wizard</a><nav aria-label="主選單">${path === "/" ? '<a href="#tools">功能</a><a href="#mcp">MCP 設定</a><a href="#install">安裝指南</a><a href="/support">支援</a>' : links}</nav></header>
     <main>${content}</main>
-    <footer><span>AI Poker Wizard · 僅供賽後使用</span><nav aria-label="頁尾">${links}</nav></footer></body></html>`;
+    <footer><span><b>AI Poker Wizard</b> · 僅供賽後使用</span><nav aria-label="頁尾">${links}</nav></footer></body></html>`;
 }
 
 // Workers consume the bytes before the native write resolves. This keeps
@@ -199,9 +213,10 @@ async function fetchPage(request,env){
   const url=new URL(request.url);
   const path=url.pathname.replace(/\/$/,"")||"/";
   const head=request.method==="HEAD";
-  if(path==="/conjurer.webp")return new Response(head?null:poster,{headers:{
-    "Content-Type":"image/webp","Cache-Control":"public, max-age=86400",
-  }});
+  if(assets.has(path)){
+    const [body,type]=assets.get(path);
+    return new Response(head?null:body,{headers:{"Content-Type":type,"Cache-Control":"public, max-age=86400"}});
+  }
   if(path==="/deal.js")return new Response(head?null:DEAL_SCRIPT,{headers:{
     "Content-Type":"text/javascript; charset=utf-8","Cache-Control":"public, max-age=300",
   }});
@@ -268,7 +283,7 @@ async function fetchPage(request,env){
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, max-age=300",
-      "Content-Security-Policy": `default-src 'none'; ${path === "/" ? "script-src 'self'; " : ""}img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+      "Content-Security-Policy": `default-src 'none'; ${path === "/" ? "script-src 'self'; font-src 'self'; " : ""}img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
     },
