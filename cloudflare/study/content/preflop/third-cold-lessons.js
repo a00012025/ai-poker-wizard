@@ -3,7 +3,9 @@ import tables from '../../icm.json' with {type:'json'};
 import {pair} from '../../pressure-pair.js';
 import {gap,handCombos} from '../../frequency.js';
 import {opposition} from '../../opposition.js';
-import {handFrequency,ranks} from '../../hand-classes.js';
+import {handClass,handFrequency,ranks} from '../../hand-classes.js';
+import {onFlop} from './flop-showdown.js';
+import {eitherPlayerHas} from './joint-folds.js';
 import {comboWeight,rate} from '../../third-weights.js';
 import {chart} from '../../lesson-chart.js';
 
@@ -18,6 +20,7 @@ const pct=x=>round(x*100);
 const mass=rows=>rows.reduce((s,r)=>s+r.w,0);
 const strong=['AA','KK','QQ','AKs','AKo'];
 const premium=g=>g.kept.filter(r=>strong.includes(r.name));
+const equity=rows=>pct(rows.reduce((v,r)=>v+r.w*r.eq,0)/mass(rows));
 
 // A BTN 3bet is known here. There is no assumption that the same hands
 // would then continue against a cold 4bet.
@@ -45,7 +48,7 @@ const blinds={
   nodeIds:[at(shortBlindTable,'cold-SB'),at(8026,'cold-SB'),sb,at(bubble,'cold-BB'),
     at(chip,'cold-SB'),at(chip,'cold-BB'),at(chip,'CO-BTN'),flat,
     at(bigBlindTable,'cold-SB'),at(bigBlindTable,'cold-BB'),at(8011,'cold-SB'),
-    at(shortBlindTable,'cold-BB'),at(8026,'cold-BB')],
+    at(shortBlindTable,'cold-BB'),at(8026,'cold-BB'),nodes[flat].parent],
   intro:'八人桌，大家都有 30bb。前面四家蓋掉，CO 開到 2bb，BTN 再加到 6bb。千人一般賽剩 152 人，小盲拿 TT 有 99.7% 蓋牌。小盲蓋了，換大盲拿 TT，卻有 99.1% 直接推。',
   question:'同一手牌，兩個人都還沒自願入池，怎麼只差半個大盲，決定就反過來了？',
   feedback:'像這樣前面已經有人開池、有人再加，第三家直接加回去，叫做 cold 4bet。這幾張 Single Size 解給兩個盲位的選項都沒有平跟。能查的是要不要再加、要加多大，無法拿這張表證明跟注本身會虧。',
@@ -87,6 +90,14 @@ const blinds={
         return [pos+' '+n.depth+'bb',pct(1-handFrequency('TT',n.hands.TT)[n.actions.findIndex(a=>a.code==='F')])];
       })),
       '這裡把小加和全下合在一起。兩組座位、碼量和對手範圍都變了，不能把 10bb 小盲的蓋牌直接套到所有短碼。')},
+    {title:'要少撞強牌，K4s 反而比 A4s 更好嗎？',paragraphs:[
+      '回到 30bb 泡沫桌。CO 開 2bb，BTN 加到 6bb。小盲拿 A4s，BTN 的 AA 少三組。換成 K4s，換 KK 少三組。擋到的 AK 一樣多，留下的 QQ 以上和 AK 竟然一樣，都是約 24.43 組。',
+      '再看分母。拿 A4s，BTN 能加到 6bb 的牌約 96.60 組，換成 K4s 卻有約 106.22 組。前者還擋掉不少 ATo、A5o。把 CO 的開池也一起放回去，依兩人的行動加權，剔除相撞的底牌。拿 K4s 時，兩家至少一家有這些強牌的機率果然比較低。',
+      '可是小盲拿 K4s 推，比蓋牌少 0.143 個 GTOW EV 單位，A4s 卻多約 0.007。假設遇到的是 BTN 的 KK，A4s 中一張 A 就能超過它，K4s 中一張 K 卻讓對方變暗三條。再看最難贏的 AA，拿 K4s 仍會遇到六組，拿 A4s 只剩三組。'
+    ],chart:chart('小盲換一張牌，撞上強牌的機會和對強牌的勝率各怎麼變？',()=>[
+      ...['As4s','Ks4s'].map(h=>[handClass(h)+' 遇強牌',pct(eitherPlayerHas(flat,h,name=>strong.includes(name),'R6'))]),
+      ...['A4s','K4s'].map(h=>[h+' 對強牌',equity(premium(buttonRange(bubble,'R6',h)))])
+    ],'前兩列算 CO 或 BTN 有 QQ 以上或 AK 的機率，兩家都有只算一次。後兩列只對 BTN 這段牌估單挑勝率。少撞幾次和撞上後能贏多少，方向剛好相反。這裡沒有假定他們一定會接，也還沒算大盲。',null,'%',2)},
   ],
   transfer:'對手常用 ATo 加到 6bb，又很常遇到全下就蓋，這對 TT 推牌一定比對 99 更有利嗎？',
   resolution:'TT 先拿走一半可能棄牌的 ATo，99 則把它們全留著。還得看對方是多加了 ATo，還是把原本的強牌換掉，以及另外兩家會拿什麼跟。',
@@ -104,7 +115,7 @@ function lowCards(){
   return [false,true].flatMap(top=>['K4o','43s'].map(h=>{
     const g=buttonRange(shortBlindTable,'R4.5',h);
     const rows=top?premium(g):g.kept;
-    return [h+(top?' 強牌':' 全部'),pct(rows.reduce((v,r)=>v+r.w*r.eq,0)/mass(rows))];
+    return [h+(top?' 強牌':' 全部'),equity(rows)];
   }));
 }
 
@@ -152,6 +163,14 @@ const opener={
       'K4o 還有一個代價。它也擋掉約兩組 KJo，若那些牌原本會蓋，小加注就少拿到一些棄牌。這裡沒有 BTN 面對 9bb 的實際回應，圖上兩組對照都不能當成被跟時的勝率。',
     ],chart:chart('CO 對 BTN 全部 3bet，及只對 QQ 以上與 AK 的估計權益',lowCards,
       '拿 K4o 可以減少碰上強牌的次數，真撞上時卻比 43s 更難贏。這個估算只處理兩家手牌相撞，沒把其他人的蓋牌資訊放進去。')},
+    {title:'把 4 留到翻牌，K 踢腳能領先多少？',paragraphs:[
+      '回到 CO 有 40bb 的那桌。先試著用 K♠️4🔷 或 4♠️3♠️ 補 2.5bb，讓 BTN 保留整段加到 4.5bb 的牌。底池來到 11.5bb，BTN 還有 15.5bb。翻出 7🔷4❤️2☘️，兩手都是中對，K 踢腳的優勢應該很明顯吧？',
+      '如果 BTN 拿的是 AQ，兩手都還領先。碰到 TT，兩手又都落後。真正輪到踢腳決勝負，要先找到 BTN 願意 3bet 的其他 4。反過來，拿 43 有機會靠接下來的 A、5 或 5、6 補成順子。',
+      '現在只把 7 跟 2 都換成黑桃。4♠️3♠️ 下一張就有機會成花，K♠️4🔷 得連續來兩張黑桃。給 BTN 每手牌按花色均分，扣掉已知的牌，再按他的 3bet 比例跑完所有轉河。'
+    ],chart:chart('CO 跟到 4.5bb，在 7、4、2 上直接攤牌能分回多少？',()=>
+      [['7d4h2c','彩虹'],['7s4h2s','兩張黑桃']].flatMap(([board,label])=>['Ks4d','4s3s'].map(h=>
+        [handClass(h)+' '+label,onFlop(at(shortBlindTable,'CO-BTN'),'R4.5',board,h)])),
+      '彩虹牌面兩手都在六成左右。多了同花聽牌，43 的權益升到七成三。遇到下注，它還有哪些轉牌願意繼續，正是平跟前值得想的事。這是兩家不再下注的比較，沒有替翻後指定策略。',null,'%',2)},
   ],
   transfer:'同樣 CO 40bb、BTN 20bb，回到只算籌碼的比賽，還需要練 K4o 加到 9bb 嗎？',
   resolution:'這份 ChipEV 解，K4o 和 43s 在 CO 都直接蓋，連 2bb 都沒開。即使換成開得出去的 AJs，這條線也只剩跟注或推到 20bb 兩種繼續方式。桌上碼量相同，能走的路仍然可能不同。',
@@ -173,7 +192,7 @@ const squeezeLesson={
   tags:[...tags,'擠壓','squeeze','55','99'],focus:'99',
   thirdStudy:'third/11564/sq-SB/99/model/7979',
   nodeIds:[squeeze,at(chip,'sq-SB'),flat,at(chip,'CO-BTN'),at(bubble,'sq-BB'),at(bubble,'sq-CO'),buttonBack,
-    ...[8026,shortBlindTable].flatMap(k=>['CO-BTN','sq-SB','sq-BB','sq-CO','sq-BTN'].map(s=>at(k,s)))],
+    ...[8026,shortBlindTable].flatMap(k=>['CO-BTN','sq-SB','sq-BB','sq-CO','sq-BTN'].map(s=>at(k,s))),nodes[flat].parent],
   intro:'八家 30bb，CO 開到 2bb，BTN 跟。現在輪到小盲。前面已經有人開池、有人平跟，這時再加注叫做擠壓。只算籌碼，小盲約 14.1% 擠壓。千人一般賽剩 152 人，考慮獎金期望，這個數字是 14.2%。',
   question:'總量只差 0.1 個百分點，能不能直接沿用同一張表？拿 99 來看，第一桌每次推，第二桌每次跟。再看 55，到了第二桌，反而有四分之三直接推。',
   feedback:'先分清楚這 14% 有多少加完還能蓋牌。再回頭看跟在 CO 後面的 BTN，到底留了多少會被 99 壓住的牌。最後把位置換到 BTN，看看哪些牌真的會被擠出去。',
@@ -213,6 +232,15 @@ const squeezeLesson={
     ],chart:chart('20bb 的 BTN，先跟 CO 與後來接小盲全下的頻率',()=>[8026,shortBlindTable].flatMap((k,i)=>
       [['先跟','CO-BTN'],['接推','sq-BTN']].map(([label,step])=>[(i?'ICM ':'籌碼 ')+label,rate(at(k,step),'C')])),
       '「先跟」的分母是當時 BTN 的全部起手牌。「接推」只看已經平跟、又等到大盲和 CO 蓋牌的範圍。','call','%',2)},
+    {title:'回到 30bb，把開池的人也算進來',paragraphs:[
+      '前面拿 99 跟 55 比，只看了跟進來的 BTN。如果 CO 本來就有很多大口袋對，會不會把 99 這個好處抵銷？',
+      '逐組拿 CO 開到 2bb 的底牌，接著從剩下的牌裡取出 BTN 會平跟的組合。兩手都要乘上各自行動的比例。若 CO 拿 77、BTN 拿 88，小盲的 99 同時領先兩個口袋對，算一次遇到小對子。換成 CO 拿 JJ、BTN 拿 77，兩手各有一邊，兩欄各算一次。',
+      '小盲拿 55，兩家至少一家拿更大口袋對的機會有三成七。拿 99，66、77、88 全都換到另一邊，現在每四次就有一次以上會遇到小口袋對。這是選擇跟注前就看得到的差別。'
+    ],chart:chart('CO 開、BTN 跟，至少一家拿到更小或更大的口袋對',()=>
+      ['9s9h','5s5h'].flatMap(h=>[true,false].map(lower=>[handClass(h)+(lower?' 遇小對':' 遇大對'),
+        pct(eitherPlayerHas(flat,h,name=>name.length===2&&name[0]!==h[0]&&
+          (ranks.indexOf(name[0])>ranks.indexOf(h[0]))===lower))])),
+      '拿 55 時，兩家有更小口袋對的機會只剩 3%。如果加注能逼走 77，55 很樂意，99 卻少了一手可能願意在低牌面付錢的牌。圖上沒算大盲，也沒有假定 77 遇推會怎麼做。',null,'%',2)},
   ],
   transfer:'如果 BTN 習慣把 66 到 88 直接推，很少跟在 CO 後面，小盲拿 99 還要照表平跟嗎？',
   resolution:'這條線少了將近十八組比 99 小的口袋對，平跟少了一個好處。但也得看他留下哪幾種大牌。如果強牌比例上升，推過去遇到的阻力也可能變大。先把他拿去推的牌移走，再比較兩條線。',

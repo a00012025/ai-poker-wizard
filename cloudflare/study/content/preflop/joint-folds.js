@@ -47,21 +47,21 @@ export function jointFolds(first,second,hero){
   return joint(a,b,'mass')/joint(a,b,'reach');
 }
 
-// Conditional on an open and one flat. Count a matching deal only once even
-// if both hands satisfy the predicate. No response to a squeeze is assumed.
-export function eitherPlayerHas(callerId,knownCards,matches){
-  const caller=nodes[callerId],opener=nodes[caller.parent];
-  const prior=caller.line[0].split('-').filter(c=>c!=='F');
+// Conditional on an open and one response. Count a matching deal only once
+// if both hands satisfy the predicate. No later response is assumed.
+export function eitherPlayerHas(responseId,knownCards,matches,action='C'){
+  const response=nodes[responseId],opener=nodes[response.parent];
+  const prior=response.line[0].split('-').filter(c=>c!=='F');
   if(prior.length!==1||!prior[0].startsWith('R')||prior[0]==='RAI'||
-    ![opener,caller].every(n=>n?.street==='preflop'&&Object.keys(n.hands).length===classes.length))
-    throw Error('Expected an open and a complete first response '+callerId);
+    ![opener,response].every(n=>n?.street==='preflop'&&Object.keys(n.hands).length===classes.length))
+    throw Error('Expected an open and a complete first response '+responseId);
   const dead=knownCards.match(/../g)??[];
   const cards=deck.filter(card=>!dead.includes(card));
   if(![4,10].includes(knownCards.length)||cards.length!==deck.length-dead.length)
     throw Error('Expected two hole cards and an optional flop');
-  const a=holdings(caller.parent,cards,prior[0]),b=holdings(callerId,cards,'C');
+  const a=holdings(response.parent,cards,prior[0]),b=holdings(responseId,cards,action);
   const total=joint(a,b,'mass');
-  if(!total)throw Error('No legal flat '+callerId);
+  if(!total)throw Error('No legal response '+responseId+' '+action);
   const misses=h=>h.mass>0&&!matches(h.name,cards[h.i]+cards[h.j]);
   return 1-joint(a.filter(misses),b.filter(misses),'mass')/total;
 }

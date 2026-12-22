@@ -81,13 +81,28 @@ test('moving the opener changes which stronger kickers survive a 2bb open after 
   assert.deepEqual(kickers,[9.25,6.75,3.8,12.05]);
   assert.deepEqual(icm,[-.14699,.00248,.03457,-.11311,-.08188]);
   assert.equal(lessons[0].sections[0].chart.unit,'bb');
-  assert.equal(lessons[0].sections.at(-1).chart.unit,' GTOW EV');
+  assert.equal(lessons[0].sections[4].chart.unit,' GTOW EV');
   for(const s of ['UTG-SB','CO-SB']){
     assert.deepEqual(['JTs','T9s'].map(h=>frequency(chip[s],h,'C')),[1,1]);
   }
   assert.equal(frequency(chip['BTN-SB'],'JTs','RAI'),1);
   assert.equal(frequency(chip['BTN-SB'],'T9s','F'),.9944);
   assert.equal(frequency(bubble['CO-SB'],'JTs','R10'),.6994);
+});
+
+test('specific blind shoves distinguish winning immediately from being called by the button',()=>{
+  assert.deepEqual(charts(0)[5],[9.67,22.25,64.62,68.64]);
+  assert.deepEqual(charts(1)[5],[76.37,68.74,85.8,65.85]);
+  for(const i of [0,1])assert.equal(lessons[i].sections[5].chart.unit,'%');
+});
+
+test('one wrong call in a hundred opens costs the call-to-fold difference exactly once',()=>{
+  assert.deepEqual(charts(2)[5],[-.06005,.23145,.62136,1.7684]);
+  assert.equal(lessons[2].sections[5].chart.unit,' GTOW EV');
+});
+
+test('halving the small aces changes the normalization as well as expected winnings',()=>{
+  assert.deepEqual(charts(3)[5],[.194,-.1004,.4731,.386]);
 });
 
 test('a BB rejam is a separate branch from the opener calling after BB folds',()=>{
