@@ -13,6 +13,7 @@ const both=[quarter,bubble];
 const tags=['ICM','泡沫','非對稱','UTG','BB','15bb'];
 const pairs=['55','66','77'];
 const weakA=[...'23456789'].map(k=>'A'+k+'s');
+const allWeakA=weakA.flatMap(h=>[h,h.slice(0,2)+'o']);
 const matching=utgTables.filter(t=>t.price===5);
 
 function series(read,tables=utgTables){
@@ -39,7 +40,7 @@ export const bubbleUtg=[
     tags:[...tags,'3bet','4bet','阻擋'],focus:'T9s',
     approachStudy:'approach/far/UTG-reply-2-5/152/T9s/jam/250',
     pressurePreset:{track:'far',remaining:152,hero:0,villain:7},
-    replayFrom:bubble.small,nodeIds:[...utgTables.flatMap(t=>[t.small,t.shove]),...blinds.slice(1),...opens],
+    replayFrom:bubble.small,nodeIds:[...utgTables.flatMap(t=>[t.small,t.shove,t.back]),...blinds.slice(1),...opens],
     intro:'千人賽剩 152 人。UTG 有 45bb，開到 2bb，其他人都蓋到 BB。BB 只有 15bb，卻只加到 5bb，留下 10bb。這時 UTG 拿 T9s，跟注只要 3bb，為什麼還想加到 15bb？',
     question:'換成 KQo，兩張牌都比較大，還能擋住 KK、QQ。拿它來 4bet，效果會更好嗎？',
     feedback:'KQo 在這裡連平跟都不划算。要比較兩手牌，得先弄清楚 BB 把 KK、QQ 放在哪一個尺寸。',
@@ -84,9 +85,17 @@ export const bubbleUtg=[
           return [label,percent(loss/(pot+loss))];
         });
       },'圖裡算的是推相對於棄牌的打平條件。它沒有估計 BB 實際會蓋幾成，更沒把平跟的價值當成零。','fold')},
+      {title:'換回大盲真正的接推範圍，哪手比較容易打掉對手？',paragraphs:[
+        '剩 152 人，讓 UTG 主動推到 15bb。先固定大盲原來的策略，分別扣掉 KQo 和 T9s。拿 KQo 能讓對手蓋掉約 48.6%，比 T9s 多了兩個多百分點。原來能打掉更多牌的，反而是全蓋的 KQo。',
+        '接著看沒打掉的牌。扣掉 T9s，BB 約有 6.72 組會跟。AA 就占六組，其餘主要是 AJs，還有少量 AQs、99、QQ。光是 AA 就接近九成，所以剛才單獨對 AA 算的勝率，在這裡影響很大。',
+        '把被跟的勝率放回去。T9s 試算的籌碼期望約是 46.23% × 8.5 ＋ 53.77% ×（23.73% × 31.5 − 13），約賺 0.96bb。KQo 用同樣算法卻略虧 0.05bb。這裡只算籌碼，實際的 ICM 解還要把籌碼換成獎金期望。'
+      ],chart:chart('UTG 推到 15bb，BB 蓋多少？被跟時 UTG 能贏多少？',()=>
+        [['F','share','BB 蓋'],['C','eq','被跟勝率']].flatMap(([code,field,label])=>
+          ['KQo','T9s'].map(h=>[h+' · '+label,against(bubble.back,h,code,field)])),
+        'BB 加到 5bb 約有 13.16 組，下一步有逐手回應的約 13.12 組。圖中只用有回應的手牌扣牌試算。',['fold','fold','call','call'])},
       {title:'勝率更高的 TT，為什麼想跟？',paragraphs:[
         'BB 小加注的牌，一端有 AA，另一端有 A2s、A6s、ATo，夾在中間的 KK、QQ、JJ 反而幾乎都推掉了。這就是極化。對付這樣的範圍，平跟能留下哪些自己領先的牌？',
-        '拿 TT 對小加注裡的 ATo、A9o，直接攤牌約有 71% 勝率。換成 T9s，對同一批牌只剩 33%。假如推回去能讓這兩手棄牌，T9s 會把原本落後的底池拿走，TT 卻只趕走兩手自己很有機會贏的牌。',
+        '拿 TT 對小加注裡的 ATo、A9o，直接攤牌約有 71% 勝率。換成 T9s，對同一批牌只剩 33%。再往下查，ATo 和 A9o 遇到 15bb 都會蓋。T9s 推回去，能把原本落後的底池拿走。TT 卻會趕走兩手自己很有機會贏的牌。',
         '剩 152 人，TT 有 97.5% 跟，跟比推多 0.02101 個獎金解 EV 單位。T9s 則是推比跟多 0.01563。連 AA 這時也全跟。這三手牌裡面，最常主動把 15bb 打進去的，反而是最不想讓弱 A 留下來看翻牌的那一手。'
       ],chart:chart('UTG 面對 5bb，把 TT 和 T9s 推回去的比例',()=>['TT','T9s'].flatMap(h=>
         both.map(t=>[h+' · '+t.label,rate(t.small,'R15',h)])),
@@ -217,5 +226,62 @@ export const bubbleUtg=[
     rule:'判斷一對牌要不要推，先比較直接推和平跟的 EV，再查自己擋掉的是對手會開了又蓋的牌，還是會接推的牌。',
     transfer:'如果對手把 66 從開了就蓋改成開了就接，自己拿 77 直接推一定變好嗎？',
     resolution:'碰到 66，放棄直接收池，換來一個約八成勝率的攤牌機會。只算籌碼，被跟能拿回約 31.5 × 81.78% 也就是 25.76bb，扣掉另付的 14bb，平均賺約 11.76bb，多於逼他蓋牌能拿到的 4.5bb。能贏的籌碼變多，出局的風險也增加了。還要看賽程和其他接推牌怎麼變，不能直接把八成勝率換成獎金 EV。'
+  },
+  {
+    id:'bubble-utg-return',title:'大盲拿 ATo，被推回來的勝率從 37% 升到 48%，怎麼反而蓋了？',
+    tags:[...tags,'3bet','4bet','風險溢價','接推'],focus:'ATo',
+    approachStudy:'approach/far/BB-vs-UTG-2-5-15-jam/152/ATo/call/250',
+    pressurePreset:{track:'far',remaining:152,hero:7,villain:0},
+    replayFrom:bubble.back,nodeIds:utgTables.flatMap(t=>[t.back,t.small,t.blind,t.open]),
+    intro:'千人賽剩 152 人。從 UTG 到 BB 依序是 45、50、35、25、40、20、10、15bb。UTG 開到 2bb，其他人都蓋到 BB。BB 拿 ATo 加到 5bb，UTG 再加到 15bb。輪到大盲，眼前有 21.5bb，手上只剩 10bb。',
+    question:'大盲在這裡有接近 48% 攤牌勝率。剩 250 人，同樣兩家、同樣的價格，只有約 37% 就全跟了。現在還能跟嗎？',
+    feedback:'剩 152 人，ATo 全蓋。這個例子很適合把兩件事拆開來看。對手推得更寬，自己的勝率可以變好。可是在泡沫前夕，留住那 10bb 也變得更有價值。',
+    sections:[
+      {title:'前面加進去的 5bb，不能再算一次',paragraphs:[
+        '面對 UTG 第一次開到 2bb，BB 一開始就有補 1bb 跟注的選項。剩 250 人，ATo 有 97.37% 平跟，只有 2.62% 加到 5bb。十二組乘上去，約 0.31 組會走這條小 3bet。',
+        '剩 152 人，ATo 仍然有 84.56% 只跟，但加到 5bb 的已經有 12%，也就是 1.44 組。所謂先前的全跟和現在的全蓋，都是這一小部分先加了注，又碰到 UTG 推回來以後才要做的決定。',
+        '到了這一步，5bb 已經在底池裡。棄牌還有 10bb，跟注要再付 10bb，兩邊都付到 15bb，加上小盲和 ante，最後有 31.5bb。只算籌碼，10 除以 31.5，有 31.75% 勝率就能打平。'
+      ],chart:chart('從收到 ATo 算，BB 有多少先選小 3bet？',()=>
+        utgTables.map(t=>[t.label+' · '+t.price+'bb',rate(t.blind,'R'+t.price,'ATo')]),
+        '剩 180 人，大盲加到 4.5bb，因此被推回來時還要補 10.5bb。其餘三桌加到 5bb，剩下的價格完全相同。','raise')},
+      {title:'BB 手上的兩張牌沒變，攤牌勝率卻一路變好',paragraphs:[
+        '從剛才所有開到 2bb 的牌裡，先留下 UTG 遇到大盲小 3bet 又推回來的牌。再扣掉 BB 手中的 A 和 T，依照每一手走到這裡的組數加權。這樣估算，ATo 的勝率從 36.8% 一路上升到 47.9%。',
+        '注意一個反直覺的地方。剩 250 人和剩 152 人，UTG 碰到 5bb 以後推的比例是 34.7% 和 33.7%，甚至略為下降。那為什麼 ATo 突然好打這麼多？',
+        '先前 UTG 約開了 229 組，現在約開 336 組。扣掉 ATo，再經過一次小開和推回來的篩選，UTG 有效的推牌從約 65 組增加到 92 組。多出來的二十幾組，對大盲手上的 T 踢腳很重要。'
+      ],chart:chart('固定大盲的 ATo，對 UTG 推回來的範圍攤牌',()=>series(t=>against(t.small,'ATo','R15')),
+        '這張圖只回答直接攤牌能贏多少。剩 180 人還有半個盲的價格差異，下一步只對照同樣加到 5bb 的兩桌。')},
+      {title:'把 UTG 的弱 A 和大對子分開數',paragraphs:[
+        '看 UTG 拿 A5o。剩 152 人，大盲有一張 A，原本十二組剩九組。把開池頻率和面對 5bb 再推的比例都乘上去，約有 4.33 組會推到 15bb。面對這一手，ATo 有約 70% 攤牌勝率。',
+        '把 A2 到 A9，不論同花、不同花，全部合在一起。扣掉大盲手上的 A，這群牌從約 7 組增加到 29 組。另一邊，TT 到 AA 從將近 18 組縮到約 7 組。最讓人意外的是 UTG 的 AA 面對 5bb 全跟，完全沒有推。',
+        '所以大盲拿 ATo，碰到自己踢腳比較好的 A 越來越多，碰到大口袋對越來越少。自己對這兩群牌的勝率大約是一邊 68%、一邊 29%。讓它們在推牌裡的占比互換，效果非常明顯。'
+      ],chart:chart('固定大盲的 ATo，UTG 推回來的牌各有幾組？',()=>[
+        ['弱 A',allWeakA],['TT+', ['TT','JJ','QQ','KK','AA']]
+      ].flatMap(([label,hands])=>both.map(t=>[label+' · '+t.label,keep(opponentGroup(t.small,'ATo','R15'),hands)])),
+        '這裡的弱 A 指 A2 到 A9。前面小開增加了哪些牌，碰到 3bet 又願意拿哪些牌推，兩步都會影響結果。','jam',' 組')},
+      {title:'能贏更多籌碼，但輸掉最後 10bb 的代價更大',paragraphs:[
+        '剩 152 人，BB 拿 ATo 有 47.88% 攤牌勝率。先用剛才的價格估算，31.5 × 47.88% 減掉 10bb，跟注比棄牌多賺約 5.08bb。可是換成獎金期望，原解跟注卻比棄牌少了 0.31115 個單位。',
+        '如果蓋掉，BB 留下 10bb，和小盲一樣多，還有機會等到其他人先出局。跟了輸掉，這些機會全部消失。贏到 31.5bb 當然有幫助，卻不能直接當作手上 10bb 的三倍獎金價值。',
+        '這桌 BB 對 UTG 的風險溢價從 5.93 增到 17.58 個百分點，方向很好用，卻不能直接加進底池賠率。試著把剩 250 人的 5.93 加到 31.75%，會得到 37.68%。ATo 當時估起來只有 36.80%，原解仍然全跟。風險溢價假設等額對押，這手卻是補 10bb 去爭已經在桌上的 21.5bb。'
+      ],chart:chart('只看還要補 10bb 的三桌，ATo 跟注減棄牌的 EV',()=>
+        series(t=>gap(t.back,'ATo','C','F'),matching),
+        '每桌只比較跟注和棄牌的正負。獎金解單位和 bb 不一樣，不能把兩個數字直接相減。',null,' GTOW EV')},
+      {title:'如果 ATo 要蓋，那 AJo 呢？',paragraphs:[
+        '先回頭看發到 AJo 的第一個決定。剩 152 人，面對 UTG 開到 2bb，BB 的 AJo 已經全部直接推 15bb。所以找不到 AJo 加到 5bb 再碰到 4bet 的跟注頻率。沒有走這條線，不能把那一格填成棄牌。',
+        '換成真的有加到 5bb 的 AJs，這裡就全跟了。UTG 推回來的 AJo，對 ATo 有很大的踢腳優勢，ATo 只有 27% 左右。面對同一手 AJo，大盲的 AJs 卻有約 53% 勝率，常常能分池，還多了做同花的機會。',
+        '另一個差別是手上的 J 把 UTG 的 JJ 從約 3.90 組擋到 1.95 組。把其餘手牌都放回去，AJs 對推牌約有 52.83% 勝率，這次跟注比蓋牌多 0.41752。ATo 和 AJs 剛好分到兩邊，這不代表每一手都能拿 50% 當門檻。'
+      ],chart:chart('剩 152 人，只留下先加到 5bb 的幾手 A 高牌',()=>
+        handRows(['A9o','ATo','AJs','AQs'],h=>against(bubble.small,h,'R15')),
+        '前兩手遇到 15bb 都蓋，後兩手都跟。AJo 已經在前一步直接推了，這裡沒有它的數字。')},
+      {title:'不準備接推，為什麼還會拿 ATo 加到 5bb？',paragraphs:[
+        '固定大盲拿 ATo，剩 152 人，UTG 約有 45% 直接蓋掉。光是 KQo、KJo、QJo 就有 36 組。ATo 對這幾手都領先，可是對方兩張牌還有不少機會反超。加注讓它們放掉，就能直接拿走底池。',
+        '那為什麼更多時候選平跟？這些原本領先的牌，平跟也有機會在翻後繼續贏它們的錢。遇到 UTG 的 AJo 就比較麻煩，對方碰到 5bb 有約一半跟、一半推，完全打不掉。中 A 的時候，反而容易讓更好的踢腳多贏幾個盲。',
+        '原解 ATo 平跟的 EV 是 0.00021，加到 5bb 是負的 0.00377，兩個行動都在棄牌附近。混合比例可能受收斂誤差影響。實戰簡化可以優先跟，真正需要分清楚的是加完 5bb 又遇到全下，不要因為已經放了三分之一籌碼就勉強接。'
+      ],chart:chart('剩 152 人，BB 拿 ATo 加到 5bb，UTG 的三種回應',()=>
+        [['蓋牌','F'],['平跟','C'],['推到 15bb','R15']].map(([label,code])=>[label,against(bubble.small,'ATo',code,'share')]),
+        '對方只有三分之一左右會再推。剩下的部分，有些直接蓋，有些跟進來打翻後。要評估 3bet 本身，三個結果都得算。',['fold','call','jam'])},
+    ],
+    rule:'先分清楚自己還能不能讓對手棄牌。輪到接推，重算還要付多少，再看留下這些籌碼能保住多少獎金機會。',
+    transfer:'剩 152 人，BB 拿 A2s 有將近六成願意直接推。那它加到 5bb 以後，對手推回來也能接嗎？',
+    resolution:'A2s 直接推有 58.66%，加到 5bb 有 41.33%。但選擇小加又碰到 UTG 推回來，A2s 只有約 40% 攤牌勝率，全蓋。主動推還能把對手逼走，接推只能靠攤牌。'
   },
 ];

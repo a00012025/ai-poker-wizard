@@ -19,6 +19,7 @@ test('each UTG and BB lesson loads the quoted decision and physical cards at the
     ['small','T9s',source(3),152,0,7],
     ['shove','ATs',source(3,true),152,0,7],
     ['sixes','66','t9572-BB-UTG',250,7,0],
+    ['return','ATo',source(3)+'-R15',152,7,0],
   ]){
     const l=get(key);
     assert.ok(l,key);
@@ -30,12 +31,18 @@ test('each UTG and BB lesson loads the quoted decision and physical cards at the
     assert.deepEqual(l.pressurePreset,{track:'far',hero,villain,remaining});
     assert.equal(l.nodeIds.length,new Set(l.nodeIds).size);
     for(const i of tables.keys()){
-      const reply=source(i,key!=='small'),bb=nodes[reply].parent,open=nodes[bb].parent;
+      const reply=source(i,['sixes','shove'].includes(key)),bb=nodes[reply].parent,open=nodes[bb].parent;
+      if(key==='small'||key==='return'){
+        const returned=reply+'-R15';
+        assert.ok(l.nodeIds.includes(returned));
+        assert.equal(nodes[returned].parent,reply);
+        assert.equal(nodes[returned].pot+15-sizes[i],31.5);
+      }
       for(const id of [reply,bb,open]){
         assert.ok(l.nodeIds.includes(id),id);
         assert.deepEqual(nodes[id].stacks,[45,50,35,25,40,20,10,15]);
       }
-      assert.equal(nodes[reply].pot,3.5+(key==='small'?sizes[i]:15));
+      assert.equal(nodes[reply].pot,3.5+(['small','return'].includes(key)?sizes[i]:15));
       assert.equal(nodes[open].actor,'UTG');
       assert.equal(nodes[bb].actor,'BB');
       assert.equal(nodes[reply].actor,'UTG');
@@ -72,8 +79,9 @@ test('the small 3bet decision keeps its upstream opening weight and excludes the
     const fold=thresholds[i]/100;
     assert.ok(Math.abs(fold*8.5+(1-fold)*(31.5*equity-13))<.0011);
   }
-  assert.deepEqual(series('small',5),[93.64,.15,0,99.91]);
-  assert.deepEqual(series('small',6),[39.5,36.33,39.05]);
+  assert.deepEqual(series('small',5),[48.58,46.23,15.47,23.73]);
+  assert.deepEqual(series('small',6),[93.64,.15,0,99.91]);
+  assert.deepEqual(series('small',7),[39.5,36.33,39.05]);
   const {KQo,T9s,TT}=nodes[source(3)].hands;
   assert.ok(KQo.ev[1]<0&&KQo.ev[2]<0);
   assert.ok(T9s.ev[2]>T9s.ev[1]&&TT.ev[2]<TT.ev[1]);
@@ -116,4 +124,41 @@ test('BB holds sixes and blocks far more UTG open-folds than open-calls; sevens 
   assert.deepEqual(series('sixes',5),[100,93.7,98.85,99.99,0]);
   const {77:sevens,88:eights}=nodes[source(3,true)].hands;
   assert.deepEqual([sevens.freq[1],eights.freq[1]],[.5322,1]);
+});
+
+test('the same 10bb call gains showdown equity but becomes negative in prize EV; AJo was never offered at the bubble',()=>{
+  const ids=tables.map((_,i)=>source(i)+'-R15');
+  assert.deepEqual(series('return',0),[2.62,6.2,6.36,12]);
+  assert.deepEqual(ids.map(id=>nodes[id].hands.ATo.reach),[.3144,.744,.7632,1.44]);
+  assert.deepEqual(series('return',1),[36.8,41.45,44.12,47.88]);
+  assert.deepEqual(series('return',2),[7.21,29.43,17.6,7.01]);
+  assert.deepEqual(series('return',3),[.09548,-.17456,-.31115]);
+  assert.deepEqual(series('return',3),[0,2,3].map(i=>nodes[ids[i]].hands.ATo.ev[1]));
+  assert.deepEqual(series('return',4),[45.71,47.88,52.83,58.05]);
+  assert.deepEqual(series('return',5),[45.14,21.92,32.94]);
+  const last=nodes[ids[3]].hands;
+  assert.ok(last.AJs.ev[1]>0&&last.ATo.ev[1]<0);
+  assert.equal(last.AJo,undefined);
+  assert.equal(nodes['t11601-BB-UTG'].hands.AJo.freq[3],1);
+  assert.equal(last.A2s.freq[0],1);
+  const before=nodes['t11601-BB-UTG'].hands.A2s;
+  assert.equal(before.reach,4.0004);
+  assert.equal(round(100*before.freq[3]/before.freq.reduce((a,b)=>a+b)),58.66);
+});
+
+test('AA occupies almost nine tenths of BB calls once UTG pushes T9s; tiny omitted hands remain unassigned',()=>{
+  const child=nodes[source(3)+'-R15'],b=nodes['t11601-BB-UTG'];
+  let call=0,fold=0,omitted=0;
+  for(const [h,d] of Object.entries(b.hands)){
+    const rec=child.hands[h];
+    if(!rec){omitted+=d.reach*d.freq[2];continue}
+    // 99 keeps three of six, ATo/A9o nine of twelve after T9s.
+    const factor=h==='99'?.5:['ATo','A9o'].includes(h)?.75:1;
+    call+=rec.reach*factor*rec.freq[1];
+    fold+=rec.reach*factor*rec.freq[0];
+  }
+  assert.equal(round(100*fold/(call+fold)),series('small',5)[1]);
+  assert.equal(round(600/call),89.35);
+  assert.ok(omitted>.04&&omitted<.05);
+  assert.deepEqual([child.hands.ATo.freq[0],child.hands.A9o.freq[0]],[1,1]);
 });
