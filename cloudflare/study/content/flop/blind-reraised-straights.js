@@ -1,7 +1,8 @@
+import {gap} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {showdown} from './deep-family.js';
 import {reraiseLesson} from './reraise-depth-study.js';
-import {count,equity,group,portion,range,round} from './short-report-study.js';
+import {caller,count,equity,group,portion,range,round} from './short-report-study.js';
 
 const games=[30,80].map(depth=>({depth,pot:'3bet',opener:'SB',defender:'BB',role:'oop',family:'run'}));
 const board='8h7d6c',deep=games[1],draw='5h4h';
@@ -68,4 +69,69 @@ export const blindLower=reraiseLesson('blind-lower',deep,'54s',{
   transfer:'如果大盲只會拿 T9s 和 98s 推，但有一半的 98s 改成跟注，剛才先打 10bb 的小盲還夠跟嗎？',
   resolution:'不夠。98s 剩約 0.88 組，T9s 仍有 1.72 組。小盲原來贏的頂對少了一半，整體權益只剩約四分之一，已經離 36% 很遠。',
   rule:'先數雙方各有幾組最大順子。拿到小順被加注時，再找一手對方願意這樣打、自己又贏的牌。確認它有幾組，比只看自己在翻牌有九成權益更能幫你決定要不要跟。'
+});
+
+const fourth=[50,80].map(depth=>({depth,pot:'4bet',opener:'SB',defender:'BB',role:'ip',family:'run'}));
+const highCards=['Kh2h','AdTh'],low='5h4d3c';
+const versusSmall=(label,keep,turn='')=>highCards.map((h,i)=>
+  [['K2','AT'][i]+' '+label,equity(fourth[1],'SB',low+turn,h,keep)]);
+const ahead=t=>['A9o','KQo','KJo','KTo'].includes(t.hand);
+
+export const blindDeuce=reraiseLesson('blind-deuce',fourth[1],'K2s',{
+  seat:'BB',also:[fourth[0]],extra:['c80-BB-SB','c50-BB-SB'],
+  focusByNode:{'d80-SB-BB-3':'AKo','d50-SB-BB-3':'AKo'},
+  tags:['三連面','兩頭順','4bet 跟注','攤牌價值'],
+  title:'543 上聽兩頭順，為什麼 K2 會怕再來一張 2？',
+  intro:'80bb，小盲開到 4bb，大盲拿 K❤️2❤️ 加到 12bb。小盲又加到 26bb。多半的 K2s 在第一步只跟 4bb。既然這次選了加注，現在該怎麼辦？',
+  question:'試著把對手放在 AK、AQ。假設大盲跟進去，翻出 5❤️4🔷3☘️，小盲過牌。換一手 A🔷T❤️，哪一手會更想看轉牌？',
+  feedback:'遇到這兩手大 A，K❤️2❤️ 可以靠 A 或 6 反超。A🔷T❤️ 即使等到 2 也常常只能平分。可是讓小盲把所有 4bet 的牌拿回來，AT 的攤牌權益反而比較高。',
+  sections:[
+    {title:'K2s 第一次加注，想好下一步了嗎？',paragraphs:[
+      '小盲開到 4bb，大盲拿 K2s 約 21.5% 會加到 12bb。加注和跟注都賺約 0.94bb。第二次輪到大盲，跟和再推的差距卻很大。',
+      '大盲已經放了 12bb。跟注要補 14bb，底池會有 53bb，後面還有 54bb。拿 K2s 跟比放棄多賺 1.42bb，把剩下的 68bb 推出去卻要虧 0.72bb。ATo 也選跟，直接推的代價相對小一點。',
+      '兩手都是遇到 26bb 就跟。可是一開始 K2s 四組裡只有約 0.86 組加過一次，ATo 十二組裡有 2.28 組。後面看到同樣的跟注率，不代表兩手一樣常出現。'
+    ],chart:chart('80bb 大盲面對 26bb，和棄牌比較的 EV',()=>['K2s','ATo'].flatMap(h=>
+      ['C','RAI'].map((a,i)=>[h+(i?' 全下':' 跟注'),gap(caller(fourth[1]),h,a,'F')])),
+      '橫列只比較面對 4bet 的選擇。ATo 推仍有正收益，代表推比棄好，跟注賺得更多。',['call','jam','call','jam'],'bb')},
+    {title:'小盲過牌，大盲在三連面多常下注？',paragraphs:[
+      '這一張 5❤️4🔷3☘️，大盲看到過牌會打 60.05%。拉到所有三連面，80bb 打 59.97%。50bb 那桌開到 3.5bb、再加到 9bb、又加到 17bb，大盲跟進來，翻牌看到過牌平均打 54.66%。',
+      '只看 543 上最強的牌，兩桌小盲都沒有 76。大盲拿 76s 遇到 4bet 兩次都跟，從 50bb 的 1.10 組增加到 80bb 的 1.72 組。真的拿 7❤️6❤️，對小盲全部 4bet 的牌有超過 97% 權益。',
+      '可是 K❤️2❤️ 還在聽牌。大盲有能力拿順子打大，跟現在這一手是不是值得打，是兩個問題。'
+    ],chart:chart('小盲過牌後，大盲在整組三連面怎麼打？',()=>['bet','small'].flatMap((key,i)=>
+      fourth.map(m=>[m.depth+'bb '+(i?'四成以內':'所有下注'),group(m)[key]])),
+      '每張翻牌都先假設小盲過牌，再比較大盲下注的頻率。小盲如果先打，大盲面對的是跟、加、棄的選擇。','raise')},
+    {title:'先讓小盲只拿 AK 和 AQ',paragraphs:[
+      '固定 80bb。小盲有約 5.16 組 AK 和 3.62 組 AQ 會加到 26bb。大盲拿 K❤️2❤️，少掉四分之一的 AK。拿 A🔷T❤️，兩種都約少掉四分之一。',
+      '就算面對 A☘️K🔷，K❤️2❤️ 從這張翻牌發到底還有 30%。遇到 A☘️Q🔷，多了配到 K 反超的機會，有 40%。換成 A🔷T❤️，對這兩手都只有約 21.67%。',
+      '把 AK、AQ 各花色走到這裡的組數加權。K❤️2❤️ 領先 A🔷T❤️ 將近十三個百分點。可是這兩類牌只占小盲約三分之一，剩下的牌會讓順序顛倒。'
+    ],chart:chart('同一張 543，先對兩手大 A，再對整個 4bet 範圍',()=>[
+      ...versusSmall('對 AK、AQ',t=>t.hand.startsWith('AK')||t.hand.startsWith('AQ')),
+      ...versusSmall('全範圍')
+    ],'從這裡開始用小盲翻前加到 26bb 的牌估算，還沒有扣掉他會在翻牌主動下注的牌。圖中 K2 和 AT 固定是開頭的花色。')},
+    {title:'那 AT 靠什麼贏回來？',paragraphs:[
+      '讓小盲先攤開 A9o、KQo、KJo 和 KTo。四手都沒有中對。A🔷T❤️ 用 A 贏三手 K 高，用 T 踢腳贏 A9。拿 K❤️2❤️ 則連一手都還沒贏。',
+      '把小盲這四種牌湊起來，約占大盲拿 A🔷T❤️ 時會遇到的 26.65%。AT 對它們有 78.83%，足以把對整個範圍的權益拉回 39.25%。拿掉這幾手，只剩 24.88%。',
+      '如果小盲過牌以後，這幾手也常常會對小注蓋掉，AT 有時候打走的是它本來就贏的牌。K2 讓同樣四手棄牌，拿到的好處就不同。'
+    ],chart:chart('把目前輸給 AT 的四種高牌分開算',()=>[
+      ...versusSmall('對這四手',ahead),...versusSmall('移除四手',t=>!ahead(t))
+    ],'這裡刻意分開比較兩群對手。沒有假設小盲實際上一定會過牌或一定會棄。')},
+    {title:'假設轉牌是 K♠️，兩對和一對哪個好？',paragraphs:[
+      '大盲拿 K❤️2❤️，對上 A☘️Q🔷。轉牌中 K，現在只怕三張 2。點一下河牌 2🔷。大盲明明從一對變成兩對，小盲的 A 卻接上了公牌的 2、3、4、5。',
+      '改點 A♠️。小盲中了頂對，大盲卻能用手上的 2 補成順子。再把小盲換成 A☘️K🔷。這次對手也中了 K，踢腳比我們大。現在反而只剩三張 A 和四張 6 能贏。',
+      '再讓大盲拿 A🔷T❤️ 對 A☘️Q🔷。這次發 2 是兩家一起完成小順。真正能自己贏走整池的只有三張 T。'
+    ],chart:chart('轉牌 K♠️，大盲拿到的底池份額',()=>highCards.flatMap((h,i)=>['AcKd','AcQd'].map((v,j)=>
+      [['K2','AT'][i]+' 對 '+['AK','AQ'][j],showdown(low+'Ks',h,v)])),
+      '固定兩家的花色，算四十四張河牌。AT 對 AK 一張都不能單獨贏，四張 2 都平分，仍有 4.55%。'),
+      riverStudy:{board:low+'Ks',seats:['BB','SB'],hands:[highCards,['AcKd','AcQd']],initial:'2d'}},
+    {title:'回到整個範圍，K 和 2 的差距有多大？',paragraphs:[
+      '轉牌 K♠️，大盲拿 K❤️2❤️ 對小盲翻前全部的牌有 67.66%。換成 2♠️ 也是中一對，權益卻降到 19.57%。因為小盲每一手有 A 的牌都成順了。',
+      '同一張 2♠️ 可以把 A🔷T❤️ 拉到 67.56%，但如果來的是 6❤️，K❤️2❤️ 才是已經成順又能繼續追同花的那手。',
+      '所以就算這兩手都可以選過牌，看到同一張轉牌之後想打的底池大小也不一樣。這個差別在翻牌就看得到。'
+    ],chart:chart('固定小盲的翻前範圍，各發一張轉牌',()=>['Ks','2s','6h'].flatMap((t,i)=>
+      versusSmall(['轉 K♠️','轉 2♠️','轉 6❤️'][i],undefined,t)),
+      '每一列先扣掉大盲兩張底牌、三張翻牌和指定的轉牌。剩下的每一組小盲底牌都分別發完四十四張河牌。')}
+  ],
+  transfer:'大盲拿 K❤️2❤️，543 上如果能讓小盲把 A9o 蓋掉，和拿 A🔷T❤️ 讓同一手棄牌，比較想要哪一個結果？',
+  resolution:'只看打掉 A9o 的好處，K2 得到的比較多。K2 對 A9o 有約 40%，AT 則有約 78%。真正要不要下注，還要算小盲其他牌會跟多少、會不會加回來。',
+  rule:'想拿一手聽牌下注，先點出一手現在贏自己、又可能棄牌的牌。輪到估補牌時，拿那手牌和對手會繼續的強牌各試一次，看看所謂的補牌會不會先幫到對手。'
 });

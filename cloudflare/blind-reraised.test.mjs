@@ -135,3 +135,18 @@ test('A82 monotone leaves a single 94s flush at 30bb, but 54 can steal a flush o
   game('6h4h','AcKs',[40,0,4]);
   assert.deepEqual([low('3h'),middle('3h'),low('8s'),middle('As')],[1,-1,-1,-1]);
 });
+
+test('K2 reaches the 4bet flop but pairing the deuce is bad and making two pair can still lose to AQ',()=>{
+  const l=study('deuce',80,'4bet','ip','run','K2s');
+  assert.deepEqual(plot(l,0),[1.422,-.723,.723,.493]);
+  assert.deepEqual(plot(l,1),[54.66,59.97,42.46,44.58]);
+  assert.deepEqual(plot(l,2),[34.43,21.48,37.47,39.25]);
+  assert.deepEqual(plot(l,3),[42.29,78.83,36.01,24.88]);
+  assert.deepEqual(plot(l,4),[15.91,93.18,4.55,11.36]);
+  assert.deepEqual(plot(l,5),[67.66,21.66,19.57,67.56,92.94,34.56]);
+  const game=river(l);
+  const good=game('Kh2h','AcQd',[41,0,3]),bad=game('Kh2h','AcKd',[7,0,37]);
+  const chop=game('AdTh','AcQd',[3,4,37]);
+  game('AdTh','AcKd',[0,4,40]);
+  assert.deepEqual([good('2d'),good('As'),bad('6s'),chop('2d')],[-1,1,1,0]);
+});
