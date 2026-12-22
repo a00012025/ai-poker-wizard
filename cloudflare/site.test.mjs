@@ -8,6 +8,8 @@ import {matching} from './study/learning.js';
 import {census} from './study/coverage.js';
 import {bookDepths,openingID} from './study/opening-book.js';
 import {openingState} from './study/opening.js';
+import {pairBooks} from './study/opening-pair-display.js';
+import {classes,classSize} from './study/hand-classes.js';
 import nodes from './study/data.js';
 import {replay} from './study/notation.js';
 
@@ -170,13 +172,34 @@ test('the map and articles use a small independent script with its own cache val
   assert.ok(Buffer.byteLength(source)<128*1024,'the reader must not include the library or solver snapshots');
 });
 
-test('the shipped replay projection preserves every lesson scenario and all opening mixes without carrying hand EVs',async()=>{
+function checkPair(spec,model){
+  const {actor,depth}=nodes[spec.multi];
+  const {seat,hand}=model;
+  assert.deepEqual([seat,model.depth,hand],[actor,depth,spec.hand]);
+  const decoded=pairBooks(model);
+  assert.equal(decoded.length,2);
+  for(const [i,id] of [spec.multi,spec.single].entries()){
+    const {actions,hands}=nodes[id],book=decoded[i];
+    assert.equal(model.books[i].hands,undefined,id);
+    assert.deepEqual(book.actions.map(a=>a.code),actions.map(a=>a.code),id);
+    assert.deepEqual(Object.keys(book.hands).sort(),[...classes].sort(),id);
+    assert.deepEqual(book.hands[hand].freq,hands[hand].freq,id);
+    assert.equal(book.reach[hand]??classSize(hand),hands[hand].reach,id);
+    const fold=actions.findIndex(a=>a.code==='F');
+    const ev=hands[hand].ev;
+    const deltas=ev.flatMap((v,k)=>k===fold?[]:[+(v-ev[fold]).toFixed(5)]);
+    const start=classes.indexOf(hand)*deltas.length;
+    assert.deepEqual(book.ev.slice(start,start+deltas.length),deltas,id);
+  }
+}
+
+test('each shipped replay omits hand EVs and carries the right opening ladder or pair of trees',async()=>{
   for(const l of library){
     if(!l.nodeIds?.length)continue;
     const page=await (await open('/study/lesson/'+l.id)).text();
     const payload=page.match(/<script type="application\/json" id="reader-data">([^<]+)<\/script>/);
     assert.ok(payload,l.id);
-    const {rows,opening,lesson:{nodeIds}}=JSON.parse(payload[1]);
+    const {rows,opening,openingPairs,lesson:{nodeIds}}=JSON.parse(payload[1]);
     const [first,...rest]=nodeIds;
     assert.equal(first,l.replayFrom??l.nodeIds[0],l.id);
     const remaining=l.nodeIds.slice();
@@ -185,7 +208,15 @@ test('the shipped replay projection preserves every lesson scenario and all open
     assert.deepEqual(rest,remaining,l.id);
     assert.deepEqual(rows.map(replay),nodeIds.map(id=>replay(nodes[id])),l.id);
     assert.ok(rows.every(n=>!n.hands),l.id);
+    const pairs=l.sections.flatMap(s=>s.openingPair?[s.openingPair]:[]);
+    assert.equal(openingPairs?.length??0,pairs.length,l.id);
+    pairs.forEach((p,i)=>checkPair(p,openingPairs[i]));
+    if(pairs.length&&!l.openingStudy&&l.id!=='core-rfi'){
+      assert.equal(opening,undefined,l.id);
+      continue;
+    }
     if(l.topic!=='rfi'&&!l.openingStudy)continue;
+    assert.ok(opening,l.id);
     const positions=l.openingStudy?[l.openingStudy.seat]:nodes['c30-UTG'].positions.slice(0,-1);
     const replayNodes=openingState(l,opening).nodes;
     for(const book of ['multi','single'])for(const d of bookDepths(book))for(const p of positions){
