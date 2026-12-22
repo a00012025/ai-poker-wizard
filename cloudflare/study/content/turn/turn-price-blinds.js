@@ -2,12 +2,12 @@ import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {handClass} from '../../hand-classes.js';
-import {suitDecision,suitDecisions} from '../../suit-decisions.js';
+import {suitDecision} from '../../suit-decisions.js';
 import {replyEquity} from '../../reply-equity.js';
-import {legalReplies,replyLine,withThinReplies} from '../../reply-weights.js';
+import {legalReplies,replyLine} from '../../reply-weights.js';
 import {jointDeal} from '../../deal-mass.js';
 import {showdownRates} from '../../runout.js';
-import thin from '../../thin-replies.json' with {type:'json'};
+import {answers} from './turn-responses.js';
 
 const stab='c30-SB-Ad6s2h-B-C-9c-X-vs-R6',barrel='iso-Ad6s2h-X-vs-R2-C-9c-X-vs-R6';
 const small='c30-SB-Ad6s2h-B-C-9c-vs-R1p2',half='c30-SB-Ad6s2h-vs-R4-C-9c-vs-R8';
@@ -35,15 +35,6 @@ function difference(id,c,choice,alternative){
 
 function paired(first,second,suffix,read){
   return [[first,'小盲開'],[second,'大盲隔離']].map(([id,label])=>[label+suffix,read(id)]);
-}
-
-// Subgroups need the same tiny reaches as the full response chart. The
-// opponent's remaining mass is conditional on the bettor's two cards.
-function answers(id,hero){
-  const {actor,board,actions}=nodes[id];
-  const source={actor,board,actions:actions.map(a=>a.code)};
-  const rows=withThinReplies(source,suitDecisions(id),thin[id]);
-  return legalReplies(hero,rows);
 }
 
 function evidence(id,combo,...also){
