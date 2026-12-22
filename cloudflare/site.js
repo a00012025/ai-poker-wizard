@@ -8,10 +8,15 @@ const bot = "https://t.me/ai_poker_wizard_bot";
 
 import poster from "./conjurer.webp";
 import deck from "./deck.webp";
+import abilities from "./abilities.webp";
+import example from "./study-example.webp";
+import training from "./training.webp";
 import cinzel from "./fonts/cinzel.woff2";
 import ming from "./fonts/ming.woff2";
 
 const assets=new Map([
+  ["/abilities.webp",[abilities,"image/webp"]],["/study-example.webp",[example,"image/webp"]],
+  ["/training.webp",[training,"image/webp"]],
   ["/conjurer.webp",[poster,"image/webp"]],["/deck.webp",[deck,"image/webp"]],
   ["/cinzel.woff2",[cinzel,"font/woff2"]],["/ming.woff2",[ming,"font/woff2"]],
 ]);
@@ -23,26 +28,91 @@ const home = `
     <canvas aria-hidden="true"></canvas>
     <div class="rift" aria-hidden="true"></div>
     <div class="hero">
-      <h1>POKER <span>WIZARD</span></h1>
-      <p>找出最該練的牌，用實戰驗證進步。</p>
-      <div class="actions"><a class="cta" href="/study">進入 MTT 學堂 ↗</a><a href="#mcp">設定 MCP</a></div>
+      <h1>最懂你的<span>個人化撲克成長系統</span></h1>
+      <p>跟 AI 教練學策略，從自己的牌局找出下一步該練什麼。</p>
+      <div class="actions"><a class="cta" href="/study">開始學習 ↗</a><a href="#tools">探索功能 ↓</a></div>
     </div>
-    <a class="scroll" href="#tools">探索訓練方式　↓</a>
+    <a class="scroll" href="#start">使用指南　↓</a>
   </div>
 </section>
 <script src="/deal.js?v=rift" defer></script>
 <section class="paths" id="tools">
   <div class="feature">
     <div>
-      <h2>練過的打法，<br>實戰見效了嗎？</h2>
-      <p>用自己的線上手牌找出期望值（EV）損失最大的情境，集中練習。下一次打完，再看同類決策的損失有沒有下降。</p>
+      <small>THE DECK</small>
+      <h2>一套完整的<br>撲克成長系統</h2>
+      <p>第一次打多桌錦標賽（MTT），可以從起手牌讀起。已經打了幾萬手？帶著你的牌譜來，看看哪些打法最值得花時間調整。</p>
     </div>
     <img src="/deck.webp" alt="" width="990" height="660">
   </div>
-  <a href="/study"><strong><i aria-hidden="true">♠</i>看懂範圍</strong><span>從按鈕位換到前位，哪些牌還能加注？在多桌錦標賽（MTT）學堂切換位置、籌碼深度與賽段，免登入就能比較。</span><b>MTT 學堂 ↗</b></a>
-  <a href="#mcp"><strong><i aria-hidden="true">♥</i>研究打法</strong><span>在 ChatGPT 或 Claude 找策略文章。連上自己的 GTO Wizard 後，還能比較跟注和加注的 EV，追問差距從哪裡來。</span><b>設定 MCP ↓</b></a>
-  <a href="#install"><strong><i aria-hidden="true">♣</i>專練弱點</strong><span>從一手實戰挑出要練的決策，例如大盲位面對按鈕位加注。用 Chrome 側欄建立同類練習，在 GTO Wizard 反覆作答。</span><b>安裝擴充功能 ↓</b></a>
-  <a href="${bot}"><strong><i aria-hidden="true">♦</i>驗證進步</strong><span>配對後在 Telegram 收週報。對照同類線上實戰的樣本數和每百次決策的 EV 損失，決定下週要繼續練什麼。</span><b>開啟 Telegram ↗</b></a>
+  <div class="arcana">
+    <a href="/study"><small>I · LEARN</small><strong>建立策略觀念</strong>
+      <span>從翻牌前範圍到決賽桌，讀完一個觀念，換個位置或籌碼深度，看看策略怎麼變。</span><b>進入 MTT 學堂 ↗</b></a>
+    <a href="#mcp"><small>II · EXPLORE</small><strong>查解庫，比打法</strong>
+      <span>用自己的 GTO Wizard 解庫查詢求解器（Solver）策略，比較跟注、加注的頻率與期望值（EV）。</span><b>設定 MCP ↓</b></a>
+    <a href="#install"><small>III · TRAIN</small><strong>練出牌感</strong>
+      <span>想練大盲防守？挑一手牌裡的決策點，在 GTO Wizard 反覆練習同類情境，熟悉範圍的邊界。</span><b>安裝訓練側欄 ↓</b></a>
+    <a href="#coach"><small>IV · REVIEW</small><strong>拆解每一手牌</strong>
+      <span>賽後把手牌截圖傳給 AI 教練，逐街檢討。遇到看不懂的建議，接著問它背後的理由。</span><b>看教練怎麼解釋 ↓</b></a>
+    <a href="#diagnosis"><small>V · ANALYZE</small><strong>找出打法漏洞</strong>
+      <span>把線上實戰按行動路線分組，對照樣本數與 EV 損失，找出長期最傷籌碼的打法。</span><b>看實戰分析 ↓</b></a>
+    <a href="#training"><small>VI · PLAN</small><strong>排出專屬課表</strong>
+      <span>把需要補強的情境帶進每週計畫。每天打開側欄，從翻牌前、翻牌後各一組練習開始。</span><b>看訓練計畫 ↓</b></a>
+  </div>
+</section>
+<section id="coach" class="guide story">
+  <div>
+    <small>AI COACH</small>
+    <h2>教練，為什麼<br>這手可以加注？</h2>
+    <p>把你對這手牌的推理告訴教練，讓它陪你查數據、拆假設。連上自己的 GTO Wizard，還能追問某一街換個下注尺度會怎樣。</p>
+    <a class="cta" href="${bot}">在 Telegram 問教練 ↗</a>
+    <p><a href="#mcp">在 ChatGPT 或 Claude 研究策略 ↓</a></p>
+  </div>
+  <div>
+    <small>學堂問答示例 · 千人錦標賽</small>
+    <blockquote>八人桌，每人 30 個大盲。從剩 180 人打到剩 160 人，按鈕位率先加注的頻率從 43.41% 升到 46.29%。是大盲更常棄牌了嗎？</blockquote>
+    <p><b>AI 教練</b>　剛好相反。按鈕位加注到 2 個大盲、小盲棄牌後，大盲的棄牌率從 26.21% 降到 19.14%。再看他怎麼繼續打。</p>
+    <img src="/study-example.webp" width="1096" height="706" loading="lazy" alt="剩 180 人到 160 人，大盲平跟率從 59.62% 升到 70.18%，全下率從 3.72% 降到 0.8%。">
+    <p>大盲更常平跟，也更少全下。對按鈕位來說，這代表更多機會用原來的價格看翻牌，而且翻牌後還能後手行動。</p>
+    <a href="/study/lesson/approach-open-button">依學堂解庫改寫 · 查看完整牌例 ↗</a>
+  </div>
+</section>
+<section id="training" class="guide story">
+  <div>
+    <small>PERSONAL TRAINING</small>
+    <h2>你的牌局，<br>決定下週練什麼。</h2>
+    <p>同樣在大盲位掉籌碼，你可能跟注太寬，另一位牌手卻常在跟注後的翻牌圈出錯。你該先練起手牌範圍，他該練翻牌後的防守。</p>
+    <ol class="cycle" aria-label="每週訓練流程"><li>實戰</li><li>分析</li><li>排課</li><li>練習</li><li>驗證</li></ol>
+    <a class="cta" href="${bot}">開啟 Telegram，輸入 /plan ↗</a>
+  </div>
+  <div>
+    <h3 id="diagnosis">從實戰找出優先順序</h3>
+    <p>配對後，把線上牌譜上傳到 GTO Wizard Analyze，在 Telegram 輸入 <code>/ingest</code> 匯入。按行動路線查看哪些情境累積的 EV 損失最大。現場牌局可個別檢討，統計只採用通過檢核的線上手牌。</p>
+    <h3>把弱點排進一週</h3>
+    <p>用 <code>/plan</code> 看本週重點，用 <code>/today</code> 開啟今日課表。每輪有 21 個主訓練日，每 7 個訓練日另安排一次複習。</p>
+    <h3>每天練兩組，共 100 手</h3>
+    <p>翻牌前、翻牌後各 50 手。從 Chrome 側欄進入練習，練完更新成績，用 <code>/training</code> 查看練習表現。</p>
+    <figure><img src="/training.webp" width="840" height="1204" loading="lazy" alt="Chrome 側欄的今日課表，包含大盲防守與翻牌後單次加注底池練習。"><figcaption>Chrome 訓練側欄 · 練習進度為示意資料</figcaption></figure>
+    <h3>回到牌桌，驗證有沒有進步</h3>
+    <p>下一批線上牌局匯入後，從週報對照同類情境的樣本數和每百次決策的 EV 損失。練習分數升了，實戰損失也有下降嗎？樣本還少時，先累積更多牌局再判斷。</p>
+  </div>
+</section>
+<section id="start" class="guide">
+  <div>
+    <small>GET STARTED</small>
+    <h2>從哪裡開始？</h2>
+    <p>想先讀課、問一手牌，或排一週訓練，選一個你現在用得上的入口。所有策略查詢與教練服務僅供賽後使用。</p>
+  </div>
+  <div>
+    <h3><a href="/study">網頁 · MTT 學堂 ↗</a></h3>
+    <p>免登入免費閱讀，收錄逾 600 篇文章（含歸檔）。從你常打的籌碼深度開始，對照不同位置的起手牌範圍。</p>
+    <h3><a href="${bot}">Telegram · 個人教練 ↗</a></h3>
+    <p>私訊傳送賽後手牌截圖，或用 <code>/review</code> 回顧最近一場線上對局的關鍵決策。查詢解庫與同步訓練需先配對本人 GTO Wizard 帳號。</p>
+    <h3><a href="#install">Chrome · 訓練側欄 ↓</a></h3>
+    <p>在電腦安裝擴充功能，用 Telegram 配對，即可從每日課表或自己的手牌建立練習。</p>
+    <h3><a href="#mcp">ChatGPT 與 Claude · MCP ↓</a></h3>
+    <p>連接 20 個唯讀工具。用 Telegram 授權就能搜尋教材，另行配對後可查解庫。個人實戰統計與課表請在 Telegram 查看。</p>
+  </div>
 </section>
 <section id="mcp" class="guide">
   <div>
@@ -139,7 +209,7 @@ const support = `
 </article>`;
 
 const pages = new Map([
-  ["/", ["德州撲克賽後訓練與 AI 教練", home]],
+  ["/", ["最懂你的個人化撲克成長系統", home]],
   ["/privacy", ["隱私權政策", privacy]],
   ["/support", ["使用支援", support]],
 ]);
@@ -149,9 +219,10 @@ function html(path, title, content) {
     .map(([url, name]) => `<a href="${url}"${path === url ? ' aria-current="page"' : ""}>${name}</a>`).join("");
   return `<!doctype html><html lang="zh-Hant"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    ${path === "/" ? '<meta name="description" content="從 MTT 課程、Solver 查詢、AI 教練問答到賽後復盤，依你的實戰數據找出漏洞，安排個人化撲克訓練。">' : ""}
     <link rel="icon" href="/logo.png"><meta name="theme-color" content="#0b090b"><title>${title} · AI Poker Wizard</title>
     <style>${styles}</style></head><body class="${path === "/" ? "home" : "document"}">
-    <header><a class="brand" href="/"><img src="/logo.png" alt="" width="42" height="42">AI Poker Wizard</a><nav aria-label="主選單">${path === "/" ? '<a href="#tools">功能</a><a href="#mcp">MCP 設定</a><a href="#install">安裝指南</a><a href="/support">支援</a>' : links}</nav></header>
+    <header><a class="brand" href="/"><img src="/logo.png" alt="" width="42" height="42">AI Poker Wizard</a><nav aria-label="主選單">${path === "/" ? '<a href="#tools">產品功能</a><a href="/study">MTT 學堂</a><a href="#coach">AI 教練</a><a href="#training">訓練系統</a><a href="#mcp">MCP 設定</a><a href="#start">開始使用</a>' : links}</nav></header>
     <main>${content}</main>
     <footer><span><b>AI Poker Wizard</b> · 僅供賽後使用</span><nav aria-label="頁尾">${links}</nav></footer></body></html>`;
 }
