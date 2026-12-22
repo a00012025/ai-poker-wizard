@@ -46,6 +46,7 @@ import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
 import {dealLessons} from './deal-lessons.js';
 import {deepReplyLessons} from './deep-reply-lessons.js';
+import {aceNine} from './ace-nine.js';
 import {aceBranches} from './ace-branches.js';
 import {drawResponseLessons} from './draw-response-lessons.js';
 import {equityCourse} from './equity-course.js';
@@ -202,6 +203,8 @@ export const topics=[
     name:'765 上誰先下注，另一家怎麼接？',summary:'大盲拿小順先打，BTN 的加注裡有哪些牌？看完 20bb 直接推和 K 高跟注的條件，再換大盲過牌，觀察 BTN 多打 1.25bb 會讓哪些牌改變打法。'},
   {key:'ace-branches',list:aceBranches,
     name:'A 高彩虹面，大盲加注時瞄準誰？',summary:'從 K7、KQ 和 AK 看同一批過牌加注。跟注範圍裡少了哪些一對，為什麼對 K 高有利，對頂對卻很傷？'},
+  {key:'ace-nine',list:aceNine,
+    name:'A96 上的一個底池',summary:'先坐大盲，找出 T9 面對 LJ 和 BTN 防守的分界。換去開池的位置，用同一批棄牌解釋 22 和 55，再數三組暗三條能收到幾手頂對的錢。'},
   {key:'deep-reply-kings',list:deepReplyLessons,
     name:'80bb 4bet 底池，從小注到全下',summary:'從 CO 和 BTN、LJ 和小盲兩條線出發。回到 A 高面和三連面，算出哪幾手牌能打第二槍，哪幾手能接轉牌的全下。'},
   {key:'raise-last-six',list:raiseLastLessons,
