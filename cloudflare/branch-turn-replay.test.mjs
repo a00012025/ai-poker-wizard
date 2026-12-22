@@ -11,6 +11,7 @@ import {branchTurnLinks} from './study/content/turn/branch-turn-links.js';
 import {branchTurnPaired} from './study/content/turn/branch-turn-paired.js';
 import {branchTurnDraws} from './study/content/turn/branch-turn-draws.js';
 import {branchTurnWheel} from './study/content/turn/branch-turn-wheel.js';
+import {seatedSeven} from './study/content/turn/seated-seven.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -418,4 +419,32 @@ test('isolating the response to 14.9bb preserves the rare jam fold and changes t
   compare(l,'Jd8h','5d3c',[34,0,10]);
   assert.deepEqual(lastPlot(l),[1.436,1.427,2.628,2.997]);
   assert.ok(body(l).includes('假設'));
+});
+
+const seated=key=>seatedSeven.find(l=>l.id==='seated-turn-'+key);
+test('KQ folds the flop every time without a club, and almost always folds the same price after a free turn',()=>{
+  const l=seated('button'),id=l.nodeIds[1];
+  const a=compare(l,'AdTc','KhQs',[40,0,4],id);
+  const b=compare(l,'Ah9d','KhQs',[34,4,6],id);
+  const c=compare(l,'AdTc','KhQc',[31,0,13],id);
+  compare(l,'Ah9d','KhQc',[27,3,14],id);
+  assert.deepEqual([a('8c')[1],b('8c')[1],c('8c')[1]],[1,0,-1]);
+  assert.deepEqual(lastPlot(l),[100,99.8,.2,0]);
+  assert.ok(!body(l).includes('翻牌若面對 3.8bb，卻有 99.8% 會棄'));
+});
+
+test('the club queen appears much more often in a barrel than in a uniform deal of queens',()=>{
+  const l=seated('ace-ten');
+  compare(l,'AdTd','QsQh',[7,0,37]);
+  compare(l,'AdTd','QsQc',[5,0,39]);
+  compare(l,'AdTc','QsQh',[14,0,30]);
+  compare(l,'AdTc','QsQc',[5,0,39]);
+  compare(l,'AcTd','QsQh',[15,0,29]);
+  compare(l,'AcTd','QsQc',[14,0,30]);
+  const qq=jointDeal(l.spectrum).find(p=>p.pos==='BTN').rows.filter(r=>r.key==='QQ');
+  const mass=rs=>rs.reduce((s,r)=>s+r.reach,0);
+  const withClub=mass(qq.filter(r=>r.combo.includes('Qc')))/mass(qq);
+  assert.equal(+(100*withClub).toFixed(1),88.5);
+  assert.deepEqual(lastPlot(l),[[7,5],[14,5],[15,14]].map(([x,y])=>
+    +(100*((1-withClub)*x+withClub*y)/44).toFixed(2)));
 });
