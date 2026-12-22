@@ -132,5 +132,5 @@ export const followUps = {
   bvb:['bvb-trips','post-blinds','equity-blinds','reply-blinds','blind-flop-ace','turn-price-blinds-sevens'],three_ip:['mono-lead','blind-reraised','same-flop-spade','postrange-draw','reply-in-position','turn-price-reraised-queens'],
   three_oop:['post-initiative','four-range','reply-pair','turn-price-reraised-small-raise'],
   turn_xx:['turn-trap','turn-pair-draw','equity-middle','turn-price-depth-king','turn-price-seats-king-high'],turn_bc:['post-barrel','turn-air','postrange-ace','suitline-ace-kicker','deal-reversal','turn-price-seats-seven','turn-price-depth-wheel'],
-  turn_xrc:['turn-redraw','turn-club','postrange-reraise','suitline-queen-eight'],mixed_flop:['co-pots','equity-four','postrange-jacks','deep-reply-kings','deal-total','flop-four-price']
+  turn_xrc:['turn-redraw','turn-club','postrange-reraise','suitline-queen-eight'],mixed_flop:['co-pots','equity-four','postrange-jacks','deep-reply-kings','raise-last-six','deal-total','flop-four-price']
 };

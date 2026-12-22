@@ -4,6 +4,7 @@ import {deepFlatLessons} from './deep-flat-lessons.js';
 import {buttonDepthLessons} from './button-depth-lessons.js';
 import {buttonDepthHigh} from './button-depth-high.js';
 import {buttonDepthPaired} from './button-depth-paired.js';
+import {raiseLastLessons} from './raise-last-lessons.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -94,6 +95,8 @@ export const topics=[
     name:'765 上誰先下注，另一家怎麼接？',summary:'大盲拿小順先打，BTN 的加注裡有哪些牌？看完 20bb 直接推和 K 高跟注的條件，再換大盲過牌，觀察 BTN 多打 1.25bb 會讓哪些牌改變打法。'},
   {key:'deep-reply-kings',list:deepReplyLessons,
     name:'80bb 4bet 底池，從小注到全下',summary:'從 CO 和 BTN、LJ 和小盲兩條線出發。回到 A 高面和三連面，算出哪幾手牌能打第二槍，哪幾手能接轉牌的全下。'},
+  {key:'raise-last-six',list:raiseLastLessons,
+    name:'翻牌加注以後，誰還能棄牌？',summary:'從兩張後門同花到一手都打不掉的反推，把小盲、開池者和最後跟注的人各換一次，看清楚錢在哪一步賺回來。'},
   {key:'deal-total',heading:'從組合讀懂報表',list:dealLessons,
     name:'兩家範圍怎麼配成一副牌',summary:'從兩家的平均勝率加起來有 108% 開始。把範圍拆成實際花色，扣掉不可能同時發出的牌，再看哪一家的強牌多、哪一家的勝率被高估。'},
   {key:'bvb-trips',list:textureCourse,
