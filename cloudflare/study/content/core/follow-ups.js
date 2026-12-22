@@ -197,6 +197,7 @@ export const followUps={
   // 翻牌，從翻前保留的牌走到面對下注的下一步。
   'ip-blinds':[['post-price','先算棄牌率'],['reply-faces','誰會付錢'],['postrange-spades','單色面怎麼接']],
   'board-density':[['same-flop-jack','換到 J 高面'],['same-flop-size','看下注尺寸'],['deep-seats-hearts','看權益一樣的兩張翻牌']],
+  'ace-caller':[['family-aceDry','換成 A84 看 KK'],['deep-seats-hearts','換成兩張高牌']],
   'board-depth':[['family-pairLow','比較整組牌面'],['reply-jack-eights','換大盲看'],['flop-depth-house','翻到最大葫蘆']],
   'board-suits':[['same-flop-spade','一張黑桃的差別'],['flop-depth-spade','改拿 QQ']],
   'board-straight-gaps':[['family-run','比較三連張'],['family-gap1','細看 T87'],['same-flop-gaps','細看 J97']],
