@@ -211,7 +211,10 @@ test("a shared article URL serves its question, chart numbers and reasoning with
   assert.ok(!text.includes('secret-marker'));
   const html=await (await open('/study/lesson/two-pair')).text();
   assert.ok(html.includes('62s')&&html.includes("0.379bb")&&html.includes('rel="alternate"'));
-  assert.ok((await (await open('/study')).text()).includes('/study/lesson/two-pair'));
+  const map=await (await open('/study')).text();
+  const state=JSON.parse(map.match(/id="reader-data">([^<]+)<\/script>/)[1]);
+  assert.ok(map.match(/<details class="policy">([\s\S]+?)<\/details>/)[1].includes('/study/lesson/two-pair.md'));
+  assert.ok(!Object.hasOwn(state,'doc'),'the full index must not travel a second time inside the reader state');
   assert.equal((await open('/study/lesson/constructor')).status,404);
 });
 test("a selected spot can be read as markdown with fold and call equity context, ignoring unexpected parameters",async()=>{

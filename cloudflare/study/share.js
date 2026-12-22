@@ -23,15 +23,14 @@ export function enableCopy(studyText,signal){
     const button=event.target.closest('[data-copy-article]');
     if(!button)return;
     const attempt=++latest;
-    const current=()=>attempt===latest&&!signal?.aborted;
+    const url=location.href;
+    const current=()=>attempt===latest&&!signal?.aborted&&button.isConnected&&location.href===url;
     const label=button.querySelector('span');
     const view=document.getElementById('view');
     const path=location.hash?view.querySelector('[data-link]')?.dataset.link:location.pathname.replace(/\/$/,'');
-    const fallback=()=>view.innerText+'\n\n'+location.href;
-    const content=(path&&studyText(path))||fallback();
-    const text=typeof content==='string'?content:content.catch(fallback);
+    const text=(path&&studyText(path))||view.innerText+'\n\n'+url;
     clearTimeout(reset);
-    if(reset)label.textContent='複製文章';
+    label.textContent='複製文章';
     let data;
     try{
       if(typeof text==='string')await navigator.clipboard.writeText(text);
@@ -53,8 +52,14 @@ export function enableCopy(studyText,signal){
     }catch{
       // Permission can be denied before the browser reads the data promise.
       data?.catch(()=>{});
-      const body=await text;
+      // A failed download cannot be replaced with the currently visible
+      // excerpt. Keep the clipboard intact and let the reader retry.
+      const body=await Promise.resolve(text).catch(()=>null);
       if(!current())return;
+      if(body===null){
+        label.textContent='重試複製';
+        return;
+      }
       manualCopy(body);
     }
     reset=setTimeout(()=>{label.textContent='複製文章';},2200);

@@ -53,9 +53,10 @@ async function research(panel){
 const directories=new Map();
 function directory(name){
   if(!directories.has(name)){
-    const request=fetch('/study/'+name+'.json').then(response=>{
+    const index=name==='map';
+    const request=fetch(index?'/study.md':'/study/'+name+'.json').then(response=>{
       if(!response.ok)throw new Error(response.statusText);
-      return response.json();
+      return index?response.text():response.json();
     }).catch(error=>{
       directories.delete(name);
       throw error;
@@ -268,7 +269,7 @@ function navigate(){
 }
 
 if(page.lesson)attachLesson(page,opening);
-enableCopy(()=>page.doc,session.signal);
+enableCopy(path=>path==='/study'?directory('map'):page.doc,session.signal);
 enableNavigation(navigate,session.signal);
 // The fallback directory and source text are for script-free browsers.
 // Leave them in place if a reader has already started reading there.

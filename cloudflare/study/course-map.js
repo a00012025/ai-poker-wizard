@@ -17,7 +17,7 @@ export function courseMap(i=0){
       ${articleLink(first,`從第 1 課開始 ${icon('forward',21)}`,'primary')}</div>
     ${illustration()}
   </section>
-  <div id="path" class="course-layout">
+  <div id="path" class="course-layout" data-link="/study">
     <aside><h2>學習順序</h2>${chapterLinks(i)}
       <a class="after-core" href="#advanced">${icon('layers')} 進階專題 ${icon('next',16)}</a>
     </aside>
