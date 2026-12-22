@@ -1,3 +1,5 @@
+import {deepFlatLessons} from './deep-flat-lessons.js';
+import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
 import {dealLessons} from './deal-lessons.js';
@@ -103,6 +105,10 @@ export const topics=[
     name:'20bb，LJ 開池後的五種 3bet 底池',summary:'從 HJ 拿超對能收多少，看到 CO 的強牌怎麼被一張 K 擋掉。再比較兩個盲位的價格，哪些牌碰到更貴的 3bet 反而留下更多？'},
   {key:'late-3bet-broadway',list:lateThreebetLessons,
     name:'20bb，HJ 和 BTN 開池以後',summary:'同樣拿 KQ，翻到最大順和頂對，對手願意付多少？接著算 44 單靠中三條能不能回本，最後從 JTs 回頭看哪些 AA 只跟不推。'},
+  {key:'deep-flat-straight',list:deepFlatLessons,
+    name:'80bb，後位跟進來的牌',summary:'從 BTN 的同花 86 到 HJ 的不同花大牌。對手只跟 2.3bb，換一張翻牌，還能用超對和暗三條向哪些牌收錢？'},
+  {key:'deep-three-kings',list:deepThreeLessons,
+    name:'80bb，後位加到 8bb 以後',summary:'前位跟了 3bet，哪些翻牌會讓他自己先打？拆開超對、暗三條和聽牌，從兩家的組合推到下注大小。'},
   {key:'fourbet-position-aces',list:fourbetPositionLessons,
     name:'80bb 非盲位的 4bet 底池',summary:'從 UTG+1 對 CO 到 CO 對 BTN。跟著兩家把翻前的牌分完，再看一樣的下注率怎麼藏著不同的尺寸。'},
   {key:'fourbet-texture-queen',list:fourbetTextures,
