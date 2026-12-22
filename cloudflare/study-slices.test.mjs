@@ -197,7 +197,8 @@ test('every published decision and all exact rows survive the independent slices
   // The report can arrive with neither decision catalogue present. Its
   // backlinks and sample counts must be correct even before a tool switch.
   const report=part(bundle,'matchups');
-  assert.deepEqual(Object.keys(report),['matchups.json']);
+  assert.deepEqual(Object.keys(report),['matchups.json','report-checks.json']);
+  assert.deepEqual(report['report-checks.json'],files['report-checks.json']);
   const plainSize=gzipSync(JSON.stringify(files['matchups.json'])).length;
   assert.ok(gzipSync(data.slice(...index.matchups)).length<plainSize*1.04,'keep full catalogues outside the report');
   const listed=report['matchups.json'];

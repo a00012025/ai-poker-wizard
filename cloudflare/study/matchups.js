@@ -1,3 +1,5 @@
+import {checkedPanel,checkedReport,sampleNote} from './checked-report.js';
+import {checkedLinks,depthPanel,nearby} from './report-depth.js';
 import {ratePair} from './comparison-insights.js';
 import {historyText} from './notation.js';
 import {actionColors,raiseShade} from './action-colors.js';
@@ -77,11 +79,11 @@ function positionPanel(s,m){
     <div class="spot-trend"><h3>${t.headline}</h3><p>${t.detail}</p><small>${t.context}</small></div>`;
 }
 
-function explain(s,m){
+function explain(s,m,subset){
   const {role,family,metric}=s;
-  const {actor,groups,url}=m[role];
+  const {actor,groups,url}=subset??m[role];
   const g=groups[family];
-  const {n,count}=reportSample(family);
+  const sample=sampleNote(subset?g:reportSample(family));
   const warning=raiseNote(m);
   const play=initiative(m)===actor?'c-bet':role==='oop'?'donk bet':'面對過牌下注';
   const diff=g[metric]-groups.all[metric];
@@ -89,13 +91,14 @@ function explain(s,m){
   const more=family!=='all'?`<a href="#family-${family}">回到${display[family]}的基礎課 →</a>`:'';
   const title=role==='ip'?m.oop.actor+' 過牌後，輪到 '+actor:actor+' 先行';
   return `<div class="eyebrow">${title} · ${play}</div>
+    ${subset?'<small>以下只計入有過牌的牌面</small>':''}
     ${warning?`<p class="report-caution"><b>翻前很少走到這一步</b>${warning}</p>`:''}
     <h3>${display[family]} · ${actor} 的${metrics[metric]}</h3>
     <strong class="report-figure">${pct(g[metric])}</strong>
     ${family==='all'?'':`<small>${delta==='相近'?'與':'比'}同一位置在所有牌面的平均值${delta}。</small>`}
     ${facts([['過牌',1-g.bet/100,actionColors.call],['小注',g.small/100,raiseShade(0,2)],['大於四成池',(g.bet-g.small)/100,actionColors.raise]])}
     <small>小注指下注不超過四成底池。三項比例都以當下的完整範圍計算。</small>
-    ${note('翻前怎麼走到這裡？',`${historyText(m)}。翻牌底池 ${m.potBb}bb，SPR ${spr(m).toFixed(2)}。這組涵蓋 ${n.toLocaleString('en-US')} 類、${count.toLocaleString('en-US')} 種翻牌。`)}
+    ${note('翻前怎麼走到這裡？',`${historyText(m)}。翻牌底池 ${m.potBb}bb，SPR ${spr(m).toFixed(2)}。這組涵蓋 ${sample}。`)}
     <div class="mini">${preview(g.board)}</div>
     <a target="_blank" rel="noreferrer" href="${url.replace('BOARD',g.board)}">這張牌面的下注率為 ${pct(g.exampleBet)} ↗</a>${more}`;
 }
@@ -121,11 +124,13 @@ export function matchups(el,preset){
   function paint(){
     const showGrid=el.querySelector?.('.spot-grids')?.open;
     const m=get(s);
-    const error=!m?empty:reasons[m[s.role].status];
+    const subset=checkedReport(m,s.role);
+    const error=!m?empty:subset?'':reasons[m[s.role].status];
     const coverage=matches.filter(x=>x.depth===s.depth&&x.pot===s.pot&&x[s.role].groups).length;
     const value=(a,b)=>get(s,a,b)?.[s.role].groups?.[s.family]?.[s.metric];
-    const chart=error?'':positionPanel(s,m);
-    const available=!error&&hasSpread(m,s.role);
+    const chart=error?'':subset?checkedPanel(subset,s.family):positionPanel(s,m);
+    const depths=error||subset?'':depthPanel(s,palette(s.metric));
+    const available=!error&&!subset&&hasSpread(m,s.role);
     if(!available)s.spread=undefined;
     const link=()=>share(reportHash(m,s.role,s.family,s.metric,s.spread).replace('#matchups/','report/'));
     const grid=matrix(s,value,s.role.toUpperCase()+' 的'+metrics[s.metric],palette(s.metric));
@@ -136,12 +141,13 @@ export function matchups(el,preset){
       ${positionControls(s)}
       ${selectControl(s,'role','行動者',{oop:'OOP 先行',ip:'OOP 過牌後 IP'})}
       ${selectControl(s,'family','翻牌',display)}${selectControl(s,'metric','比較項目',metrics)}</div>
-      <div class="duo"><div>${chart||grid}
-      ${chart?`<details class="spot-grids compare-note" ${showGrid?'open':''}><summary>展開完整位置矩陣 · ${metrics[s.metric]}</summary>${grid}</details>`:''}
-      ${note('報表怎麼算？',`已收錄 ${coverage} / ${seats.length*(seats.length-1)/2} 組。每格從 1,755 類翻牌中挑出符合的牌面，按花色組合數加權，未再依手牌移除或過牌率調整。換位置或碼量時，加注尺寸和兩家的範圍都可能改變。OOP 先行與 IP 面對過牌是兩個決策，頻率不能直接相加。`)}</div>
-      <aside>${error?`<h3>${s.opener} vs ${s.defender} · ${s.pot}</h3><p>${error}。若翻前已全下，翻後也就沒有下注決策。</p>
-      ${matches.filter(x=>x.opener===s.opener&&x.defender===s.defender&&x[s.role].groups).map(x=>`<button class="secondary" data-pot="${x.pot}" data-depth="${x.depth}">${x.depth}bb · ${x.pot}</button>`).join('')}`:explain(s,m)}</aside></div>
-      ${error?'':link()+contrast(s,m)}
+      <div class="duo"><div>${chart||depths||grid}
+      ${chart&&depths?depths:''}
+      ${chart||depths?`<details class="spot-grids compare-note" ${showGrid?'open':''}><summary>展開完整位置矩陣 · ${metrics[s.metric]}</summary>${grid}</details>`:''}
+      ${checkedLinks(s)}
+      ${note('報表怎麼算？',`完整矩陣已收錄 ${coverage} / ${seats.length*(seats.length-1)/2} 組。每格從 1,755 類翻牌中挑出符合的牌面，按花色組合數加權，未再依手牌移除或過牌率調整。換位置或碼量時，加注尺寸和兩家的範圍都可能改變。OOP 先行與 IP 面對過牌是兩個決策，頻率不能直接相加。`)}</div>
+      <aside>${error?nearby(s,error):explain(s,m,subset)}</aside></div>
+      ${error?'':link()+(subset?`<a class="back" href="#line/${pathFor(m)}">回到翻前，查看最後跟注的範圍 →</a>`:contrast(s,m))}
       ${available?spreadPanel(s.spread):''}</section>`;
     const panel=el.querySelector?.('[data-spread-panel]');
     if(!panel)return;
@@ -167,14 +173,15 @@ export function matchups(el,preset){
     if(!button||!button.matches("[data-pot],[data-pair],[data-sweep]"))return;
     const {pair,pot,depth}=button.dataset;
     if(button.dataset.sweep){
-      const t=reportTrend(get(s),s.role,s.family,s.metric);
-      s[t.axis]=button.dataset.sweep;
+      if(button.closest('.match-depth'))s.depth=Number(button.dataset.sweep);
+      else s[reportTrend(get(s),s.role,s.family,s.metric).axis]=button.dataset.sweep;
     }
     if(pair) [s.opener,s.defender]=pair.split(':');
     if(pot)s.pot=pot;
     if(depth)s.depth=+depth;
     paint();
-    el.querySelector('[data-sweep][aria-pressed=true],.pair-grid [aria-pressed=true]')?.focus({preventScroll:true});
+    const focus=button.closest('.match-depth')?'.match-depth [aria-pressed=true]':'[data-sweep][aria-pressed=true],.pair-grid [aria-pressed=true]';
+    el.querySelector(focus)?.focus({preventScroll:true});
     if(pot||pair)el.querySelector('.duo').scrollIntoView({block:'start'});
   };
   paint();

@@ -287,9 +287,10 @@ export function sliceStudy(files){
     boards.files[name]=Array.isArray(source)?[]:{};
     if(name===spreadName)continue;
     if(!solver&&!ordered&&name!==equity){
-      const key=name.replace(/\.json$/,'');
+      // The verified zero-check subset is read only with the full report table.
+      const key=name==='report-checks.json'?'matchups':name.replace(/\.json$/,'');
       if(key==='meta'||key==='meta-boards'||/^[pb]-/.test(key))throw new Error('Reserved study slice name '+name);
-      bodies[key]={[name]:source};
+      (bodies[key]??={})[name]=source;
       continue;
     }
     if(ordered){

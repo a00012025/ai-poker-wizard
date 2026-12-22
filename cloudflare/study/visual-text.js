@@ -1,5 +1,7 @@
 import tables from './icm.json' with {type:'json'};
 import equity from './equity.json' with {type:'json'};
+import {checkedReport,checkedScope} from './checked-report.js';
+import {depthNote} from './report-depth.js';
 import reports from './matchups.json' with {type:'json'};
 import nodes from './data.js';
 import {historyText,boardText,stageText} from './notation.js';
@@ -154,16 +156,28 @@ function reportText(parts){
   if(!state)return null;
   const {depth,pot,opener,defender,role,family,metric,spread}=state;
   const m=lookup(reports,depth,pot,opener,defender);
-  if(!m?.[role].groups?.[family])return null;
+  const subset=checkedReport(m,role);
+  const p=subset??m?.[role],g=p?.groups?.[family];
+  if(!g)return null;
   const view=spread&&distribution(m,role,family,spread);
   if(spread&&!view)return null;
   const url=mark=>site+reportHash(m,role,family,metric,mark).replace('#matchups/','/report/');
   const extra=view?[spreadText(view,mark=>url(mark)+'.md')]:
     hasSpread(m,role)?['[比較同一家族的下注率分布與實際牌面]('+url('mean')+'.md)']:[];
-  const trend=reportTrend(m,role,family,metric),warning=raiseNote(m);
-  const p=m[role],g=p.groups[family];
+  const trend=subset?{rows:[]}:reportTrend(m,role,family,metric),warning=raiseNote(m);
+  const stack=subset?null:depthNote(state);
   const group=reportSample(family);
   const title=family==='all'?'全部翻牌':families[family];
+  const heading=`# 翻牌報表 · ${title} · ${depth}bb ${opener} × ${defender} ${pot}`;
+  const opening=`${chips}${order}ChipEV。翻後單挑，翻前最後加注者為 ${initiative(m)}。${historyText(m)}，${role==='ip'?m.oop.actor+' 過牌，':''}輪到 ${p.actor}（${role.toUpperCase()}）。`;
+  if(subset){
+    const scope=checkedScope(p,family);
+    return [heading,opening,warning,'## '+scope.title,scope.reason,scope.sample,
+      `${p.actor} 的${reportMetrics[metric]}為 ${g[metric]}%。下注 ${g.bet}%，其中小注占完整範圍 ${g.small}%，小注指不超過四成底池。攤牌權益 ${g.eq}%，EV ${g.ev}bb。`,
+      ...scope.anomaly,...scope.skipped.map(e=>e.text+' [查看先行者的解]('+e.url+')'),
+      `在 ${boardText(g.board)} 下注 ${g.exampleBet}%。[查看這張翻牌](${p.url.replace('BOARD',g.board)}) · [互動報表](${url()})`
+    ].filter(Boolean).join('\n\n');
+  }
   const matching=reports.filter(x=>x.opener===opener&&x.defender===defender&&x[role].groups?.[family]);
   const compare=rows=>md(['碼量','底池類型','翻前行動','底池 bb','SPR','下注','小注','過牌','Equity','EV bb'],
     rows.map(x=>{
@@ -171,15 +185,16 @@ function reportText(parts){
       return [x.depth+'bb',x.pot,historyText(x),x.potBb,spr(x).toFixed(2),a.bet+'%',a.small+'%',+(100-a.bet).toFixed(2)+'%',a.eq+'%',a.ev];
     }));
   return [
-    `# 翻牌報表 · ${title} · ${depth}bb ${opener} × ${defender} ${pot}`,
+    heading,
     ...(warning?[warning]:[]),
     `${p.actor} 的${reportMetrics[metric]}為 ${g[metric]}%，全部翻牌平均為 ${p.groups.all[metric]}%。`,
-    `${chips}${order}ChipEV。翻後單挑，翻前最後加注者為 ${initiative(m)}。${historyText(m)}，${role==='ip'?m.oop.actor+' 過牌，':''}輪到 ${p.actor}（${role.toUpperCase()}）。`,
+    opening,
     `這組有 ${group.n.toLocaleString('en-US')} 類、${group.count.toLocaleString('en-US')} 種實體翻牌。每份完整報表使用 1,755 類，還原花色組合數加權，未按手牌移除或 OOP 過牌率加權。OOP 先行，IP 只看面對過牌的節點。`,
     '小注為不超過 40% 底池的下注，佔全範圍的比例，已包含在總下注內。SPR 是有效後手除以底池。僅列已取得完整報表的組合，深度、加注尺寸與範圍可能一起改變。',
     ...(trend.rows.length?[trend.title,trend.headline,trend.detail,trend.context,
       md(['位置',reportMetrics[metric]],trend.rows.map(r=>[r.key,r.value+'%']))]:[]),
     '## 同一底池類型換碼量',
+    ...(stack?[stack.headline,stack.detail]:[]),
     compare(matching.filter(x=>x.pot===pot).sort((a,b)=>a.depth-b.depth)),
     '## 同一碼量換底池類型',
     compare(matching.filter(x=>x.depth===m.depth)),
