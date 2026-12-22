@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleById} from './study/catalog.js';
 import nodes from './study/data.js';
+import {replay} from './study/notation.js';
 import {lessonStudy} from './study/lesson-study.js';
 import {handFrequency} from './study/hand-classes.js';
 
@@ -53,13 +54,17 @@ test('30bb KJs leaves the small blind once, then the big blind flips KJs and AJo
   assert.deepEqual(close,[-1.102,.005,.259,2.127]);
   assert.equal(entry('shove').next.id,'core-field-cold-kings');
   const {lesson}=entry('kings');
-  assert.deepEqual(lesson.nodeIds.slice(0,3).map(id=>nodes[id].actor),['SB','BB','CO']);
-  for(const id of lesson.nodeIds){
+  const actors=['SB','BB','CO','BTN','SB','BB','CO'];
+  const jamFrom=['BTN','BTN','BTN',undefined,undefined,'SB','SB'];
+  for(const [i,id] of lesson.nodeIds.entries()){
     const n=nodes[id];
     assert.equal(n.gametype,'MTTGeneral');
     assert.equal(n.depth,30);
-    assert.match(n.line[0],/^F-F-F-F-R2\.1(?:-F)?(?:-RAI(?:-F){0,2})?$/);
-    assert.ok(!n.line[0].includes('C'));
+    const {next,events}=replay(n);
+    assert.equal(n.actor,actors[i]);
+    assert.equal(next,n.actor);
+    assert.equal(events.find(a=>a.jam)?.seat,jamFrom[i]);
+    assert.deepEqual(events.filter(a=>a.code!=='F'&&!a.jam).map(a=>[a.seat,a.code]),[['CO','R2.1']]);
   }
 });
 
