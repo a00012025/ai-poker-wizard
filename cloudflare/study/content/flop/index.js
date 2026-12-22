@@ -49,6 +49,7 @@ import {flopHjLessons} from './flop-hj-lessons.js';
 import {openerButtonComparisons} from './opener-btn-comparisons.js';
 import {openerButtonBackdoor} from './opener-btn-backdoor.js';
 import {openerButtonUnderpairs} from './opener-btn-underpairs.js';
+import {openerButtonHijack} from './opener-btn-hijack.js';
 import {fourBoundaryLessons} from './four-boundary-lessons.js';
 import {fourbet} from './fourbet.js';
 import {lateThreebetLessons} from './late-threebet-lessons.js';
@@ -134,6 +135,8 @@ export const topics=[
     name:'HJ 遇到 BTN，平跟和 3bet 差在哪？',summary:'兩個位置都不變。當 BTN 翻前從平跟換成加注，HJ 過牌還能代表哪些牌？'},
   {key:'opener-btn-nines',list:[...openerButtonComparisons,openerButtonBackdoor,openerButtonUnderpairs],
     name:'BTN 平跟，開池者在什麼牌面能先打？',summary:'換一個點數，從 A9o、KJo 和 J9o 查出哪一家多了頂對、兩對或最大順。再看小注打出來以後，A5s 和小口袋對怎麼回應。'},
+  {key:'opener-btn-hearts',list:openerButtonHijack,
+    name:'40 到 100bb，HJ 遇到按鈕平跟',summary:'從一張紅心拆開 KJ 的勝率，再拿掉七組 A9o。最後看 JT 變成頂兩對，為什麼整體反而少下注。'},
   {key:'reraise-depth-royal',list:reraiseFour,
     name:'CO 再加注，按鈕跟進 4bet 底池',summary:'從 JT7 上的紅心 AK，看到 K42 和 Q42 的踢腳，再換成三張紅心，看看什麼時候連 A 高同花都只剩一張能救。'},
   {key:'flop-four-price',list:flopFourLessons,

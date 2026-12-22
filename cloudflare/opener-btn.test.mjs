@@ -63,22 +63,26 @@ test('KQ and AQ have similar equity after the HJ check but remove different ace-
   assert.deepEqual(flat,[0,100,96.5,73.5]);
 });
 
-for(const [slug,depth,opener,hand,family,left,right] of [
+for(const [slug,depth,opener,hand,family,left,right,series='nines'] of [
   ['nines',20,'CO','A9o','small','7h5d2c','9h5d2c'],
   ['paired',80,'HJ','KJo','pairHigh','AdAc9h','AdAcKh'],
-  ['straight',80,'CO','J9s','gap1','Th8d7c','Th9d7c']
+  ['straight',80,'CO','J9s','gap1','Th8d7c','Th9d7c'],
+  ['hearts',40,'HJ','KJo','mono','QhJhTh','AhQhTh','hearts'],
+  ['ace-nine',60,'HJ','A9o','aceDry','Ah6d5c','Ah9c6d','hearts'],
+  ['two-pair',100,'HJ','KQo','run','QhJdTc','JdTc9h','hearts']
 ]){
   test(slug+' restores the exact BTN flat and the matched board pair from both article formats',()=>{
     const id='opener-btn-'+slug,entry=article(id),l=entry.lesson;
     const {nodeIds,examples}=lessonStudy(l).controls;
     const expected={depth,pot:'SRP',opener,defender:'BTN',role:'oop',family,spread:'matched'};
     assert.deepEqual(l.matchup,expected);
-    assert.equal(entry.chapter.key,'opener-btn-nines');
+    assert.equal(entry.chapter.key,'opener-btn-'+series);
     const first='d'+depth+'-'+opener+'-BTN-2',n=nodes[first];
     assert.deepEqual([nodeIds[0],examples[0]],[first,hand]);
     assert.ok(n.hands[hand].freq[n.actions.findIndex(a=>a.code==='C')]>0);
     assert.ok(nodeIds.includes(n.parent));
     assert.equal(nodeIds.length,new Set(nodeIds).size);
+    for(const [i,node] of nodeIds.entries())assert.ok(nodes[node].hands[examples[i]]?.reach>0,node);
     const m=reportFor(first),{peer,item}=distribution(m,'oop',family,'matched');
     assert.deepEqual([peer.board,item.board],[left,right]);
     const hash=reportHash(m,'oop',family,'bet','matched');
@@ -159,4 +163,38 @@ test('44 and 55 account for almost all the A72 equity gap between 33 and 66 in p
   assert.deepEqual(raises,[103,87,87,87]);
   assert.deepEqual(price,[.0044,-.1496,-.0712,-.732]);
   assert.deepEqual(depth,[28.5,41.8,1.1,22.7]);
+});
+
+test('HJ has fewer flushes on both monotone flops while straights flip, and KhJd has a redraw even without BTN made flushes',()=>{
+  const [bets,flush,straight,remove,fixed,opposed,twotone,reversed]=charts('opener-btn-hearts');
+  assert.deepEqual(bets,[49.59,6.4,45.88,5.53]);
+  assert.deepEqual(flush,[6.67,8.07,5.31,6.28]);
+  assert.deepEqual(straight,[27.24,5.895,15,13.8]);
+  assert.deepEqual(remove,[12.28,7.435,1,0]);
+  assert.deepEqual(fixed,[76.71,90.21,82.6,93.01]);
+  assert.deepEqual(opposed,[50,68.18,31.82,66.26]);
+  assert.deepEqual(twotone,[3.93,33.04,53.18,52.28]);
+  assert.deepEqual(reversed,[30.64,10.55,4.33,5.73]);
+});
+
+test('seven offsuit A9 combos change the 60bb two-pair lead; at 100bb removing them still leaves HJ ahead on A97',()=>{
+  const [bets,flat,top,omit,holding,pair,deep]=charts('opener-btn-ace-nine');
+  assert.deepEqual(bets,[30.58,56.02,51.15,52.89]);
+  assert.deepEqual(flat,[23.9,13.6,0,0]);
+  assert.deepEqual(top,[4.41,4.64,6.12,4.55]);
+  assert.deepEqual(omit,[4.41,6.12,4.53,4.07]);
+  assert.deepEqual(holding,[78.87,89.92,85.01,84.71]);
+  assert.deepEqual(pair,[32.77,50.2,29.62,53.41]);
+  assert.deepEqual(deep,[50,24.23,4.84,4.15]);
+});
+
+test('HJ has 24 straights on each connected board; turning bottom two into top two reverses the range trend for JsTs',()=>{
+  const [bets,straight,nuts,paired,omit,depth,short]=charts('opener-btn-two-pair');
+  assert.deepEqual(bets,[56.53,18.79,22.33,0.43]);
+  assert.deepEqual(straight,[24,7.9,24,16.26]);
+  assert.deepEqual(nuts,[16,1.92,16,11.44]);
+  assert.deepEqual(paired,[69.16,71.6,19.4,63.1]);
+  assert.deepEqual(omit,[71.72,71.76,71.57,77.07]);
+  assert.deepEqual(depth,[73.23,31.94,68.98,71.05]);
+  assert.deepEqual(short,[68.87,43.64,4.51,7.19]);
 });

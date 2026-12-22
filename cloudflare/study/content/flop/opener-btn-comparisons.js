@@ -1,14 +1,12 @@
 import {chart} from '../../lesson-chart.js';
-import {pct} from '../../frequency.js';
-import {boards,lesson,spot} from './opener-btn-study.js';
-import {caller,count,equity,flow,group,larger,range,shares,sizes,topPair,versus} from './short-report-study.js';
+import {boards,flat,lesson,spot,straightMass} from './opener-btn-study.js';
+import {count,equity,flow,group,larger,range,shares,sizes,topPair,versus} from './short-report-study.js';
 
 const depths=[20,30,50,80];
 const low=spot(20,'CO','small'),hijack=spot(20,'HJ','small');
 const seats=['UTG','LJ','HJ','CO'];
 const eights='8s8d',tens='TsTd';
 const checkEights=keep=>boards(low).map(({board,label})=>[label+(keep?' 拿掉 9x':' 原本'),equity(low,'BTN',board,eights,keep)]);
-const flat=(m,h)=>pct(caller(m),a=>a.code==='C',h);
 
 const nines=lesson('nines',[
   [low,'A9o','88'],[hijack,'K9s','88'],[spot(20,'LJ','small'),'A9o','88'],
@@ -141,8 +139,6 @@ const paired=lesson('paired',[
 });
 
 const gap=spot(80,'CO','gap1'),middle=spot(80,'HJ','gap1'),earlier=spot(80,'LJ','gap1');
-const straightMass=m=>boards(m).flatMap(({label,board})=>[m.opener,'BTN'].map(p=>
-  [label+' · '+p,count(range(m,p,board),r=>r.category===4)]));
 
 const straight=lesson('straight',[
   [gap,'J9s','J9o'],[middle,'QTo','QTo'],[earlier,'KJo','KTo']
