@@ -183,7 +183,7 @@ const three={
       ],
       chart:chart('大盲拿 AA，在 26.9bb 直接推 17.3bb',()=>earlier.flatMap((id,i)=>
         [['無梅花','AsAh'],['有 A☘️','AcAh']].map(([label,c])=>[histories[i]+' · '+label,rate(id,c,'RAI')])),
-        '第一手 A♠️A❤️ 推和過的 EV 只差 0.028bb。少用尺寸的 EV 也有求解誤差，不需要照著頻率硬分每一副 AA。','jam')
+        '第一手 A♠️A❤️ 推和過的 EV 只差 0.028bb。很少選的 2.7bb 反而比推多約 0.132bb。小差距可能受收斂精度影響，不需要照著頻率硬分每一副 AA。','jam')
     },
     {
       title:'換到 BTN，只差一個踢腳',

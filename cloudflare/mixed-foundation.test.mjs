@@ -46,7 +46,7 @@ test('on 765 the player with the higher range average loses the very top of the 
   assert.deepEqual(view.BTN.averages,['50.0%','52.1%']);
   assert.deepEqual(view.BTN.examples.find(e=>e.key==='AsAh').values,[76.4,70.8]);
   assert.deepEqual(view.HJ.examples.find(e=>e.key==='AsAh').values,[74.2,82.2]);
-  const [over,high,wet,play,shove,delta]=columns(l);
+  const [over,high,wet,play,shove,,delta]=columns(l);
   assert.deepEqual(over,[4.2,18.5]);
   assert.deepEqual(high,[99.2,.8,99.4,.6]);
   assert.deepEqual(wet,[5.2,10.3,7.8,1]);
@@ -68,4 +68,31 @@ test('in a 4bet pot only the acting range is filtered by the first flop action',
   assert.deepEqual(all,[34,87,55.4,7.4,0]);
   assert.deepEqual(pairs,[38,31.9,82.2,100,19.1,92.5]);
   assert.deepEqual(profit,[-.003,.151,-.006,.149]);
+});
+
+test('the same suited ace can dominate a specific AK yet have less equity against the whole bet',()=>{
+  const l=lesson('ace-five');
+  assert.ok(l);
+  const view=lens(l);
+  const [arrive,kick,composition,wet,raise,delta]=columns(l);
+  assert.deepEqual(arrive,[52,80.7,85.6,100]);
+  assert.deepEqual(kick,[17,92,83.5,22.6]);
+  assert.deepEqual(composition,[41.9,54.4]);
+  assert.deepEqual(wet,[83.5,51.7,15.9,8.8]);
+  assert.deepEqual(raise,[1.4,99.1,96.3,.5]);
+  assert.deepEqual(delta,[-.138,.167,-.121,-.483]);
+  assert.deepEqual(view.SB.examples[0].values,[62.6,50.3]);
+  assert.deepEqual(view.LJ.examples[0].values,[89.2,47.7]);
+});
+
+test('the BB price comparison follows two real bets after SB check-raises and catches a nine',()=>{
+  const article=core.find(l=>l.id==='core-turn-raise-seats');
+  const pre='iso-Ks7d2h-X-vs-R2-vs-R5p95-C-9c-vs-R';
+  for(const price of ['5','9p95'])assert.ok(article.nodeIds.includes(pre+price));
+  assert.deepEqual(columns(article).at(-1),[57.6,0,100,100]);
+});
+
+test('after checking, only a specific part of the original BTN betting range remains on 765',()=>{
+  const replies=columns(lesson('overpairs')).at(-2);
+  assert.deepEqual(replies,[3.24,0]);
 });

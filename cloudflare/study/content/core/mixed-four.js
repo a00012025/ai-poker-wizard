@@ -2,7 +2,11 @@ import {chart} from '../../lesson-chart.js';
 import {pct} from '../../frequency.js';
 import {dealLesson} from '../../lesson-study.js';
 import {portion} from './board-measures.js';
-import {rate,margin} from './turn-measures.js';
+import nodes from '../../data.js';
+import {showdownRates} from '../../runout.js';
+import {jointDeal} from '../../deal-mass.js';
+import {legalReplies} from '../../reply-weights.js';
+import {rate,margin,percent} from './turn-measures.js';
 
 const topic='mixed_flop';
 const co='f80-co-btn-7d6c5c';
@@ -34,7 +38,7 @@ const ten=dealLesson(quarter,'ThTd',[co,slow,firstRaise,fourBet,stay],{
       title:'CO 打這一注，對手的牌要重新算一次',
       paragraphs:[
         '換到 CO 的座位。AA 和 KK 都是一路加到 21bb，看到 7🔷6☘️5☘️，這兩對還是超對。AA 大概一半會打 11.1bb，KK 打這一注的比例還要更高。',
-        '現在把 CO 的整段範圍分成過牌和打 11.1bb 兩部分。各自算一遍，來到這裡的兩家真的發得出這四張底牌時，CO 拿到 AA 或 KK 的機率有多高？',
+        '從 CO 的幾種打法裡，挑過牌和打 11.1bb 來比。各自算一遍，來到這裡的兩家真的發得出這四張底牌時，CO 拿到 AA 或 KK 的機率有多高？',
         '如果 CO 過牌，大致是每七次一次。打了這一注，變成差不多每四次一次。按鈕位拿在手上的 TT 沒變，眼前這一批對手卻已經不同了。'
       ],
       chart:chart('翻牌第一個動作過後，AA 和 KK 占 CO 的比例',()=>[slow,quarter].map((id,i)=>[
@@ -62,7 +66,7 @@ const ten=dealLesson(quarter,'ThTd',[co,slow,firstRaise,fourBet,stay],{
             ThTd:'同一副 TT 面對的仍然是 BTN 還沒行動的範圍。換到另一個位置，情況就不一樣了。',
             '9h9d':'兩個圓點在同一條垂直線上，柱子卻不一樣。改變的是 CO 分配到兩個動作的其他手牌。',
             '8h8d':'固定 CO 拿到這一副 88，按鈕位還沒說話，權益不會因為自己先下注就變好。',
-            AsAh:'自己打小注和過牌時，A♠️A❤️ 先面對相同對手。等到有人加注，才需要再算一次。'
+            AsAh:'自己打小注和過牌時，A♠️A❤️ 先面對相同對手。等到 BTN 跟注或加注，再算一次。'
           },pattern:'CO 兩次的範圍平均不同，但固定 CO 的某一手牌，它要面對的 BTN 範圍還沒改變。'}
         }
       }
@@ -103,4 +107,123 @@ const ten=dealLesson(quarter,'ThTd',[co,slow,firstRaise,fourBet,stay],{
   rule:'先辨認哪一家的範圍剛被動作篩過，再比較同一副牌的權益和不同打法的 EV。'
 });
 
-export const mixedFour=[ten];
+
+const lj=['f80-lj-sb-Ad6s2h','f80-lj-sb-7d6c5c'];
+const facing=lj.map(k=>k+'-B');
+const blind='d80-LJ-SB-2',pressure='d80-LJ-SB-3',defend='d80-LJ-SB-4';
+const boards=['A🔷6♠️2❤️','7🔷6☘️5☘️'];
+const draw=(id,hero,other)=>percent(showdownRates(nodes[id].board,hero,[other])[0]);
+const twoHands=read=>['As5s','AsQs'].flatMap((c,i)=>facing.map((id,j)=>[
+  (i?'A♠️Q♠️':'A♠️5♠️')+' · '+(j?'765':'A62'),read(id,c)
+]));
+
+function aceWeight(id,hero){
+  const rows=legalReplies(hero,jointDeal(id).find(p=>p.pos==='LJ').rows);
+  const mass=list=>list.reduce((sum,r)=>sum+r.reach,0);
+  return percent(mass(rows.filter(r=>r.key.includes('A')))/mass(rows));
+}
+
+const five=dealLesson(facing[0],'As5s',[...lj,...lj.map(k=>k+'-X'),facing[1],blind,pressure,defend],{
+  id:'core-mixed-ace-five',topic,title:'A5s 中頂對只跟，怎麼剩一對 5 反而加注？',
+  aim:'用同一個對手、同一個價錢，拆開對單一手牌的勝率和對下注範圍的權益',
+  tags:['ChipEV','80bb','LJ','SB','4bet','底對','過牌加注','保護'],
+  intro:'80bb，LJ 先開到 2.3bb，小盲加到 10.3bb。大盲棄牌，LJ 又加到 22bb，小盲跟。兩家都有 58bb，底池 46bb。翻牌小盲過牌，LJ 打 4.6bb。',
+  question:'你在小盲拿 A♠️5♠️。一次翻出 A🔷6♠️2❤️，一次翻出 7🔷6☘️5☘️。哪一次更想加到 22.8bb？',
+  feedback:'先各找兩手對手真的會打的牌。只要知道對面比較常拿哪一手，就可以開始想，這兩種一對各自希望對手怎麼做。',
+  sections:[
+    {
+      title:'先確認這一手真的會跟到翻牌',
+      paragraphs:[
+        'LJ 開池，A5s 在小盲一半左右會加到 10.3bb。等到 LJ 再加，原本加進去的 A5s 有約八成跟下來，剩下拿去推。',
+        '所以前面兩個頻率要乘起來。原本四組 A5s，約一半選擇 3bet，再留下八成，翻牌發出以前大約有 1.67 組。等到牌面有一張 A 或一張 5，還要再扣掉和它同花色的那一組。',
+        '順便選一手可以比較的 AQs。小盲比較常拿它 3bet，遇到 4bet 全部跟。兩手牌都會走到這裡，拿到 AQs 的機會原本就多一些。'
+      ],
+      chart:chart('小盲的兩個決定，第二步只看已經做了 3bet 的牌',()=>['A5s','AQs'].flatMap(h=>[
+        [h+' 加到 10.3bb',pct(blind,a=>a.code==='R10.3',h)],[h+' 跟到 22bb',pct(defend,a=>a.code==='C',h)]
+      ]),'圖上各自四捨五入。估算組數時使用每一步留下來的手牌權重。',['raise','call','raise','call'])
+    },
+    {
+      title:'如果知道 LJ 有 AK，哪一種一對比較好？',
+      paragraphs:[
+        '先把對手翻開，假設他拿 A❤️K❤️。兩桌的大盲都已經棄牌，這手 AK 在兩個翻牌都真的會打 4.6bb。',
+        'A 高面，兩家中頂對，對方的 K 比 5 大。轉牌來一張 A，兩家一起中三條，自己還是受制於踢腳。換到 765，你的 5 已經中一對。轉牌來一張 A，換你兩對，對方才剛中頂對。',
+        '這時候再把 LJ 的底牌換成 K❤️K🔷，兩手的處境整個對調。原本不好打的頂對領先一大截，剛才很喜歡的底對，現在大部分時候都要去追。'
+      ],
+      chart:chart('小盲拿 A♠️5♠️，對指定手牌直接攤牌',()=>facing.flatMap((id,i)=>
+        [['A❤️K❤️','AhKh'],['K❤️K🔷','KhKd']].map(([label,c])=>[(i?'765':'A62')+' 對 '+label,draw(id,'As5s',c)])),
+        '固定四張底牌和三張公牌，再把剩下 45 張牌選兩張。每一列算 990 種轉河組合，平分底池算一半。')
+    },
+    {
+      title:'把 AK 和 KK 放回對手的下注範圍',
+      paragraphs:[
+        '先扣掉自己手上的 A♠️ 和 5♠️，再按 LJ 翻前做 4bet 和翻牌打 4.6bb 的次數加權。在 A 高面，他帶著至少一張 A 的機會不到一半。除了剛才的 KK，QQ、JJ 和沒中的 K 高都有機會打小注。',
+        '換到三連面，對方有 A 的比例反而更高了。少了一張公牌 A 的限制，更多 Ax 可以出現。可是同樣有 A，AK 這次連一對都沒有，AA 卻還是超對。',
+        '這裡也能看出只加總 Ax 會漏掉什麼。要把每一手牌和公牌重新配對，才知道這些 A 裡面，哪些贏過自己，哪些是自己希望它付錢的牌。'
+      ],
+      chart:chart('小盲固定 A♠️5♠️，LJ 打小注時有一張以上 A 的機率',()=>facing.map((id,i)=>[boards[i],aceWeight(id,'As5s')]),
+        '這一步已經看到下注。不能拿 LJ 翻前全部開池的牌當成分母。')
+    },
+    {
+      title:'底對贏了 AK，怎麼整體勝率還比較低？',
+      paragraphs:[
+        '回到圖上看小盲。對整段小注，頂對有 62.6% 權益，底對約 50.3%。剛才拿來比較的那一副 A❤️K❤️，並沒有占到對手全部手牌。',
+        '點到 LJ，跟著 A❤️K❤️ 看一次。這一次對手是整段小盲過牌的範圍，裡面有一批比 5 大的口袋對，也有沒中的兩張高牌。765 上這副 AK 的權益還有 47.7%。',
+        '剛才如果只拿 A♠️5♠️ 和 A❤️K❤️ 對打，AK 的權益只有約 16.5%。兩個答案差了三十幾個百分點。每次看到一個勝率，先問它到底在和誰打。'
+      ],
+      boardLesson:{
+        title:'指定自己拿的牌，另外一家恢復成整段範圍',stage:'兩桌都是小盲先過，LJ 在 46bb 的底池裡打 4.6bb。',
+        frames:facing.map((id,i)=>({id,label:boards[i]})),
+        players:{
+          SB:{label:'小盲看小注',hands:{
+            As5s:'一桌有頂對，一桌有底對。即使在後一桌贏過沒有梅花的 AK，對方還有很多比較大的口袋對。',
+            AsQs:'換到三連面，A 和 Q 都沒成對。對沒有梅花的 AK，兩次都受制於踢腳。',
+            KcQc:'第一桌連續來兩張梅花也無法成花。第二桌只要再來一張梅花就成花，仍要注意對方的 A 高同花。',
+            KhQh:'兩次都是 K 高，對面有許多 A。紅心在三連面沒有成花的機會。'
+          },pattern:'小盲面對 4.6bb，整段權益從約 31% 提高到 41%。A5s 卻往另一個方向移動。'},
+          LJ:{label:'LJ 打小注',hands:{
+            AhKh:'頂對頂踢腳換成兩張高牌。要看清楚，這裡是和小盲過牌的所有牌比。',
+            AcKc:'三連面有兩張梅花，多了最大同花聽牌。兩組 AK 的差距就這樣拉開。',
+            AsAh:'就算都是 AA，在 A 高面是暗三條，到了三連面只剩一對。',
+            KsKh:'A 高面上輸給有 A 的牌，到了三連面又變成很大的超對。'
+          },pattern:'固定某一副 AK 以後，手上的 A 和 K 要從小盲的可能組合裡扣掉。'}
+        }
+      }
+    },
+    {
+      title:'同樣是 AK，只要換個花色就差很多',
+      paragraphs:[
+        '現在固定 765，再把對手拿的紅心 AK 換成梅花 AK。他除了有 K 可以反超，還多了最大同花聽牌。底對剛才還領先很多，現在已經很接近五五波。',
+        '再把小盲手裡的 5 換成 Q。你失去原本就有的那一對，補 A 也只能兩家一起中頂對。對面同樣拿 AK，原來願意拿去加注的一手牌，現在少了很多即使對方不蓋還能贏的機會。',
+        '所以想靠下注打掉一些權益，不能只算自己現在有多常領先。對方如果真願意留在底池裡，他的牌能靠哪幾張反超，你又靠哪幾張贏回來？'
+      ],
+      chart:chart('只看 7🔷6☘️5☘️，小盲直接攤牌的權益',()=>['As5s','AsQs'].flatMap((c,i)=>
+        [['紅心','AhKh'],['梅花','AcKc']].map(([label,v])=>[(i?'AQ':'A5')+' 對 '+label+' AK',draw(facing[1],c,v)])),
+        '小盲兩副都是黑桃。這次又指定了對手手上的兩張牌，和上面圖裡整段範圍的分母不同。')
+    },
+    {
+      title:'誰願意把底池加大？',
+      paragraphs:[
+        '翻回 A 高面。A♠️5♠️ 領先 KK、QQ 時不太怕它們再看一張。加注卻會讓一部分輸給你的牌離開，留下 AK 這類踢腳比較好的牌。這一手約 99% 只跟。',
+        '換到 765，A♠️5♠️ 的一對 5 還能贏過不少兩張高牌，但多發一張有很多機會讓對手改善。面對同樣的小注，這一手卻有約 99% 加到 22.8bb。和剛才選擇跟注的比例幾乎剛好相反。',
+        '再看 A♠️Q♠️。在 A 高面有更好的踢腳，加到 22.8bb 的比例超過九成。到了三連面，幾乎全部只跟。把兩手一起看，就比較容易分辨哪一邊在向更差的成牌收錢，哪一邊更需要把還有機會反超的牌打走。'
+      ],
+      chart:chart('小盲面對 4.6bb，過牌加到 22.8bb 的比例',()=>twoHands((id,c)=>rate(id,c,'R22.8')),
+        '這一條線是加到 22.8bb，身後還有 35.2bb。對手可以跟注，也可以再加注。','raise')
+    },
+    {
+      title:'用跟注當基準，頻率的反轉值多少？',
+      paragraphs:[
+        '小盲如果只跟，補 4.6bb 後底池是 55.2bb。假設後面都免費發完，約 8.3% 就夠跟。剛才兩手牌對整段下注都有超過，真正要比較的是跟注和加注誰比較好。',
+        '固定手裡的黑桃 A5，一桌加注少賺約 0.14bb，另一桌多賺約 0.17bb。兩桌的頻率幾乎整個倒過來，籌碼上的差別卻都不到半個大盲。',
+        'A 高面那副 AQs，跟注的 EV 甚至略高於最常選的加注。這種小差距可能受求解精度影響，別用小數點替某個頻率找一個剛好說得通的故事。'
+      ],
+      chart:chart('加到 22.8bb 的 EV，扣掉平跟的 EV',()=>twoHands((id,c)=>margin(id,c,'R22.8','C')),
+        '正數表示加注比較好。單看兩種打法各自出現幾次，很難知道改選另一個選項的代價。','raise','bb')
+    }
+  ],
+  transfer:'下一次看到一手底對先加注，能不能直接解讀成「不想看到轉牌，所以拿來詐唬」？',
+  resolution:'先把你能贏、卻可能反超的高牌找出來。打走這些牌有保護作用。有些聽牌跟進來，底對現在仍然領先，也有機會靠兩對或三條改善。兩種效果可能同時存在。',
+  rule:'用指定的兩手牌弄懂一種對抗，再把其他真的會下注和繼續的牌放回來。比較 EV，才知道這個差別在實戰中值得花多少注意力。'
+});
+
+export const mixedFour=[ten,five];

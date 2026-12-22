@@ -1,7 +1,7 @@
 import {chart} from '../../lesson-chart.js';
 import {pct} from '../../frequency.js';
 import {dealLesson} from '../../lesson-study.js';
-import {portion} from './board-measures.js';
+import {portion,remaining} from './board-measures.js';
 import {rate,margin,bets} from './turn-measures.js';
 
 const topic='mixed_flop';
@@ -85,7 +85,8 @@ const eights=dealLesson(srp,'8h8d',[reraised,...ace.map(k=>k+'-X'),...acesFacing
       paragraphs:[
         '第一桌，BTN 在 6.7bb 打 1.35bb。第二桌，在 15.1bb 打 1.5bb。面額很接近，但後者只打了底池的一成，等於給了 HJ 更便宜的價格。',
         '8❤️8🔷 在兩桌都常常付錢看轉牌，主動加注的部分卻幾乎消失。換成 A♠️9♠️ 剛好反過來。在單加注池，大部分先跟，到了 3bet 底池，九成多會加到 7.45bb。',
-        'A9s 的攤牌權益略降，加注卻增加，為什麼？還要把 BTN 打小注的頻率放回來。拿 88 這種牌，對手真的會用來打一成池，A9 就有一批希望現在收錢、又不想讓它便宜看兩張的對象。'
+        'A9s 的攤牌權益略降，加注卻增加，為什麼？還要把 BTN 打小注的頻率放回來。對手連 88 也常打一成池。面對這些牌，A9 有機會先收一筆或讓它們放棄追牌。至於 88 會不會跟加注，還得看它面對的下一個決定。',
+        '這裡有個數字值得一起看。第二桌 A♠️9♠️ 雖然常加注，平跟的 EV 卻約有 14.90bb，加注約 14.87bb。差距只有 0.023bb，可能來自求解誤差，兩種打法的價值很接近。'
       ],
       chart:chart('HJ 過牌，面對兩個小注時主動加注的比例',()=>['8h8d','As9s'].flatMap((c,i)=>
         acesFacing.map((id,j)=>[(['88','A9s'][i])+' · '+['1.35bb','1.5bb'][j],rate(id,c,j?'R7.45':'R4.45')])),
@@ -194,10 +195,22 @@ const overpairs=dealLesson(connected[0],'8h8d',[connected[1],...connected.map(k=
       paragraphs:[
         '先想像 BTN 有兩張沒中的高牌，例如 K🔷Q❤️。這一手通常會過牌，約一成會打剛才的 3.8bb。88 現在領先，轉牌一張 K 或 Q 就很難打了。讓對方蓋牌，收下已經放進來的 3.8bb，還能把那幾張可能反超的牌一起打掉。',
         '再換成 AA 面對同一副 KQ。轉牌出 K 或 Q，對方好不容易中一對，你反而有機會再收一筆。兩手超對對同一張轉牌的期待，已經不一樣了。',
-        '就算對手拿著會留下的大口袋對，88 還能抽順。自己又拿走兩張 8，比 AA 少碰到一部分 98。這些理由放在一起，才有辦法解釋為什麼 88 雖然權益比較低，卻願意先把錢打進去。'
+        '再回來檢查一個常聽到的理由。自己拿了兩張 8，確實會少碰到 98。這一手擋住最大順，會是推的原因嗎？'
       ],
       chart:chart('3bet 底池，HJ 過牌面對 3.8bb，直接推的頻率',()=>wetHands.map(([label,c])=>[label,rate(defending,c,'RAI')]),
         '三手都指定花色，依序是 8❤️8🔷、A♠️A❤️、9♠️8♠️。小數頻率可能受收斂精度影響。','jam')
+    },
+    {
+      title:'拿走兩張 8，真的有擋到最大順嗎？',
+      paragraphs:[
+        '先找到 BTN 的 98s。翻前這手牌已經很少 3bet，翻牌遇到 HJ 過牌，剩下的 98s 又全都選擇過牌或打 1.5bb。打到 3.8bb 的這一批裡，已經找不到 98s 了。',
+        '假如剛才只看牌面，會以為自己有兩張 8 就能擋住一半的同花 98。現在才知道，無論拿 88 或 AA，都碰不到這手順子。拿走兩張 8 在這一點上沒有多賺。',
+        '扣掉 8❤️8🔷，BTN 打 3.8bb 的牌約有 8.34 組。裡面約 3.24 組是 99 到 AA，將近四成。現在落後這些大對子，還能靠 4 或 9 成順，這個好處才真的用得上。'
+      ],
+      chart:chart('HJ 拿 8❤️8🔷，BTN 打 3.8bb 還有多少組？',()=>[
+        ['99 到 AA',remaining(defending,'8h8d',['99','TT','JJ','QQ','KK','AA'])],
+        ['98s',remaining(defending,'8h8d',['98s'])]
+      ],'先看這一次下注還剩哪些牌，再決定手裡的阻擋牌有多少用處。',null,' 組')
     },
     {
       title:'把全下和跟注的價值放回來',
