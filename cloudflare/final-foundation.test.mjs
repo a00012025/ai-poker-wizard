@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
+import {rate} from './study/third-weights.js';
 import tables from './study/icm.json' with {type:'json'};
 import {baseline,featuredStrategy,strategyLines,strategyTables} from './study/strategy-panel.js';
 import {lessonExample} from './study/learning.js';
@@ -146,4 +147,50 @@ test('Switching sides in the replay shows cards held by that player in the examp
     const l=lesson(slug),group=l.nodeIds.map(id=>nodes[id]);
     assert.equal(lessonExample(l,group)(nodes[key]),hand,key);
   }
+});
+
+const amounts=text=>[...text.matchAll(/(\d+(?:\.\d+)?)bb/g)].map(([,amount])=>Number(amount));
+
+test('KQs dominates a shoving hand on each of its two top-pair ranks',()=>{
+  const example=lesson('catch').sections[4].paragraphs[2];
+  const hands=[...new Set(example.match(/[AKQJT2-9]{2}o/g))];
+  assert.deepEqual(hands.map(h=>h[0]).sort(),['K','Q']);
+  for(const hand of hands){
+    assert.ok('JT98765432'.includes(hand[1]));
+    assert.equal(rate('t17636-BTN','R15',hand),100);
+  }
+});
+
+test('AJo faces lower one-pair aces from the actual UTG+1 open on A83',()=>{
+  const example=lesson('resteal').sections[1].paragraphs[0];
+  const lower=example.split('。')[0].match(/A[T2-9][so]/g);
+  assert.equal(lower.length,3);
+  for(const hand of lower){
+    assert.ok(!'83'.includes(hand[1]),hand);
+    assert.ok(rate('t17468-UTG+1','R2',hand)>0,hand);
+  }
+});
+
+test('Moving just the BB to 30bb must leave a 15bb BTN shove and a 14bb call',()=>{
+  const {transfer,resolution}=lesson('catch');
+  const [btn,bb]=amounts(transfer);
+  assert.equal(btn,nodes['t17468-BTN'].stacks[5]);
+  assert.equal(bb,30);
+  assert.deepEqual(amounts(resolution),[btn-1,bb-btn,bb,nodes['t17636-BTN'].stacks[5]]);
+});
+
+test('The blinds can reopen action with a small raise or put the table all in',()=>{
+  const [raise,jam,direct]=amounts(lesson('resteal').feedback);
+  const {stacks}=nodes['ft-17468-UTG+1-BTN-R2'];
+  assert.ok(raise-2>=1&&jam-raise>=raise-2);
+  assert.equal(jam,stacks[1]);
+  assert.equal(direct,Math.max(...stacks));
+});
+
+test('After a 34bb squeeze the SB owes the same amount whether BTN folds or calls',()=>{
+  const [btn,sb,bb]=nodes['sqi25a-BTN-SB-BB-jam'].stacks.slice(5);
+  const paragraph=lesson('squeeze').sections[2].paragraphs[0];
+  const calls=[...paragraph.matchAll(/補 (\d+)bb/g)].map(([,v])=>Number(v));
+  assert.deepEqual(calls,[btn-2,bb-2,bb-2]);
+  assert.equal(amounts(paragraph).at(-1),sb-bb);
 });
