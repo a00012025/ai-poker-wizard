@@ -5,6 +5,7 @@ import {buttonDepthLessons} from './button-depth-lessons.js';
 import {buttonDepthHigh} from './button-depth-high.js';
 import {buttonDepthPaired} from './button-depth-paired.js';
 import {raiseLastLessons} from './raise-last-lessons.js';
+import {buttonDepthShort} from './button-depth-short.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -49,6 +50,8 @@ export const route={key:'flop',label:'翻牌',hint:'牌面、權益與尺寸',ar
 export const topics=[
   {key:'families',href:'#families',list:familyLessons,
     name:'翻牌家族',summary:'逐組看牌面結構如何改變兩家範圍。'},
+  {key:'button-depth-sevens',list:buttonDepthShort,
+    name:'BTN 開到 2bb，短碼的翻牌範圍還剩什麼？',summary:'從 J9o 在 14bb 看得到翻牌開始，拆 17bb 的 654、12bb 的 KQ2 和 10bb 的 A84。把大盲領打率換算成每百萬次輪到 BTN 真會遇見幾次。'},
   {key:'flop-depth-tens',list:flopDepthLessons,
     name:'BTN 對 BB，從 20bb 打到 50bb',summary:'翻牌一樣，籌碼變深後，跟著同一手牌看現在要收多少價值，還有哪些轉牌值得等。'},
   {key:'button-depth-straights',list:buttonDepthLessons,
