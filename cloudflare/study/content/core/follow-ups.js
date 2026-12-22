@@ -228,13 +228,13 @@ export const followUps={
   'board-cold-call':[['short-report-jack','從 J 高換 T 高'],['deep-flat-overpairs','追蹤翻前 AA']],
   'board-top-set':[['deep-flat-broadway','同樣中頂暗三條'],['deep-flat-straight','換成最大順']],
   'board-queen-flush':[['hj-spades','換成最大同花'],['suit-nuts','比較成花和聽花']],
-  'board-sixes':[['ace-four-barrel','跟著 A72 到轉牌'],['king-second-aces','換 K72 看 AA']],
+  'board-sixes':[['opener-btn-nines','把 66 換成 88'],['opener-btn-paired','換兩張 A 看 QQ'],['ace-four-barrel','跟著 A72 到轉牌']],
 
   'ip-field':[['wet-stab','改看 A 高面'],['hj-ace','先換翻前行動']],
   'board-stab':[['turn-price-seats-king-high','跟到轉牌'],['hj-hearts','換成同花聽牌']],
   'board-price':[['turn-depth-price','轉牌再算一次'],['draw-heart','加上同花聽牌']],
   'board-two-high-cards':[['short-report-queens','改拿 KQ'],['short-report-bigs','換成三張大牌']],
-  'board-king-queen':[['same-flop-gaps','換一組對手看 J97'],['hj-lead','再看 T87 的頂對']],
+  'board-king-queen':[['opener-btn-straight','換成 T87 和 T97'],['same-flop-gaps','換一組對手看 J97'],['hj-lead','再看 T87 的頂對']],
 
   'bvb':[['equity-blinds','先換翻前行動'],['reply-blinds','誰先過牌']],
   'board-blind-pairs':[['blind-flop-pair','換成三條'],['blind-flop-tens','換成 TT'],['sb25-jack-lead','換 CO 拿 TT 看 J88']],

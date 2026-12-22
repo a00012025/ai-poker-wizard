@@ -5,6 +5,8 @@ import {lessonStudy} from './study/lesson-study.js';
 import {articleText} from './study/documents.js';
 import {readingPage} from './study/reader.js';
 import {boardText} from './study/notation.js';
+import {reportFor,reportHash,reportPreset} from './study/links.js';
+import {distribution} from './study/report-outliers.js';
 import {suitDecision} from './study/suit-decisions.js';
 import nodes from './study/data.js';
 
@@ -58,4 +60,70 @@ test('KQ and AQ have similar equity after the HJ check but remove different ace-
   assert.deepEqual(continueVs,[40.89,35.77,37.7,35.42]);
   assert.deepEqual(faces,[80.3,14,64.3,83.5]);
   assert.deepEqual(flat,[0,100,96.5,73.5]);
+});
+
+for(const [slug,depth,opener,hand,family,left,right] of [
+  ['nines',20,'CO','A9o','small','7h5d2c','9h5d2c'],
+  ['paired',80,'HJ','KJo','pairHigh','AdAc9h','AdAcKh'],
+  ['straight',80,'CO','J9s','gap1','Th8d7c','Th9d7c']
+]){
+  test(slug+' restores the exact BTN flat and the matched board pair from both article formats',()=>{
+    const id='opener-btn-'+slug,entry=article(id),l=entry.lesson;
+    const {nodeIds,examples}=lessonStudy(l).controls;
+    const expected={depth,pot:'SRP',opener,defender:'BTN',role:'oop',family,spread:'matched'};
+    assert.deepEqual(l.matchup,expected);
+    assert.equal(entry.chapter.key,'opener-btn-nines');
+    const first='d'+depth+'-'+opener+'-BTN-2',n=nodes[first];
+    assert.deepEqual([nodeIds[0],examples[0]],[first,hand]);
+    assert.ok(n.hands[hand].freq[n.actions.findIndex(a=>a.code==='C')]>0);
+    assert.ok(nodeIds.includes(n.parent));
+    assert.equal(nodeIds.length,new Set(nodeIds).size);
+    const m=reportFor(first),{peer,item}=distribution(m,'oop',family,'matched');
+    assert.deepEqual([peer.board,item.board],[left,right]);
+    const hash=reportHash(m,'oop',family,'bet','matched');
+    assert.deepEqual(reportPreset(hash.slice(1)),{...expected,metric:'bet'});
+    const md=articleText(entry);
+    assert.ok(md.includes('/report/'+depth+'/SRP/'+opener+'/BTN/oop/'+family));
+    assert.ok(md.includes('/spot/'+first+'/'+hand+'.md'));
+    for(const text of [md,readingPage(l,entry).replace(/<[^>]*>/g,'')]){
+      assert.ok(text.includes(boardText(left))&&text.includes(boardText(right)));
+    }
+    for(const {chart,paragraphs} of l.sections){
+      assert.ok(paragraphs[chart.after]&&chart.insight);
+      assert.ok(chart.rows.length>=2&&chart.rows.length<=5);
+      for(const [label,value] of chart.rows)assert.ok(label&&Number.isFinite(value));
+    }
+  });
+}
+
+test('a nine takes 88 below top pair but leaves TT ahead, and removing 9x nearly erases the change',()=>{
+  const [bets,flat,top,pairs,without,first,depths]=charts('opener-btn-nines');
+  assert.deepEqual(bets,[74.16,0.93,69.24,0.07]);
+  assert.deepEqual(flat,[0,0,0,59.5]);
+  assert.deepEqual(top,[7.95,3.74,13.18,20.78]);
+  assert.deepEqual(pairs,[66.47,51.9,69.47,67.36]);
+  assert.deepEqual(without,[66.47,51.9,63.95,63.35]);
+  assert.deepEqual(first,[14.41,61.01,11.43,38.06]);
+  assert.deepEqual(depths,[24.08,30.97,43.25,33.77]);
+});
+
+test('AAK gives HJ a bigger lead in full houses than AA9 but removes most of the cheap bets and weakens QQ',()=>{
+  const [bets,boats,opening,queens,omit,frequency,utg]=charts('opener-btn-paired');
+  assert.deepEqual(bets,[85.75,28.18,5.75,19.31]);
+  assert.deepEqual(boats,[3.49,1.7,3.63,0.26]);
+  assert.deepEqual(opening,[9,71.5,70.5,61.5]);
+  assert.deepEqual(queens,[76.64,61.88,93.02,93.04]);
+  assert.deepEqual(omit,[76.64,61.88,73.68,75.09]);
+  assert.deepEqual(frequency,[87.69,46.99,79.68,30.84]);
+  assert.deepEqual(utg,[99.33,39.62,56.55,57.26]);
+});
+
+test('the T87 edge is partly J9o, while LJ makes more straights on QT9 and still bets less',()=>{
+  const [bets,straights,subset,queens,hj,lj]=charts('opener-btn-straight');
+  assert.deepEqual(bets,[58.18,16.94,52.01,51.07]);
+  assert.deepEqual(straights,[17.24,3.3,8,5.94]);
+  assert.deepEqual(subset,[9.24,4,4,0]);
+  assert.deepEqual(queens,[70.9,70.72,34.52,44.67]);
+  assert.deepEqual(hj,[6.38,4.24,2.62,3.61]);
+  assert.deepEqual(lj,[18.44,20,10.088,14.968]);
 });
