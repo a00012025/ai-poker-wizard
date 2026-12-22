@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {buttonDepthLessons} from './study/content/flop/button-depth-lessons.js';
 import {buttonDepthHigh} from './study/content/flop/button-depth-high.js';
 import {buttonDepthPaired} from './study/content/flop/button-depth-paired.js';
+import {buttonDepthShort} from './study/content/flop/button-depth-short.js';
+import {buttonCallChance} from './study/content/flop/button-depth-arrivals.js';
 import {readingPage,readerData} from './study/reader.js';
 import {articleText} from './study/documents.js';
 import {reportFor,reportPreset,reportHash} from './study/links.js';
@@ -10,11 +12,15 @@ import {distribution} from './study/report-outliers.js';
 import {boardText} from './study/notation.js';
 import nodes from './study/data.js';
 
-const lessons=[...buttonDepthLessons,...buttonDepthHigh,...buttonDepthPaired];
+const lessons=[...buttonDepthLessons,...buttonDepthHigh,...buttonDepthPaired,...buttonDepthShort];
 const bySlug=slug=>lessons.find(l=>l.id==='button-depth-'+slug);
 const values=(slug,index)=>bySlug(slug).sections[index].chart.rows.map(([,x])=>x);
 
 const cards=[
+  ['sevens',14,'ip','small','7h5d2c','9h5d2c','J9o','BTN'],
+  ['sixes',17,'oop','run','6h5d4c','5d4c3h','87o','BB'],
+  ['broadway',12,'oop','broad','KhQh2d','QhTh2d','JTo','BB'],
+  ['rare',10,'oop','aceDry','Ah8d4c','Ah9d4c','J9o','BTN'],
   ['nines',35,'ip','small','9d3h2h','9d6h3h','75o','BB'],
   ['fours',100,'oop','pairLow','6h4d4c','Ah4d4c','54o','BB'],
   ['queens',35,'ip','pairHigh','KhQhQd','QhQd2h','K9o','BB'],
@@ -31,7 +37,7 @@ for(const [slug,depth,role,family,a,b,hand,seat,spread='matched'] of cards){
     const lesson=bySlug(slug);
     assert.ok(lesson,'Missing button-depth-'+slug);
     const opener='BTN',defender='BB',pot='SRP';
-    const first='c'+depth+'-BB-BTN',m=reportFor(first);
+    const first=depth<=10?'d'+depth+'-BTN-BB-2':'c'+depth+'-BB-BTN',m=reportFor(first);
     assert.equal(lesson.nodeIds[0],first);
     assert.ok(lesson.nodeIds.includes(nodes[first].parent));
     const {lesson:{nodeIds,examples}}=readerData(lesson);
@@ -115,4 +121,51 @@ test('the paired queens remove different combinations of suited and offsuit KQ',
   assert.deepEqual(values('queens',1),[10,2.4,6,6]);
   assert.deepEqual(values('queens',2),[69.81,39.25,41.89,52.15]);
   assert.deepEqual(values('queens',4),[72,40.92,72,35.25]);
+});
+
+test('the 14bb deal separates a button min-open from an open jam and counts legal hole cards in both blinds',()=>{
+  const l=bySlug('sevens');
+  assert.ok(l?.nodeIds.includes('d14-BTN-SB-2'));
+  assert.deepEqual(values('sevens',0),[36.63,25.2,14.18,10.4]);
+  assert.deepEqual(values('sevens',1),[1693.8,1145.68,571.3,295.99]);
+  assert.deepEqual(values('sevens',2),[8.42,14.36,18.69,12.66]);
+  assert.deepEqual(values('sevens',3),[48.13,80.24,32.58,77.73]);
+  assert.deepEqual(values('sevens',4),[66.04,63.6]);
+});
+
+test('the 17bb wheel adds twelve A2o even though the suited ace is jammed',()=>{
+  assert.deepEqual(values('sixes',1),[24,4,30.48,16]);
+  assert.deepEqual(values('sixes',2),[95.87,30.71,71.33,96.49]);
+  assert.deepEqual(values('sixes',3),[67.37,20.45,14.05,36.27]);
+});
+
+test('after 12bb min-open, only the caller brings JT to KQ2 and retains nearly sixteen open-enders',()=>{
+  assert.deepEqual(values('broadway',1),[0,15.78,10.06,20.36]);
+  assert.deepEqual(values('broadway',3),[13.54,.44,39.05,59.8]);
+});
+
+test('10bb uses the call against a min-open and never the nearby call facing a jam',()=>{
+  const l=bySlug('rare');
+  assert.ok(l?.nodeIds.includes('d10-BTN-SB-2'));
+  assert.ok(l.nodeIds.includes('d10-BTN-BB-2')&&!l.nodeIds.includes('c10-BB-BTN'));
+  assert.deepEqual(values('rare',1),[4.26,11.4,23.6,14.68]);
+  assert.deepEqual(values('rare',2),[35.53,77.37,88.3,88.55]);
+  assert.deepEqual(values('rare',3),[32.79,0,41.3,99.93]);
+  assert.deepEqual(values('rare',4),[4.56,4.22]);
+});
+
+test('the three-seat model rejects a flop with a duplicate and a different BTN opening size',()=>{
+  assert.throws(()=>buttonCallChance(bySlug('sevens').matchup,'7h7h2c'),/flop/);
+  assert.throws(()=>buttonCallChance(bySlug('nines').matchup),/min-open/);
+});
+
+test('the sub-10bb comparison uses only real opening hands and retains the smallest fractional combination',()=>{
+  const {lesson:{nodeIds,examples}}=readerData(bySlug('rare'));
+  assert.deepEqual(values('rare',6),[.02,.16,.66,.45]);
+  for(const d of [6,7,8,9]){
+    const id='c'+d+'-BTN',n=nodes[id],i=nodeIds.indexOf(id);
+    assert.ok(i>=0);
+    assert.ok(n.hands[examples[i]].freq[n.actions.findIndex(a=>a.code==='R2')]>0);
+    assert.ok(!nodeIds.some(k=>nodes[k].depth===d&&nodes[k].actor!=='BTN'));
+  }
 });
