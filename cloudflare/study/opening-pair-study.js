@@ -11,8 +11,6 @@ import {pairSources,pairBooks,handLines} from './opening-pair-display.js';
 
 const cache=new WeakMap();
 
-// Put the evidence next to the setup, before the paragraphs that explain it.
-export const openingPairAfter=paragraphs=>Math.min(1,paragraphs.length-1);
 
 // Retain every action, including zero-frequency all-ins and their EVs.
 // A fold is the reference for each hand on its own tree, so its edge is zero.
