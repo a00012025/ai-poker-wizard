@@ -1,6 +1,7 @@
 import {fiftyBlinds} from './fifty-blinds.js';
 import {fiftyFour} from './fifty-four.js';
 import {deepFlatLessons} from './deep-flat-lessons.js';
+import {buttonDepthLessons} from './button-depth-lessons.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -47,6 +48,8 @@ export const topics=[
     name:'翻牌家族',summary:'逐組看牌面結構如何改變兩家範圍。'},
   {key:'flop-depth-tens',list:flopDepthLessons,
     name:'BTN 對 BB，從 20bb 打到 50bb',summary:'翻牌一樣，籌碼變深後，跟著同一手牌看現在要收多少價值，還有哪些轉牌值得等。'},
+  {key:'button-depth-straights',list:buttonDepthLessons,
+    name:'BTN 開池，大盲在哪些低張面先打？',summary:'從 654 的最大順和兩張 7 開始，換一張公牌，再換深度，找出大盲最想讓哪些高張付錢看轉牌。'},
   {key:'blind-flop-ace',list:flopBlindLessons,
     name:'兩盲單挑，翻前換條路再看翻牌',summary:'SB 補盲、BB 加注或 SB 自己開池。同樣是這兩個人，哪些強牌走到了翻牌？'},
   {key:'same-flop-jack',list:sameFlopLessons,
