@@ -111,10 +111,15 @@ export async function bundleSiteModules() {
   });
   if(Object.keys(tools.metafile.inputs).some(name=>name.endsWith('study/catalog.js')))
     throw new Error('The tool renderer must not initialize the textbook');
+  const license=await readFile(new URL("./node_modules/three/LICENSE",import.meta.url),"utf8");
+  const film=await build({
+    entryPoints:[new URL("deal.js",import.meta.url).pathname],bundle:true,format:"iife",
+    target:"es2022",write:false,minify:true,charset:"ascii",legalComments:"inline",
+  });
   const entry=await build({
     entryPoints:[new URL('site.js',import.meta.url).pathname],
     bundle:true,format:'esm',target:'es2022',write:false,minify:true,charset:'utf8',
-    loader:{'.png':'binary'},external:['./study-pages.js','./study-program.js'],
+    loader:{'.png':'binary','.webp':'binary'},external:['./study-pages.js','./study-program.js'],
   });
   const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
   const report=census([...decisions].flatMap(name=>Object.values(files.get(name))));
@@ -140,7 +145,7 @@ export async function bundleSiteModules() {
     'const STUDY_MEMO=new Map();const STUDY_DATA=('+readSlices.toString()+')(DATA,'+
     JSON.stringify(bounds)+','+JSON.stringify(layout.manifest)+',unpackStudy,STUDY_MEMO);\n';
   return {
-    'site.js':'const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
+    'site.js':'const DEAL_SCRIPT='+JSON.stringify("/*"+license+"*/\n"+film.outputFiles[0].text)+';const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
       ';const STUDY_ASSETS='+JSON.stringify(registry)+';\n'+entry.outputFiles[0].text,
     assets,
     'study-pages.js':renderer+tools.outputFiles[0].text+'\nexport const {renderStudy}=toolPages;\n',
