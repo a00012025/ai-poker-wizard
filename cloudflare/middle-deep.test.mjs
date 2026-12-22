@@ -44,6 +44,9 @@ const reports=[
   ['eights',40,'HJ','oop','gap2','7h6d3c','Tc7h6d','88','BB'],
   ['boats',60,'LJ','oop','pairLow','8d8c7h','8d8c3h','65s','BB'],
   ['deuces',60,'UTG+1','ip','pairLow','5h2d2c','Ah2d2c','A2s','UTG+1'],
+  ['broadway',100,'UTG+1','ip','gap1','KhJdTc','JdTc8h','AKo','BB'],
+  ['heartblock',100,'LJ','oop','mono','Ah9h7h','9h7h4h','K8s','BB'],
+  ['sevens',100,'HJ','ip','gap2','6h5d2c','6h3d2c','87s','HJ'],
 ];
 for(const [slug,d,opener,role,family,board,other,focus,actor] of reports){
   test(slug+' opens the stated price, cards, seat and two physical flops in reader and Markdown',()=>{
@@ -163,4 +166,49 @@ test('the stronger A22 checks more often, and removing big blind aces actually r
   ]);
   assert.deepEqual(again,[99.97,69.65,99.95,73.79,60.52,46.65]);
   assert.deepEqual(values('deuces')[7],[69.65,32.12,34.69,37,68.01,67.94]);
+});
+
+test('AKo can arrive only against the earlier opens, and a queen kicker redraws differently on KJT',()=>{
+  const [flat,calls,straights,frequency,hands,versus,queen,ace]=values('broadway');
+  assert.deepEqual(flat,[5.52,3.12,0]);
+  assert.deepEqual(calls,[1.26,3.6,6.88]);
+  assert.deepEqual(straights,[9.55,4.64,1.95,4.71]);
+  assert.deepEqual(frequency,[99.95,49.85,52.53,2.01]);
+  assert.deepEqual(hands,[68.67,68.94,43.6,42.27]);
+  assert.deepEqual(versus,[16.36,29.8,15.15,27.07,50,27.93]);
+  assert.deepEqual(queen,[50,50,10.23,10.23]);
+  assert.deepEqual(ace,[50,10.23,89.77,50]);
+  assert.deepEqual(rivers('broadway'),[
+    [[[0,44,0],[0,44,0]],[[3,3,38],[3,3,38]]],
+    [[[0,44,0],[3,3,38]],[[38,3,3],[0,44,0]]]
+  ]);
+});
+
+test('nine new ace-high flushes explain why the king-high flush can retain 93% overall but just one third versus flushes',()=>{
+  const [first,made,holding,flush,compare,outcomes,seats]=values('heartblock');
+  assert.deepEqual(first,[7.34,.05,35.97,62.41]);
+  assert.deepEqual(made,[40.645,10.005,38.445,19.005]);
+  assert.deepEqual(holding,[49.73,42.11,20.31,96.45]);
+  assert.deepEqual(flush,[99.99,32.36,25.64,10.35,1.62,.77]);
+  assert.deepEqual(compare,[100,99.9,100,95.56]);
+  assert.deepEqual(outcomes,[97.73,95.45,97.73]);
+  assert.deepEqual(rivers('heartblock'),[[[[43,0,1],[44,0,0]],[[42,0,2],[44,0,0]],[[43,0,1],[0,0,44]]]]);
+  assert.deepEqual(seats,[10.72,.05,7.34,.05,1.27,.2]);
+  assert.deepEqual(values('heartblock')[7],[32.36,34.02,65.56]);
+});
+
+test('on 652 eight-high outdraws a made straight nine times as often as aces, with just 37 runouts on 632',()=>{
+  const [sizes,straight,baseline,nuts,first,second,swap,depth]=values('sevens');
+  assert.deepEqual(sizes,[38.89,55.68,37.43,17.15]);
+  assert.deepEqual(straight,[4.18,0,14.14,2.02]);
+  assert.deepEqual(baseline,[45.09,82.87,23.26,84.71]);
+  assert.deepEqual(nuts,[28.99,3.28,3.74,3.28]);
+  assert.deepEqual(first,[100,90.91,77.27]);
+  assert.deepEqual(second,[9.09,6.82,9.09]);
+  assert.deepEqual(swap,[38.89,43.24,36.92,32.65]);
+  assert.deepEqual(depth,[57.1,35.83,24.49]);
+  assert.deepEqual(rivers('sevens'),[
+    [[[44,0,0],[40,0,4],[34,0,10]],[[0,3,41],[3,4,37],[0,4,40]]],
+    [[[4,0,40],[3,0,41],[4,0,40]],[[6,4,34],[0,3,41],[0,4,40]]]
+  ]);
 });

@@ -2,6 +2,7 @@ import {middleEights,middleBoats,middleDeuces} from './middle-deep-pairs.js';
 import {shortPrices} from './middle-short-quarter.js';
 import {shortSevens} from './middle-short-sevens.js';
 import {middleFours,middleSixes} from './middle-deep-lows.js';
+import {middleBroadway,middleHeartBlock,middleSevens} from './middle-deep-hundred.js';
 import {middleKicker,middleHearts} from './middle-deep-high.js';
 import {shortLows} from './middle-short-lows.js';
 import {shortDraws} from './middle-short-draws.js';
@@ -93,6 +94,8 @@ export const topics=[
     name:'中間位置開池，怎麼看大盲留下的牌？',summary:'從 35bb 的兩對和 99 開始，看下注尺寸怎麼選。40bb 換開池位置，找出 876 的順子和 A87 的紅心聽牌。最後比到 60bb，看看大盲能用哪些超對平跟進來。'},
   {key:'middle-deep-boats',list:[middleBoats,middleDeuces],
     name:'60bb，低張疊對旁邊那張牌有多重要？',summary:'先把 887 的 7 換成 3。大盲的三條更多了，領打反而變少。再對照 A22 和 522，為什麼開池者的平均權益更高，持續下注反而更少？'},
+  {key:'middle-deep-broadway',list:[middleBroadway,middleHeartBlock,middleSevens],
+    name:'100bb，對手越強，哪些牌還有機會追？',summary:'UTG+1 開池，先拿大盲的 AK 和 KQ 比踢腳。LJ 開池，翻出三張紅心，對手也有同花怎麼辦？最後換到 HJ，看 87 和 AA 碰到最大順，誰更有機會贏。'},
   {key:'deep-seats-tens',list:[deepSeatTens,...deepSeatLows,...deepSeatHighs,deepSeatHearts],
     name:'大盲跟進來，開池的是誰？',summary:'從 T9 怕的超對開始，換開池位置重算 35bb 的順子、40bb 的雙卡順和 60bb 的頂對。最後看 100bb，為什麼同樣六成權益，CO 在兩張翻牌的下注率能差四十多個百分點。'},
   {key:'button-depth-sevens',list:buttonDepthShort,
