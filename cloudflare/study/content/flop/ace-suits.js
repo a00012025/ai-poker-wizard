@@ -14,9 +14,9 @@ const facing=(id,size=7.55)=>id+'-vs-R'+String(size).replace('.','p');
 const who=id=>nodes[nodes[id].parent].actor;
 const suits=hand=>({from:facing(btn),to:facing(lj),hand});
 
-function route(id,combo,extra=[]){
-  const nodeIds=[...new Set([facing(id),...seats.flatMap(k=>[nodes[k].parent,k,facing(k)]),...extra])];
-  return {nodeIds,spectrum:facing(id),focus:handClass(combo),replyStudy:{id,combo}};
+function route(id,combo,price,extra=[]){
+  const nodeIds=[...new Set([facing(id,price),...seats.flatMap(k=>[nodes[k].parent,k,facing(k)]),...extra])];
+  return {nodeIds,spectrum:nodeIds[0],focus:handClass(combo)};
 }
 
 // Keep only BB's chosen raise. Once both hands are fixed, there are 45 cards
@@ -51,9 +51,9 @@ const turnsAt=(id,size)=>({id:facing(id,size),hands:pair,turns:['7s','Qs','9s','
 
 export const aceSuits=[
   {
-    id:'ace-mixture',title:'明明一種花色幾乎全蓋，K7s 怎麼還能跟 86%？',
+    slug:'mixture',title:'明明一種花色幾乎全蓋，K7s 怎麼還能跟 86%？',
     tags:['ChipEV','80bb','SRP','BTN','LJ','BB','過牌加注','K7s','後門同花'],
-    ...route(btn,seven[0],seats.flatMap(id=>prices.map(t=>facing(id,t)))),
+    ...route(btn,seven[0],7.55,seats.flatMap(id=>prices.map(t=>facing(id,t)))),
     intro:'80bb，BTN 開 2.3bb，BB 跟。翻牌 A❤️6🔷3☘️，底池 6.1bb。BB 過牌，BTN 打 2bb，BB 加到 7.55bb。回到 BTN，手上是 K7s。',
     question:'四種花色，只有三種拿得到後門同花。假設這三種全跟、剩下那種全蓋，K7s 的跟注率會是 75% 嗎？',
     feedback:'如果四組出現的機會一樣大，這樣算就對了。回到大盲剛過牌的時候。拿到 K♠️7♠️ 和 K🔷7🔷，你一樣常打 2bb 嗎？',
@@ -70,7 +70,7 @@ export const aceSuits=[
         '看下圖 BTN 的第一欄。它又窄又沒有綠色，表示 K♠️7♠️ 打 2bb 的次數比較少，來了也不跟。旁邊三欄都跟了九成九左右，合起來占了大半張圖。',
         '所以看到 K7s 跟了將近 86%，可以直接把 K♠️7♠️ 也拿來跟嗎？這一組有 99.5% 會蓋，另外一點點再加注。記整格的平均值，恰好會把最明確要棄的那組打錯。',
       ]},
-      {title:'黑桃也有四成勝率，為什麼還要蓋？',paragraphs:[
+      {title:'黑桃也有四成勝率，為什麼還要蓋？',followCombo:seven[0],paragraphs:[
         '先算價格。原本底池 6.1bb，自己打了 2bb，大盲加到 7.55bb。只要再補 5.55bb，就有機會贏下跟完的 21.2bb。假設後面都過牌，損益兩平要 5.55 ÷ 21.2，大約 26.18%。',
         '光看下面的攤牌權益，四組都很夠。甚至最差的黑桃，照這個算法跟注也能多賺約 3.12bb。那到底少算了什麼？',
         '跟完雙方各剩約 70bb，大盲還能下注。假設他拿 5☘️4☘️，轉牌 9🔷 再打，我們拿黑桃蓋了，會放棄一手當下還領先的牌。拿方塊則多了對抗強牌的機會，碰到下一注還有理由把牌留住。',
@@ -108,9 +108,9 @@ export const aceSuits=[
     resolution:'四組等重，回到 74.35%。這一算只改了自己的下注比例，暫時固定對手的加注和自己的跟注方式。若真的改變整段下注範圍，對手能怎麼調整，還要另外分析。',
   },
   {
-    id:'ace-dirty-outs',title:'同樣配到第二對，7 和 Q 差在哪裡？',
+    slug:'dirty-outs',title:'同樣配到第二對，7 和 Q 差在哪裡？',
     tags:['ChipEV','80bb','SRP','BTN','LJ','BB','過牌加注','KQs','K7s','權益實現'],
-    ...route(btn,'KdQd',seats.map(id=>facing(id,10.4))),
+    ...route(btn,'KdQd',10.4,seats.map(id=>facing(id,10.4))),
     intro:'80bb，BTN 開到 2.3bb，BB 跟。翻牌 A❤️6🔷3☘️，BB 過牌，BTN 打 2bb。這次 BB 加大，直接加到 10.4bb。',
     question:'手上有兩個選擇。K🔷7🔷，或 K🔷Q🔷。兩手都有後門同花，一樣是 K 高。打到攤牌，哪一手權益高？如果今天只留一組跟注，你會留哪組？',
     feedback:'拿 K7，對這批加注有 43.97% 權益。KQ 反而稍微低一點，43.66%。要知道為什麼兩題可以有不同的答案，我們先試著發幾張轉牌。',
@@ -121,7 +121,7 @@ export const aceSuits=[
       ],chart:chart('BTN 打了 2bb，這兩手各跟多少？',()=>
         [7.55,10.4].flatMap(t=>pair.map(c=>[boardText(c)+' 對 '+t+'bb',rate(facing(btn,t),'C',c)])),
         '只看方塊這一組。沒跟的部分可能棄牌，也可能再加注。','call','%',0)},
-      {title:'同樣都是第二對，對方哪幾手也改善了？',impact:turnsAt(btn,10.4),paragraphs:[
+      {title:'同樣都是第二對，對方哪幾手也改善了？',impact:turnsAt(btn,10.4),followCombo:pair[1],paragraphs:[
         '先看 7♠️。K🔷7🔷 從 K 高進步到一對，能贏只配到一對 6 或一對 3 的牌了。可是權益只從 43.97% 變成 46.99%，多了三個百分點。為什麼這麼少？',
         '點一下 Q♠️。K🔷Q🔷 也配到第二對，權益卻上升了二十個百分點以上。兩手牌本來攤牌的勝算差不多，等到了各自想中的那一張，差距卻拉開了。',
         '現在試試 9♠️ 和 9🔷，兩手都沒中對。黑桃換成方塊，兩手都多十幾個百分點。光看兩家有沒有後門同花，解釋不了剛才那十七個百分點的差異。',

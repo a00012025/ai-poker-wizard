@@ -62,3 +62,15 @@ test('seven and queen reverse their checkdown order between the bet and the pair
   assert.deepEqual(values('dirty-outs',4),[40.05,46.95,31.52,20.97,28.43,32.08]);
   assert.deepEqual(page.sections.find(s=>s.suitMix).suitMix.hand,'KQs');
 });
+
+test('each equity link starts on the exact BTN raise discussed in its title and example',async()=>{
+  const {lessonEquity,equityPath}=await import('./study/equity-lines.js');
+  for(const [slug,raise,hero] of [['mixture','7.55','Ks7s'],['dirty-outs','10.4','KdQd']]){
+    const l=find(slug),p=lessonEquity(l);
+    assert.ok(equityPath(...p));
+    assert.equal(nodes[p[0]].actor,'BTN');
+    assert.equal(nodes[p[0]].line[1],'X-R2-R'+raise);
+    assert.equal(p[5],hero);
+    assert.equal(l.nodeIds[0],p[0]);
+  }
+});

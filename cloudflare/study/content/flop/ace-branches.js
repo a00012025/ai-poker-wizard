@@ -118,7 +118,7 @@ export const aceBranches=[
     transfer:'同一個位置，換成 K🔷Q🔷。大盲加注時，這手牌的權益也會跟 K7 一樣多出十二個百分點嗎？',
     resolution:'從 LJ 開是 28.84% 到 36.65%，只多了 7.81 個百分點。從 BTN 開更接近，40.06% 到 40.90%。KQ 本來就能贏不少會跟的 K 高。對手拿 KT 或 K9 跟注，K7 被壓制，KQ 卻是領先的一方。',
   },
-  ...aceSuits,
+  ...aceSuits.map(({slug,...lesson})=>({id:'ace-'+slug,...lesson})),
   {
     id:'ace-jack-high',title:'打掉一手 Q9，你比較希望自己拿 JT 還是 QT？',
     tags:['ChipEV','50bb','SRP','LJ','BTN','BB','A 高','權益剝奪','JTo','QTo','54s'],
