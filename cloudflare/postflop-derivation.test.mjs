@@ -34,6 +34,10 @@ for(const [id,label,values] of [
   ['post-blinds','the remaining SB queens that shove after BB holds a diamond or club queen', [.856,.197,.555]],
   ['post-turn-blinds','two pair and two different straights against SB calls', [54.8,73.6,85.8]],
   ['post-barrel','88 versus K-high turn calls and all raises', [70.4,41.2]],
+  ['four-range','AK raises after the 10% pot bet with different kings blocked', [.521,.285,1.031,1.221]],
+  ['four-ace','AQ, AK, and 99 plus 88 check-raising after LJ blocks two kings or queens',
+    [3.67,1.57,1.22,2.25,1.36,1.36]],
+  ['four-wet','LJ facing the SB shove over 13.8bb only and the price of that call', [24.02,36.47,24.44]],
 ]){
   test(id+' isolates '+label,()=>{
     const chart=evidence(id,3);
@@ -78,6 +82,10 @@ for(const [id,matchups] of [
   ['turn-air',[
     ['QhJd','Ah7s',6,4],['QhJd','Ac7s',4,3],
     ['QcJd','Ah7s',14,3],['QcJd','Ac7s',5,3]
+  ]],
+  ['four-wet',[
+    ['QhQd','9s9d',2,4],['QhQd','9d8d',0,3],['QhQd','AcKd',27,3],
+    ['QdQc','9s9d',10,3],['QdQc','9d8d',9,2],['QdQc','AcKd',28,3]
   ]],
 ]){
   test(id+' lets the reader distinguish a winning river from a shared one',()=>{

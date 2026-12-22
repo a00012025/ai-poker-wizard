@@ -31,7 +31,7 @@ const prices=[["BTN",btn+"-XB"],["LJ",lj+"-XB"]];
 const pairedLead=btn+"6c-vs-R1p9";
 const percent=v=>+(v*100).toFixed(1);
 
-function raisedCombos(id,held,hands,include){
+export function raisedCombos(id,held,hands,include){
   const actions=nodes[id].actions;
   const available=legalReplies(held,hands.flatMap(hand=>suitDecisions(id,hand)));
   return available.reduce((total,r)=>total+r.reach*r.freq.reduce(

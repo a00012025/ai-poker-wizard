@@ -33,6 +33,14 @@ test("low reach caution concerns only the small four-bet, not the shove",()=>{
   assert.deepEqual(story.sections[0].chart.rows,[["50bb",99.75],["80bb",83.34]]);
 });
 
+test("the 50bb and 80bb four-bet reports see different callers after BB three-bets",()=>{
+  const lesson=contrasts.find(l=>l.id==="rare-fourbet");
+  const chart=lesson.sections.filter(s=>s.chart)[3]?.chart;
+  // QQ, TT and AQo after the three-bet and call. Only 6.528 of 12 AQo
+  // combinations three-bet at 50bb, before we apply the call rate.
+  assert.deepEqual(chart?.rows.map(([,v])=>v),[0,2.22,2.28,4.98,2.54,11.22]);
+});
+
 test("AA is on opposite sides in the two monotone reports",()=>{
   for(const [d,want] of [[30,[0,1]],[50,[1,0]]]){
     const b=duels["d"+d+"-CO-BTN-2"];
