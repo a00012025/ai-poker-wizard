@@ -3,7 +3,8 @@ import {pairIds} from '../../preflop-index.js';
 import {chart} from '../../lesson-chart.js';
 import {rate,comboWeight} from '../../third-weights.js';
 import {gap} from '../../frequency.js';
-import {opposition} from '../../opposition.js';
+import {equityWithout,shareOf,versus as segment} from '../core/defence-ranges.js';
+import {onFlop} from './flop-showdown.js';
 import {selectJam,jamScenario} from '../../jam-pressure.js';
 
 // Fail if a new price would make a comparison ambiguous.
@@ -18,7 +19,7 @@ const pct=x=>+(100*x).toFixed(2);
 const combos=x=>+x.toFixed(3);
 const bet=(id,h)=>gap(id,h,'RAI','C');
 const call=(id,h)=>gap(id,h,'C','F');
-const segment=(id,hero,code)=>opposition(nodes[id],hero).find(g=>g.code===code);
+const netIfCalled=(id,eq)=>+((2*nodes[id].depth+2.5)*eq-nodes[id].depth).toFixed(3);
 const holding=(id,hero,code,h)=>segment(id,hero,code).kept.find(r=>r.name===h);
 const open25=spot(25),jam25=spot(25,'3jam');
 const open30=spot(30),jam30=spot(30,'3jam'),small30=spot(30,'3');
@@ -87,6 +88,17 @@ export const hijackCutoff=[
         chart:chart('25bb，CO 直接推的 EV 減平跟 EV',()=>mapHands(['TT','JJ','QQ','AA'],h=>bet(open25,h)),
           'JJ 三條路都顯示 4.277bb。先把「TT 願意打掉兩張高牌，QQ 願意留」這兩端想清楚，夾在中間的 JJ 才有理由混著打。',null,'bb'),
       },
+      {
+        title:'被跟還是贏得比較多，為什麼也想讓他蓋？',
+        paragraphs:[
+          '假設 CO 全下，後面三家都蓋了。HJ 也蓋，CO 直接多 4.6bb。HJ 接，兩家各投 25bb，加上盲注和前注，總共 52.5bb。只要拿回 25bb 就不虧，但要比對手蓋牌更好，要分回多少？',
+          '把原本就能贏到的 4.6bb 一起算進去，得分到 29.6 ÷ 52.5，約 56.4%。拿 TT 遇到 HJ 跟注，對整段範圍約有 52.9%。TT 是領先的，平均拿回 27.78bb，扣掉自己推的 25bb，淨賺約 2.78bb。'
+        ],
+        chart:chart('後面三家都蓋，從 CO 決定全下之前算起的淨收益',()=>[
+          ['HJ 蓋牌',nodes[open25].pot],
+          ...['TT','QQ'].map(h=>[h+' 被跟',netIfCalled(open25,segment(jam25,h,'C').eq)]),
+        ],'現在把 QQ 也假設成全下。被跟有約 64.4% 權益，淨賺比直接收池還多。TT 想收到 99 的錢，卻更樂見整段接推範圍都蓋。這裡只拆開兩種結果，平跟能拿到多少，還是回頭比原解的 EV。',null,'bb'),
+      },
     ],
     rule:'判斷一手口袋對適不適合直接推，先找會被趕走的兩張高牌，再確認有幾種更小的對子願意接。兩邊都有足夠組合，直接推才有機會同時保護跟取價。',
     transfer:'換成對手會把 66 到 99 全部蓋掉，TT 還是照樣推嗎？',
@@ -149,6 +161,17 @@ export const hijackCutoff=[
         ],
         chart:chart('都開 2.1bb，CO 拿 KJs 直接推的比例',()=>mapHands(['UTG','LJ','HJ'],p=>rate(spot(30,'2',p),'RAI','KJs')),
           '把對手換成 UTG，KJs 仍擋住 AK、KK，卻不再直接推。阻擋生效和全下值得選，是兩個不同的判斷。','jam'),
+      },
+      {
+        title:'知道對手比較愛接推，還少問了一件事',
+        paragraphs:[
+          '平常看一個人接全下接得鬆，手上的 KJs 要不要少推一點？先把剛剛那三手各九組的牌拿出來。他多跟的是 AJo、KQo，還是 QJo？',
+          '假設 BTN 和兩個盲位都蓋了，HJ 本來拿這三手也都蓋，CO 會贏 4.6bb。如果他改用 AJo 跟，KJs 約有 29.88%，分回 62.5bb 的三成，扣掉自己推的 30bb，這一次平均會虧 11.33bb。跟原本收池比，差了將近 16bb。'
+        ],
+        chart:chart('CO 推 KJs，假設 HJ 額外跟一種牌，這次平均淨賺多少？',()=>[
+          ['照常蓋',nodes[open30].pot],
+          ...['AJo','KQo','QJo'].map(h=>[h+' 跟',netIfCalled(open30,holding(jam30,'KJs','F',h).eq)]),
+        ],'多接同樣九組，換成 QJo 結果完全相反。這裡刻意讓他違反原本的打法，估的是剛好遇到那一手的結果。下次看到他接得鬆，記得留意多跟的是哪些踢腳。',null,'bb'),
       },
     ],
     rule:'找一手適合全下的同花高牌，同時檢查被接的強牌少了幾組、能逼哪幾種更好的踢腳棄牌，以及平跟原本能從誰身上拿錢。',
@@ -217,6 +240,18 @@ export const hijackCutoff=[
         chart:chart('HJ 接推比蓋牌多賺多少？',()=>[[25,jam25],[30,jam30]].flatMap(([d,id])=>['AQo','KQs'].map(h=>[d+'bb '+h,call(id,h)])),
           '25bb 的 AQo 收益領先 KQs，到 30bb 換 KQs 領先。真正影響排序的是被新增或抽走的牌，各自對哪一手更友善。',null,'bb'),
       },
+      {
+        title:'拿掉這批小踢腳，KQs 就會贏回來嗎？',
+        paragraphs:[
+          '固定 25bb。先讓 CO 不推 AJo、A5s、A4s 和 A3s，剩下的牌照原比例。HJ 拿 AQo 少掉約 5.52 組很喜歡碰到的牌，拿 KQs 則少掉約 7.36 組。兩手的差距從 3.55 個百分點縮到一個以內，AQo 還是領先。',
+          '還有哪手 A 在幫 AQo？對手自己的 AQo。你拿 K♠️Q♠️，他有九組 AQo，兩家都中一張 Q 的時候你常被踢腳壓住。換成 A♠️Q🔷，他還有七組 AQo，這次兩手平均各分一半。'
+        ],
+        chart:chart('把 CO 全下的牌分兩次拿掉，HJ 跟注後的估計權益',()=>{
+          const weak=['AJo','A5s','A4s','A3s'];
+          return [['少弱 A',weak],['再少 AQo',[...weak,'AQo']]].flatMap(([label,omit])=>
+            ['KQs','AQo'].map(h=>[label+' · '+h,equityWithout(segment(open25,h,'RAI'),omit)]));
+        },'連 AQo 也拿掉，才換 KQs 領先。這個試算沒讓其他牌跟著調整。要比較兩手牌，除了找自己能壓住誰，也可以找對自己打平、對另一手卻特別有利的對手。'),
+      },
     ],
     transfer:'如果 30bb 只少了全部 QJs，KJs 仍維持原本的頻率，KQs 還能接嗎？',
     resolution:'保留其他組合，估計會降到 42.81%。這次只少了 2.718 組，影響已經足夠大。可以在上面的試算把 KJs 恢復，再單獨移除 QJs 核對。',
@@ -279,6 +314,18 @@ export const hijackCutoff=[
         ],
         chart:chart('40bb，CO 面對 HJ 加到 13bb 的跟注率',()=>mapHands(['ATo','AJo','AQo'],h=>rate(four40,'C',h)),
           '拿 AJo 平跟 13bb 看起來很常見，推回去卻比跟注少 1.014bb。手上有 A 能減少部分大對，不代表還要再加一次。','call'),
+      },
+      {
+        title:'跟了 13bb，比較想中 A 還是 J？',
+        paragraphs:[
+          '拿 A♠️J🔷，翻牌 J☘️7🔷2❤️。頂對已經是最大的踢腳了。換成 A☘️7🔷2❤️，倒是還有 AK、AQ 能壓住我們。為什麼這一手反而比較希望發 A？',
+          'HJ 加到 13bb 的牌裡，KK 約有 3.27 組、QQ 約有 1.8 組。J 高面，這兩手都贏我們，換成 A 高面全部被反超。再看 AA。自己手上有一張 A，發 J 時對面還有三種配法，再發一張 A 就只剩一種。'
+        ],
+        chart:chart('CO 拿 A♠️J🔷，對 HJ 小 4bet 的牌一路發到河牌',()=>
+          [['A72','Ac7d2h'],['J72','Jc7d2h']].flatMap(([label,b])=>[
+            [label+' 原本',onFlop(small40,'R13',b,'AsJd')],
+            [label+' 少 QQ 以上',onFlop(small40,'R13',b,'AsJd',['AA','KK','QQ'])],
+          ]),'固定翻前各種花色平均出現，兩家不再下注。把三手大對都抽掉，J 高面多分回三十個百分點，A 高面幾乎沒變。拿到頂對先想上一輪加注留下哪些大對，再來比踢腳。'),
       },
     ],
     transfer:'若你在 30bb 拿 AQo，覺得對手推回來有很多能接的牌，能從 AJo 的結果推論 AQo 該怎麼打嗎？',
@@ -344,6 +391,18 @@ export const hijackCutoff=[
         ],
         chart:chart('CO 的 99 遇到小 4bet，推比跟多賺多少？',()=>mapDepths([40,50,60],d=>bet(spot(d,'4'),'99')),
           '60bb 平跟比推多 1.082bb。第一次 3bet 的 99 仍存在，碰到回加之後，原本適合打光的計畫卻要改成利用位置看翻牌。',null,'bb'),
+      },
+      {
+        title:'多了四組 QQ，大對占比怎麼反而更低？',
+        paragraphs:[
+          '如果只數到多出來的 QQ，很容易以為加深到 60bb，99 推不動就是因為對方小 4bet 愈來愈強。先把兩張 9 扣掉，再把分母補回來。',
+          '40bb，HJ 加到 13bb 的牌約有 22.2 組，QQ 以上約 10.5 組。60bb，加到 18bb 的 QQ 以上全到齊，十八組。可是光 AKo、AQo 就從合計約一組變成將近九組，整段小 4bet 更擴到約 49.2 組。'
+        ],
+        chart:chart('CO 拿 99，先算 HJ 大對占比，再對整段小 4bet 攤牌',()=>
+          [[40,'R13'],[60,'R18']].flatMap(([d,action])=>{
+            const g=segment(spot(d,'3'),'99',action);
+            return [[d+'bb · QQ 以上',shareOf(g,['QQ','KK','AA'])],[d+'bb · 99 權益',pct(g.eq)]];
+          }),'兩桌若直接攤牌，99 都能拿回四成左右。真推下去，跟注的牌還會再篩一次。不能用整段小 4bet 的勝率乘上全下底池來估推牌 EV，尤其這次要多冒將近 19bb 的風險。'),
       },
     ],
     transfer:'同一桌 40bb，如果 HJ 直接推回來，99 還是要打光嗎？',
