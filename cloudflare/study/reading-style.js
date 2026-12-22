@@ -1,5 +1,6 @@
 import {familyTurnStyle} from './family-turn-guide-style.js';
 import {boardLessonStyle} from './board-lesson-style.js';
+import {blindStyle} from './blind-style.js';
 import {openingStyle} from './opening-style.js';
 export const readingStyle=boardLessonStyle+familyTurnStyle+`
 .reader{
@@ -49,6 +50,7 @@ export const readingStyle=boardLessonStyle+familyTurnStyle+`
   .track{height:8px}
 }
 ${openingStyle}
+${blindStyle}
 .takeaway{padding:22px 26px;border-radius:14px;background:var(--pale)}
 .takeaway h2{font-size:16px;color:var(--mint)}
 .reader .takeaway>p{font-weight:580;margin:8px 0 0}

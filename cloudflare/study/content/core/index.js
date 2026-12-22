@@ -4,17 +4,56 @@ import {icmCourse} from './core-icm.js';
 import {flopCourse} from './core-flop.js';
 import {turnCourseCore} from './core-turn.js';
 
-export const chapters = [
-  {name:'等碼翻前', subtitle:'從開池到盲注戰', list:equalCourse,
-    description:'先讓每個人的籌碼一樣多。輪到你時，前面有誰入池，後面還有誰能加注？'},
-  {name:'非對稱碼量', subtitle:'誰能贏走多少籌碼', list:stacksCourse,
-    description:'沿用上一章的七種翻前情境。把對手逐一換成不同深度，再決定這手牌願意冒多少風險。'},
-  {name:'泡沫期的 ICM', subtitle:'從 ChipEV 到剩 25%，再到錢圈前', list:icmCourse,
-    description:'固定八家籌碼，從剩 25%、18%、16% 走到 15.2%。看誰能對誰施壓，再逐手拆開開池、防守和再加注的變化。'},
-  {name:'翻牌攻防', subtitle:'範圍如何碰上牌面', list:flopCourse,
-    description:'回到單挑 ChipEV。從翻前行動還原兩家的牌，換位置、換底池，看誰有理由先下注。'},
-  {name:'轉牌與綜合應用', subtitle:'沿著行動線縮小範圍', list:turnCourseCore,
-    description:'在同一張翻牌上，分別走過雙方過牌、下注跟注、過牌加注三條線。最後再換一個底池驗證你的判斷。'},
+import {blindLessons} from './blind-lessons.js';
+import {turnChecks} from './turn-checks.js';
+import {rfiLessons} from './rfi-lessons.js';
+import {asymLessons} from './asym-lessons.js';
+import {bubbleOpening} from './bubble-opening.js';
+import {bubbleShort} from './bubble-short.js';
+import {bubbleBigBlind} from './bubble-big-blind.js';
+import {bubbleDefence} from './bubble-defence.js';
+import {bubbleReraises} from './bubble-reraises.js';
+import {bubbleSqueeze} from './bubble-squeeze.js';
+import {bubbleBlinds} from './bubble-blinds.js';
+import {defenceLessons} from './defence-lessons.js';
+import {boardLessons} from './board-lessons.js';
+const unitNames={
+  rfi:'開池 RFI',short_rfi:'短碼開池',open:'面對開池',bb:'大盲防守',
+  threebet:'面對 3bet',squeeze:'擠壓與反擊',bvb_preflop:'盲戰 BvB',
+  ip_blinds:'進攻盲位',blinds_ip:'盲位反擊',oop_field:'前位開池',ip_field:'後位平跟',
+  bvb:'盲戰翻牌',three_ip:'3bet 有位置',three_oop:'3bet 沒位置',
+  turn_xx:'雙方過牌',turn_bc:'下注被跟',turn_xrc:'過牌加注被跟',mixed_flop:'綜合推演'
+};
+
+// A daily drill points to one decision family. Its introduction and worked
+// comparisons share a stable anchor, even when other lessons move around it.
+function chapter(name,subtitle,description,primers,...comparisons){
+  const units=primers.map(first=>{
+    const {topic,id}=first;
+    const label=unitNames[topic.replace(/^(chip|icm)_/,'')];
+    if(!label)throw Error('Unnamed course topic '+topic);
+    return {name:label,topic,key:id.slice(5),list:[first]};
+  });
+  for(const lesson of comparisons.flat()){
+    const group=units.find(u=>u.topic===lesson.topic);
+    if(!group)throw Error('No unit for '+lesson.id);
+    group.list.push(lesson);
+  }
+  return {name,subtitle,description,units,list:units.flatMap(u=>u.list)};
+}
+
+export const chapters=[
+  chapter('等碼翻前','從開池到盲戰',
+    '先讓八個人坐一樣深。同一手牌從前位拿到後位，再把碼量從深換成淺，看看哪些牌會換打法。',equalCourse,blindLessons,rfiLessons,defenceLessons),
+  chapter('非對稱碼量','誰能贏走多少籌碼',
+    '你和開池者都有 30bb，後面卻坐著一個 10bb 的小盲。他推進來，哪些人還能再加注？',stacksCourse,asymLessons),
+  chapter('泡沫期的 ICM','從剩 25% 到錢圈前',
+    '固定八家籌碼，從剩 25%、18%、16% 走到 15.2%。看誰能對誰施壓，再逐手拆開開池、防守和再加注的變化。',icmCourse,
+    bubbleOpening,bubbleShort,bubbleDefence,bubbleBigBlind,bubbleReraises,bubbleSqueeze,bubbleBlinds),
+  chapter('翻牌攻防','範圍如何碰上牌面',
+    '回到單挑 ChipEV。從翻前行動還原兩家的牌，換位置、換底池，看誰有理由先下注。',flopCourse,boardLessons),
+  chapter('轉牌與綜合應用','跟著上一街的行動讀牌',
+    '同一張翻牌，分別走過雙方過牌、下注跟注、過牌加注。再換一張轉牌，追蹤上一街留下來的牌。',turnCourseCore,turnChecks)
 ];
 
 export const core = chapters.flatMap(c=>c.list);

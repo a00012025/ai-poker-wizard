@@ -112,7 +112,13 @@ footer.wrap span{margin-right:auto}
 .chapter-heading{display:flex;align-items:center;gap:14px}
 .chapter-heading span{font-size:15px;color:var(--mint);font-weight:700}
 .chapter-heading h2{font-size:26px}
-.syllabus>p{margin:10px 0 24px;color:var(--dim);max-width:40em}
+.syllabus>p{margin:10px 0 20px;color:var(--dim);max-width:40em}
+.unit-links{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 26px}
+.unit-links a{display:inline-flex;align-items:center;padding:7px 13px;font-size:14px;line-height:1.65;border-radius:9px;color:var(--dim);font-weight:600;border:1px solid var(--line)}
+.unit-links a:hover{background:var(--paper);color:var(--mint)}
+.unit-links [aria-current]{background:var(--pale);border-color:var(--mint);color:var(--mint)}
+.unit-lessons h3{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:19px;margin-bottom:12px}
+.unit-lessons h3 small{color:var(--dim);font-size:14px;font-weight:400}
 .lesson{padding:19px 10px;border-top:1px solid var(--line);gap:22px}
 .lesson-no{color:var(--mint);font:600 17px/1.4 var(--code);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}
 .lesson b,.tool-rows b{font-size:18px;line-height:1.6;display:block}
@@ -182,6 +188,8 @@ footer.wrap span{margin-right:auto}
   .syllabus{margin-top:28px}
   .chapter-heading h2{font-size:23px}
   .syllabus>p{margin:8px 0 16px}
+  .unit-links{gap:6px;margin-bottom:20px}
+  .unit-links a{padding:7px 10px}
   .tool-rows{grid-template-columns:1fr}
   .hub{padding-top:26px}
   .lesson{padding:16px 2px}

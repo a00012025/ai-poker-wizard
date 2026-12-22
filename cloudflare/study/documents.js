@@ -3,12 +3,15 @@ import {familyTurnGuideText} from './family-turn-guide.js';
 import {approachText} from './approach-text.js';
 import {thirdText} from './third.js';
 import {jamText} from './jam-text.js';
+import {blindSample} from './blind-samples.js';
+import {blindText} from './blind-walk.js';
 import {lessonStudy} from './lesson-study.js';
 import {boardLessonText} from './board-lesson.js';
 import {readingTracks,chapters,articleById,neighbors,openingTrack} from './catalog.js';
 import {directory} from './directory.js';
 import {flopText} from './flops.js';
-import {bookDepths,bookTitle,ladderPath} from './opening-book.js';
+import {bookDepths,bookTitle,ladderPath,stems} from './opening-book.js';
+import {crossText,openingState} from './opening.js';
 import {pressurePath} from './pressure.js';
 import {ladderText} from './ladder.js';
 import {experiments} from './experiments.js';
@@ -19,11 +22,11 @@ import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
 
 export function articleText(entry,study=lessonStudy(entry.lesson)){
-  const {lesson:l,number,chapter,chapterNumber,previous,next,related}=entry;
+  const {lesson:l,number,chapter,chapterNumber,unit,previous,next,related}=entry;
   const {turn,compare,bounty,report,controls}=study;
   const link=a=>'['+a.title+']('+base+'/lesson/'+a.id+'.md)';
   const parts=['# '+l.title,
-    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ 第 '+number+' 課',l.aim]:[]),
+    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+' ／ 第 '+number+' 課',l.aim]:[]),
     l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
   for(const {title,paragraphs,chart,boardLesson} of l.sections){
     parts.push('## '+title);
@@ -37,16 +40,17 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     if(boardLesson)parts.push(boardLessonText());
   }
   parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
+  if(l.id==='core-bvb-preflop')parts.push(blindText(blindSample(),base));
   if(l.family)parts.push(familyTurnGuideText(l,base));
   if(turn)parts.push('['+turn.label+']('+base+'/'+turn.path+'.md)');
   if(turn?.rangePath)parts.push('['+turn.rangeLabel+']('+base+'/'+turn.rangePath+'.md)');
-  if(l.topic==='rfi'||l.openingStudy){
+  if(l.id==='core-rfi'||l.openingStudy){
     const {book='multi',seat,hand,depth}=l.openingStudy||{seat:'UTG',hand:l.focus,depth:30};
     const depths=bookDepths(book);
     const path=ladderPath(book,seat,depth,hand);
     parts.push('## '+bookTitle(book)+' · 從 '+depths[0]+'bb 到 '+depths.at(-1)+'bb 的行動分布',ladderText(path.split('/')),
       '[比較 '+seat+' 的 '+hand+' 在各碼量的頻率與 EV]('+base+'/'+path+'.md)');
-    if(l.topic==='rfi')parts.push('## 分段閱讀開池策略',openingTrack.list.map(link).join('\n'),
+    if(l.id==='core-rfi')parts.push(crossText(openingState(l,{nodes,stems})),'## 分段閱讀開池策略',openingTrack.list.map(link).join('\n'),
       '### 各席位的資料',nodes[l.nodeIds[0]].positions.slice(0,-1).map(s=>'- ['+s+' 的開池頻率與尺寸]('+base+'/ladder/'+s+'/30/all.md)').join('\n'));
   }
   if(l.jamStudy)parts.push('## 跟棄分界的試算',jamText(l.jamStudy.split('/')).replace(/^#/gm,'##'));
@@ -67,6 +71,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   }
   const p=l.pressurePreset;
   if(compare)parts.push('[比較其他對局與牌面的策略]('+base+'/'+compare+'.md)');
+  if(l.id==='core-bvb-preflop')parts.push(blindText(blindSample(),base));
   if(l.family)parts.push(flopText(['flop','30','BTN','ip','families',l.family,'bet']));
   const experiment=experiments[l.id];
   if(experiment){
@@ -97,7 +102,7 @@ export function studyText(path){
   if(path==='/study'){
     return ['# MTT 學堂','依序學習五章核心課程，再進入進階專題。圖表已轉成文字，移除 .md 可開啟互動版。',
       ...chapters.flatMap((c,i)=>['## 第 '+(i+1)+' 章　'+c.name,c.description,
-        c.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')]),
+        ...c.units.flatMap(u=>['### '+u.name,u.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')])]),
       '## 進階專題',
       ...readingTracks.flatMap(t=>['## '+t.name,t.list.map(l=>'- ['+l.title+']('+base+'/lesson/'+l.id+'.md)').join('\n')]),
       '## 依位置、碼量與賽制查資料','[從剩 25% 到泡沫期]('+base+'/approach/near/HJ/250/33/raise/chip.md) · [解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md) · [轉牌對照]('+base+'/turns.md)',directory,

@@ -258,7 +258,9 @@ test('a reader can see the lesson figures, actual table, previous and next pages
   const html=await (await open('/study/lesson/core-icm-squeeze')).text();
   assert.match(html,/<figure[^>]*class="chart"/);
   assert.match(html,/<[^>]*class="table-scene"/);
-  assert.match(html,/class="next-read" href="\/study\/lesson\/core-icm-bvb-preflop"/);
+  assert.match(html,/class="next-read" href="\/study\/lesson\/core-bubble-middle-pairs"/);
+  const last=await (await open('/study/lesson/core-bubble-sevens')).text();
+  assert.match(last,/class="next-read" href="\/study\/lesson\/core-icm-bvb-preflop"/);
   assert.ok(html.includes('SB')&&html.includes('BTN 跟注'));
 });
 

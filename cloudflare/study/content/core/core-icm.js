@@ -165,7 +165,7 @@ const bigBlind={
       rows:['44','55','66','77'].map(h=>[h,pct(bb,jam,h)])}},
     {title:'對方直接推，還有沒有讓他蓋牌的機會？',paragraphs:[
       '現在 BTN 直接推到 15bb，BB 跟了就一定攤牌。補 14bb 爭 31.5bb 的底池，按籌碼算，打平約需 44% 勝率。把 BTN 用來全下的牌單獨拿出來，連 77 都估計有六成以上的攤牌勝率。',
-      '問題在於 BB 蓋牌還有 14bb，桌上還有一家比自己更短。接輸卻直接出局。接贏會拿到 31.5bb，獎金期望增加多少得看當時的獎金和籌碼分布。要比較的是這三種結果，直接把第一課的風險溢價加在底池賠率上，會忽略跟贏和跟輸的籌碼差距。',
+      '問題在於 BB 蓋牌還有 14bb，桌上還有一家比自己更短。接輸卻直接出局。接贏會拿到 31.5bb，獎金期望增加多少得看當時的獎金和籌碼分布。要比較的是這三種結果，直接把等額全下的風險溢價加在底池賠率上，會忽略跟贏和跟輸的籌碼差距。',
       '圖中的攤牌勝率來自單挑模擬。移除 BB 底牌後，把 BTN 的 169 種起手牌逐一按剩餘組合數乘上全下頻率，拿這個權重算平均，平手各算一半。這裡沒推估其他人蓋掉了什麼牌。是否值得接，最後仍要看原解的獎金期望。'
     ],chart:{label:'BB 接推的籌碼門檻與兩手牌的估計攤牌勝率',unit:'%',rows:[
       ['籌碼門檻',+(100*14/31.5).toFixed(1)],['77',equity(btn,'77','R15')],['88',equity(btn,'88','R15')]
@@ -187,7 +187,7 @@ const bigBlind={
     }}
   ],
   transfer:'如果 BTN 開到 2bb，BB 拿到 AA，也跟 77 一起平跟嗎？',
-  resolution:'AA 全部加到 4.5bb。先把底池做大，還能讓 BTN 繼續跟或推回來。下一課換到 BTN，看看這個尺寸留給他哪些選擇。',
+  resolution:'AA 全部加到 4.5bb。先把底池做大，還能讓 BTN 繼續跟或推回來。換到 BTN 的座位，就能看出這個尺寸留給他哪些選擇。',
   rule:'小開面前，平跟能保留後手，反推還可能拿到棄牌。遇到全下，只剩攤牌，把接贏、接輸和蓋牌三種結果換成獎金期望再比較。'
 };
 
@@ -201,7 +201,7 @@ const open={
   approachStudy:'approach/near/BTN-CO/180/AJs/call/250',
   nodeIds:[buttonVsCo,'as30-BTN','t11617-CO','s17657-CO',sbVsCo,sbVsTwo,
     ...buttonDefence.slice(1,4),'i25a-CO','t10246-CO','t11623-CO'],
-  intro:'回到第一課那桌。千人賽剩 152 人，CO 有 24bb，第一家開到 2bb。你在 BTN 有 32bb，後面兩盲分別有 36bb 和 34bb。拿 AJs，你每次都跟。可是把 169 種起手牌攤開，BTN 只用約 2.4% 的牌平跟。',
+  intro:'回到 CO 和 BTN 碼量不同的那桌。千人賽剩 152 人，CO 有 24bb，第一家開到 2bb。你在 BTN 有 32bb，後面兩盲分別有 36bb 和 34bb。拿 AJs，你每次都跟。可是把 169 種起手牌攤開，BTN 只用約 2.4% 的牌平跟。',
   question:'這麼窄的平跟範圍，從什麼時候開始形成？',
   feedback:'退回剩 250 人看。這時 CO 還開三成多的牌，BTN 卻已經放棄大部分原本會平跟的組合。先看哪些牌離開，再看 AJs 怎麼留下來。',
   sections:[
@@ -263,7 +263,7 @@ const threebet={
   tags:[...tags,'Facing 3bet','4bet jam','BTN','BB'],focus:'A9o',
   approachStudy:'approach/far/BTN-BB3/152/A9o/jam/160',
   nodeIds:[small3,all3,btn,bb,fourBet,'t11588-BTN-BB3',...shortOpens.slice(0,-1)],
-  intro:'換到上一課的 BTN。千人賽剩 152 人，你有 20bb，拿 A9o 開到 2bb。10bb 的 SB 蓋了，15bb 的 BB 可以加到 4.5bb，也能直接推。',
+  intro:'這次坐在被大盲加注的 BTN。千人賽剩 152 人，你有 20bb，拿 A9o 開到 2bb。10bb 的 SB 蓋了，15bb 的 BB 可以加到 4.5bb，也能直接推。',
   question:'BB 能用 K5o 加注，BTN 的 A9o 該怎麼回應？',
   feedback:'BB 加到 4.5bb，BTN 拿 A9o 最常推回去。BB 先推到 15bb，BTN 卻會蓋。兩條路最多都要再付 13bb，只有自己先推時，還有機會讓對手放棄。',
   sections:[

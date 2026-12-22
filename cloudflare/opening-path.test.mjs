@@ -94,3 +94,13 @@ test('the Single Size sequence keeps the same solution and spot in its ribbon an
     assert.doesNotMatch(text,/2bb 到 100bb/);
   }
 });
+
+test('the shareable RFI comparison names the hand, seat, and mixed actions at each depth',()=>{
+  const text=studyText('/study/lesson/core-rfi');
+  const caption='A9o · 位置與碼量';
+  assert.ok(text.includes(caption));
+  const data=text.split(caption)[1].split('##')[0];
+  for(const depth of depths)assert.ok(data.includes('\n'+depth+'bb　'),String(depth));
+  assert.match(data.split('\n').find(s=>s.startsWith('20bb　')),/BTN 開到 2bb 65%、全下 35%/);
+  assert.match(data.split('\n').find(s=>s.startsWith('9bb　')),/UTG 開到 2bb 35%、全下 8.5%、棄牌 56.5%/);
+});

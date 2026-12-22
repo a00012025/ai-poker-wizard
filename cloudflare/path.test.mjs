@@ -4,15 +4,25 @@ import topics from '../src/training/daily_topics.json' with {type:'json'};
 import * as catalog from './study/catalog.js';
 import {studyText} from './study/documents.js';
 
-test('the foundation route teaches every /today decision exactly once, in prerequisite order',()=>{
+test('each /today decision owns one foundation unit, with its lessons in prerequisite order',()=>{
   const {chapters=[],core=[],library}=catalog;
   const syllabus={...topics.preflop,...topics.postflop,...topics.mixed};
-  assert.deepEqual(core.map(l=>l.topic).sort(),Object.keys(syllabus).sort());
-  assert.deepEqual(chapters.map(c=>c.list.length),[7,7,7,7,4]);
+  const units=chapters.flatMap(c=>c.units);
+  assert.deepEqual(units.map(u=>u.topic).sort(),Object.keys(syllabus).sort());
+  assert.deepEqual(chapters.map(c=>c.units.length),[7,7,7,7,4]);
+  assert.deepEqual(core,units.flatMap(u=>u.list));
+  for(const unit of units){
+    assert.ok(unit.name&&unit.list.length);
+    assert.equal(unit.list[0].id,'core-'+unit.topic.replaceAll('_','-'));
+    assert.ok(unit.list.every(l=>l.topic===unit.topic));
+  }
   assert.deepEqual(core,chapters.flatMap(c=>c.list));
   for(const [i,l] of core.entries()){
     const ctx=catalog.neighbors(l);
     assert.equal(ctx.number,i+1);
+    assert.equal(ctx.unit.topic,l.topic);
+    assert.ok(ctx.unit.list.includes(l));
+    assert.equal(ctx.back,'#chapter/'+ctx.chapterNumber+'/'+ctx.unit.list[0].id.slice(5));
     assert.equal(ctx.next,core[i+1]);
     assert.equal(ctx.previous,core[i-1]);
     assert.ok(l.aim&&library.includes(l)&&ctx.chapter.list.includes(l));
@@ -20,6 +30,16 @@ test('the foundation route teaches every /today decision exactly once, in prereq
     assert.ok(ctx.related.length>0);
   }
 });
+test('core RFI examples retain their own position and depth without copying the 30bb primer',()=>{
+  const primers=catalog.core.filter(l=>l.topic==='rfi');
+  assert.ok(primers.length>1);
+  for(const l of primers.slice(1)){
+    const page=studyText('/study/lesson/'+l.id);
+    assert.ok(!page.includes('/ladder/UTG/30/all.md'),l.id);
+    assert.ok(page.includes(catalog.neighbors(l).unit.name));
+  }
+});
+
 test('the public and AI reading orders start with RFI and put all comparisons after the core',()=>{
   const index=studyText('/study');
   const links=Array.from(index.matchAll(/\/study\/lesson\/([^\s)]+)\.md/g),r=>r[1]);

@@ -1,3 +1,4 @@
+import {enableBlindWalk} from './blind-walk.js';
 import {table} from './table.js';
 import {preloadCode,currentTool,preloadModules,loadModule} from './tool-assets.js';
 import {enableOpening,openingState,exampleRows} from './opening.js';
@@ -91,7 +92,8 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,boards},state){
+function attachLesson({lesson,rows,boards,blind},state){
+  if(blind)enableBlindWalk(view.querySelector('.blind-walk'),blind);
   enableTrends(view);
   if(boards)enableBoardLesson(view,boards);
   const lab=view.querySelector('.lab');
@@ -159,6 +161,15 @@ function chapter(hash){
     view.querySelector('[data-chapter][aria-current]').removeAttribute('aria-current');
     view.querySelector('[data-chapter="'+(current+1)+'"]').setAttribute('aria-current','step');
     list.innerHTML=page.chapters[current];
+  }
+  const groups=[...list.querySelectorAll('[data-unit]')];
+  const selected=groups.find(a=>a.dataset.unit===hash.split('/')[2])||groups[0];
+  for(const a of groups){
+    if(a===selected)a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  }
+  for(const group of list.querySelectorAll('[data-unit-lessons]')){
+    group.hidden=group.dataset.unitLessons!==selected.dataset.unit;
   }
   if(hash==='path'||hash.startsWith('chapter/')){
     const target=matchMedia('(max-width:760px)').matches?list:document.getElementById('path');

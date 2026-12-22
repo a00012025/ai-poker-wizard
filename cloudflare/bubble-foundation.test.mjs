@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bubbleLessons} from './study/content/core/bubble-lessons.js';
+import {core} from './study/catalog.js';
 import nodes from './study/data.js';
 import {approachState} from './study/approach-model.js';
 import {lessonExample,lessonSequence} from './study/learning.js';
 
 const branches=['rfi','short_rfi','open','bb','threebet','squeeze','bvb_preflop'];
+const bubbleLessons=core.filter(l=>l.id.startsWith('core-bubble-'));
 const lesson=key=>bubbleLessons.find(l=>l.id==='core-bubble-'+key);
 const values=(key,i)=>lesson(key).sections[i].chart.rows.map(([,value])=>value);
 
