@@ -17,6 +17,7 @@ const coCalls=['cold-7979-CO-jam-back','cold-9648-CO-jam-back'];
 const btnCalls=['cold-9648-BTN-jam-back','cold-10237-BTN-jam-back'];
 const sbShort=['cold-9572-CO-SB','od-9524-CO-SB','cold-11588-CO-SB','cold-11601-CO-SB'];
 const btnVsSix='cold-11564-BTN-back';
+const coverCO=['cold-9765-CO-SB','od-10246-CO-SB'];
 const round=x=>+x.toFixed(2);
 const pct=x=>round(100*x);
 function rate(id,kind,hand){
@@ -121,7 +122,7 @@ export const approachEvenLate=[
     focus:'KQs',tags:['ICM','全桌等碼','30bb','SB','CO','3bet jam','KQs','KQo'],
     approachStudy:'approach/equal/SB-CO/250/KQs/jam/chip',
     pressurePreset:{track:'equal',remaining:250,hero:6,villain:4},
-    nodeIds:[blindCO[1],blindCO[0],...blindCO.slice(2),'i25-CO','f7979-CO',coVsSix,...coCalls],
+    nodeIds:[blindCO[1],blindCO[0],...blindCO.slice(2),'i25-CO','f7979-CO',coVsSix,...coCalls,...coverCO],
     focusByNode:{[coVsSix]:'AJo',[coCalls[1]]:'AJo'},
     intro:'千人賽剩 250 人，八家都是 30bb。CO 開 2bb，BTN 蓋，你在 SB 拿 KQs，後面還有大盲。補 1.5bb 可以保留不少被你壓制的 K、Q，為什麼要一次把 30bb 推進去？',
     question:'如果同花比較好打翻後，想搶池的那一手，交給 KQo 會不會更划算？',
@@ -167,6 +168,13 @@ export const approachEvenLate=[
         '兩次被接的組數幾乎一樣，差別出在攤牌。KQo 在這一桌沒拿去推，這裡是固定對手策略替它試算。還沒算其他人蓋掉的底牌，也不能把 2.24bb 直接當成全下比平跟多賺的錢。'
       ],chart:chart('大盲蓋，對 CO 接推範圍的單挑攤牌勝率',()=>whenCalled(coCalls,['KQs','KQo'],stages),
         '從 ChipEV 換成剩 25%，兩種 KQ 被接時的勝率都下降。要不要推，還要看 CO 增加了多少棄牌，以及自己放棄平跟的成本。',null,'%',2)},
+      {title:'剩下的人越少，小盲都會把 KQs 留著跟嗎？',paragraphs:[
+        '先在 30bb 等碼桌往後看。剩 180 人，面對 CO 開到 2bb，小盲一樣可以加到 6bb。KQs 平跟卻從不到 1% 變成約 73%。平跟比推多 0.00771，方向和剩 250 人時相反。',
+        '換成 CO 有 24bb、小盲 36bb、大盲 34bb 的桌子。剩 250 人，小盲拿 KQs 約 94% 加到 6.5bb。剩 180 人，小加注改成 5bb，這一次 KQs 幾乎全推。大盲如果蓋掉，CO 最多只能接到 24bb。'
+      ],chart:chart('都是 CO 開到 2bb，小盲 KQs 的全下率',()=>
+        [1,2].flatMap(i=>[[stages[i]+' 等碼',rate(blindCO[i],'jam','KQs')],
+          [stages[i]+' 非等碼',rate(coverCO[i-1],'jam','KQs')]]),
+        '等碼桌把全下移去平跟，非等碼桌從小加改成全下。後一桌對 CO 打光輸了還有 12bb，對大盲打光卻只剩 2bb。先問哪一家付得起多少，再去看剩餘人數。','jam')},
     ],
     rule:'同花既能幫助翻後，也能改善被接推時的勝率。判斷要用在哪裡，先分出對手可能蓋掉的好牌、會接的強牌，以及平跟能留下的差牌。',
     transfer:'剩 250 人，若 CO 拿 KJo，推走它跟推走 AJo 對 KQs 有什麼不同？',

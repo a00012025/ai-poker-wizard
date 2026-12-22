@@ -1,7 +1,7 @@
 import nodes from '../../data.js';
 import panels from '../../third.json' with {type:'json'};
 import tables from '../../icm.json' with {type:'json'};
-import {classes,classSize,handClass,ranks} from '../../hand-classes.js';
+import {pairedMass} from './paired-ranges.js';
 import {gap,handCombos} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {opposition} from '../../opposition.js';
@@ -69,31 +69,15 @@ function kingJackScenarios(){
 }
 
 // Conditional on BB's cards, the opener's 2bb and SB's exact response.
-// Remove the two players' shared cards, including the identical pair
-// that the two per-card exclusions otherwise subtract twice.
-const deck=[...ranks].flatMap(r=>[...'shdc'].map(s=>r+s));
 const strong=new Set(['AA','KK','QQ','AKs','AKo']);
 function eitherStrong(t,p,price,hole){
   const open=nodes[panels[t][p]],small=nodes[sb(t,p)];
   const i=open.actions.findIndex(a=>a.code==='R2'),j=small.actions.findIndex(a=>a.code===price);
-  const weights=new Map(classes.map(h=>[h,[
-    comboWeight(h,open.hands[h],i)/classSize(h),
-    comboWeight(h,small.hands[h],j)/classSize(h),
-  ]]));
-  const cards=deck.filter(c=>!hole.includes(c));
-  function legal(skipStrong){
-    const first=new Float64Array(50),second=new Float64Array(50);
-    let a=0,b=0,identical=0;
-    for(let x=1;x<50;x++)for(let y=0;y<x;y++){
-      const h=handClass(cards[x]+cards[y]);
-      if(skipStrong&&strong.has(h))continue;
-      const [l,r]=weights.get(h);
-      a+=l;b+=r;identical+=l*r;
-      first[x]+=l;first[y]+=l;second[x]+=r;second[y]+=r;
-    }
-    return a*b+identical-first.reduce((s,w,k)=>s+w*second[k],0);
-  }
-  return pct(1-legal(true)/legal(false));
+  const opener=h=>comboWeight(h,open.hands[h],i);
+  const blind=h=>comboWeight(h,small.hands[h],j);
+  const withoutStrong=weight=>h=>strong.has(h)?0:weight(h);
+  const ordinary=pairedMass(hole,withoutStrong(opener),withoutStrong(blind));
+  return pct(1-ordinary/pairedMass(hole,opener,blind));
 }
 
 export const thirdEarly=[

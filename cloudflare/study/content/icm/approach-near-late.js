@@ -3,6 +3,7 @@ import {gap,handEV} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {opposition} from '../../opposition.js';
 import {comboWeight,rate} from '../../third-weights.js';
+import {pairedMass} from './paired-ranges.js';
 
 const button=['as30-BTN','od-9765-CO-BTN','od-10246-CO-BTN','od-11623-CO-BTN','ai30-BTN'];
 const vsCO=['as30-SB','cold-9765-CO-SB','od-10246-CO-SB','cold-11623-CO-SB','ai30-SB'];
@@ -11,6 +12,17 @@ const coReply='cold-11617-cold-CO';
 const coVsSmallBlind='cold-9765-CO-back';
 const buttonReply='cold-11617-BTN-back';
 const squeeze='sqi25a-BTN-SB-BB';
+const equalButton=['od-9648-CO-BTN','od-10237-CO-BTN'];
+const aceReplies=['fu-9648-cold-CO','fu-9765-cold-CO'];
+const equalSmall=['cold-7979-CO-SB','cold-9648-CO-SB'];
+const coJams=[7979,8011,9648,9765].map(t=>'cold-'+t+'-CO-jam-back');
+const equalLate=['cold-11594-BTN-SB','cold-11564-BTN-SB'];
+const buttonTables=[11594,11623,11564,11617];
+const buttonJams=buttonTables.map(t=>'cold-'+t+'-BTN-jam-back');
+const buttonRaises=buttonTables.map(t=>'cold-'+t+'-BTN-back');
+const blindBefore=id=>id.replace(/-back$/,'-BB');
+const replies=ids=>ids.flatMap(id=>[blindBefore(id),id]);
+const examples=(ids,bb,opener)=>Object.fromEntries(ids.flatMap(id=>[[blindBefore(id),bb],[id,opener]]));
 const stages=['ChipEV','剩 25%','剩 18%','剩 16%','剩 15.2%'];
 const ev=' GTOW EV';
 const round=x=>+x.toFixed(2);
@@ -20,6 +32,25 @@ const byHand=(hands,value)=>hands.map(hand=>[hand,value(hand)]);
 const raise=id=>nodes[id].actions.find(a=>!a.jam&&a.code.startsWith('R')).code;
 const group=(id,hero,action)=>opposition(nodes[id],hero).find(g=>g.code===action);
 const percent=x=>round(100*x);
+
+function compareStacks(first,second,ids,read){
+  return ids.map((id,i)=>[(i<2?first:second)+(i%2?' 非等碼':' 等碼'),read(id)]);
+}
+
+// The opener's own reach already includes the initial 2bb open. Only the
+// final action is conditional on BB folding. No folded cards are inferred.
+function twoFolds(id,hole){
+  const opener=nodes[id],bb=nodes[opener.parent];
+  const reach=n=>h=>n.hands[h]?.reach??0;
+  const folded=n=>{
+    const i=n.actions.findIndex(a=>a.code==='F');
+    return h=>n.hands[h]?comboWeight(h,n.hands[h],i):0;
+  };
+  const all=pairedMass(hole,reach(bb),reach(opener));
+  const first=pairedMass(hole,folded(bb),reach(opener));
+  const both=pairedMass(hole,folded(bb),folded(opener));
+  return {bb:percent(first/all),after:percent(both/first),both:percent(both/all)};
+}
 
 function combinations(ids,hands,action){
   return across(ids,id=>{
@@ -34,7 +65,8 @@ export const approachNearLate=[
     tags:['翻前','ICM','泡沫','非等碼','BTN','CO','平跟','擠壓','JTs'],
     focus:'JTs',approachStudy:'approach/near/BTN-CO/250/JTs/call/chip',
     pressurePreset:{track:'near',remaining:250,hero:5,villain:4},
-    nodeIds:[...startAtQuarter(button),'t10246-BB-CO','ai30-SB-sq','cold-11617-sq-BTN',coReply],
+    nodeIds:[...startAtQuarter(button),'t10246-BB-CO','ai30-SB-sq','cold-11617-sq-BTN',coReply,...equalButton],
+    replayFrom:button[2],
     intro:'千人賽剩 180 人。CO 有 24bb，開到 2bb。你在 BTN 有 32bb，拿 J♠️T♠️。兩張連在一起，又有位置，感覺怎麼樣都可以跟一下。這手在解裡卻蓋了九成六。換到大盲，CO 一樣開，BTN 和 SB 都蓋，同樣一手牌幾乎每次都推。',
     question:'既然在翻後最有利的位置，為什麼反而容易連翻牌都看不到？',
     feedback:'坐在按鈕位，得先看到翻牌，才有最後行動的好處。現在還有 36bb 的小盲和 34bb 的大盲，兩家都能讓你出局。可以從平跟後拿到什麼、還可能失去什麼，一步一步算。',
@@ -71,6 +103,12 @@ export const approachNearLate=[
       ],chart:chart('BTN 加到 4.5bb，兩盲蓋牌後，估計 CO 的回應',()=>['F','R24'].flatMap(code=>
         ['JTs','QTs'].map(h=>[h+(code==='F'?' · 蓋':' · 推'),percent(group(coReply,h,code).share)])),
         'JTs 這列是假設也加到 4.5bb，套用 CO 原有策略試算。只扣自己的兩張牌，沒有猜前面蓋掉的牌。',['fold','fold','jam','jam'])},
+      {title:'同樣從剩 25% 到 18%，另一桌的 JTs 卻越跟越多',paragraphs:[
+        '把這一桌先放旁邊，換成八家各有 30bb。CO 仍然開到 2bb，你在 BTN 的跟注價格完全一樣。剩 250 人，JTs 約四成跟。到了剩 180 人，反而跟到七成多。',
+        '先查這 2bb 代表什麼牌。等碼桌的 CO 開到 2bb 的比例從 34.13% 變成 35.09%。原本那桌的 CO 只有 24bb，後面三家都能讓他出局，他的開池從 31.41% 收到 26.79%。這一次，你付錢去打的範圍變窄了。'
+      ],chart:chart('CO 開到 2bb，BTN 拿 JTs 平跟的比例',()=>
+        compareStacks('25%','18%',[equalButton[0],button[1],equalButton[1],button[2]],id=>rate(id,'C','JTs')),
+        '剩 180 人，等碼桌平跟比蓋牌多 0.00038，原本那桌平跟少了 0.00018。實戰不必把七成跟和幾乎全蓋當成兩道硬分界。換桌先看 CO 能開多少，再看後面兩家有多常擠壓。','call')},
     ],
     rule:'在 BTN 想平跟一手邊界牌，先看遇到擠壓時還願意花多少。再看先加注擋掉的是對方想推的牌，還是你本來希望他蓋的牌。',
     transfer:'如果後面兩個盲位都很少擠壓，JTs 可以多跟一點嗎？',
@@ -81,7 +119,9 @@ export const approachNearLate=[
     tags:['翻前','ICM','BTN','CO','非等碼','3bet','阻擋','A6o','A5o'],
     focus:'A6o',approachStudy:'approach/near/BTN-CO/250/A6o/raise/chip',
     pressurePreset:{track:'near',remaining:250,hero:5,villain:4},
-    nodeIds:[...startAtQuarter(button),'i25a-CO','t10246-CO','t11617-CO','cold-11617-cold-SB','cold-11617-cold-BB',coReply],
+    nodeIds:[...startAtQuarter(button),'i25a-CO','t10246-CO','t11617-CO','cold-11617-cold-SB','cold-11617-cold-BB',coReply,
+      equalButton[0],...aceReplies],
+    focusByNode:{[aceReplies[0]]:'66',[aceReplies[1]]:'66'},
     intro:'CO 24bb 開到 2bb，BTN 有 32bb，後面的小盲 36bb、大盲 34bb。想找一手有 A 的牌做小 3bet，很多人會先挑 A5o。兩張底牌都能用來湊 A 到 5 的順子，總比拿 A6o 好吧？',
     question:'千人賽剩 250 人，兩手都能加到 6bb。為什麼 A6o 一口氣加了十組多，A5o 卻只加兩組？',
     feedback:'一般會希望拿一張 A 擋住 AA 和 AK。現在兩手都做得到，這個解釋分不出高下。可以再看另一張牌拿掉什麼。還有，拿這手去加，會不會放棄一個原本很賺的平跟？',
@@ -120,6 +160,19 @@ export const approachNearLate=[
       ],chart:chart('兩盲已蓋，估計 CO 遇到 4.5bb 的回應',()=>['F','R24'].flatMap(code=>
         ['A6o','A5o'].map(h=>[h+(code==='F'?' · 蓋':' · 推'),percent(group(coReply,h,code).share)])),
         '分母是扣掉按鈕兩張牌後，CO 還能用來開池的組合。剩下的回應包含跟注和加到 9bb，沒有假設知道兩盲實際蓋了什麼。',['fold','fold','jam','jam'],'%',2)},
+      {title:'剩 25%，如果八家都拿 30bb，還是 A6o 加得多嗎？',paragraphs:[
+        '等碼桌 CO 開 2bb，BTN 可以加到 5.5bb。換回剛才 BTN 有 32bb、CO 只有 24bb 的桌子，能加的價格是 6bb。兩桌的 A5o 和 A6o 都幾乎沒有平跟，主要在加注和棄牌之間選。',
+        '這次連順序都倒過來。等碼桌是 A5o 加得多，非等碼桌才換成 A6o。四種情況下，加注跟棄牌的 EV 差距都不到 0.0003。要判斷哪個阻擋比較有用，可以從 CO 的 55 和 66 再驗證一次。'
+      ],chart:chart('剩 25%，BTN 拿弱 A 做非全下 3bet 的頻率',()=>[equalButton[0],button[1]].flatMap((id,i)=>
+        ['A5o','A6o'].map(h=>[(i?'非等碼 ':'等碼 ')+h,rate(id,raise(id),h)])),
+        '同樣是 A6o，從約三分之一加到接近九成，還不足以推論它擋到更多會全下的牌。','raise')},
+      {title:'擋住一半的 66，擋掉的是哪個尺寸？',paragraphs:[
+        '先讓兩盲都蓋。等碼桌的 CO 遇到 5.5bb，55 和 66 都有九成以上推滿。換到非等碼桌，面對 6bb，CO 的 55 全推，66 卻約 56% 加到 12bb，只有約 43% 推到 24bb。',
+        '拿 A6o，66 從六組變三組。你少遇到約 1.28 組全下，也少遇到約 1.68 組加到 12bb。拿 A5o，擋掉的三組 55 卻全都會推。若只想少遇到全下，這次 A5o 反而擋得比較多。'
+      ],chart:chart('兩盲棄牌後，扣掉 BTN 底牌，CO 直接推回來的比例',()=>
+        aceReplies.flatMap((id,i)=>['A5o','A6o'].map(h=>[(i?'非等碼 ':'等碼 ')+h,
+          percent(group(id,h,i?'R24':'R30').share)])),
+        '把其他手牌放回去，非等碼桌拿 A6o 碰到 CO 直接推的機率還高了 0.44 個百分點。只能說它會擋到一些反擊，不能靠這個理由就把 A6o 排在 A5o 前面。','jam')},
     ],
     rule:'找弱 A 做 3bet，先看平跟的價值，再比較它擋了哪些會反擊的組合，以及連帶少掉多少棄牌。',
     transfer:'如果只是希望能便宜點看翻牌，把 A6o 換成 A6s 夠不夠？',
@@ -130,7 +183,9 @@ export const approachNearLate=[
     tags:['翻前','ICM','非等碼','SB','CO','極化','線性','QJo','QJs'],
     focus:'QJo',approachStudy:'approach/near/SB-CO/250/QJo/raise/chip',
     pressurePreset:{track:'near',remaining:250,hero:6,villain:4},
-    nodeIds:[...startAtQuarter(vsCO),'i25a-CO','cold-9765-CO-BB',coVsSmallBlind,'cold-8011-CO-back'],
+    nodeIds:[...startAtQuarter(vsCO),'i25a-CO','cold-9765-CO-BB',coVsSmallBlind,'cold-8011-CO-back',
+      ...equalSmall,...replies(coJams)],
+    focusByNode:{[equalSmall[0]]:'QJs',[equalSmall[1]]:'QJs',...examples(coJams,'88','AJo')},
     intro:'前面四家棄牌，CO 有 24bb，開到 2bb，BTN 蓋牌。你在 SB 有 36bb，後面還有一個 34bb 的大盲。千人賽剩 250 人，拿到 Q♠️J❤️，這手小盲會全部加到 6.5bb。把 J 換成黑桃，反而一次都不加到這個尺寸。',
     question:'加注以後被跟，明明比較想拿同花的 QJ，為什麼拿到不同花的才加？',
     feedback:'先看 QJs 有多少理由想平跟。再看換成 QJo，有哪些原本可以留著一起看翻牌的牌，現在寧可讓他先蓋掉。',
@@ -170,6 +225,18 @@ export const approachNearLate=[
         '到了剩 152 人，AA 跟 TT 還是幾乎全加，77 全跟，88 也大多先跟。另一端 QJo 和 A5o 都很常加到 5bb。這時候用強牌和部分弱牌加、中間留下來跟，也能解釋口袋對的分配了。'
       ],chart:chart('SB 拿 77 到 TT 做非全下 3bet 的組數',()=>combinations(vsCO,['77','88','99','TT'],raise),
         '剩 25% 和 15.2%，整體小 3bet 都在 15% 左右。光這四手中對就相差超過十三組，記住總比例也很難推回拿到 77 該怎麼打。','raise',' 組',2)},
+      {title:'如果三家都剩 30bb，QJs 會不會也只跟？',paragraphs:[
+        '把整桌換成 30bb。CO 一樣開 2bb，小盲這次能加到 6bb 或推到 30bb。先只算籌碼，再進入千人賽剩 250 人的階段。兩個階段的 QJs 幾乎都推。',
+        '原本那桌的小盲有 36bb，推到 34bb。大盲如果蓋掉，CO 最多只跟到 24bb。這時即使輸掉，手上也還有 12bb。這一桌的 QJs 怎麼反而多半留著跟？'
+      ],chart:chart('小盲拿 QJs 直接推，等碼和非等碼桌的差別',()=>
+        compareStacks('ChipEV','25%',[equalSmall[0],vsCO[0],equalSmall[1],vsCO[1]],id=>rate(id,nodes[id].actions.at(-1).code,'QJs')),
+        '剩 25% 時，等碼桌推比平跟多 0.01062，非等碼桌卻少了 0.04243。要看懂這個方向，接下來先找推了能多常直接收下底池。','jam')},
+      {title:'推進去，要過的兩關差在哪裡？',paragraphs:[
+        '固定你拿 Q♠️J♠️。先看 CO 已經開到 2bb 的組合。把剩下的牌發給大盲，兩家不能拿到同一張。每種搭配先算大盲願意蓋多少，再算輪回 CO 時他會蓋多少。只有兩家都蓋，這 4.5bb 才會直接到手。',
+        '看剩 250 人的兩桌。大盲的棄牌率都在 96% 左右，差在 CO。舉 AJo 為例，等碼桌他接約 12%，非等碼桌卻接約 58%。自己有 24bb，開過 2bb 只需再補 22bb。等碼桌得再補 28bb。'
+      ],chart:chart('小盲拿 QJs 推，大盲和 CO 都棄牌的估計比例',()=>
+        compareStacks('ChipEV','25%',coJams,id=>twoFolds(id,'QsJs').both),
+        '兩桌都比 ChipEV 更容易直接收池。剩 25% 時，等碼桌卻還多了七個百分點左右。這裡只從兩位對手的行動重建，沒有猜其餘棄牌玩家的底牌，也還沒把被接的輸贏算進來。','fold')},
     ],
     rule:'同樣能擋掉高牌時，多算一個選項。哪一手留在平跟範圍最有價值？再看小加注到底能趕走幾組會壓住自己的牌。',
     transfer:'換成 QTo，還是想讓 KJo、ATo 蓋掉。可以照 QJo 的比例加嗎？',
@@ -180,7 +247,10 @@ export const approachNearLate=[
     tags:['翻前','ICM','非等碼','SB','BTN','BB','全下','擠壓','44'],
     focus:'44',approachStudy:'approach/near/SB-BTN/250/44/jam/chip',
     pressurePreset:{track:'near',remaining:250,hero:6,villain:5},
-    nodeIds:[...startAtQuarter(vsBTN),'t10246-BTN',squeeze,squeeze+'-jam',squeeze+'-jam-F'],
+    nodeIds:[...startAtQuarter(vsBTN),'t10246-BTN',squeeze,squeeze+'-jam',squeeze+'-jam-F',
+      'cold-10246-BTN-back','cold-10246-BTN-catch','cold-10246-BTN-jam-back',...equalLate,...replies(buttonJams)],
+    focusByNode:{'cold-10246-BTN-back':'55','cold-10246-BTN-catch':'66','cold-10246-BTN-jam-back':'55',
+      ...examples(buttonJams,'88','88')},
     intro:'BTN 有 32bb，開到 2bb。SB 有 36bb，拿 44，大盲還有 34bb。小口袋對有個很麻煩的地方，現在可能領先，翻牌發出來卻幾乎一定看得到比 4 大的牌。',
     question:'要是擔心高張把你反超，乾脆現在推，讓對方決定要不要賭，這個想法適合用在哪些時候？',
     feedback:'先順著小盲的第一步看一次。再回到剩 25% 的那一桌，讓大盲來推，看看同一手 44 還願不願意接。兩條路上，誰有機會讓對手棄牌、誰拿什麼牌進來，已經不同了。',
@@ -194,7 +264,7 @@ export const approachNearLate=[
       {title:'同樣怕高張，為什麼 66 推得比 55 少？',paragraphs:[
         '先固定剩 180 人。44 和 55 有超過一半直接推，66 卻約一半平跟、一半加到 5bb。這種地方要比較的是，小口袋對留著不推，還能拿哪些牌的價值。',
         '比方說對手開了 55。小盲拿 66，即使翻牌有一張 K，兩家都沒中，66 還是領先。拿到 44，就算五張公牌都沒出 A 或 K，也得想辦法反超那對 5。讓 55 蓋掉，對兩手牌的價值差很多。',
-        '這只是解釋為什麼較大的對子有時值得留下對手。這裡只用按鈕的開池和小盲的第一步，沒有拿到這個階段按鈕面對 34bb 的逐手回應，不能斷定 55 會蓋。往下看，33 也沒跟著推得更多，它有六成多第一步就蓋。'
+        '讓大盲蓋掉，回到按鈕的六組 55。你推到 34bb，他全蓋。改加到 5bb，他約 94% 會跟，剩下推到 32bb。你拿 66 可以把那批落後的 55 留到翻牌。但他如果反推，原解的 66 卻是全蓋。對手還會拿更大的牌推。'
       ],chart:chart('剩 180 人，SB 各手小口袋對直接推的比例',()=>byHand(
         ['33','44','55','66','77'],h=>rate(vsBTN[2],'R34',h)),
         '連著五手只有中間兩手常推。33 留下來的價值有限，遇到更大對子又很難贏。擔心高張只是考量之一，不能一路往下推到最小對子。','jam')},
@@ -218,6 +288,18 @@ export const approachNearLate=[
       ],chart:chart('BB 推、BTN 蓋牌，已經平跟的小盲有多少會接？',()=>byHand(
         ['44','55','66','77','88'],h=>rate(squeeze+'-jam-F','C',h)),
         '88 到這裡全接，但第一步只有約 1.87 組先跟。不能把六組 88 都當成會走這條路，或把這次接推當成小盲自己先推。','call','%',2)},
+      {title:'同樣剩 152 人，另一桌的 44 還在推',paragraphs:[
+        '回到小盲第一次行動，BTN 開到 2bb。千人賽剩 160 人，八家各 30bb 和原本小盲有 36bb 的兩桌，拿 44 都約三分之二直接推。再少八個人，兩桌的比例才分開。',
+        '等碼桌拿 44，推跟平跟原本就很接近。到剩 152 人，推比平跟只少 0.00002。換成小盲有 36bb、BTN 有 32bb 的桌子，推已經比跟少了 0.09543。'
+      ],chart:chart('小盲拿 44，面對 BTN 開池直接推的比例',()=>
+        compareStacks('16%','15.2%',[equalLate[0],vsBTN[3],equalLate[1],vsBTN[4]],id=>rate(id,nodes[id].actions.at(-1).code,'44')),
+        '等碼桌還有六成多推，非等碼桌幾乎都跟。前者多半在兩個接近的選項之間分配，後者平跟的優勢明顯得多。','jam')},
+      {title:'能蓋過兩家，真的比較容易推走兩家嗎？',paragraphs:[
+        '固定 4♠️4🔷。把 BTN 開到 2bb 的組合和大盲可能拿到的手牌配在一起，剔除相撞的牌，再按大盲先蓋、按鈕接著蓋的比例加權。沒有從前面的棄牌猜底牌。',
+        '拿 88 當例子。剩 152 人，等碼桌大盲和 BTN 都幾乎不接 30bb。非等碼桌遇到小盲的 34bb，大盲拿 88 約 23% 會接。若他蓋了，BTN 的 88 也有約 23% 接到自己的 32bb。這兩條路對 44 都不好。'
+      ],chart:chart('小盲直接推，估計大盲和按鈕都棄牌的機會',()=>
+        compareStacks('16%','15.2%',buttonJams,id=>twoFolds(id,'4s4d').both),
+        '最後兩桌都很常直接收池，差約 3.3 個百分點。還要記得小盲一邊推 30bb，一邊推 34bb，平跟也有不同的價值。單憑自己是大碼，判斷不了哪一桌該推。','fold')},
     ],
     rule:'小對子想推，先算能逼走哪些還有不少勝率的牌。輪到自己接，就改看對方已經選來推的範圍，尤其是比自己大一兩級的對子有幾組。',
     transfer:'同樣剩 250 人，小盲拿 ATs 先平跟，也會像 44 一樣等大盲推了就蓋嗎？',
@@ -228,7 +310,8 @@ export const approachNearLate=[
     tags:['翻前','ICM','泡沫','非等碼','SB','BTN','3bet','尺寸','K9o'],
     focus:'K9o',approachStudy:'approach/near/SB-BTN/250/K9o/raise/chip',
     pressurePreset:{track:'near',remaining:250,hero:6,villain:5},
-    nodeIds:[...startAtQuarter(vsBTN),'t11623-BTN','t11617-BTN','cold-11623-BTN-back','cold-11617-BTN-BB',buttonReply],
+    nodeIds:[...startAtQuarter(vsBTN),'t11623-BTN','t11617-BTN',...equalLate,...replies(buttonRaises)],
+    focusByNode:examples(buttonRaises,'99','KTo'),replayFrom:vsBTN[4],
     intro:'千人賽從剩 160 人走到剩 152 人。按鈕位一樣有 32bb，一樣開到 2bb。你在小盲有 36bb，後面是 34bb 的大盲。兩次拿到 K♠️9❤️，第一次幾乎純蓋，第二次卻有 74% 加到 7bb。',
     question:'原本加到 6bb 都嫌貴，現在要放更多籌碼，怎麼反而有興趣了？',
     feedback:'先看這個價格會讓按鈕位的哪一段牌開始難受。再回到小盲，看用 K9o 去爭這一池，要放棄的東西值多少。',
@@ -266,6 +349,19 @@ export const approachNearLate=[
       ],chart:chart('剩 152 人，SB 加到 7bb 相對於蓋牌的 EV',()=>
         byHand(['K9o','K9s','Q4s','Q8s'],h=>handEV(vsBTN[4],h,'R7')),
         '這四手的蓋牌 EV 都是零。每一對裡加注較賺的那手，最後反而很少加，因為它還有更好的去處。',null,ev)},
+      {title:'按鈕蓋了六成，真的跨過剛才的 59% 了嗎？',paragraphs:[
+        '回到剩 152 人，拿 K♠️9❤️ 加到 7bb。先取 BTN 已經開到 2bb 的牌，再把大盲的牌配進來。兩家不能拿同一張，也不能拿你的黑桃 K 或紅心 9。其他人蓋了哪兩張先不猜。',
+        '試想做一百次這個加注。約九十二次大盲會蓋，這時才輪到按鈕決定要不要對你棄牌。把按鈕的六成多乘上前面這一關，最後只剩約五十七次能直接收池。'
+      ],chart:chart('剩 15.2%，小盲加到 7bb 後要過的兩關',()=>{
+        const f=twoFolds(buttonReply,'Ks9h');
+        return [['大盲先蓋',f.bb],['大盲蓋後 BTN 蓋',f.after],['兩家都蓋',f.both]];
+      },'如果只靠對手蓋掉賺錢，平均每次會虧約 0.28bb。K9o 被跟之後還能贏，這也是為什麼得回頭看完整的加注 EV。這裡的 0.28bb 只算籌碼，沒有換成獎金。','fold')},
+      {title:'換成等碼桌，還能用 K9o 加這麼多嗎？',paragraphs:[
+        '同樣是剩 152 人，八家各 30bb 時，小盲要加注，可以選 6bb 或推滿。K9o 約 8% 加到 6bb，其餘蓋掉。換回有 36bb 的小盲，才有 74% 加到 7bb。',
+        '前一個階段剛好有一組可以把價格固定下來的比較。剩 160 人，兩桌都能加到 6bb。這時兩家一起蓋牌的機會很接近，兩桌的 K9o 也都幾乎不加。'
+      ],chart:chart('小盲拿 K9o 做小 3bet，兩家都蓋的估計比例',()=>
+        compareStacks('16%','15.2%',buttonRaises,id=>twoFolds(id,'Ks9h').both),
+        '剩 15.2% 時，加到 6bb 和 7bb 兩桌的棄牌率差了九個百分點左右。開池範圍和籌碼也一起變了。不能用這張圖推論同一桌把尺寸加大，對方就會多蓋這麼多。','fold')},
     ],
     rule:'3bet 用到範圍底端時，把希望逼走的牌說具體。能讓 KTo 蓋牌、卻老是遇到 KJo 反推，手裡的 K 就同時有好處和壞處。',
     transfer:'如果按鈕遇到 7bb 連 KTo、A9o 都捨不得丟，哪一手先減少？',
