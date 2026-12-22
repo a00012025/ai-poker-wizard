@@ -147,3 +147,24 @@ test('the 30bb CO reshove is conditional on BB folding, and the BTN reply additi
   assert.equal(follow.hands['66'].reach,4.92);
   assert.equal(follow.hands['55'].freq[1],0);
 });
+
+test('conditioning on both hands avoids counting the same overpair twice or dealing a dead suit',async()=>{
+  const {eitherPlayerHas}=await import('./study/content/preflop/joint-folds.js');
+  const flat='d35-UTG-UTG+1-2',cards='AsQd8s6s3c';
+  assert.equal(eitherPlayerHas(flat,cards,()=>true),1);
+  assert.equal(eitherPlayerHas(flat,cards,(_,h)=>h.includes('As')),0);
+  assert.throws(()=>eitherPlayerHas(flat,'AsQdAs6s3c',()=>true));
+  assert.throws(()=>eitherPlayerHas('sq30-CO-BTN-BB','Ts9s',()=>true));
+  assert.deepEqual(rows('ten')[5],[11.67,2.16,8.14,2.98]);
+  assert.deepEqual(rows('treys')[5],[16.5,20.19,11.97]);
+  assert.deepEqual(rows('fives')[5],[20.92,11.03,17.94,14.79]);
+});
+
+test('the extra KJ flats from HJ are offset by the wider LJ opener in a three-handed pot',()=>{
+  assert.deepEqual(rows('queen')[5],[6.09,6.32,6.04,4.87]);
+});
+
+test('the two-spade draw depends on the known hand and both seats, including a prior cold call',()=>{
+  assert.deepEqual(rows('ace')[5],[23.28,12.52,6.53]);
+  assert.deepEqual(rows('kicker')[5],[7.98,6.98,12.5,9.6]);
+});

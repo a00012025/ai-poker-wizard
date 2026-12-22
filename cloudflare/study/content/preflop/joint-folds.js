@@ -1,20 +1,20 @@
 import nodes from '../../data.js';
-import {classSize,handClass,ranks} from '../../hand-classes.js';
+import {classes,classSize,handClass} from '../../hand-classes.js';
+import {deck} from '../../board.js';
 import {comboWeight} from '../../third-weights.js';
 
-const deck=[...ranks].flatMap(rank=>[...'shdc'].map(suit=>rank+suit));
-
 // Each combination is equally likely within a preflop class. Convert the
-// class's reach and fold mass back to weights for one exact pair of cards.
-function holdings(id,cards){
+// class's reach and action mass back to weights for one exact pair of cards.
+function holdings(id,cards,code){
   const {hands,actions}=nodes[id];
-  const fold=actions.findIndex(a=>a.code==='F');
+  const action=actions.findIndex(a=>a.code===code);
+  if(action<0)throw Error('Missing action '+id+' '+code);
   const result=[];
   for(let i=0;i<cards.length;i++)for(let j=i+1;j<cards.length;j++){
     const name=handClass(cards[i]+cards[j]),detail=hands[name];
     if(!detail)continue;
     const size=classSize(name);
-    result.push({i,j,key:i*cards.length+j,reach:detail.reach/size,fold:comboWeight(name,detail,fold)/size});
+    result.push({i,j,name,key:i*cards.length+j,reach:detail.reach/size,mass:comboWeight(name,detail,action)/size});
   }
   return result;
 }
@@ -43,6 +43,25 @@ function joint(first,second,key){
 // weights precede those decisions. Earlier players' unknown folds are not modeled.
 export function jointFolds(first,second,hero){
   const cards=deck.filter(card=>!hero.includes(card));
-  const a=holdings(first,cards),b=holdings(second,cards);
-  return joint(a,b,'fold')/joint(a,b,'reach');
+  const a=holdings(first,cards,'F'),b=holdings(second,cards,'F');
+  return joint(a,b,'mass')/joint(a,b,'reach');
+}
+
+// Conditional on an open and one flat. Count a matching deal only once even
+// if both hands satisfy the predicate. No response to a squeeze is assumed.
+export function eitherPlayerHas(callerId,knownCards,matches){
+  const caller=nodes[callerId],opener=nodes[caller.parent];
+  const prior=caller.line[0].split('-').filter(c=>c!=='F');
+  if(prior.length!==1||!prior[0].startsWith('R')||prior[0]==='RAI'||
+    ![opener,caller].every(n=>n?.street==='preflop'&&Object.keys(n.hands).length===classes.length))
+    throw Error('Expected an open and a complete first response '+callerId);
+  const dead=knownCards.match(/../g)??[];
+  const cards=deck.filter(card=>!dead.includes(card));
+  if(![4,10].includes(knownCards.length)||cards.length!==deck.length-dead.length)
+    throw Error('Expected two hole cards and an optional flop');
+  const a=holdings(caller.parent,cards,prior[0]),b=holdings(callerId,cards,'C');
+  const total=joint(a,b,'mass');
+  if(!total)throw Error('No legal flat '+callerId);
+  const misses=h=>h.mass>0&&!matches(h.name,cards[h.i]+cards[h.j]);
+  return 1-joint(a.filter(misses),b.filter(misses),'mass')/total;
 }
