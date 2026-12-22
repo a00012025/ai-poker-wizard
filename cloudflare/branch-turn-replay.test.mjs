@@ -10,6 +10,7 @@ import {branchTurnMovement} from './study/content/turn/branch-turn-movement.js';
 import {branchTurnLinks} from './study/content/turn/branch-turn-links.js';
 import {branchTurnPaired} from './study/content/turn/branch-turn-paired.js';
 import {branchTurnDraws} from './study/content/turn/branch-turn-draws.js';
+import {branchTurnWheel} from './study/content/turn/branch-turn-wheel.js';
 import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const lastPlot=l=>l.sections.at(-1).chart.rows.map(r=>r[1]);
@@ -379,4 +380,42 @@ test('JT has four additional clean eights against KT, three ties versus J8 and t
   compare(l,'JdTd','Jc8s',[0,3,41],id);
   compare(l,'JdTd','8s6s',[3,0,41],id);
   assert.deepEqual(lastPlot(l),[59.43,0,61.6,5.49]);
+});
+
+const wheel=key=>branchTurnWheel.find(l=>l.id==='branch-turn-wheel-'+key);
+test('a pocket pair can still outdraw A6 because the full house uses three sixes',()=>{
+  const l=wheel('lead');
+  const g=compare(l,'As6h','8d8c',[42,0,2]);
+  compare(l,'As6h','Ah8d',[43,1,0]);
+  compare(l,'6h5d','Ah8d',[42,0,2]);
+  compare(l,'5h3h','Ah8d',[4,0,40]);
+  assert.equal(g('8h')[1],-1);
+  assert.deepEqual(lastPlot(l),[95.45,95.64,98.86,96.7]);
+});
+
+test('the weighted 53 contribution to the check-down difference is only about one hundredth of a big blind',()=>{
+  const l=wheel('straight');
+  compare(l,'7h5h','5d3c',[14,0,30]);
+  compare(l,'8h5h','5d3c',[12,2,30]);
+  compare(l,'7h5h','Ah9h',[6,0,38]);
+  assert.deepEqual(lastPlot(l),[.134,.124]);
+});
+
+test('one diamond cannot win the diamond ten versus 65 of diamonds',()=>{
+  const l=wheel('diamond');
+  const flush=compare(l,'QdJd','6d5d',[16,0,28]);
+  const single=compare(l,'QdJh','6d5d',[8,0,36]);
+  compare(l,'Td9d','6d5d',[13,0,31]);
+  assert.equal(flush('Td')[2],8);
+  assert.equal(single('Td')[1],-1);
+  assert.deepEqual(lastPlot(l),[43.45,24.3,31.59]);
+});
+
+test('isolating the response to 14.9bb preserves the rare jam fold and changes the T8 estimate more than J8',()=>{
+  const l=wheel('club');
+  compare(l,'Jd8h','As8d',[0,0,44]);
+  compare(l,'Td8h','As8d',[4,0,40]);
+  compare(l,'Jd8h','5d3c',[34,0,10]);
+  assert.deepEqual(lastPlot(l),[1.436,1.427,2.628,2.997]);
+  assert.ok(body(l).includes('假設'));
 });
