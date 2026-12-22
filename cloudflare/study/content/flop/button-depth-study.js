@@ -1,4 +1,5 @@
-import {caller,opening} from './short-report-study.js';
+import {rankDraws} from '../../postcombo.js';
+import {caller,count,opening,range,sample} from './short-report-study.js';
 
 export function button(depth,family,role='oop',spread='matched'){
   return {depth,pot:'SRP',opener:'BTN',defender:'BB',role,family,spread};
@@ -12,4 +13,18 @@ export function buttonLesson(slug,matchup,focus,{depths=[],seat='BB',tags,...bod
     nodeIds:lines.flatMap(m=>[caller(m),opening(m)]),
     ...(seat==='BTN'?{replayFrom:opening(matchup)}:{}),...body,
   };
+}
+
+// Rank draws include the double gutshot. They count a hand once and
+// deliberately do not assume that a straight would win on either out.
+export function draws(m){
+  const {peer,item}=sample(m);
+  return [peer,item].flatMap(({board})=>{
+    const live=new Map(),label=board.replace(/[shdc]/g,'');
+    const two=({hand})=>{
+      if(!live.has(hand))live.set(hand,rankDraws(board,hand).next.length===2);
+      return live.get(hand);
+    };
+    return ['BTN','BB'].map(s=>[label+' '+s,count(range(m,s,board),two)]);
+  });
 }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buttonDepthLessons} from './study/content/flop/button-depth-lessons.js';
 import {buttonDepthHigh} from './study/content/flop/button-depth-high.js';
+import {buttonDepthPaired} from './study/content/flop/button-depth-paired.js';
 import {readingPage,readerData} from './study/reader.js';
 import {articleText} from './study/documents.js';
 import {reportFor,reportPreset,reportHash} from './study/links.js';
@@ -9,11 +10,14 @@ import {distribution} from './study/report-outliers.js';
 import {boardText} from './study/notation.js';
 import nodes from './study/data.js';
 
-const lessons=[...buttonDepthLessons,...buttonDepthHigh];
+const lessons=[...buttonDepthLessons,...buttonDepthHigh,...buttonDepthPaired];
 const bySlug=slug=>lessons.find(l=>l.id==='button-depth-'+slug);
 const values=(slug,index)=>bySlug(slug).sections[index].chart.rows.map(([,x])=>x);
 
 const cards=[
+  ['nines',35,'ip','small','9d3h2h','9d6h3h','75o','BB'],
+  ['fours',100,'oop','pairLow','6h4d4c','Ah4d4c','54o','BB'],
+  ['queens',35,'ip','pairHigh','KhQhQd','QhQd2h','K9o','BB'],
   ['aces',100,'ip','aceDry','Ah7d5c','Ah9d5c','86o','BB'],
   ['kings',100,'ip','king','Kh8d2h','Kh8d6h','97o','BB'],
   ['hearts',100,'ip','mono','QhJhTh','QhJh6h','98s','BTN'],
@@ -91,4 +95,24 @@ test('the same heart can complete or break a straight flush against the BB’s s
   assert.deepEqual(values('hearts',3),[99.55,93.49,71.17,30.67]);
   assert.deepEqual(values('hearts',4),[95.56,4.34,99.95,82.93]);
   assert.deepEqual(values('hearts',5),[86.83,23.61,6.25,27.73]);
+});
+
+test('963 adds both an open-ender and a double gutshot that miss 932',()=>{
+  assert.deepEqual(values('nines',1),[4,16,12,48]);
+  assert.deepEqual(values('nines',2),[19.04,40.45,40.59,39.56]);
+  assert.deepEqual(values('nines',4),[71.11,15.17,15.36,37.71]);
+});
+
+test('the lower kicker can beat the stronger trips in equity against the entire range but not against trips',()=>{
+  assert.deepEqual(values('fours',0),[9.71,5,5.405,10]);
+  assert.deepEqual(values('fours',1),[94.87,93.79,97.63,83.89]);
+  assert.deepEqual(values('fours',2),[96.5,94.76,30.01,70.13]);
+  assert.deepEqual(values('fours',3),[53.58,40.06,29.92,34.92]);
+});
+
+test('the paired queens remove different combinations of suited and offsuit KQ',()=>{
+  assert.deepEqual(values('queens',0),[2.36,2.4,2.75]);
+  assert.deepEqual(values('queens',1),[10,2.4,6,6]);
+  assert.deepEqual(values('queens',2),[69.81,39.25,41.89,52.15]);
+  assert.deepEqual(values('queens',4),[72,40.92,72,35.25]);
 });

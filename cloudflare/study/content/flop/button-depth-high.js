@@ -1,25 +1,10 @@
 import {chart} from '../../lesson-chart.js';
-import {rankDraws} from '../../postcombo.js';
 import {showdown} from './deep-family.js';
-import {button,buttonLesson} from './button-depth-study.js';
+import {button,buttonLesson,draws} from './button-depth-study.js';
 import {count,group,range,round,sample,shares,sizes,versus} from './short-report-study.js';
 
 const aces=button(100,'aceDry','ip'),wet=button(100,'aceWet','ip');
 const kings=button(100,'king','ip'),hearts=button(100,'mono','ip');
-
-// Rank draws include the double gutshot. They count a hand once and
-// deliberately do not assume that a straight would win on either out.
-function draws(m){
-  const {peer,item}=sample(m);
-  return [peer,item].flatMap(({board})=>{
-    const live=new Map(),label=board.replace(/[shdc]/g,'');
-    const two=({hand})=>{
-      if(!live.has(hand))live.set(hand,rankDraws(board,hand).next.length===2);
-      return live.get(hand);
-    };
-    return ['BTN','BB'].map(s=>[label+' '+s,count(range(m,s,board),two)]);
-  });
-}
 
 export const buttonDepthHigh=[
   buttonLesson('aces',aces,'86o',{
