@@ -8,6 +8,7 @@ import nodes from './study/data.js';
 import {jointDeal} from './study/deal-mass.js';
 import {suitDecision} from './study/suit-decisions.js';
 import {readingPage} from './study/reader.js';
+import {neighbors} from './study/catalog.js';
 import {articleText} from './study/documents.js';
 
 test('each report family has a heads-up example, with the reader tracing a playable hand on the opening flop',()=>{
@@ -33,7 +34,7 @@ test('each report family has a heads-up example, with the reader tracing a playa
 
 test('the illustrated decisions and their values reach both publication formats',()=>{
   for(const lesson of familyGuides){
-    const entry={lesson,chapter:{name:'翻牌攻防',list:familyGuides},kind:'core',number:1,related:[]};
+    const entry=neighbors(lesson);
     const html=readingPage(lesson,entry),markdown=articleText(entry);
     for(const {chart} of lesson.sections){
       for(const [label,value] of chart.rows){
