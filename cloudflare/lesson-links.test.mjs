@@ -23,6 +23,9 @@ test('individual lessons on the same street or format point to their own compari
     'final-four':'ft-four','final-blinds':'ft-blinds','final-short':'seat-threes',
     'pko-deep':'ko-button-fourbet','pko-final':'short-bounty-cover',
     'board-top-set':'deep-flat-straight','board-four-lead':'fourbet-position-aces',
+    'final-button-edge':'seat-six','final-button-size':'seat-nine',
+    'board-ace-king':'reraise-depth-wheel','defence-sb-jacks':'sb25-jack',
+    'defence-sb-depth':'sb25-sevens','bb':'short-seats-eight','board-density':'deep-seats-hearts',
     'turn-raise-depth':'raised-turn-depth','turn-raise-seats':'raised-turn-queens',
   };
   for(const [slug,target] of Object.entries(targets)){
