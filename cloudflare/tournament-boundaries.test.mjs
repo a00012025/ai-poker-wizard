@@ -92,3 +92,14 @@ test('replays deal a reachable hand to each seat and FT comparisons open on the 
     assert.equal(hand,l.focus,l.id);
   }
 });
+
+test('Each of the new table comparisons is reachable from the matching foundation decision',async()=>{
+  const {neighbors}=await import('./study/catalog.js');
+  for(const l of tournamentBoundaries){
+    const entry=neighbors(l);
+    assert.ok(entry?.unit?.list.includes(l),l.id);
+    assert.equal(entry.unit.topic,l.topic);
+    if(l.topic==='final_table')assert.equal(entry.unit.key,l.focus==='T4s'?'final-four':'final-catch');
+    if(l.topic==='pko')assert.equal(entry.unit.key,'pko-open');
+  }
+});

@@ -192,7 +192,7 @@ function callComparison(ids,other){
 }
 
 const button={
-  id:'core-coverage-button',topic:'final_table',focus:'ATo',
+  id:'core-coverage-button',topic:'final_table',unit:'final-catch',focus:'ATo',
   title:'BTN 都推 20bb，大盲的 ATo 怎麼一桌全接、一桌全蓋？',
   aim:'從兩張決賽桌的籌碼分布，追到按鈕位直接推的牌裡還有多少組 AJ 以上',
   tags:[...btnTags,'77','open jam'],
@@ -249,7 +249,7 @@ function equityWithout(id,hero,code,dropped){
 }
 
 const defend={
-  id:'core-coverage-defend',topic:'final_table',focus:'ATo',
+  id:'core-coverage-defend',topic:'final_table',unit:'final-catch',focus:'ATo',
   title:'BTN 都接四分之一的全下，ATo 怎麼整批換掉了？',
   aim:'反過來讓大盲推，確認小開剩多少手牌、大盲用哪一段牌推，以及泡沫係數能解釋多少',
   tags:[...btnTags,'A9s','3bet jam','AKo'],
@@ -313,7 +313,7 @@ const chipBlinds=['c10-SB','f10130-SB','s17636-SB','f8051-SB'];
 const blindCalls=['t17311-BB-SB-jam','t17636-BB-SB-jam'];
 const bigStacks=['BB 10bb','BB 11bb','BB 15bb','BB 45bb'];
 const tens={
-  id:'core-coverage-tens',topic:'final_table',focus:'T4s',
+  id:'core-coverage-tens',topic:'final_table',unit:'final-four',focus:'T4s',
   title:'小盲都剩 10bb，為什麼有一桌推七成七，另一桌只推四成半？',
   aim:'比較四張決賽桌的大盲接推代價，從 T3s 到 T6s 逐手看小開、推跟棄牌怎麼分配',
   tags:[...ftTags,'盲戰','BvB','10bb','11bb','15bb','45bb','T4s','K5s','ChipEV'],
@@ -369,7 +369,7 @@ const smallThree=['cold-9765-CO-SB','cold-9370-CO-SB'];
 const fourBet=['cold-9765-CO-back','cold-9370-CO-back'];
 const smallCatch=['cold-9765-CO-catch','cold-9370-CO-catch'];
 const wheel={
-  id:'core-coverage-wheel',topic:'pko',focus:'A5s',
+  id:'core-coverage-wheel',topic:'pko',unit:'pko-open',focus:'A5s',
   title:'A5s 對上更強的推牌，怎麼反而從全蓋變成全接？',
   aim:'從小盲的 3bet 追到 CO 推滿 24bb，分開看拿得到的賞金、手牌權益和實際跟注價值',
   tags:[...bountyTags,'CO','24bb','3bet','4bet','接全下','A5s','A9o'],
@@ -427,7 +427,7 @@ const closeEight=facingEight.map(id=>id+'-F');
 const pushed=squeezeNodes.map(id=>id+'-jam');
 const closePush=pushed.map(id=>id+'-F');
 const squeeze={
-  id:'core-coverage-squeeze',topic:'pko',focus:'QTs',
+  id:'core-coverage-squeeze',topic:'pko',unit:'pko-open',focus:'QTs',
   title:'大盲擠壓到 8.5bb，BTN 不想跟的 QTs，小盲怎麼全跟？',
   aim:'把 QTs 輪流發給三個位置，分清楚誰能再加注、誰可以結束行動，以及誰能拿到賞金',
   tags:[...bountyTags,'BTN','BB','32bb','34bb','squeeze','擠壓','QTs','K9s'],
