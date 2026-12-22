@@ -36,3 +36,25 @@ test('an apparent A-high probe trend is kept in context with its tiny flop reach
   assert.deepEqual(values[2],[.057,.112,.135]);
   assert.deepEqual(values[3],[50.5,51.5,50.9]);
 });
+
+test('turn probes distinguish a spade blocker from a made pair that can check and realize',()=>{
+  const {lesson,values}=series('check-spade','turn_xx');
+  assert.deepEqual(lesson.nodeIds.slice(0,2).map(k=>nodes[k].board),['Ks7d2h9c','Ks7s2s9c']);
+  assert.deepEqual(values[0],[44.1,44.2]);
+  assert.deepEqual(values[1],[42.7,.1]);
+  assert.deepEqual(values[2],[62.7,.1,6.1,5.8]);
+  assert.deepEqual(values[3],[73.2,62.7,54.1]);
+  assert.deepEqual(values[4],[1.071,-.614]);
+});
+
+test('same 8bb pot in both blind histories does not imply the same remaining range',()=>{
+  const {lesson,values}=series('check-blinds','turn_xx');
+  assert.deepEqual(lesson.nodeIds.slice(0,3).map(k=>[nodes[k].line[0].split('-').slice(6),nodes[k].pot]),[
+    [['C','X'],3],[['C','R3.5','C'],8],[['R3.5','C'],8],
+  ]);
+  assert.deepEqual(values[0],[55.4,71.1,33.7]);
+  assert.deepEqual(values[1],[15,20.7,15.8]);
+  assert.deepEqual(values[2],[18.6,27.2,11.8]);
+  assert.deepEqual(values[3],[98.2,53.1,41.4]);
+  assert.deepEqual(values[4],[100,0,98.7,0]);
+});
