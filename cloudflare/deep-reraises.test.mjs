@@ -43,6 +43,7 @@ test('the 60bb AQo comparison uses 7.5bb in both games and the correct 4bet size
     [6.82,9.42,0,4.62],
     [42.86,41.91,45.41,44.91,48.07],
     [-1.055,.054,-.942,-.01],
+    [41.37,50.7,44.58,49.49],
   ]);
   assert.equal(lesson('deep-button-aq').sections[2].chart.colors,null,'pot share does not show call frequency');
 });
@@ -53,6 +54,7 @@ test('QJo can jam even though KQo blocks more calls and earns more from jamming'
     [31.95,31.23,30.85,31.97],
     [.748,-3.777,.262,-4.966],
     [0,-.175,-.446,-.228],
+    [-.484,-.691,-.812,-.647],
   ]);
   const n=nodes['d80-BTN-BB-4jam'];
   const folded=['QJo','KJo','KQo'].map(h=>opposition(n,h).find(g=>g.code==='F').kept.find(r=>r.name==='KQo').w);
@@ -67,6 +69,7 @@ test('the 100bb early pair exception separates simulated matchups from the call 
     [-1.974,.262,.009,-.001],
     [55.24,56.88,52.69,54.19],
     [-1.38,-.009,4.117,4.614],
+    [.262,-.294,-.001,.739],
   ]);
 });
 
@@ -76,6 +79,7 @@ test('a 100bb five-bet to 40bb has a different price and reach from a shove',()=
     [3.06,4.08,.42,2.82],
     [3.8,1.36,.61,8.58],
     [-.876,-7.134,.582,-3.725],
+    [22.26,30.01,29.69,31.24],
   ]);
   const responses=lesson('deep-blind-forty').nodeIds.map(id=>nodes[id])
     .filter(n=>n.line[0].endsWith('R24-R40'));
@@ -91,6 +95,7 @@ test('at 100bb the response to a five-bet distinguishes a call from a six-bet',(
     [-.001,-.482,6.115,6.114],
     [-.004,.615,.726,-.001],
     [37.72,37.71,44.9,25.32,30.32],
+    [12.72,9.65,61.67,56.77,37.45,41.08],
   ]);
   assert.equal(lesson('deep-opener-returns').sections[3].chart.colors,null,'pot share does not show call frequency');
   const lines=lesson('deep-opener-returns').nodeIds.map(id=>nodes[id])
