@@ -3,6 +3,8 @@ import {suitDecision} from '../../suit-decisions.js';
 import reports from '../../matchups.json' with {type:'json'};
 import {lookup} from '../../matchups.js';
 import {distribution} from '../../report-outliers.js';
+import {pathFor} from '../../links.js';
+import {reportArrivals} from '../../report-arrivals.js';
 import {deck} from '../../board.js';
 import {classSize,handClass} from '../../hand-classes.js';
 import {madeCategory,showdownRates} from '../../runout.js';
@@ -10,9 +12,9 @@ import {madeCategory,showdownRates} from '../../runout.js';
 export const spot=(opener,defender,family,role='oop',spread='matched')=>({
   depth:20,pot:'SRP',opener,defender,role,family,spread
 });
-export const caller=({opener,defender,depth})=>'d'+depth+'-'+opener+'-'+defender+'-2';
 export const opening=({opener,depth})=>'c'+depth+'-'+opener;
 const report=(m,depth=m.depth)=>lookup(reports,depth,m.pot,m.opener,m.defender);
+export const caller=m=>pathFor(report(m));
 export const group=(m,depth,role=m.role)=>report(m,depth)[role].groups[m.family];
 export const sample=m=>distribution(report(m),m.role,m.family,m.spread);
 export const round=(n,places=2)=>+n.toFixed(places);
@@ -36,8 +38,11 @@ export function sizes(m,left,right){
 // Distribute that mass equally across the suits, then remove the known cards.
 // No later bet, check or folded seat is inferred from these marginal ranges.
 export function range(m,seat,board,hero=''){
-  const {arrivals,oopSeat,ipSeat}=sample(m);
-  const col=seat===oopSeat?1:seat===ipSeat?2:undefined;
+  // A range needs the last two preflop decisions, even when the report
+  // after a flop check is incomplete and no matched sample is available.
+  const line=report(m),flat=nodes[pathFor(line)];
+  const arrivals=reportArrivals(line,flat,nodes[flat?.parent]);
+  const col=seat===line.oop.actor?1:seat===line.ip.actor?2:undefined;
   if(!col||!arrivals)throw Error('Unavailable preflop range for '+seat+' at '+caller(m));
   if(hero){
     madeCategory(board,hero);
