@@ -3,6 +3,7 @@ import {fiftyFour} from './fifty-four.js';
 import {deepFlatLessons} from './deep-flat-lessons.js';
 import {buttonDepthLessons} from './button-depth-lessons.js';
 import {buttonDepthHigh} from './button-depth-high.js';
+import {buttonDepthPaired} from './button-depth-paired.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -53,6 +54,8 @@ export const topics=[
     name:'BTN 開池，大盲在哪些低張面先打？',summary:'從 654 的最大順和兩張 7 開始，換一張公牌，再換深度，找出大盲最想讓哪些高張付錢看轉牌。'},
   {key:'button-depth-aces',list:buttonDepthHigh,
     name:'大盲過牌後，BTN 能多常打小注？',summary:'A75 和 K86 都多了順子聽牌，過牌和下大各增加多少？最後拿紅心 98，算出翻到同花順卻還得怕一張紅心的原因。'},
+  {key:'button-depth-nines',list:buttonDepthPaired,
+    name:'從九高散面到公牌三條',summary:'找出 963 容易少算的聽牌，再看 644 的踢腳為什麼從 5 換成 A，對整個開池範圍反而少贏。最後算 KQQ 和 QQ2 各自的葫蘆。'},
   {key:'blind-flop-ace',list:flopBlindLessons,
     name:'兩盲單挑，翻前換條路再看翻牌',summary:'SB 補盲、BB 加注或 SB 自己開池。同樣是這兩個人，哪些強牌走到了翻牌？'},
   {key:'same-flop-jack',list:sameFlopLessons,
