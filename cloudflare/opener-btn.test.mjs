@@ -69,7 +69,10 @@ for(const [slug,depth,opener,hand,family,left,right,series='nines'] of [
   ['straight',80,'CO','J9s','gap1','Th8d7c','Th9d7c'],
   ['hearts',40,'HJ','KJo','mono','QhJhTh','AhQhTh','hearts'],
   ['ace-nine',60,'HJ','A9o','aceDry','Ah6d5c','Ah9c6d','hearts'],
-  ['two-pair',100,'HJ','KQo','run','QhJdTc','JdTc9h','hearts']
+  ['two-pair',100,'HJ','KQo','run','QhJdTc','JdTc9h','hearts'],
+  ['jack-ten',35,'CO','JTs','jack','Jh9d3c','Jh3c2d','jack-ten'],
+  ['five-kicker',40,'CO','87s','pairLow','9h5d5c','5d5c2h','jack-ten'],
+  ['king-high',100,'CO','J9s','pairLow','Ah9d9c','Th9d9c','jack-ten']
 ]){
   test(slug+' restores the exact BTN flat and the matched board pair from both article formats',()=>{
     const id='opener-btn-'+slug,entry=article(id),l=entry.lesson;
@@ -197,4 +200,46 @@ test('HJ has 24 straights on each connected board; turning bottom two into top t
   assert.deepEqual(omit,[71.72,71.76,71.57,77.07]);
   assert.deepEqual(depth,[73.23,31.94,68.98,71.05]);
   assert.deepEqual(short,[68.87,43.64,4.51,7.19]);
+});
+
+test('after a CO open, nearly all JTs starts calling by 35bb, yet the total JT flats shrink once offsuit combos are counted',()=>{
+  const id='opener-btn-jack-ten',entry=article(id);
+  const [flats,gap,called,mass,onBoard,redraw,frequency,remove,control]=charts(id);
+  assert.deepEqual(flats,[0,99,98.6,59.1]);
+  assert.deepEqual(gap,[.062,-.022,-.21,-.672]);
+  assert.deepEqual(called,[22.49,22.49,37.56,34.27]);
+  assert.deepEqual(mass,[0,11.88,3.94,7.08]);
+  assert.deepEqual(onBoard,[8.91,7.95,0,1]);
+  assert.deepEqual(redraw,[48.18,19.49,42.22,14.95]);
+  assert.deepEqual(frequency,[3.31,16.64,3.35,16.63]);
+  assert.deepEqual(remove,[74.03,75.37,76.64,75.85]);
+  assert.deepEqual(control,[27.87,6.9,77.02,82.49]);
+  for(const d of [30,40]){
+    const m=reportFor('d'+d+'-CO-BTN-2');
+    assert.equal(m.oop.groups.jack.board,'Jd8h4h');
+  }
+  assert.ok(lessonStudy(entry.lesson).controls.nodeIds.includes('d30-CO-BTN-3jam'));
+});
+
+test('65 outruns A5 on 955 until only made hands remain, and putting 87s back alone flips this comparison again',()=>{
+  const [size,trips,made,all,redraw,omit,reinsert,low]=charts('opener-btn-five-kicker');
+  assert.deepEqual(size,[81.33,35.15,76.48,30.24]);
+  assert.deepEqual(trips,[4.6,3.15,4.06,3.43]);
+  assert.deepEqual(made,[33.99,29.24,19.53,19.04]);
+  assert.deepEqual(all,[92.57,93.3,62.79,29.96]);
+  assert.deepEqual(redraw,[81.77,94.7,83.28,83.03]);
+  assert.deepEqual(omit,[92.76,93.26,92.86,93.25]);
+  assert.deepEqual(reinsert,[86.44,85.9,86.2,86.46]);
+  assert.deepEqual(low,[94.82,95.16,84.86,83.44]);
+});
+
+test('A99 and T99 both retain the same CO trips mass, but a turned jack fills up J9 and completes KQ against 98',()=>{
+  const [size,strong,high,whole,trips,turn,flow]=charts('opener-btn-king-high');
+  assert.deepEqual(size,[89.69,34.36,5.43,22.7]);
+  assert.deepEqual(strong,[43.2,11.97,43.2,14.295]);
+  assert.deepEqual(high,[23.11,17.61,13.85,16.47]);
+  assert.deepEqual(whole,[45.42,47.56,70.24,79.73]);
+  assert.deepEqual(trips,[1.76,12.43,2.79,22.82]);
+  assert.deepEqual(turn,[.76,14.49,0,77.27]);
+  assert.deepEqual(flow,[24.94,50.38,1.22,21.63]);
 });

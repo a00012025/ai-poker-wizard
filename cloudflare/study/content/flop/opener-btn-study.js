@@ -30,11 +30,14 @@ export function againstBet(id,hero,{turn,keep}){
 
 // Each example gives the BTN hand and the opener's different hand. A
 // comparison can point at a fold to explain an absent arrival on the flop.
-export function lesson(slug,examples,{tags,...body}){
+export function lesson(slug,examples,{tags,extraHands,...body}){
   const [[matchup,focus]]=examples;
-  const focusByNode=Object.fromEntries(examples.flatMap(([m,button,first])=>[
-    [caller(m),button],[opening(m),first]
-  ]));
+  const focusByNode={
+    ...Object.fromEntries(examples.flatMap(([m,button,first])=>[
+      [caller(m),button],[opening(m),first]
+    ])),
+    ...extraHands
+  };
   return {
     id:'opener-btn-'+slug,matchup,focus,focusByNode,nodeIds:Object.keys(focusByNode),
     tags:[...new Set(['ChipEV','SRP','BTN',...examples.flatMap(([m])=>[m.opener,m.depth+'bb']),...tags])],
