@@ -81,6 +81,7 @@ test('the last blind is left behind, even though the 4bb big blind cannot call t
   assert.equal(a.depth-11,1);
   charts('last-blind',[
     [39.71,37.65,37.96,37.29],[11.35,2.74,11.35,11.71],[15.95,21.7,.002],
+    [100,0,.11,87.43],[0,65.18,38.03,100],[3.67013,3.94861,1.71298,1.64223],
     [.00944,.01094,.00218,-.00411],[.34,99.66,8.08,0]
   ]);
 });
@@ -194,4 +195,24 @@ test('The 17bb BB catch uses the six preceding FT folds and a 17bb effective sho
     assert.ok(Math.abs(base+composition+runout-final)<.02);
     assert.ok(Math.abs(100-final-tie/2-bust)<.02);
   }
+});
+
+test('a retained blind can be folded but is called at public precision only after BB folds to the effective shove',()=>{
+  const id='ft-17530-BTN-SB-R11';
+  const sb=nodes[id],bb=nodes[id+'-R12-BB'],last=nodes[id+'-R12-F'];
+  assert.deepEqual([sb.parent,bb.parent,last.parent],['f17530-BTN',id,id+'-R12-BB']);
+  assert.deepEqual([sb.depth,bb.depth,last.depth],[14,4,12]);
+  assert.deepEqual(sb.actions.map(a=>a.freq),[.900452,.082013,.017535]);
+  assert.equal(nodes['ft-17530-BTN-SB-R12'].actions[1].freq,.0993);
+  const [aj,all]=[0,1].map(flag=>Object.entries(sb.hands).reduce((v,[name,d])=>
+    v+(flag||name.startsWith('AJ')?d.reach*d.freq[2]:0),0));
+  assert.deepEqual([aj,all].map(x=>+x.toFixed(2)),[13.98,23.25]);
+  assert.deepEqual(bb.actions.map(a=>[a.code,a.freq]),[['F',.96128],['C',.03872]]);
+  assert.deepEqual([bb.pot,last.pot,last.pot+1,3*bb.depth+1],[25,25,26,13]);
+  assert.deepEqual(last.actions.map(a=>[a.code,a.freq]),[['F',0],['C',1]]);
+  const live=Object.entries(last.hands).filter(([,v])=>v.reach>0);
+  assert.equal(live.length,49);
+  for(const [h,d] of live)assert.deepEqual(d.freq,[0,1],h);
+  const [worst,x]=live.sort((a,b)=>a[1].ev[1]-b[1].ev[1])[0];
+  assert.deepEqual([worst,x.ev[1]-x.ev[0]],['KJo',1.64223]);
 });
