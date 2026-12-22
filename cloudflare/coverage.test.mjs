@@ -1,22 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import nodes from './study/data.js';
+import nodes,{studySources} from './study/data.js';
 import {census,category} from './study/coverage.js';
 import {about} from './study/browse.js';
+import {depths} from './study/opening-book.js';
 
 test("count decisions once even when surfaced through different courses",()=>{
-  const n=Object.values(nodes).filter(x=>!x.board);
+  const n=studySources.flatMap(source=>Object.values(source).filter(x=>!x.board));
+  const published=Object.values(nodes);
+  assert.equal(n.length,published.filter(x=>!x.board).length);
   assert.equal(n.length,new Set(n.map(x=>x.url)).size);
-  const totals=census([...n,n[0]]);
+  const totals=census([...published,n[0],{...n[0]}]);
   assert.equal(totals.total,n.length);
-  const fields=mode=>Object.keys(nodes).filter(k=>/^f[0-9]+-[A-Z+1]+$/.test(k)&&nodes[k].mode===mode).length;
-  // Each 12bb BTN line now continues through the SB after the button folds.
-  assert.equal(totals.rows.first.ChipEV,147+7+fields('ChipEV')+Object.keys(nodes).filter(k=>/^s[0-9]+-[A-Z+1]+$/.test(k)).length);
-  assert.equal(totals.rows.first.ICM,28+7+fields('ICM')+Object.keys(nodes).filter(k=>/^t[0-9]+-[A-Z+1]+$/.test(k)).length);
+  // Seat and prior folds identify an unopened pot even when a table has
+  // multiple sources (e.g. the SB after a 12bb button folds) or a new ID.
+  const first={ChipEV:0,ICM:0,PKO:0};
+  for(const {line,actor,positions,mode} of n){
+    const seat=positions.indexOf(actor);
+    assert.ok(seat>=0,actor);
+    if(actor!=='BB'&&line[0]===Array(seat).fill('F').join('-'))first[mode]++;
+  }
+  assert.deepEqual(totals.rows.first,first);
   const bountyStarts=n.filter(v=>v.mode==='PKO'&&v.parent==null&&v.actor==='UTG');
   assert.ok(bountyStarts.length>=3);
-  assert.equal(totals.rows.first.PKO,7+fields('PKO')+Object.keys(nodes).filter(k=>/^k[0-9]+-[A-Z+1]+$/.test(k)).length);
   assert.equal(Object.values(totals.rows).flatMap(row=>Object.values(row)).reduce((a,b)=>a+b),n.length);
+});
+
+test('published opening links still cover all seven seats, including the 200-player final tables',()=>{
+  const books={
+    ChipEV:[...depths.map(depth=>'c'+depth),'as20'],
+    ICM:['i25','i25a','i15','ift','ai20','ft-18776','ft-19254'],
+    PKO:['p25']
+  };
+  for(const [mode,roots] of Object.entries(books)){
+    for(const root of roots){
+      for(const seat of ['UTG','UTG+1','LJ','HJ','CO','BTN','SB']){
+        const id=seat==='SB'&&['as20','ai20'].includes(root)?'br-'+root+'-BTN-F':root+'-'+seat;
+        const n=nodes[id];
+        assert.equal(n?.actor,seat,id);
+        assert.equal(n.mode,mode,id);
+        assert.equal(category(n.line[0]),'first',id);
+      }
+    }
+  }
 });
 test('the scope distinguishes complete opening books from partially sampled branches',()=>{
   const text=about();
