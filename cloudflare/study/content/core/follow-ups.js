@@ -37,6 +37,7 @@ export const followUps={
   'defence-sb-depth':[['sb-six','比較棄牌率'],['deny-six','只換開池者'],['sb25-sevens','口袋對小一點改拿 77']],
   'defence-sb-pairs':[['sb25-top-set','接著發 542'],['sb25-sevens','把 55 換成 77'],['sb25-low','小盲有沒有留下 TT']],
   'defence-sb-connectors':[['sb25-bottom-straight','平跟後翻出 876'],['sb25-nines','換成同花 A 看誰會跟'],['sb25-jack','往後再移一個位置']],
+  'defence-sb-jt':[['sb-jack','30bb 換一手同花連張'],['jam-jack','CO 拿 AJo 怎麼接'],['sb-suits-straight','平跟的不同花大牌怎麼成順']],
   'field-seats':[['utg-flat','比較整體防守'],['small-blind-reraise','換成 LJ 開池']],
   'field-lojack':[['small-blind-reraise','換到後位'],['hj-co-ace','再加深碼量']],
   'field-hijack':[['squeeze-trap','跟注後再推'],['field-squeeze-ten','看擠壓者的牌']],

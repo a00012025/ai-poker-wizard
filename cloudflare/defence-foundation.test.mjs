@@ -9,7 +9,7 @@ const figures=slug=>lessonFor(slug).sections.map(s=>s.chart.rows.map(([,value])=
 
 test('each additional chapter can replay its example and render its chart after the setup',()=>{
   assert.deepEqual(Object.fromEntries(['open','bb','threebet','squeeze'].map(topic=>
-    [topic,defenceLessons.filter(l=>l.topic===topic).length])),{open:6,bb:3,threebet:6,squeeze:3});
+    [topic,defenceLessons.filter(l=>l.topic===topic).length])),{open:7,bb:3,threebet:6,squeeze:3});
   assert.equal(new Set(defenceLessons.map(l=>l.id)).size,defenceLessons.length);
   for(const lesson of defenceLessons){
     const group=lessonSequence(lesson).map(id=>nodes[id]);
@@ -54,6 +54,22 @@ test('same 17bb price with K6s flips between CO and BTN and taking out three lig
   assert.deepEqual(without,[40.8,41.9,39.49,38.16]);
   assert.deepEqual(flop,[13.54,71.21,86.77,95.66]);
   assert.equal(lessonFor('opener-six').nodeIds[0],'br-c17-BB-CO-R6');
+});
+
+test('40bb JT leaves nine JT folds. Ignoring a live big blind makes two losing jams appear profitable',()=>{
+  const [play,kept,call,fold,equity,model,joint,actual,depth]=figures('sb-jt');
+  assert.deepEqual(play,[67,0,9.5,71.5]);
+  assert.deepEqual(kept,[3,6,2,7]);
+  assert.deepEqual(call,[0,0,80,12]);
+  assert.deepEqual(fold,[75.8,75.8,77.73,77.73]);
+  assert.deepEqual(equity,[36.36,33,35.97,32.56]);
+  assert.deepEqual(model,[1.294,.628,1.503,.88]);
+  assert.deepEqual(joint,[71.95,71.95,72.84,72.84]);
+  const replies=lessonFor('sb-jt').nodeIds.map(id=>nodes[id]).filter(n=>n.actor==='BB');
+  assert.equal(replies.length,2);
+  for(const n of replies)assert.equal(Object.keys(n.hands).length,169);
+  assert.deepEqual(actual,[.471,-.357,.524,-.29]);
+  assert.deepEqual(depth,[.05,0,-.508,-1.67]);
 });
 
 test('the SB chart distinguishes its overall increase in jams from KJs going the other way',()=>{

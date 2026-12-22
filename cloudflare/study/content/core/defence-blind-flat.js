@@ -1,5 +1,5 @@
 import {chart} from '../../lesson-chart.js';
-import {gap} from '../../frequency.js';
+import {gap,handEV} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
 import {equityWithout,percent,versus} from './defence-ranges.js';
 import {jointFolds} from '../preflop/joint-folds.js';
@@ -138,4 +138,94 @@ const connectors={
   rule:'擋掉多少組影響對手能不能跟，留下哪幾組影響被跟以後還能贏多少。'
 };
 
-export const smallBlindDefence=[pairs,connectors];
+const positions=['HJ','CO'],jacks=['JTs','JTo'];
+const defend=seat=>'d40-'+seat+'-SB-2';
+const blind=seat=>'br-'+defend(seat)+'-RAI';
+const facing=seat=>blind(seat)+'-F';
+const reply=(seat,k)=>versus(facing(seat),k,'C');
+const across=fn=>positions.flatMap(seat=>jacks.map(h=>[h+' 對 '+seat,fn(seat,h)]));
+const deep=[[35,'R8.3'],[40,'R8.6'],[60,'R9.8'],[100,'R10.5']];
+
+// Counterfactual. Keep both dead blinds and the ante but remove the BB's
+// right to call. This is deliberately compared with the actual SB decision.
+function afterBlindFold(seat,h){
+  const {share,eq}=reply(seat,h);
+  return +((1-share)*4.8+share*(82*eq-39.5)).toFixed(3);
+}
+
+const jackTen={
+  slug:'sb-jt',title:'40bb 小盲拿 JTo，算出推了賺 0.88bb，漏算了誰？',
+  aim:'把開池者面對全下的回應，和小盲決定要不要推的那一刻分開',
+  tags:['35bb','40bb','60bb','100bb','SB','BB','HJ','CO','3bet','阻擋效應'],
+  focus:'JTs',nodeIds:[...positions.map(defend),...positions.map(blind),...positions.map(facing),
+    ...positions.map(p=>'c40-'+p),...deep.filter(([d])=>d!==40).map(([d])=>'d'+d+'-CO-SB-2')],
+  focusByNode:Object.fromEntries(positions.flatMap(p=>[[facing(p),'AJo'],[blind(p),'88']])),
+  intro:'40bb，CO 開到 2.3bb，按鈕棄牌。你在小盲拿 J♠️T♠️，考慮推 40bb。先去查 CO 遇到全下的牌，再把自己被跟時的勝率算進去。算完發現，連 J♠️T☘️ 這樣推好像都能賺。',
+  question:'JTo 在這桌一次都沒推。剛才的算法，是哪一步開始出問題？',
+  feedback:'大盲還沒決定。你查到 CO 怎麼接的時候，大盲已經蓋牌了。先照原本的想法算一遍，看看哪些步驟可以保留，最後再回到小盲真的要做決定的那一刻。',
+  sections:[
+    {title:'同花的 JT，面對 CO 跟面對 HJ 差很多',paragraphs:[
+      '面對 CO 的 2.3bb，小盲拿 JTs 約七成直接推，19% 加到 8.6bb，不到一成平跟。換成 HJ 同樣開到 2.3bb，完全不推，約三分之二平跟，其餘加到 7.8bb。',
+      '改成 JTo，兩桌都不推。面對 CO 還有 55.5% 平跟、29% 加到 8.6bb。面對 HJ，十二組全部蓋掉。',
+      '同樣擋住一張 J 和一張 T，有沒有同花會讓對手的棄牌率改變很多嗎？'
+    ],chart:chart('40bb 小盲拿 JTs，跟注和全下各有多少？',()=>positions.flatMap(seat=>[
+      ['對 '+seat+' 跟注',rate(defend(seat),'C','JTs')],['對 '+seat+' 全下',rate(defend(seat),'RAI','JTs')]
+    ]),'兩桌剩下的都是非全下 3bet。接著只看小盲推了、大盲也蓋了以後，開池者會怎麼辦。',['call','jam','call','jam'])},
+    {title:'你拿走一組 JT，對手還能剩下幾組？',paragraphs:[
+      'CO 的 JTs 和 JTo 都會開池，遇到小盲推、大盲蓋牌，這十六組全部棄牌。先把眼前的牌具體放進去。',
+      '你拿 J♠️T♠️，剩三張 J 和三張 T。配對以後有九組 JT，其中三組同花、六組不同花。換成 J♠️T☘️，黑桃缺 J，梅花缺 T，只剩兩組同花和七組不同花。',
+      '因為兩種 JT 都開、都蓋，兩次剛好都留給對手九組可以棄掉的牌。如果換一桌只有同花 JT 會開，可就會差一組。'
+    ],chart:chart('你拿一手 JT，CO 能開池再棄牌的 JT 還有幾組？',()=>jacks.flatMap(h=>{
+      const {kept}=versus(facing('CO'),h,'F');
+      return jacks.map(k=>['拿 '+h+' 留 '+k,kept.find(x=>x.name===k).w]);
+    }),'同花和不同花的底牌，擋掉的組合內容可能不同。先看對面會不會把這兩種組合分開打。','fold',' 組')},
+    {title:'CO 可以用更多牌接，怎麼反而更常蓋？',paragraphs:[
+      '先看 AJo 和 ATo。HJ 兩手都開，被推以後兩手都蓋。換成 CO，AJo 接八成，ATo 也會接一點。',
+      '你拿 JT，CO 原本十二組 AJo 少了三組。九組乘上八成，還有 7.2 組會接。ATo 也剩九組，乘上 12%，多 1.08 組。光這兩手就比 HJ 多了八組以上。',
+      '把所有牌加起來，HJ 約拿 84 組接，CO 約拿 98 組接。到這裡還不能直接說 CO 接得比較勤。'
+    ],chart:chart('小盲推、大盲蓋，開池者拿 AJo 和 ATo 會接幾成？',()=>positions.flatMap(seat=>
+      ['AJo','ATo'].map(h=>[seat+' '+h,rate(facing(seat),'C',h)])),
+      '這裡顯示拿到這一手時的跟注率。要換成會跟的組數，先扣掉你手裡的 J 或 T。','call')},
+    {title:'多了十四組接推，卻也多了八十組棄牌',paragraphs:[
+      'HJ 開了約 29%，CO 開了約 37%。扣掉你手上的 JT，把原本開池的牌照比重重算，HJ 還有約 346 組，CO 有約 440 組。',
+      '所以 HJ 拿 84 組接，還有 262 組要蓋。CO 有 98 組接，卻有 342 組要蓋。除回自己的開池範圍，CO 反而蓋得比較多。'
+    ],chart:chart('已經過了大盲這一關，開池者有幾成蓋牌？',()=>across((p,h)=>percent(1-reply(p,h).share)),
+      '這兩桌只扣掉你手上的 JT。大盲和其他棄牌者的牌沒有翻開，不另外猜他們各拿走哪些花色。','fold')},
+    {title:'同花的價值，這次要看被接以後',paragraphs:[
+      '對 HJ 會接的牌，JTs 有約 36% 攤牌權益，JTo 剩 33%。對 CO 也差三個多百分點。CO 會接更多牌，裡面卻有剛才多出來的 AJo、ATo，對面中 J 或 T 時，你還有踢腳的麻煩。',
+      '兩家都放了 40bb，大盲和前注還留在底池裡，合計 82bb。只算被接的時候，三個多百分點就相當於兩個半大盲以上。對手雖然只在兩成多的情況跟注，這一項還是很有分量。'
+    ],chart:chart('假設只剩開池者跟全下，小盲的攤牌權益',()=>across((p,h)=>percent(reply(p,h).eq)),
+      '兩手拿到的棄牌率接近。真的打到攤牌，JTs 可以靠同一個花色的兩張底牌一起做成同花。')},
+    {title:'現在刻意假設大盲一定蓋',paragraphs:[
+      '小盲已經放了 0.5bb，推 40bb 還要放 39.5bb。所有人棄牌，比你現在放棄多拿 4.8bb，裡面也包含你剛才放下的半個盲。',
+      '拿 JTo 對 CO。約 78% 直接贏 4.8bb。剩下約 22% 被接，82bb 乘上約 32.6%，能拿回約 26.7bb。扣掉多放進去的 39.5bb，被跟一次平均虧約 12.8bb。',
+      '把賺的和虧的各乘上發生的機會，加起來約賺 0.88bb。換成 JTs，這個算法甚至會算到賺約 1.5bb。'
+    ],chart:chart('把大盲當成已經棄牌，按開池者原來的回應估計小盲推的 EV',()=>across(afterBlindFold),
+      '這是一個刻意簡化的試算。把大盲的籌碼留在底池，又把他繼續的機會設成零，連原本可能會跟的強牌都算他蓋。','jam','bb',2)},
+    {title:'把大盲手上的兩張牌發回去',paragraphs:[
+      'CO 開池，小盲推，大盲的 88 和 AJs 都接。換成 HJ 開池，大盲的 88 只接 53%，AJs 則是全部蓋。整段範圍加起來，兩桌大盲約有 7% 和 5% 會進來。',
+      '現在先扣掉你手上的 JT，再讓大盲和開池者各拿兩張不重複的牌。每一種合法搭配先看大盲蓋不蓋，大盲蓋了才看開池者會不會蓋。這樣重算，CO 那桌直接拿走底池的機會從剛才接近 78% 降到約 73%。',
+      '少五個百分點會差很多嗎？原本不必攤牌就能拿回 4.8bb，遇到大盲願意跟的牌，JTo 單獨對上只有約 31% 權益。偶爾少收 4.8bb，還可能另外虧十幾個大盲，兩邊加起來就很可觀。'
+    ],chart:chart('小盲推 40bb，大盲和開池者都蓋的機會',()=>across((p,h)=>
+      takeDown(h,{jamBB:blind(p),jam:facing(p)})),
+      '兩個人的底牌可能互相擋到，所以逐一扣除衝突的組合。更前面已經棄牌的人拿走什麼，這次沒有另外估計。','fold')},
+    {title:'回到小盲現在要不要推',paragraphs:[
+      '真正輪到小盲，JTo 對 CO 直接推，比棄牌少約 0.29bb。對 HJ 也少約 0.36bb。剛才兩個看起來能賺錢的全下，回到有大盲的牌局就都虧了。',
+      '大盲拿到大口袋對或 AK，也有機會把錢放進來。這時即使 CO 打算蓋，你也拿不到原本算好的 4.8bb。開池者如果繼續，面對的也變成兩個人已經全下。',
+      '前面的試算只用開池者在大盲棄牌後的回應，還簡化了其他棄牌帶走的組合。兩張圖的差額提醒你這些條件有多重要，不能直接把它當作大盲某一手牌造成的損失。'
+    ],chart:chart('保留大盲的決定，原解裡小盲推比蓋多賺多少？',()=>across((p,h)=>gap(defend(p),h,'RAI','F')),
+      '小盲拿 JTs 兩桌都能推得比蓋好。但要選推，還得和跟、小 3bet 比。','jam','bb',2)},
+    {title:'既然 JTs 兩桌推都能賺，為什麼 HJ 那桌一次都沒推？',paragraphs:[
+      '對 HJ，JTs 跟注和加到 7.8bb 都值 0.479bb，直接推值 0.471bb。三個選擇差距很小。對 CO，跟注值 0.523bb，加到 8.6bb 和推都在 0.524bb。這種小差距可能包含求解的收斂誤差。',
+      '所以第一張圖看起來差了七十幾個百分點，真正要改的是選牌。從 JTs 換成 JTo，不能再把全下沿用。再看 CO 那桌，把碼量加深，連 JTs 推和小 3bet 的差距也開始明顯了。',
+      '如果 40bb 對 CO 拿 JTs 不確定要不要推，小 3bet 和平跟都接近。到了 100bb，選擇加到 10.5bb 和繼續推 100bb，一次就差 1.67bb。最值得花時間調整的是後面這種差距。'
+    ],chart:chart('固定 CO 開池，小盲拿 JTs，直接推比非全下 3bet 多賺多少？',()=>deep.map(([d,c])=>
+      [d+'bb',gap('d'+d+'-CO-SB-2','JTs','RAI',c)]),
+      '35bb 加到 8.3bb，40bb 加到 8.6bb，60bb 加到 9.8bb，100bb 加到 10.5bb。負數表示加小賺得更多。',null,'bb',2)}
+  ],
+  transfer:'小盲拿 JTo，CO 會蓋將近八成。能不能就說這次全下有將近八成機會直接拿走底池？',
+  resolution:'那是大盲已經蓋了以後，CO 也蓋的機會。這桌按照兩家的行動順序，把可能撞到的組合扣除，兩家都蓋的機會估計約 73%。',
+  rule:'復盤全下，先數還有幾個人沒決定，再看誰會接。最後把全下和其他能賺錢的選擇比一次，才知道差距值不值得調整。'
+};
+
+export const smallBlindDefence=[pairs,connectors,jackTen];
