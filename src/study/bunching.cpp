@@ -144,7 +144,7 @@ struct Deal {
 };
 
 struct Batch {
-    double mass = 0, composition = 0, runout = 0;
+    double mass = 0, composition = 0, runout = 0, hits = 0;
     double share[2]{}, equity[2]{};
 
     void record(const Holding& v, double result, double mean, double w, double center) {
@@ -209,6 +209,8 @@ int main() {
     bool direct, anchored;
     if (!(cin >> h1 >> h2 >> batches >> size >> num_folds >> seed >> direct >> anchored)) return 1;
     Cards hero = card[h1] | card[h2];
+    // Any board card with either of hero's ranks, independent of its suit.
+    Cards targets = ((1ULL << (h1 / 4)) | (1ULL << (h2 / 4))) * 0x0001000100010001ULL;
     vector<Fold> folds(num_folds);
     vector<Holding> hands;
     vector<double> cdf;
@@ -262,6 +264,7 @@ int main() {
                 bool last = k + 1 == num_folds;
                 if (w) w *= deal.fold(rng, folds[k], direct, last);
                 if (k == 3 || last) steps[k != 3].record(v, y, mean, w, centers[k]);
+                if (last && (board & targets)) steps[k != 3].hits += w;
             }
         }
         for (int s = 0; s <= int(num_folds > 4); ++s) {
@@ -272,7 +275,7 @@ int main() {
                 cout << ' ' << r.share[g] + offset * groups[g][0]
                      << ' ' << r.equity[g] + offset * groups[g][1];
             }
-            cout << '\n';
+            cout << ' ' << r.hits << '\n';
         }
     }
     if (anchored) {

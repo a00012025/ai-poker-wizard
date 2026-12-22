@@ -6,6 +6,7 @@ import {jamText} from './jam-text.js';
 import {blindSample} from './blind-samples.js';
 import {blindText} from './blind-walk.js';
 import {lessonStudy} from './lesson-study.js';
+import {foldDetails,foldSource} from './fold-window.js';
 import {boardLessonText} from './board-lesson.js';
 import {readingTracks,chapters,articleById,neighbors,nextLabel,unitPosition,openingTrack} from './catalog.js';
 import {directory} from './directory.js';
@@ -33,7 +34,8 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     paragraphs.forEach((p,i)=>{
       parts.push(p);
       if(chart&&i===(chart.after??0)){
-        const values=chart.rows.map(([label,x])=>'- '+label+'　'+Number(x.toFixed(5))+chart.unit);
+        const details=chart.folds?foldDetails(chart.folds):[];
+        const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+chart.unit+(details[k]??''));
         parts.push('### '+chart.label,values.join('\n'),chart.insight);
       }
     });
@@ -60,6 +62,8 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   if(l.squeezeStudy)parts.push('[追蹤 '+l.focus+' 的擠壓策略與可比較的碼量]('+base+'/'+l.squeezeStudy+'.md)');
   if(l.strategyStudy)parts.push('[同桌對照 '+l.focus+' 的 ChipEV 與決賽桌策略]('+base+'/'+l.strategyStudy+'.md)');
   if(l.source)parts.push('[實戰復盤原文]('+l.source+')');
+  const note=foldSource(l);
+  if(note)parts.push(note);
   if(l.nodeIds){
     parts.push('## 解庫證據','每一行連到完整決策說明。EV 僅限同節點比較。動機為教學推論。');
     for(const [i,id] of controls.nodeIds.entries()){

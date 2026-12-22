@@ -9,6 +9,7 @@ import {articleLink,icon} from './navigation.js';
 import {tableMarkup} from './table.js';
 import {openingState,openingMap,depthFigure,exampleRows} from './opening.js';
 import {figure} from './figures.js';
+import {foldSource} from './fold-window.js';
 import {bookDepths,openingID,stems} from './opening-book.js';
 import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
@@ -102,7 +103,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
       ${turn?`<a class="back" href="/study/${turn.path}">${icon('layers')} <span>${inlineCards(turn.label)}</span> ${icon('next',16)}</a>`:''}
       ${turn?.rangePath?`<a class="back" href="/study/${turn.rangePath}">${icon('layers')} <span>${turn.rangeLabel}</span> ${icon('next',16)}</a>`:''}<div class="lesson-origin">
         ${l.source?`<a href="${l.source}" target="_blank" rel="noreferrer">查看 Threads 原文</a>`:
-          '資料來自 GTO Wizard。圖表呈現指定解，策略原因是根據數據的推論。'}
+          foldSource(l)??'資料來自 GTO Wizard。圖表呈現指定解，策略原因是根據數據的推論。'}
       </div>
     </div>
     ${references(l)}

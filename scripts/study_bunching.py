@@ -1,8 +1,9 @@
-"""Build the offline CO fold-conditioning lessons.
+"""Build the offline CO and BTN fold-conditioning lessons.
 
 From the repository root, with a C++20 compiler on PATH:
   uv run python -m scripts.study_bunching --verify
   uv run python -m scripts.study_bunching --checks --verify
+  uv run python -m scripts.study_bunching --button --verify
 Use --output to compare another deterministic run without replacing the lesson.
 """
 
@@ -10,7 +11,7 @@ import argparse
 import json
 from pathlib import Path
 
-from src.study.bunching import CHECKS, study
+from src.study.bunching import CHECKS, button_study, study
 
 FOLDER = Path("cloudflare/study")
 
@@ -25,7 +26,13 @@ def main(argv=None):
         help="Further exported nodes keyed by ID, e.g. the cold folds",
     )
     parser.add_argument("--output", type=Path)
-    parser.add_argument(
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument(
+        "--button",
+        action="store_true",
+        help="Export the BTN open and BB shove to button-folds.json",
+    )
+    variant.add_argument(
         "--checks", action="store_true", help="Export additional blocker checks to fold-checks.json"
     )
     parser.add_argument(
@@ -35,12 +42,29 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     nodes = {}
-    for path in [FOLDER / f"{k}.json" for k in ("nodes", "duels", "branches")] + args.extra:
+    names = ("approach-actions", "cold-actions") if args.button else ("nodes", "duels", "branches")
+    for path in [FOLDER / f"{k}.json" for k in names] + args.extra:
         for key, node in json.loads(path.read_bytes()).items():
             if key in nodes:
                 raise ValueError(f"Duplicate node ID {key} in {path}")
             nodes[key] = node
-    output = args.output or FOLDER / ("fold-checks.json" if args.checks else "bunching.json")
+    if args.button:
+        data = button_study(nodes, verify=args.verify)
+        name = "button-folds.json"
+        for key in ("hands", "eights"):
+            for hero, case in data[key].items():
+                last = case["steps"][-1]
+                print(
+                    f"{hero} vs {key}: {case['base']:.5%} -> {last['equity']:.5%} +/- {last['margin']:.5%}"
+                )
+    else:
+        data = _cutoff(nodes, args)
+        name = "fold-checks.json" if args.checks else "bunching.json"
+    output = args.output or FOLDER / name
+    output.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False) + "\n")
+
+
+def _cutoff(nodes, args):
     results = {}
     for hero in CHECKS if args.checks else ("AJo",):
         result = results[hero] = study(nodes, hero=hero, verify=args.verify)
@@ -53,8 +77,7 @@ def main(argv=None):
                 ", ".join(spot["missing"]) or "none",
                 flush=True,
             )
-    data = results if args.checks else results["AJo"]
-    output.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False) + "\n")
+    return results if args.checks else results["AJo"]
 
 
 if __name__ == "__main__":
