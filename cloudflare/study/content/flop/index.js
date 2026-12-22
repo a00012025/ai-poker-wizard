@@ -1,5 +1,6 @@
 import {shortPrices} from './middle-short-quarter.js';
 import {shortSevens} from './middle-short-sevens.js';
+import {middleFours} from './middle-deep-lows.js';
 import {shortLows} from './middle-short-lows.js';
 import {shortDraws} from './middle-short-draws.js';
 import {shortLeads} from './middle-short-leads.js';
@@ -83,6 +84,8 @@ export const topics=[
     name:'17bb，拿 76 中兩對，哪一張牌改變了領打？',summary:'先把 762 換到 763、764，再拿 T76 找例外。最後固定點數，換成三張紅心，看最大的兩組順子變強時，其他三十組要面對什麼牌。'},
   {key:'middle-short-queen',list:shortPrices,
     name:'25bb，大盲把哪些牌留到翻牌？',summary:'把 KQ 從 10bb 追到 25bb，看同花和不同花怎麼交換打法。再看 T9s 跟 A9o 加到 7.6bb 之後，哪一手跟得下去。最後換一桌，看看兩手都中頂對時，哪一手還能追成順。'},
+  {key:'middle-deep-fours',list:[middleFours],
+    name:'中間位置開池，大盲怎麼接？',summary:'35bb，先坐在大盲拿 54，逐張比較 754 和 542。換一張 3，看看對手那些還沒成對的 A 高留下來，會改變什麼。'},
   {key:'deep-seats-tens',list:[deepSeatTens,...deepSeatLows,...deepSeatHighs,deepSeatHearts],
     name:'大盲跟進來，開池的是誰？',summary:'從 T9 怕的超對開始，換開池位置重算 35bb 的順子、40bb 的雙卡順和 60bb 的頂對。最後看 100bb，為什麼同樣六成權益，CO 在兩張翻牌的下注率能差四十多個百分點。'},
   {key:'button-depth-sevens',list:buttonDepthShort,

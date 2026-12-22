@@ -80,3 +80,30 @@ test('holding the ace of hearts takes away the nut draw and the ten of hearts st
   assert.deepEqual([ten[1],ten[2],ten[4]],[-1,5,8]);
   assert.equal(suitDecision(reply,'Ah9s').freq[1],.997);
 });
+
+test('942 to 982 replaces small bets and leaves a very different price despite fewer bets',()=>{
+  const entry=article('nines'),{lesson:l,unit}=entry;
+  assert.equal(unit.topic,'ip_blinds');
+  const {report,controls:{nodeIds,examples}}=lessonStudy(l);
+  assert.equal(report,'report/35/SRP/UTG+1/BB/ip/small/spread/matched');
+  assert.deepEqual([nodeIds[0],examples[0]],['c35-UTG+1','AKs']);
+  for(const [i,id] of nodeIds.entries()){
+    const n=nodes[id];
+    assert.ok(n.hands[examples[i]].freq[n.actions.findIndex(a=>a.code===(n.actor==='BB'?'C':'R2.2'))]>0);
+  }
+  for(const s of [articleText(entry),readingPage(l,entry).replace(/<[^>]*>/g,'')]){
+    for(const b of ['9d4h2h','9d8h2h'])assert.ok(s.includes(boardText(b)));
+  }
+  const [bet,sets,draws,price,cards,overpairs,position]=values('nines');
+  assert.deepEqual(bet,[90.58,59.55,18.42,54.12]);
+  assert.deepEqual(sets,[1.56,3.08,2.15,3.15]);
+  assert.deepEqual(draws,[5.5,34.98]);
+  assert.deepEqual(price,[74.04,50.61,43.94,30.3]);
+  assert.deepEqual(cards,[55.27,48.36,74.14,69.81]);
+  assert.deepEqual(overpairs,[60.71,43.74,61.31,51.52]);
+  assert.deepEqual(position,[21.94,92.11,20.34,90.88]);
+  const spec=l.sections.find(s=>s.riverStudy).riverStudy;
+  assert.equal(spec.board,'9d8h2hTd');
+  const games=riverData(spec).games;
+  assert.deepEqual(games.map(g=>riverStats(g[0]).slice(0,3)),[[0,0,44],[10,0,34]]);
+});
