@@ -1,3 +1,6 @@
+import {aceFourButton} from './ace-four-button.js';
+import {aceFourDelayed} from './ace-four-delayed.js';
+import {aceFourRaised} from './ace-four-checkraise.js';
 import {blindTurnLessons} from './blind-turn-lessons.js';
 import {branchTurnAce} from './branch-turn-ace.js';
 import {branchTurnDraws} from './branch-turn-draws.js';
@@ -75,6 +78,12 @@ export const topics=[
     name:'兩盲在轉牌怎麼選尺寸？',summary:'比較小盲開池、補盲和大盲隔離。從半池看到超池，分清楚一手牌有多常打，以及它在下注範圍裡占多少。'},
   {key:'turn-price-reraised-queens',list:turnPriceReraised,
     name:'30bb 打 3bet 底池，轉牌能打光嗎？',summary:'翻牌誰先打，會改變轉牌願意推的組合。拿 AA 面對不同位置的全下，再看 T9、Q9 和 TT 怎麼選。'},
+  {key:'ace-four-pairs',heading:'A72 轉出 4❤️，翻牌怎麼打到這裡？',list:aceFourDelayed,
+    name:'翻牌雙過，UTG 等到轉牌才打',summary:'80bb，拿 88 和 KK 打一樣多，算大盲棄牌放棄了多少權益。再拿兩組聽順，分辨同一張 5 能獨贏還是平分。'},
+  {key:'ace-four-barrel',list:aceFourButton,
+    name:'BTN 跟完一注，UTG 要繼續打嗎？',summary:'先跟著三手頂對，找出哪一段跟注讓踢腳產生價值。再讓 UTG 過牌，從 50bb 打到 80bb，換 BTN 拿 87 選尺寸。'},
+  {key:'ace-four-raise',list:aceFourRaised,
+    name:'大盲過牌加注，CO 跟到轉牌',summary:'從大盲的兩對和順子看轉牌要打多大。如果大盲過牌，換成 CO 拿 A5，逐張發河牌看大盲的一對 7 能不能跟。'},
   {key:'seated-turn-eight-seven',heading:'同一張 9☘️，換一條翻牌路線',list:seatedAce,
     name:'30bb，HJ 在 A62 跟過一筆小注',summary:'拿 87 轉出雙頭順，換成 K6 面對四分之一池。各打一次翻牌雙過與下注跟注，找出散牌和暗三條去了哪裡。'},
   {key:'seated-turn-button',list:seatedSeven,

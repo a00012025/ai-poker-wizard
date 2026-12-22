@@ -242,12 +242,14 @@ export const followUps={
   'board-fourth-king':[['same-flop-trips','從大盲看'],['hj-kings','從按鈕位看'],['branch-turn-kings-nuts','轉牌再來一張 K']],
 
   // 轉牌與綜合推演，保留上一街的選擇再比較價格和牌力。
+  'turn-ace-delay':[['ace-four-pairs','拿口袋對打 2bb'],['ace-four-gutshot','換大盲聽順'],['ace-four-raise','改走翻牌加注']],
   'turn-xx':[['turn-depth-probe','換成接小注'],['branch-turn-paired-pair','轉牌再配對']],
   'turn-check-position':[['turn-pair-draw','細看一張 9'],['branch-turn-draws-exchange','固定整體權益']],
   'turn-check-spade':[['branch-turn-suits-four','追一張黑桃'],['king-turn-spade','換成第二槍']],
   'turn-check-blinds':[['branch-turn-movement-limp','拆開下注範圍'],['post-turn-blinds','比較兩對和順子']],
   'turn-check-reach':[['turn-price-depth-ace','看出現幾次'],['deal-turn','看缺了哪些牌']],
 
+  'turn-ace-pocket':[['ace-four-barrel','回到 UTG 打第二槍'],['ace-four-check','讓 UTG 先過'],['ace-four-trap','換一對 7 來跟']],
   'turn-bc':[['post-barrel','只換轉牌'],['postrange-ace','大盲先打']],
   'turn-barrel-depth':[['limp-turn-kings','換成 QQ 和 KK'],['turn-price-depth-wheel','改看頂對']],
   'turn-barrel-position':[['turn-position-six','大盲拿小對'],['suitline-ace-kicker','換開池者看']],
