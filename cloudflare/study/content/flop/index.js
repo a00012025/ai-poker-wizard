@@ -1,3 +1,4 @@
+import {shortSeats} from './short-seats.js';
 import {fiftyBlinds} from './fifty-blinds.js';
 import {fiftyFour} from './fifty-four.js';
 import {deepFlatLessons} from './deep-flat-lessons.js';
@@ -11,8 +12,10 @@ import {smallDepthLessons} from './small-depth-lessons.js';
 import {smallDeepLessons} from './small-depth-deep.js';
 import {smallMiddleLessons} from './small-depth-middle.js';
 import {smallShortLessons} from './small-depth-short.js';
+import {reraiseWheel} from './reraise-depth-wheel.js';
 import {reraiseThree} from './reraise-depth-three.js';
 import {reraiseFour} from './reraise-depth-four.js';
+import {deepSeats} from './deep-seats.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -57,6 +60,10 @@ export const route={key:'flop',label:'翻牌',hint:'牌面、權益與尺寸',ar
 export const topics=[
   {key:'families',href:'#families',list:familyLessons,
     name:'翻牌家族',summary:'逐組看牌面結構如何改變兩家範圍。'},
+  {key:'short-seats-eight',list:shortSeats,
+    name:'短碼大盲，開池者換了位置',summary:'從 12bb 的 98o 到 25bb 的 77，追蹤哪些牌翻前就推掉了。再看兩家留下的牌，解釋大盲為什麼會在 765、K77 先打。'},
+  {key:'deep-seats-tens',list:deepSeats,
+    name:'大盲跟進來，開池的是誰？',summary:'從 T9 怕的超對開始，換開池位置重算 35bb 的順子、40bb 的雙卡順和 60bb 的頂對。最後看 100bb，為什麼同樣六成權益，CO 在兩張翻牌的下注率能差四十多個百分點。'},
   {key:'button-depth-sevens',list:buttonDepthShort,
     name:'BTN 開到 2bb，短碼的翻牌範圍還剩什麼？',summary:'從 J9o 在 14bb 看得到翻牌開始，拆 17bb 的 654、12bb 的 KQ2 和 10bb 的 A84。把大盲領打率換算成每百萬次輪到 BTN 真會遇見幾次。'},
   {key:'flop-depth-tens',list:flopDepthLessons,
@@ -75,7 +82,7 @@ export const topics=[
     name:'40bb，小盲開到 3.5bb 以後',summary:'從 AA2 的葫蘆、KQJ 的最大順，一路看到 A98 上兩種 76。每次只換一張牌，對照兩家的範圍、下注尺寸和真正輪到大盲的次數。'},
   {key:'small-depth-density',list:smallDeepLessons,
     name:'60 到 100bb，同樣開到 4bb',summary:'AK 少了三分之一，頂兩對的占比怎麼沒變？從 J62 與 T62 多出來的卡順、會輸給皇家同花順的 98，看到 654 面對過牌時還能排除哪些牌。'},
-  {key:'reraise-depth-broadway',list:reraiseThree,
+  {key:'reraise-depth-broadway',list:[...reraiseThree,...reraiseWheel],
     name:'HJ 跟按鈕的 3bet，誰先打？',summary:'從 JT9 上 AA 和 KK 的差距、982 上 TT 擋掉的聽牌，看到 100bb 的 654 領打和 35bb 的兩對。'},
   {key:'blind-flop-ace',list:flopBlindLessons,
     name:'兩盲單挑，翻前換條路再看翻牌',summary:'SB 補盲、BB 加注或 SB 自己開池。同樣是這兩個人，哪些強牌走到了翻牌？'},
