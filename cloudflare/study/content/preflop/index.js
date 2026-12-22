@@ -10,6 +10,7 @@ import {depthCourse} from './depth-course.js';
 import {foldChecksLesson} from './fold-checks-lesson.js';
 import {hijackCutoff} from './hijack-cutoff.js';
 import {jamLessons} from './jam-lessons.js';
+import {buttonFolds} from './button-fold-lessons.js';
 import {openingCourse} from './opening-course.js';
 import {preflop} from './preflop.js';
 import {reraises} from './reraises.js';
@@ -42,6 +43,8 @@ export const topics=[
     name:'平跟與再加注',summary:'選一手能跟的牌，看看它當 3bet bluff 犧牲多少，再回到開池者的角度。'},
   {key:'jam-jack',list:[...jamLessons,bunchingLesson,foldChecksLesson],
     name:'3bet 全下，哪幾手牌最難跟？',summary:'跟著 CO 的 AJo 換位置、換深度，拆開對手的全下範圍，看哪一群牌會把跟注推過打平線。'},
+  {key:'jam-button-fours',list:buttonFolds,
+    name:'六家棄牌如何改變接推勝率？',summary:'30bb，BTN 開到 2bb，BB 推。從 44 算到 AJo，最後比較 QJs 和 T9s。看看大盲把 AQo 拿去小加，哪些手牌會改變跟棄。'},
   {key:'three-button-price',list:threebetContinuations,
     name:'3bet 後的攻防',summary:'開池後碰到再加注，原本能跟的牌會去哪裡？換深度、換位置、換尺寸，找出哪些牌改跟、改推或乾脆棄牌。'},
   {key:'hj-co-tens',list:hijackCutoff,

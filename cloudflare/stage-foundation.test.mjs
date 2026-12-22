@@ -125,3 +125,17 @@ test('with 2bb sunk, interpolating from the jam range overstates the original 30
   const {rows}=lesson.sections.map(s=>s.chart).find(c=>c.unit==='bb'&&c.rows.length===6)??{};
   assert.deepEqual(rows?.map(([,v])=>v),[1.555,.258,3.919,2.424,6.23,4.525]);
 });
+
+test('six folds can move 44 down and AJo up before introducing ICM risk',()=>{
+  const lesson=stageLessons.find(l=>l.id==='core-stage-fours');
+  const [fig]=lesson.sections.map(s=>s.chart).filter(c=>c.folds);
+  assert.ok(fig);
+  assert.deepEqual(fig.folds['44'].map(x=>x.count),[0,4,6]);
+  assert.deepEqual(fig.rows.map(([,v])=>v),[48.033,46.935,45.94,52.968,54.326,55.319]);
+  for(const h of ['44','AJo']){
+    for(const row of fig.folds[h]){
+      assert.ok(Math.abs(row.price-28/61.5)<1e-6);
+      assert.ok(Math.abs(row.profit-(61.5*row.equity-28))<=.0005);
+    }
+  }
+});
