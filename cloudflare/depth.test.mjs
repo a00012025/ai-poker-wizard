@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
+import finalActions from './study/final-actions.json' with {type:'json'};
 import fields from './study/field-tables.json' with {type:'json'};
 import matchups from './study/matchups.json' with {type:'json'};
 
@@ -10,7 +11,7 @@ test("unopened nonblind seats use no-limp trees, preserving flat calls and SB li
     const opener=n.line[0].split('-').findIndex(a=>a.startsWith('R')||a==='C');
     if(opener===6 || opener===-1&&n.actor==='SB')continue;
     if(n.mode==='ChipEV'&&n.depth>=8&&n.depth<=25){
-      if(new Set(n.stacks).size===1&&!Object.hasOwn(fields,id))assert.equal(n.gametype,'MTTMRonlyGeneral',id);
+      if(new Set(n.stacks).size===1&&!Object.hasOwn(fields,id)&&!Object.hasOwn(finalActions,id))assert.equal(n.gametype,'MTTMRonlyGeneral',id);
       else assert.equal(n.gametype,'MTTGeneral_8m',id);
     }
     if(opener===-1)assert.ok(!n.actions.some(a=>a.code==='C'&&a.freq>0),id);
@@ -68,10 +69,10 @@ test('all complete supplemental openings are searchable by exact table and hand'
   const {classes}=await import('./study/hand-classes.js');
   const seats=nodes['c30-UTG'].positions.slice(0,-1);
   const published=[];
-  const available={...fields,...(await import('./study/cold-actions.json',{with:{type:'json'}})).default};
+  const available={...fields,...finalActions,...(await import('./study/cold-actions.json',{with:{type:'json'}})).default};
   for(const [id,first] of Object.entries(available)){
-    if(first.actor!=='UTG'||first.mode!=='ChipEV'||new Set(first.stacks).size!==1)continue;
-    const stem=id.split('-')[0];
+    if(first.actor!=='UTG'||first.line[0]||first.mode!=='ChipEV'||new Set(first.stacks).size!==1)continue;
+    const stem=id.slice(0,-'-UTG'.length);
     if(!seats.every(p=>available[stem+'-'+p]))continue;
     published.push(first.depth);
     for(const seat of seats){
@@ -94,7 +95,7 @@ test('all complete supplemental openings are searchable by exact table and hand'
       }
     }
   }
-  assert.deepEqual(published.sort((a,b)=>a-b),[11,13,15,16,19,22,26,28,30,32,38,45,55,70,130,160,200]);
+  assert.deepEqual(published.sort((a,b)=>a-b),[11,13,15,16,19,20,22,25,26,28,30,32,35,38,40,45,50,55,60,70,130,160,200]);
   assert.deepEqual(bookDepths('single'),published);
 });
 
@@ -131,4 +132,19 @@ test('each starting hand in an equal-stack first decision includes its solver mi
       assert.ok(sample.ev.every(Number.isFinite));
     }
   }
+});
+
+test('the 50bb final-table control opens at 2bb and keeps the multi-size UTG hand separate',async()=>{
+  const {indexSingleOpenings,openingID}=await import('./study/opening-book.js');
+  const {ladderText}=await import('./study/ladder.js');
+  const id=openingID('single',50,'UTG');
+  assert.equal(id,'ft-8033-UTG');
+  assert.equal(openingID('multi',50,'UTG'),'c50-UTG');
+  assert.deepEqual(nodes[id].actions.map(a=>a.code),['F','R2','RAI']);
+  assert.equal(nodes[id].hands.A5s.ev[1],.15498);
+  assert.ok(!nodes['c50-UTG'].actions.some(a=>a.code==='R2'));
+  const rows={...finalActions};
+  delete rows['ft-8033-CO'];
+  assert.ok(!indexSingleOpenings(rows).has(50));
+  assert.match(ladderText(['ladder','UTG','50','A5s','single']),/開到 2bb/);
 });
