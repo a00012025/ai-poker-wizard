@@ -6,11 +6,11 @@ import {renderEvidence} from './evidence.js';
 import {withDecisions} from './on-demand.js';
 import {actionShares,lineKey,lineName,handOptions} from './strategy-profile.js';
 import {chipBook,bookTitle} from './opening-strategy.js';
-import {finalOpening,finalOpeningIds,finalOpeningPanel,finalOpeningText} from './final-opening.js';
+import {openingStudies,finalOpeningPanel,finalOpeningText} from './final-opening.js';
 import {available,finalIndex,finalDirection,finalLabels,finalReading,finalTitle} from './final-match.js';
 export {actionShares,lineKey,lineName};
 
-import {actionColors} from './action-colors.js';
+import {strategyLegend,strategySegments} from './strategy-bars.js';
 import {events,describe,historyText,stageText} from './notation.js';
 
 const numeric=x=>(x*100).toFixed(1)+'%';
@@ -57,12 +57,15 @@ export function baseline(t,key,preferSingle=false){
 }
 
 const counts=new WeakMap();
+const paired=(r,scope)=>scope==='fields'?!!r?.peer:
+  !!r?.reference&&r.kind===(scope==='replies'?'reply':'open');
 export function finalCoverage(t){
   strategyTables();
   if(!counts.has(t)){
-    const keys=Object.keys(strategyLines(t)||{}).filter(key=>finalRoute(t,key)?.reference);
-    const byKind=kind=>keys.filter(key=>finalRoute(t,key).kind===kind).length;
-    counts.set(t,{open:byKind('open'),replies:byKind('reply')});
+    const routes=Object.keys(strategyLines(t)||{}).map(key=>finalRoute(t,key));
+    const count=scope=>routes.filter(r=>paired(r,scope)).length;
+    counts.set(t,{openings:routes.filter(r=>r?.kind==='open').length,
+      open:count('open'),replies:count('replies'),fields:count('fields')});
   }
   return counts.get(t);
 }
@@ -71,19 +74,18 @@ export function finalCoverage(t){
 // pair when possible. Do not leave an unrelated opening selected below it.
 export function matchedDecision(t,h,v,scope,preferred){
   strategyTables();
-  const kind=scope==='replies'?'reply':scope==='open'?'open':null;
   const choices=Object.keys(strategyLines(t)).map(spot=>({spot,r:finalRoute(t,spot)}))
-    .filter(({r})=>r?.reference&&r.kind===kind);
+    .filter(({r})=>paired(r,scope));
   const row=choices.find(({spot})=>spot===preferred)||
     choices.find(({r})=>r.h===h&&r.open?.i===v)||choices.find(({r})=>r.h===v&&r.open?.i===h)||
-    choices.find(({r})=>r.h===h)||choices[0];
+    choices.find(({r})=>r.h===(r.kind==='open'&&h===7?v:h))||choices[0];
   return row?.spot;
 }
 
 export function finalSeats(t,spot,v){
   const r=finalRoute(t,spot);
   if(!r||r.kind==='later')return;
-  return [r.h,r.open?.i??(v>r.h?v:7)];
+  return finalDirection(r,r.h,v);
 }
 
 function variants(t,final,key){
@@ -103,7 +105,7 @@ function variants(t,final,key){
 
 function row({id,title,table},t,hand,h,v,metric,final){
   const n=nodes[id],s=actionShares(n,hand);
-  const mix=s?Object.entries(s).map(([k,x])=>`<i style="background:${actionColors[k]};width:${x*100}%"></i>`).join(''):'';
+  const mix=s?strategySegments(s):'';
   const rp=table?.rp[h*8+v];
   const caption=table===t?'ICM':title;
   const line=events(n).filter(a=>a.code!=='F').map(describe).join(' → ')||'未開池';
@@ -123,11 +125,9 @@ export function comparison(t,h,v,final,{spot,hand,metric},panel=(_ids,render)=>r
   const render=d=>row(d,t,hand,actor,opponent,metric,final);
   const primary=data.filter(d=>!d.table||d.table===t);
   const more=data.filter(d=>d.table&&d.table!==t);
-  const reference=baseline(t,spot);
-  const ids=final&&finalOpeningIds(t,spot,reference);
-  const formats=ids?`<details class="risk-extra opening-formats" data-panel="opening-formats">
-    <summary>同桌開池比較 · ChipEV、一般賽、PKO</summary>
-    ${panel(ids,()=>finalOpeningPanel(finalOpening(t,spot,hand,reference),metric))}</details>`:'';
+  const formats=openingStudies(t,route,opponent,{spot,hand,metric}).map(({key,label,ids,read})=>
+    `<details class="risk-extra opening-formats" data-panel="${key}">
+    <summary>${label}</summary>${panel(ids,()=>finalOpeningPanel(read(),metric))}</details>`).join('');
   const detail=final?'各組籌碼依 UTG 到 BB 排列，另列三組基準桌及 BTN 碼量相同的配置。':'固定八家籌碼，對照各階段有收錄的解。';
   const group=items=>panel(hand?items.map(d=>d.id):[],()=>{
     const r=items===primary&&finalReading(t,route,nodes,h,v,{hand,metric});
@@ -155,7 +155,7 @@ export function selection(t,h,v,preferred={},final=true){
     return r?.h===h&&r.open?.i===v;
   });
   return {
-    spot:[preferred.spot,response,other,defaults].find(k=>lines.includes(k))||lines[0],
+    spot:[preferred.spot,response,other,defaults,final&&h===7?opener:null].find(k=>lines.includes(k))||lines[0],
     hand:Object.hasOwn(handOptions,preferred.hand)?preferred.hand:'',
     metric:Object.hasOwn(labels,preferred.metric)?preferred.metric:'raise'
   };
@@ -208,7 +208,7 @@ export function strategyText(parts){
       ...Object.keys(names).map(k=>mix&&(!final||available(n,k))?approx+frequencies(mix[k]):'—'),'[節點]('+source+')'];
   });
   const reference=baseline(t,spot);
-  const formats=final?finalOpeningText(finalOpening(t,spot,hand,reference)):'';
+  const formats=openingStudies(t,route,opponent,s).map(study=>finalOpeningText(study.read())).filter(Boolean);
   return [
     `# ICM 翻前比較 · ${finalTitle(route,spot)} · ${hand||'全範圍'} · ${names[metric]}`,
     `GTO Wizard 八人桌，${t.field} 人賽，${stageText(t)}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
@@ -220,7 +220,7 @@ export function strategyText(parts){
       (final&&reference?'同桌 ChipEV 使用單一尺寸解，EV 只在同一解內比較。':''),
     (final?'比較有節點的基準桌和 BTN 同碼量的例子。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
       (reading?'':referenceNote(reference)),
-    ...(formats?[formats]:[]),
+    ...formats,
     '[同桌壓力矩陣]('+base+'pressure/'+id+'/'+h+'/'+v+(t.stage==='FT'&&!final?'/timeline':'')+'.md) · [互動策略比較]('+base+path(t,h,v,final,s)+')'
   ].join('\n\n');
 }
@@ -259,7 +259,7 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
       <h2 tabindex="-1">這桌的翻前策略</h2>
       ${route?.open?'':`<p>現在輪到 ${n.actor} 決定。表裡的 RP 只算 ${seats[actor]} 對 ${seats[opponent]} 的壓力，策略還要考慮其他玩家。</p>`}
       <div class="risk-controls lines">${filters}</div>
-      <div class="risk-key">${Object.entries(names).map(([k,l])=>`<span><i style="background:${actionColors[k]}"></i>${l}</span>`).join('')}</div>
+      ${strategyLegend(names)}
       ${desc?`<small>${desc}點選一列查看範圍和 EV。</small>`:''}
       <div class="icm-rows"></div>
       <details class="risk-extra risk-details"><summary>查看範圍與 EV</summary><div class="node-data"></div></details>
@@ -284,10 +284,10 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
         });
         const section=box.parentElement;
         if(section===rows){show();continue;}
-        const formats=section.dataset.panel==='opening-formats';
-        section.open=!!(formats?preferred.formatsOpen:open);
+        const key=section.dataset.panel;
+        section.open=!!(key==='variants'?open:preferred[key]);
         section.ontoggle=()=>{
-          if(formats)preferred.formatsOpen=section.open;
+          if(key!=='variants')preferred[key]=section.open;
           if(section.open&&!box.childElementCount)show();
         };
         if(section.open)show();
@@ -328,10 +328,11 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
     el.querySelector('.icm-rows').onclick=e=>{
       const pick=e.target.closest('[data-format-hand]');
       if(pick){
-        preferred.formatsOpen=true;
+        const key=pick.closest('[data-panel]').dataset.panel;
+        preferred[key]=true;
         changeHand(pick.dataset.formatHand);
         if(details.open)review(id);
-        el.querySelector('[data-format-hand][aria-pressed=true]')?.focus({preventScroll:true});
+        el.querySelector(`[data-panel="${key}"] [data-format-hand][aria-pressed=true]`)?.focus({preventScroll:true});
         return;
       }
       const b=e.target.closest('[data-review]');

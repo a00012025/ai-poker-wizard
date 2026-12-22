@@ -11,6 +11,7 @@ export {pair,rivals};
 const shapes={SYMMETRIC:'等碼',ASYMMETRIC_NEAR:'非等碼 · 相近',ASYMMETRIC_FAR:'非等碼 · 分散',ASYMMETRIC_BIGSTACK:'非等碼 · 大碼領先'};
 const tracks={equal:'八人等碼',near:'非等碼 · 相近',far:'非等碼 · 分散'};
 const hasLines=t=>!!Object.keys(t.lines||{}).length;
+const comparisons=['open','replies','fields'];
 const mean=t=>+(t.stacks.reduce((a,b)=>a+b,0)/8).toFixed(2);
 const labels={rp:'風險溢價 RP',bf:'泡沫係數 BF'};
 const unit=metric=>metric==='rp'?'百分點':'倍';
@@ -24,8 +25,8 @@ export function trajectory(rows,anchor){
 }
 
 export function finalTables(rows,field,shape,coverage){
-  return rows.filter(t=>t.stage==='FT'&&t.field===field&&(shape==='all'||shape===t.shape)&&
-    (!coverage||coverage==='all'||(coverage==='open'||coverage==='replies'?
+  return rows.filter(t=>t.stage==='FT'&&t.remaining===8&&t.field===field&&(shape==='all'||shape===t.shape)&&
+    (!coverage||coverage==='all'||(comparisons.includes(coverage)?
       finalCoverage(t)[coverage]>0:hasLines(t)))).sort((a,b)=>mean(a)-mean(b));
 }
 
@@ -133,12 +134,13 @@ function selector(t,state,final){
   if(!final)return selectControl({track:t.track},'track','籌碼分布',tracks);
   const rows=finalTables(tables,t.field,state.shape,state.coverage);
   const opts=Object.fromEntries(rows.map((x,i)=>{
-    const {open,replies}=finalCoverage(x);
-    const hint=replies?' · 同價 '+replies:open?' · 同桌開池':hasLines(x)?' · 附策略':'';
+    const {openings,replies,fields}=finalCoverage(x);
+    const hint=state.coverage==='fields'?' · 跨場次 '+fields:replies?' · 同價 '+replies:
+      openings?' · 開池 '+openings:hasLines(x)?' · 附策略':'';
     return [x.id,`${i+1} · 均 ${mean(x)}bb · ${Math.min(...x.stacks)}–${Math.max(...x.stacks)}bb${hint}`];
   }));
   const shapeOptions=Object.fromEntries(Object.entries(shapes).filter(([k])=>finalTables(tables,t.field,k,state.coverage).length));
-  const coverage=Object.fromEntries(Object.entries({all:'全部配置',lines:'附翻前策略',open:'同桌開池',replies:'同價防守'})
+  const coverage=Object.fromEntries(Object.entries({all:'全部配置',lines:'附翻前策略',open:'開池與 ChipEV',replies:'同價防守',fields:'200 人與千人'})
     .filter(([k])=>finalTables(tables,t.field,'all',k).length));
   return `${selectControl(t,'field','參賽人數',{1000:'1,000 人',200:'200 人'})}
     ${selectControl(state,'shape','籌碼分布',{all:'全部',...shapeOptions})}
@@ -148,10 +150,11 @@ function selector(t,state,final){
 
 function shortcut(t){
   if(!hasLines(t))return '';
-  const {open,replies}=finalCoverage(t);
-  const items=[open&&open+' 席開池',replies&&replies+' 組同價防守'].filter(Boolean);
+  const {openings,open,replies,fields}=finalCoverage(t);
+  const entries=open===openings?open+' 席開池對照 ChipEV':openings+' 席開池'+(open?'，其中 '+open+' 席對照 ChipEV':'');
+  const items=[openings&&entries,replies&&replies+' 組同價防守',fields&&'200 人與千人賽'].filter(Boolean);
   return `<button class="ft-shortcut" type="button" data-compare-final>
-    ${items.length?'對照 ChipEV · '+items.join('、'):'查看這桌的翻前策略'} ↓</button>`;
+    ${items.length?items.join(' · '):'查看這桌的翻前策略'} ↓</button>`;
 }
 
 function lesson(final){
@@ -269,13 +272,16 @@ export function explore(el,final,preset){
     else{
       const field=k==='field'?+value:t.field;
       if(k==='shape')state.shape=value;
-      if(k==='coverage')state.coverage=value;
+      if(k==='coverage'){
+        state.coverage=value;
+        strategy['opening-fields']=value==='fields';
+      }
       if(!finalTables(tables,field,'all',state.coverage).length)state.coverage='all';
       if(!finalTables(tables,field,state.shape,state.coverage).length)state.shape='all';
       const rows=finalTables(tables,field,state.shape,state.coverage);
       t=rows.find(x=>x.stacks.join()===t.stacks.join())||rows.find(x=>x.track==='far')||rows[0];
     }
-    if(final&&['field','id','shape','coverage'].includes(k)&&['open','replies'].includes(state.coverage)){
+    if(final&&['field','id','shape','coverage'].includes(k)&&comparisons.includes(state.coverage)){
       const spot=matchedDecision(t,state.hero,state.villain,state.coverage,strategy.spot);
       const next=finalSeats(t,spot,state.villain);
       if(next){

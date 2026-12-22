@@ -3,7 +3,7 @@ import {actionKind,actionShares,lineName} from './strategy-profile.js';
 import {pair,exposure} from './pressure-pair.js';
 
 const single='MTTGeneral_8m';
-const game=t=>'MTTGeneral_ICM8m'+t.field+'PTFT';
+const game=field=>'MTTGeneral_ICM8m'+field+'PTFT';
 const directional=(s,other)=>s+' 對 '+other;
 const pct=x=>(x*100).toFixed(1);
 export const available=(n,metric)=>n.actions.some(a=>actionKind(a)===metric);
@@ -65,9 +65,9 @@ function route(n,nodes){
 // the same price; neither is an alternative for a raise with chips behind.
 export function finalIndex(tables,nodes){
   const byTable=new Map(tables.filter(t=>t.stage==='FT'&&t.remaining===8)
-    .map(t=>[game(t)+'/'+t.stacks,t]));
+    .map(t=>[game(t.field)+'/'+t.stacks,t]));
   const stacks=new Set([...byTable.values()].map(t=>String(t.stacks)));
-  const references=new Map(),known=new Map(),menus=new WeakMap();
+  const references=new Map(),known=new Map(),menus=new WeakMap(),bbReplies=new Set();
   for(const [id,n] of Object.entries(nodes)){
     if(n.board||!stacks.has(String(n.stacks)))continue;
     const t=byTable.get(n.gametype+'/'+n.stacks);
@@ -83,6 +83,7 @@ export function finalIndex(tables,nodes){
       if(!menus.has(t))menus.set(t,{...t.lines});
       menus.get(t)[meta.key]??=id;
     }
+    if(meta.h===7&&meta.open)bbReplies.add(t.id+'/'+meta.open.i);
     known.set(id,{...meta,id,k});
   }
   // FT defences are specific to this view. The general pressure timeline
@@ -92,8 +93,19 @@ export function finalIndex(tables,nodes){
     const row=known.get(lines(t)?.[spot]);
     if(!row)return;
     const n=nodes[row.id];
-    if(t.stage!=='FT'||t.remaining!==8||game(t)!==n.gametype||String(t.stacks)!==String(n.stacks))return;
-    return {...row,reference:references.get(row.k)??undefined};
+    if(t.stage!=='FT'||t.remaining!==8||game(t.field)!==n.gametype||String(t.stacks)!==String(n.stacks))return;
+    // The two regular fields can share a stack layout without sharing the
+    // payouts. Only compare first-in decisions, never a reply at another price.
+    let peer;
+    if(row.kind==='open'&&(t.field===200||t.field===1000)){
+      const field=t.field===200?1000:200;
+      const table=byTable.get(game(field)+'/'+t.stacks);
+      const other=table&&known.get(lines(table)?.[row.key]);
+      if(other?.kind==='open'&&other.k===row.k&&nodes[other.id].gametype===game(field)){
+        peer={id:other.id,table};
+      }
+    }
+    return {...row,peer,hasBB:bbReplies.has(t.id+'/'+row.h),reference:references.get(row.k)??undefined};
   }
   return {lines,match};
 }
@@ -103,6 +115,7 @@ export function finalTitle(match,spot){
 }
 
 export function finalDirection(match,h,v){
+  if(match?.kind==='open')return [match.h,v>match.h?v:7];
   return match?.open?[match.h,match.open.i]:[h,v];
 }
 
@@ -138,7 +151,9 @@ export function finalReading(t,match,nodes,h,v,{hand,metric}){
   if(!match||match.kind==='later')return;
   const n=nodes[match.id],chip=nodes[match.reference?.id],opening=match.open;
   const title=opening?directional(n.actor,opening.title):n.actor+' '+n.depth+'bb 開池';
-  const risk=opening||h===match.h&&v>h?riskLine(t,...finalDirection(match,h,v)):'';
+  const missing=h===7&&match.h===v&&!opening&&!match.hasBB?
+    'BB 對 '+n.actor+' 的回應尚未收錄。先看 '+n.actor+' 拿什麼牌開池。':'';
+  const risk=missing+riskLine(t,...finalDirection(match,h,v));
   if(!chip)return {title,risk,note:opening?
     '沒有同桌、同價的 ChipEV 回應，只列這條線的 ICM 策略。':'沒有相同八家籌碼的 ChipEV 單一尺寸開池解。'};
   const delta=change(n,chip,hand,metric);

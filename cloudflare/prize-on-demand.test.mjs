@@ -22,7 +22,10 @@ test('table inventory and whole-range PKO summaries need no hand frequencies or 
     if(n.board)continue;
     saved.push([id,n]);
     const {hands,mass,mixes,url,costs,...head}=n;
-    nodes[id]=head;
+    // Replay a catalogue release with the pressure sample but no actions
+    // for this exact 200-player table. Other real tables keep their metadata.
+    if(head.gametype==='MTTGeneral_ICM8m200PTFT'&&head.stacks.join()==='12,5,30,35,8,10,6,14')delete nodes[id];
+    else nodes[id]=head;
   }
   t.after(()=>Object.assign(nodes,Object.fromEntries(saved)));
   const text=bountyText('bounty/f17125-BTN/all/enter'.split('/'));
@@ -30,4 +33,6 @@ test('table inventory and whole-range PKO summaries need no hand frequencies or 
   assert.ok(!text.includes('EV undefined'));
   const list=solutionsText('solutions/icm/200/8/big/single/pressure/1/18703'.split('/'));
   assert.match(list,/pressure\/t18703\/5\/7/);
+  assert.doesNotMatch(list,/\/study\/spot\//);
+  assert.match(list,/翻前決策尚未收錄/);
 });
