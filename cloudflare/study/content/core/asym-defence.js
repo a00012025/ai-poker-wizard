@@ -98,7 +98,7 @@ const isolateEight={
       title:'前位已經全下，還能逼誰棄牌？',
       paragraphs:[
         'UTG+1 在這桌直接推了約 24% 的牌。不管你拿 AA 還是 55，再加注都沒辦法讓他把牌收回去。要拿走主池，你得在攤牌時贏過他。',
-        '那為什麼還要加注？假設 BTN 只付 8bb，BB 原本只要再補 7bb，就可以跟著看五張公牌。BTN 推到 14bb 以後，BB 只有 11bb，現在要把剩下 10bb 全部付完。',
+        '那為什麼還要加注？假設 BTN 只付 8bb，BB 原本只要再補 7bb，就能看到翻牌。這時 BTN 還有 6bb，BB 還有 3bb，兩家在翻牌仍能繼續下注。BTN 推到 14bb 以後，BB 只有 11bb，現在要把剩下 10bb 全部付完。',
         '這種為了減少一起攤牌的人數而加注的打法，常叫作隔離。把後面的人趕走，可以提高分到主池的機會。代價是有人真的拿強牌跟，可能還要輸掉另外一筆籌碼。',
       ],
       chart:chart('前面都蓋，輪到各家時再推的比例',()=>[
@@ -122,7 +122,7 @@ const isolateEight={
       title:'BTN 的 14bb 到底怎麼分？',
       paragraphs:[
         '假設 BTN 推 14bb，小盲棄牌，大盲用 11bb 跟。三家各拿 8bb，加上 1bb 前注和小盲的 0.5bb，主池一共 25.5bb。BTN 和 BB 再各放 3bb，另外形成 6bb 的邊池，BTN 多出來的 3bb 退回。',
-        '如果短碼拿 AA，BTN 拿 55，BB 拿 KQ，牌面都沒幫到高牌，主池歸短碼，BTN 還是贏走 6bb 邊池。相反地，BB 拿 88，BTN 就有可能連這個邊池也一起輸掉。',
+        '如果短碼拿 AA，BTN 拿 55，BB 拿 KQ，公牌發出 J♠️8❤️6🔷3☘️2♠️，主池歸短碼，BTN 還是贏走 6bb 邊池。如果大盲改拿 88，他翻到三條，主池和邊池就都歸他。',
         '若兩盲都蓋，BTN 跟 8bb 和推 14bb 的結果完全一樣。兩種打法的價值差在後面的人怎麼回應。看看 55、77、99 各有多少次想再推。',
       ],
       chart:chart('BTN 面對 8bb 全下，拿到各手牌時再推的比例',()=>[
@@ -168,7 +168,7 @@ const [,openHJ,openCO,openBTN]=smallOpens;
 
 const bigBlindSplit={
   topic:'chip_bb',id:'core-asym-big-blind-split',
-  title:'BB 只要補 1bb，為什麼對 BTN 反而比對 UTG 蓋得多？',
+  title:'BB 只要補 1bb，為什麼對 BTN 反而比對 HJ 蓋得多？',
   aim:'把小開和直接推拆開，從 97o、A2o 和 AA 看懂大盲同時多推又多棄的原因',
   tags:[...tags,'BB','UTG','HJ','CO','BTN','11bb','14bb'],
   focus:'97o',nodeIds:[...responses,...smallOpens],

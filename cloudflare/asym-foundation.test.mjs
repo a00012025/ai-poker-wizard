@@ -23,6 +23,7 @@ test('jam composition is conditional on BTN shoving and weighted by combinations
 
 test('same 52bb maximum, compare unopened CO with BB facing the small open after two folds',()=>{
   figure('cutoff-depth','%',37.2,35.1);
+  figure('cutoff-depth','%',0,0,2.5,0,.6,12.1);
   figure('cutoff-depth','%',11,2.5,4.6,12.1);
 });
 
