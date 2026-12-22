@@ -215,6 +215,12 @@ test('every published decision and all exact rows survive the independent slices
   const matches=meta['matchups.json'],routes=matches.$routes;
   assert.ok(routes,'other tools can resolve the report links before loading all matchup data');
   assert.deepEqual(matches,[]);
+  // Limit the cost of adding decisions independently of report coverage and
+  // the number of separately addressable, immutable hand grids.
+  const bytes=gzipSync(data.slice(...index.meta)).length;
+  const directories=gzipSync(JSON.stringify([routes,meta.$paths])).length;
+  const perDecision=(bytes-directories)/Object.keys(groups).length;
+  assert.ok(perDecision<17,'preflop catalogue gzip bytes per decision '+perDecision);
   // The report can arrive with neither decision catalogue present. Its
   // backlinks and sample counts must be correct even before a tool switch.
   const report=part(bundle,'matchups');

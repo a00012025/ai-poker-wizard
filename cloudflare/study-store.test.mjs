@@ -186,3 +186,21 @@ test('failed response or malformed slice retries only that slice',async()=>{
   assert.deepEqual([files.a,files.b],[1,2]);
   assert.deepEqual(calls,['good.txt','bad.txt','bad.txt','bad.txt']);
 });
+
+test('a truncated preflop catalogue can be retried without refetching an independent board or publishing partial rows',async()=>{
+  const calls=[];
+  const store=studyStore(bundle.rootPaths,async path=>{
+    calls.push(path);
+    const key=Object.keys(bundle.paths).find(k=>bundle.paths[k]===path);
+    if(key==='meta'&&calls.filter(p=>p===path).length===1)return new Response('{"meta":');
+    return response(key);
+  },unpackStudy,applySlice,{},order);
+  await store.assets(['meta-boards']);
+  await assert.rejects(store.assets(['meta']),SyntaxError);
+  assert.deepEqual(Object.keys(store.files.$nodes),['flop','turn']);
+  await Promise.all([store.assets(['meta']),store.assets(['meta'])]);
+  await store.decisions(['open']);
+  assert.deepEqual(store.files.$nodes.open,source['nodes.json'].open);
+  assert.equal(store.assets(['meta','meta-boards']),null);
+  assert.deepEqual(calls,['meta-boards','meta','meta',bundle.chunks.open].map(k=>bundle.paths[k]));
+});

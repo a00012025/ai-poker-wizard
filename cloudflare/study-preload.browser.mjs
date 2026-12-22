@@ -103,6 +103,27 @@ test('a text-only index and its deep links open without the decision menus',asyn
   assert.deepEqual(errors,[]);
 });
 
+test('a cached preflop document keeps its street when the menu URL changes',async t=>{
+  const page=await browser.newPage({reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  const url=siteURL+'/spot/d30-CO-SB-2/66',stale='/study/assets/meta/'+'0'.repeat(24)+'.txt';
+  const requests=[];
+  await page.route('**/*',async route=>{
+    const href=route.request().url();
+    const response=await site.fetch(new Request(href));
+    if(href===url){
+      const body=(await response.text()).replaceAll(/\/study\/assets\/meta\/[\da-f]+\.txt/g,stale);
+      return route.fulfill({contentType:'text/html',body});
+    }
+    if(href.startsWith(siteURL+'/assets/meta'))requests.push(new URL(href).pathname);
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  await page.goto(url);
+  await page.locator('[data-ev-hand]').first().waitFor();
+  assert.ok(requests.includes(stale));
+  assert.deepEqual(requests.filter(path=>path!==stale).map(path=>path.split('/')[3]),['meta']);
+});
+
 test('a turn hand can enter the full tree without downloading preflop data before the click',async t=>{
   const {page,assets,early,errors}=await visit(t,'/spot/xx-2h/KQo');
   await page.locator('.ev-lab [data-post-rank]').waitFor();
