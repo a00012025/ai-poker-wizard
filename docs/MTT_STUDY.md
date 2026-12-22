@@ -58,7 +58,7 @@ import {cutoffReturn} from './cutoff-return.js';
 
 每堂核心課指定 `topic` 和 `aim`。`decisionUnits` 將 `src/training/daily_topics.json` 的 32 個 `/today` 情境各對應一堂入門，後面的比較課依相同 `topic` 接在這堂課之後。翻牌另有 4bet 底池的入門和比較課，與 3bet 分開，獨立於 `/today`。決賽桌、PKO 另用 `formatUnits` 按策略問題編排，在後續比較課上用 `unit` 指明要接續的組別。新增練習情境時一起核對這份對照。
 
-課末保留「下一課」的主線，再從這堂課的手牌或決策挑 1 到 3 篇進階比較。到 `content/core/follow-ups.js` 用去掉 `core-` 的課程 ID 登記 `[進階文章 ID, 比較角度]`。例如 `core-rfi-sizing` 選讀 `['defend-switch','換到大盲']`，讓讀者看完開池尺寸後，接著看防守方。新課還沒指定時沿用單元首課的選讀。網頁和 Markdown 共用這份設定，連結標題取自進階文章本身。
+課末保留「下一課」的主線，再從這堂課的手牌或決策挑 1 到 3 篇進階比較。到 `content/core/follow-ups.js` 用去掉 `core-` 的課程 ID 登記 `[進階文章 ID, 比較角度]`。例如 `core-rfi-sizing` 選讀 `['defend-switch','換到大盲']`，讓讀者看完開池尺寸後，接著看防守方。每篇各自選擇下一組比較。漏登或連結目標不存在時，建置會指出需修正的文章。網頁和 Markdown 共用這份設定，連結標題取自進階文章本身。
 
 翻牌課可在 `sections[].growth` 指定一組或多組 `[決策 ID, 預選下注]`，參見 `core-fourbet`、`post-stacks`。`growth-study.js` 重播翻前到兩人都還沒下注的翻牌。讀者切換實際可選尺寸，或讓兩家過牌，查看假設被跟到轉牌的底池、後手，以及一次推滿和轉河用等比例下注打光的尺寸。這裡只用籌碼守恆計算，沒有把尺寸試算當成 solver 的後續策略。複製文章時保留每一桌的所有試算結果。
 
