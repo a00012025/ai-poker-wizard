@@ -8,32 +8,11 @@ from src.hands.position_constants import POSITION_ORDER
 from src.post_session.aggregate_report import _flop_key, valid_selection
 from src.study.flops import family, multiplicity
 from src.study.lines import flop_pot, hu_path, raise_code
-from src.study.matchups import DEPTH_TARGETS, collect, current_tree, order
+from src.study.matchups import collect, current_tree, order
 from src.study.priced_replies import _money, _verify_menu
+from src.study.report_batches import BATCH_ROUTES
 
-EXTRA_DEPTHS = (40, 60, 100, 25, 35, 17, 14, 12, 10, 6, 7, 8, 9)
 POTS = ("SRP", "3bet", "4bet")
-DEPTH_ROUTES = tuple(
-    (depth, op, df, pot)
-    for (op, df), pot in DEPTH_TARGETS.items()
-    for depth in EXTRA_DEPTHS
-)
-# Each batch has its own stable file numbers. Keep the two BB defence
-# comparisons adjacent at every depth, then isolate SB's 3bets at 25bb.
-POSITION_ROUTES = (
-    (10, "UTG", "BB", "SRP"),
-    *(
-        (depth, op, "BB", "SRP")
-        for depth in (12, 14, 17, 25, 35, 40, 60, 100)
-        for op in ("UTG", "CO")
-    ),
-    *((25, op, "SB", "3bet") for op in ("UTG+1", "LJ", "CO", "BTN")),
-    (35, "CO", "BB", "3bet"),
-    (60, "HJ", "BB", "3bet"),
-    (40, "HJ", "BB", "3bet"),
-    (100, "BTN", "BB", "3bet"),
-    (100, "BTN", "BB", "4bet"),
-)
 
 
 class InvalidReport(ValueError):
@@ -47,6 +26,20 @@ def _require(condition, field):
 
 def _route(line):
     return (line["depth"], line["opener"], line["defender"], line["pot"])
+
+
+def _batch(batch, *, depth_examples=False, position_comparisons=False):
+    """Resolve existing replay keywords and named batches at the public boundary."""
+    _require(
+        (batch is None or batch in BATCH_ROUTES)
+        and sum((batch is not None, depth_examples, position_comparisons)) <= 1,
+        "ambiguous batch",
+    )
+    if depth_examples:
+        return "depth-examples"
+    if position_comparisons:
+        return "position-comparisons"
+    return batch
 
 
 def _verify_position_route(index, nodes, chain, path, gaps):
@@ -78,7 +71,23 @@ def _verify_position_route(index, nodes, chain, path, gaps):
                 gaps[key] = count
 
 
-def _depth_callers(nodes, *, position_comparisons, gaps):
+def _check_action_reach(nodes, chain, raises):
+    """A frequency alone is insufficient to teach either side of this hand."""
+    for key, code in zip(chain, [*raises, "C"], strict=True):
+        node = nodes[key]
+        index = next(
+            (i for i, a in enumerate(node["actions"]) if a["code"] == code), None
+        )
+        _require(
+            index is not None
+            and any(
+                h["reach"] > 0 and h["freq"][index] > 0 for h in node["hands"].values()
+            ),
+            "no supporting hand",
+        )
+
+
+def _depth_callers(nodes, *, batch, gaps):
     """Follow the main nonjam price through published decisions, wherever stored."""
     index = defaultdict(list)
     for key, node in nodes.items():
@@ -88,8 +97,7 @@ def _depth_callers(nodes, *, position_comparisons, gaps):
             and not node["board"]
         ):
             index[node["depth"], node["gametype"], node["line"][0]].append(key)
-    routes = POSITION_ROUTES if position_comparisons else DEPTH_ROUTES
-    for depth, op, df, pot in routes:
+    for depth, op, df, pot in BATCH_ROUTES[batch]:
         chain = [f"c{depth}-{op}"]
         if chain[0] not in nodes:
             continue
@@ -108,9 +116,11 @@ def _depth_callers(nodes, *, position_comparisons, gaps):
             chain.append(matches[0])
             node = nodes[matches[0]]
         else:
-            if position_comparisons:
+            if batch != "depth-examples":
                 full = hu_path(op, df, raises, call=True)
                 _verify_position_route(index, nodes, chain, full, gaps)
+            if batch == "coverage":
+                _check_action_reach(nodes, chain, raises)
             yield dict(node, opener=op, defender=df, against=len(raises) + 1)
 
 
@@ -178,15 +188,15 @@ def _base_routes(base):
     return old
 
 
-def _additional_schedule(base, nodes, *, position_comparisons, gaps=None):
+def _additional_schedule(base, nodes, *, batch, gaps=None):
     """Never reschedule or repair an older batch when adding comparisons."""
     old = _base_routes(base)
-    callers = _depth_callers(
-        nodes, position_comparisons=position_comparisons, gaps=gaps
-    )
+    callers = _depth_callers(nodes, batch=batch, gaps=gaps)
     paths = _paths(nodes, callers)
-    if position_comparisons:
-        _require(tuple(paths) == POSITION_ROUTES, "missing position comparison")
+    if batch != "depth-examples":
+        _require(tuple(paths) == BATCH_ROUTES[batch], "missing position comparison")
+    if batch == "coverage":
+        _require(old.keys().isdisjoint(paths), "coverage base already includes a job")
     schedule = []
     for key, line in paths.items():
         if key not in old:
@@ -236,12 +246,12 @@ def _jobs(schedule):
     ]
 
 
-def depth_worklist(base, nodes, *, position_comparisons=False, gaps=None):
+def depth_worklist(base, nodes, *, batch=None, position_comparisons=False, gaps=None):
     """Plan a separate set of OOP and IP requests without touching a provider."""
-    schedule = _additional_schedule(
-        base, nodes, position_comparisons=position_comparisons, gaps=gaps
+    selected = (
+        _batch(batch, position_comparisons=position_comparisons) or "depth-examples"
     )
-    return _jobs(schedule)
+    return _jobs(_additional_schedule(base, nodes, batch=selected, gaps=gaps))
 
 
 def verify_seats(game, line, actor, seats):
@@ -442,13 +452,19 @@ def _side(line, checked, proof):
 
 
 def verified_schedule(
-    worklist, base, nodes, *, depth_examples=False, position_comparisons=False
+    worklist,
+    base,
+    nodes,
+    *,
+    batch=None,
+    depth_examples=False,
+    position_comparisons=False,
 ):
-    _require(not (depth_examples and position_comparisons), "ambiguous batch")
-    if depth_examples or position_comparisons:
-        schedule = _additional_schedule(
-            base, nodes, position_comparisons=position_comparisons
-        )
+    selected = _batch(
+        batch, depth_examples=depth_examples, position_comparisons=position_comparisons
+    )
+    if selected:
+        schedule = _additional_schedule(base, nodes, batch=selected)
     else:
         schedule = _schedule(worklist, base, nodes)
     _require(
@@ -465,6 +481,8 @@ def replay(
     read,
     *,
     on_verified=None,
+    batch=None,
+    through=None,
     depth_examples=False,
     position_comparisons=False,
 ):
@@ -478,9 +496,18 @@ def replay(
             worklist,
             base,
             nodes,
+            batch=batch,
             depth_examples=depth_examples,
             position_comparisons=position_comparisons,
         )
+        if through is not None:
+            _require(
+                batch == "coverage"
+                and type(through) is int
+                and 0 < through <= len(worklist)
+                and through % 2 == 0,
+                "invalid coverage checkpoint",
+            )
         result = list(base)
         pending = {}
         for line, existing in schedule:
@@ -488,11 +515,21 @@ def replay(
             for k in (0, 1) if existing is None else (1,):
                 number += 1
                 proof = read(number)
+                required = through is not None and number <= through
                 if proof is None:
+                    _require(not required, "missing checkpoint report")
                     pending[number] = "missing"
                     continue
                 side = _side(line, k, proof)
                 if "status" in side:
+                    _require(
+                        not required
+                        or (
+                            side["status"] == "no_solution"
+                            and proof["response"] is None
+                        ),
+                        "unfinished checkpoint report",
+                    )
                     pending[number] = side["status"]
                 else:
                     pair[("oop", "ip")[k]] = side

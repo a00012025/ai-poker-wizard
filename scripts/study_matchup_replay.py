@@ -3,10 +3,14 @@
 Keep --base fixed at the snapshot before the batch. Rerun to fill new files, or
 pass --verify to compare without writing. Use --require-complete for a final gate.
 Add --spread-output to generate family distributions for the same accepted sides.
-For a separate batch, choose --depth-examples or --position-comparisons, and
+For a separate batch, choose --depth-examples, --position-comparisons or --coverage, and
 save --plan stdout as worklist.json in a new directory. Replay with that same
 batch flag and fixed --base. Pair --spread-output with the corresponding
 fixed --spread-base to retain earlier family distributions.
+
+For --coverage use --through 108 to check the first 54 pairs. Keep the full
+330-entry worklist. Later files are still verified when present. Recorded
+no-solution responses count towards a checkpoint but never generate a pair.
 """
 
 import argparse
@@ -21,6 +25,7 @@ from src.study.matchup_replay import (
     depth_worklist,
     replay,
 )
+from src.study.report_batches import BATCH_ROUTES
 from src.study.report_spread import SpreadBatch
 
 STUDY = Path("cloudflare/study")
@@ -72,19 +77,24 @@ def _arguments(parser, argv):
     parser.add_argument("--replay-dir", type=Path)
     parser.add_argument("--base", type=Path, default=STUDY / "matchups.json")
     batch = parser.add_mutually_exclusive_group()
-    batch.add_argument("--depth-examples", action="store_true")
-    batch.add_argument("--position-comparisons", action="store_true")
+    for name in BATCH_ROUTES:
+        batch.add_argument("--" + name, dest="batch", action="store_const", const=name)
     parser.add_argument("--plan", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--spread-base", type=Path)
     parser.add_argument("--spread-output", type=Path)
     parser.add_argument("--verify", action="store_true")
-    parser.add_argument("--require-complete", action="store_true")
+    gate = parser.add_mutually_exclusive_group()
+    gate.add_argument("--require-complete", action="store_true")
+    gate.add_argument(
+        "--through", type=int, help="Last required --coverage file number (even)"
+    )
     args = parser.parse_args(argv)
-    args.additional = args.depth_examples or args.position_comparisons
+    if args.through is not None and (args.plan or args.batch != "coverage"):
+        parser.error("--through requires --coverage replay")
     target, other = args.output, args.spread_output
     if args.plan:
-        if not args.additional or any(
+        if not args.batch or any(
             (
                 args.replay_dir,
                 target,
@@ -97,7 +107,7 @@ def _arguments(parser, argv):
             parser.error("--plan takes only a batch flag and --base")
     elif not args.replay_dir or not target:
         parser.error("replay requires --replay-dir and --output")
-    if bool(args.spread_base) != bool(args.additional and other):
+    if bool(args.spread_base) != bool(args.batch and other):
         parser.error("use --spread-base with an additional batch and --spread-output")
     return args
 
@@ -109,17 +119,15 @@ def main(argv=None):
     try:
         base = _load(args.base)
         nodes = {}
-        extra = ("branches", "continuations") if args.additional else ("duels",)
+        extra = ("branches", "continuations") if args.batch else ("duels",)
         for name in ("nodes", "depths", "blinds", *extra):
             table = _load(STUDY / f"{name}.json")
-            if args.additional and not nodes.keys().isdisjoint(table):
+            if args.batch and not nodes.keys().isdisjoint(table):
                 parser.error("duplicate preflop node identifier")
             nodes.update(table)
         if args.plan:
             gaps = {}
-            jobs = depth_worklist(
-                base, nodes, position_comparisons=args.position_comparisons, gaps=gaps
-            )
+            jobs = depth_worklist(base, nodes, batch=args.batch, gaps=gaps)
             for key, count in gaps.items():
                 print(
                     f"{key}: missing details for {count} hand classes", file=sys.stderr
@@ -159,8 +167,8 @@ def main(argv=None):
             nodes,
             read,
             on_verified=spread.add if spread else None,
-            depth_examples=args.depth_examples,
-            position_comparisons=args.position_comparisons,
+            batch=args.batch,
+            through=args.through,
         )
         print(f"reports {len(jobs) - len(pending)}/{len(jobs)}, matchups {len(result)}")
         for status in sorted(set(pending.values())):
