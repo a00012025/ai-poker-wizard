@@ -79,6 +79,36 @@ def test_exact_threshold_is_complete_without_unreachable_hands(tree):
     assert not list(PublishedDetails(old, groups).pending(old))
 
 
+def test_priority_keeps_ancestors_and_resumes_the_default_queue_after_duplicates():
+    from src.study.published_details import PublishedDetails
+
+    nodes, _, groups = _line()
+    other, raw, _ = _line(depth=40)
+    groups[0]["solutions"].append({"id": 2, "stacks": [40] * 8})
+    for key, node in other.items():
+        if node["parent"]:
+            node["parent"] += "40"
+        nodes[key + "40"] = node
+    priority = ["open", "back40", "back40", "bb40"]
+    queue = PublishedDetails(nodes, groups)
+    assert [t.id for t in queue.pending(nodes, prioritize=priority)] == [
+        "bb40",
+        "back40",
+        "bb",
+        "back",
+    ]
+    # A completed target may still have a partial ancestor.
+    nodes["back40"] = queue.replay(next(queue.pending(["back40"])), raw["back"][1])
+    queue = PublishedDetails(nodes, groups)
+    assert [t.id for t in queue.pending(nodes, prioritize=["back40", "back"])] == [
+        "bb40",
+        "bb",
+        "back",
+    ]
+    with pytest.raises(ValueError, match="bb40"):
+        list(queue.pending(["back40"], prioritize=["back40"]))
+
+
 @pytest.mark.parametrize(
     "defect",
     ["catalogue", "price", "actor", "stack", "old_ev", "substitute", "range", "grid"],
@@ -168,7 +198,7 @@ def test_explicit_partial_publish_never_converts_missing_replay_to_dead_hand(
 
 
 @pytest.mark.e2e
-def test_limited_batch_resumes_from_verified_private_replay(archive):
+def test_limited_batch_resumes_from_verified_private_replay(archive, capsys):
     path, raw = archive
     before = path.read_bytes()
     calls = []
@@ -188,14 +218,21 @@ def test_limited_batch_resumes_from_verified_private_replay(archive):
         "--published",
         "--source",
         "branches",
+        "--prioritize",
+        "back",
+        "--prioritize",
+        "back",
         "--cache-dir",
         "cache",
         "--replay-dir",
         "proofs",
     ]
-    for n in (1, 2):
+    for n, added in [(1, 124), (2, 246)]:
         cli.main([*options, "--live", "--limit", "1"], provider=provider)
         assert len(calls) == n and path.read_bytes() == before
+        summary = capsys.readouterr().out.splitlines()[-1]
+        assert f"{n} verified ({added} added hands)" in summary
+        assert f"{2 - n} missing ({246 - added} hands)" in summary
     assert len(list(Path("proofs").glob("*.json"))) == 2
     assert all("usage" not in p.read_text() for p in Path("proofs").glob("*.json"))
     cli.main([*options, "--write"])
@@ -207,6 +244,60 @@ def test_limited_batch_resumes_from_verified_private_replay(archive):
     # A completed study cell no longer needs a live request or private proof.
     cli.main([*options, "--live", "--limit", "1"], provider=provider)
     assert len(calls) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("key", ["typo", "open"])
+def test_invalid_or_out_of_scope_priority_stops_before_requests(archive, key):
+    options = ["--published", "--source", "branches", "--prioritize", key]
+    with pytest.raises(ValueError, match=key):
+        cli.main(
+            [*options, "--live", "--limit", "1", "--replay-dir", "proofs"],
+            provider=lambda **_: pytest.fail(),
+        )
+    assert not Path("proofs").exists()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("defect", ["dangling", "invalid", "malformed"])
+def test_bad_replay_is_not_a_cache_miss_or_a_reason_to_refetch(archive, defect):
+    path, raw = archive
+    before = path.read_bytes()
+    saved = Path("proofs")
+    saved.mkdir()
+    proof = _cache_path(saved, raw["bb"][0])
+    if defect == "dangling":
+        proof.symlink_to("missing")
+    elif defect == "invalid":
+        proof.write_text("corrupt")
+    else:
+        proof.write_text("{}")
+    _verified_cache_entry(Path("cache"), *raw["bb"])
+    options = ["--published", "--cache-dir", "cache", "--replay-dir", "proofs"]
+    with pytest.raises(ValueError, match="bb"):
+        cli.main(
+            [*options, "--live", "--limit", "1"],
+            provider=lambda **_: pytest.fail(),
+        )
+    assert path.read_bytes() == before
+
+
+@pytest.mark.integration
+def test_failed_live_validation_only_keeps_the_previous_verified_proof(archive):
+    path, raw = archive
+    before = path.read_bytes()
+    raw["back"][1]["action_solutions"][0]["evs"][HAND_TO_169["AA"]] += 1
+    responses = iter([raw["bb"][1], raw["back"][1]])
+    options = ["--published", "--cache-dir", "cache", "--replay-dir", "proofs"]
+    with pytest.raises(ValueError, match="back"):
+        cli.main(
+            [*options, "--live", "--limit", "2"],
+            provider=lambda **_: lambda params: next(responses),
+        )
+    assert list(Path("proofs").glob("*.json")) == [
+        _cache_path(Path("proofs"), raw["bb"][0])
+    ]
+    assert path.read_bytes() == before
 
 
 def test_stage_follows_the_exact_tree_not_the_catalogue_bubble_label():
@@ -229,6 +320,7 @@ def test_stage_follows_the_exact_tree_not_the_catalogue_bubble_label():
         ["--live"],
         ["--live", "--limit", "0", "--replay-dir", "proofs"],
         ["--live", "--limit", "1", "--replay-dir", "cloudflare/study"],
+        ["--live", "--limit", "1", "--replay-dir", "cloudflare/public"],
         ["--live", "--limit", "1", "--replay-dir", "cache"],
         ["--live", "--limit", "2", "--replay-dir", "proofs", "--write-available"],
         ["--write", "--write-available"],

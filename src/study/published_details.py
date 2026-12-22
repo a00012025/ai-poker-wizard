@@ -103,10 +103,30 @@ class PublishedDetails:
             [t for t in self.tables.values() if t.tree not in MULTI], self.nodes
         )
 
-    def pending(self, keys):
-        # A replayed parent can rule out an inconsistent child range.
-        partial = (k for k in keys if self.gaps.get(k))
-        for key in sorted(partial, key=lambda k: len(self.nodes[k]["line"][0])):
+    def pending(self, keys, *, prioritize=()):
+        """Visit requested paths in order, then keep the usual shortest-line order."""
+        selected = dict.fromkeys(keys)
+        ranks = {}
+        for rank, target in enumerate(prioritize):
+            if target not in self.nodes or target not in selected:
+                raise ValueError(f"Unknown or unselected preflop decision {target}")
+            key = target
+            # A completed child can still have a partial parent. A shared
+            # ancestor belongs to the first path that needs it.
+            while key is not None and key not in ranks:
+                if key not in self.nodes or (self.gaps[key] and key not in selected):
+                    raise ValueError(
+                        f"Missing or unselected ancestor {key} of {target}"
+                    )
+                ranks[key] = rank
+                key = self.nodes[key]["parent"]
+
+        def order(key):
+            # Replaying a parent first can rule out an inconsistent child range.
+            return ranks.get(key, float("inf")), len(self.nodes[key]["line"][0])
+
+        partial = (k for k in selected if self.gaps.get(k))
+        for key in sorted(partial, key=order):
             node = self.nodes[key]
             table = self.tables[node["gametype"], tuple(node["stacks"])]
             parent = self.nodes.get(node["parent"])

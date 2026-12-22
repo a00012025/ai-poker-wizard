@@ -16,11 +16,17 @@ def cached_preflop(folders, params, skipped):
         except (OSError, ValueError):
             skipped["unreadable local file"] += 1
             continue
+        if not isinstance(entry, dict) or not isinstance(entry.get("is_null"), bool):
+            skipped["unreadable local file"] += 1
+            continue
         raw = entry.get("response")
         if entry["is_null"] or raw is None:
             skipped["cached null (still pending)"] += 1
             continue
-        if raw.get("game", {}).get("is_hand_spot_substitute") is not False or (
+        if not isinstance(raw, dict) or not isinstance(raw.get("game"), dict):
+            skipped["unreadable local file"] += 1
+            continue
+        if raw["game"].get("is_hand_spot_substitute") is not False or (
             raw.get("warning") and raw["warning"] != "ZERO_RANGE"
         ):
             skipped["cached warning or substitute"] += 1
