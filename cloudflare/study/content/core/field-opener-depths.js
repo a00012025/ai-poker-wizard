@@ -23,7 +23,7 @@ const suitedFive='A5s';
 const switchSeats=[early,'BTN'];
 
 const jack={
-  id:'core-field-return-jack',topic:'threebet',focus:'AJo',
+  slug:'return-jack',topic:'threebet',focus:'AJo',
   title:'30bb，後位的 3bet 比前位少，UTG 的 AJo 怎麼反而更常跟？',
   aim:'固定 6.3bb 的價格，分清楚對手多常加注，以及真正加注的範圍裡有哪些 A',
   tags:[...tags,'30bb','35bb','40bb','50bb','60bb','UTG+1','LJ','HJ','CO','AJo','KQo'],
@@ -125,7 +125,7 @@ function needed(d,target){
 }
 
 const five={
-  id:'core-field-return-five',topic:'threebet',focus:suitedFive,
+  slug:'return-five',topic:'threebet',focus:suitedFive,
   title:'UTG 的 A5s 從 25bb 一路推到 40bb，50bb 的 BTN 蓋更多，怎麼反而不推？',
   aim:'把全下被跟的代價、能拿到的棄牌和保留平跟的價值放在一起比較',
   tags:[...tags,'25bb','30bb','35bb','40bb','50bb','60bb','80bb','100bb','A5s','AQo'],
@@ -225,7 +225,7 @@ const hundred={
 const reply=p=>(hundred[p].startsWith('x-')?'br-':'')+hundred[p]+'-R21';
 
 const queen={
-  id:'core-field-return-queen',topic:'threebet',focus:'AQo',
+  slug:'return-queen',topic:'threebet',focus:'AQo',
   title:'100bb，UTG 和 BTN 都有 AQo。加到 8bb，再加到 21bb，誰留下的組合多？',
   aim:'一手牌換兩個位置看，分清楚輪到自己時跟了幾成，以及前一步究竟帶進多少組',
   tags:[...tags,'100bb','UTG+1','LJ','HJ','CO','AQo','AQs','KQo'],

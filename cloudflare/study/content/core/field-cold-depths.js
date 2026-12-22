@@ -23,7 +23,7 @@ const raised=vsSmallRaise(20);
 const hit=big(20);
 
 const thirdJack={
-  id:'core-field-cold-jack',topic:'threebet',focus:aceJack,
+  slug:'cold-jack',topic:'threebet',focus:aceJack,
   title:'UTG 開、小盲推，大盲連著三桌都接 5.88%。多帶 3bb，先少了哪手？',
   aim:'追蹤大盲的 AJs 和 88，再把同一手牌交給開池者，分清楚誰還要等第三家行動',
   tags:[...frame,'10bb','12bb','14bb','17bb','20bb','25bb','88'],
@@ -106,7 +106,7 @@ const jackQueen=[aceJack,'AQo'];
 const smallRaise=h=>versus(atTwenty,h,'R5.5');
 
 const thirdShove={
-  id:'core-field-cold-shove',topic:'threebet',focus:aceJack,
+  slug:'cold-shove',topic:'threebet',focus:aceJack,
   title:'20bb 大盲的 AJs 能推回去、不能接，AQo 怎麼剛好倒過來？',
   aim:'把小盲的兩種 3bet 分開，找出大盲冷 4bet 想逼走的牌，和留下來最難打的牌',
   tags:[...frame,'17bb','20bb','25bb','AQo','ATs','KQs','冷 4bet'],

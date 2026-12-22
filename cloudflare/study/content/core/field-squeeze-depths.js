@@ -21,7 +21,7 @@ const jamOverCall=(id,h)=>gap(id,h,'RAI','C');
 const eight='A8o';
 
 const bigAce=withSqueezeStudy({
-  id:'core-field-squeeze-eight',topic:'squeeze',focus:eight,tags:blinds,
+  slug:'squeeze-eight',topic:'squeeze',focus:eight,tags:blinds,
   title:'小盲多跟一次，大盲的 A8o 怎麼從不推變全推？',
   aim:'把跟注和全下各算一次，再換到開池者和平跟者，找出誰能付最後一筆錢',
   nodeIds:[big(30),alone(30),big(20),alone(20),big(35),big(40),big(50),alone(50),
@@ -116,7 +116,7 @@ const bigAce=withSqueezeStudy({
 const suited=['A8s','A9s','ATs'];
 const reenter=d=>raised(big(d));
 const smallAce={
-  id:'core-field-squeeze-back',topic:'squeeze',focus:eight,tags:[...blinds,'A9s','ATs','AA','4bet'],
+  slug:'squeeze-back',topic:'squeeze',focus:eight,tags:[...blinds,'A9s','ATs','AA','4bet'],
   title:'小盲先跟再推，20bb 和 30bb 都有一成半，用的是同一批牌嗎？',
   aim:'從第一次平跟找到真正能再加注的牌，沿著 A8o、A8s、A9s 看到 50bb',
   nodeIds:[reenter(20),...depths.map(small),...depths.map(big),reenter(30),reenter(50),last(big(50))],
@@ -228,7 +228,7 @@ const seats=(d,read)=>['HJ','CO'].flatMap((p,i)=>pairs.slice(1).map(h=>
 const backraise=(id,h)=>rate(id,'RAI',h);
 
 const pair={
-  id:'core-field-squeeze-pairs',topic:'squeeze',focus:'99',
+  slug:'squeeze-pairs',topic:'squeeze',focus:'99',
   tags:[...tags,'UTG+1','LJ','HJ','CO','口袋對','99','TT','JJ','4bet'],
   title:'HJ 的 99 不想推 50bb，換成 BTN 直接推，怎麼又能接？',
   aim:'比較 99、TT、JJ 跟注後碰到的兩批牌，再看 CO 有位置時哪一對更常反推',
@@ -336,7 +336,7 @@ const offsuit=['A8o','A9o','ATo','AJo'];
 const jacks='AJo';
 const high=big(80);
 const price=withSqueezeStudy({
-  id:'core-field-squeeze-price',topic:'squeeze',focus:jacks,
+  slug:'squeeze-price',topic:'squeeze',focus:jacks,
   tags:['翻前','ChipEV','擠壓','squeeze','BTN','SB','BB','40bb','50bb','60bb','80bb','100bb','A8o','ATo','AJo','AKo'],
   title:'大盲推 80bb 還能賺 2.5bb，AJo 怎麼一次都不推？',
   aim:'固定 BTN 開到 2.3bb、小盲跟注，從 40bb 到 100bb 看全下的牌去了哪裡',
