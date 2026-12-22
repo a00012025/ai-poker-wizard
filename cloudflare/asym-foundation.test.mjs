@@ -73,6 +73,23 @@ test('three different openers see different SB 3bet ranges and call thresholds',
   figure('small-blind-return','bb',-.272,1.76,2.556);
 });
 
+test('CO 55 can deny equity to QTo and A8o, while the SB follows through with KQo and ATo',()=>{
+  const n=nodes['cold-8011-CO-catch'];
+  const hands=['QTo','A8o','KQo','ATo'];
+  assert.deepEqual(hands.map(h=>n.hands[h].freq[1]),[0,0,1,1]);
+  const rows=lesson('small-blind-return').sections.find(s=>s.chart?.rows.some(([h])=>h==='QTo'))?.chart;
+  assert.equal(rows?.unit,'bb');
+  assert.deepEqual(rows.rows,hands.map(h=>[h,+n.hands[h].ev[1].toFixed(3)]));
+});
+
+test('calling after CO isolates the short SB can profit even if BTN loses the main pot',()=>{
+  const n=nodes['cold-8026-sq-CO'];
+  const [button,small]=n.stacks.slice(-3);
+  const due=button-2,side=2*(button-small),main=n.pot+2*(small-2);
+  assert.equal(main,32);
+  figure('short-squeeze','bb',-due,side-due,main+side-due);
+});
+
 test('short-stack squeeze, BB and opener folding leave the entire initial flat range willing to call',()=>{
   figure('short-squeeze','%',48.5,20.5,31);
   figure('short-squeeze','bb',.802,1.138,2.118,12.658);

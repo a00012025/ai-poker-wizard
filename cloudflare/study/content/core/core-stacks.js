@@ -1,5 +1,7 @@
 import nodes from '../../data.js';
 import {pct} from '../../frequency.js';
+import {opposition} from '../../opposition.js';
+import {chart as lazyChart} from '../../lesson-chart.js';
 
 const jam = a => a.jam && a.code.startsWith('R');
 const minraise = a => a.code === 'R2';
@@ -126,12 +128,26 @@ const shortRfi = {
   resolution:'三家各出 4bb，加上 1bb 前注，BB 能爭的是 13bb 的主池。BTN 和 SB 多放的 8bb 各自留在另一個底池，叫做邊池。BB 拿不到這 16bb，而且得同時贏過兩家才有辦法獨得主池。',
 };
 
+function pairsAgainstEights(){
+  const groups=opposition(nodes['as30-SB'],'88');
+  const share=(code,ranks)=>{
+    const g=groups.find(a=>a.code===code);
+    const pairs=g.kept.filter(h=>h.name.length===2&&ranks.includes(h.name[0]));
+    return +(100*pairs.reduce((sum,h)=>sum+h.w,0)/g.weight).toFixed(1);
+  };
+  return [
+    ['小加 · 99 以上',share('R6.5','9TJQKA')],['推 · 99 以上',share('R34','9TJQKA')],
+    ['小加 · 77 以下',share('R6.5','234567')],['推 · 77 以下',share('R34','234567')],
+  ];
+}
+
 const facingOpen = {
   topic:'chip_open', id:'core-chip-open',
   title:'面對同一個開池，先看身後誰能再加注',
   aim:'把開池者和身後玩家分開看，比較平跟、小 3bet 和直接推',
   tags:[...tags,'Facing Open','CO','BTN','SB','3bet','24bb'],
-  focus:'A5s', nodeIds:['as30-BTN','as30-SB','s17657-CO'],
+  focus:'A5s', nodeIds:['as30-BTN','as30-SB','s17657-CO','cold-8011-CO-back','cold-8011-CO-jam-back'],
+  focusByNode:{'cold-8011-CO-back':'88','cold-8011-CO-jam-back':'88'},
   intro:'CO 有 24bb，開到 2bb。BTN 有 32bb，SB 有 36bb，BB 有 34bb。你在 BTN 拿到 A5s。再換個位置，假設 BTN 蓋了，你在 SB 拿到 A5s。兩次對 CO 都是有效 24bb，會用一樣的方式防守嗎？',
   question:'CO 只有 24bb，為什麼 SB 可以推到 34bb？',
   feedback:'SB 如果只加到 24bb，身後的 BB 還能推到 34bb。直接加到 34bb，BB 就只剩跟或蓋。如果他蓋了，只有 CO 接，SB 多放的 10bb 會退回。',
@@ -168,13 +184,24 @@ const facingOpen = {
         '剛才的 AQo 推比跟多賺約 0.72bb。這能回答要不要主動加注，卻還沒回答一定要加到 34bb 嗎？把第三個選項放回來，假設只加到 6.5bb，哪些牌會更喜歡這個尺寸？',
         'SB 拿 QQ 全部加到 6.5bb。假設 BB 蓋掉，CO 還有機會跟進來，或者自己推回 24bb。能讓對手拿比較差的牌繼續加錢，對大對子特別有價值。',
         '再看 KJo。雖然加到 6.5bb 比推好，跟注的 EV 卻幾乎和小加注相同。KJo 可以擋掉 KK、JJ，但假設對手拿 AK、KQ、AJ 接推，常常兩家一起中對，自己卻輸踢腳。這桌 KJo 以平跟為主，偶爾用小 3bet，完全不推。',
-        '把 99、TT、JJ 放回 SB。99 全推，TT 有些推、有些加到 6.5bb，JJ 全加小。小尺寸裡同時看得到 JJ 以上和一部分 KJo，中間卻有整手 99 跳過去推。這就是為什麼單看 3bet 的總比例，很難判斷 CO 拿 88 遇到哪個尺寸更常撞到大對子。要比較兩邊各占多少，還得把其他牌也算進分母。',
+        '把 99、TT、JJ 放回 SB。99 全推，TT 有些推、有些加到 6.5bb，JJ 全加小。小尺寸裡同時看得到 JJ 以上和一部分 KJo，中間卻有整手 99 跳過去推。現在換你坐 CO 拿 88，看到哪個尺寸比較容易撞到大對子？',
       ],
       chart:{
         label:'CO 開池，SB 加到 6.5bb 比推到 34bb 多賺多少？',unit:'bb',
         rows:['KJo','QQ','AQo'].map(h=>[h,gap('as30-SB',h,'R6.5','R34')]),
         insight:'AQo 改用小 3bet，跟直接推只差約 0.1bb，比改平跟少損失很多。QQ 則是反過來，只要讓對手還有再加注的空間，就比自己先推更賺。'
       },
+    },
+    {
+      title:'拿 88，看到小加反而更常撞到大對子',
+      paragraphs:[
+        '先固定手上的兩張 8。小盲的 88 從六組剩一組，A8s 從四組剩兩組。把每手剩下的組合乘上它選這個尺寸的頻率，加起來，小加約有 100 組，推約有 101 組。兩邊總數很接近。',
+        '只看比 88 大的口袋對。小加有 JJ、QQ、幾乎全部的 KK 和大部分的 AA，再加上一部分 TT，合計約 26 組。換成直接推，只剩六組 99 和不到四組 TT。再往下看，77 和 66 又幾乎都跑到全下那邊去了。',
+        '假設 BB 蓋掉。遇到 6.5bb，CO 的 88 約 92% 平跟，花 4.5bb 看翻牌。遇到 34bb，先退回小盲多出的 10bb。CO 補 22bb 爭 50bb，只需要 44% 權益。小對子多、大對子少，這手全部跟，跟比蓋多賺約 5.11bb。',
+        '這張圖只扣掉手上的兩張 8，方便比較兩種尺寸的組成，沒有再按其他人的棄牌調整。跟注的 EV 則直接看大盲棄牌後，輪到 CO 決定的解。',
+      ],
+      chart:lazyChart('CO 拿 88，99 到 AA 和 22 到 77 各占小盲這個尺寸的幾成？',
+        pairsAgainstEights,'每一列都除以該尺寸的全部組合。看到小加，約四手就有一手是更大的口袋對。看到全下，約十手才有一手。',['raise','jam','raise','jam'],'%',2),
     },
   ],
   rule:'面對開池，先看平跟能換到什麼位置和價格，再看小 3bet 能留住哪些較差的牌。評估直接推時，連還沒行動的人也要算進去。',
