@@ -1,3 +1,4 @@
+import {mass,range} from '../turn/seated-evidence.js';
 import {chart} from '../../lesson-chart.js';
 import {pct} from '../../frequency.js';
 import {family,rate,remaining,scene} from './board-measures.js';
@@ -8,7 +9,8 @@ const jack='hj-Jd5h3h',fifth=jack+'-X-vs-R1p35';
 const overpairs=[['A♠️A🔷','AsAd'],['Q♠️Q☘️','QsQc'],['A❤️K❤️','AhKh']];
 
 function coldCall(){
-  return scene('oop_field','cold-call',jack,'QsQc',[fifth],{
+  return scene('oop_field','cold-call',jack,'QsQc',[fifth,jack+'-X'],{
+    focusByNode:{[jack+'-X']:'KQo'},
     title:'BTN 只跟沒 3bet，為什麼 CO 連 J 高面都很少打？',
     aim:'比較五個開池位置和 BTN 留下的強牌，再安排沒位置時的過牌加注',
     tags:['30bb','50bb','SRP','UTG','UTG+1','LJ','HJ','CO','BTN','單 J / T','平跟'],
@@ -52,7 +54,15 @@ function coldCall(){
         ['QQ 對 AQ',remaining(fifth,'QsQc',['AQs','AQo'])],
         ['QQ 對 KQ',remaining(fifth,'QsQc',['KQs','KQo'])],
         ['AA 對 KQ',remaining(fifth,'AsAd',['KQs','KQo'])]
-      ],'自己拿的兩張 Q 已經擋掉不少 KQ。比較加注能打掉幾手牌，別忘了扣掉它們。',null,' 組',2)}
+      ],'自己拿的兩張 Q 已經擋掉不少 KQ。比較加注能打掉幾手牌，別忘了扣掉它們。',null,' 組',2)},
+      {title:'所以 HJ 拿 QQ，到底有多常過牌加注？',paragraphs:[
+        '從翻牌剛發下來算。假設拿 Q♠️Q☘️ 走到這張翻牌一百次，約七十次先過牌。扣掉這兩張 Q，BTN 看到過牌會用約 30.5% 的牌打 1.35bb。七十次裡，只剩約二十一次會遇到這個小注。',
+        '到這一步，才把剛才的 96.6% 乘進來。從頭算，約 20.7% 會過牌、看到這個小注、再加注。換成 A♠️A🔷，雖然更常先過牌，等到同樣的小注，卻大多只跟。最後走完這條加注路線的比例反而少一半。',
+        '這個算法只追一個尺寸。BTN 有時打 2.2bb 或更大，HJ 也有機會加注。若要算所有過牌加注，那些機會要分開算完再加回來。'
+      ],chart:chart('拿到這手牌，HJ 過牌、BTN 打 1.35bb、HJ 再加注的機會',()=>overpairs.map(([tag,h])=>{
+        const small=mass(range(fifth,h))/mass(range(jack,h));
+        return [tag,+(rate(jack,'X',h)*small*rate(fifth,'bet',h)/100).toFixed(2)];
+      }),'分母從 HJ 看到翻牌開始。BB、SB 已經在翻前棄牌，HJ 和 BTN 在翻牌都還沒行動。','raise')}
     ],
     rule:'後位平跟先回想他會慢打哪些大口袋對。輪到自己過牌，挑一手怕高張的超對準備加注，也留一手歡迎高張的超對跟注。',
     transfer:'換 50bb，HJ 對 BTN 在單 J、單 T 上也只打兩成多嗎？',
@@ -62,6 +72,9 @@ function coldCall(){
 
 const ten='hj-Th8d7c',third=ten+'-X-vs-R2p2';
 const strong=[['A♠️A🔷','AsAd'],['T♠️T☘️','TsTc'],['J♠️9♠️','Js9s']];
+const sets=[
+  ['T♠️T☘️','TsTc'],['8♠️8☘️','8s8c'],['8♠️8❤️','8s8h'],['8☘️8❤️','8c8h'],['7♠️7🔷','7s7d']
+];
 const topPairs=['ATs','ATo','KTs','KTo','QTs','QTo','JTs','JTo','T9s','T9o'];
 
 function topSet(){
@@ -99,7 +112,21 @@ function topSet(){
         'AA 也很常加注。對手的 8、T 和各種順子聽牌都還有改善機會，現在可以先收費。換成 9♠️9☘️，雖然有一對加兩頭順，卻約 93% 只跟。它能贏不少沒中的牌，打大了很難期待更小的口袋對也跟著付錢。',
         '這幾手同時示範了一件事。看到對方過牌跟注，不必急著把最強的暗三條從範圍裡刪掉。特別是他手上的強牌剛好會拿掉你最常下注的頂對時。'
       ],chart:chart('HJ 過牌，面對 BTN 打 2.2bb 時只跟的比例',()=>strong.map(([tag,h])=>
-        [tag,rate(third,'C',h)]),'這一列只剩已走到過牌、面對下注的牌。TT 從先過牌到再跟注，兩次都偏向把對手留在底池裡。','call')}
+        [tag,rate(third,'C',h)]),'這一列只剩已走到過牌、面對下注的牌。TT 從先過牌到再跟注，兩次都偏向把對手留在底池裡。','call')},
+      {title:'把 TT 換成 88，就能收到頂兩對的錢嗎？',paragraphs:[
+        '先把 T♠️T☘️ 換成 8♠️8☘️。BTN 打 2.2bb 的一對 Tx 從剛才約 5 組變成約 15 組。像 T♠️9♠️ 這種頂對加兩頭順，現在才有機會面臨我們的加注。那頂兩對 T8 呢？',
+        '回到翻前，BTN 沒有平跟 T8o，得先找 T8s。公牌已經用掉 T❤️ 和 8🔷，能發給 BTN 的只剩 T♠️8♠️ 和 T☘️8☘️。不管我們拿 T♠️T☘️ 或 8♠️8☘️，這兩種配法都被擋光。',
+        '把手裡的 8☘️ 換成 8❤️，T☘️8☘️ 就回來了。這手翻前約 98% 平跟，翻牌約 76% 打 2.2bb。把兩個比例相乘，剩下約 0.74 組。'
+      ],chart:chart('HJ 拿不同的暗三條，BTN 打 2.2bb 還能有幾組 T8？',()=>sets.map(([label,h])=>
+        [label,remaining(third,h,['T8s','T8o'])]),
+        '兩張 T 和兩張 8 都有機會擋光頂兩對。關鍵是公牌已經拿走哪兩個花色。',null,' 組')},
+      {title:'換成 88 和 77，還有多少會慢打？',paragraphs:[
+        '先比 T♠️T☘️、8♠️8☘️ 和 7♠️7🔷。遇到同樣的 2.2bb，後兩手都加了將近八成。除了多留下約十組頂對，兩手遇到的 J9s 也跟 TT 一樣，都只有約三組。頂暗三條反而最常只跟。',
+        '那有留下 T8 的 88 就更常加嗎？再看 8♠️8❤️，只加四成。它雖然留下 T☘️8☘️，卻剛好擋光了 87s。牌堆裡唯一的 8 是 8☘️，但 7☘️ 已經在公牌上了。',
+        '這種差距要不要記到花色？三種 88 加到 5.85bb 和跟注的 EV 都差不到 0.02bb，可能受收斂誤差影響。拿 T♠️T☘️ 同樣加到 5.85bb，就比只跟少了約 0.16bb。先記住拿兩張 T 會少收哪些頂對的錢，實戰更用得上。'
+      ],chart:chart('HJ 先過牌，三種暗三條遇到 2.2bb 的加注率',()=>sets.map(([label,h])=>
+        [label,rate(third,'bet',h)]),
+        '同樣是 88，三種花色都還可以混合跟注和加注。想解釋差異，要一起看所有兩對和聽牌。','raise')}
     ],
     rule:'慢打前算兩件事。強牌擋掉了多少能付錢的次強牌？現在落後，下一張有幾種反超的方法？兩件事都支持保留對手時，再考慮只跟。',
     transfer:'如果 HJ 拿到的換成 J♠️J☘️，同樣能靠一張 9 補順，也跟 99 一樣只跟嗎？',

@@ -1,3 +1,4 @@
+import {replyEquity} from '../../reply-equity.js';
 import {chart} from '../../lesson-chart.js';
 import {jointDeal} from '../../deal-mass.js';
 import {legalReplies} from '../../reply-weights.js';
@@ -10,11 +11,14 @@ const first='iso-'+jack,second='iso-'+queen;
 const branches=board=>lines.map(([label,prefix])=>[label,rate(prefix+board,'bet')]);
 
 function blindPairs(){
-  return scene('bvb','blind-pairs',first,'9s8s',[second,'limp-'+jack,'limp-'+queen,'c30-SB-'+jack,'c30-SB-'+queen],{
+  return scene('bvb','blind-pairs',first,'9s8s',[
+    second,'limp-'+jack,'limp-'+queen,'c30-SB-'+jack,'c30-SB-'+queen,first+'-vs-R2',second+'-vs-R2'
+  ],{
     title:'小盲補盲再跟，為什麼 J88 搶著打，QQ6 卻幾乎都過？',
     aim:'沿著補盲、隔離加注和直接開池，找出三條的踢腳和過牌後的價值',
     tags:['30bb','SB','BB','盲戰','補盲','隔離加注','高疊對','低疊對'],
-    focusByNode:{[second]:'Q9s',['limp-'+queen]:'Q9s',['c30-SB-'+jack]:'A8o',['c30-SB-'+queen]:'AQo'},
+    focusByNode:{[second]:'Q9s',['limp-'+queen]:'Q9s',['c30-SB-'+jack]:'A8o',['c30-SB-'+queen]:'AQo',
+      [first+'-vs-R2']:'AKo',[second+'-vs-R2']:'AKo'},
     intro:'30bb，前面全蓋到小盲。SB 補到 1bb，BB 加到 3.5bb，SB 跟。底池 8bb，後手各 26.5bb。翻牌 J❤️8❤️8🔷，SB 拿 9♠️8♠️ 已經有三條，這手約八成會先打 2bb。',
     question:'如果改成 Q❤️Q🔷6❤️，SB 拿 Q♠️9♠️，也有三條，也有兩張紅心，還想帶頭打嗎？',
     feedback:'這次只有約 3% 會打。要理解差距，可以先把翻前退一步，看 BB 那次加注把哪些牌從過牌範圍拿走了。',
@@ -27,7 +31,7 @@ function blindPairs(){
         '補盲後的兩種結果差了約四十一個百分點。最後一列則換成 SB 翻前主動加注。','raise')},
       {title:'換 QQ6，剛才的方向反過來了',paragraphs:[
         'BB 面對補盲拿 AQ，在這個解幾乎都加到 3.5bb。翻到 Q❤️Q🔷6❤️，BB 如果翻前只過牌，範圍裡就沒有 AQ 了。此時 SB 自己還能有補盲的 AQ，對方有 Q 也很難拿著更好的踢腳。',
-        '如果 BB 翻前有加注，角色就對調了。SB 原本拿 AQ 補盲，面對加注沒有選擇跟進來的組合。Q❤️Q🔷6❤️ 上，BB 卻留下接近八組 AQ。每人只剩兩張 Q 可以拿，搭四張 A，八組幾乎就是全部。',
+        '如果 BB 翻前有加注，角色就對調了。SB 原本拿 AQ 補盲，面對加注沒有選擇跟進來的組合。Q❤️Q🔷6❤️ 上，BB 卻留下接近八組 AQ。牌堆裡只剩兩張 Q，搭四張 A，八組幾乎就是全部。',
         '這解釋了為什麼即使 SB 三條很多，也得先想裡面最大的那些三條落在哪一邊。BB 能拿好踢腳主動收錢，SB 的 Q9 就有理由先過牌讓他打。'
       ],chart:chart('Q❤️Q🔷6❤️，SB 的先下注率',()=>branches(queen),
         '先看後兩列，同樣 8bb，SB 從跟注者換成開池者，下注率從約 1% 來到七成。','raise')},
@@ -45,7 +49,15 @@ function blindPairs(){
         '兩邊的過牌本身也篩過不同的牌。這個比較能幫忙估計過牌的機會成本，並不能直接算出拿著特定一手 Q9 時，BB 也一定打 62%。'
       ],chart:chart('SB 補盲跟注又過牌，BB 的持續下注率',()=>[
         ['J❤️8❤️8🔷',rate(first+'-X','bet')],['Q❤️Q🔷6❤️',rate(second+'-X','bet')]],
-        'QQ6 上，讓對方先行動比較有機會收到第一筆下注。','raise')}
+        'QQ6 上，讓對方先行動比較有機會收到第一筆下注。','raise')},
+      {title:'Q9 很少自己打，會不會是怕被加注？',paragraphs:[
+        '回到開頭兩手三條。這次假設 SB 都先打 2bb。拿 9♠️8♠️ 在 J88 上打，被加注約 11%。換成 Q♠️9♠️ 在 QQ6 打，被加注的機會卻有約 27%。光看這個數字，好像真的應該擔心 Q9。',
+        '先看 BB 用什麼牌加注。A♠️Q☘️ 在 QQ6 上約一半加注，的確是 Q9 不想碰到的牌。可是 A♠️K🔷 連公牌都沒配到，也有約 38% 加注。在 J88 上，這手 AK 面對同樣的 2bb，卻幾乎都跟。',
+        '所以拿 Q9 遇到加注，對整段加注範圍還有九成以上權益。回頭看 EV，先打 2bb 也只比過牌少約 0.006bb，差距可能來自收斂誤差。這手有條件等對方自己下注，也有能力在遇到加注時繼續。'
+      ],chart:chart('小盲打 2bb，三條對大盲加注範圍的權益',()=>[
+        ['J88 的 9♠️8♠️',percent(replyEquity(first+'-vs-R2','9s8s').raise.equity)],
+        ['QQ6 的 Q♠️9♠️',percent(replyEquity(second+'-vs-R2','Qs9s').raise.equity)]],
+        '每一列先扣掉小盲手裡的兩張牌，再只留下大盲面對這筆下注會加注的組合。')}
     ],
     rule:'盲戰看到疊對，先找最高踢腳的三條在翻前走了哪一條路。再看過牌能等到多少下注，決定要自己打還是讓對方先打。',
     transfer:'換成 SB 直接開池呢？QQ6 上還是幾乎都過嗎？',
@@ -102,7 +114,16 @@ function blindSize(){
         'A♠️A🔷 的跟注和全下都約值 18.16bb，差距小到可能落在收斂誤差內。值得記住的是這手能很積極地繼續，和一看到滿池就先擔心順子的直覺差很多。'
       ],chart:chart('SB 打 8bb，BB 直接推 26.5bb 的比例',()=>[
         ['A♠️A🔷',rate(full,'RAI',aces)],['8♠️7♠️',rate(full,'RAI','8s7s')],['9❤️8♠️',rate(full,'RAI','9h8s')]],
-        '這個全下率要連同對手選擇的尺寸一起記。最大順在這個底池只跟，還有足夠空間收到全部籌碼。','jam')}
+        '這個全下率要連同對手選擇的尺寸一起記。最大順在這個底池只跟，還有足夠空間收到全部籌碼。','jam')},
+      {title:'如果把一張 A 換成 A☘️ 呢？',paragraphs:[
+        '牌面還是 7🔷6☘️5☘️，小盲還是打 8bb。把 A♠️A🔷 換成 A☘️A🔷，大盲的權益升到約 79%，卻從八成多全下變成全部只跟。這次先想想，手上那張梅花 A 拿掉了哪幾手牌。',
+        '第一個想到的可能是 A☘️Q☘️ 這種聽花。可是回頭看小盲，拿 A☘️Q☘️ 約 84% 過牌，剩下的也沒選 8bb。真正從滿池下注裡消失的，反而有 A☘️4♠️ 和 A☘️9❤️，前者約 87% 打滿池，後者超過九成。',
+        '再假設小盲拿 Q☘️Q♠️。轉牌發梅花，他就多了河牌成花的機會。換成大盲自己有 A☘️，兩張梅花連著來，做成的同花還是自己比較大。同樣是轉牌發梅花，這次就比較不怕對手跟著改善。',
+        '拿 A☘️A🔷 跟注比全下多約 0.11bb。換成 A☘️A❤️，兩者卻只差約 0.002bb，可能在收斂誤差內。實戰可以先把帶 A☘️ 的超對留給跟注，別把每一組的全下率都當成很大的 EV 差。'
+      ],chart:chart('小盲打 8bb，大盲不同花色的 AA 有多常推？',()=>[
+        ['A♠️A🔷','AsAd'],['A♠️A❤️','AsAh'],['A☘️A🔷','AcAd'],['A☘️A❤️','AcAh']
+      ].map(([tag,h])=>[tag,rate(full,'RAI',h)]),
+        '前兩手沒有梅花，後兩手都拿著 A☘️。換的是同一張牌的花色，起手牌表仍然是同一格。','jam','%',2)}
     ],
     rule:'對方下注越大，先調高跟注需要的價格，再重新估一次自己對這個尺寸有多少權益。尤其要留意強牌是否被分到小注、過牌或其他大尺寸。',
     transfer:'如果對手習慣拿所有順子都打滿池，AA 還能照這份解推嗎？',

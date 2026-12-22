@@ -4,12 +4,14 @@ import {replyEquity} from '../../reply-equity.js';
 import {family,percent,portion,rate,remaining,scene} from './board-measures.js';
 
 const connected='c30-BB3-Th8d7c',low='c30-BB3-9h7h3d',facing=connected+'-X-vs-R4p5';
+const quarterPot=connected+'-vs-R4p5';
 const blind={depth:30,pot:'3bet',opener:'BTN',defender:'BB',role:'oop',family:'gap1'};
 const sets=(id,seat)=>portion(id,seat,r=>['TT','88','77'].includes(r.key));
 const top=(id,seat)=>portion(id,seat,r=>r.equity>=.8);
 
 function missedSets(){
-  return scene('three_oop','missed-sets',connected,'QsQc',[low,facing],{
+  return scene('three_oop','missed-sets',connected,'QsQc',[low,facing,quarterPot],{
+    focusByNode:{[quarterPot]:'T9s'},
     title:'BB 加到 8.2bb，怎麼連一組 T87 的暗三條都沒有？',
     aim:'把翻前全下的口袋對扣掉，找出最不適合用整段範圍打小注的翻牌',
     tags:['20bb','30bb','50bb','80bb','3bet','BTN','BB','單缺口','低張散面'],
@@ -45,7 +47,16 @@ function missedSets(){
         '如果 BB 這次拿 QQ 過牌，BTN 打 4.5bb，剩在過牌裡的 Q♠️Q☘️ 約 99% 直接推。換成同樣過牌過來的 A♠️A🔷，約 46% 推，另外還有跟注和小一點的加注。'
       ],chart:chart('T❤️8🔷7☘️，BB 先過牌的比例',()=>[
         ['A♠️A🔷',rate(connected,'X','AsAd')],['Q♠️Q☘️',rate(connected,'X','QsQc')],['A♠️K❤️',rate(connected,'X','AsKh')]],
-        'QQ 很少打四分之一池，並不等於大部分過牌。把尺寸攤開看，就能看出它還有很多大注。','call')}
+        'QQ 很少打四分之一池，並不等於大部分過牌。把尺寸攤開看，就能看出它還有很多大注。','call')},
+      {title:'如果是 BB 先打 4.5bb，BTN 加注就一定比跟注強嗎？',paragraphs:[
+        '接著換一條路。T❤️8🔷7☘️，這次 BB 拿同一手 Q♠️Q☘️，先打 4.5bb。雖然這手很少選這個尺寸，整個 BB 範圍仍有約 14% 會選，正好拿來看 BTN 怎麼分配強牌。',
+        '把最擔心的幾手攤開來。BTN 拿 J♠️9♠️、T♠️T☘️、8♠️8☘️、7♠️7🔷，全部只跟。跟了底池 26.9bb，兩家各剩 17.3bb。現在留住 BB 沒中的高牌，下一街還是來得及收完。',
+        '換成 T♠️9♠️ 或 9♠️8♠️，有一對加兩頭順，卻都直接推。讓兩張高牌現在就棄牌有價值，就算被超對跟住，也有機會靠 6 或 J 做順。結果 QQ 對 BTN 加注的牌反而多了約十個百分點權益。',
+        '轉牌如果來一張不太改變牌力的 2，別因為 BTN 沒加注就把 J9 和暗三條刪掉。翻前先追口袋對走了哪一條線，翻牌也要再追一次。'
+      ],chart:chart('BB 拿 Q♠️Q☘️ 打 4.5bb，對 BTN 回應範圍的權益',()=>{
+        const reply=replyEquity(quarterPot,'QsQc');
+        return [['BTN 跟注',percent(reply.call.equity)],['BTN 加注',percent(reply.raise.equity)]];
+      },'兩列都扣掉了 BB 的兩張 Q。加注包括加到 13.4bb 和全下，實際跟注還得分開看價格。',null,'%',2)}
     ],
     rule:'遇到中張連面，先把翻前直接推的口袋對劃掉，再數對方平跟留下的暗三條和順子。整個範圍要收斂時，另外挑出怕轉牌的超對，單獨決定它要收多少。',
     transfer:'同樣 BTN 對 BB，換成 80bb，低張散面也只剩六成左右下注嗎？',
