@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {turnPriceReraised} from './study/content/turn/turn-price-reraised.js';
 import {turnPriceDepth} from './study/content/turn/turn-price-depth.js';
+import {kingTurnLessons} from './study/content/turn/king-turn-lessons.js';
+import {planReplay} from './study/replay-motion.js';
 import {hijackTurnLessons} from './study/content/turn/hijack-turn-lessons.js';
 import {limpTurnLessons} from './study/content/turn/limp-turn-lessons.js';
 import {fourTurnLessons} from './study/content/turn/four-turn-lessons.js';
@@ -444,4 +446,35 @@ test('a set or T-high straight can raise where a nut flush does not, and 7c make
   assert.equal(river.villain.category,6);
   assert.equal(river.hero.category,8);
   assert.ok(body(l).includes('7☘️'));
+});
+
+const king=name=>kingTurnLessons.find(l=>l.id==='king-turn-'+name);
+test('after checks a queen-high gutshot calls the overbet much more often than a pocket pair',()=>{
+  const l=king('eight'),id=l.spectrum+'-vs-R7p1';
+  replay(l,'Th8c','Qd8d',[11,0,33],id);
+  replay(l,'Th8c','QhJs',[10,0,34],id);
+  assert.deepEqual(lastPlot(l),[0,92.9,7.9,100]);
+  assert.equal(riverOutcomes(nodes[id].board,'Th8c','QhJs').find(r=>r.card==='Td').result,-1);
+});
+
+test('K3 loses to K4 on the turn but chops 38 rivers, and receives less value than KQ from the calling top pairs',()=>{
+  const l=king('value'),id=l.spectrum+'-vs-R10p6';
+  replay(l,'Kc3c','Kd4h',[3,38,3],l.spectrum);
+  replay(l,'KcQc','Kd4h',[41,0,3],l.spectrum);
+  assert.equal(suitDecision(l.spectrum,'Kc3c').freq[5],0);
+  assert.ok(l.nodeIds.includes(id));
+  assert.deepEqual(lastPlot(l),[40.36,93.18,100]);
+  assert.ok(body(l).includes('38 張'));
+});
+
+test('red TT and spade TT face the same price but a different legal jam range on K72 monotone',()=>{
+  const l=king('spade'),id=l.spectrum+'-vs-R4p4';
+  assert.ok(l.nodeIds.includes(id));
+  replay(l,'ThTd','Kd4s',[1,0,43],l.spectrum);
+  replay(l,'TsTh','QsJh',[29,0,15],l.spectrum);
+  const {pot,seats}=planReplay(nodes[l.spectrum]).steps.at(-1);
+  const left=seats.find(s=>s.name==='BTN').behind;
+  assert.equal(round((left-4.4)/(pot+2*left)*100),36.34);
+  assert.deepEqual(lastPlot(l),[21.19,23.3,36.02,36.34]);
+  assert.ok(body(l).includes('61.5bb'));
 });
