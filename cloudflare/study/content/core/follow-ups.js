@@ -3,6 +3,9 @@
 export const followUps={
   // 等碼翻前，先比較同一位置的牌，再換碼量或行動者。
   'rfi':[['first-in','先看後面幾家'],['queen-nine','再看邊界牌'],['single-king-ten','縮到 16bb']],
+  'rfi-lojack-fours':[['first-in','同一對換位置'],['open-price','再換開池尺寸'],['jam-fives','從反推者看']],
+  'rfi-cutoff-ace':[['deep-queen','AQo 換到 BTN'],['deep-blind-forty','大盲面對 24bb'],['single-premium','加深到 200bb']],
+  'short-rfi-ace-nine':[['open-early','改看 UTG+1'],['three-button-price','改拿 K8o'],['jam-button-fours','換 44 接推']],
   'rfi-early':[['single-queen-eight','固定開池尺寸'],['open-early','縮到短碼']],
   'rfi-middle':[['open-jack-ten','縮到 17bb'],['three-hijack-price','接著面對 3bet']],
   'rfi-late':[['queen-nine','比較不同花'],['open-button','比較同花連張']],
