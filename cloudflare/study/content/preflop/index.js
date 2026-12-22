@@ -19,6 +19,7 @@ import {smallBlind} from './small-blind.js';
 import {squeezeDepths} from './field-squeeze-depths.js';
 import {squeezePositions} from './field-squeeze-positions.js';
 import {squeezeReplies} from './field-squeeze-replies.js';
+import {squeezeHundred} from './squeeze-hundred.js';
 import {squeezeEighty} from './squeeze-eighty.js';
 import {squeezeSixty} from './squeeze-sixty.js';
 import {squeezeThirtyFive} from './squeeze-thirty-five.js';
@@ -74,6 +75,8 @@ export const topics=[
     name:'擠壓到 60bb，誰還想全下？',summary:'先找全下反而變多的兩個盲位，再用 AQo 接一次推。看誰需要被打掉，誰手裡還有更好的平跟或小加。'},
   {key:'deep-squeeze-seats',list:squeezeEighty,
     name:'80bb，兩家進池以後怎麼選牌？',summary:'先看 QJs 從 LJ 到按鈕位多了幾組擠壓，再拆開 Q9s 和 J9s 的聽牌、A5o 的平跟和 99 對上大盲全下的價錢。'},
+  {key:'hundred-squeeze-deuces',list:squeezeHundred,
+    name:'100bb 擠壓，哪些牌值得再加一次？',summary:'從 22、88 到大盲的 72s，換座位找平跟和加注的分界。再拆開兩種 A5 和小盲罕見的 100bb 全下。'},
   {key:'deep-button-aq',list:deepReraises,
     name:'4bet 和 5bet 之後',summary:'從 60bb 的 AQ 跟到 100bb 的再加注。先看誰願意接全下，再換到另一邊，算清楚加到 40bb 和直接推的差別。'},
   {key:'third-cold-blinds',list:thirdColdLessons,

@@ -55,14 +55,14 @@ export const followUps={
   'field-four':[['hj-co-nines','面對小 4bet'],['deep-early-tens','加深到 100bb']],
 
   'squeeze':[['squeeze-blinds','換到小盲'],['squeeze-origin','換到大盲'],['squeeze-thirty-ak','細看 AK']],
-  'defence-squeeze-twos':[['squeeze-thirty-five-treys','換成 33'],['squeeze-kicker','換成不同花 K']],
+  'defence-squeeze-twos':[['squeeze-thirty-five-treys','換成 33'],['squeeze-kicker','換成不同花 K'],['hundred-squeeze-deuces','同一對加深到 100bb']],
   'defence-squeeze-cutoff':[['deep-squeeze-price','換成 AQo'],['squeeze-thirty-defend','改看大盲']],
-  'defence-squeeze-hijack':[['squeeze-depth','換按鈕位看'],['squeeze-trap','平跟後再推']],
-  'squeeze-sixes':[['squeeze-seats','換到非盲位'],['squeeze-thirty-five-fives','換到小盲']],
+  'defence-squeeze-hijack':[['squeeze-depth','換按鈕位看'],['squeeze-trap','平跟後再推'],['hundred-squeeze-eights','比較按鈕和大盲的 88']],
+  'squeeze-sixes':[['squeeze-seats','換到非盲位'],['squeeze-thirty-five-fives','換到小盲'],['hundred-squeeze-wheel','比較 A5s 和 A5o']],
   'squeeze-five':[['squeeze-thirty-jacks','變換開池位置'],['field-squeeze-menu','加深到 50bb']],
   'squeeze-ace-ten':[['field-squeeze-ato','改看不同花'],['field-squeeze-jack','比較擠壓位置']],
   'squeeze-king-nine':[['field-squeeze-king','換兩盲拿 KJs'],['deep-squeeze-king','換開池位置']],
-  'squeeze-king-ten':[['field-squeeze-king','從兩盲看'],['deep-squeeze-balance','比較接推邊界']],
+  'squeeze-king-ten':[['field-squeeze-king','從兩盲看'],['deep-squeeze-balance','比較接推邊界'],['hundred-squeeze-ace-king','改看百盲的 AKo']],
   'squeeze-traces':[['field-squeeze-eights','只換平跟位置'],['jam-fives','改看更小對子']],
 
   'bvb-preflop':[['deny-limp','補盲後跟注'],['blind-jacks','補盲後再推'],['raise-call','小盲直接開池']],
