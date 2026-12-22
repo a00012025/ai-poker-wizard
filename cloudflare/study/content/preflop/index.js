@@ -18,6 +18,7 @@ import {smallBlind} from './small-blind.js';
 import {squeezeDepths} from './field-squeeze-depths.js';
 import {squeezePositions} from './field-squeeze-positions.js';
 import {squeezeReplies} from './field-squeeze-replies.js';
+import {squeezeSixty} from './squeeze-sixty.js';
 import {squeezeThirtyFive} from './squeeze-thirty-five.js';
 import {squeezeThirty} from './squeeze-thirty.js';
 import {squeeze} from './squeeze.js';
@@ -65,6 +66,8 @@ export const topics=[
     name:'從 30bb 到 35bb，哪些牌反而更想推？',summary:'56 組位置裡，有 51 組擠壓全下減少。先找 T9s 逆著走的條件，再從 KQs 和 55 看整體頻率掩蓋了哪些換牌。'},
   {key:'field-squeeze-ato',list:[...squeezePositions,...squeezeReplies,...squeezeDepths],
     name:'進階擠壓｜40 到 50bb，換位讀範圍',summary:'從按鈕位的 ATo 開始，固定兩個位置、換一個人，逐手比較平跟、小加和直接推。走到 50bb，換到對手的位置，看看你想趕走的牌真的會不會蓋。'},
+  {key:'deep-squeeze-exceptions',list:squeezeSixty,
+    name:'擠壓到 60bb，誰還想全下？',summary:'先找全下反而變多的兩個盲位，再用 AQo 接一次推。看誰需要被打掉，誰手裡還有更好的平跟或小加。'},
   {key:'deep-button-aq',list:deepReraises,
     name:'4bet 和 5bet 之後',summary:'從 60bb 的 AQ 跟到 100bb 的再加注。先看誰願意接全下，再換到另一邊，算清楚加到 40bb 和直接推的差別。'},
   {key:'third-cold-blinds',list:thirdColdLessons,
