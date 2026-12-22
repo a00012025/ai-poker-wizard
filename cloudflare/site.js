@@ -5,23 +5,20 @@ const release = `https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v
 const issues = "https://github.com/a00012025/ai-poker-wizard/issues";
 const bot = "https://t.me/ai_poker_wizard_bot";
 
-import { deal } from "./deal.js";
+import poster from "./conjurer.webp";
 import { styles } from "./site-styles.js";
 
 const home = `
 <section class="flight">
   <div class="lens">
+    <div class="conjurer"><img src="/conjurer.webp" alt="" fetchpriority="high"></div>
     <canvas aria-hidden="true"></canvas>
     <div class="hero">
-      <h1 aria-label="AI Poker Wizard"><svg viewBox="0 0 600 300" aria-hidden="true">
-        <text x="0" y="141" textLength="598" lengthAdjust="spacingAndGlyphs">POKER</text>
-        <text x="0" y="284" textLength="598" lengthAdjust="spacingAndGlyphs">WIZARD</text>
-      </svg></h1>
+      <h1>POKER <span>WIZARD</span></h1>
       <p>找出最該練的牌，用實戰驗證進步。</p>
       <div class="actions"><a class="cta" href="/study">進入 MTT 學堂 ↗</a><a href="#mcp">設定 MCP</a></div>
     </div>
     <a class="scroll" href="#tools">探索訓練方式　↓</a>
-    <div class="portal" aria-hidden="true">♠</div>
   </div>
 </section>
 <script src="/deal.js" defer></script>
@@ -202,7 +199,10 @@ async function fetchPage(request,env){
   const url=new URL(request.url);
   const path=url.pathname.replace(/\/$/,"")||"/";
   const head=request.method==="HEAD";
-  if(path==="/deal.js")return new Response(head?null:"("+deal.toString()+")()",{headers:{
+  if(path==="/conjurer.webp")return new Response(head?null:poster,{headers:{
+    "Content-Type":"image/webp","Cache-Control":"public, max-age=86400",
+  }});
+  if(path==="/deal.js")return new Response(head?null:DEAL_SCRIPT,{headers:{
     "Content-Type":"text/javascript; charset=utf-8","Cache-Control":"public, max-age=300",
   }});
   try{
