@@ -336,8 +336,13 @@ test('moving the first example hand to BTN changes the live opponents and its op
   await page.locator('.opening-map [data-slot="A9s"]').click();
   await page.locator('.opening-map [data-open="UTG"]').click();
   assert.match(await page.locator('.opening-key').innerText(),/UTG.*A9s.*100%/);
+  await page.locator('[data-material=hands]>summary').click();
+  const hand=page.locator('[data-material=hands] [data-ev-hand]');
+  await hand.waitFor();
+  assert.equal(await hand.inputValue(),'A9s');
   await page.locator('.opening-map [data-slot="A9o"]').click();
   assert.match(await page.locator('.opening-key').innerText(),/UTG.*A9o.*0%/);
+  assert.equal(await hand.inputValue(),'A9o');
 });
 
 test('a full-page capture can include the end of the search directory without scrolling each title into view',async t=>{
@@ -519,6 +524,36 @@ test('all two-digit links to depth lessons stay intact beside a wrapped Chinese 
     }));
     assert.ok(lines.length>=9 && lines.every(count=>count===1),width+'px '+lines);
   }
+});
+
+test('opening comparisons follow the hand authored for each reply even after the replay reorders them',async t=>{
+  const page=await article(t,'core-rfi-early',390);
+  const panel=page.locator('[data-material=hands]');
+  const replay=page.locator('.replay select');
+  const picker=panel.locator('[data-ev-node]'),hand=panel.locator('[data-ev-hand]');
+  const current=async(seat,name,loss)=>{
+    await panel.locator('[aria-busy=true]').waitFor({state:'hidden'});
+    assert.equal(await panel.locator('.ev-top strong').first().innerText(),seat);
+    assert.equal(await hand.inputValue(),name);
+    assert.equal(await panel.locator('.ev-matrix [aria-pressed=true]').getAttribute('data-hand'),name);
+    const values=await panel.locator('.ev-detail .ev-numbers:not(.ev-titles)>span:last-child').allTextContents();
+    assert.equal(Math.max(...values.map(Number)),loss);
+  };
+  await panel.locator('> summary').click();
+  await picker.selectOption('4');
+  await current('BTN 30bb','KTo',.257);
+  await replay.selectOption('6');
+  await current('BB 30bb','AQo',2.234);
+  // The button moved down one row when the BB moved to the front.
+  await picker.selectOption('5');
+  await current('BTN 30bb','KTo',.257);
+  await page.locator('.opening-track [data-bb="60"]').click();
+  await current('UTG+1 60bb','87s',1.564);
+  await hand.selectOption('KQo');
+  await picker.selectOption('7');
+  await current('BB 30bb','KQo',1.346);
+  await replay.selectOption('4');
+  await current('BTN 30bb','KQo',.447);
 });
 
 test('lesson examples follow the current node until the reader explicitly picks a hand',async t=>{

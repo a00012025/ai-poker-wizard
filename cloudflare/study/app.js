@@ -166,11 +166,19 @@ export function start(aliases=[]){
 
 export function renderReference(el,type,l,opening,graph){
   const {renderEvidence,approach,third,jamLab,renderSpectrum,explore,matchups,renderFlops}=program;
-  if(type==='hands'&&opening)return renderEvidence(el,opening.ids(),opening.key);
+  if(type==='hands'){
+    if(!opening)return renderEvidence(el,l.nodeIds,(_,i)=>l.examples[i]);
+    const ids=opening.ids();
+    if(!l.openingStudy)return renderEvidence(el,ids,opening.key);
+    // Replay moves the active decision to the front and can add a new depth.
+    // Preserve an explicit choice without changing the lesson's depth chart.
+    const examples=new Map(l.nodeIds.map((id,i)=>[id,l.examples[i]]));
+    const hand=opening.pickedHand??((_,i)=>examples.get(ids[i])??opening.key);
+    return renderEvidence(el,ids,hand,false,key=>{opening.pickedHand=key;});
+  }
   if(type==='jam')jamLab(el,l.jamStudy.split('/'),true);
   if(type==='approach')approach(el,l.approachStudy.split('/'),true);
   if(type==='third')third(el,l.thirdStudy.split('/'),true);
-  if(type==='hands')renderEvidence(el,l.nodeIds,(_,i)=>l.examples[i]);
   if(type==='equity')renderSpectrum(el,...(graph?.startsWith('/study/equity/')?graph.split('/').slice(3):l.spectrum));
   if(type==='pressure')explore(el,l.final,l.pressure);
   if(type==='report'){
