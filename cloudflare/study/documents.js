@@ -5,6 +5,7 @@ import {thirdText} from './third.js';
 import {jamText} from './jam-text.js';
 import {blindSample} from './blind-samples.js';
 import {blindText} from './blind-walk.js';
+import {potText} from './pot-study.js';
 import {riverText} from './river-study.js';
 import {lessonStudy} from './lesson-study.js';
 import {foldDetails,foldSource} from './fold-window.js';
@@ -30,7 +31,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   const parts=['# '+l.title,
     ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
     l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
-  for(const {title,paragraphs,chart,boardLesson,riverStudy} of l.sections){
+  for(const {title,paragraphs,chart,boardLesson,potStudy,riverStudy} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
@@ -40,6 +41,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
         parts.push('### '+chart.label,values.join('\n'),chart.insight);
       }
     });
+    if(potStudy)parts.push(potText(potStudy));
     if(riverStudy)parts.push(riverText(riverStudy));
     if(boardLesson)parts.push(boardLessonText(boardLesson));
   }

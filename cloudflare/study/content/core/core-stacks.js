@@ -83,9 +83,11 @@ const shortRfi = {
   sections:[
     {
       title:'兩盲都很短，卻有一家能讓你出局',
+      potStudy:{id:'as20-BTN',calls:['BB']},
       paragraphs:[
         '從 HJ 開始看。HJ 有 24bb，後面最深的是 CO 的 16bb。換到 CO，後面最深的是 SB 的 14bb。再蓋到 BTN，輪到你自己成為跟小盲交手時比較短的那一家。',
         '所以圖上的 CO 雖然有 16bb，直接推其實只要加到 14bb。假設只有 BTN 跟注，兩個盲位都棄牌，CO 輸了還有 4bb。看到別人推了多少，還得看最後是誰接。',
+        '現在回到 BTN。假設兩盲都跟，三人各出 4bb，加上前注，大盲最多能贏 13bb。你跟小盲各多放的 8bb 另算。就算 BB 的牌最大，只要你贏過 SB，光是邊池的 16bb 就比你開局時的 12bb 還多。',
       ],
       chart:chart('前面都蓋牌，直接推占全部起手牌的比例',[
         ['HJ 24bb',pct('as20-HJ',jam)],['CO 16bb',pct('as20-CO',jam)],['BTN 12bb',pct('as20-BTN',jam)],
@@ -307,6 +309,15 @@ const squeeze = {
   question:'兩家都接，跟誰打到最後一個盲注？',
   feedback:'SB 推到 34bb，假設 BB 蓋了，CO 和 BTN 都接。CO 只能跟到 24bb，多出來的部分叫邊池。SB 和 BTN 各再放 8bb，兩人單獨爭這 16bb。最後沒人能接的 2bb 退回 SB。',
   sections:[
+    {
+      title:'小盲有 36bb，為什麼最後只要出 32bb？',
+      potStudy:{id:'as30-SB-sq',calls:['CO','BTN']},
+      paragraphs:[
+        '先看剩下的三家，誰能接最多？大盲有 34bb，所以小盲推到 34bb 就夠了，手上還有 2bb。大盲如果棄牌，剩下最深的對手就換成有 32bb 的 BTN，桌上又有 2bb 要退給小盲。',
+        '讓 CO 和 BTN 都跟。三家先各拿出 24bb，算上大盲蓋掉的 1bb 和 1bb 前注，主池是 74bb。再看多出來的 16bb，只有你跟 BTN 能拿。假設 CO 拿 AA、BTN 拿 66，你拿 77，五張公牌發完，三手都還是一對。主池歸 CO，你拿邊池，加上手上留下的 4bb，下一手還有 20bb。',
+        '現在只改一件事，讓大盲也跟。四家各出 24bb，加上前注，主池變成 97bb。CO 的籌碼用完了，剩下三家各出 8bb，第一個邊池是 24bb。接著 BTN 也到頂了，兩盲各出的最後 2bb 另成一池。這 4bb 只看兩個盲位誰贏，前面兩家都拿 AA 也碰不到。'
+      ]
+    },
     {
       title:'多出這 2bb，小盲就更想擠壓嗎？',
       paragraphs:[

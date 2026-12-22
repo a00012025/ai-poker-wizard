@@ -885,3 +885,21 @@ test('the turn reader can retake the same river card with a different hole card 
   assert.equal(await box.locator('[data-river-card][aria-pressed="true"]').count(),1);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
 });
+
+test('the split-pot lesson changes who contests the last chips without losing the original example',async t=>{
+  const p=await article(t,'core-chip-squeeze',320);
+  const box=p.locator('.pots-lab');
+  const result=box.locator('output');
+  assert.equal(await box.locator('[data-contested]').textContent(),'90bb');
+  assert.equal(await result.locator('[data-pot-layer]').count(),2);
+  await box.locator('[data-pot-call=BB]').click();
+  assert.equal(await box.locator('[data-contested]').textContent(),'125bb');
+  assert.equal(await result.locator('[data-pot-layer]').count(),3);
+  assert.ok((await result.locator('[data-pot-layer]').last().textContent()).includes('4bb'));
+  for(const seat of ['CO','BTN','BB'])await box.locator('[data-pot-call='+seat+']').click();
+  assert.ok((await result.innerText()).includes('32bb'));
+  assert.equal(await box.locator('[data-contested]').textContent(),'8bb');
+  await box.locator('button[data-pot-reset]').click();
+  assert.equal(await box.locator('[data-contested]').textContent(),'90bb');
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+});

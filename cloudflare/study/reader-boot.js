@@ -1,3 +1,4 @@
+import {enablePots} from './pot-display.js';
 import {enableRivers} from './river-display.js';
 import {enableBlindWalk} from './blind-walk.js';
 import {table} from './table.js';
@@ -94,7 +95,8 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,boards,blind,rivers},state){
+function attachLesson({lesson,rows,boards,blind,pots,rivers},state){
+  if(pots)enablePots(view,pots);
   if(rivers)enableRivers(view,rivers);
   if(blind)enableBlindWalk(view.querySelector('.blind-walk'),blind);
   enableTrends(view);

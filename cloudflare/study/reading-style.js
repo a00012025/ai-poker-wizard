@@ -1,9 +1,10 @@
+import {potStyle} from './pot-style.js';
 import {riverStyle} from './river-style.js';
 import {familyTurnStyle} from './family-turn-guide-style.js';
 import {boardLessonStyle} from './board-lesson-style.js';
 import {blindStyle} from './blind-style.js';
 import {openingStyle} from './opening-style.js';
-export const readingStyle=riverStyle+boardLessonStyle+familyTurnStyle+`
+export const readingStyle=potStyle+riverStyle+boardLessonStyle+familyTurnStyle+`
 .reader{
   display:grid;
   grid-template-columns:minmax(200px,252px) minmax(0,724px);
