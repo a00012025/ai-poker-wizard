@@ -1,5 +1,6 @@
 import nodes from "../../nodes.json" with {type: "json"};
 import {pct,handEV,handCombos,gap} from "../../frequency.js";
+import {bothBlinds,inducedKings,jackPrice,queenKicker,sixesCalled} from './entry-comparisons.js';
 import {checkingHands} from './limp-comparisons.js';
 import {price} from "../../learning.js";
 
@@ -18,7 +19,8 @@ export const preflop = [
   {
     id: "first-in", focus: "44", title: "前面都蓋了，開池前還要過幾家？",
     tags: ["翻前", "ChipEV", "30bb", "開池"],
-    nodeIds: [...firstIn.map(seat => "c30-" + seat),"d30-BTN-BB-3jam","c30-BTN-BB3","c30-BB-BTN","d30-BTN-BB-4jam"],
+    nodeIds: [...firstIn.map(seat => "c30-" + seat),"d30-BTN-BB-3jam","c30-BTN-BB3","c30-BB-BTN","d30-BTN-BB-4jam",
+      ...["UTG","HJ","CO","BTN"].map(p=>"d30-"+p+"-SB-2"),...["UTG","HJ","CO"].map(p=>"c30-BB-"+p)],
     intro: "八人等碼 30bb。前面都沒人進池，拿 44 在 UTG 開池和蓋牌幾乎打平，到了 BTN 卻每次都開。少了五家對手，究竟差多少？",
     question: "從七家對手減到兩家，能多偷到幾次盲注？",
     feedback: "先比 UTG 和 BTN。兩個位置都還沒下盲注，想直接收池，都得讓身後每一家放棄。小盲還可以補盲，稍後再分開看。",
@@ -70,7 +72,8 @@ export const preflop = [
           rows:['KJo','JTs'].map(h=>[h,gap('d30-BTN-BB-4jam',h,'C','F')]),
           insight:"被跟的可能是 JTs，蓋掉的卻是 KJo。從 44 的角度看，兩張高張願不願意繼續，得放進對手看到的整個反推範圍裡評估。"
         }
-      }
+      },
+      bothBlinds,
     ],
     rule: "復盤未開池的牌局，先數後面還有幾家，哪些人跟注會讓你翻後沒位置，再找出剛好在開與蓋交界的牌。",
     transfer: "如果前面都蓋到 SB，還能拿 2 ÷ 4.5 當作加到 2bb 的打平棄牌率嗎？",
@@ -199,7 +202,8 @@ export const preflop = [
           ])),
           insight:"Q9o 在 CO 開池有 0.018bb，對小 3bet 卻已經跟不起。先前那筆開池收益包含對手放棄和跟注的情形，現在兩種情形都消失了。"
         }
-      }
+      },
+      queenKicker,
     ],
     rule: "練習時記下選錯動作少了多少 EV。優先修正 BTN 錯蓋這類有明顯差距的牌，接近打平的留著研究敏感度。",
     transfer: "CO 的 Q9o 有正 EV，那改推 30bb 至少也應該能賺一點吧？",
@@ -261,7 +265,8 @@ export const preflop = [
           ].map(([name,id,h])=>[name,gap(id,h,'C','F')]),
           insight:"BTN 已經開到 2bb，現在只需要補 8bb。K8o 在這條路上剛好能接，無法據此倒推 K8o 應該每次都開到 2bb。"
         }
-      }
+      },
+      inducedKings,
     ],
     rule: "短碼先比較小開和直接推的 EV，再看兩類牌的差別。中對能打蓋多少高張？大口袋對小開能多留住哪些願意付錢的牌？",
     transfer: "如果某手牌開到 2bb 跟全下的 EV 相同，代表整個範圍都能隨便選一個動作嗎？",
@@ -328,7 +333,8 @@ export const preflop = [
           ]),
           insight:"77 從 HJ 就願意付錢，55 到 CO 還在跟棄之間。拿 66 評估自己被接時的勝率，如果只看這兩種對子，對 HJ 只會遇到大的那對。"
         }
-      }
+      },
+      sixesCalled,
     ],
     rule: "BB 拿中對考慮全下，先看開池範圍裡有多少更大的口袋對，再把跟注、小 3bet、全下三個 EV 並排比較。",
     transfer: "對上 UTG，既然 66 推出去還有 0.853bb，算打錯嗎？",
@@ -398,7 +404,8 @@ export const preflop = [
           ])),
           insight:"KJo 的勝率可以在 KQo 一組都沒減少時上升。LJ 加進來的 QJo 接近七組，手上只差一個踢腳，對這批牌的優勢就可能完全消失。"
         }
-      }
+      },
+      jackPrice,
     ],
     rule: "最後一個人接全下先扣掉已經投入的錢，再確認對手實際拿來推的範圍，特別留意 SB 那半個盲注。",
     transfer: "如果前面已經有人跟了，賠率又變更好，那 KJo 更能接嗎？",

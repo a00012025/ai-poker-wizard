@@ -19,8 +19,8 @@ function holdings(id,cards){
   return result;
 }
 
-// Sum CO × BTN pairings without enumerating their Cartesian product.
-// For a fixed CO hand subtract BTN combinations containing either card,
+// For each possible first hand, subtract the second player's combinations
+// containing either card from the total without enumerating every pairing,
 // then restore the one combination that was subtracted twice.
 function joint(first,second,key){
   const cards=new Float64Array(deck.length);
@@ -39,10 +39,10 @@ function joint(first,second,key){
   return legal;
 }
 
-// BTN's response only applies once CO folds. The denominator uses both
-// players' pre-shove reach. Other players' unknown folds are not modeled.
-export function squeezeFolds(opener,caller,hero){
+// The second decision only applies when the first player folds. Both reach
+// weights precede those decisions. Earlier players' unknown folds are not modeled.
+export function jointFolds(first,second,hero){
   const cards=deck.filter(card=>!hero.includes(card));
-  const co=holdings(opener,cards),btn=holdings(caller,cards);
-  return joint(co,btn,'fold')/joint(co,btn,'reach');
+  const a=holdings(first,cards),b=holdings(second,cards);
+  return joint(a,b,'fold')/joint(a,b,'reach');
 }

@@ -4,7 +4,7 @@ import {opposition} from '../../opposition.js';
 import {compose,familyOf} from '../../composition.js';
 import {chart as figure} from '../../lesson-chart.js';
 import {equityWithout,percent} from '../core/defence-ranges.js';
-import {squeezeFolds} from './squeeze-folds.js';
+import {jointFolds} from './joint-folds.js';
 
 const late='d30-CO-BTN-2', early='d30-UTG-BTN-2';
 const lateJam='d30-CO-BTN-3jam', earlyJam='d30-UTG-BTN-3jam';
@@ -310,7 +310,7 @@ export const denial=[
       ],chart:figure('大盲推 30bb，CO 和 BTN 都蓋牌的機會',()=>
         [['A5s',['As','5s']],['66',['6s','6h']]].flatMap(([h,hero])=>[
           [h+' 分開乘',percent(response(sqJam,h,'F').share*response(last,h,'F').share)],
-          [h+' 扣撞牌',percent(squeezeFolds(sqJam,last,hero))]
+          [h+' 扣撞牌',percent(jointFolds(sqJam,last,hero))]
         ]),
         '兩種算法都先扣掉大盲底牌。第二種再排除 CO 和 BTN 不能同時拿的牌，兩手都多了約 0.6 個百分點。沒有倒推其他五家棄掉的牌。',null,'%',2)},
     ],

@@ -2,7 +2,7 @@ import data from "../../squeeze.json" with {type:"json"};
 import {gap,handCombos,pct} from "../../frequency.js";
 import {opposition} from "../../opposition.js";
 import {chart} from "../../lesson-chart.js";
-import {squeezeFolds} from "./squeeze-folds.js";
+import {jointFolds} from "./joint-folds.js";
 import {equityWithout,percent,versus} from "../core/defence-ranges.js";
 
 const depths = [20,30,50];
@@ -249,7 +249,7 @@ export const squeeze = [
       ],chart:chart("BB 推 30bb，前兩家都蓋的估計機率",()=>
         [early,blind].flatMap((spot,i)=>["6","7"].map(rank=>{
           const id=root(spot)+"-jam";
-          return [(i?"後位 · ":"前位 · ")+rank+rank,percent(squeezeFolds(id,id+"-F",[rank+"s",rank+"d"]))];
+          return [(i?"後位 · ":"前位 · ")+rank+rank,percent(jointFolds(id,id+"-F",[rank+"s",rank+"d"]))];
         })),
         "這裡有扣掉兩家彼此擋住的牌，沒模擬其他已蓋牌的人。開池者先蓋，才用到平跟者這一段回應。")},
       {title:"CO 蓋掉以後，拿 77 多贏了哪些牌？",paragraphs:[
