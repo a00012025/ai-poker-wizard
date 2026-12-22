@@ -234,7 +234,7 @@ export const followUps={
   'board-stab':[['turn-price-seats-king-high','跟到轉牌'],['hj-hearts','換成同花聽牌']],
   'board-price':[['turn-depth-price','轉牌再算一次'],['draw-heart','加上同花聽牌']],
   'board-two-high-cards':[['short-report-queens','改拿 KQ'],['short-report-bigs','換成三張大牌']],
-  'board-king-queen':[['opener-btn-straight','換成 T87 和 T97'],['same-flop-gaps','換一組對手看 J97'],['hj-lead','再看 T87 的頂對']],
+  'board-king-queen':[['opener-btn-straight','換成 T87 和 T97'],['opener-btn-backdoor','同樣有後門方塊，換 QQ6'],['hj-lead','再看 T87 的頂對']],
 
   'bvb':[['equity-blinds','先換翻前行動'],['reply-blinds','誰先過牌']],
   'board-blind-pairs':[['blind-flop-pair','換成三條'],['blind-flop-tens','換成 TT'],['sb25-jack-lead','換 CO 拿 TT 看 J88']],

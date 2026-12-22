@@ -53,9 +53,10 @@ test('66 bets less on A72 even with more folds, and removing the same Ax ranks f
 });
 
 test('KQ and AQ have similar equity after the HJ check but remove different ace-high folds, and moving to T87 reverses KQ by seat',()=>{
-  const [both,fold,aces,continueVs,faces,flat]=charts('core-board-king-queen');
+  const [both,fold,examples,aces,continueVs,faces,flat]=charts('core-board-king-queen');
   assert.deepEqual(both,[43.38,43.02,80.3,11.3]);
   assert.deepEqual(fold,[30.54,29.59,50.76,60.46]);
+  assert.deepEqual(examples,[99.7,0,0,96.2]);
   assert.deepEqual(aces,[36.76,66.58]);
   assert.deepEqual(continueVs,[40.89,35.77,37.7,35.42]);
   assert.deepEqual(faces,[80.3,14,64.3,83.5]);
@@ -126,4 +127,20 @@ test('the T87 edge is partly J9o, while LJ makes more straights on QT9 and still
   assert.deepEqual(queens,[70.9,70.72,34.52,44.67]);
   assert.deepEqual(hj,[6.38,4.24,2.62,3.61]);
   assert.deepEqual(lj,[18.44,20,10.088,14.968]);
+});
+
+test('a backdoor diamond turns a losing flop call into a winning one with seven clean rivers against KcQs',()=>{
+  const id='opener-btn-backdoor',entry=article(id),l=entry.lesson;
+  const {nodeIds,spectrum}=lessonStudy(l).controls;
+  assert.deepEqual([nodeIds[0],spectrum[5]],['hj-QhQd6h-X-vs-R1p35','Ac5c']);
+  assert.ok(nodeIds.includes('hj-QhQd6h-vs-R1p35'));
+  assert.ok(articleText(entry).includes(boardText('QhQd6h')));
+  const [before,eq,gain,turns,rivers,path,opposite]=charts(id);
+  assert.deepEqual(before,[98.9,29.7,47.8]);
+  assert.deepEqual(eq,[37.38,40.15,59.02]);
+  assert.deepEqual(gain,[2.163,-.114,2.425,.304]);
+  assert.deepEqual(turns,[39.48,39.62,37.93,50.34]);
+  assert.deepEqual(rivers,[0,7,8,11]);
+  assert.deepEqual(path,[70.2,76.5,12.11,20.74]);
+  assert.deepEqual(opposite,[37.38,31.37,99.5,56.2]);
 });

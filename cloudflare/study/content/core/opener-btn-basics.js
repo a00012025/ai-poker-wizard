@@ -103,10 +103,10 @@ const kingQueen=scene('ip_field','king-queen',stab,kq,[answer,t87+'-X',j97,t87],
   aim:'從對手會蓋掉的 A 高牌，判斷哪兩張高牌需要靠下注來贏',
   tags:['30bb','20bb','50bb','80bb','SRP','HJ','BTN','雙缺口','單缺口','卡順'],
   matchup:{depth:30,pot:'SRP',opener:'HJ',defender:'BTN',role:'ip',family:'gap2'},
-  replyStudy:{id:answer,combo:kq},focusByNode:{[answer]:'AQs'},
+  replyStudy:{id:answer,combo:kq},focusByNode:{[answer]:'A5s'},
   intro:'30bb，HJ 開到 2.1bb，你在 BTN 平跟，兩個盲位棄牌。翻牌 J❤️9🔷7☘️，底池 6.7bb，HJ 過牌。你拿 K🔷Q🔷，兩張高牌、一個卡順，還有後門同花。把 K 換成 A，變成 A🔷Q🔷，少一個卡順，多了 A 高的攤牌價值。',
   question:'這兩手牌都可以免費看轉牌。如果兩張都發完，分到的底池又差不多，該拿哪一手先打？',
-  feedback:'遇到這種問題，可以先想一個最常見的結果。你打三分之一池，對方拿 AT 棄牌。這手 AT 蓋掉的時候，KQ 和 AQ 到底誰比較開心？',
+  feedback:'先挑一手真的會被打掉的牌。你打三分之一池，對手拿 A☘️5☘️ 棄牌。這手 A5 蓋掉的時候，KQ 和 AQ 到底誰比較開心？',
   sections:[
     {title:'同樣是兩張高牌，先把過牌的機會算進來',paragraphs:[
       'HJ 的開池範圍有 KQ、AQ，BTN 的平跟範圍也有。BTN 面對這個開池尺寸，KQs 全部平跟，AQs 約七成平跟。兩手都能走到這張翻牌。',
@@ -124,9 +124,17 @@ const kingQueen=scene('ip_field','king-queen',stab,kq,[answer,t87+'-X',j97,t87],
       ...byHand((label,h)=>[label+' 讓 HJ 蓋',percent(replyEquity(answer,h).fold.share)]),
       ...byHand((label,h)=>[label+' 對棄牌',percent(replyEquity(answer,h).fold.equity)])
     ],'下兩列是假設 HJ 沒蓋、雙方都不再投入籌碼，從 BTN 的角度看。')},
+    {title:'同樣是 A 高牌，A5 和 AT 會一起蓋嗎？',paragraphs:[
+      'HJ 拿 A☘️5☘️，在 J❤️9🔷7☘️ 上有後門同花。先過牌再遇到 2.2bb，他有 99.7% 會蓋。把 5☘️ 換成 T☘️，一樣有後門同花，這次卻有約 96% 跟注。',
+      '差別在於一張 8。AT 轉牌就能湊出 7、8、9、T、J，A5 還得連來 6 和 8 才行。想用 KQ 把 A 高打掉，這手 AT 不能算進去。',
+      '如果轉牌來 T，AT 拿到一對，KQ 剛好做成最大順。對方肯花錢留下來，KQ 還有機會在他進步時一起進步。'
+    ],chart:chart('HJ 已經過牌，遇到 BTN 打 2.2bb 的回應',()=>[
+      ['A☘️5☘️ 棄牌',rate(answer,'F','Ac5c')],['A☘️T☘️ 棄牌',rate(answer,'F','AcTc')],
+      ['A☘️5☘️ 跟注',rate(answer,'C','Ac5c')],['A☘️T☘️ 跟注',rate(answer,'C','AcTc')]
+    ],'兩手剩下的部分選擇加注。先把真的會蓋的 A 高牌挑出來，再看打掉它有多少好處。',['fold','fold','call','call'])},
     {title:'從棄牌裡挑出沒中對的 Ax',paragraphs:[
-      '假設 HJ 拿 AT。轉牌如果發 T，HJ 多了一對，KQ 卻做成最大順。AQ 就麻煩一些，原本用 Q 踢腳領先，現在反而被 AT 超過去。',
-      '再看沒發 T 的情況。兩家一路過到河牌，公牌發兩張無關的小牌，KQ 還是會輸給 AT，AQ 卻能贏。把 AT 打掉，KQ 有機會直接拿到一個原本輸掉的底池。',
+      '回到 A☘️5☘️。假設兩家都過到底，後面依序發 2♠️、3❤️。KQ 會輸給 A5，AQ 卻能用較大的踢腳贏下來。',
+      '所以打掉 A5，KQ 能提前拿到一個原本可能輸掉的底池。AQ 的好處主要是不用擔心對方補到一對 5 或後門同花。',
       '把同樣的問題問遍所有棄牌裡沒中對的 Ax。排除 AA、AJ、A9、A7，依照 HJ 翻前開池、翻牌過牌再棄牌的比例來加總。BTN 拿 KQ，還有約 29 組這種牌可以打掉。拿 AQ，自己先擋掉一張 A，只剩約 23 組。'
     ],chart:chart('只讓 HJ 用這批會蓋的 A 高牌攤牌，BTN 能分多少？',()=>byHand((label,h)=>
       [label,subsetEquity(answer,h,'F',missedAce)]),
@@ -156,7 +164,7 @@ const kingQueen=scene('ip_field','king-queen',stab,kq,[answer,t87+'-X',j97,t87],
       '翻前只跟的比例決定這手牌能多常走到翻牌。混合策略之間很小的期望值差可能來自解算收斂誤差。','call')}
   ],
   rule:'兩張高牌想在有位置時下注，先找一手會被你打掉、攤牌又常贏你的牌。再問對方跟下來，你能靠哪張轉牌反超。',
-  transfer:'如果 HJ 在 J97 過牌後，常用 AT、A5 這類 A 高牌跟注，打 KQ 的好處會怎麼變？',
+  transfer:'如果 HJ 在 J97 過牌後，連 A5、A4 這些小踢腳的 A 高牌都常跟注，打 KQ 的好處會怎麼變？',
   resolution:'KQ 少了一批能立刻打掉的好牌，AQ 反而有機會讓踢腳較小的 A 高牌付錢。接著要看轉牌哪些牌還能打第二槍。這個調整方向只針對多跟的組合，沒有假設對手其他回應也跟著改變。'
 });
 
