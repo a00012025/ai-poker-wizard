@@ -32,13 +32,19 @@ function cinema(context){
     frame=0;
     if(!motion.matches||context.isContextLost())return;
     const box=flight.getBoundingClientRect();
-    const t=THREE.MathUtils.clamp(-box.top/Math.max(1,box.height-height),0,1);
+    const progress=THREE.MathUtils.clamp(-box.top/Math.max(1,box.height-height),0,1);
+    // Preserve the original camera speed through the plunge.
+    const t=progress*.85;
     flight.style.setProperty('--fade',smooth(.01,.115,t));
     flight.style.setProperty('--night',smooth(.28,.43,t));
     flight.style.setProperty("--flare",smooth(.27,.292,t)*(1-smooth(.292,.34,t)));
     flight.classList.toggle('inside',t>.11);
-    flight.parentElement.style.setProperty('--reveal',smooth(.89,1,t));
-    if(box.bottom<0||t===1)return;
+    const open=smooth(.90,1,progress);
+    flight.parentElement.style.setProperty("--opening",open);
+    flight.parentElement.style.setProperty("--remaining",Math.max(0,box.bottom-height)+"px");
+    flight.style.setProperty("--spark",smooth(.855,.90,progress)*(1-open));
+    flight.classList.toggle("finished",progress>=.999);
+    if(box.bottom<0||progress===1)return;
     const intro=Math.min((now-started)/1000,3.5);
     uniforms.phase.value=THREE.MathUtils.clamp((t-.43)/.31,0,1);
     uniforms.opacity.value=smooth(.38,.51,t);
@@ -54,7 +60,7 @@ function cinema(context){
   }
   function resize(){
     if(!motion.matches||context.isContextLost()){
-      flight.classList.remove('ready','inside');
+      flight.classList.remove("ready","inside","finished");
       flight.style.removeProperty('--fade');
       flight.style.removeProperty('--night');
       flight.style.removeProperty("--flare");

@@ -26,19 +26,28 @@ test('scrolling through the deck reveals navigation, with no pinned transition i
   await page.evaluate(()=>new Promise(requestAnimationFrame));
   assert.equal((await deck.boundingBox()).y,0);
   await title.waitFor({state:"hidden"});
-  for(const phase of [.56,.86]){
+  for(const phase of [.56,.86,.94,.86]){
     await page.evaluate(p=>{
       const travel=document.getElementById("tools").offsetTop;
       scrollTo(0,p*travel);
       return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
     },phase);
     assert.equal((await deck.boundingBox()).y,0);
+    const revealed=await page.evaluate(()=>document.elementFromPoint(innerWidth/2,innerHeight/2).closest("#tools")!==null);
+    assert.equal(revealed,phase===.94,"the slit should expose the tools and close on reverse scroll");
+    if(phase===.94){
+      assert.ok(await page.evaluate(()=>!document.elementFromPoint(innerWidth/2,innerHeight*.95).closest("#tools")),
+        "the lower edge stays dark while the horizontal seam opens");
+    }
   }
   await page.evaluate(()=>scrollTo(0,0));
   await title.waitFor({state:"visible"});
   await page.goto("https://ai-poker-wizard.app/#mcp");
   await deck.waitFor({state:"visible"});
   assert.ok(Math.abs((await page.locator("#mcp").boundingBox()).y)<2);
+  await page.evaluate(()=>document.fonts.ready);
+  assert.ok(await page.evaluate(()=>["Cinzel","APW Ming"].every(name=>
+    [...document.fonts].some(face=>face.family.replaceAll('"',"")===name&&face.status==="loaded"))));
   assert.deepEqual(errors,[]);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:360,height:800});

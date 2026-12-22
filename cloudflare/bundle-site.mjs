@@ -119,7 +119,7 @@ export async function bundleSiteModules() {
   const entry=await build({
     entryPoints:[new URL('site.js',import.meta.url).pathname],
     bundle:true,format:'esm',target:'es2022',write:false,minify:true,charset:'utf8',
-    loader:{'.png':'binary','.webp':'binary'},external:['./study-pages.js','./study-program.js'],
+    loader:{'.png':'binary','.webp':'binary','.woff2':'binary'},external:['./study-pages.js','./study-program.js'],
   });
   const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
   const report=census([...decisions].flatMap(name=>Object.values(files.get(name))));
