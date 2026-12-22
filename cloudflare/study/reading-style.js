@@ -34,7 +34,7 @@ export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+famil
 .lab label{display:block;margin:16px 0}
 .lab input{display:block;width:100%;margin:16px 0}
 .lab output{font-variant-numeric:tabular-nums;font-size:18px}
-.lead-in h2,.transfer h2{font-size:21px;color:var(--mint);line-height:1.65;text-wrap:pretty}
+.lead-in h2,.transfer h2{font-size:21px;color:var(--mint);line-height:1.65}
 .passage h2{font-size:clamp(22px,2.1vw,26px);line-height:1.55;margin-bottom:15px}
 .chart{padding:24px 26px;margin:26px 0 24px;background:var(--paper);border-radius:14px;font-size:16px;container-type:inline-size;break-inside:avoid}
 .chart figcaption{font-size:17px;font-weight:680;margin-bottom:19px;line-height:1.6;text-wrap:pretty}

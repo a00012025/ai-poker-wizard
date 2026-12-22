@@ -17,7 +17,7 @@ export const layout=rangeStyle+`
 #reader-wait{position:fixed;z-index:12;inset:auto 50% 24px auto;translate:50% 0;width:max-content;max-width:90%;padding:12px 20px;border:1px solid var(--stroke);border-radius:12px;background:var(--paper);box-shadow:0 5px 24px #0005}
 #reader-wait button{margin-top:10px}
 button,input,select,textarea{-webkit-tap-highlight-color:transparent}
-.inline-cards{display:inline-block;white-space:nowrap}.inline-cards .spade{filter:brightness(0) invert(.92)}
+.inline-cards{white-space:nowrap}.inline-cards .spade{filter:brightness(0) invert(.92)}
 .ink-s{color:var(--card-ink)}.ink-h{color:#bf2445}.ink-d{color:#205fc4}.ink-c{color:#007654}
 .fx-cards{display:flex;align-items:center;gap:4px;flex:none;padding-inline:5px}
 .fx-cards>span{display:grid;justify-items:center;align-content:center;background:var(--card);border-radius:6px;width:clamp(34px,3.3vw,44px);height:clamp(52px,4.9vw,66px);box-shadow:0 3px 0 #b9c8e0,0 7px 14px #050a1640}

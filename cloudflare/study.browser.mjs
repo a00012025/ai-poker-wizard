@@ -473,13 +473,45 @@ test('copy follows the selected tool state, and the text index remains usable wh
   assert.match(await page.locator('h1').textContent(),/權益/);
 });
 
+function cardLines(cards,withMark=false){
+  const measured=[];
+  for(const card of cards){
+    const text=card.nextSibling;
+    if(withMark&&(text?.nodeType!==Node.TEXT_NODE||!/^[，。？！、]/.test(text.data)))continue;
+    const range=new Range();
+    range.selectNodeContents(card);
+    if(withMark)range.setEnd(text,1);
+    // Filtered spades may paint in a separate box on the same line.
+    const boxes=[...range.getClientRects()].filter(box=>box.width);
+    const fits=boxes.length>0&&Math.max(...boxes.map(box=>box.top))<Math.min(...boxes.map(box=>box.bottom));
+    measured.push({sample:range.toString(),fits});
+  }
+  return measured;
+}
+
 test('dark prose keeps spades visible and card ranks together while retaining the requested symbols',async t=>{
   const page=await article(t,'core-rfi',320);
   const hand=page.locator('.reading-title p bdi').first();
-  assert.equal(await hand.count(),1);
-  assert.equal(await hand.textContent(),'A♠️9🔷');
-  assert.ok(await hand.evaluate(el=>el.getClientRects().length===1&&getComputedStyle(el.querySelector('.spade')).filter!=='none'));
+  assert.deepEqual(await hand.evaluateAll(cardLines),[{sample:'A♠️9🔷',fits:true}]);
+  assert.ok(await hand.locator('.spade').evaluate(el=>getComputedStyle(el).filter!=='none'));
   assert.equal(await page.locator('.pocket .spade').count(),0);
+});
+
+test('a card and the punctuation immediately following it stay together in phone headings and prose',async t=>{
+  const page=await article(t,'core-turn-xrc',390);
+  const result=await page.locator('.reading-column :is(h2,p) .inline-cards').evaluateAll(cardLines,true);
+  assert.ok(result.length);
+  assert.deepEqual(result.filter(row=>!row.fits),[]);
+});
+
+test('the short opening question avoids a one or two character line on a small phone',async t=>{
+  const page=await article(t,'core-turn-xrc',320);
+  assert.ok(await page.locator('.lead-in h2').evaluate(el=>{
+    const range=new Range();
+    range.selectNodeContents(el);
+    const lines=range.getClientRects();
+    return lines.length>0&&lines[lines.length-1].width>=3*parseFloat(getComputedStyle(el).fontSize);
+  }));
 });
 
 test('bounty chart fits narrow labels, keeps selections and explains a reversal on a call',async t=>{
