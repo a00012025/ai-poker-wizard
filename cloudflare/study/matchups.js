@@ -129,7 +129,7 @@ export function matchups(el,preset){
     const coverage=matches.filter(x=>x.depth===s.depth&&x.pot===s.pot&&x[s.role].groups).length;
     const value=(a,b)=>get(s,a,b)?.[s.role].groups?.[s.family]?.[s.metric];
     const chart=error?'':subset?checkedPanel(subset,s.family):positionPanel(s,m);
-    const depths=error||subset?'':depthPanel(s,palette(s.metric));
+    const depths=error||subset?'':depthPanel(s);
     const available=!error&&!subset&&hasSpread(m,s.role);
     if(!available)s.spread=undefined;
     const link=()=>share(reportHash(m,s.role,s.family,s.metric,s.spread).replace('#matchups/','report/'));
@@ -137,7 +137,7 @@ export function matchups(el,preset){
     el.innerHTML=`<section class="atlas"><div class="eyebrow">單挑翻牌　/　ChipEV</div>
       <h1>單挑翻牌的位置比較</h1>
       <div class="filters controls">${selectControl(s,'pot','底池',potNames)}
-      ${selectControl(s,'depth','碼量',Object.fromEntries([...new Set(matches.map(x=>x.depth))].map(d=>[d,d+'bb'])))}
+      ${selectControl(s,'depth','碼量',Object.fromEntries([...new Set([s.depth,...matches.map(x=>x.depth)])].map(d=>[d,d+'bb'])))}
       ${positionControls(s)}
       ${selectControl(s,'role','行動者',{oop:'OOP 先行',ip:'OOP 過牌後 IP'})}
       ${selectControl(s,'family','翻牌',display)}${selectControl(s,'metric','比較項目',metrics)}</div>
@@ -169,7 +169,8 @@ export function matchups(el,preset){
     if(key){updateFilter(s,key,e.target.value);paint();el.querySelector('[data-filter="'+key+'"]').focus({preventScroll:true});}
   };
   el.onclick=e=>{
-    const button=e.target.closest('button');
+    const mark=e.target.closest('[data-depth-mark]');
+    const button=mark?el.querySelector('[data-sweep="'+mark.dataset.depthMark+'"]'):e.target.closest('button');
     if(!button||!button.matches("[data-pot],[data-pair],[data-sweep]"))return;
     const {pair,pot,depth}=button.dataset;
     if(button.dataset.sweep){

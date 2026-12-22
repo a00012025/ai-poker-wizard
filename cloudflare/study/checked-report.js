@@ -28,9 +28,10 @@ export function checkedScope(p,family){
   const anomaly=p.diagnostics.overOne.filter(here).map(e=>
     boardText(e.board)+' 的兩家權益相加為 '+e.sum+'%，偏離 100%。組內平均沿用原報表，這張牌的權益不適合用來推論兩家牌力。');
   const scope=family==='all'?'全部翻牌':'這個牌面家族';
-  const title=skipped.length?p.oop+' 在 '+skipped.length+' 類翻牌從不過牌':'這個家族都有過牌後的解';
+  const title=skipped.length===1?'有一種翻牌，'+p.oop+' 會全部下注':skipped.length?
+    '有 '+skipped.length+' 種翻牌，'+p.oop+' 會全部下注':'這個家族都有過牌後的解';
   const reason=skipped.length?
-    '遇到這些牌面，'+p.oop+' 都會先下注，'+p.actor+' 沒有面對過牌的決策。這些牌面不列入分母，不能把它們算成 '+p.actor+' 下注 0%。':
+    p.actor+' 在這裡沒有面對過牌的決策。計算下注率時要把這些牌面扣掉，不能當成 '+p.actor+' 下注 0%。':
     '其他家族有 '+p.excluded.length+' 類翻牌沒有過牌後的決策。';
   const sample=scope+'計入 '+sampleNote(group)+'。'+(family==='all'?'':'整份報表計入 '+sampleNote(all)+'。')+
     '按花色組合數加權，沒有再按手牌移除或過牌率加權。這份結果和全數 1,755 類的報表分開列出。';

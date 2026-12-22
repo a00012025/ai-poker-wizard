@@ -66,3 +66,24 @@ test('Depth comparison keeps both seats, pot, role, family and metric while open
   assert.doesNotMatch(depth,/data-sweep="60"/);
   assert.match(depth,/小注率/);
 });
+
+test('The chart for a tight small-bet band includes its two tick bounds and the actual prices that changed',()=>{
+  const html=panel('35/SRP/BTN/BB/ip/pairHigh/small');
+  assert.ok(html.includes('data-range-axis'));
+  const current=html.match(/data-current-depth[^>]*>([^<]+)/)?.[1];
+  assert.ok(current?.includes('35bb')&&current.includes('85.7%'));
+  assert.ok(html.includes('2.2bb')&&html.includes('2.3bb'));
+  assert.match(html,/35bb → 40bb/);
+});
+
+test('A short-handed price with two confirmed empty responses never falls back to a different active report',()=>{
+  for(const role of ['ip','oop']){
+    // No route is published for a pair of HTTP 204 responses. The research tool still allows the missing selection.
+    assert.equal(reportPreset('matchups/6/SRP/BTN/BB/'+role+'/all'),undefined);
+    const el={};
+    matchups(el,{depth:6,pot:'SRP',opener:'BTN',defender:'BB',role});
+    const missing=el.innerHTML;
+    assert.match(missing,/6bb/);
+    assert.doesNotMatch(missing,/class="report-figure"|data-checked-flops/);
+  }
+});
