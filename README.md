@@ -1,14 +1,39 @@
+<p align="center">
+  <a href="https://ai-poker-wizard.app/"><img src="cloudflare/deck.webp" width="300" alt="AI Poker Wizard 官網"></a>
+</p>
+
 # AI Poker Wizard
 
-AI Poker Wizard 是整合 [GTO Wizard（GTOW）](https://www.gtowizard.com/) 的個人化撲克教練。透過 [Telegram Bot](https://t.me/ai_poker_wizard_bot) 或 [Chrome 擴充功能](chrome-extension/README.md) 復盤手牌、找出反覆損失期望值的情境，並在 GTOW Trainer 練習。**僅供賽後使用。**
+**最懂你的個人化撲克成長系統**
 
-[公開 MTT 學堂](https://ai-poker-wizard.app/study) 可依碼量、位置、行動線與翻牌結構學習。詳見[資料口徑與更新方式](docs/MTT_STUDY.md)。
+從第一張起手牌表到自己的每週訓練計畫，AI Poker Wizard 陪你學策略、問原因、練決策。打完牌，把牌局帶回來，讓 AI 教練和實戰數據幫你決定下一步該練什麼。
 
-每位選手可用自己的 GTOW 帳號與訂閱管理個人帳本、追蹤訓練進度，並在 Telegram 收到週報。
+[官網](https://ai-poker-wizard.app/) · [免費 MTT 學堂](https://ai-poker-wizard.app/study) · [Telegram 教練](https://t.me/ai_poker_wizard_bot) · [Chrome 側欄](chrome-extension/README.md#安裝) · [MCP 設定](#在-chatgpt-或-claude-設定賽後複盤-mcp) · [常用指令](#常用指令)
 
-成效看同類情境在真實線上牌局中每 100 次決策的期望值損失（EV loss）是否下降，以及改善能否歸因於訓練。統計須附樣本數，排除低信心及不適合評分的決策。練習分數只用於追蹤訓練。
+**僅供賽後學習與訓練。** 請勿在對局進行中查詢策略。
+
+## 同樣是大盲防守，你該練哪一段？
+
+你和另一位牌手都在大盲位損失不少籌碼。你可能面對按鈕位加注時跟得太寬，他卻是在跟注後遇到翻牌圈小注時棄牌太多。先把這兩個決策拆開，才知道時間該花在哪裡。
+
+| 你想解決的問題 | 可以怎麼做 |
+| --- | --- |
+| **學觀念**　按鈕位能開多寬？ | 在多桌錦標賽（MTT）學堂切換位置、碼量與賽段，從[按鈕位開池的實例](https://ai-poker-wizard.app/study/lesson/approach-open-button)讀起。 |
+| **查策略**　這手跟注和加注差多少？ | 用自己的 [GTO Wizard（GTOW）](https://www.gtowizard.com/) 帳號查詢求解器（Solver）結果，比較各打法的頻率與期望值（EV）。 |
+| **做練習**　哪些牌剛好在跟注邊界？ | 在 Chrome 側欄選取決策點，建立同類情境的專項練習（Drill），到 GTOW Trainer 反覆作答。 |
+| **問教練**　我的推理漏掉了什麼？ | 把賽後截圖和當時的想法傳給 Telegram 教練，逐街檢討，再追問對手換個下注尺度會怎樣。 |
+| **找漏洞**　這是偶發失誤，還是反覆出現的問題？ | 把線上手牌匯入個人決策帳本，依行動路線分組，對照樣本數與累積 EV 損失。 |
+| **排課表**　下週先練翻牌前還是翻牌後？ | 用 `/plan` 看每週訓練重點，從 `/queue` 回到待練的牌局，搭配 `/today` 每天兩組各 50 手的練習。 |
+
+**怎麼知道練習有用？** 用 `/training` 追蹤練習成績。新的線上牌局匯入後，再看週報中同類情境每 100 次決策的 EV 損失是否下降。對照訓練內容和樣本數，判斷改善能否歸因於練習。統計排除低信心、不適合評分的決策及線下手牌。
 
 ## 快速開始
+
+- **先讀一課**　[公開學堂](https://ai-poker-wizard.app/study)免登入，收錄超過 600 篇教材（含歸檔）。想知道圖表怎麼來的，可看[資料口徑與更新方式](docs/MTT_STUDY.md)。
+- **先找教材問 AI**　按下方 [MCP 設定](#在-chatgpt-或-claude-設定賽後複盤-mcp)連接 ChatGPT 或 Claude。搜尋文章只需本人 Telegram 授權。
+- **用自己的手牌訓練**　準備 Telegram、桌面版 Chrome 和本人 GTOW 帳號。解庫範圍和練習功能依訂閱而定。
+
+### 配對 Telegram 與 Chrome 側欄
 
 1. 在桌面版 Chrome 116 以上[安裝擴充功能](chrome-extension/README.md#安裝)，私訊 [@ai_poker_wizard_bot](https://t.me/ai_poker_wizard_bot) 輸入 `/pair`。五分鐘內將 12 碼配對碼貼到擴充功能，確認同步說明並登入自己的 GTOW。
 2. 確認「帳號與同步」顯示同步成功。傳一手已結束的牌給 Bot，或開啟側欄，輸入手牌與自己的判斷後查詢。
@@ -17,7 +42,7 @@ AI Poker Wizard 是整合 [GTO Wizard（GTOW）](https://www.gtowizard.com/) 的
 
 ### 在 ChatGPT 或 Claude 設定賽後複盤 MCP
 
-MCP（Model Context Protocol）讓聊天助手呼叫唯讀的複盤工具。名稱填 `AI Poker Wizard`，伺服器網址填 `https://mcp.ai-poker-wizard.app/mcp`。兩者都選 **OAuth**，使用平台的用戶端身分文件（CIMD）自動設定，不需填 Client ID 或 Client Secret。
+MCP（Model Context Protocol）讓聊天助手用唯讀工具搜尋教材與查詢賽後策略。個人帳本和訓練計畫請在 Telegram 查看。名稱填 `AI Poker Wizard`，伺服器網址填 `https://mcp.ai-poker-wizard.app/mcp`。兩者都選 **OAuth**，使用平台的用戶端身分文件（CIMD）自動設定，不需填 Client ID 或 Client Secret。
 
 - **[ChatGPT](https://developers.openai.com/plugins/deploy/connect-chatgpt)** 開啟 Plugins → ＋ → Add custom MCP server，輸入名稱與網址，選 OAuth，若有註冊方式選 CIMD。閱讀風險提示後按 Create as a plugin，確認工具並安裝。新對話中輸入 `@` 選取 AI Poker Wizard。
 - **[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)** 開啟 Connectors → ＋ Add → Add custom connector，輸入名稱與網址，選 OAuth → Claude’s OAuth client (CIMD)，新增後按 Connect。在對話的 ＋ → Connectors 啟用。
@@ -61,7 +86,7 @@ Telegram 私訊與從 Bot 發起的匯入可在授權到期後按需換發。自
 - 自動重建場次，完成後可立即復盤最近一場。
 - 無效、低信心或無法誠實還原的 decision 會被隔離，不污染正式統計。
 
-### 4. 從漏洞產生訓練處方
+### 4. 從實戰漏洞安排專項訓練
 
 - `/review`：復盤最近 online session 最昂貴的決策。
 - `/sessions`：查看近期 online sessions，點選後重新產生該場復盤。
