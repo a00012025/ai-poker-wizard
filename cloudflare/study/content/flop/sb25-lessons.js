@@ -3,10 +3,11 @@ import {rate} from '../../third-weights.js';
 import {gap} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {versus as branch,percent} from '../core/defence-ranges.js';
+import {hijack,cutoff as co} from '../preflop/sb25-branches.js';
 import {count,showdown} from './deep-family.js';
 import {caller,equity,group,larger,round,sample,shares,sizes,topPair,versus} from './short-report-study.js';
 
-const seats=['UTG+1','LJ','CO','BTN'];
+const seats=['UTG+1','LJ','HJ','CO','BTN'];
 const three=(opener,family,depth=25)=>({depth,pot:'3bet',opener,defender:'SB',role:'oop',family,spread:'matched'});
 const sb=(seat,depth=25)=>'d'+depth+'-'+seat+'-SB-2';
 const bySeat=read=>seats.map(seat=>[seat,read(seat)]);
@@ -16,7 +17,7 @@ const bySeat=read=>seats.map(seat=>[seat,read(seat)]);
 const facingJam={
   'UTG+1':'br-d25-UTG+1-SB-2-RAI-F',
   LJ:'x-MTTMRonlyGeneral-25.0-F-F-R2.1-F-F-F-RAI-F',
-  CO:'x-MTTMRonlyGeneral-25.0-F-F-F-F-R2.1-F-RAI-F',
+  HJ:hijack.jam,CO:co.jam,
   BTN:'x-MTTMRonlyGeneral-25.0-F-F-F-F-F-R2.1-RAI-F'
 };
 const facingFour=m=>'br-'+caller(m)+'-RAI';
@@ -53,8 +54,9 @@ const overpair='TsTc',nineHigh='9h8d2c',eightHigh='8h6h3d';
 export const sb25Lessons=[
   lesson('sevens',early,'77',{
     title:'只差一個位置，小盲的 77 怎麼從一次不推變成每次都推？',
-    tags:['LJ','CO','BTN','口袋對','棄牌率','跟推'],
-    extra:[facingFour(early),...seats.slice(1).map(o=>sb(o)),...Object.values(facingJam)],
+    tags:['LJ','HJ','CO','BTN','口袋對','棄牌率','跟推'],
+    extra:[facingFour(early),...seats.slice(1).map(o=>sb(o)),...Object.values(facingJam),hijack.raise],
+    focusByNode:{[hijack.raise]:'KQo'},
     intro:'八人桌，大家都是 25bb。UTG+1 開到 2.1bb，一路蓋到小盲，你拿到 7♠️7☘️。可以補 1.6bb 平跟，也能加到 7.1bb，或直接推 25bb。現在讓 UTG+1 蓋掉，換他左手邊的 LJ 開，一樣 2.1bb。',
     question:'如果是因為後位比較常偷盲，所以 77 可以多推一點，LJ 面對全下應該比 UTG+1 常蓋牌吧？',
     feedback:'先讓大盲蓋掉。UTG+1 面對小盲全下，棄牌率是 65.59%，LJ 卻是 64.91%。想知道 77 為什麼推得動，要看另外那三成多，兩家分別拿什麼跟。',
@@ -63,15 +65,16 @@ export const sb25Lessons=[
         '先把平跟、非全下 3bet 和直接全下加起來。從 UTG+1 一路換到按鈕，開池範圍從 20.67% 擴到 45.29%，多了一倍還有剩。小盲願意防守的牌卻始終只有四分之一左右。',
         '只看防守多少會漏掉最重要的變化。面對 UTG+1，小盲平跟 13.94%，全下 5.13%。換成按鈕，平跟剩 1.86%，全下卻有 19.11%。同樣四手挑一手，打起來完全是兩回事。'
       ],chart:chart('誰開到 2.1bb？小盲拿到牌後有多少會繼續',()=>bySeat(o=>round(100-rate(sb(o),'F'))),
-        '四次輪到小盲時，底池都是 4.6bb，大盲都還沒表態。開池的人換了，現在能直接贏走的籌碼一樣多。')},
+        '五次輪到小盲時，底池都是 4.6bb，大盲都還沒表態。從 LJ 換到 HJ，整體防守只多了 0.05 個百分點。')},
       {title:'拿 77 單獨看，改變得比整段範圍快',paragraphs:[
         '面對 UTG+1，小盲拿 77 有 69.5% 平跟，30.5% 加到 7.1bb。兩種打法的期望值都是 0.733bb，直接推只剩 0.674bb。換成 LJ，平跟能賺 0.981bb，加到 7.1bb 能賺 1.041bb，直接推是 1.056bb。',
         '多推的好處之一，是讓本來還有機會反超的牌馬上放棄。像 KQo 只要跑完五張公牌，對 77 還有約 46% 權益。兩家都開這手牌，也都會把它蓋給全下。既然兩邊都做得到，差別出在哪裡？'
       ],chart:chart('只看小盲拿到 77，面對各位置直接推的頻率',()=>bySeat(o=>rate(sb(o),'RAI','77')),
-        'LJ 這一格雖然全推，推和加到 7.1bb 只差 0.015bb。到了 CO，兩種加注只差 0.002bb，頻率的小幅變動不宜解讀成明顯優劣。','jam')},
+        'LJ 和 HJ 這兩格都全推。前者推比加到 7.1bb 多賺 0.015bb，後者比加到 6.6bb 多賺 0.008bb。兩種加注都很接近。','jam')},
       {title:'同樣三成多願意跟，裡面有幾手比 77 大？',paragraphs:[
         '先算最不想遇到的。88 到 AA 有七種，一種六組，兩家都會拿滿這 42 組跟注。扣掉手上的兩張 7，UTG+1 願意跟的牌約有 90 組，LJ 卻有 104 組。那 42 組大口袋對在 LJ 的跟注裡，占比就比較低了。',
-        'AJo 是差最多的一手。UTG+1 只跟 41%，約 4.92 組，LJ 十二組都跟。再看 66，UTG+1 蓋掉，LJ 願意跟 51.5%，多出 3.09 組。77 遇到 AJo 有約 55% 權益，遇到 66 更有約 82%。這兩筆跟注對小盲有利的程度也不一樣。'
+        'AJo 是差最多的一手。UTG+1 只跟 41%，約 4.92 組，LJ 十二組都跟。再看 66，UTG+1 蓋掉，LJ 願意跟 51.5%，多出 3.09 組。77 遇到 AJo 有約 55% 權益，遇到 66 更有約 82%。這兩筆跟注對小盲有利的程度也不一樣。',
+        '再往左一位，HJ 跟進來約 127 組。66 六組全跟，55 又多跟約 4.15 組。代價是現在連 KQo 都有 41.2% 願意接推，沒辦法每次都把兩張高牌趕走。小盲如果只加到 6.6bb，HJ 的 KQo 更有 82.8% 會跟進來看翻牌。'
       ],chart:chart('大盲已經蓋牌，小盲的 77 被開池者跟住時有多少攤牌權益？',()=>
         bySeat(o=>percent(branch(facingJam[o],'77','C').eq)),
         '按翻前跟注權重扣除衝突組合，再用兩手牌的模擬勝率加權。只估單挑攤牌。大盲仍可能跟推，完整期望值要回到小盲輪到行動時的解。')},

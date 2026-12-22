@@ -9,7 +9,7 @@ const figures=slug=>lessonFor(slug).sections.map(s=>s.chart.rows.map(([,value])=
 
 test('each additional chapter can replay its example and render its chart after the setup',()=>{
   assert.deepEqual(Object.fromEntries(['open','bb','threebet','squeeze'].map(topic=>
-    [topic,defenceLessons.filter(l=>l.topic===topic).length])),{open:4,bb:3,threebet:4,squeeze:3});
+    [topic,defenceLessons.filter(l=>l.topic===topic).length])),{open:6,bb:3,threebet:4,squeeze:3});
   assert.equal(new Set(defenceLessons.map(l=>l.id)).size,defenceLessons.length);
   for(const lesson of defenceLessons){
     const group=lessonSequence(lesson).map(id=>nodes[id]);
@@ -37,6 +37,39 @@ test('the SB chart distinguishes its overall increase in jams from KJs going the
   assert.deepEqual(denied,[48.64,39.81]);
   assert.deepEqual(called,[35.58,38.12,34.49,36.74]);
   assert.deepEqual(edge,[.039,-.002,-.001,.046]);
+});
+
+test('25bb small pairs leave the flat against CO even though the chance of two folds declines',()=>{
+  const [flat,bb,reshove,both,thin,alternatives,depth]=figures('sb-pairs');
+  assert.deepEqual(flat,[76,0,18,0]);
+  assert.deepEqual(bb,[29.18,21.47,92.91,91.05]);
+  assert.deepEqual(reshove,[40.67,45.41,48.05,84.04]);
+  assert.deepEqual(both,[59.78,59.29,59.89,59.36]);
+  // Removing 44 from the opener's call helps 22 and hurts 55.
+  assert.deepEqual(thin,[37.8,38.15,41.33,40.55]);
+  assert.deepEqual(alternatives,[.04,0,.145,.046]);
+  assert.deepEqual(depth,[.363,.145,-.003,-.064,-.319]);
+});
+
+test('T9s and 98s have nearly the same fold estimate, but removing 88 through TT reverses their equity order',()=>{
+  const [push,folds,pairs,called,back,price,depth]=figures('sb-connectors');
+  assert.deepEqual(push,[14.39,97.5,0,0]);
+  assert.deepEqual(folds,[59.67,58.89,59.39,58.91]);
+  assert.deepEqual(pairs,[38.87,17.81,48.9,38.93]);
+  assert.deepEqual(called,[37.15,36.44,37.02,37.6]);
+  assert.deepEqual(back,[0,6.5,82.5,100]);
+  assert.deepEqual(price,[1.478,1.16,-.003,-.14]);
+  assert.deepEqual(depth,[.001,.011,-.025,-.217]);
+});
+
+test('the same 542 flop can give SB three ranks of sets at 40bb and none at 25bb after a flat',()=>{
+  const decisions=lessonSequence(lessonFor('sb-pairs')).map(id=>nodes[id]);
+  for(const [depth,opened,flat] of [[25,'R2.1',0],[40,'R2.3',1]]){
+    const node=decisions.find(n=>n.depth===depth&&n.actor==='SB'&&n.line[0]==='F-F-F-F-'+opened+'-F');
+    const call=node.actions.findIndex(a=>a.code==='C');
+    for(const pair of ['55','44','22'])assert.equal(node.hands[pair].freq[call],flat,pair);
+    assert.equal(node.hands.AA.freq[call],depth===25?.375:0);
+  }
 });
 
 test('opening, calling and raising ranges used in comparisons are replayable from the article',()=>{

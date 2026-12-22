@@ -97,7 +97,7 @@ export const topics=[
   {key:'small-depth-density',list:smallDeepLessons,
     name:'60 到 100bb，同樣開到 4bb',summary:'AK 少了三分之一，頂兩對的占比怎麼沒變？從 J62 與 T62 多出來的卡順、會輸給皇家同花順的 98，看到 654 面對過牌時還能排除哪些牌。'},
   {key:'sb25-sevens',list:sb25Lessons,
-    name:'25bb，小盲對四個位置的 3bet',summary:'從 77 要不要推、A9o 要打掉誰，追到 JJ 翻出超對。固定手牌換一張翻牌，再把籌碼挪到 20bb 或 30bb，看看哪些強牌還會留下來。'},
+    name:'25bb，小盲對五個位置的 3bet',summary:'從 77 要不要推、A9o 要打掉誰，追到 JJ 翻出超對。固定手牌換一張翻牌，再把籌碼挪到 20bb 或 30bb，看看哪些強牌還會留下來。'},
   {key:'reraise-depth-bb-kicker',list:[...bbCutoff,...bbHijack,...bbStraights,...bbButton],
     name:'大盲加回去以後，還能帶什麼牌到翻牌？',summary:'從 35bb 的 KQ 踢腳、40bb 的雙紅心和 60bb 的口袋 5，走到 100bb 的 3bet 和 4bet。每次換一張牌，找出哪幾手會改變兩家的打法。'},
   {key:'reraise-depth-broadway',list:[...reraiseThree,...reraiseWheel],

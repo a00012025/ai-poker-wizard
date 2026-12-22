@@ -19,9 +19,9 @@ function lesson(slug){
 const values=(slug,i)=>lesson(slug).sections[i].chart.rows.map(([,value])=>value);
 
 test('SB barely widens at 25bb but moves 77 from flat or raise against UTG+1 to a shove against LJ',()=>{
-  assert.deepEqual(values('sevens',0),[23.61,24.11,25.50,25.18]);
-  assert.deepEqual(values('sevens',1),[0,100,90,100]);
-  assert.deepEqual(values('sevens',2),[37.44,40.38,46.69,49.92]);
+  assert.deepEqual(values('sevens',0),[23.61,24.11,24.16,25.50,25.18]);
+  assert.deepEqual(values('sevens',1),[0,100,100,90,100]);
+  assert.deepEqual(values('sevens',2),[37.44,40.38,44.47,46.69,49.92]);
 });
 
 test('when LJ responds to 7.1bb an ace removes several shoves but also calls, so the shove share barely moves',()=>{
@@ -135,7 +135,7 @@ test('the large size difference on low flops at 30bb uses family means, separate
 
 test('all hands opened to 2.1bb have real weights at both 3bet sizes before comparing ranges',()=>{
   const all=[...new Set(sb25Lessons.flatMap(l=>l.nodeIds))];
-  for(const seat of ['UTG+1','LJ','CO','BTN']){
+  for(const seat of ['UTG+1','LJ','HJ','CO','BTN']){
     const opening='c25-'+seat,raise='d25-'+seat+'-SB-2';
     assert.ok(classes.every(h=>nodes[raise].hands[h]?.reach>0),seat);
     const ids=all.filter(id=>nodes[id].actor===seat&&nodes[id].parent===raise);
