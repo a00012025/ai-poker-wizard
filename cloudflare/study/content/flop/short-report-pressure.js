@@ -110,7 +110,7 @@ export const shortReportPressure=[
         '挑實戰牌複盤時，也記下有沒有等到過牌。只看自己抓到下注機會的那些牌，會把兩個情境看成差不多。','raise',' 次')}
     ],
     transfer:'50bb 開到 2.3bb，AK4 還是要先找 BTN 的 AA 和 KK 嗎？',
-    resolution:'這次兩手都不平跟，AKo 卻有約 6.53 組平跟。對面最強的牌從暗三條換回一批頂兩對，44 也還在。重新數一次，再選一手自己想打兩街的頂對。',
+    resolution:'這次這兩手都不平跟，三組 44 暗三條卻都還在。再數頂兩對。BTN 翻前約有 6.53 組 AKo 平跟。先不指定 UTG 的底牌，扣掉公牌 A❤️ 和 K🔷，七組不同花 AK 乘上 54.4%，約剩 3.81 組。重新數一次，再選一手自己想打兩街的頂對。',
     rule:'高牌對高牌，先查大口袋對有沒有慢打，再查不同花大牌留多少。固定自己的兩張牌，分開算能贏、會輸、可能分池的組合。'
   }),
   lesson('nines',nines,'JTs',{
@@ -161,7 +161,7 @@ export const shortReportPressure=[
       ],chart:chart('每發一百次，由 BTN 開第一槍的次數',()=>{
         const {peer,item}=sample(nines);
         return [['A98 彩虹',flow(dry,sample(dry).peer).second],['A98 雙紅心',flow(nines,peer).second],['A94 雙紅心',flow(nines,item).second]];
-      },'在 A98 上，複盤 J❤️T❤️ 時優先找對手先下注的牌。只練等到過牌如何下注，會錯過更常碰到的難題。','raise',' 次')}
+      },'這是對整段平跟範圍的先下注次數。指定你拿 J❤️T❤️ 後，對手能拿到的組合還會變。複盤這手牌，記得連面對下注一起練。','raise',' 次')}
     ],
     transfer:'30bb，UTG+1 開到 2.1bb，BTN 的兩組口袋對去哪了？',
     resolution:'88 有約 5.13 組平跟，99 有 4.14 組。翻出一張 8 和一張 9，兩手各剩一半，合起來又有約 4.64 組暗三條。換碼量要從這裡重畫範圍。',
