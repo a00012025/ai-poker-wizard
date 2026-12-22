@@ -201,7 +201,7 @@ export const followUps={
 
   'blinds-ip':[['postrange-connect','先打還是過牌'],['postrange-kicker','過牌後怎麼接']],
   'board-lead':[['lead-jam','換按鈕位接推'],['flop-depth-shove','改拿 K8'],['button-depth-straights','碼量再加深']],
-  'board-two-pair':[['bb-flop-gaps','從兩對換頂對'],['draw-aces','對手加大尺寸']],
+  'board-two-pair':[['bb-flop-gaps','從兩對換頂對'],['draw-aces','對手加大尺寸'],['reraise-depth-nine','換 3bet 池的 A9o']],
   'board-six-on-pairs':[['open-boundary-qq6','同樣是 QQ6'],['same-flop-pair','同樣是 J88']],
 
   'oop-field':[['utg-caller','換平跟位置'],['short-report-gap','拉回整組牌面']],
@@ -225,9 +225,9 @@ export const followUps={
   'blind-path-heart':[['bb-flop-heart','比較紅心聽牌'],['reply-check-raise','加注後再遇推']],
   'blind-path-eights':[['bb-flop-sevens','換成 77'],['raised-turn-eights','到轉牌看 88']],
 
-  'three-ip':[['reply-in-position','打完遇到加注'],['postrange-draw','換成兩頭順']],
+  'three-ip':[['reply-in-position','打完遇到加注'],['postrange-draw','換成兩頭順'],['reraise-depth-broadway','比較 AA 和 KK']],
   'board-three-suits':[['utg-threebet-hearts','改成三張紅心'],['deep-three-flush','換成 A 高同花']],
-  'board-three-price':[['raise-last-jack','AJ 加完遇推'],['deep-reply-backdoors','換到 4bet 池']],
+  'board-three-price':[['raise-last-jack','AJ 加完遇推'],['deep-reply-backdoors','換到 4bet 池'],['reraise-depth-tens','看 TT 擋掉哪些牌']],
   'board-heart-kicker':[['deep-three-hearts','頂對換踢腳'],['three-boundary-queen','紅心換到 A']],
 
   'three-oop':[['post-initiative','先分清主動權'],['reply-pair','超對打完以後'],['report-sb-three','細看小盲']],
