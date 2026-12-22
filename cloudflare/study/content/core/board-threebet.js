@@ -11,7 +11,7 @@ const matchup={depth:30,pot:'3bet',opener:'HJ',defender:'BTN',role:'ip'};
 
 function threeSuits(){
   return scene('three_ip','three-suits',mono,'QsQc',[rainbow,tenth,quarter],{
-    title:'3bet 到 6.3bb，為什麼三黑桃只打一成池？',
+    replayFrom:rainbow,title:'3bet 到 6.3bb，為什麼三黑桃只打一成池？',
     aim:'從兩邊的強牌分布，推到小注能收到哪些牌，再看 QQ 被加注時還剩多少權益',
     tags:['30bb','3bet','HJ','BTN','三同花','小注','過牌加注'],
     matchup:{...matchup,family:'mono'},

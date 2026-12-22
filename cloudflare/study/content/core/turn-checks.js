@@ -4,15 +4,13 @@ import {jointDeal} from '../../deal-mass.js';
 import {suitDecision} from '../../suit-decisions.js';
 import {pct} from '../../frequency.js';
 
+import {percent,bets,size,rate,share} from './turn-measures.js';
+
 const topic='turn_xx';
 const tags=['轉牌','ChipEV','雙方過牌'];
-const percent=x=>+(100*x).toFixed(1);
-const bets=a=>a.code!=='X';
 const probe=id=>pct(id,bets);
 const previous=id=>nodes[id].parent;
 const checks=id=>nodes[previous(id)].actions.find(a=>a.code==='X').freq;
-const size=(id,code)=>nodes[id].actions.findIndex(a=>a.code===code);
-const rate=(id,c,code)=>percent(suitDecision(id,c).freq[size(id,code)]);
 const bet=(id,c)=>percent(1-suitDecision(id,c).freq[size(id,'X')]);
 const scene=(line,flop)=>line+'-'+flop+'-X-X-9c';
 const depths=[20,30,50];
@@ -21,8 +19,6 @@ const wet=['xx-9c',scene('c30-LJ','7d6c5c')];
 const prices=wet.map(k=>k+'-vs-R1p15');
 const byOpener=read=>seats.map((seat,i)=>['對 '+seat,read(wet[i])]);
 const byDepth=(ids,read)=>ids.map((id,i)=>[depths[i]+'bb',read(id)]);
-const share=(id,who,select)=>percent(jointDeal(id).find(s=>s.pos===who).rows
-  .reduce((sum,r)=>sum+(select(r)?r.weight:0),0));
 
 const position={
   id:'core-turn-check-position',topic,title:'開池位置往前移，大盲反而更常打？',
@@ -224,7 +220,7 @@ const blindPaths={
   id:'core-turn-check-blinds',topic,title:'兩條盲戰路線都打到 8bb，為什麼小盲一邊打七成、一邊只打三成？',
   aim:'從補盲、隔離加注、直接開池留下的牌，追到 7🔷6☘️5☘️9☘️ 的聽牌和薄價值',
   tags:[...tags,'30bb','SB','BB','盲戰','補盲'],focus:'JTo',spectrum:blinds[0],
-  nodeIds:[...blinds,...facing,'c30-SB','bc30-C-R3.5'],
+  replayFrom:blinds[1],nodeIds:[...blinds,...facing,'c30-SB','bc30-C-R3.5'],
   intro:'30bb，小盲補盲，大盲加到 3.5bb，小盲跟。第二手小盲直接加到 3.5bb，大盲跟。翻牌都是 7🔷6☘️5☘️，兩家過牌。到了 9☘️，底池都是 8bb，兩家都剩 26.5bb，而且同樣是小盲先講話。',
   question:'還記得翻前最後加注的是誰，有這麼重要嗎？',
   feedback:'假如只記得「小盲在這個轉牌可以打小注」，兩手很容易打得一模一樣。把翻前那個跟注找出來，看看是誰願意用一堆中小張，付到 3.5bb 看翻牌。',

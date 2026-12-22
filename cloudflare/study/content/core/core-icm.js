@@ -311,7 +311,7 @@ const squeeze={
   aim:'從兩家接推的範圍，判斷哪些牌適合直接全下',
   tags:[...tags,'Squeeze','CO','BTN','SB','BB'],focus:'JTs',
   thirdStudy:'third/11617/sq-SB/JTs/model/8011',
-  nodeIds:[sbVsTwo,sbVsCo,buttonVsCo,coVsJam,btnVsJam,'ai30-CO-sq',bbVsTwo,'as30-SB-sq','as30-SB','as30-BTN'],
+  replayFrom:sbVsCo,nodeIds:[sbVsTwo,sbVsCo,buttonVsCo,coVsJam,btnVsJam,'ai30-CO-sq',bbVsTwo,'as30-SB-sq','as30-SB','as30-BTN'],
   intro:'千人賽剩 152 人，CO 有 24bb，開到 2bb。你在 SB 有 36bb，後面 BB 有 34bb。先看 32bb 的 BTN 蓋牌，再把他的動作換成平跟。',
   question:'多一家平跟，SB 怎麼調整再加注的尺寸？',
   feedback:'BTN 跟進來，一方面讓底池多了 2bb，另一方面也多了一家可能接推的對手。看小盲怎麼取捨，得把小加注和全下分開。',

@@ -16,7 +16,7 @@ const squeezeSizes=[[20,2,5],[30,2.1,7.4],[50,2.3,8.1]];
 
 export const squeezeDefence=[
   {
-    slug:'squeeze-twos',title:'多一個小盲平跟，大盲的 22 怎麼反而不推了？',
+    slug:'squeeze-twos',replayFrom:'c50-BB-BTN',title:'多一個小盲平跟，大盲的 22 怎麼反而不推了？',
     aim:'分開算多一份籌碼對跟注和全下的影響，再從小盲平跟的口袋對找答案',
     tags:['20bb','30bb','50bb','BTN','SB','BB','squeeze','口袋對'],focus:'22',
     nodeIds:[squeeze,'c50-BB-BTN',blinds(30),'c30-BB-BTN',blinds(20),'d50-BTN-SB-2',squeeze+'-jam',squeeze+'-jam-F'],
@@ -83,7 +83,7 @@ export const squeezeDefence=[
     rule:'多一個人跟，先看全下和平跟哪個漲得快，再把平跟者會接全下的牌逐手放回去。'
   },
   {
-    slug:'squeeze-cutoff',title:'CO 拿 KQo，BTN 多跟一手，為什麼價格更好反而要棄牌？',
+    slug:'squeeze-cutoff',replayFrom:'d30-CO-BB-3',title:'CO 拿 KQo，BTN 多跟一手，為什麼價格更好反而要棄牌？',
     aim:'站回開池者的位置，比較大盲一般 3bet 和 squeeze 各自留下的牌',
     tags:['30bb','50bb','CO','BTN','BB','squeeze','4bet'],focus:'KQo',
     nodeIds:[cutoff(30)+'-raise','d30-CO-BB-3',cutoff(30),'c30-BB-CO','d30-CO-BTN-2',cutoff(50)+'-raise','d50-CO-BB-3','d50-CO-BTN-2',cutoff(50)+'-jam'],

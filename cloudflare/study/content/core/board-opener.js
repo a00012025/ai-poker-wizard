@@ -13,7 +13,7 @@ function coldCall(){
     aim:'比較五個開池位置和 BTN 留下的強牌，再安排沒位置時的過牌加注',
     tags:['30bb','50bb','SRP','UTG','UTG+1','LJ','HJ','CO','BTN','單 J / T','平跟'],
     matchup:{...field,family:'jack'},
-    intro:'30bb，前面蓋到 CO，CO 開 2.1bb，BTN 平跟，兩個盲位都蓋。翻牌沒 A、K、Q，只有一張 J 或 T 搭兩張小牌。開池的人有 AA 到 QQ，打個小注保護一下，聽起來很合理。',
+    intro:'30bb，先看 HJ 開到 2.1bb，只有 BTN 平跟。下一手把開池者換成 CO，其他條件都一樣。翻牌沒 A、K、Q，只有一張 J 或 T 搭兩張小牌。開池的人有 AA 到 QQ，打個小注保護一下，聽起來很合理。',
     question:'BTN 翻前有機會加注卻只跟，哪些強牌還留在他的範圍裡？',
     feedback:'這組翻牌，CO 平均只打 3% 多。把開池的人往前移到 UTG，尺寸和跟注位置都不動，平均下注卻超過六成。把這個差距拆成開池、跟注、過牌後的回應三個步驟來看。',
     sections:[

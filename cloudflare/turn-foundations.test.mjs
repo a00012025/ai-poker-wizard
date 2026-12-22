@@ -99,3 +99,40 @@ test('on 7659 a single eight completes the straight, the board itself is gapped'
     assert.doesNotMatch(body,/四張(?:牌)?(?:相?連在一起|連張)|四連面/);
   }
 });
+
+test('the king-high check-raise compares identical 13.3bb pots and only the final board card changes',()=>{
+  const {lesson,values}=series('raise-card','turn_xrc');
+  assert.deepEqual(lesson.nodeIds.slice(0,3).map(k=>{
+    const {board,pot,line}=nodes[k];return [board.slice(6),pot,line[1]];
+  }),['7c','9c','Ac'].map(t=>[t,13.3,'X-R1.15-R3.8-C']));
+  assert.deepEqual(values[0],[85.5,36.4,0]);
+  assert.deepEqual(values[1],[18.4,7.4,6,29.3]);
+  assert.deepEqual(values[2],[81,71.3,0]);
+  assert.deepEqual(values[3],[98.7,90.5,84.7]);
+  assert.deepEqual(values[4],[20.1,29,24.6]);
+});
+
+test('KQo misses the shallow flop after a preflop shove, while K9o and KJo reach all three turns',()=>{
+  const {lesson,values}=series('raise-depth','turn_xrc');
+  const [first,...rest]=lesson.nodeIds.slice(0,3).map(k=>nodes[k]);
+  assert.equal(first.hands.KQo,undefined);
+  assert.ok(rest.every(t=>t.hands.KQo.reach>0));
+  assert.deepEqual(values[0],[0,50.5,55.5]);
+  assert.deepEqual(values[1],[30.5,36.4,35.4]);
+  assert.deepEqual(values[2],[59.1,85.8,96.7]);
+  assert.deepEqual(values[3],[4.1,9,45.2]);
+  assert.deepEqual(values[4],[93.1,93.3,93.1]);
+});
+
+test('the blind isolation turn separates an earlier limp and a 3.5bb raise from the two field opens',()=>{
+  const {lesson,values}=series('raise-seats','turn_xrc');
+  const a=lesson.nodeIds.slice(0,3).map(k=>nodes[k]);
+  assert.deepEqual(a.map(t=>[t.actor,t.pot]),[['BB',13.3],['BB',13.3],['SB',19.9]]);
+  assert.deepEqual(a.at(-1).line[0].split('-').slice(-3),['C','R3.5','C']);
+  assert.deepEqual(values[0],[23.2,18.9,22.7]);
+  assert.deepEqual(values[1],[36.4,38.7,83.1]);
+  assert.deepEqual(values[2],[71.3,5.4]);
+  assert.deepEqual(values[3],[31.1,36.3,41.3]);
+  assert.deepEqual(values[4],[57,50.5,56.7]);
+  assert.deepEqual(values[5],[91.6,92.1,1]);
+});

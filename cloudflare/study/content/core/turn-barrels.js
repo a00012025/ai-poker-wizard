@@ -1,8 +1,7 @@
 import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {pct} from '../../frequency.js';
-import {jointDeal} from '../../deal-mass.js';
-import {suitDecision} from '../../suit-decisions.js';
+import {bets,margin,rate,share,win} from './turn-measures.js';
 
 const topic='turn_bc';
 const shared=['轉牌','ChipEV','下注被跟'];
@@ -13,18 +12,8 @@ const prices=seats.map(id=>id+'-vs-R7p9');
 const byStack=read=>third.map((id,i)=>[sizes[i]+'bb',read(id)]);
 const bySeat=(ids,read)=>ids.map((id,i)=>[nodes[seats[i]].actor,read(id)]);
 const pairExamples=[['Q🔷Q❤️','QdQh'],['J🔷J❤️','JdJh'],['T🔷T❤️','TdTh']];
-const bet=a=>a.code!=='X';
 const call=a=>a.code==='C';
 const raise=a=>a.code.startsWith('R');
-const freq=x=>+(100*x).toFixed(1);
-const share=(id,side,choose)=>freq(jointDeal(id)[side].rows.reduce((s,row)=>s+(choose(row)?row.weight:0),0));
-const idx=(id,code)=>nodes[id].actions.findIndex(a=>a.code===code);
-const rate=(id,c,code)=>freq(suitDecision(id,c).freq[idx(id,code)]);
-const ev=(id,c,take,alt)=>{
-  const h=suitDecision(id,c);
-  return +(h.ev[idx(id,take)]-h.ev[idx(id,alt)]).toFixed(3);
-};
-
 const depth={
   id:'core-turn-barrel-depth',topic,title:'轉牌同樣低於 A，為什麼 TT 一直打，QQ 卻停下來？',
   aim:'把翻牌下注固定在三分之一池，找出 20、30、50bb 第二槍先少掉哪些牌',
@@ -41,7 +30,7 @@ const depth={
         '如果在最淺那桌打 7.55bb，大盲跟進來，河牌只剩 8.65bb 可以放進 24.2bb。換到最深那桌，打差不多比例的 8.4bb，河牌還有 37.3bb 可以打進 26.9bb。',
         '兩邊發的公牌一模一樣，轉牌打完以後，深碼那桌承受的河牌壓力卻大得多。先看 BTN 的整段範圍怎麼調整。'
       ],
-      chart:chart('BB 再過牌，BTN 在 9☘️ 打第二槍的比例',()=>byStack(id=>pct(id,bet)),
+      chart:chart('BB 再過牌，BTN 在 9☘️ 打第二槍的比例',()=>byStack(id=>pct(id,bets)),
         '20bb 時四手約打三手。50bb 時只略多於一半，還有 14.5% 拿去打 12.6bb 的超池下注。','raise')
     },
     {
@@ -51,7 +40,7 @@ const depth={
         '以 QQ 為例。它贏過一對 9、6、2 和沒中三條、點數比它小的口袋對，但會輸給任何一張 A。對手有時過牌跟注，有時過牌加注。後手越深，拿這種牌把底池做大，越需要先想好自己肯付多少錢到攤牌。',
         '把相同條件換成 JJ，三格分別打 99.8%、95.7%、44.1%。再降到 TT，三格卻都打到接近 100%。這一段沒有照著牌力從弱到強依序拿掉。'
       ],
-      chart:chart('BTN 的 QQ 打第二槍的頻率',()=>byStack(id=>pct(id,bet,'QQ')),
+      chart:chart('BTN 的 QQ 打第二槍的頻率',()=>byStack(id=>pct(id,bets,'QQ')),
         '50bb 的 QQ 幾乎全部過牌。若只看 TT 這一手，很容易以為口袋對到了 9☘️ 都應該繼續收錢。','raise')
     },
     {
@@ -62,7 +51,7 @@ const depth={
         '再換成 Q♠️J☘️。面對 TT，六張牌都還有用。面對 QQ，出 Q 讓你拿到三條，出 J 還是你比較大。剝奪權益這件事，得看你拿的是哪一對、想趕走的剛好又是哪兩張牌。'
       ],
       chart:chart('50bb 這三手牌在轉牌的攤牌權益',()=>pairExamples.map(([name,c])=>
-        [name,freq(suitDecision(third[2],c).equity)]),
+        [name,win(third[2],c)]),
         '平均只差不到半個百分點。藏在平均裡的是每一手對手蓋牌時，TT 和 QQ 各自省下了多少被反超的機會。')
     },
     {
@@ -84,7 +73,7 @@ const depth={
         '把剛才的例子串起來，牌越小，有些蓋掉的高牌本來有更多勝率。牌越大，免費發牌的代價變小，也更適合在對手河牌主動下注時接住一部分詐唬。這個解釋能對上方向，至於每一項各貢獻多少 EV，要改變對方策略重新求解才看得出來。'
       ],
       chart:chart('50bb 打 8.4bb 的 EV 減掉過牌 EV',()=>pairExamples.map(([name,c])=>
-        [name,ev(third[2],c,'R8.4','X')]),
+        [name,margin(third[2],c,'R8.4','X')]),
         '三手牌中間的 JJ 正落在兩個行動的交界。千分之一個大盲的差距也可能來自求解精度。','raise','bb')
     }
   ],
@@ -109,7 +98,7 @@ const position={
         '到了 9☘️，兩個開池位置選擇下注的頻率，差不到一個百分點。你認為兩邊既然打得一樣常，接下來的手牌分布應該也很像嗎？',
         '把別的尺寸暫時拿掉。BTN 有 40.1% 的牌打 7.9bb，LJ 只有 28.8%。例如 A8s 在 BTN 每次都選這個大小，在 LJ 卻只有約 29%。大盲看到的是哪個尺寸，就該看哪些手牌真的會放進來。'
       ],
-      chart:chart('9☘️ 大盲過牌後，開池者所有下注合計',()=>bySeat(seats,id=>pct(id,bet)),
+      chart:chart('9☘️ 大盲過牌後，開池者所有下注合計',()=>bySeat(seats,id=>pct(id,bets)),
         '兩家下注頻率幾乎相同，拆到 7.9bb 卻差了 11 個百分點以上。拿所有下注的牌一起算，有些你在這一注根本碰不到。','raise')
     },
     {
@@ -119,7 +108,7 @@ const position={
         'BTN 先前用那個翻牌尺寸留下的 AKo，此時只剩 0.83 組。LJ 卻還有 3.70 組。乘上剛才的下注頻率，光 AKo，LJ 就放了 2.06 組進來，比 BTN 全部拿來打還多。',
         '再看分母。BTN 放進 7.9bb 的牌合計約 63.8 組，LJ 是 31.9 組。用各自的行動權重來算，還沒指定大盲的兩張牌時，AK、AQ、AJ 合計在 BTN 占 10.5%，到 LJ 就變成 31.5%。'
       ],
-      chart:chart('打到 7.9bb 的手牌裡，有 A 的比例',()=>bySeat(prices,id=>share(id,0,r=>r.key.includes('A'))),
+      chart:chart('打到 7.9bb 的手牌裡，有 A 的比例',()=>bySeat(prices,id=>share(id,nodes[nodes[id].parent].actor,r=>r.key.includes('A'))),
         'LJ 這個尺寸有一半帶 A，BTN 約三分之一。這裡也包含兩對、三條等比較強的牌，不能直接讀成一對 A 的比例。')
     },
     {
@@ -171,7 +160,7 @@ const three={
         '第二手，大盲先過牌。BTN 可以直接看轉牌，也可以下注，其中打 4.5bb 的只有 15.2%。對這一注，大盲有 67.2% 的牌選擇跟注。這次挑牌打進底池的是 BTN。',
         '兩邊都花了 4.5bb，看一眼大盲到了 9☘️ 的下注頻率，差了將近四十個百分點。兩棵樹允許的小注尺寸也有差別，先只比較打或過，再去找手牌的差異。'
       ],
-      chart:chart('轉牌 9☘️，大盲所有下注合計',()=>earlier.map((id,i)=>[histories[i],pct(id,bet)]),
+      chart:chart('轉牌 9☘️，大盲所有下注合計',()=>earlier.map((id,i)=>[histories[i],pct(id,bets)]),
         '翻牌主動下注被跟，大盲還會打四成。換成過牌跟注，到了轉牌幾乎整段都過。','raise')
     },
     {
@@ -182,7 +171,7 @@ const three={
         '這兩個變化加起來，對大盲的超對有什麼影響？先記得 8 沒有帶第二張梅花，也已經贏過一對 A。要等河牌的人，常常換成拿 AA 的那一方。'
       ],
       chart:chart('BTN 到轉牌的組合中，至少有一張 8 的比例',()=>earlier.map((id,i)=>
-        [histories[i],share(id,0,r=>r.key.includes('8'))]),
+        [histories[i],share(id,'BTN',r=>r.key.includes('8'))]),
         '同一個位置、同一個底池、同一張 9☘️。回到翻牌，把跟注換成主動小注，帶 8 的比例多了十三個百分點。')
     },
     {
@@ -204,7 +193,7 @@ const three={
         '三手都是頂對，沒有一張梅花。對大盲這次推進來的整段範圍，剛好只有 T 踢腳跨過跟注的門檻。'
       ],
       chart:chart('BTN 面對轉牌全下，這三手牌能分到多少底池',()=>made.map(([label,c])=>
-        [label,freq(suitDecision(allIn,c).equity)]),
+        [label,win(allIn,c)]),
         'Q❤️9❤️ 和 J❤️9❤️ 都幾乎全蓋，T❤️9❤️ 卻全部跟。把對方的牌翻開一副，就能看出其中一個原因。')
     },
     {
@@ -215,7 +204,7 @@ const three={
         '再回去看大盲實際會推的牌。像 Q♠️8☘️ 已經有順子，手裡還拿走了一張 8，河牌最多只能再發三張 8 當中的一張。對手拿什麼會改變我們能追上的牌數，所以最後還是回到整段推進來的牌看跟注 EV。這次把兩張紅心都換成方塊，剛才的結論也還在。'
       ],
       chart:chart('BTN 跟全下相對棄牌，能多拿幾個大盲',()=>[['J🔷9🔷','Jd9d'],['T🔷9🔷','Td9d']].map(([name,c])=>
-        [name,ev(allIn,c,'C','F')]),
+        [name,margin(allIn,c,'C','F')]),
         '這裡的贏輸以整段全下範圍計算。分池變獨贏只是其中一種配對下能明確算出的差異。','call','bb')
     }
   ],

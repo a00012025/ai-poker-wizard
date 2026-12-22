@@ -111,6 +111,7 @@ const middle=[['A♠️7☘️','As7c'],['A❤️7☘️','Ah7c']];
 
 function suits(){
   return scene('ip_blinds','suits',mono,'As7c',[rainbow,mono+'B',rainbow+'B'],{
+    replayFrom:rainbow,
     title:'K72 從彩虹變三黑桃，哪一種中對更想打大？',
     aim:'拆開總下注率、尺寸和被跟後的權益，判斷中對在收價值還是在保護',
     tags:['30bb','SRP','BTN','BB','三同花','阻擋效應'],
