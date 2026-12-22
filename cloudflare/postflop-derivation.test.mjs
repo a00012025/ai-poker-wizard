@@ -7,6 +7,8 @@ import {turnCourseCore} from './study/content/core/core-turn.js';
 import nodes from './study/data.js';
 import deals from './study/equity.json' with {type:'json'};
 import {boardText} from './study/notation.js';
+import {riverData} from './study/river-study.js';
+import {riverStats} from './study/river-display.js';
 
 const lessons=[...postflop,...fourbet,...turnCourse,...turnCourseCore];
 test('flop and turn labels match the boards in their solver branches',()=>{
@@ -20,6 +22,81 @@ function evidence(id,index=1){
   const chart=lesson.sections.filter(s=>s.chart)[index]?.chart;
   assert.ok(chart,id+' missing comparison '+index);
   return chart;
+}
+
+for(const [id,label,values] of [
+  // Hero holds AsKd. Count sets plus A6, then weaker top pairs, not a percentage of BB opens.
+  ['post-position','BB raises', [10.07,.43,.45,11.04]],
+  ['post-suits','AK on K72 monotone facing the combined raise range', [88.6,81.3,64.1,52.3]],
+  ['post-stacks','A5o versus the 55% pot bet at three depths and A6o at 50bb', [100,38.5,33,99.3]],
+  ['post-initiative','the 3-bettor leads and BTN calls with QJs by suit', [100,100,100,2.2]],
+  ['post-overpair','QQ then AA against the flat and direct shove, not all raises', [53.1,63.4,66.3,67.8]],
+  ['post-blinds','the remaining SB queens that shove after BB holds a diamond or club queen', [.856,.197,.555]],
+  ['post-turn-blinds','two pair and two different straights against SB calls', [54.8,73.6,85.8]],
+  ['post-barrel','88 versus K-high turn calls and all raises', [70.4,41.2]],
+  ['four-range','AK raises after the 10% pot bet with different kings blocked', [.521,.285,1.031,1.221]],
+  ['four-ace','AQ, AK, and 99 plus 88 check-raising after LJ blocks two kings or queens',
+    [3.67,1.57,1.22,2.25,1.36,1.36]],
+  ['four-wet','LJ facing the SB shove over 13.8bb only and the price of that call', [24.02,36.47,24.44]],
+]){
+  test(id+' isolates '+label,()=>{
+    const chart=evidence(id,3);
+    assert.deepEqual(chart.rows.map(([,v])=>v),values);
+  });
+}
+
+for(const [id,matchups] of [
+  ['post-barrel',[
+    ['QsQd','KcQh',1,0],['QsQd','KcQc',1,0],
+    ['8s8d','KcQh',10,0],['8s8d','KcQc',7,0]
+  ]],
+  ['post-turn-blinds',[
+    ['7h6h','AdAc',25,3],['6s5s','AdAc',25,3],
+    ['7h6h','9s8d',4,3],['6s5s','9s8d',4,3],
+    ['7h6h','Td7s',34,0],['6s5s','Td7s',32,0]
+  ]],
+  ['post-pair',[
+    ['KdJh','KsTs',27,14],['Kd9h','KsTs',3,18],
+    ['KdJh','KsQh',3,10],['Kd9h','KsQh',3,10]
+  ]],
+  ['turn-punt',[
+    ['QhQd','5s5d',42,0],['QhQd','6d6c',2,0],
+    ['AhKh','5s5d',42,0],['AhKh','6d6c',0,0]
+  ]],
+  ['turn-trap',[
+    ['AsAh','AcKh',44,0],['AsAh','9d9h',43,0],
+    ['6d6c','AcKh',44,0],['6d6c','9d9h',1,0]
+  ]],
+  ['turn-redraw',[
+    ['AhAd','KcQc',0,0],['AhAd','9d8d',0,3],
+    ['AhAc','KcQc',7,0],['AhAc','9d8d',9,2]
+  ]],
+  ['turn-pair-draw',[
+    ['8h7h','4s4d',14,0],['8h7h','AcKd',8,0],['8h7h','As5s',7,0],
+    ['9h8h','4s4d',42,0],['9h8h','AcKd',5,0],['9h8h','As5s',5,0]
+  ]],
+  ['turn-club',[
+    ['KcQc','AdAc',37,0],['KcQc','AhAs',44,0],
+    ['KdQd','AdAc',0,3],['KdQd','AhAs',0,4]
+  ]],
+  ['turn-air',[
+    ['QhJd','Ah7s',6,4],['QhJd','Ac7s',4,3],
+    ['QcJd','Ah7s',14,3],['QcJd','Ac7s',5,3]
+  ]],
+  ['four-wet',[
+    ['QhQd','9s9d',2,4],['QhQd','9d8d',0,3],['QhQd','AcKd',27,3],
+    ['QdQc','9s9d',10,3],['QdQc','9d8d',9,2],['QdQc','AcKd',28,3]
+  ]],
+]){
+  test(id+' lets the reader distinguish a winning river from a shared one',()=>{
+    const spec=lessons.find(l=>l.id===id).sections.find(s=>s.riverStudy)?.riverStudy;
+    assert.ok(spec);
+    const {hands:[ours,theirs],games}=riverData(spec);
+    for(const [our,their,wins,chops] of matchups){
+      const rows=games[ours.indexOf(our)][theirs.indexOf(their)];
+      assert.deepEqual(riverStats(rows).slice(0,3),[wins,chops,44-wins-chops]);
+    }
+  });
 }
 
 test('the position comparison isolates the 4.75bb c-bet for AKo and KQo on the same board',()=>{

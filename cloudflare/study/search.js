@@ -1,5 +1,6 @@
 import {matching} from './learning.js';
 import {articleLink,icon} from './navigation.js';
+import {spotPriority,spotQuery} from './spot-search.js';
 
 const preview=24;
 function lessonRows(list){
@@ -19,7 +20,7 @@ export function search(el,index){
   const expanded=new Set(history.state?.studyExpanded);
   const store=()=>history.replaceState({...history.state,studySearch:filters,studyExpanded:[...expanded]},'');
   el.innerHTML=`<section class="hub small-hub"><h1>搜尋課程 <output class="eyebrow"></output></h1>
-    <div class="filters search-filters"><input type="search" name="query" autocomplete="off" aria-label="搜尋課程" placeholder="搜尋手牌、牌面或主題，例如 A5s、765、泡沫…">
+    <div class="filters search-filters"><input type="search" name="query" autocomplete="off" aria-label="搜尋課程" placeholder="試試 30bb CO vs SB、A5s 或 765">
     ${select('position','位置',positions)}${select('depth','碼量',depths)}${select('mode','賽制',['ChipEV','ICM','PKO'])}</div>
     <div id="results"></div></section>`;
   const input=el.querySelector('input');
@@ -47,7 +48,14 @@ export function search(el,index){
     section.append(more);
   }
   function refresh(){
-    const matches=Object.values(filters).some(Boolean)?lessons.filter(l=>matching(l,nodes,filters)):lessons;
+    const spot=spotQuery(filters);
+    const matches=Object.values(filters).some(Boolean)?lessons.filter(l=>matching(l,nodes,filters,spot)):lessons;
+    if(spot){
+      // Keep syllabus order within each group. A direct replay comes
+      // before a chapter using this confrontation as a later comparison.
+      const primary=l=>l.nodeIds?.length?spotPriority(nodes[l.nodeIds[0]],spot):2;
+      matches.sort((a,b)=>primary(b)-primary(a));
+    }
     el.querySelector('output').textContent='共 '+matches.length+' 篇';
     out.replaceChildren();
     if(matches.length){

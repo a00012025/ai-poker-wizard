@@ -442,7 +442,7 @@ def verify_header(line, checked, proof):
     return dict(actor=actor, **summary), seats, codes
 
 
-def _side(line, checked, proof):
+def verified_side(line, checked, proof):
     side, seats, codes = verify_header(line, checked, proof)
     if "groups" in side:
         seen, count = verified_rows(proof["response"], seats, codes)
@@ -520,7 +520,7 @@ def replay(
                     _require(not required, "missing checkpoint report")
                     pending[number] = "missing"
                     continue
-                side = _side(line, k, proof)
+                side = verified_side(line, k, proof)
                 if "status" in side:
                     _require(
                         not required

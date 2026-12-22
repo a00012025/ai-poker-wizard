@@ -84,7 +84,9 @@ test('a lead, checked-to bet, check-raise and two checks preserve the exact pric
 
 test('a position change keeps a matching four-card board, then the flop, when available',()=>{
   const {current,spots,flops,turns,byRoute}=turnCompare();
-  assert.equal(spots.length,12);
+  const lowBoards=['c30-BTN','c30-LJ','c30-BB3','c30-SB','f80-co-btn','f80-lj-sb','c20-BTN','c50-BTN','limp','iso','hj','hj3'];
+  const rainbow=['srp50-co-bb','srp80-utg-bb','srp50-utg-btn','srp80-utg-btn','srp80-co-bb'];
+  assert.deepEqual(spots.map(s=>s.value).sort(),[...lowBoards,...rainbow].sort());
   assert.equal(current.spot.label,'30bb · BTN × BB · SRP');
   assert.equal(flops.find(x=>x.value==='Ks7s2s').label,'K♠️7♠️2♠️');
   assert.equal(turns.find(x=>x.value==='9c').label,'9☘️');
@@ -95,10 +97,18 @@ test('a position change keeps a matching four-card board, then the flop, when av
     const r=turnCompare(id).current;
     assert.equal(r.spot.id,value);
     if(['c20-BTN','c50-BTN'].includes(value))assert.equal(r.board,'Ks7s2s9c');
+    if(rainbow.includes(value))assert.equal(r.board,'Ks7d2h9c');
   }
   const kings=turnCompare('xr-Kd-X').spots;
   assert.equal(kings.find(s=>s.value==='c30-BTN').id,'xr-Kd-X');
-  for(const s of kings)assert.equal(turnCompare(s.id).current.flop,'7d6c5c');
+  for(const s of kings){
+    const next=turnCompare(s.id);
+    if(lowBoards.includes(s.value))assert.equal(next.current.flop,'7d6c5c');
+    else{
+      assert.ok(!next.flops.some(f=>f.value==='7d6c5c'));
+      assert.equal(next.current.board,'As7d2c4h');
+    }
+  }
 });
 
 test('same 1.9bb pot follows the right bettor when the turn pairs, bricks or makes a flush',()=>{

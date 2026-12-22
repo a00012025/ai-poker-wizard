@@ -1,6 +1,8 @@
 // Each core lesson (without "core-") points to a short, ordered list of
 // [advanced article id, what to compare]. Titles come from the articles.
 export const followUps={
+  'turn-king-second':[['king-second-aces','換拿 AA 和 77'],['king-second-seven','換 BTN 拿 76s'],['king-second-button','UTG 過牌後']],
+  'turn-king-draw':[['king-raised-deuce','兩對選尺寸'],['king-raised-pair','大盲過牌後'],['king-raised-price','拿 KJ 打小注']],
   // 等碼翻前，先比較同一位置的牌，再換碼量或行動者。
   'rfi':[['first-in','先看後面幾家'],['queen-nine','再看邊界牌'],['single-king-ten','縮到 16bb']],
   'rfi-lojack-fours':[['first-in','同一對換位置'],['open-price','再換開池尺寸'],['jam-fives','從反推者看']],
@@ -26,9 +28,11 @@ export const followUps={
 
   'open':[['utg-flat','變換防守位置'],['sb-queen','攤開接推範圍'],['jam-seats','換開池者看']],
   'defence-sb-kings':[['sb-jack','比較同花連張'],['sb-queen','改看不同花 A']],
-  'defence-sb-jacks':[['sb-ten','加注後遇到推'],['jam-jack','換開池者看']],
+  'defence-sb-jacks':[['sb-ten','加注後遇到推'],['jam-jack','換開池者看'],['sb25-jack','小盲拿 QJo 推誰']],
   'defence-button-trap':[['hj-co-tens','換到 CO'],['sb-aces','換到小盲']],
-  'defence-sb-depth':[['sb-six','比較棄牌率'],['deny-six','只換開池者']],
+  'defence-sb-depth':[['sb-six','比較棄牌率'],['deny-six','只換開池者'],['sb25-sevens','口袋對小一點改拿 77']],
+  'defence-sb-pairs':[['sb25-sevens','把 55 換成 77'],['sb25-low','小盲有沒有留下 TT']],
+  'defence-sb-connectors':[['sb25-nines','換成同花 A 看誰會跟'],['sb25-jack','往後再移一個位置']],
   'field-seats':[['utg-flat','比較整體防守'],['small-blind-reraise','換成 LJ 開池']],
   'field-lojack':[['small-blind-reraise','換到後位'],['hj-co-ace','再加深碼量']],
   'field-hijack':[['squeeze-trap','跟注後再推'],['field-squeeze-ten','看擠壓者的牌']],
@@ -40,7 +44,7 @@ export const followUps={
   'structure-small-pairs':[['deny-six','換開池者'],['sb-six','比較棄牌率'],['jam-fives','細看 55']],
   'structure-small-depth':[['sb-ace-five','拆開阻擋牌'],['sb-jack','比較同花連張']],
 
-  'bb':[['defend','固定跟注價格'],['defend-switch','多兩個大盲']],
+  'bb':[['defend','固定跟注價格'],['defend-switch','多兩個大盲'],['short-seats-eight','固定 98 換開池者']],
   'defence-bb-realization':[['tiny-open','縮到 10bb'],['defend-connectors','換成同花連張']],
   'defence-bb-threes':[['call-ten','換成不同花 K'],['jam-fold-checks','拆開推牌範圍']],
   'defence-bb-wheel':[['sb-ace-five','比較阻擋牌'],['three-jack-ten','換按鈕位接推']],
@@ -158,19 +162,25 @@ export const followUps={
   // 決賽桌。開池者、防守者和第三家各有自己的後續問題。
   'final-table':[['final-duel-cover','換成不同花 A'],['coverage-cap','看有效碼量']],
   'final-leader':[['coverage-seats','換成 45bb'],['seat-leader','移動第二大碼'],['rotation-cover','改看小口袋對']],
+  'final-button-edge':[['seat-six','同一手 A6o 換大盲'],['rotation-button','開完遇到推']],
+  'final-button-size':[['seat-nine','比較 A9s 和 A9o'],['seat-ace-queen','改看小盲的 AQs']],
   'final-short':[['seat-threes','短碼換座位'],['short-bounty-last-pair','加入賞金']],
 
+  'final-depth-ten':[['ft-depth-six','看 A6o 面對兩種 3bet'],['ft-depth-wheel','換到 15bb 前位'],['ft-depth-cutoff','追蹤 CO 的 K7s']],
+  'final-depth-position':[['ft-depth-lojack','換到 LJ'],['ft-depth-five','按鈕的 53s 與 74s'],['ft-depth-forty','盲戰的 40bb 全下']],
   'final-cross-depth':[['ft-cross-queen','改看 Q5s'],['ft-cross-ten','換到 HJ']],
   'final-cross-position':[['ft-cross-nine','看小盲的邊界'],['ft-cross-jack','縮到 15bb']],
-  'final-catch':[['ft-short','小盲改成推'],['final-duel-catch','比較 55 和 A5s']],
+  'final-catch':[['ft-short','小盲改成推'],['final-duel-catch','比較 55 和 A5s'],['ft-depth-split','跟注前先拆開平手']],
   'final-flat':[['third-final-even-jacks','換成 JJ'],['third-final-even-king','從小盲看']],
   'final-resteal':[['third-final-near-nine','比較兩手 9x'],['edge-ace-king','改拿 AKo']],
   'final-defend':[['final-duel-switch','細看不同花 A'],['ft-defend','改看口袋對']],
+  'final-button-blinds':[['ft-defend','換成 15bb 的大盲'],['rotation-button','換回 BTN 面對反推']],
+  'final-button-calls':[['ft-catch','換成 ATo 接推'],['final-duel-catch','比較 55 和 A5s']],
   'coverage-button':[['ft-catch','改成等碼'],['final-duel-attack','換 ATo 先推']],
   'coverage-defend':[['rotation-button','盲位換人'],['return-final-two-calls','比較出手順序']],
 
   'final-four':[['ft-four','縮小 3bet'],['third-final-even-queen','多一家在池裡'],['final-duel-sizes','大盲怎麼選']],
-  'final-blinds':[['ft-blinds','先看補盲範圍'],['final-duel-free','換到大盲']],
+  'final-blinds':[['ft-blinds','先看補盲範圍'],['final-duel-free','換到大盲'],['ft-depth-twos','小盲拿 22 如何改尺寸']],
   'final-squeeze':[['third-final-short-side','小盲直接推'],['return-final-two-calls','換開池者看']],
   'coverage-tens':[['seat-eight-seven','改看 87o'],['seat-ace-queen','改看 AQs']],
 
@@ -194,12 +204,15 @@ export const followUps={
 
   // 翻牌，從翻前保留的牌走到面對下注的下一步。
   'ip-blinds':[['post-price','先算棄牌率'],['reply-faces','誰會付錢'],['postrange-spades','單色面怎麼接']],
-  'board-density':[['same-flop-jack','換到 J 高面'],['same-flop-size','看下注尺寸']],
+  'board-density':[['same-flop-jack','換到 J 高面'],['same-flop-size','看下注尺寸'],['deep-seats-hearts','看權益一樣的兩張翻牌']],
+  'ace-caller':[['family-aceDry','換成 A84 看 KK'],['deep-seats-hearts','換成兩張高牌']],
   'board-depth':[['family-pairLow','比較整組牌面'],['reply-jack-eights','換大盲看'],['flop-depth-house','翻到最大葫蘆']],
   'board-suits':[['same-flop-spade','一張黑桃的差別'],['flop-depth-spade','改拿 QQ']],
   'board-straight-gaps':[['family-run','比較三連張'],['family-gap1','細看 T87'],['same-flop-gaps','細看 J97']],
 
   'blinds-ip':[['postrange-connect','先打還是過牌'],['postrange-kicker','過牌後怎麼接']],
+  'middle-short-aces':[['short-seats-sevens','換到大盲看 K77'],['middle-short-wheel','換成低張面看 86s']],
+  'middle-short-kings':[['middle-short-kickers','再看 87s 的中對'],['middle-short-straights','把 65s 換到三連張']],
   'board-lead':[['lead-jam','換按鈕位接推'],['flop-depth-shove','改拿 K8'],['button-depth-straights','碼量再加深']],
   'board-two-pair':[['bb-flop-gaps','從兩對換頂對'],['draw-aces','對手加大尺寸'],['reraise-depth-nine','換 3bet 池的 A9o']],
   'board-six-on-pairs':[['open-boundary-qq6','同樣是 QQ6'],['same-flop-pair','同樣是 J88']],
@@ -230,6 +243,8 @@ export const followUps={
   'board-three-price':[['raise-last-jack','AJ 加完遇推'],['deep-reply-backdoors','換到 4bet 池'],['reraise-depth-tens','看 TT 擋掉哪些牌']],
   'board-heart-kicker':[['deep-three-hearts','頂對換踢腳'],['three-boundary-queen','紅心換到 A']],
 
+  'board-ace-king':[['reraise-depth-wheel','翻牌換成 543'],['reraise-depth-sevens','再看 HJ 何時領打'],['sb25-kings','換小盲拿 AA 看 KKT']],
+  'bb-three-ranges':[['reraise-depth-bb-jack-nine','追蹤兩種尺寸的 J9'],['reraise-depth-bb-red-king','換成有紅心的 KK'],['reraise-depth-bb-fives','收到過牌的次數']],
   'three-oop':[['post-initiative','先分清主動權'],['reply-pair','超對打完以後'],['report-sb-three','細看小盲']],
   'board-missed-sets':[['second20-fives','追蹤小口袋對'],['fifty-jack','向哪幾對收錢']],
   'fourbet':[['co-pots','縮到 50bb'],['four-boundary-kings','跟到按鈕的 QQ'],['reraise-depth-royal','換到 JT7 看 AK']],
@@ -239,12 +254,16 @@ export const followUps={
   'board-fourth-king':[['same-flop-trips','從大盲看'],['hj-kings','從按鈕位看'],['branch-turn-kings-nuts','轉牌再來一張 K']],
 
   // 轉牌與綜合推演，保留上一街的選擇再比較價格和牌力。
+  'turn-king-probe':[['king-check-nines','回到翻前找 99'],['king-check-sets','換成兩種暗三條'],['king-check-wheel','改拿卡順打大']],
+  'turn-king-queens':[['king-check-tens','比較 TT 和 QQ'],['king-check-price','大盲面對超池'],['king-check-tail','比較權益分布']],
+  'turn-ace-delay':[['ace-four-pairs','拿口袋對打 2bb'],['ace-four-gutshot','換大盲聽順'],['ace-four-raise','改走翻牌加注']],
   'turn-xx':[['turn-depth-probe','換成接小注'],['branch-turn-paired-pair','轉牌再配對']],
   'turn-check-position':[['turn-pair-draw','細看一張 9'],['branch-turn-draws-exchange','固定整體權益']],
   'turn-check-spade':[['branch-turn-suits-four','追一張黑桃'],['king-turn-spade','換成第二槍']],
   'turn-check-blinds':[['branch-turn-movement-limp','拆開下注範圍'],['post-turn-blinds','比較兩對和順子']],
   'turn-check-reach':[['turn-price-depth-ace','看出現幾次'],['deal-turn','看缺了哪些牌']],
 
+  'turn-ace-pocket':[['ace-four-barrel','回到 UTG 打第二槍'],['ace-four-check','讓 UTG 先過'],['ace-four-trap','換一對 7 來跟']],
   'turn-bc':[['post-barrel','只換轉牌'],['postrange-ace','大盲先打']],
   'turn-barrel-depth':[['limp-turn-kings','換成 QQ 和 KK'],['turn-price-depth-wheel','改看頂對']],
   'turn-barrel-position':[['turn-position-six','大盲拿小對'],['suitline-ace-kicker','換開池者看']],

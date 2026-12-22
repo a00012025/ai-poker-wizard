@@ -8,6 +8,7 @@ import {equityWithout,percent} from './defence-ranges.js';
 const utg='cold-9370-UTG-',co='cold-9370-CO-';
 const flat='sqp25-BTN-SB',squeeze=flat+'-BB',push=squeeze+'-jam',raise=squeeze+'-raise';
 const limp='bp25-C-R3.25',back=limp+'-R10',catchJam=back+'-R34';
+const almost=back+'-R33.9',lastCall=almost+'-R34';
 
 export const bountyResponses=[
   {
@@ -77,6 +78,19 @@ export const bountyResponses=[
         chart:chart('回到小盲，接四推相對於蓋牌的 EV',
           ()=>['ATo','A9o'].flatMap(h=>[[h+' 對 UTG',gap(utg+'catch',h,'C','F')],[h+' 對 CO',gap(co+'catch',h,'C','F')]]),
           '同是 ATo，對 UTG 那些已經加到 7bb 的組合都放棄，對 CO 前面加到 6.5bb 的約十一組反而都跟。','call',ev)
+      },
+      {
+        title:'CO 只是把幾組 KQo 改跟，ATo 還有多少勝率？',
+        paragraphs:[
+          '再換到 CO 的座位。手裡拿 KQo，小盲加到 6.5bb。CO 有約三成跟，約六成推，另有一成加到 23.9bb。跟和推的 EV 看到小數第五位都一樣。遇到喜歡用 KQo 看翻牌的對手，這手很容易往平跟挪。',
+          '假設只有 KQo 不再推到底。小盲拿 ATo，原本面對的約 82 組全下，有約 7.14 組是 KQo，打這段有將近六成權益。拿掉以後，ATo 的勝率掉到 35% 的籌碼價格以下。',
+          '另一手也有兩個動作幾乎打平。CO 拿 AJo，推 24bb 和加到 23.9bb 只差 0.00003。假如改成把原本會推到底的 AJo 全留 0.1bb，拿 ATo 遇到真正全下時就少撞約八組比較大的 A。看到 23.9bb，那批 AJo 還在。',
+          '兩個假設都只改一手牌，再把剩下的全下重新加權。可以用來判斷跟注變好還是變差，要決定是否改蓋，還要考慮淘汰 CO 的收益。'
+        ],
+        chart:chart('固定 SB 拿 ATo，對 CO 推到底的估計權益',()=>{
+          const jam=opponentGroup(co+'back','ATo','R24');
+          return [['原解範圍',percent(jam.eq)],['拿掉 KQo',equityWithout(jam,['KQo'])],['拿掉 AJo',equityWithout(jam,['AJo'])]];
+        },'後兩列分別從原本的推牌拿掉一手。CO 同樣少推七八組，少推 KQo 會讓 ATo 更難接，少推 AJo 則更好接。',null,'%',2)
       }
     ],
     transfer:'如果小盲拿 55，對 UTG 也要把前面加注的部分都蓋掉嗎？',
@@ -173,7 +187,8 @@ export const bountyResponses=[
     slug:'limp',focus:'K5o',tags:['盲注戰','SB','BB','補盲','再加注','34bb','36bb','K5o','KQo'],
     title:'小盲補盲後加到 10bb，K5o 和 KQo 各自在等什麼？',
     aim:'從補盲、加注到最後接推，追蹤每一手 K 還留下幾組，以及哪些較強的牌會先蓋',
-    nodeIds:['p25-SB','p25-BB-limp',limp,back,catchJam,'bi25a-C-R3.25','bi25a-C-R3.25-R10'],
+    nodeIds:['p25-SB','p25-BB-limp',limp,back,catchJam,almost,lastCall,'bi25a-C-R3.25','bi25a-C-R3.25-R10'],
+    focusByNode:{[lastCall]:'KQo'},
     bountyStudy:{id:limp,hand:'K5o',metric:'raise'},
     intro:'千人 PKO 還有 250 人，前面一路棄到小盲。你有 36bb，拿 K🔷5♠️，大盲有 34bb，兩人頭上的賞金各折合 6.123bb。你先補半個盲注，BB 加到 3.25bb。這時候 K5o 居然有將近三分之二會再加到 10bb。',
     question:'這些 K5o 是為了接下大盲的全下，才把底池做大的嗎？',
@@ -233,6 +248,18 @@ export const bountyResponses=[
         chart:chart('小盲補盲再加到 10bb，跟 34bb 相對於蓋牌的 EV',
           ()=>rows(['K4o','K5o','KQo'],h=>gap(catchJam,h,'C','F')),
           '前兩手能做出 10bb 的加注，到了最後都放掉。KQo 留下的 0.72 組全接，才有機會真的把賞金拿到手。','call',ev)
+      },
+      {
+        title:'大盲留了 0.1bb，能靠再推把他趕走嗎？',
+        paragraphs:[
+          '回到小盲加到 10bb。大盲約 18% 推到底，還有約 4% 加到 33.9bb。第二種聽起來和全下差不多，卻會讓小盲多一個選項。小盲可以補 23.9bb 看翻牌，也能補滿 24bb，把最後 0.1bb 一起打進去。',
+          '如果小盲補滿，這時底池已經有 68.9bb。大盲付 0.1bb 就能分 69bb，單看籌碼只要約 0.145% 權益。這條路上原解的大盲全部跟注。剛才小盲加到 10bb 還能打走 K8o，這次最後一加沒有同樣的效果。',
+          '小盲拿 KQo，幾乎每次都補滿，拿 ATo 卻常只跟到 33.9bb。先別急著替它們各找一套理由。兩個動作的 EV，KQo 只差 0.00055，ATo 更只差 0.00007，細部混頻可能受求解收斂影響。',
+          '實戰先分清楚有沒有把對方最後一顆籌碼放進去。大盲還有 0.1bb，這手就還沒有淘汰他。只跟到 33.9bb，翻牌底池 68.8bb，雙方還要做決定。K5o 則遇到兩個大尺寸都直接蓋。'
+        ],
+        chart:chart('大盲加到 33.9bb，小盲已經加過 10bb 的牌怎麼繼續？',
+          ()=>['KQo','ATo'].flatMap(h=>[[h+' 跟',rate(almost,'C',h)],[h+' 推',rate(almost,'R34',h)]]),
+          '這兩手都留下來。只看跟注率，會把 KQo 看成幾乎沒在防守，其實它幾乎每次都把剩下的有效籌碼放進去。',['call','jam','call','jam'], '%',2)
       }
     ],
     transfer:'若對手把原本會蓋的 K8o 都改成平跟，先檢查哪一段？',

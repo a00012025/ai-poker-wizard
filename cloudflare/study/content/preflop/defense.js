@@ -1,11 +1,15 @@
 import nodes from '../../data.js';
 import {gap,pct,handCombos} from '../../frequency.js';
+import {chart} from '../../lesson-chart.js';
+import {equityWithout,percent,versus} from '../core/defence-ranges.js';
 
 const overcall='x-MTTMRonlyGeneral-10.0-F-F-F-F-F-RAI-C';
 const squeeze14='x-MTTMRonlyGeneral-14.0-F-F-F-F-F-R2-C';
 const buttonReply='x-MTTMRonlyGeneral-25.0-F-F-F-F-F-R2.1-R6-F';
 
 const minReply=['br-d10-UTG-BB-2-RAI','br-d10-BTN-BB-2-RAI'];
+const shortReplies=[minReply[1],'br-c12-BB-BTN-RAI','br-c14-BB-BTN-RAI'];
+const direct25='br-c25-BB-BTN-RAI';
 const reply17=['br-c17-BB-BTN-R6','br-c17-BB-BTN-RAI'];
 const faceJam14='x-MTTMRonlyGeneral-14.0-F-F-F-F-F-R2-RAI';
 const faceFour25='br-c25-BB-BTN-R6.3-RAI';
@@ -68,6 +72,16 @@ export const defense=[
         ])),
         insight:'三手牌付的都是 9bb。多一家進來，22 從賺變虧，A5s 還有一點空間，JTs 即使勝率下降卻拿回更多錢。'
       }},
+      {title:'大盲接牌變少，怎麼多了一手原本會蓋的 T9s？',paragraphs:[
+        '小盲蓋的時候，大盲整體跟 30.6%。小盲跟進來，大盲只跟 19.8%。如果把單挑能跟的牌，從最不賺的開始一路刪到剩 19.8%，會漏掉哪些牌？',
+        '拿 T9s 試一次。單挑預期拿回 9 − 0.167 = 8.833bb，占 21.5bb 的 41.1%，還付不起 9bb。三家打光只分到約 30.3%，乘上 31bb 卻能拿回 9.381bb。T9s 原本整手蓋，現在整手都跟。',
+        '再把 T9s 降一格。98s 三家能分到 8.986 ÷ 31 ≈ 28.99%，跟 29.03% 的門檻只差約 0.04 個百分點。少賺 0.014bb，稍微換幾組對手的牌就值得重估。別把同花連張當成一整排一起加進來。',
+        'QTs 又是另一種情況。三家時跟注多賺 0.991bb，仍然能接，卻比單挑少賺了 0.123bb。多一個人付錢，有些手牌從不能接變能接，有些手牌仍能接，優勢卻縮小了。',
+      ],chart:chart('小盲蓋或跟滿，大盲同樣付 9bb 的跟注 EV',
+        ()=>['98s','T9s','QTs'].flatMap(h=>[blinds[1],overcall].map((id,i)=>[
+          h+(i?' · 三家':' · 單挑'),gap(id,h,'C','F')
+        ])),
+        '圖上只有 T9s 從虧損變成獲利。範圍縮窄時，少掉的牌和新增的牌要分開看。',null,'bb')},
     ],
     rule:'跟全下以前先確認能不能關門。還有一家沒說話，單挑所需勝率就只能當起點。',
     transfer:'同一個 BTN 如果只開 2bb，BB 有 22。既然 10bb 都能接，推回去可以嗎？',
@@ -117,14 +131,15 @@ export const defense=[
   {
     id:'defend-switch',focus:'22',title:'BTN 小開，BB 的 22 跟 JTs 怎麼往相反方向走？',
     tags:['翻前','ChipEV','BTN','BB','10bb','12bb','14bb','17bb','25bb','3bet jam'],
-    nodeIds:[...bb,'c10-BTN','c12-BTN','c14-BTN','c17-BTN','c25-BTN',...reply17],
-    intro:'BTN 開到 2bb，SB 蓋牌。10bb 時，BB 拿 22 只跟，拿 JTs 直接推。加深到 12bb，22 改推，JTs 卻以平跟為主。再到 17bb，換成 BTN 拿 98s，看看面對兩種加注會在哪裡放棄。',
-    question:'如果把兩手都改成推，哪一手在哪個深度代價最大？',
+    nodeIds:[...bb,'c10-BTN','c12-BTN','c14-BTN','c17-BTN','c25-BTN',...reply17,...shortReplies],
+    focusByNode:Object.fromEntries(shortReplies.map(k=>[k,'K8o'])),
+    intro:'BTN 開到 2bb，SB 蓋牌。10bb 時，BB 拿 22 只跟，拿 JTs 直接推。加深到 12bb，22 改推，JTs 卻以平跟為主。我們會回頭看 BTN 拿 K8o 能不能接，還有 17bb 時拿 98s 面對兩種加注會在哪裡放棄。',
+    question:'10bb 和 12bb，哪一手拿去推，會比平跟少賺最多？',
     feedback:'10bb 的 22 會少賺 0.245bb。到了 12bb，22 推比跟多賺 0.014bb，JTs 剛好是跟比推多賺 0.014bb。要看出這兩手牌往哪個方向變，可以先固定跟注，再單獨比較推的收益。',
     sections:[
       {title:'跟注變差了嗎？',paragraphs:[
         'BB 拿 22，從 10bb 到 12bb，平跟 EV 由 0.513 降至 0.411bb，推的 EV 則由 0.268 升至 0.425bb。兩個行動一降一升，到了 12bb，推才領先 0.014bb。14bb 時，平跟回升到 0.536bb，推卻升到 0.669bb，差距已經拉開。',
-        '拿 22 推，可以打蓋一些有兩張高牌的組合。譬如對手拿 98s，已知雙方底牌，翻牌至少中一張 9 或 8 的機會約 1 − 42/48 × 41/47 × 40/46 = 33.6%。這還沒算到順子。可是，BTN 在這三組解裡的 98s 幾乎全都直接推，根本輪不到 BB 反推把它趕走。',
+        '拿 22 推，可以打蓋一些有兩張高牌的組合。譬如對手拿 98s，已知雙方底牌，翻牌至少中一張 9 或 8 的機會約 1 − 42/48 × 41/47 × 40/46 = 33.6%。這還沒算到順子。可是，BTN 在這三組解裡的 98s 全部直接推。大盲面對小開，連一組 98s 都碰不到。',
         '10、12、14bb 的 BTN 小開頻率依序約為 1.4%、10.4%、14.2%。小開範圍變寬，BB 推回去能打蓋的牌也可能變多。要知道多了幾組，還得先扣掉 BTN 願意接推的牌。',
       ],chart:switchCost(bb,'22','RAI','C')},
       {title:'那 JTs 呢？',paragraphs:[
@@ -141,8 +156,8 @@ export const defense=[
         insight:'兩手都是推略高。JTs 放棄小尺寸幾乎不影響這一手的 EV，22 如果只用小尺寸卻少了約 0.07bb。整個範圍改尺寸後，對手的回應還可能再變。'
       }},
       {title:'17bb，真的能把 98s 推走嗎？',paragraphs:[
-        '這次有 BTN 的下一步可以查。BB 加到 6bb，98s 約九成會補到 6bb。BB 推到 17bb，98s 再跟就少賺 1.099bb，四組都蓋。JTs 和 22 都沒有擋到這四組，兩手推得到的好處卻不太一樣。',
-        '如果讓 98s 便宜看牌，JTs 的兩張都比它大，22 則要一路閃過 9 和 8。換成 87s，光是加到 6bb 就能讓它蓋掉約九成四。若想知道多冒 11bb 風險到底多趕走了什麼，先找 98s 這種真的會換動作的牌。'
+        '先看 BTN 當初選擇小開的牌。BB 加到 6bb，98s 約九成會補到 6bb。BB 推到 17bb，98s 再跟就少賺 1.099bb，四組都蓋。JTs 和 22 都沒有擋到這四組，兩手推得到的好處卻不太一樣。',
+        '如果兩手牌都沒中，22 跟 JTs 都能贏 98s。換成翻牌 9、8、7，22 還得追，JTs 卻已經是最大的順子。換成 87s，光是加到 6bb 就能讓它蓋掉約九成四。若想知道多冒 11bb 風險到底多趕走了什麼，先找 98s 這種真的會換動作的牌。'
       ],chart:{
         label:'BTN 先開 2bb，再跟大盲的加注比蓋牌多賺多少',unit:'bb',
         rows:['98s','87s','QJo'].flatMap(h=>reply17.map((id,i)=>[
@@ -150,6 +165,15 @@ export const defense=[
         ])),
         insight:'98s 和 QJo 願意跟小加注，遇到全下卻都放棄。87s 就算只面對 6bb，跟注也已經略虧。'
       }},
+      {title:'回到 10bb 和 12bb，22 到底多打掉哪些牌？',paragraphs:[
+        '還記得 JTs 留下來打 98s 的好處嗎？現在 98s 都沒有小開。挑一手真的會小開的 K8o。10bb 時，BTN 十二組 K8o 裡只有約 0.65 組先開到 2bb，碰到大盲推還會接其中約八成半。12bb 卻是十二組都先開 2bb，遇到全下整批棄牌。',
+        '把大盲固定成 22，拿掉會和這兩張牌衝突的組合，再按 BTN 小開的權重和後續的決定數一次。10bb 時，約 19 組小開的牌裡能打掉 7.75 組。12bb 時，約 136 組裡能打掉 71 組。兩次都只拿小開的牌當分母。',
+        '再看沒打掉的牌。12bb 時，光是 99、TT、JJ 就有十八組全部接，10bb 只有約 0.3 組 99 會這樣打。BB 拿 22 沒擋住它們，被接的勝率反而從約 33% 降到 31%。推的 EV 提高，要先看多拿到了幾次眼前的 4.5bb。',
+        'JTs 拿掉一張 J 和一張 T，只會遇到三組 JJ 和三組 TT，還有六組 99。它推的 EV 也從 0.962 升到 0.995bb。只是它平跟的 EV 從 0.909 升到 1.009bb，增加得更多。原本會推的牌因此回到平跟。'
+      ],chart:chart('大盲拿 22 推，BTN 棄牌的比例和 22 被接後的勝率',()=>[
+        ...shortReplies.map(id=>[nodes[id].depth+'bb BTN 蓋',percent(versus(id,'22','F').share)]),
+        ...shortReplies.map(id=>[nodes[id].depth+'bb 22 勝率',percent(versus(id,'22','C').eq)])
+      ],'勝率按跟注組合加權，模擬兩家打到攤牌，平分各算一半。這裡沒還原前面六家棄牌的影響，兩個行動究竟差多少仍看原解的 EV。',['fold','fold','fold',null,null,null])},
     ],
     rule:'看到純跟突然變純推，分別畫出兩個行動的 EV。剛好交叉的地方，動作變化最大，選錯的代價可能很小。',
     transfer:'17bb 的 22，如果只想加到 6bb，會比推少整整 0.431bb 嗎？',
@@ -179,7 +203,7 @@ export const defense=[
       ],chart:{
         label:'14bb，BTN 開、SB 跟之後，BB 直接推的比例',unit:'%',colors:'jam',
         rows:['55','66','77','AQo'].map(h=>[h,pct(squeeze14,a=>a.code==='RAI',h)]),
-        insight:'55 全跟，66 約三分之一推，77 已經全推。這是大盲看不到小盲底牌時的反應。小盲若只用 AA 平跟，就不能期待他一直照原來的比例推。'
+        insight:'55 全跟，66 約三分之一推，77 已經全推。大盲面對的是整段平跟範圍。小盲若只用 AA 平跟，就不能期待他一直照原來的比例推。'
       }},
       {title:'有些牌就算小盲自己推，大盲也會把錢放進來',paragraphs:[
         'BTN 仍然只開 2bb。小盲跟，大盲的 77 全推。小盲直接推，大盲拿 77 依然全接。單看大盲最後放進來的籌碼，這六組不能算成慢打多誘到的全下。兩條線還有 BTN 沒講話，最後的底池未必一樣。',
@@ -191,6 +215,17 @@ export const defense=[
         ])),
         insight:'看 AA 慢打能多收到什麼，優先找 JTs、T9s 這類對小盲跟注願意推，對小盲全下卻會蓋的牌。'
       }},
+      {title:'有沒有反過來會接，卻不肯自己推的牌？',paragraphs:[
+        '有，而且一手就有十二組。小盲拿 AA 平跟，大盲的 KQo 全部跟進去看翻牌。如果小盲自己推，大盲拿 KQo 卻全部接。55 的六組也一樣。這十八組都沒被 AA 擋到，慢打反而讓它們有機會只付 1bb。',
+        '先看 KQo 為什麼不推。假設 SB 只跟，大盲拿 KQo 自己推有 1.090bb，補 1bb 看牌卻有 1.192bb。換成 SB 先推，大盲的選項只剩下接和蓋。接推比蓋牌多 0.117bb，不用再跟便宜看翻牌的收益比較。',
+        '再把有 A 的牌放回來。大盲在小盲平跟後約有 18% 推，但小盲已知自己拿 AA，對手的 AKo、AQo 等都少了一半。按剩下的組合估算，大盲只剩約 12% 會推。換成小盲先推，大盲會接的比例也從約 13% 降到 10%。',
+        '這裡只扣掉小盲兩張 A，沒估 BTN 的開池和其他人的棄牌對大盲底牌的影響。慢打的好處和代價得一起算。考慮完大盲，再回頭看 BTN 做決定時要付多少。'
+      ],chart:chart('14bb 的 BB 放進全部籌碼，各自扣掉兩張 A 前後',()=>
+        [[squeeze14,'RAI','主動推'],[faceJam14,'C','接推']].flatMap(([id,action,label])=>{
+          const g=versus(id,'AA',action);
+          return [[label+' · 原本',percent(g.baseShare)],[label+' · 扣 AA',percent(g.share)]];
+        }),
+        '先固定 SB 跟或推，再從 BB 可以拿到的牌裡重算。同一條線上，分子和分母都要扣掉兩張 A。',['jam','jam','call','call'],'%',2)},
     ],
     rule:'強牌慢打前先看自己還有哪些牌也會跟。只改一手牌的 EV 很接近，整條線暴露的資訊可能差很多。',
     transfer:'17bb 如果 BB 非常少 squeeze，可以直接把跟的 EV 扣掉 0.383bb 嗎？',
@@ -199,8 +234,9 @@ export const defense=[
   {
     id:'defend-connectors',focus:'87s',title:'25bb 大盲拿 87s，會再加注，為什麼不直接推？',
     tags:['翻前','ChipEV','25bb','BB','BTN','3bet','同花連張'],
-    nodeIds:['c25-BB-BTN','c17-BB-BTN','c25-BTN','d25-BTN-SB-2',buttonReply,'br-c25-BB-BTN-R6.3',faceFour25],
-    intro:'25bb，BTN 開到 2.1bb，SB 蓋牌。BB 拿 87s，平跟就能看到翻牌，卻有四成多加到 6.3bb，完全不直接推。',
+    nodeIds:['c25-BB-BTN','c17-BB-BTN','c25-BTN','d25-BTN-SB-2',buttonReply,'br-c25-BB-BTN-R6.3',faceFour25,direct25],
+    focusByNode:{[direct25]:'77'},
+    intro:'25bb，BTN 開到 2.1bb，SB 蓋牌。BB 拿 87s，平跟就能看到翻牌，卻有四成多加到 6.3bb，完全不直接推。假設改成推，BTN 的 77 會不會蓋？',
     question:'平跟和小加注賺得一樣，翻牌還能打多少？',
     feedback:'87s 的三個選項裡，直接推只比另外兩個少賺 0.015bb。先把頻率放一邊，假設兩家都想看翻牌，算算小加注被跟之後，還有多少籌碼能留到轉牌。',
     sections:[
@@ -211,7 +247,7 @@ export const defense=[
       ],chart:connectors('87s')},
       {title:'把兩張牌各往下移一格',paragraphs:[
         '76s 也一樣，平跟和小加注都是 0.737bb。推只剩 0.657bb，這次差到 0.080bb。兩手看起來都是同花連張，也都沒擋到大對，光靠 blocker 就沒辦法說明這段差距。',
-        '先看 BTN 可能接的中對。遇到 77，87s 的 8 還比 7 大，76s 兩張都沒高過 7。遇到 88，87s 雖然很難靠一對反超，卻也擋掉一半 88。這些效果要按對手實際會接的組合數加權，才能判斷最後差多少。',
+        '先看 BTN 可能接的中對。遇到 77，87s 的 8 還比 7 大，76s 兩張都沒高過 7。遇到 88，87s 雖然很難靠一對反超，卻也擋掉一半 88。這些效果得按對手實際會接的組合數加權。等一下把 66、77、88 一起拿掉，看 87s 的優勢還剩多少。',
       ],chart:connectors('76s')},
       {title:'換個方向，拿 87s 的人改在 BTN',paragraphs:[
         '仍然是 25bb，這次 BTN 自己拿 87s 開到 2.1bb。小盲加到 6bb，大盲蓋牌。BTN 已經放了 2.1bb，現在只要補 3.9bb。跟完底池 14bb，後手 19bb，跟剛才大盲加到 6.3bb 被跟時很接近。',
@@ -230,6 +266,18 @@ export const defense=[
         rows:['JTs','87s','76s','K5o'].map(h=>[h,gap(faceFour25,h,'C','F')]),
         insight:'87s 不想先冒 24bb 的風險，已經加到 6.3bb 後卻願意再補 18.7bb。兩次決定的對手範圍和價格都不同。'
       }},
+      {title:'少了十二組中對，87s 還比 76s 好打嗎？',paragraphs:[
+        '現在換回 BB 直接推 25bb。BTN 的 66、77、88 都接。BB 拿 87s，BTN 的三手牌依次剩六組、三組、三組。BB 拿 76s，則剩三組、三組、六組。兩邊都能碰到十二組，最常碰到的卻從 66 變成 88。',
+        '先只比這十二組。87s 對 66 有兩張高牌，勝率約 49%，對 77 還有一張高牌，約 39%。76s 對 77 連一張高牌都沒有，只剩約 18%。按各自碰到的組數加權，87s 對這三手中對有約 39% 勝率，76s 卻只有約 24%。',
+        '再把所有願意接的牌放回來。87s 對約 185 組有 36.41% 勝率，76s 對約 186 組有 35.82%。看起來只差了半個多百分點。假設對手不再用那十二組接推，其他牌照舊，這點差距就翻過來了。',
+        '試算按 BTN 各手牌開池後接推的組合數加權，用單挑模擬勝率，平分各算一半，沒還原旁人的棄牌。即使被接時的排名反過來，還有直接打掉對手的機會，也還能選擇平跟或小加。實戰遇到不愛拿中對接的對手，得把這幾項放回去再比較。'
+      ],chart:chart('BB 直接推，被 BTN 接住時的估計勝率',()=>{
+        const hands=['87s','76s'];
+        return [
+          ...hands.map(h=>[h+' 原範圍',percent(versus(direct25,h,'C').eq)]),
+          ...hands.map(h=>[h+' 扣中對',equityWithout(versus(direct25,h,'C'),['66','77','88'])])
+        ];
+      },'66 到 88 對兩手牌的影響相反。留下 87s 對上較多的 66，卻讓 76s 對上較多的 88。',null,'%',2)},
     ],
     rule:'分開估跟、小加注、推。想減少尺寸時，先看哪兩個行動最接近，再想整個加注範圍會少掉哪些牌。',
     transfer:'如果把 87s 移到小盲，一樣可以在平跟和小 3bet 之間隨便挑嗎？',

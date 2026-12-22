@@ -31,7 +31,7 @@ const jacks={
   tags:[...tags,'UTG+1','LJ','JJ','TT'],focus:'JJ',
   approachStudy:'approach/near/UTG+1-UTG/152/JJ/fold/160',
   pressurePreset:{track:'near',remaining:152,hero:1,villain:0},
-  nodeIds:[...lastTwo(next),...lj,...utg],
+  nodeIds:[...lastTwo(next),...lj,...utg],replayFrom:next[3],
   intro:'千人賽剩 160 人。八人桌從 UTG 到大盲，依序有 22、26、28、38、24、32、36、34bb。第一家 UTG 開到 2bb，你在他左邊的 UTG+1 拿到 JJ。前面只有一個人進來，後面還有六家沒講話。',
   question:'你有 26bb，輸給 UTG 還剩 4bb。連這手牌都要擔心出局，真正的風險在哪裡？',
   feedback:'先把 UTG 的牌攤開，再回頭看身後的座位。假如只剩你跟 UTG，JJ 對他開池的整段範圍有約 58% 勝率。但這個決定裡，JJ 卻有將近八成直接蓋掉。',
@@ -71,6 +71,13 @@ const jacks={
       ['JJ 跟','JJ','C'],['JJ 加到 5','JJ','R5'],['JJ 推','JJ','R26'],['TT 加到 5','TT','R5'],['QQ 加到 5','QQ','R5'],
     ].map(([label,h,c])=>[label,gap(next[4],h,c,'F')]),
       'JJ 最貴的錯誤是直接推。這些差額都在同一個決定內計算，單位沿用獎金解，不是大盲數。',null,ev)},
+    {title:'兩個位置都幾乎全加，推滿的代價也一樣嗎？',paragraphs:[
+      '回到剩 180 人，UTG 開到 2bb。這次 UTG+1 和 LJ 都能加到 4bb，兩個位置的 JJ 也都有超過 99% 選這個尺寸。再看沒被選到的全下，事情就有點不一樣。',
+      'UTG+1 推 26bb 已經不如棄牌。LJ 推 28bb 卻還比棄牌多 0.07230。兩個位置如果最後都只跟 UTG 單挑，就只打 22bb。真正可能讓你連多出的幾個大盲也輸掉的，是後面還沒行動的人。'
+    ],chart:chart('剩 18%，JJ 直接推或加到 4bb，分別比蓋牌多賺多少？',()=>[next[2],lj[2]].flatMap(id=>{
+      const n=nodes[id];
+      return [[n.actor+' 推',gap(id,'JJ',n.actions.at(-1).code,'F')],[n.actor+' 加到 4',gap(id,'JJ','R4','F')]];
+    }),'LJ 推滿雖然比蓋牌好，加到 4bb 卻又多賺 0.196。實戰想用全下避開後面的難題，還得算放棄小加注會少賺多少。',null,ev)},
   ],
   rule:'前位碰到短碼開池，先列出身後有幾家能讓自己出局。再看開池範圍裡還有多少手牌願意用較差的牌力繼續，別只用兩家攤牌勝率決定要打多大。',
   transfer:'剩 180 人，UTG+1 跟 LJ 同樣都能加到 4bb。拿 TT 也像 JJ 一樣幾乎全加嗎？',

@@ -1,3 +1,5 @@
+import {packReport} from './study-report-wire.mjs';
+
 // JSON normally merges +0 and -0. Keep both the wire and dictionary keys exact.
 const stringify=value=>JSON.stringify(value,(_,v)=>Object.is(v,-0)?JSON.rawJSON('-0'):v);
 
@@ -193,7 +195,7 @@ function packSuitRows(node,decimals){
 // Menus recur across positions. Preserve unfamiliar actions as-is, including
 // extra fields or a different key order. Never round frequencies in the index.
 const menuUnits=1000000;
-function packMenu(actions,menus){
+function packMenu(actions,menus,book){
   if(!actions.every(a=>a&&typeof a.code==='string'&&typeof a.jam==='boolean'&&
     Object.keys(a).join(',')==='code,jam,freq'))return [null,...actions];
   const rates=[];
@@ -205,10 +207,16 @@ function packMenu(actions,menus){
     rates.push(units);
     left-=units;
   }
-  // Independently rounded columns can miss one by a few millionths.
-  // Only omit the final column when its exact integer is recoverable.
-  if(left===0)rates.pop();
   const index=menus.index(actions.map(a=>[a.code,a.jam]));
+  // Independently rounded columns can miss one by a few millionths.
+  // Keep only nonzero signed remainders beside their menu ID. The rates
+  // before each final action form one contiguous stream in decision order.
+  if(book){
+    rates.pop();
+    book.units.push(...rates);
+    return left?[index,left]:index;
+  }
+  if(left===0)rates.pop();
   return [index,...rates];
 }
 
@@ -222,6 +230,19 @@ function packScene(scene,prefixes){
   return [board,family,prefixes.index(url.slice(0,at)),url.slice(at),line,depth,mode,players];
 }
 
+// Parent offsets may refer to a later import. Keep the independent layout
+// if literal data would collide with an offset or a one-street line.
+function decisionOffsets(files,decisions){
+  const offsets=new Map();
+  for(const name of decisions){
+    for(const [id,node] of Object.entries(files[name])){
+      if(typeof node.parent==='number'||typeof node.line==='string')return;
+      offsets.set(id,offsets.size);
+    }
+  }
+  return offsets;
+}
+
 // Table shapes recur across different stack distributions. Store each key
 // order once, separating fixed table properties from per-decision values.
 function packCatalogue({files,decisions,chunks,deferred,ordered,...rest}){
@@ -229,9 +250,14 @@ function packCatalogue({files,decisions,chunks,deferred,ordered,...rest}){
   const shared=new Set(['mode','gametype','stage','stacks','positions','bounties','unit','street',
     ...deferred.filter(key=>key!=='hands')]);
   const packed={...files};
+  // Pool the preflop columns across imports so repeated seat patterns stay
+  // adjacent, leaving each table's exclusive end in its original slot.
+  // The board catalogue has its own order and keeps independent tables.
+  const offsets=rest.positions?null:decisionOffsets(files,decisions);
+  const book=offsets?.size?{prefixes:[],rows:[[],[],[],[]],units:[]}:undefined;
   for(const name of decisions){
-    const ids=[],layoutIds=[],shardIds=[],columns=[];
-    packed[name]=[ids,layoutIds,shardIds,columns];
+    const rows=book?.rows??[[],[],[],[]];
+    const [ids,layoutIds,shardIds,columns]=rows;
     for(const [id,node] of Object.entries(files[name])){
       const template={},fields=[],fixed=[],table=[],values=[];
       for(const [key,value] of Object.entries(node)){
@@ -243,7 +269,11 @@ function packCatalogue({files,decisions,chunks,deferred,ordered,...rest}){
           table.push(value);
         }else{
           fields.push(key);
-          values.push(key==='actions'?packMenu(value,menus):value);
+          if(key==='actions')values.push(packMenu(value,menus,book));
+          else if(key==='parent'&&offsets?.has(value))values.push(offsets.get(value)-ids.length);
+          else if(book&&key==='line'&&Array.isArray(value)&&value.length===3&&
+            typeof value[0]==='string'&&value[1]===''&&value[2]==='')values.push(value[0]);
+          else values.push(value);
         }
       }
       const shape=shapes.index([template,fields,fixed]);
@@ -252,14 +282,21 @@ function packCatalogue({files,decisions,chunks,deferred,ordered,...rest}){
       // Adjacent rows tend to use the same field order. Index by decision
       // even when an earlier row had fewer fields, so no later value shifts.
       for(let i=0;i<values.length;i++)(columns[i]??=[])[ids.length]=values[i];
-      ids.push(id);
+      if(book){
+        // d30-UTG-BB and d50-UTG-BB have the same suffix. Cut at the first
+        // number followed by "-" and keep both pieces verbatim.
+        const split=id.search(/\d-/)+1;
+        book.prefixes.push(id.slice(0,split));
+        ids.push(id.slice(split));
+      }else ids.push(id);
     }
+    packed[name]=book?ids.length:rows;
   }
   const orders=dictionary(),prefixes=dictionary(),charts=files['equity.json'];
   const keys=Object.keys(charts||{});
   if(keys.length)packed['equity.json']=[orders.index(keys),keys.map(id=>packScene(charts[id],prefixes))];
   for(const name of ordered)packed[name]=orders.index(files[name]);
-  return {files:packed,decisions,deferred,ordered,...rest,shapes:shapes.values,layouts:layouts.values,
+  return {files:packed,decisions,deferred,ordered,...rest,book,shapes:shapes.values,layouts:layouts.values,
     menus:menus.values,menuUnits,shards:shards.values,orders:orders.values,prefixes:prefixes.values};
 }
 
@@ -310,23 +347,6 @@ function packOutcomes(rows){
   return hands+equities+choices;
 }
 
-// Most report seats repeat the same families and metrics. Store their ordered
-// keys once and group like values together, leaving incomplete records intact.
-function packMatchups(matches,layouts){
-  function packSeat(seat){
-    if(!seat?.groups)return seat;
-    const rows=Object.values(seat.groups);
-    if(!rows.length||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))return seat;
-    const families=Object.keys(seat.groups),fields=Object.keys(rows[0]);
-    if(families.includes('__proto__')||fields.includes('__proto__'))return seat;
-    const order=JSON.stringify(fields);
-    if(rows.some(row=>JSON.stringify(Object.keys(row))!==order))return seat;
-    const layout=layouts.index([families,fields]);
-    return {...seat,groups:[layout,...fields.map(key=>rows.map(row=>row[key]))]};
-  }
-  return matches.map(match=>({...match,oop:packSeat(match.oop),ip:packSeat(match.ip)}));
-}
-
 // One line of JSON metadata followed by a single ASCII payload. Store offsets
 // rather than parsing another copy of every encoded table on Worker startup.
 export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
@@ -366,9 +386,9 @@ export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
       plain[name]=packEquity(data,rows=>packDealRows(rows,decimals,append,ranges));
     }else if(name==='equity.json'){
       plain[name]=packEquity(data,rows=>packRows(rows,append));
-    }else if(name==='matchups.json'&&report){
+    }else if((name==='matchups.json'||name==='flops-data.json')&&report){
       const layouts=dictionary();
-      plain[name]=packMatchups(data,layouts);
+      plain[name]=packReport(data,layouts,{append,cards,digits});
       report={...report,layouts:layouts.values};
     }else plain[name]=data;
   }
@@ -378,7 +398,7 @@ export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
   // Route indexes and menus have no encoded stream. Preflop hand classes
   // use numeric tokens, but never refer to an individual card by its suit.
   const alphabet=offset?{digits}:{};
-  if(suits||replies||outcomes||plain['deals.json']||plain['equity.json'])alphabet.cards=cards;
+  if(suits||replies||outcomes||report?.layouts?.some(layout=>layout.length>2)||plain['deals.json']||plain['equity.json'])alphabet.cards=cards;
   const header=stringify({...alphabet,groups,plain,suits,replies,outcomes,pool,width,report,arrivals,meta:meta&&packCatalogue(meta)})
     .replaceAll('`','\\u0060').replaceAll('$','\\u0024');
   return header+'\n'+chunks.join('');
@@ -396,34 +416,48 @@ export function unpackStudy(text,memo,pause){
   }
   if(report){
     const matches=plain['matchups.json'];
-    if(report.layouts)for(const {oop,ip} of matches)for(const seat of [oop,ip]){
+    const flops=plain['flops-data.json'];
+    if(report.layouts)for(const seat of matches?matches.flatMap(m=>[m.oop,m.ip]):Object.values(flops)){
       const columns=seat?.groups;
       if(!Array.isArray(columns))continue;
-      const [families,fields]=report.layouts[columns[0]];
+      const [families,fields,scales,stride,offset]=report.layouts[columns[0]];
+      const slot=columns[1];
       lazy(seat,'groups',()=>{
-        const groups={};
-        for(let i=0;i<families.length;i++){
-          const row={};
-          for(let j=0;j<fields.length;j++)row[fields[j]]=columns[j+1][i];
-          groups[families[i]]=row;
+        const rows=families.map(()=>({}));
+        // Three digits in adjacent columns. A board extreme adds its own rate.
+        let p=start+offset+slot;
+        function read(scale){
+          const a=digits.indexOf(text[p]),b=digits.indexOf(text[p+stride]),c=digits.indexOf(text[p+2*stride]);
+          p+=3*stride;
+          if(Math.min(a,b,c)<0)throw new Error('Invalid study snapshot');
+          return scale?(a*4096+b*64+c)/scale:cards[a]+cards[b]+cards[c];
         }
-        return groups;
+        for(let j=0;j<fields.length;j++)for(let i=0;i<rows.length;i++){
+          rows[i][fields[j]]=typeof slot!=='number'?columns[j+1][i]
+            :scales[j]===-1?{board:read(0),bet:read(100)}:read(scales[j]);
+        }
+        return Object.fromEntries(families.map((family,i)=>[family,rows[i]]));
       });
     }
-    Object.defineProperty(matches,'$counts',{value:report.counts});
-    if(report.spreads){
-      Object.defineProperty(matches,'$spreads',{value:report.spreads});
-      Object.defineProperty(plain,'$paths',{value:report.paths});
+    if(matches){
+      Object.defineProperty(matches,'$counts',{value:report.counts});
+      if(report.spreads){
+        Object.defineProperty(matches,'$spreads',{value:report.spreads});
+        Object.defineProperty(plain,'$paths',{value:report.paths});
+      }
+      matches.forEach((row,i)=>Object.defineProperties(row,{
+        $caller:{value:report.callers[i]},
+        $thinRaise:{value:report.thinRaises?.[i]??null},
+      }));
     }
-    matches.forEach((row,i)=>Object.defineProperties(row,{
-      $caller:{value:report.callers[i]},
-      $thinRaise:{value:report.thinRaises?.[i]??null},
-    }));
+    for(const [id,info] of Object.entries(report.flopRaises??{})){
+      Object.defineProperty(flops[id],'$thinRaise',{value:info});
+    }
   }
   if(meta){
     // Preserve the original field order, including slots still to arrive.
     // Menu predicates are non-enumerable, outside the public solver schema.
-    const {files,decisions,deferred,ordered,orders,prefixes,shapes,layouts,menus,menuUnits=1,shards}=meta;
+    const {files,decisions,deferred,ordered,orders,prefixes,shapes,layouts,menus,menuUnits=1,shards,book}=meta;
     const scenes=files['equity.json'],chunks={};
     if(Array.isArray(scenes)&&scenes.length){
       const charts=files['equity.json']={},keys=orders[scenes[0]];
@@ -443,22 +477,29 @@ export function unpackStudy(text,memo,pause){
       layouts[i]=[template,fields];
     }
     function* expand(){
-      let count=0;
+      let count=0,offset=0,unit=0;
+      if(book){
+        const ids=book.rows[0];
+        for(let i=0;i<ids.length;i++)ids[i]=book.prefixes[i]+ids[i];
+      }
       for(const name of decisions){
-        const [ids,layoutIds,shardIds,columns]=files[name],nodes=files[name]={};
-        for(let j=0;j<ids.length;j++){
+        const [ids,layoutIds,shardIds,columns]=book?.rows??files[name];
+        const end=book?files[name]:ids.length,nodes=files[name]={};
+        for(let j=offset;j<end;j++){
           const id=ids[j],[template,fields]=layouts[layoutIds[j]];
           chunks[id]=shards[shardIds[j]];
           const n=nodes[id]={...template};
           for(let i=0;i<fields.length;i++)n[fields[i]]=columns[i][j];
+          if(book&&typeof n.parent==='number')n.parent=ids[j+n.parent];
+          if(book&&typeof n.line==='string')n.line=[n.line,'',''];
           // Table arrays and actions must remain local to one decision.
           if(n.positions)n.positions=n.positions.slice();
           if(n.stacks)n.stacks=n.stacks.slice();
           if(n.bounties)n.bounties=n.bounties.slice();
-          const rates=n.actions,menu=menus[rates[0]];
-          let left=menuUnits;
+          const rates=n.actions,exact=typeof rates==='number',menu=menus[exact?rates:rates[0]];
+          let left=book&&menu&&!exact?menuUnits-rates[1]:menuUnits;
           n.actions=menu?menu.map((a,i)=>{
-            const units=rates[i+1]??left;
+            const units=book?(i+1===menu.length?left:book.units[unit++]):rates[i+1]??left;
             left-=units;
             return {code:a[0],jam:a[1],freq:units/menuUnits};
           }):rates.slice(1);
@@ -473,7 +514,9 @@ export function unpackStudy(text,memo,pause){
           if(n.url===true)n.url=charts[id].url;
           if(pause&&++count===1024){count=0;yield;}
         }
+        if(book)offset=end;
       }
+      if(book&&unit!==book.units.length)throw new Error('Invalid study menu length');
     }
     for(const id in charts){
       const scene=charts[id];

@@ -1,3 +1,7 @@
+import {
+  changedHands,dominatedAces,facingDeuces,facingIsolation,findingAces,
+  kingKicker,newCallers,nineSix,secondStraight,
+} from './opening-comparisons.js';
 import nodes from '../../data.js';
 import {gap,pct} from '../../frequency.js';
 
@@ -87,7 +91,8 @@ const firstShove={
         rows:byHand(['A2o','A2s','98s','T9s'],h=>gap('c2-UTG',h,'RAI','F')),
         insight:'有 A 卻不同花的 A2o 是這幾手裡唯一推了會虧錢的牌。把它換成 A2s，阻擋 AA 的效果完全沒變，推的收益卻多了 0.393bb。'
       }
-    }
+    },
+    nineSix,
   ],
   transfer:'把籌碼縮回 2bb，拿 76s 也可以推嗎？多一個大盲又如何？',
   resolution:'2bb 推 76s 約賺 0.059bb，3bb 就虧 0.08bb。同樣只多一個大盲，76s 比 98s 早一步退出。回到範圍圖，把 87s 放在兩手中間看，3bb 時只剩約 0.004bb 的空間。',
@@ -151,7 +156,8 @@ const rareRaise={
         rows:bySeat(['UTG','UTG+1','LJ','HJ','CO'],p=>gap(seat(10,p),'AA','R2','RAI')),
         insight:'先看一個尺寸能不能多留下原本會蓋的牌。UTG 的 AA 小開多賺約 0.29bb，CO 的 AA 兩個尺寸只差 0.004bb，簡化不能一路從 CO 套到前位。'
       }
-    }
+    },
+    kingKicker,
   ],
   transfer:'如果在 10bb 的 HJ 拿 AA，小加注占 52.5%，比全下多一點。只用其中一個打法會少賺多少？',
   resolution:'兩個動作的 EV 都是 5.599bb。依這份解的精度，看不出哪邊會少賺。往前一格到 LJ，小開多賺約 0.13bb，這個差距更值得記。',
@@ -215,7 +221,8 @@ const earlyShift={
         rows:byDepth(early,d=>openingGain(seat(d,'UTG+1'),'98s')),
         insight:'從 12bb 的負值走到 17bb 的打平線。原本不夠好的小開，現在可以和蓋牌混著用。若只拿 12bb 的全下範圍來改，這手很容易被漏掉。'
       }
-    }
+    },
+    changedHands,
   ],
   transfer:'17bb 拿 A5s，直接推比棄牌少賺 0.125bb。它跟 44 一樣可以放掉了嗎？',
   resolution:'開到 2bb 還能比蓋牌多賺 0.058bb。A5s 有 A 能擋掉一部分強 Ax，小開被跟後也有機會做出最大同花。這手在 12bb 還全推，到了 14bb 已經全改成小開。',
@@ -280,7 +287,8 @@ const jackTen={
         rows:byDepth([14,17,20,25],d=>shoveOverRaise(seat(d,'BTN'),'JTs')),
         insight:'14bb 到 17bb，推的優勢反而先增加。20bb 才打平，25bb 小開明顯領先。這幾個點能分出練習時的優先順序，無法指定中間每個深度的切換點。'
       }
-    }
+    },
+    newCallers,
   ],
   transfer:'20bb 的 BTN 把 JTs 往下挪一格，拿 T9s 直接推還能賺錢。那也能隨意在推和小開之間選嗎？',
   resolution:'T9s 推賺 0.17bb，小開賺 0.237bb，解選擇小開。再往下到 98s，直接推已經虧 0.115bb，小開仍賺 0.154bb。三手相鄰的牌，各有不同的全下代價。',
@@ -354,7 +362,8 @@ const cutoffSize={
         rows:byDepth(sizes,d=>openingGain(seat(d,'CO'),'33')),
         insight:'25 到 30bb，開池尺寸沒變，33 就已經從略虧變成賺錢。35 到 40bb，尺寸再多 0.1bb，收益卻幾乎沒動。光看開多大，抓不到這手牌的分界。'
       }
-    }
+    },
+    facingDeuces,
   ],
   transfer:'如果要判斷 30bb 的 CO 改開 2.3bb，33 是不是能賺更多，可以直接拿 40bb 的結果來比嗎？',
   resolution:'還缺一個條件。要在同一個 30bb、相同前注與位置，讓對手依 2.3bb 重新調整，再比較兩次開池收益。眼前能算準的是大盲的跟注價格，無法單獨算出換尺寸的好處。',
@@ -364,7 +373,7 @@ const cutoffSize={
 const middleDepth={
   id:'open-middle',title:'50 到 100bb，LJ 為什麼越來越少開 A9o？',
   tags:['開池','ChipEV','LJ','HJ','CO','BTN','深碼'],
-  ...example('LJ',50,'A9o',[...spots('LJ',deep),...['HJ','CO','BTN'].map(p=>seat(100,p)),'c50-BB-LJ','c100-BB-LJ']),
+  ...example('LJ',50,'A9o',[...spots('LJ',deep),...['HJ','CO','BTN'].map(p=>seat(100,p)),'c50-BB-LJ','c100-BB-LJ','c50-HJ']),
   intro:'八人等碼，UTG 和 UTG+1 都蓋，輪到 LJ。從 50、60、80 一路看到 100bb，開池尺寸固定在 2.3bb。這次可以把注意力放在同一格 A9o 上。',
   question:'同一手牌從八成開到完全不開，少賺了多少？',
   feedback:'50bb，LJ 的 A9o 大多會開，開和蓋的平均收益卻已經打平。要看清楚邊界，可以先算十二組 A9o 有多少進了範圍，再看哪些情況讓它難以繼續賺錢。',
@@ -418,7 +427,8 @@ const middleDepth={
         rows:byHand(['A8o','A9o','ATo','A2s'],h=>openingGain('c100-LJ',h)),
         insight:'同樣對上 BB 願意平跟的一段 Ax，不同花的 A 需要 T 踢腳才轉正。同花那一側還有其他賺錢的牌面，A2s 也能留。'
       }
-    }
+    },
+    dominatedAces,
   ],
   transfer:'同樣在 HJ，A9o 到 100bb 還能開，A8o 是不是也可以一起放進來？',
   resolution:'50bb 的 A8o 全開，能多賺約 0.023bb。到了 100bb，只剩約 19% 小開，開和蓋打平。少一點踢腳就足以把一手穩定開池的牌推到邊界。',
@@ -477,14 +487,15 @@ const buttonDepth={
       paragraphs:[
         '先別急著把同花連張排在前面。53s 兩張都用到時，能做出 A 到 5、2 到 6、3 到 7 三種順子，剛好跟 43s 一樣多。靠近最小的點數，從連張改成中間隔一張，未必會少一種順子。',
         '兩手需要的公牌卻不一樣。翻牌 7♠️6🔷4❤️，53s 已經成順，43s 只有一對和卡順聽牌。換成 7♠️6🔷5❤️，43s 成順，53s 反而要再追一張 4。回到沒做成順子的牌局，拿 53s 還有機會用一對 5 贏過一對 4。',
-        '別忘了大盲的 87s。公牌是 7、6、5 時，43s 雖然已經有順子，對方卻還能靠一張 9 做成更大的順子。若他翻前已經再加注，兩手能不能一起到這個翻牌也得另查。用牌面理解手牌的潛力，和估計這一面實際會打到幾次，是兩個問題。'
+        '別忘了大盲的 87s。公牌是 7、6、5 時，43s 雖然已經有順子，對方卻還能靠一張 9 做成更大的順子。轉牌來 4 也行，這時他能用 8 做出更大的順子。可是他翻前會不會平跟，還得另外查。用牌面理解手牌的潛力，和估計這一面實際會打到幾次，是兩個問題。'
       ],
       chart:{
         label:'100bb BTN，低同花牌開池相對棄牌的 EV',unit:'bb',
         rows:byHand(['43s','53s','54s'],h=>openingGain('c100-BTN',h)),
         insight:'53s 開池比 43s 多賺 0.065bb。再把 53s 換成 54s，這次真的多出一種順子，收益又往上跳了一段。這三個數字也包含中對、成花和沒中牌時的打法。'
       }
-    }
+    },
+    secondStraight,
   ],
   transfer:'100bb 已經坐到 BTN，把 43s 再往下移到 32s，或改成不同花的 43o，還能開嗎？',
   resolution:'32s 開池虧約 0.128bb，43o 虧約 0.265bb。32s 用上兩張手牌只剩兩種順子，43o 少了兩張手牌一起成花的機會。位置好也補不回這些差距。',
@@ -551,7 +562,8 @@ const completeOrJam={
         rows:byHand(['65s','76s','87s','87o'],h=>gap('c30-SB',h,'R3.5','C')),
         insight:'連同花連張也沒有一路往上加得更多。65s 有約四分之三會加注，76s 和 87s 全部補盲。65s 加注只多賺 0.001bb，實戰不必為了這一點差距記三套比例。'
       }
-    }
+    },
+    facingIsolation,
   ],
   transfer:'30bb 把 87s 換成更高的 T9s，也可以全部補盲嗎？',
   resolution:'T9s 在解裡全都加到 3.5bb，補盲賺 1.159bb，加注賺 1.164bb。拿 T9s 也跟著補盲，少賺 0.005bb，遠小於把 87s 直接推掉的損失。',
@@ -619,7 +631,8 @@ const deepSmallBlind={
           [name,gap(afterLimp,'AA',code,'C')]),
         insight:'大盲的 98s 正好替兩個尺寸劃出界線。開到 11bb 能讓它繼續付錢，18bb 多收的是 KQo 等願意付較高價格的牌。AA 的兩種選擇幾乎打平。'
       }
-    }
+    },
+    findingAces,
   ],
   transfer:'看到大盲加到 3.5bb，AA 再加注有這麼大的好處，能推論 80bb 拿 AA 應該每次補盲嗎？',
   resolution:'還有約六成大盲直接過牌，這時你只能從 3bb 的底池開始收錢。把所有分支算回去，補盲賺 9.345bb，直接開到 4bb 賺 9.346bb。只挑對方配合加注的牌局，會高估補盲的收益。',

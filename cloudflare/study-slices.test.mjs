@@ -205,6 +205,25 @@ test('report families retain source order and precision and expand per seat per 
   assert.deepEqual(unpackStudy(wire),files);
 });
 
+test('report slots survive reordered seats and exceptions without rounding tiny bets or switching board suits',()=>{
+  const groups=(board,bet,ev)=>({all:{board,bet,ev},other:{board:'AcKsQh',bet:3.01,ev:0.001}});
+  const matches=[
+    {oop:{groups:groups('Ah6d3c',71.4,11.805)},ip:{groups:groups('9s9h9c',99.123456,1.01)}},
+    {oop:{status:'missing'},ip:{groups:groups('Ac6s3h',0,-0)}},
+    {oop:{groups:groups('KsQsTs',0.01,0.002)},ip:{groups:groups('2h2d2s',100,180.691)}},
+    {oop:{groups:groups('Ad6c3h',0,323.437)},ip:{groups:groups('KdJcTc',91.71,116.59)}}
+  ];
+  const files={'matchups.json':matches};
+  const wire=packStudy(files,{report:{callers:['a','b','c','d']}});
+  const cache=new Map(),fromWorker=unpackStudy(wire,cache)['matchups.json'];
+  assert.deepEqual(fromWorker[3].ip.groups,matches[3].ip.groups);
+  assert.equal(cache.size,1);
+  assert.deepEqual(fromWorker[0].oop.groups,matches[0].oop.groups);
+  cache.clear();
+  assert.deepEqual(fromWorker,matches);
+  assert.deepEqual(unpackStudy(wire),files);
+});
+
 test('every published decision and all exact rows survive the independent slices',()=>{
   const dir=new URL('./study/',import.meta.url);
   const files=Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b))
@@ -215,13 +234,19 @@ test('every published decision and all exact rows survive the independent slices
   const matches=meta['matchups.json'],routes=matches.$routes;
   assert.ok(routes,'other tools can resolve the report links before loading all matchup data');
   assert.deepEqual(matches,[]);
+  // Limit the cost of adding decisions independently of report coverage and
+  // the number of separately addressable, immutable hand grids.
+  const bytes=gzipSync(data.slice(...index.meta)).length;
+  const directories=gzipSync(JSON.stringify([routes,meta.$paths])).length;
+  const perDecision=(bytes-directories)/Object.keys(groups).length;
+  assert.ok(perDecision<17,'preflop catalogue gzip bytes per decision '+perDecision);
   // The report can arrive with neither decision catalogue present. Its
   // backlinks and sample counts must be correct even before a tool switch.
   const report=part(bundle,'matchups');
   assert.deepEqual(Object.keys(report),['matchups.json','report-checks.json']);
   assert.deepEqual(report['report-checks.json'],files['report-checks.json']);
   const plainSize=gzipSync(JSON.stringify(files['matchups.json'])).length;
-  assert.ok(gzipSync(data.slice(...index.matchups)).length<plainSize*1.04,'keep full catalogues outside the report');
+  assert.ok(gzipSync(data.slice(...index.matchups)).length<plainSize*.70,'compress the report and its menus by at least 30% compared with the matchups alone');
   const listed=report['matchups.json'];
   const callers=new Set(listed.map(m=>m.$caller));
   assert.equal(callers.size,listed.length);
@@ -233,6 +258,19 @@ test('every published decision and all exact rows survive the independent slices
     assert.equal(node.depth,m.depth);
     assert.equal(node.line[0],m.line.replace(/-C(-F)*$/,''));
     assert.ok(node.actions.some(a=>a.code==='C'&&a.freq>0));
+  }
+  const flopSlice=part(bundle,'flops-data')['flops-data.json'];
+  assert.deepEqual(flopSlice,files['flops-data.json']);
+  const oldSize=gzipSync(JSON.stringify(files['flops-data.json'])).length;
+  assert.ok(gzipSync(data.slice(...index['flops-data'])).length<oldSize*.86,
+    'keep the expanded board comparisons smaller than the plain JSON on the wire');
+  for(const role of ['ip','bb']){
+    // This line carries less than 1% of all HJ holdings, unlike a typical open.
+    const thin=flopSlice['10-HJ-'+role].$thinRaise;
+    assert.equal(thin.rate,.009375);
+    assert.equal(thin.jam,.261124);
+    assert.equal(thin.price,'2');
+    assert.equal(flopSlice['30-HJ-'+role].$thinRaise,undefined);
   }
   for(const {groups} of Object.values(files['flops-data.json'])){
     for(const [name,{n,count}] of Object.entries(groups))assert.deepEqual(listed.$counts[name],{n,count});

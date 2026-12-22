@@ -130,6 +130,29 @@ test('lightweight search keeps all filters on back from a lesson and clears an e
   assert.ok(downloads.length>0&&downloads.every(path=>path==='/study/search.json'),downloads);
 });
 
+test('position searches put the replay first and exclude separate tables without requesting solver assets',async t=>{
+  const page=await article(t,'',390);
+  const downloads=watchDownloads(page);
+  await page.locator('a.find').click();
+  const box=page.getByRole('searchbox');
+  async function results(query,hit,miss){
+    await box.fill(query);
+    await page.locator('#results section button').evaluateAll(buttons=>buttons.forEach(button=>button.click()));
+    const ids=await page.locator('#results [data-read]').evaluateAll(links=>links.map(a=>a.dataset.read));
+    assert.ok(ids.includes(hit),query+' should include '+hit);
+    assert.ok(!ids.includes(miss),query+' should exclude '+miss);
+    return ids;
+  }
+  const co=await results('30bb CO vs SB','core-open','core-rfi');
+  assert.ok(co.indexOf('core-open')<co.indexOf('core-rfi-late'));
+  await results('SB 對 CO','core-defence-sb-jacks','core-board-four-jam');
+  const btn=await results('BTN vs BB 3bet','post-face-bet','core-board-density');
+  assert.deepEqual(await results('bb×BTN 3b','core-chip-threebet','core-board-density'),btn);
+  await results('UTG vs BB','core-defence-bb-realization','core-final-resteal');
+  await results('UTG+1 VS BB','core-final-resteal','core-defence-bb-realization');
+  assert.deepEqual(downloads,['/study/search.json']);
+});
+
 test('a directory retry may finish in the background without replacing the current lesson list',async t=>{
   const page=await article(t,'',390);
   const {promise,resolve}=Promise.withResolvers();
@@ -473,13 +496,45 @@ test('copy follows the selected tool state, and the text index remains usable wh
   assert.match(await page.locator('h1').textContent(),/權益/);
 });
 
+function cardLines(cards,withMark=false){
+  const measured=[];
+  for(const card of cards){
+    const text=card.nextSibling;
+    if(withMark&&(text?.nodeType!==Node.TEXT_NODE||!/^[，。？！、]/.test(text.data)))continue;
+    const range=new Range();
+    range.selectNodeContents(card);
+    if(withMark)range.setEnd(text,1);
+    // Filtered spades may paint in a separate box on the same line.
+    const boxes=[...range.getClientRects()].filter(box=>box.width);
+    const fits=boxes.length>0&&Math.max(...boxes.map(box=>box.top))<Math.min(...boxes.map(box=>box.bottom));
+    measured.push({sample:range.toString(),fits});
+  }
+  return measured;
+}
+
 test('dark prose keeps spades visible and card ranks together while retaining the requested symbols',async t=>{
   const page=await article(t,'core-rfi',320);
   const hand=page.locator('.reading-title p bdi').first();
-  assert.equal(await hand.count(),1);
-  assert.equal(await hand.textContent(),'A♠️9🔷');
-  assert.ok(await hand.evaluate(el=>el.getClientRects().length===1&&getComputedStyle(el.querySelector('.spade')).filter!=='none'));
+  assert.deepEqual(await hand.evaluateAll(cardLines),[{sample:'A♠️9🔷',fits:true}]);
+  assert.ok(await hand.locator('.spade').evaluate(el=>getComputedStyle(el).filter!=='none'));
   assert.equal(await page.locator('.pocket .spade').count(),0);
+});
+
+test('a card and the punctuation immediately following it stay together in phone headings and prose',async t=>{
+  const page=await article(t,'core-turn-xrc',390);
+  const result=await page.locator('.reading-column :is(h2,p) .inline-cards').evaluateAll(cardLines,true);
+  assert.ok(result.length);
+  assert.deepEqual(result.filter(row=>!row.fits),[]);
+});
+
+test('the short opening question avoids a one or two character line on a small phone',async t=>{
+  const page=await article(t,'core-turn-xrc',320);
+  assert.ok(await page.locator('.lead-in h2').evaluate(el=>{
+    const range=new Range();
+    range.selectNodeContents(el);
+    const lines=range.getClientRects();
+    return lines.length>0&&lines[lines.length-1].width>=3*parseFloat(getComputedStyle(el).fontSize);
+  }));
 });
 
 test('bounty chart fits narrow labels, keeps selections and explains a reversal on a call',async t=>{
@@ -848,8 +903,10 @@ test('one opening hand crosses seats and stacks without changing the 13×13 orie
   await page.keyboard.press('ArrowLeft');
   assert.equal(await map.locator('[aria-pressed=true][data-cross]').getAttribute('data-cross'),'BTN,100');
   await page.locator('.opening-map [data-book=single]').click();
-  assert.equal(await map.locator('[data-cross]').count(),17*7);
-  assert.equal(await at('UTG',20).count(),0);
+  assert.equal(await map.locator('[data-cross]').count(),24*7);
+  assert.equal(await at('UTG',17).count(),0);
+  await at('UTG',20).click();
+  assert.match(await page.locator('.opening-key').innerText(),/Single Size.*UTG.*20bb.*KQs.*2bb/s);
   await at('UTG',200).click();
   assert.match(await page.locator('.opening-key').innerText(),/Single Size.*UTG.*200bb.*KQs/);
   assert.ok(await map.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -901,6 +958,25 @@ test('unit links wrap above the list and keep each lesson clear of the site head
       assert.equal(problem,0,width+'px chapter '+chapter);
     }
   }
+});
+
+test('five alternative hands keep their full ranks and suits inside the button on both sides of the river layout breakpoint',async t=>{
+  const page=await article(t,'king-check-price',320);
+  const hands=page.locator('.rv-holes').last().locator('[data-hole]');
+  assert.equal(await hands.count(),5);
+  for(const width of [320,390,768,1280]){
+    await page.setViewportSize({width,height:850});
+    const overflow=await hands.evaluateAll(buttons=>buttons.filter(button=>{
+      const frame=button.getBoundingClientRect(),text=document.createRange();
+      text.selectNodeContents(button);
+      const rect=text.getBoundingClientRect();
+      return rect.left<frame.left||rect.right>frame.right||button.scrollWidth>button.clientWidth;
+    }).map(button=>button.textContent));
+    assert.deepEqual(overflow,[],'Clipped hole cards at '+width+'px');
+  }
+  await hands.first().click();
+  assert.equal(await hands.first().getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('[data-river-card]').count(),44);
 });
 
 test('the turn reader can retake the same river card with a different hole card on a narrow phone',async t=>{

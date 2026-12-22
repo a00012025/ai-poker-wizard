@@ -14,7 +14,7 @@ function completeSeat(node,depth,stem,i){
     !positions.every((p,j)=>node.positions[j]===p&&node.stacks[j]===depth))return false;
   const {actions}=node;
   if(node.actor!=='SB'&&(actions.some(a=>a.code==='C')||!actions.some(a=>a.code==='F'&&a.freq>0)))return false;
-  // FieldQueue verifies the EV and frequency arrays for every reachable hand.
+  // Both importers check EV and frequency arrays for every reachable hand.
   // Read their coverage here without forcing all lazy hand tables to decode.
   return gridCoverage(node)&&
     (node.fullMass??(node.mass?.length===classes.length&&node.mass.every(m=>m>0)));
@@ -24,7 +24,8 @@ function completeSeat(node,depth,stem,i){
 export function indexSingleOpenings(source){
   const index=new Map();
   for(const id of Object.keys(source)){
-    const stem=id.match(/^(f\d+)-UTG$/)?.[1];
+    // Exact ChipEV controls for final-table studies are also Single Size openings.
+    const stem=id.match(/^(f(?:t-)?\d+)-UTG$/)?.[1];
     if(!stem)continue;
     const depth=source[id].depth;
     if(openingSeats.every((seat,i)=>completeSeat(source[stem+'-'+seat],depth,stem,i)))index.set(depth,stem);

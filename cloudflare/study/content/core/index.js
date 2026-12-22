@@ -22,11 +22,18 @@ import {bubbleSqueeze} from './bubble-squeeze.js';
 import {bubbleBlinds} from './bubble-blinds.js';
 import {squeezeResponses} from './squeeze-responses.js';
 import {defenceLessons} from './defence-lessons.js';
+import {middleOpener} from './middle-short-aces.js';
+import {middleBlind} from './middle-short-blind.js';
+import {aceCaller} from './ace-caller.js';
 import {boardLessons} from './board-lessons.js';
 import {finalCross} from './final-cross.js';
+import {finalDepth} from './final-field-depth.js';
 import {finalLessons} from './final-lessons.js';
 import {bountyLessons} from './bounty-lessons.js';
 
+import {aceFourCore} from './turn-ace-four.js';
+import {kingChecks} from './turn-king-checks.js';
+import {kingBetCore} from './turn-king-bets.js';
 import {turnBarrels} from './turn-barrels.js';
 import {singleOpenings} from './single-openings.js';
 import {turnRaises} from './turn-raises.js';
@@ -39,6 +46,8 @@ import {blindBridge} from './blind-bridge.js';
 import {turnTrap} from './turn-trap.js';
 import {tournamentBoundaries} from './tournament-boundaries.js';
 
+import {bbThreeRanges} from './bb-three-ranges.js';
+import {threeAceKing} from './three-ace-king.js';
 const unitNames={
   rfi:'開池 RFI',short_rfi:'短碼開池',open:'面對開池',bb:'大盲防守',
   threebet:'面對 3bet',squeeze:'擠壓與反擊',bvb_preflop:'盲戰 BvB',
@@ -101,16 +110,16 @@ export const chapters=[
     decisionUnits(icmCourse,earlyStages,bubbleOpening,bubbleShort,bubbleDefence,bubbleBigBlind,bubbleReraises,bubbleSqueeze,bubbleBlinds,bubbleBlindTable,lateStages,boundaries('icm_'))),
   chapter('final-table','決賽桌','看懂整桌的籌碼分布',
     '從兩人打光的代價開始，找出誰會因此收緊開池、放掉原本能跟的牌。把短碼換個位置，再走一次同樣的行動。',
-    formatUnits(finalLessons,{'final-table':'淘汰壓力與開池','final-catch':'防守與再加注','final-four':'4bet、盲戰與多人行動'},[...finalCross,...boundaries('final_table')])),
+    formatUnits(finalLessons,{'final-table':'淘汰壓力與開池','final-catch':'防守與再加注','final-four':'4bet、盲戰與多人行動'},[...finalDepth,...finalCross,...boundaries('final_table')])),
   chapter('pko','PKO 賞金賽','誰有機會拿到賞金',
     '多贏一份賞金，能讓哪一手牌從棄牌變跟注？先算對方的籌碼你能贏多少，再看自己能不能淘汰他。',
     formatUnits(bountyLessons,{pko:'賞金換算與等碼對抗','pko-open':'非等碼開池與再加注','pko-bubble':'泡沫期與決賽桌'},boundaries('pko'))),
   chapter('4','翻牌攻防','範圍如何碰上牌面',
     '回到單挑 ChipEV。從翻前行動還原兩家的牌，換位置、換底池，看誰有理由先下注。',
-    decisionUnits([...flopCourse,fourbetPrimer],fourbetAces,boardLessons,familyGuides,blindBridge)),
+    decisionUnits([...flopCourse,fourbetPrimer],fourbetAces,boardLessons,aceCaller,middleBlind,middleOpener,familyGuides,blindBridge,threeAceKing,bbThreeRanges)),
   chapter('5','轉牌與綜合應用','跟著上一街的行動讀牌',
     '同一張翻牌，分別走過雙方過牌、下注跟注、過牌加注。再換一張轉牌，追蹤上一街留下來的牌。',
-    decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,turnTrap,mixedBets,mixedFour))
+    decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,turnTrap,aceFourCore,kingChecks,kingBetCore,mixedBets,mixedFour))
 ];
 
 export const core = chapters.flatMap(c=>c.list);

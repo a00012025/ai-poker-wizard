@@ -103,6 +103,27 @@ test('a text-only index and its deep links open without the decision menus',asyn
   assert.deepEqual(errors,[]);
 });
 
+test('a cached preflop document keeps its street when the menu URL changes',async t=>{
+  const page=await browser.newPage({reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  const url=siteURL+'/spot/d30-CO-SB-2/66',stale='/study/assets/meta/'+'0'.repeat(24)+'.txt';
+  const requests=[];
+  await page.route('**/*',async route=>{
+    const href=route.request().url();
+    const response=await site.fetch(new Request(href));
+    if(href===url){
+      const body=(await response.text()).replaceAll(/\/study\/assets\/meta\/[\da-f]+\.txt/g,stale);
+      return route.fulfill({contentType:'text/html',body});
+    }
+    if(href.startsWith(siteURL+'/assets/meta'))requests.push(new URL(href).pathname);
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  await page.goto(url);
+  await page.locator('[data-ev-hand]').first().waitFor();
+  assert.ok(requests.includes(stale));
+  assert.deepEqual(requests.filter(path=>path!==stale).map(path=>path.split('/')[3]),['meta']);
+});
+
 test('a turn hand can enter the full tree without downloading preflop data before the click',async t=>{
   const {page,assets,early,errors}=await visit(t,'/spot/xx-2h/KQo');
   await page.locator('.ev-lab [data-post-rank]').waitFor();
@@ -409,6 +430,41 @@ for(const [url,trigger,ready,key] of [
     assert.deepEqual(early,assets);
   });
 }
+
+test('the family heatmap keeps missing depth/seat pairs separate and switches both axes without other assets',async t=>{
+  const {page,assets,errors}=await visit(t,'/flop/30/BTN/ip/families/mono/bet');
+  await page.setViewportSize({width:320,height:844});
+  const cell=key=>page.locator('[data-spot="'+key+'"]');
+  await cell('30:BTN').waitFor({timeout:5000});
+  for(const key of ['10:CO','60:BTN','60:CO'])assert.ok(await cell(key).isDisabled(),key);
+  // A warning or an extra example above the grid must not move the cell
+  // under the reader's finger. Arrow keys skip the missing CO line.
+  const thin=cell('10:HJ');
+  await thin.evaluate(el=>el.scrollIntoView({block:'center'}));
+  const top=(await thin.boundingBox()).y;
+  await thin.click();
+  assert.ok(Math.abs(top-(await thin.boundingBox()).y)<2);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator(':focus').getAttribute('data-spot'),'10:BTN');
+  await cell('60:UTG').click();
+  await page.locator('.fr-lab [data-role=bb]').click();
+  await page.locator('.fr-lab [data-mode=cuts]').click();
+  await page.locator('.fr-lab [data-cell="UTG:low"]').click();
+  await page.locator('.fr-lab [data-metric=eq]').click();
+  const path='/flop/60/UTG/bb/cuts/low/eq';
+  assert.equal(page.url(),siteURL+path);
+  assert.equal(await page.locator('link[rel=alternate]').evaluate(el=>el.href),siteURL+path+'.md');
+  assert.equal(await page.locator('link[rel=canonical]').evaluate(el=>el.href),siteURL+path);
+  assert.equal(await page.locator('.fr-reading').getAttribute('data-reading'),'43.36');
+  await page.locator('.fr-lab [data-stack]').selectOption('10');
+  await page.locator('.fr-lab [data-seat]').selectOption('HJ');
+  assert.equal(page.url(),siteURL+'/flop/10/HJ/bb/cuts/low/eq');
+  assert.match(await page.locator('.fr-lab').innerText(),/0\.9375%.*26\.11%/);
+  assert.equal(await page.locator('.fr-reading').getAttribute('data-reading'),'39.03');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(assetKeys(assets),['flops-data']);
+  assert.deepEqual(errors,[]);
+});
 
 test('a report can change openers before and after both catalogues and the event tables arrive',async t=>{
   const {page,assets,errors}=await visit(t,'#tools','a[href="#matchups"]');

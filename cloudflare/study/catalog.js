@@ -77,7 +77,7 @@ export function nextLabel({kind,next,chapter,unit}){
 }
 for(const lesson of core){
   const entry=neighbors(lesson);
-  const comparisons=followUps[lesson.id.slice(5)]??followUps[entry.unit.key];
+  const comparisons=followUps[lesson.id.slice(5)];
   if(!comparisons)throw Error('Missing follow-ups for '+lesson.id);
   entry.related=comparisons.map(([id,via])=>{
     const target=articleById.get(id);

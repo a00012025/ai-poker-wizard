@@ -164,6 +164,20 @@ def summarize(rows, actor, pot, remaining=float("inf"), *, exclude_examples=()):
     }
 
 
+def comparison_groups(rows, actor, pot, remaining):
+    """Overlapping feature cuts and 13 disjoint families from the same 1,755 flops."""
+    groups = defaultdict(list)
+    for row in rows:
+        for label in dict.fromkeys([*labels(row["board"]), family(row["board"])]):
+            groups[label].append(row)
+    summaries = {
+        key: summarize(items, actor, pot, remaining) for key, items in groups.items()
+    }
+    if summaries["all"]["count"] != 22100:
+        raise ValueError("Incomplete flop space")
+    return summaries
+
+
 def report(source, owner, depth, position, checked):
     size = {20: 2, 30: 2.1, 50: 2.3}[depth]
     line = ["F"] * 7 + ["C"]
@@ -187,15 +201,7 @@ def report(source, owner, depth, position, checked):
         raise ValueError(
             f"{position} {depth} {actor}: {data['status']} missing or mismatched"
         )
-    groups = defaultdict(list)
-    for row in data["rows"]:
-        for label in dict.fromkeys([*labels(row["board"]), family(row["board"])]):
-            groups[label].append(row)
-    summaries = {
-        key: summarize(rows, actor, 2 * size + 1.5) for key, rows in groups.items()
-    }
-    if summaries["all"]["count"] != 22100:
-        raise ValueError("Incomplete flop space")
+    summaries = comparison_groups(data["rows"], actor, 2 * size + 1.5, depth - size)
     params, _ = spot.provider_params()
     url = build_solution_url(
         dict(params, history_spot=len(line) + int(checked)), "BOARD"

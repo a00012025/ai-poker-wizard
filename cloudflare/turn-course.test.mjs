@@ -3,6 +3,26 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {turnCourse} from './study/content/turn/turn-course.js';
 
+for(const [id,branch,values] of [
+  ['turn-punt','remove 77, then 55 and 88 from the raise to 26.5bb only',
+    [32.13,25.20,23.30,18.02,19.88]],
+  ['turn-trap','raise frequencies of three specific sets',[.5,97.5,98.8]],
+  ['turn-redraw','equity of a straight or AA versus the call or shove after 2.7bb',
+    [78.16,71.94,75.55,43.83]],
+  ['turn-pair-draw','KQs and KK shares of the call and shove, including rare checks',
+    [36.18,10.56,8.91,28.46]],
+  ['turn-club','EV conditional on facing 13.8bb, weighted by the four suit reaches',
+    [11.567,16.532]],
+  ['turn-air','fold equity and showdown equity versus callers of 3.15bb',
+    [27.30,29.78,8.72,25.70]],
+]){
+  test(id+' traces '+branch,()=>{
+    const {sections}=turnCourse.find(l=>l.id===id);
+    const chart=sections.filter(s=>s.chart)[3]?.chart;
+    assert.deepEqual(chart?.rows.map(([,v])=>v),values);
+  });
+}
+
 test('each branch traces an actual turn to its own flop in the same game',()=>{
   for(const l of turnCourse){
     const ns=l.nodeIds.map(k=>nodes[k]);

@@ -13,6 +13,59 @@ const decision={
   actions:[{code:'X',jam:false,freq:1}],
 };
 
+test('catalogue links survive forward references, empty tables and unusual keys without sharing solver fields',()=>{
+  const first='d30-UTG+1',reply='BB 30--回應',late='a9-2.4-action';
+  const mix=[{code:'F',jam:false,freq:.500001},{code:'R2',jam:false,freq:.5}];
+  const source={
+    'reply.json':{[reply]:{...decision,parent:first,actions:mix}},
+    'board.json':{flop:{...decision,board:'AhAsAd',street:'flop',parent:reply}},
+    [spots]:{[first]:decision,[late]:{note:-0,...decision,parent:reply},other:{...decision,parent:'external'}},
+  };
+  const {data,index,manifest}=sliceStudy(source);
+  const menu=unpackStudy(data.slice(...index.meta));
+  assert.deepEqual(Object.keys(menu.$chunks),[reply,first,late,'other']);
+  assert.deepEqual(menu['board.json'],{});
+  assert.deepEqual(menu['reply.json'][reply].actions,mix);
+  assert.equal(menu['reply.json'][reply].parent,first);
+  assert.equal(menu[spots][late].parent,reply);
+  assert.equal(menu[spots].other.parent,'external');
+  assert.deepEqual(readSlices(data,index,manifest,unpackStudy),source);
+});
+
+test('the current reader still accepts a cached catalogue with independent tables',()=>{
+  const meta={
+    files:{[spots]:[['old'],[0],[0],[[[0,321789]],[2]]]},decisions:[spots],ordered:[],
+    shapes:[[{actions:null,hands:null},['actions','hands'],[]]],layouts:[[0]],
+    menus:[[['F',false],['RAI',true]]],menuUnits:1000000,shards:['p-open'],deferred:['hands'],
+    paths:{'p-open':'/study/assets/p-open/old.txt'},
+  };
+  const files=unpackStudy(JSON.stringify({meta})+'\n');
+  assert.deepEqual(files[spots].old.actions,[{code:'F',jam:false,freq:.321789},{code:'RAI',jam:true,freq:.678211}]);
+  assert.equal(files[spots].old.fullMass,true);
+  assert.equal(files.$paths[files.$chunks.old],meta.paths['p-open']);
+});
+
+test('literal numeric parents cannot be mistaken for links to the adjacent decision',()=>{
+  const source={[spots]:{one:{...decision,parent:1},two:decision}};
+  const {data,index}=sliceStudy(source);
+  assert.equal(unpackStudy(data.slice(...index.meta))[spots].one.parent,1);
+});
+
+test('shared frequency columns preserve rounding residues on either side of one, even after a literal menu',()=>{
+  const row=(...rates)=>({...decision,actions:rates.map((freq,i)=>({code:'R'+i,jam:false,freq}))});
+  const source={
+    [spots]:{low:row(.2,.3,.499998),exact:row(1),empty:row(),zero:row(-0,1)},
+    'later.json':{precise:row(.003456789,.8),high:row(.1,.3,.3,.300001),last:row(.1,.9)},
+  };
+  const {data,index}=sliceStudy(source),menu=unpackStudy(data.slice(...index.meta));
+  for(const [name,table] of Object.entries(source)){
+    for(const [id,n] of Object.entries(table))assert.deepEqual(menu[name][id].actions,n.actions,id);
+  }
+  const truncated=JSON.parse(data.slice(...index.meta));
+  truncated.meta.book.units.pop();
+  assert.throws(()=>unpackStudy(JSON.stringify(truncated)+'\n'));
+});
+
 test('many table layouts need only one copy of their field names and retain local stacks and menu flags',()=>{
   const nodes={};
   for(let i=0;i<96;i++){

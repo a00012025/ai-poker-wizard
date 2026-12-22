@@ -13,7 +13,7 @@ from subprocess import check_output
 import pytest
 
 from scripts.study_equity import _cache_path
-from scripts.study_matchup_replay import _load
+from src.study.report_files import load_report
 from src.solver.strategy import _player_info, normalize_hand_name
 from src.study.check_reach import _excluded
 from src.study.equity import _legal_combos
@@ -59,8 +59,8 @@ def _figures(raw, bb, hand):
 @pytest.mark.skipif(not os.getenv("STUDY_CHECK_POINTS"), reason="private OOP solutions")
 def test_zero_check_lesson_excerpts_replay_the_selected_sizes_and_hands():
     points = Path(os.environ["STUDY_CHECK_POINTS"])
-    checks = _load(STUDY / "report-checks.json")
-    lines = {m["line"]: m for m in _load(STUDY / "matchups.json") if m["depth"] == 50}
+    checks = load_report(STUDY / "report-checks.json")
+    lines = {m["line"]: m for m in load_report(STUDY / "matchups.json") if m["depth"] == 50}
     examples = json.loads(
         check_output(
             [
@@ -79,7 +79,7 @@ def test_zero_check_lesson_excerpts_replay_the_selected_sizes_and_hands():
 
     def load(**params):
         nonlocal raw
-        entry = _load(_cache_path(points, params))
+        entry = load_report(_cache_path(points, params))
         assert entry["is_null"] is False
         raw = entry["response"]
         return raw

@@ -1,4 +1,10 @@
 import {fieldLessons} from './field-lessons.js';
+import {earlyFields} from './field-early.js';
+import {lateFields} from './field-late.js';
+import {buttonFields} from './field-button.js';
+import {smallBlindFields} from './field-small-blind.js';
+import {deepFields} from './field-deep.js';
+import {blindDepth} from './field-blind-depth.js';
 import {equalSeats} from './seat-equal.js';
 import {shortSeats} from './seat-short.js';
 import {middleSeats} from './seat-middle.js';
@@ -25,6 +31,8 @@ export const firstTable=[
 export const seats=[
   {key:'ft-cross-queen',list:fieldLessons,
     name:'200 人賽和千人賽的決賽桌',summary:'同樣八家等碼，追蹤 15bb 按鈕的 Q5s、HJ 留下的 5bb，以及小盲從 15bb 到 30bb 的兩條分界。'},
+  {key:'ft-depth-wheel',list:[...earlyFields,...lateFields,...buttonFields,...deepFields,...smallBlindFields,...blindDepth],
+    name:'等碼決賽桌，從前位一路看到大盲',summary:'從 UTG+1 的 A5s 出發，走過 LJ 和 CO 變深後重新選牌的過程。再看按鈕的 4bet、53s 多出來的聽順機會、小盲的 22、兩盲的平手率，以及一段只在 40bb 出現的全下範圍。'},
   {key:'third-final-even-king',list:thirdFinalEven,
     name:'決賽桌八人都拿 30bb，誰先承擔淘汰風險？',summary:'從 UTG 開到 2bb，看小盲為什麼把全下集中在 AK。接著換 CO 開池，先看大盲拿 AQo 的冷 4bet，再找出小盲加到 6bb 時，CO 為什麼推 TT 和 QQ，卻留下 JJ。'},
   {key:'third-final-near-nine',list:thirdFinalLessons,

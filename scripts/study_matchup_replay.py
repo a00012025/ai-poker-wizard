@@ -17,7 +17,6 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 from src.study.matchup_replay import (
     InvalidReport,
@@ -26,52 +25,8 @@ from src.study.matchup_replay import (
     replay,
 )
 from src.study.report_batches import BATCH_ROUTES
+from src.study.report_files import STUDY, check_target, load_report, stage_reports
 from src.study.report_spread import SpreadBatch
-
-STUDY = Path("cloudflare/study")
-
-
-def _strict_object(items):
-    obj = dict(items)
-    if len(obj) != len(items):
-        raise InvalidReport("duplicate JSON key")
-    return obj
-
-
-def _load(path):
-    if path.is_symlink():
-        raise InvalidReport("refusing linked input")
-    return json.loads(path.read_bytes(), object_pairs_hook=_strict_object)
-
-
-def _write(outputs):
-    """Finish encoding and staging both previews before replacing either file."""
-    staged = []
-    try:
-        for path, rows in outputs:
-            encoded = json.dumps(rows, allow_nan=False, separators=(",", ":")) + "\n"
-            with NamedTemporaryFile(
-                "w", encoding="utf-8", dir=path.parent, delete=False
-            ) as tmp:
-                staged.append((Path(tmp.name), path))
-                tmp.write(encoded)
-        for tmp_path, path in staged:
-            tmp_path.replace(path)
-    finally:
-        for tmp_path, _ in staged:
-            tmp_path.unlink(missing_ok=True)
-
-
-def check_target(path, source, bases, verify):
-    if path.is_symlink() or path.resolve().is_relative_to(source.resolve()):
-        raise InvalidReport("output must be separate from the private inputs")
-    if not verify and path.resolve() in {
-        *(base.resolve() for base in bases if base),
-        (STUDY / "matchups.json").resolve(),
-        (STUDY / "report-spread.json").resolve(),
-    }:
-        raise InvalidReport("use a separate preview output")
-
 
 def _arguments(parser, argv):
     parser.add_argument("--replay-dir", type=Path)
@@ -117,11 +72,11 @@ def main(argv=None):
     args = _arguments(parser, argv)
     target, other = args.output, args.spread_output
     try:
-        base = _load(args.base)
+        base = load_report(args.base)
         nodes = {}
         extra = ("branches", "continuations") if args.batch else ("duels",)
         for name in ("nodes", "depths", "blinds", *extra):
-            table = _load(STUDY / f"{name}.json")
+            table = load_report(STUDY / f"{name}.json")
             if args.batch and not nodes.keys().isdisjoint(table):
                 parser.error("duplicate preflop node identifier")
             nodes.update(table)
@@ -142,11 +97,11 @@ def main(argv=None):
             check_target(other, source, bases, args.verify)
             if target.resolve() == other.resolve():
                 parser.error("outputs must be distinct")
-            previous_spread = _load(args.spread_base) if args.spread_base else None
+            previous_spread = load_report(args.spread_base) if args.spread_base else None
             if args.spread_base and not isinstance(previous_spread, dict):
                 parser.error("invalid spread baseline")
             spread = SpreadBatch(previous_spread, matchups=base)
-        jobs = _load(source / "worklist.json")
+        jobs = load_report(source / "worklist.json")
         expected = {f"{i:03d}.json" for i in range(1, len(jobs) + 1)}
         present = {p.name for p in source.glob("*.json") if p.stem.isdigit()}
         if present - expected:
@@ -156,7 +111,7 @@ def main(argv=None):
             name = f"{i:03d}.json"
             if name not in present:
                 return None
-            proof = _load(source / name)
+            proof = load_report(source / name)
             if not isinstance(proof, dict):
                 raise InvalidReport("invalid proof")
             return proof
@@ -181,7 +136,7 @@ def main(argv=None):
             groups = spread.published(result)
             outputs.append((other, groups))
             if not args.verify and other.exists():
-                previous = _load(other)
+                previous = load_report(other)
                 if (
                     not isinstance(previous, dict)
                     or not previous.items() <= groups.items()
@@ -190,12 +145,12 @@ def main(argv=None):
                         "previous distribution changed or no longer reproducible"
                     )
         if args.verify:
-            if any(rows != _load(path) for path, rows in outputs):
+            if any(rows != load_report(path) for path, rows in outputs):
                 parser.error("output differs from replay")
         else:
             if target.exists():
-                check_previous(base, _load(target), result)
-            _write(outputs)
+                check_previous(base, load_report(target), result)
+            stage_reports(outputs)
     except InvalidReport as exc:
         parser.error(str(exc))
     except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError):

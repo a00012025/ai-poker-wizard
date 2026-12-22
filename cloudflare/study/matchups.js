@@ -1,6 +1,7 @@
 import {checkedPanel,checkedReport,sampleNote} from './checked-report.js';
 import {checkedLinks,depthPanel,nearby} from './report-depth.js';
 import {ratePair} from './comparison-insights.js';
+import {fineRate,rareRaiseNote} from './report-warning.js';
 import {historyText} from './notation.js';
 import {actionColors,raiseShade} from './action-colors.js';
 import {share} from './share.js';
@@ -33,13 +34,8 @@ export function reportSample(family){
 const palette=metric=>metric==='eq'?'eq':'raise';
 const shift=x=>Math.abs(x)<.05?'幾乎不變':(x>0?'上升':'下降')+' '+Math.abs(x).toFixed(1)+' 個百分點';
 
-const fineRate=n=>+(100*n).toFixed(4)+'%';
 export function raiseNote(m){
-  const r=rareRaise(m);
-  if(!r)return '';
-  const jam=r.jam>0?`，直接全下則有 ${+(100*r.jam).toFixed(2)}%`:'';
-  const mix=r.combos?`${r.hand?'逐手表裡只有 '+r.hand+' 走這條線，':'把每手牌的加注組數加起來，'}加權約 ${+r.combos.toFixed(3)} 組。`:'';
-  return `輪到 ${r.seat} 時，加到 ${r.price}bb 只占 ${fineRate(r.rate)}${jam}。${mix}這份翻牌策略只適用於這個加注尺寸。`;
+  return rareRaiseNote(rareRaise(m));
 }
 
 export function reportTrend(m,role,family,metric){

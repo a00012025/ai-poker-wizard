@@ -47,7 +47,7 @@ test('published opening links still cover all seven seats, including the 200-pla
 test('the scope distinguishes complete opening books from partially sampled branches',()=>{
   const text=about();
   assert.match(text,/Multi Size[^。]*21/);
-  assert.match(text,/Single Size[^。]*17/);
+  assert.match(text,/Single Size 共 24 個深度（10 到 200bb）/);
   assert.ok(text.includes('200bb'));
 });
 

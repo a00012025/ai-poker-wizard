@@ -1,5 +1,10 @@
 import nodes from "../../nodes.json" with {type: "json"};
 import {pct,handEV,handCombos,gap} from "../../frequency.js";
+import {
+  bothBlinds,bountyContinue,bountyPairs,bubbleNodes,freeCheck,inducedKings,jackPrice,
+  nearBubble,nearBubbleReshove,queenFlop,queenKicker,sixesCalled,
+} from './entry-comparisons.js';
+import {checkingHands} from './limp-comparisons.js';
 import {price} from "../../learning.js";
 
 const seats = ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN"];
@@ -17,7 +22,8 @@ export const preflop = [
   {
     id: "first-in", focus: "44", title: "前面都蓋了，開池前還要過幾家？",
     tags: ["翻前", "ChipEV", "30bb", "開池"],
-    nodeIds: [...firstIn.map(seat => "c30-" + seat),"d30-BTN-BB-3jam","c30-BTN-BB3","c30-BB-BTN","d30-BTN-BB-4jam"],
+    nodeIds: [...firstIn.map(seat => "c30-" + seat),"d30-BTN-BB-3jam","c30-BTN-BB3","c30-BB-BTN","d30-BTN-BB-4jam",
+      ...["UTG","HJ","CO","BTN"].map(p=>"d30-"+p+"-SB-2"),...["UTG","HJ","CO"].map(p=>"c30-BB-"+p)],
     intro: "八人等碼 30bb。前面都沒人進池，拿 44 在 UTG 開池和蓋牌幾乎打平，到了 BTN 卻每次都開。少了五家對手，究竟差多少？",
     question: "從七家對手減到兩家，能多偷到幾次盲注？",
     feedback: "先比 UTG 和 BTN。兩個位置都還沒下盲注，想直接收池，都得讓身後每一家放棄。小盲還可以補盲，稍後再分開看。",
@@ -69,7 +75,8 @@ export const preflop = [
           rows:['KJo','JTs'].map(h=>[h,gap('d30-BTN-BB-4jam',h,'C','F')]),
           insight:"被跟的可能是 JTs，蓋掉的卻是 KJo。從 44 的角度看，兩張高張願不願意繼續，得放進對手看到的整個反推範圍裡評估。"
         }
-      }
+      },
+      bothBlinds,
     ],
     rule: "復盤未開池的牌局，先數後面還有幾家，哪些人跟注會讓你翻後沒位置，再找出剛好在開與蓋交界的牌。",
     transfer: "如果前面都蓋到 SB，還能拿 2 ÷ 4.5 當作加到 2bb 的打平棄牌率嗎？",
@@ -133,7 +140,8 @@ export const preflop = [
           ])),
           insight:"AQo 在兩家的接推率差了 58 個百分點，整體棄牌率只差約半個百分點。只看一格，會錯估 JTs 能偷走多少底池。"
         }
-      }
+      },
+      queenFlop,
     ],
     rule: "BB 防守先算還要補多少，再挑一張能中對的牌，列出對手範圍裡哪些組合會付錢、哪些組合會壓制你。",
     transfer: "如果 BTN 改開 2.5bb，大盲的打平門檻會升到多少？",
@@ -198,7 +206,8 @@ export const preflop = [
           ])),
           insight:"Q9o 在 CO 開池有 0.018bb，對小 3bet 卻已經跟不起。先前那筆開池收益包含對手放棄和跟注的情形，現在兩種情形都消失了。"
         }
-      }
+      },
+      queenKicker,
     ],
     rule: "練習時記下選錯動作少了多少 EV。優先修正 BTN 錯蓋這類有明顯差距的牌，接近打平的留著研究敏感度。",
     transfer: "CO 的 Q9o 有正 EV，那改推 30bb 至少也應該能賺一點吧？",
@@ -260,7 +269,8 @@ export const preflop = [
           ].map(([name,id,h])=>[name,gap(id,h,'C','F')]),
           insight:"BTN 已經開到 2bb，現在只需要補 8bb。K8o 在這條路上剛好能接，無法據此倒推 K8o 應該每次都開到 2bb。"
         }
-      }
+      },
+      inducedKings,
     ],
     rule: "短碼先比較小開和直接推的 EV，再看兩類牌的差別。中對能打蓋多少高張？大口袋對小開能多留住哪些願意付錢的牌？",
     transfer: "如果某手牌開到 2bb 跟全下的 EV 相同，代表整個範圍都能隨便選一個動作嗎？",
@@ -327,7 +337,8 @@ export const preflop = [
           ]),
           insight:"77 從 HJ 就願意付錢，55 到 CO 還在跟棄之間。拿 66 評估自己被接時的勝率，如果只看這兩種對子，對 HJ 只會遇到大的那對。"
         }
-      }
+      },
+      sixesCalled,
     ],
     rule: "BB 拿中對考慮全下，先看開池範圍裡有多少更大的口袋對，再把跟注、小 3bet、全下三個 EV 並排比較。",
     transfer: "對上 UTG，既然 66 推出去還有 0.853bb，算打錯嗎？",
@@ -397,7 +408,8 @@ export const preflop = [
           ])),
           insight:"KJo 的勝率可以在 KQo 一組都沒減少時上升。LJ 加進來的 QJo 接近七組，手上只差一個踢腳，對這批牌的優勢就可能完全消失。"
         }
-      }
+      },
+      jackPrice,
     ],
     rule: "最後一個人接全下先扣掉已經投入的錢，再確認對手實際拿來推的範圍，特別留意 SB 那半個盲注。",
     transfer: "如果前面已經有人跟了，賠率又變更好，那 KJo 更能接嗎？",
@@ -456,7 +468,8 @@ export const preflop = [
           rows:['76s','98s','K5o'].map(h=>[h,gap('c10-BB-SB',h,'C','F')]),
           insight:"同花連張從 76s 換到 98s 就站上接推邊界，K5o 甚至還有半個大盲的利潤。要估 Q9o 推了能趕走誰，先扣掉這些願意付錢的牌。"
         }
-      }
+      },
+      checkingHands,
     ],
     rule: "小盲先比較推和補盲差多少，再看有哪些牌有足夠的翻後價值值得留下。換深度要重新比一次。",
     transfer: "同樣 10bb，BTN 拿 JTs，還能用一個大盲看翻牌嗎？",
@@ -530,7 +543,8 @@ export const preflop = [
           ]),
           insight:"前三列才是同一個價格。98s 這條路原先加到 6bb，後來需要補的錢較少，小盲推回來的範圍也跟著改變。"
         }
-      }
+      },
+      freeCheck,
     ],
     rule: "BB 面對補盲，先算加注能比過牌多賺多少。面對開池要另外付錢，才需要跟蓋牌比較。",
     transfer: "96o 加到 3.5bb 跟過牌差不多，那加到 6bb 也一樣嗎？",
@@ -539,8 +553,8 @@ export const preflop = [
   {
     id: "icm-big-blind", replayFrom: "c30-BB-UTG", focus: "96o", title: "再補的錢變少了，BB 反而蓋掉一半？",
     tags: ["翻前", "ICM", "ChipEV", "30bb", "BB 防守"],
-    nodeIds: ["c30-UTG","i25-UTG","c30-BB-UTG","i25-BB-UTG","c30-BB-BTN","i25-BB-BTN","i25-BTN","i25-BTN-BB3-jam","i25-BTN-BB3"],
-    intro: "八人等碼 30bb，UTG 開池，其他人都蓋到大盲。比較兩組解，一組只算籌碼，另一組用 ICM 估算還剩 25% 選手時的獎金期望值。再換成 BTN 開池，看看大盲拿 88 時，能讓哪些較小的對子付錢。",
+    nodeIds: ["c30-UTG","i25-UTG","c30-BB-UTG","i25-BB-UTG","c30-BB-BTN","i25-BB-BTN","i25-BTN","i25-BTN-BB3-jam","i25-BTN-BB3",...bubbleNodes],
+    intro: "八人等碼 30bb，UTG 開池，其他人都蓋到大盲。比較兩組解，一組只算籌碼，另一組用 ICM 估算還剩 25% 選手時的獎金期望值。再換成 BTN 開池，看看大盲拿 88 時，能讓哪些較小的對子付錢。最後固定碼量，一路走到剩 18%、16% 和 15.2%，檢查越接近泡沫是不是越該蓋。",
     question: "UTG 開得更小，為什麼 BB 反而收緊？",
     feedback: "ChipEV 解裡 UTG 開到 2.1bb，另一桌只開到 2bb。大盲可以少付 0.1bb 看翻牌。接下來比較最靠近跟注邊界的牌，看看這點折扣能不能抵過後面的風險。",
     sections: [
@@ -595,11 +609,13 @@ export const preflop = [
           rows:['55','66','77','88'].map(h=>[h,pct('i25-BTN-BB3-jam',a=>a.code==='C',h)]),
           insight:"拿 88 推還能收到 77 的錢，換成 66 推，較小的 55 卻一組都不接。對子只差兩級，被接時能領先的對局差了六組以上。"
         }
-      }
+      },
+      nearBubble,
+      nearBubbleReshove,
     ],
     rule: "換到有獎金壓力的解，先查開池的人自己收緊多少，BB 再拆成跟注、小 3bet、推三個動作比較。",
-    transfer: "看到 96o 對 UTG 全蓋，面對 BTN 也是一樣嗎？",
-    resolution: "這組 ICM 裡，96o 對 BTN 約三成 3bet 到 7.5bb，其他蓋掉。加注的 EV 非常接近 0。實戰要決定是否跟著 3bet，先看 BTN 有沒有開到這組解的寬度。",
+    transfer: "回到剩 25% 的時候，96o 對 UTG 全蓋，面對 BTN 也是一樣嗎？",
+    resolution: "剩 25% 選手的 ICM 解裡，96o 對 BTN 約三成 3bet 到 7.5bb，其他蓋掉。加注的 EV 非常接近 0。實戰要決定是否跟著 3bet，先看 BTN 有沒有開到這組解的寬度。",
   },
   {
     id: "bounty-defense", focus: "88", title: "BB 能淘汰開池者，PKO 是多跟還是多推？",
@@ -658,7 +674,8 @@ export const preflop = [
           rows:['55','66','77','KQo'].map(h=>[h,pct('k9370-BTN-BB3-jam',a=>a.code==='C',h)]),
           insight:"推 88 可以讓幾乎全部 KQo 放棄，同時保留六組 77。拿 66 推，這兩件事照樣發生，六組 77 卻全都會壓住你。"
         }
-      }
+      },
+      bountyContinue,
     ],
     rule: "PKO 先確認誰能淘汰誰，再分開比較跟注、小 3bet、打到有效全下。補進去看翻牌跟現在投入所有籌碼是兩個問題。",
     transfer: "回到 BTN 這一桌，BB 整體上多防守的牌也都拿去跟嗎？",
@@ -724,7 +741,8 @@ export const preflop = [
           ])),
           insight:"SB 的 99 面對兩個尺寸都願意繼續。KJo 才是加大以後整批離開的手牌。這張圖只算跟注，遇到小尺寸還要另外查 4bet。"
         }
-      }
+      },
+      bountyPairs,
     ],
     rule: "被 cover 也要看 PKO 的解。對手可能只是把補盲換成加注，光靠入池率很容易低估他的加注範圍。",
     transfer: "SB 還是 36bb，BB 多 3bb 變成 37bb，可以沿用這組數據嗎？",

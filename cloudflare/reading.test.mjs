@@ -16,7 +16,7 @@ test('core lessons immediately include the full derivation, with an actual next 
   }
 });
 
-test('each chart has an individual reading guide in the article and the AI copy',async()=>{
+test('questions and chart guidance survive the article layout and the AI copy',async()=>{
   const {library}=await import('./study/catalog.js');
   const {studyText}=await import('./study/documents.js');
   const seen=new Set();
@@ -24,6 +24,9 @@ test('each chart has an individual reading guide in the article and the AI copy'
     const page=plainSuits(reader.readingPage(lesson,neighbors(lesson)));
     const doc=studyText('/study/lesson/'+lesson.id);
     assert.ok(doc.includes('## '+lesson.question+'\n\n'+lesson.feedback),lesson.id);
+    // Wrapping cards with punctuation must not add hidden characters to the text.
+    assert.ok(page.includes('<h2>'+lesson.transfer+'</h2>'),lesson.id);
+    assert.ok(doc.includes(lesson.transfer+'\n\n'+lesson.resolution),lesson.id);
     for(const s of lesson.sections.filter(s=>s.chart)){
       const note=s.chart.insight;
       assert.ok(note?.trim()&&page.includes(note)&&doc.includes(note),lesson.id+' '+s.chart.label);

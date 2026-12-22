@@ -59,6 +59,7 @@ const examples=[
   ['report/30/SRP/UTG+1/BB/ip/aceDry',1280,['.pot-list button b','.pair-grid button'],['.facts i i']],
   ['board/Ks7s2s',390,['.tiles small','.mini span']],
   ['flop/30/BTN/ip/families/mono/bet',1280,['.fr-ranking button span','.fr-hand i']],
+  ['flop/10/HJ/bb/cuts/low/eq',320,['.fr-comparison button:not(:disabled)','.fr-hand i','.fr-ranking button span']],
   ['lesson/core-ip-blinds',320,['.bl-controls button','.bl-point b']],
   ['equity/c30-BTN-Ks7s2s/QQ/80/bins/1/QsQc',390,
     ['.eq-toggle button','.eq-sides button','.eq-legend b','.eq-cells button','.combos b']],

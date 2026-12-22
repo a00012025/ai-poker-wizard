@@ -1,0 +1,140 @@
+import nodes from '../../data.js';
+import {rate} from '../../third-weights.js';
+import {chart} from '../../lesson-chart.js';
+import {gap,handCombos} from '../../frequency.js';
+import {opposition} from '../../opposition.js';
+import {opening,versus,ev,combos} from './seat-evidence.js';
+
+const small='ft-18776-BTN',chip='f8048-BTN',large='t17468-BTN';
+const depths=[17311,17468,17257,17574].map(id=>({
+  hero:'t'+id+'-BTN-BB3',response:'t'+id+'-BB-BTN4-jam'
+}));
+const {hero,response}=depths[0];
+const direct=hero+'-jam',blind='t17311-BB-BTN';
+const byDepth=read=>depths.map(({hero:k,response:r})=>[nodes[k].depth+'bb',read(k,r)]);
+const round=number=>+number.toFixed(2);
+
+// Compare a jam with folding after the button has already put 2bb in.
+// This toy threshold ignores both prizes and any equity when called.
+function foldThreshold(id){
+  const {depth,pot}=nodes[id];
+  const risk=depth-2;
+  return round(100*risk/(risk+pot));
+}
+
+export const buttonFields=[
+  {
+    id:'ft-depth-six',title:'拿 A6o 推回去，對方會蓋七成，為什麼還要放棄？',
+    ...opening(18776,5,7,'A6o','raise',['千人賽','200 人賽','等碼','10bb','15bb','20bb','25bb','BB','4bet','反推'],
+      [small,chip,large,'t17311-BTN',blind,direct,...depths.flatMap(x=>[x.hero,x.response])],
+      {[blind]:'K6o',...Object.fromEntries(depths.map(x=>[x.response,'AKs']))}),
+    intro:'決賽桌剩八人，你在 BTN 拿 A♠️6🔷，前面五家蓋到你。每人 15bb 時，這手牌只算籌碼會直接推。換成 200 人賽決賽桌，約七成三開到 2bb。換成千人賽，開小的比例超過九成。',
+    question:'你開到 2bb，小盲蓋，大盲只加到 4bb。你敢把剩下的籌碼都推進去嗎？',
+    feedback:'千人賽 15bb 的 A6o 約八成會推。縮短到 10bb，對方一樣加到 4bb，這次全推。等到雙方都有 25bb，就算大盲會放掉更多牌，這手也不推了。先看 10bb 為什麼推得動，再看多了哪些風險。',
+    sections:[
+      {
+        title:'想練哪一步，要先知道有幾組能走到那裡',
+        paragraphs:[
+          'A6o 一共有十二組。只算籌碼期望值（ChipEV），15bb 的 BTN 十二組都直接推。200 人賽同樣 15bb，開到 2bb 的有約 8.8 組。千人賽則有約 10.9 組。',
+          '兩場獎金分配不同，200 人賽另外還有開到 10bb 的選項。後面大盲怎麼回應，接下來都用有完整回應的千人賽。'
+        ],
+        chart:chart('同樣八人各 15bb，BTN 的 A6o 有多常直接全下？',()=>[
+          ['ChipEV',rate(chip,'RAI','A6o')],['200 人',rate(small,'R15','A6o')],['千人',rate(large,'R15','A6o')]
+        ],'起手就推掉的那些組合，後面不會再看到大盲的 3bet。','jam')
+      },
+      {
+        title:'先縮到 10bb，只改大盲的價格',
+        paragraphs:[
+          '千人賽每人各 10bb。BTN 用 A6o 開到 2bb，小盲蓋。大盲推 10bb，底池有 13.5bb，你再補 8bb 就能攤牌。這手每次都放掉。',
+          '換成大盲加到 4bb。你可以補 2bb 看翻牌，也可以加到 10bb。結果 A6o 每次都選後者。兩次都能再放 8bb 進去打光，差別是這次打光之前，大盲還有一次蓋牌的機會。'
+        ],
+        chart:chart('10bb 的 BTN 拿 A6o 開小，遇到兩種 3bet 怎麼做？',()=>[
+          ['遇 4bb 推',rate(hero,'R10','A6o')],['遇 4bb 蓋',rate(hero,'F','A6o')],
+          ['遇全下跟',rate(direct,'C','A6o')],['遇全下蓋',rate(direct,'F','A6o')]
+        ],'大盲選擇的牌也不同。要估他加到 4bb 以後有多少牌會蓋，先看他是拿什麼加的。',['jam','fold','call','fold'])
+      },
+      {
+        title:'大盲已經放了四成籌碼，剩下的六成還能省嗎？',
+        paragraphs:[
+          '大盲拿 AA 每次都加到 4bb。KK 有約 88% 這樣加，剩下的會平跟。拿 AKo，約一半加到 4bb，另一半起手就推。AKs 四組則都加小。',
+          'BTN 接著推，大盲只拿這四手跟。AA 六組全在，AKo 卻只剩約 6.07 組。先按第一次加注的比例把牌留下來，才知道第二次決定願意跟到底的牌有多少。'
+        ],
+        chart:chart('大盲先加到 4bb，還會跟到 10bb 的組數',()=>['AA','KK','AKs','AKo'].map(h=>[
+          h,handCombos(response,h,'C')
+        ]),'加起來約 21.36 組。還沒看到 BTN 底牌，大盲另有約 29.29 組加完 4bb 會蓋，像 K6o、T9o、J9o。','call',combos)
+      },
+      {
+        title:'拿到 A6o，先扣 A，再扣 6',
+        paragraphs:[
+          '手上的 A 擋掉三組 AA、一組 AKs，還有三組 AKo。那三組 AKo 只有約一半原本會加小，所以實際少掉約 1.52 組。把這幾筆扣完，願意跟的強牌只剩約 15.85 組。',
+          '手上的 6 卻擋到 K6o。這手原本約六組會加小，碰到反推全部蓋掉。你拿著 6，這批最希望它出現的牌少了約一組半。'
+        ],
+        chart:chart('這次 3bet 裡，能打到底和遇到反推會蓋的各有幾組？',()=>{
+          const groups=opposition(nodes[response],'A6o');
+          const count=(code,key)=>round(groups.find(g=>g.code===code)[key]);
+          return [['原本會蓋',count('F','raw')],['原本會跟',count('C','raw')],
+            ['扣牌後蓋',count('F','weight')],['扣牌後跟',count('C','weight')]];
+        },'扣完牌，約 27.75 組蓋、15.85 組跟。兩邊相加才是分母，大盲棄牌率約 64%。',['fold','call','fold','call'],combos)
+      },
+      {
+        title:'願意推，因為被跟以後還打得贏嗎？',
+        paragraphs:[
+          '把手上的 A6o 分別拿去打兩段牌。第一段是大盲面對 2bb 就推的牌，裡面有更小的 A 和同花連張。第二段是先加到 4bb，還敢再補 6bb 的 AA、KK、AK。',
+          'A6o 對第一段還有四成五左右，卻全蓋。對第二段只剩兩成三，反而敢推。主動加到 10bb 最希望遇到的，其實是剛才那二十七組多會蓋的牌。'
+        ],
+        chart:chart('10bb，A6o 對這兩段牌的估計攤牌勝率',()=>[
+          ['BB 直接推',versus(blind,'A6o','R10','eq')],['BB 加小再跟',versus(response,'A6o','C','eq')]
+        ],'兩段都扣掉自己的底牌，照行動頻率加權，平手各半。對第一段只算籌碼，補 8bb 打 21.5bb 約要 37% 勝率，但這裡輸了會直接拿第八名。')
+      },
+      {
+        title:'既然想讓對手蓋，拿 K5o 或 T4s 有差嗎？',
+        paragraphs:[
+          '拿 K5o 也能擋到 KK 和 AK，大盲的棄牌率只比 A6o 低一點。但大盲真接的時候，K5o 的勝率約 17%，還比 A6o 少六個百分點。',
+          '換成 T4s，碰到 AA、KK、AK 反而有約 26% 勝率。可惜這兩張底牌一組跟注都擋不到，還擋到原本會棄牌的 T9o。現在連大盲放棄的次數也變少了。'
+        ],
+        chart:chart('大盲已加到 4bb，假設 BTN 推，估計大盲有多常棄牌？',()=>['A6o','K5o','T4s'].map(h=>[
+          h,versus(response,h,'F','share')
+        ]),'實際上 K5o 約 14% 推，T4s 約 20% 推。這兩手推的 EV 都略低於棄牌，可能有收斂誤差。A6o 推比棄牌多約 0.69，差距明顯得多。','fold')
+      },
+      {
+        title:'大盲加注的幅度，跟不上你要冒的風險',
+        paragraphs:[
+          '把兩個人都加深。10bb 和 15bb 的大盲都加到 4bb，留給你爭的是同樣的 7.5bb。你推回去要付的，卻從 8bb 增加到 13bb。',
+          '到了 20bb，大盲加到 5bb，你還有 18bb。25bb 加到 6bb，你還有 23bb。小尺寸的 4bet 也出現了。A6o 在 20bb 約一成會加到 10bb，直接全下只剩不到 1%。'
+        ],
+        chart:chart('BTN 拿 A6o 開 2bb，碰到大盲非全下 3bet，直接推回去的比例',()=>byDepth(k=>
+          rate(k,'R'+nodes[k].depth,'A6o')),'每一列都先限定 A6o 有開到 2bb，再看碰到這個尺寸的 3bet 以後怎麼選。','jam')
+      },
+      {
+        title:'先做個簡化，假設被接就一定輸',
+        paragraphs:[
+          '先只算籌碼。假設推了被接，連一張能翻身的牌都沒有。對手要蓋幾次才打平？把你還要多付的籌碼，除以這筆籌碼加上桌上原本的底池。',
+          '10bb 時，8 除以 15.5，約要對手蓋 52%。25bb 時，23 除以 32.5，門檻已經超過七成。已經開出去的 2bb 算在底池裡，不用付第二次。'
+        ],
+        chart:chart('假設被接必輸，只算籌碼時需要大盲棄牌幾成？',()=>byDepth(foldThreshold),
+          '這是在問一次反推要怎麼靠棄牌賺回本金。下一張圖再放回對手實際選擇的牌。')
+      },
+      {
+        title:'結果四桌的大盲居然都蓋得夠多',
+        paragraphs:[
+          '固定千人賽大盲原本 3bet 再接推的牌，逐桌扣掉 A6o。10bb 會蓋約 64%，25bb 更高，約 72%。四桌都高過剛才只算籌碼的門檻。',
+          '拿 25bb 來算，71.57% 的時候贏 9.5bb，28.43% 的時候輸 23bb。兩筆相抵，甚至還多約 0.26bb。真的被跟也還有約 24% 的勝率。'
+        ],
+        chart:chart('大盲已經加小，BTN 假設用 A6o 推，估計對手棄牌率',()=>byDepth((k,r)=>
+          versus(r,'A6o','F','share')),'這個估算沒有推測其他六家棄掉什麼牌。沿用獎金解的對手範圍做籌碼試算，也還沒把對手換成 ChipEV 策略。','fold')
+      },
+      {
+        title:'那 25bb 的推，究竟虧在哪裡？',
+        paragraphs:[
+          '在 25bb 那一桌，蓋掉還有 23bb，推了讓對方蓋會有 32.5bb。兩個結果都還留在桌上。推了被跟又輸掉，連等別人先出局、往上多拿一階獎金的機會都沒有了。',
+          '用同一桌的獎金期望值重看一次。10bb 的推比棄牌好，15bb 仍然好。20bb 開始，棄牌反而比較好。不能直接拿獎金解最後這個差額，跟剛才多出來的 0.26bb 相減。'
+        ],
+        chart:chart('各自在同一桌比較，A6o 推回去的 EV 減掉棄牌 EV',()=>byDepth(k=>
+          gap(k,'A6o','R'+nodes[k].depth,'F')),'25bb 時，平跟和加到 12bb 的 EV 也都比棄牌低。原解還有少量小 4bet，實戰先確定主要打法已經改成蓋牌。','jam',ev)
+      }
+    ],
+    transfer:'如果 10bb 的大盲從來不用 K6o 和 T9o 加到 4bb，還能期待他被推以後蓋六成多嗎？',
+    resolution:'拿著 A6o，這兩手原本合計約 9.73 組，全都屬於加完會蓋的那一邊。假設他只刪這兩手，棄牌率就從約 64% 降到 53%。再看他會不會拿別的弱牌填回來，才知道這個 4bet 還能賺到多少次棄牌。',
+    rule:'拿一手牌去反推，先分清楚對方加注後會蓋的牌跟會接的牌。扣掉自己擋住的組合，再拿可能贏的底池和還要冒的風險比。到了決賽桌，還要算進輸光時放棄的獎金機會。'
+  }
+];

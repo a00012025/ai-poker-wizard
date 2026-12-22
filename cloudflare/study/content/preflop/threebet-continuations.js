@@ -1,6 +1,7 @@
 import nodes from '../../data.js';
 import {gap,handCombos,pct} from '../../frequency.js';
 import {opposition} from '../../opposition.js';
+import {afterFlat,moreThrees,nineOrEight,exchangeBroadways} from './threebet-experiments.js';
 
 const ev=(id,h,a)=>gap(id,h,a,'F');
 const rate=(id,action,hand)=>pct(id,a=>a.code===action,hand);
@@ -118,6 +119,7 @@ export const threebetContinuations=[
           insight:'KJs 兩桌都想跟，QJs 到 14bb 才改跟。若大盲連 KJs 都拿去推，BTN 的弱 K 接推時會遇到更多同點數的大踢腳。',
         },
       },
+      nineOrEight,
     ],
     rule:'接推率的分母只包括先加到 2bb 的牌。先看哪些牌從直接推改成小開，再用還要補的金額判斷哪些能接。',
     transfer:'12bb 如果把 K8o 換成 KJs，面對同一筆全下還要蓋嗎？',
@@ -199,13 +201,14 @@ export const threebetContinuations=[
           insight:'這裡能打掉部分兩張高牌，卻不能一概認為 A 高和 K 高都會蓋。只差一級踢腳，決策就翻過來了。',
         },
       },
+      moreThrees,
     ],
     rule:'看對方加到哪裡，先還原他選進這個尺寸的範圍。還能再加就把棄牌收益算進來，已經全下就只算跟注價格和攤牌勝率。',
     transfer:'把 33 降成 22，遇到 8.8bb 還要每次都推回去嗎？',
     resolution:'22 約九成四直接蓋，推比蓋僅多 0.001bb。兩手最一致的地方是平跟都不划算。若大盲先推，22 跟注比蓋少了 5.171bb，更不該勉強接。',
   },
   {
-    id:'three-jack-ten',title:'大盲推 50bb，為什麼 BTN 拿 JTs 接比 KQs 賺？',focus:'JTs',
+    id:'three-jack-ten',jamStudy:'jam/50/BTN/BB/KQs/omit/AQo',title:'大盲推 50bb，為什麼 BTN 拿 JTs 接比 KQs 賺？',focus:'JTs',
     tags:['ChipEV','BTN','BB','3bet','阻擋牌','攤牌勝率','35bb','50bb'],
     nodeIds:[buttonCalls[1],buttonCalls[0],bigBlind[2],bigBlind[1]],
     intro:'50bb，BTN 開到 2.3bb，小盲蓋掉，大盲全下。拿 KQs 和 JTs，兩手都是同花連張，KQs 的兩張牌還各高了兩級。遇到這一推，反而是 JTs 接得比較舒服。',
@@ -278,6 +281,7 @@ export const threebetContinuations=[
           insight:'35bb 圖裡三手都推滿六組，50bb 只剩兩端。看到對手偶爾推小對，不能順手把所有更大的對子填進去。'
         },
       },
+      exchangeBroadways,
     ],
     rule:'比較兩手接推牌，先找它們各自怕的對手，再看這些對局在全下範圍裡占多少。換成主動推的人，還要把直接收池的收益算進來。',
     transfer:'如果大盲在 50bb 也常拿 AJo、ATo 推，還能直接套用這裡的排名嗎？',
@@ -322,7 +326,7 @@ export const threebetContinuations=[
         paragraphs:[
           '先看 AQo。35bb 的小盲拿到 AQo 直接推，所以 HJ 遇到 8.3bb 時不會碰上這手牌。到了 40bb，小盲把三成 AQo 分到 7.8bb，十二組裡有 3.6 組進來了。',
           'AJo 也有類似變化。35bb 還分成跟注、加到 8.3bb 和推，40bb 已經不推，約有三分之二用 7.8bb。這會影響 HJ 拿 ATo 進翻牌後，配到 A 時能對多少較弱的牌收錢。',
-          'HJ 手上有一張 A，會把小盲可能的 AQo 從十二種花色減到九種。把三成的 3bet 比例乘回去，約有 2.7 組。擋掉一部分有幫助，剩下的仍比 35bb 的零組多。',
+          'HJ 手上有一張 A，會把小盲可能的 AQo 從十二組減到九組。把三成的 3bet 比例乘回去，約有 2.7 組。擋掉一部分有幫助，剩下的仍比 35bb 的零組多。',
         ],
         chart:{
           label:'小盲選擇非全下 3bet 的組合，未扣 HJ 底牌',unit:' 組',colors:'raise',
@@ -356,6 +360,7 @@ export const threebetContinuations=[
           insight:'AJo 很適合檢查這一推的前提。若小盲到 40bb 仍拿它接，A5s 少了棄牌收益，還得在落後的情況下攤牌。'
         },
       },
+      afterFlat,
     ],
     rule:'3bet 變便宜時，先找有位置又能靠多種牌面改善的手。想多跟一手不同花高牌，還要查清楚對手新放進來的高牌會不會壓制它。',
     transfer:'50bb 再看 T9s。跟注占底池的比例已經比 35bb 高，應該退回一半跟、一半蓋嗎？',

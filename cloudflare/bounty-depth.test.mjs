@@ -16,7 +16,9 @@ test('the featured holding reaches the opening example and each new visual expla
   const insights=new Set();
   for(const {id,nodeIds,focus,sections} of lessons){
     assert.ok(nodes[nodeIds[0]].hands[focus]?.reach>0,id);
-    assert.ok(sections.length>=3&&sections.length<=4,id);
+    // The blind comparison closes with a separate chip-only payoff calculation.
+    if(id==='blind-bounty')assert.deepEqual(sections.map(s=>s.chart.rows.length),[2,5,4,3,4],id);
+    else assert.ok(sections.length>=3&&sections.length<=4,id);
     for(const {paragraphs,chart} of sections.slice(1)){
       assert.ok(chart?.insight&&!insights.has(chart.insight),id);
       insights.add(chart.insight);

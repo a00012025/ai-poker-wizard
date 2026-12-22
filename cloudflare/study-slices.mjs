@@ -262,11 +262,17 @@ export function sliceStudy(files){
   const tables=decisions.map(name=>files[name]);
   const callers=matches?.map(callerIndex(tables));
   const decision=id=>tables.find(t=>Object.hasOwn(t,id))?.[id];
-  const arrivals={},thinRaises={};
+  const arrivals={},thinRaises={},flopRaises={};
   matches?.forEach((m,i)=>{
     const caller=decision(callers[i]),raiser=decision(caller?.parent);
     const info=thinRaise(m,caller,raiser);
     if(info)thinRaises[i]=info;
+    if(info&&m.pot==='SRP'&&m.defender==='BB'&&m.opener!=='SB'){
+      for(const role of ['bb','ip']){
+        const id=[m.depth,m.opener,role].join('-');
+        if(files['flops-data.json']?.[id])flopRaises[id]=info;
+      }
+    }
     if(!spreadMenu.spreads)return;
     const route=spreadRoute(m);
     const key=spreadMenu.spreads[route+'/ip']??spreadMenu.spreads[route+'/oop'];
@@ -334,10 +340,10 @@ export function sliceStudy(files){
   // site shell nor a decision catalogue needs these charts on first paint.
   for(const [key,rows] of Object.entries(spreads))append(key,packStudy({[spreadName]:rows},{arrivals:arrivals[key]}));
   for(const [key,body] of Object.entries(bodies)){
-    const report=body['matchups.json']&&{
+    const report=body['matchups.json']?{
       callers,thinRaises,...spreadMenu,
       counts:sampleCounts(files['flops-data.json']),
-    };
+    }:body['flops-data.json']?{flopRaises}:undefined;
     append(key,packStudy(body,{actionCounts,report}));
   }
   for(const [key,ids] of Object.entries(trails))append(key,packTrail(ids,boardNodes,files));

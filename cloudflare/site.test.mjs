@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {bundleSite} from "./bundle-site.mjs";
 import {library,core} from './study/catalog.js';
 import {matching} from './study/learning.js';
@@ -115,10 +116,14 @@ test('search index matches the public lessons and joint spot filters without dow
   assert.deepEqual(data.positions,Object.values(nodes)[0].positions);
   assert.deepEqual(data.depths,[...new Set(Object.values(nodes).map(n=>n.depth))].sort((a,b)=>a-b));
   for(const spot of Object.values(data.nodes)){
-    assert.ok(!('url' in spot||'actions' in spot||'hands' in spot));
+    assert.ok(!('url' in spot||'actions' in spot||'hands' in spot||'line' in spot));
   }
+  const cost=gzipSync(JSON.stringify(data.nodes)).length/Object.keys(data.nodes).length;
+  assert.ok(cost<7,'gzip bytes per searchable decision '+cost);
   for(const filters of [{},{query:'7🔷6☘️5☘️'},{query:'765'},{query:'A5s',position:'BTN',depth:'30',mode:'ChipEV'},
-    {query:'泡沫',mode:'PKO'},{mode:'ICM',position:'SB'},{position:'BB',depth:'50',mode:'ChipEV'}]){
+    {query:'泡沫',mode:'PKO'},{mode:'ICM',position:'SB'},{position:'BB',depth:'50',mode:'ChipEV'},
+    {query:'30bb CO vs SB'},{query:'UTG+1對BB',position:'BB',mode:'ICM'},
+    {query:'BTN × BB 3b'},{query:'CO vs BTN 4bet pot'},{query:'UTG VS BB SRP'}]){
     const ids=(lessons,spots)=>lessons.filter(l=>matching(l,spots,filters)).map(l=>l.id);
     const expected=ids(visible,nodes);
     assert.ok(expected.length,JSON.stringify(filters));
@@ -246,6 +251,18 @@ test('a family article includes the matching BB report and embedded equity data'
   assert.equal(res.status,200);
   const doc=await res.text();
   assert.ok(doc.includes('/flop/30/BTN/ip/families/mono/bet')&&doc.includes('/equity/'));
+});
+
+test('the first document and Markdown explain a rare min-open, and no report is invented for a jam-only seat',async()=>{
+  const path='/study/flop/10/HJ/ip/families/mono/bet';
+  for(const suffix of ['', '.md']){
+    const response=await open(path+suffix);
+    assert.equal(response.status,200);
+    const text=await response.text();
+    assert.match(text,/0\.9375%.*26\.11%.*12\.36 組/);
+    assert.match(text,/10bb.*88\.17%.*78\.51%/);
+    assert.equal((await open(path.replace('HJ','CO')+suffix)).status,404);
+  }
 });
 
 test('the first paint offers the actual first lesson before the directory and any references',async()=>{

@@ -34,7 +34,7 @@ export function prepare(name,hints=preloaded){
   const key=toolGroup(name);
   if(!key)return null;
   // The server knows which streets a spot or an article visits, including
-  // comparisons across streets. Fall back to both menus for an older page.
+  // comparisons across streets. Fall back to both if the page has no hint.
   const menus=toolAssets(name);
   // A history entry can point to a different street than this document.
   // Reuse an existing catalogue for a known spot. For a new one, discard
@@ -43,7 +43,9 @@ export function prepare(name,hints=preloaded){
     if(loaded.has(key)&&Object.hasOwn(files.$nodes,location.pathname.split('/')[3]))return null;
     hints=[];
   }
-  const selected=key==='hands'?menus.filter(k=>hints.includes(STUDY_PATHS[k])):[];
+  // A cached document can name a previous digest. Use its directory only
+  // to identify the street, and always fetch from the current manifest.
+  const selected=key==='hands'?menus.filter(k=>hints.some(path=>path.startsWith('/study/assets/'+k+'/'))):[];
   const assets=store.assets(selected.length?selected:menus);
   if(loaded.has(key))return assets;
   return Promise.all([assets,program(key,STUDY_PROGRAMS[key],assets)]);

@@ -6,7 +6,7 @@
 
 翻後限定 ChipEV 單挑。ICM 與 PKO 的教學和解庫只到翻前。討論翻前行動的可玩性時，可以推論哪些情況較難實現權益，但不能把 ChipEV 數字標成獎金賽翻後解。
 
-[12 月 20 日的審閱紀錄](handoffs/2026-12-20-mtt-review.md) 對應第一版。[12 月 23 日的基礎課改版](handoffs/2026-12-23-mtt-course.md)涵蓋等碼翻前、非對稱碼量、賽程中的 ICM、決賽桌、PKO、翻牌與轉牌。非盲位學習不開放先入池 limp 的翻前樹。盲戰保留補盲、再加注與全下等實際分支。
+[12 月 20 日的審閱紀錄](handoffs/2026-12-20-mtt-review.md) 對應第一版。[12 月 23 日的基礎課改版](handoffs/2026-12-23-mtt-course.md)涵蓋等碼翻前、非對稱碼量、賽程中的 ICM、決賽桌、PKO、翻牌與轉牌。[位置與碼量比較](handoffs/2026-12-23-mtt-matchups.md)整理開池、面對開池、決賽桌與翻牌家族的對照案例。非盲位學習不開放先入池 limp 的翻前樹。盲戰保留補盲、再加注與全下等實際分支。
 
 ## 分享與 AI 閱讀
 
@@ -58,7 +58,7 @@ import {cutoffReturn} from './cutoff-return.js';
 
 每堂核心課指定 `topic` 和 `aim`。`decisionUnits` 將 `src/training/daily_topics.json` 的 32 個 `/today` 情境各對應一堂入門，後面的比較課依相同 `topic` 接在這堂課之後。翻牌另有 4bet 底池的入門和比較課，與 3bet 分開，獨立於 `/today`。決賽桌、PKO 另用 `formatUnits` 按策略問題編排，在後續比較課上用 `unit` 指明要接續的組別。新增練習情境時一起核對這份對照。
 
-課末保留「下一課」的主線，再從這堂課的手牌或決策挑 1 到 3 篇進階比較。到 `content/core/follow-ups.js` 用去掉 `core-` 的課程 ID 登記 `[進階文章 ID, 比較角度]`。例如 `core-rfi-sizing` 選讀 `['defend-switch','換到大盲']`，讓讀者看完開池尺寸後，接著看防守方。新課還沒指定時沿用單元首課的選讀。網頁和 Markdown 共用這份設定，連結標題取自進階文章本身。
+課末保留「下一課」的主線，再從這堂課的手牌或決策挑 1 到 3 篇進階比較。到 `content/core/follow-ups.js` 用去掉 `core-` 的課程 ID 登記 `[進階文章 ID, 比較角度]`。例如 `core-rfi-sizing` 選讀 `['defend-switch','換到大盲']`，讓讀者看完開池尺寸後，接著看防守方。每篇各自選擇下一組比較。漏登或連結目標不存在時，建置會指出需修正的文章。網頁和 Markdown 共用這份設定，連結標題取自進階文章本身。
 
 翻牌課可在 `sections[].growth` 指定一組或多組 `[決策 ID, 預選下注]`，參見 `core-fourbet`、`post-stacks`。`growth-study.js` 重播翻前到兩人都還沒下注的翻牌。讀者切換實際可選尺寸，或讓兩家過牌，查看假設被跟到轉牌的底池、後手，以及一次推滿和轉河用等比例下注打光的尺寸。這裡只用籌碼守恆計算，沒有把尺寸試算當成 solver 的後續策略。複製文章時保留每一桌的所有試算結果。
 
@@ -86,6 +86,7 @@ import {cutoffReturn} from './cutoff-return.js';
 - [翻前攻防](https://ai-poker-wizard.app/study#ranges) 與[行動樹](https://ai-poker-wizard.app/study#line) 顯示課程已取樣的分支。雙人攻防表以主要非全下尺寸及另列的全下為主。盲注戰、squeeze、第三家面對 3bet 分別展開。灰格與缺線不代表棄牌。
 - [同一手牌在不同碼量怎麼 squeeze](https://ai-poker-wizard.app/study/extra/sq/sq30-CO-BTN-BB/A7o)固定開池者、平跟者與行動者，只對照已有資料的等碼 ChipEV 分支。點選碼量可查看該局的開池價、加注尺寸和 169 種手牌的頻率與 EV。
 - 翻前底色取最高頻行動。逐手明細不齊時，有圓點的牌型使用個別策略及 EV，其他牌型按最大餘數法把策略分到 20 份。ChipEV 熱圖每格取該手最佳行動 EV 減指定行動 EV，分界為 0.005、0.025、0.1、0.5、1bb。省略到達權重低於 0.5% 的牌。比較結果假設後續策略固定，未重新求解簡化策略。
+- [依位置、深度比較翻牌](https://ai-poker-wizard.app/study/flop/10/HJ/bb/families/aceDry/bet)可在同一個家族或牌面特徵下切換對手。10bb HJ 很少用非全下尺寸，讀這條線要先確認翻前哪些牌會開小。
 - [翻牌家族](https://ai-poker-wizard.app/study#families) 將所有實體翻牌分成 13 組。[翻牌報表](https://ai-poker-wizard.app/study#flops) 展開非盲位開池對 BB 的 SRP。[位置對抗](https://ai-poker-wizard.app/study#matchups) 包括 SRP、3bet 和 4bet pot，限翻後單挑。每份完整報表檢查 1,755 類翻牌，按等價花色組合還原 22,100 種。沒有額外按手牌移除或先手過牌率加權。兩個頁面有重疊資料，勿相加。缺解、回傳不全或位置與底池不符時，不推算缺格。
 - [轉牌對照](https://ai-poker-wizard.app/study/turns/c30-BTN-Ks7s2s-X-X-9c/oop/line/all) 固定四張公牌比較翻牌行動，或保留翻牌下注與跟注尺寸，只換轉牌。以各方到達範圍計算平均權益、四段權益分布、牌力和下注。可選單一牌型或實際兩張牌。沒有這條路線或尚未收到過牌後的決策時，該格留空。
 - [權益光譜](https://ai-poker-wizard.app/study#equity) 按攤牌勝率排序，依花色組合到達權重繪製。只保留到達機率至少 0.5% 的組合，個別點的勝率和權重取整到 1%，整體權益另取原解。若只有一方有這手牌的樣本，須主動切換位置。對手跟注或加注後要改用該分支的範圍，不能沿用下注前的勝率。
