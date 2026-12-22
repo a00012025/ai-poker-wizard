@@ -1,3 +1,4 @@
+import {blindPrices} from './blind-prices.js';
 import {gap} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
@@ -155,6 +156,7 @@ export const afterLimp=[
     rule:'小盲補盲後，先找願意跟的牌。從跟注價值很低的牌裡挑一部分再加，搭配能接反推的強牌。想改推之前，想清楚原本會跟小加注的那幾手，自己希望它們留下還是離開。'
   },
 
+  ...blindPrices,
   {
     slug:'reopen',focus:'QTo',nodeIds:[
       'bc80-C-R3.5-R11','c80-BB-limp','bc80-C-R3.5','bc80-C-R3.5-R18',

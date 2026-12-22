@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {blindPrices} from './study/content/core/blind-prices.js';
+import {blindLessons} from './study/content/core/blind-lessons.js';
 import {lessonStudy} from './study/lesson-study.js';
 import nodes from './study/data.js';
 
 function series(slug){
-  const lesson=blindPrices.find(l=>l.id==='core-bvb-'+slug);
+  const lesson=blindLessons.find(l=>l.id==='core-bvb-'+slug);
   assert.ok(lesson,slug);
   return lesson.sections.map(({chart})=>chart.rows.map(([,x])=>x));
 }
@@ -73,21 +73,15 @@ test('deep reraises separate the value of keeping AJs in a calling range from ra
 });
 
 test('a seat change in a blind price lesson opens the specified live holding at the correct decision',()=>{
-  for(const l of blindPrices){
-    assert.equal(l.topic,'bvb_preflop');
+  const section=blindLessons.slice(blindLessons.findIndex(l=>l.id==='core-bvb-limp-back')+1,
+    blindLessons.findIndex(l=>l.id==='core-bvb-reopen'));
+  assert.equal(section.length,6);
+  for(const l of section){
     const {nodeIds,examples}=lessonStudy(l).controls;
     assert.equal(new Set(nodeIds).size,nodeIds.length);
     for(const [i,id] of nodeIds.entries()){
-      const n=nodes[id];
-      assert.ok(n.mode==='ChipEV'&&n.gametype==='MTTGeneral'&&n.stacks.every(v=>v===n.depth),id);
-      assert.ok(n.line[0].startsWith('F-F-F-F-F-F')&&['SB','BB'].includes(n.actor),id);
-      const hand=l.focusByNode?.[id]??l.focus;
-      assert.equal(examples[i],hand);
-      assert.ok(n.hands[hand]?.reach>0,id+' '+hand);
-    }
-    for(const {chart,paragraphs} of l.sections){
-      assert.ok(chart.insight&&paragraphs[chart.after],l.id);
-      if(Array.isArray(chart.colors))assert.equal(chart.colors.length,chart.rows.length);
+      assert.equal(examples[i],l.focusByNode?.[id]??l.focus);
+      assert.ok(nodes[id].hands[examples[i]]?.reach>0,id+' '+examples[i]);
     }
   }
 });

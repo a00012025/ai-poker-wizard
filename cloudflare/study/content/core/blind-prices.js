@@ -565,6 +565,4 @@ const deepAceJack={
   rule:'加注範圍要一路看到被跟和被推。能夠加完再蓋的 AJo，和原本平跟就很好賺的 AJs，未必排在相鄰的位置。'
 };
 
-export const blindPrices=[queenJack,jackTen,kingJack,sevenPrice,deepDeuces,deepAceJack].map(({slug,tags,...rest})=>({
-  id:'core-bvb-'+slug,topic:'bvb_preflop',tags:['翻前','ChipEV','BvB Preflop','盲注戰','SB','BB',...tags],...rest
-}));
+export const blindPrices=[queenJack,jackTen,kingJack,sevenPrice,deepDeuces,deepAceJack];
