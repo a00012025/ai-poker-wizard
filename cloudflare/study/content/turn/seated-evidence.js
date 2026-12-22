@@ -35,6 +35,14 @@ export function equity(id,combo){
   const actor=jointDeal(id).find(p=>p.pos===nodes[id].actor);
   return actor.rows.find(row=>row.combo===combo).equity;
 }
+// Count the pot shares earned on 44 rivers against each live opponent.
+// Unlike unweighted examples, preserve reach for full-range distributions.
+export function riverShares(id,hero){
+  const rows=range(id,hero);
+  const rates=showdownRates(nodes[id].board,hero,rows.map(r=>r.combo));
+  return rows.map((r,i)=>({...r,points:Math.round(88*rates[i])/2}));
+}
+
 export function rivers(id,hero,opponents){
   const scores=showdownRates(nodes[id].board,hero,opponents);
   return opponents.map((c,i)=>[boardText(c),round(44*scores[i])]);

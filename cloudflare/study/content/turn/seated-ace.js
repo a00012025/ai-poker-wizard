@@ -1,6 +1,7 @@
+import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {replyEquity} from '../../reply-equity.js';
-import {checkDown,compare,example,faces,pct,range,rate,rivers,share} from './seated-evidence.js';
+import {checkDown,compare,example,faces,pct,range,rate,rivers,riverShares,round,share} from './seated-evidence.js';
 
 const flop='hj3-Ad6s2h',bet=flop+'-X-vs-R1p5';
 const free=flop+'-X-X-9c',paid=bet+'-C-9c',turns=[free,paid];
@@ -46,10 +47,12 @@ export const seatedAce=[
       {title:'拿到同樣的八張順子，還要不要把一對算進去？',paragraphs:[
         '假設 BTN 拿 A♠️A❤️。兩手底牌和四張公牌都翻開後，剩 44 張河牌。四張 5 可以湊 5 到 9，四張 T 可以湊 6 到 T。都能贏，其他的都輸。對上 K♠️K☘️，答案也一樣。',
         '換成 Q❤️8❤️。河牌來 8，兩家都有一對 8，對方的 Q 踢腳會贏。只有三張 7 能另外救回底池。再把對手換成 K♠️Q❤️，三張 8 也能用了，從八張變成十四張。',
+        '再換成 T♠️T❤️。河牌來 T，對方中暗三條，我們的順子照樣贏。問題在發牌以前，已經有兩張 T 被拿走了，所以只贏六張。這手 TT 確實有機會過到轉牌，但只剩約 0.0011 組。把所有花色的 TT 加起來，也只占這時候 BTN 的 0.29%。',
         '把 BTN 的所有手牌按出現頻率加權，兩條路上 87 的攤牌權益分別約 20.6% 和 21.1%。接著看剛才的 Q 高和 K 高。87 中一對就有機會反超它們，但 HJ 打半池，這些牌會跟嗎？',
       ],chart:chart('指定 BTN 的牌，8🔷7🔷 在 44 張河牌裡能贏幾張？',()=>rivers(
         free,eight,['AsAh','KsKc','Qh8h','KsQh']
-      ),'四手都可能跟著過到轉牌。這裡讓兩家直接攤牌，還沒要求 BTN 面對下注做選擇。',null,'張',0)},
+      ),'四手都可能跟著過到轉牌。這裡讓兩家直接攤牌，還沒要求 BTN 面對下注做選擇。',null,'張',0),
+        riverStudy:{board:nodes[free].board,seats:['HJ','BTN'],hands:[['8d7d','8c7c'],['Qh8h','KsQh','TsTh']],initial:'8s'}},
       {title:'半池只打走約 27%，夠不夠？',paragraphs:[
         'BTN 拿 Q❤️8❤️ 面對半池全棄，K♠️K☘️ 仍跟八成，A♠️A❤️ 全跟。固定 HJ 的 8🔷7🔷，對手整體只棄約 26.8%，被跟後權益剩 18.25%，非常接近八除以四十四。',
         '試算如果河牌雙方都過。對手棄牌就拿 15.1bb，跟注就分到 30.2bb 的 18.25%，再扣自己剛打的 7.55bb。兩個結果乘上各自機率，加起來約 2.55bb。',
@@ -58,6 +61,13 @@ export const seatedAce=[
         const {fold,call}=replyEquity(half,eight);
         return [['BTN 棄',pct(fold.share)],['BTN 跟',pct(call.share)],['被跟權益',pct(call.equity)]];
       },'前兩列加起來是所有回應。末列只看跟注。若假設被跟就輸，半池純詐唬得打走三分之一，這個假設會漏掉 87 最重要的八張牌。',['fold','call',null])},
+      {title:'河牌不可能成花，兩張方塊還會影響誰棄牌嗎？',paragraphs:[
+        '回到翻牌雙過那條路，把手上的 8🔷7🔷 換成 8☘️7☘️。固定對手是剛才的 Q❤️8❤️、K♠️Q❤️ 或 T♠️T❤️，換完還是各贏十一、十四、六張。可是同樣打半池，對手的棄牌率從 26.76% 升到 29.64%。',
+        '換成梅花，BTN 就拿得回 K🔷8🔷、K🔷7🔷 和 Q🔷8🔷。這三手翻牌都還有後門同花，跟著過到轉牌，遇到半池都棄。按走到這裡的分量加起來，光這三手就多了約 0.075 組棄牌。',
+        '再把換牌時擋掉的牌也算回去。棄牌淨增約 0.087 組，跟注也多了約 0.043 組。兩手都幾乎每次打半池，並不需要為了這點差距改打法。這個例子提醒我們，沒有花可追，前一街各種花色留下的分量仍然不同。',
+      ],chart:chart('HJ 用哪一組 87 打半池，會多遇到棄牌？',()=>['fold','call'].flatMap(action=>
+        [eight,'8c7c'].map(c=>[(c===eight?'方塊':'梅花')+(action==='fold'?' 棄':' 跟'),round(replyEquity(half,c)[action].mass,3)])),
+        '圖裡列的是 BTN 的組合數。把同一種花色的棄牌除以棄牌與跟注的合計，就得到對手的棄牌率。',['fold','fold','call','call'],'組',1)},
     ],
     transfer:'改走翻牌跟 1.5bb 的路。9☘️ 發下來，HJ 過牌，BTN 又打 4.5bb。剛才決定少領打的 87，現在還要不要出錢？',
     resolution:'8🔷7🔷 約 52% 跟，45% 加到 13.45bb，另外 3% 全下。跟注與小加注的 EV 約差 0.09bb，僅靠混合頻率難以分辨優劣。留給 BTN 先打以後，仍然可以加注。',
@@ -107,6 +117,14 @@ export const seatedAce=[
         '復盤時，值得特別看方塊 K6 面對延遲下注的情況。跟注和棄牌的 EV 很接近，可能受收斂誤差影響。實戰中遇到這種邊界牌，還得觀察對手的河牌習慣。只記得一對 6 碰到小注可以跟，就會漏掉這個差別。',
       ],chart:chart('跟注相對棄牌，假設直接攤牌和原解各值多少？',()=>checkDown(bets,king),
         '假設攤牌的兩列固定轉牌下注範圍，取消後續下注。差額反映整個河牌決策的影響，無法憑它判斷是哪一張河牌讓人棄掉贏牌。','call','bb',0)},
+      {title:'遇到第二槍，踢腳從 K 降到 8 反而多贏三張？',paragraphs:[
+        '先讓 BTN 拿 A♠️K♠️。我們的 K🔷6🔷 只贏兩張 6，8🔷6🔷 卻多了三張 8 可以湊兩對。把對手改成 A☘️8♠️，剛才贏面較多的反而只剩兩張。兩種踢腳各有自己怕撞到的頂對。',
+        '兩種頂對會一樣常見嗎？面對 4.5bb 的第二槍，固定 8🔷6🔷，對手有 19.76% 是 AK，只有 0.44% 是 A8。把全部下注放回來，有超過一半的機會，兩張 6 和三張 8 都能贏。換成 K🔷6🔷，有五張能贏的情況只剩約三成六。',
+        '所以兩手雖然都有約 98% 跟注，跟比棄多拿的錢卻是 8🔷6🔷 的 1.46bb 高於 K🔷6🔷 的 0.66bb。這個差額還包含河牌打法。遇到不同尺寸，先重新檢查對手最常拿什麼踢腳打，才知道哪張兩對能算進去。',
+      ],chart:chart('BTN 的下注裡，有多少讓一對 6 剛好能贏五張？',()=>[king,'8d6d'].flatMap(c=>
+        compare(bets,c===king?'K6':'86',id=>share(riverShares(id,c),t=>t.points===5))),
+        '分母是 BTN 在這個尺寸的全部下注。每種對手底牌先發完 44 張河牌，再把剛好贏五張的組合按出現比例加起來。',null,'%',1),
+        riverStudy:{board:nodes[barrel].board,seats:['HJ','BTN'],hands:[['Kd6d','8d6d'],['AsKs','Ac8s','Qh8h']],initial:'Kh'}},
     ],
     transfer:'如果拿的是 K☘️6☘️，延遲下注裡還留著常見的 A❤️6❤️，是否就該照方塊的比例棄牌？',
     resolution:'這手約 52% 跟，跟注比棄牌多約 0.05bb。它對整個下注範圍約有 32.56% 權益。只看擋住哪一組 A6，會漏掉同時被移除的 K 高和其他成牌。',
