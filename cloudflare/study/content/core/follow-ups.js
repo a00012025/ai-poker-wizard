@@ -128,7 +128,7 @@ export const followUps={
   'bubble-wheel':[['bubble-steal','換成同花連張'],['approach-back-short','從大盲看']],
   'stage-short':[['ft-size','走到決賽桌'],['coverage-button','加入賞金']],
 
-  'icm-open':[['approach-patterns-quarter','固定剩餘人數'],['approach-patterns-cover','變換碼量分布']],
+  'icm-open':[['approach-patterns-quarter','全桌 30bb'],['approach-patterns-cover','換成 CO 覆蓋 UTG'],['approach-patterns-jam','40bb 的 CO 拿 44']],
   'bubble-ace-four':[['approach-even-early-ace-ten','改看不同花 A'],['third-stage-flats','比較 A3s']],
   'bubble-invite':[['approach-far-early-ace-king','比較兩種 AK'],['approach-shove-button','換成接推']],
 
