@@ -3,13 +3,27 @@ import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {replyEquity} from '../../reply-equity.js';
 import {madeCategory} from '../../runout.js';
-import {equity,faces,gain,mass,pct,price,range,rate,rivers,round,share} from './seated-evidence.js';
+import {equity,faces,gain,mass,pct,price,range,rate,rivers,riverShares,round,share,weightedEquity} from './seated-evidence.js';
 
 const flop='iso-Ks7d2h-X-vs-R2',raise=flop+'-vs-R5p95',turn=raise+'-C-9c';
 const quarter=turn+'-vs-R5',half=turn+'-vs-R9p95',prices=[quarter,half];
 const jack='JcTd',ten='Td8d',eight='8d6d',draws=[jack,ten,eight];
 const eights='8h8d',tens='ThTd';
 const label=id=>id===quarter?'5bb':'9.95bb';
+
+// K729 rainbow. With 86, a five is the nut straight. A ten can lose to
+// J8 or QJ, and either rank chops with another 86. The opponent can hold
+// one or two cards of the requested rank, so weight each possible river.
+function straightRisks(){
+  return ['5','T'].flatMap(rank=>{
+    const rows=range(turn,eight).map(({key,reach})=>{
+      const available=4-Number(key[0]===rank)-Number(key[1]===rank);
+      return {key,reach:reach*available};
+    });
+    return [[rank+' 輸',share(rows,r=>rank==='T'&&/^(QJ|J8)/.test(r.key))],
+      [rank+' 平分',share(rows,r=>r.key.startsWith('86'))]];
+  });
+}
 
 export const raisedIsolation=[
   {
@@ -33,7 +47,8 @@ export const raisedIsolation=[
         '現在大盲改拿 T♠️T☘️。JT 只剩三張 J 能靠一對超過對手，T8 就算中 T 也會輸給三條。最吃虧的是 86，順子還直接少了兩張 T。',
       ],chart:chart('對同一手口袋對，四十四張河牌裡有幾張能贏？',()=>['8s8h','TsTc'].flatMap(other=>
         draws.map(c=>[c[0]+c[2]+' 對 '+other[0].repeat(2),rivers(turn,c,[other])[0][1]])
-      ),'兩手對手都會跟翻牌加注。這裡先假設看完河牌直接攤開，下一步才問大盲願不願意繼續。',null,'張')},
+      ),'兩組口袋對都會跟翻牌加注。這裡先假設看完河牌直接攤開，下一步才問大盲願不願意繼續。',null,'張'),
+        riverStudy:{board:nodes[turn].board,seats:['SB','BB'],hands:[['JcTd','Td8d','8d6d'],['8s8h','TsTc','Js8h','QsJs']],initial:'Th'}},
       {title:'能多贏幾張，也要看能遇到幾次',paragraphs:[
         '換底牌同時改變兩件事。剛才我們一直在數河牌，現在改數對手拿到這些牌的機會。小盲拿 JT，沒碰到 8，六組 88 都有機會發給大盲。拿 86，自己已經拿走一張 8，只剩三組。',
         '把大盲一路走到轉牌的比重算進去，六組 88 剩約 4.37 組。小盲改拿 8🔷6🔷，大盲的 88 剩約 2.16 組。換看 TT 正好反過來，JT 擋了一張 T，86 一張都沒擋。',
@@ -60,6 +75,12 @@ export const raisedIsolation=[
       ],chart:chart('小盲打完半池，還能不能接全下？',()=>faces(draws,c=>
         pct(replyEquity(half,c).actions.find(a=>a.code==='RAI').equity)
       ),'只看大盲用全下回應的那一段。若被跟注，河牌還有錢能打，不能把這個數字套到平跟範圍。',null,'%',0)},
+      {title:'補到 T，為什麼有時還是輸？',paragraphs:[
+        '回到小盲準備下注的那一刻。拿 8🔷6🔷，先把河牌停在 T❤️。對 8♠️8❤️ 或 T♠️T☘️ 都能贏。換成 J♠️8❤️，兩家一起成順，對方拿 J 做到 7 至 J，剛好大一級。若是 Q♠️J♠️，還能一路接到 K。',
+        '把大盲所有跟過翻牌加注的牌放回來。假設兩家一路過到攤牌，河牌來 T 時，約 0.67% 輸給更大的順子，另有 0.70% 遇到 86 平分。來 5 就沒有人能追過，只有約 0.68% 平分。',
+        '這個例外能解釋為什麼八張成順不保證八張都贏。要選下注大小，影響更直接的是誰願意繼續。J♠️8❤️ 面對 5bb 會跟，面對 9.95bb 卻全棄。打完半池被跟，就不能再沿用打之前的 0.67%。',
+      ],chart:chart('先不下注，86 成順後有多常拿不回整池？',straightRisks,
+        '每個點數各算一次。對手拿 TT 時，牌庫只剩兩張 T。計算河牌來 T 的結果，這一組的分量就只能乘二。',null,'%',1)},
     ],
     transfer:'如果為了省掉接全下的決定，小盲乾脆三手都直接推，值不值得？',
     resolution:'把原本 5bb 的選項留下來當比較，JT 直接推少約 0.36bb，T8 少約 0.45bb，86 少約 0.58bb。相較之下三手各自打 5bb 和 9.95bb 的差距都不到 0.01bb。兩個常用尺寸之間留有很大彈性。',
@@ -98,7 +119,8 @@ export const raisedIsolation=[
         '一面是 TT 可以贏的 9 從小注裡消失了很多，另一面是 TT 本身就會擋到 JT。兩手口袋對碰上半池，雖然各自怕的牌不同，合計起來卻能拿到幾乎一樣的底池份額。',
       ],chart:chart('固定小盲的牌，大盲各贏幾張河牌？',()=>['9s8s','Kd4d','JhTc'].flatMap(other=>
         [eights,tens].map(c=>[c[0].repeat(2)+' 對 '+boardText(other),rivers(turn,c,[other])[0][1]])
-      ),'前兩列只換大盲的底牌，差了三十八張。最後兩列兩手都能抓到詐唬，贏面只差一張。',null,'張',0)},
+      ),'前兩列只換大盲的底牌，差了三十八張。最後兩列兩手都能抓到詐唬，贏面只差一張。',null,'張',0),
+        riverStudy:{board:nodes[half].board,seats:['BB','SB'],hands:[['8h8d','ThTd'],['9s8s','Kd4d','JhTc']],initial:'8c'}},
       {title:'跟注以後還有一筆錢',paragraphs:[
         '讓 8❤️8🔷 跟了就直接攤牌，付 5bb 可以多拿約 3.58bb。換成付 9.95bb，因為碰到更多散牌，這個試算甚至變成多拿約 4bb。到這裡，兩個價格看起來都值得跟。',
         '但實際上，跟小注以後還有 15.55bb，跟半池以後還有 10.6bb。算進後面的選擇，8❤️8🔷 對小注跟約值 0.15bb，對半池跟反而少約 0.04bb。原解對小注全部跟，對半池有 98% 棄。',
@@ -115,6 +137,16 @@ export const raisedIsolation=[
       ],chart:chart('面對兩個金額，大盲各有多常全下？',()=>[eights,tens].flatMap(c=>
         prices.map(id=>[c[0].repeat(2)+' 對 '+label(id),rate(id,c,'RAI')])
       ),'大盲還沒有在轉牌出錢，這次全下要放進 20.55bb。對手先打多少，才決定他要再補多少。','jam','%',0)},
+      {title:'假設小盲拿一對 9 都過牌，還會看到同樣的反轉嗎？',paragraphs:[
+        '先把 9♠️8♠️ 拿掉，再把其他只有一對 9 的組合也拿掉。K9 已經是兩對，仍然保留。其他手牌照原本比例下注，重新比較兩種價格。',
+        '原本 88 面對小注只有 28.68% 權益，這次升到 37.95%，反而高過半池的 36.55%。光是把這一類手牌移走，就足以改變兩個尺寸的排序。',
+        'TT 卻有不同的結果。拿掉能贏的一對 9，面對小注的權益從 59.36% 掉到 45.80%，還是比半池好。下次看到兩手口袋對的表現很接近，先想想有沒有一批中對只願意打其中一個尺寸。',
+      ],chart:chart('假設單對 9 都過牌，BB 對剩餘下注的權益',()=>[eights,tens].flatMap(c=>
+        prices.map(id=>{
+          const kept=riverShares(id,c).filter(r=>!(r.key.includes('9')&&madeCategory(nodes[id].board,r.combo)===1));
+          return [c[0].repeat(2)+' 對 '+label(id),pct(weightedEquity(kept))];
+        })
+      ),'這次只改一對 9 的打法，沒有替小盲補進其他牌。每一列都已經按大盲的兩張底牌排除撞牌。',null,'%',1)},
     ],
     transfer:'如果小盲在轉牌過牌，大盲還會把這兩手口袋對放在一起打嗎？',
     resolution:'8❤️8🔷 約 61% 跟著過，另有 38% 打 5bb。T❤️T🔷 則有約 97% 打半池。這時候對手已經選擇過牌，得把前面拿來接下注的範圍整批換掉。',

@@ -83,3 +83,33 @@ test('excluding the JTs leads reverses the 88 and JJ showdown order',()=>{
   game('8h8d','JsTs',[32,0,12]);
   assert.deepEqual(plot(l),[19.54,18.08,20.17,16.43]);
 });
+
+test('the tens can make a losing straight with 86, while the fives cannot',()=>{
+  const l=lesson('raised-turn-draws'),game=replay(l);
+  game('JcTd','8s8h',[12,0,32]);
+  game('Td8d','8s8h',[11,0,33]);
+  game('8d6d','TsTc',[6,0,38]);
+  const j8=game('8d6d','Js8h',[7,0,37]);
+  assert.deepEqual([j8('Th'),j8('5h')],[-1,1]);
+  const bins={5:[0,0,0],T:[0,0,0]};
+  const rows=jointDeal(l.spectrum).find(p=>p.pos==='BB').rows;
+  for(const {combo,reach} of rows){
+    if(combo.includes('8d')||combo.includes('6d'))continue;
+    for(const {card,result} of riverOutcomes(nodes[l.spectrum].board,'8d6d',combo)){
+      if(bins[card[0]])bins[card[0]][result+1]+=reach;
+    }
+  }
+  const expected=Object.values(bins).flatMap(([loss,tie,win])=>
+    [loss,tie].map(n=>+(100*n/(loss+tie+win)).toFixed(2)));
+  assert.deepEqual(expected,[0,.68,.67,.70]);
+  assert.deepEqual(plot(l),expected);
+});
+
+test('without the one-pair nines the larger price no longer selects better matchups for 88',()=>{
+  const l=lesson('raised-turn-eights'),game=replay(l,l.nodeIds[1]);
+  game('8h8d','9s8s',[1,0,43]);
+  game('ThTd','9s8s',[39,0,5]);
+  game('8h8d','JhTc',[32,0,12]);
+  game('ThTd','JhTc',[33,0,11]);
+  assert.deepEqual(plot(l),[37.95,36.55,45.8,32.89]);
+});
