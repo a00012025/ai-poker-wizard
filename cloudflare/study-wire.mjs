@@ -310,6 +310,23 @@ function packOutcomes(rows){
   return hands+equities+choices;
 }
 
+// Most report seats repeat the same families and metrics. Store their ordered
+// keys once and group like values together, leaving incomplete records intact.
+function packMatchups(matches,layouts){
+  function packSeat(seat){
+    if(!seat?.groups)return seat;
+    const rows=Object.values(seat.groups);
+    if(!rows.length||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))return seat;
+    const families=Object.keys(seat.groups),fields=Object.keys(rows[0]);
+    if(families.includes('__proto__')||fields.includes('__proto__'))return seat;
+    const order=JSON.stringify(fields);
+    if(rows.some(row=>JSON.stringify(Object.keys(row))!==order))return seat;
+    const layout=layouts.index([families,fields]);
+    return {...seat,groups:[layout,...fields.map(key=>rows.map(row=>row[key]))]};
+  }
+  return matches.map(match=>({...match,oop:packSeat(match.oop),ip:packSeat(match.ip)}));
+}
+
 // One line of JSON metadata followed by a single ASCII payload. Store offsets
 // rather than parsing another copy of every encoded table on Worker startup.
 export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
@@ -349,6 +366,10 @@ export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
       plain[name]=packEquity(data,rows=>packDealRows(rows,decimals,append,ranges));
     }else if(name==='equity.json'){
       plain[name]=packEquity(data,rows=>packRows(rows,append));
+    }else if(name==='matchups.json'&&report){
+      const layouts=dictionary();
+      plain[name]=packMatchups(data,layouts);
+      report={...report,layouts:layouts.values};
     }else plain[name]=data;
   }
   // Reach tokens recur in both suit decisions and joint deals.
@@ -375,6 +396,20 @@ export function unpackStudy(text,memo,pause){
   }
   if(report){
     const matches=plain['matchups.json'];
+    if(report.layouts)for(const {oop,ip} of matches)for(const seat of [oop,ip]){
+      const columns=seat?.groups;
+      if(!Array.isArray(columns))continue;
+      const [families,fields]=report.layouts[columns[0]];
+      lazy(seat,'groups',()=>{
+        const groups={};
+        for(let i=0;i<families.length;i++){
+          const row={};
+          for(let j=0;j<fields.length;j++)row[fields[j]]=columns[j+1][i];
+          groups[families[i]]=row;
+        }
+        return groups;
+      });
+    }
     Object.defineProperty(matches,'$counts',{value:report.counts});
     if(report.spreads){
       Object.defineProperty(matches,'$spreads',{value:report.spreads});
