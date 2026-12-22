@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import nodes from './study/data.js';
 import pressure from './study/icm.json' with {type:'json'};
 import {baseline,strategyPreset} from './study/strategy-panel.js';
 import {bountyPath,bountyView} from './study/knockout-lab.js';
@@ -84,31 +85,31 @@ test('each lesson links to the same hand and seat in the pressure, three-format 
 
 test('the 45bb CO loses A7o against the 125bb button, whose own RP is much lower',()=>{
   assert.deepEqual(charts('seats').slice(1),[
-    [39.7,34.6,21.3],[16.98,14.56,17.9,5.28],[.02209,.01309,-.00511]
+    [39.7,34.6,21.3],[16.98,14.56,17.9,5.28],[.02209,.01309,-.00511],[11.91,0,1.96,10.08]
   ]);
 });
 
 test('the two 34bb CO seats share a mean stack, but A8o and the K4s boundary differ',()=>{
   assert.deepEqual(charts('ladder'),[
-    [37.5,37.9,27.5,23.3],[10.45,8.39,13.29,5.64],[100,99.6,47.5,0],[.0016,-.00111,.00764,.00197]
+    [37.5,37.9,27.5,23.3],[10.45,8.39,13.29,5.64],[100,99.6,47.5,0],[.0016,-.00111,.00764,.00197],[1.09,24.57,.56,20.13]
   ]);
 });
 
 test('UTG A2s can open facing higher maximum RP and the 9bb CO is the ordinary FT exception',()=>{
   assert.deepEqual(charts('blinds'),[
-    [0,12,22],[12.37,15.75,19.57],[-.00652,.00705,.00773],[0,100,0]
+    [0,12,22],[12.37,15.75,19.57],[-.00652,.00705,.00773],[0,100,0],[41.09,37.59,52.86,52.87]
   ]);
 });
 
 test('LJ keeps all six 55 combos in PKO, but 98s reverses when the 32bb stack can act',()=>{
   assert.deepEqual(charts('pairs'),[
-    [20.8,22,29.3],[9.2,0,6,0],[54.6,19,39.6,38.9],[.06057,.00829,.00329,-.01486]
+    [20.8,22,29.3],[9.2,0,6,0],[54.6,19,39.6,38.9],[.06057,.00829,.00329,-.01486],[96.73,0,42.77,7.1]
   ]);
 });
 
 test('75bb CO can effectively shove 26bb with JTs, but 75bb LJ has to risk 35bb',()=>{
   assert.deepEqual(charts('cap'),[
-    [0,9.1,3.7],[5.19,16.52,7.48,18.85],[.02177,.00882,-.00837,-.3003],[100,99.9,0,0]
+    [0,9.1,3.7],[5.19,16.52,7.48,18.85],[.02177,.00882,-.00837,-.3003],[100,99.9,0,0],[59.73,57.36,58.84,60.85]
   ]);
 });
 
@@ -122,4 +123,13 @@ test('SB entries include completes while a deliberate 2bb raise stays separate f
   assert.deepEqual(charts('complete'),[
     [79.5,74.7,79.6,85.1],[35.1,.1,1.3],[-.00517,-.02134,.03662,.04067],[23.1,76.6,98.7,0]
   ]);
+});
+
+test('recount the exception among 169 starting hands and separate the pairs removed by a bounty adjustment',()=>{
+  const regular=nodes['f17550-CO'].hands,prize=nodes['f17348-CO'].hands;
+  assert.deepEqual(Object.keys(regular).filter(h=>regular[h].freq[1]<prize[h].freq[1]),['97s']);
+  assert.deepEqual([regular['97s'].freq[1],prize['97s'].freq[1],prize['97s'].ev[1]],[0,.1408,-.00005]);
+  const threes=['22','33','44'];
+  const pairs=id=>threes.reduce((s,h)=>s+6*nodes[id].hands[h].freq[2],0);
+  assert.deepEqual(['f17684-CO','f17146-CO'].map(id=>+pairs(id).toFixed(2)),[18,14.82]);
 });
