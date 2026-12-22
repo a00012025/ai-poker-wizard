@@ -1,4 +1,4 @@
-"""Eight-handed regular final tables and their exact Single Size ChipEV controls."""
+"""Eight-handed final-table actions and exact Single Size regular ChipEV controls."""
 
 from dataclasses import dataclass, replace
 from math import fsum, isclose, isfinite
@@ -11,11 +11,13 @@ from src.study.cold_actions import (
     ColdQueue,
     State,
     _CUTOFF,
+    _action_reach,
     _bb_option,
     _check_details,
     _check_game,
     _check_menu,
     _check_node,
+    _conditional_option,
 )
 from src.study.depths import permits_open
 from src.study.expand_tables import (
@@ -171,15 +173,20 @@ def _supported(node, prefix="R"):
             yield action
 
 
-def _check_open_reach(task, node, opening):
-    """Verify the stored conditional range even when no raw proof is present."""
-    code = task.line.split("-")[SEATS.index(task.actor)]
-    i = next(i for i, a in enumerate(opening["actions"]) if a["code"] == code)
-    if not node["hands"]:
-        raise ValueError(f"No reachable opening hands at {task.id}")
-    for hand, row in opening["hands"].items():
+def _check_return_reach(task, node, prior):
+    """Check the actor's last choice, including its incoming conditional range."""
+    before = prior["line"][0]
+    prefix = before + "-" if before else ""
+    if (
+        prior["actor"] != task.actor
+        or not task.line.startswith(prefix)
+        or not node["hands"]
+        or node["hands"].keys() - prior["hands"].keys()
+    ):
+        raise ValueError(f"Invalid prior decision at {task.id}")
+    code = task.line[len(prefix) :].split("-", 1)[0]
+    for hand, expected in _action_reach(prior, code).items():
         combos = len(_CLASS_INDICES[hand])
-        expected = row["reach"] * row["freq"][i] / combos
         child = node["hands"].get(hand)
         # Same four-decimal rounding allowance as ColdQueue._ranges. A class
         # below the publication floor has neither a hand row nor a grid cell.
@@ -188,25 +195,21 @@ def _check_open_reach(task, node, opening):
                 continue
         elif isclose(child["reach"] / combos, expected, abs_tol=0.00021):
             continue
-        raise ValueError(f"Wrong opening reach for {hand} at {task.id}")
+        raise ValueError(f"Wrong prior reach for {hand} at {task.id}")
 
 
-def _validate(table, task, node, parent, *, complete, opening=None):
+def _validate(table, task, node, parent, *, complete, prior=None):
     # FT opens include 2.1bb, 2.3bb, a raise just short of all in, or jam only.
     _check_node(table, task, node, parent, full=False, require_min_open=False)
     if complete:
         option = _bb_option(task.actor, task.line)
-        if opening is not None:
-            _check_open_reach(task, node, opening)
+        if prior is not None:
+            _check_return_reach(task, node, prior)
         elif not option:
             _full_range(task, node)
         elif len(node["hands"]) != 169:
             raise ValueError(f"Incomplete BB option at {task.id}")
-        conditional = option and all(
-            abs(fsum(row["freq"]) - 1) <= len(row["freq"]) * 0.000005 + 1e-7
-            for row in node["hands"].values()
-        )
-        _check_details(task, node, conditional=conditional)
+        _check_details(task, node, conditional=_conditional_option(node))
 
 
 class FinalQueue(ColdQueue):
@@ -243,7 +246,11 @@ class FinalQueue(ColdQueue):
             parent = prior.id
         if existing:
             node = self.nodes[key]
-            if prior and prior.task.line.strip("F-") and node["parent"] != prior.id:
+            if (
+                prior
+                and (prior.task.line.strip("F-") or key in self._published)
+                and node["parent"] != prior.id
+            ):
                 raise ValueError(f"Wrong return parent at {key}")
             parent = self.nodes.get(node["parent"])
             task = published_task(t, key, node, parent)
@@ -256,7 +263,7 @@ class FinalQueue(ColdQueue):
                     node,
                     parent,
                     complete=complete,
-                    opening=self.nodes.get(via),
+                    prior=self.nodes.get(via),
                 )
                 self._checked.add(key)
             status = (
@@ -325,13 +332,14 @@ class FinalQueue(ColdQueue):
                             emitted.add(s.id)
                             yield s
 
-    def _returns(self, blind):
-        """Trace a non-jam open, a blind raise and any intervening BB fold."""
+    def _returns(self, blind, *, explicit=True):
+        """Trace a non-jam opening, a blind raise and any intervening BB fold."""
         task = blind.task
         if (
             not task
             or task.actor not in ("SB", "BB")
             or not task.line.strip("F-")
+            or (not explicit and _bb_option(task.actor, task.line))
             or blind.id not in self.nodes
         ):
             return
@@ -343,7 +351,9 @@ class FinalQueue(ColdQueue):
         opening, defence = self.nodes[key], self.nodes[blind.id]
         if len(opening["hands"]) != 169 or len(defence["hands"]) != 169:
             return
-        if not any(a["code"] == price and not a["jam"] for a in _supported(opening)):
+        if not any(
+            a["code"] == price and not a["jam"] for a in _supported(opening, price)
+        ):
             return
         for action in _supported(defence):
             code = action["code"]
@@ -375,7 +385,9 @@ class FinalQueue(ColdQueue):
             openers=openers,
             actors=["SB", "BB"] if decisions else ["BB"],
         ):
-            for row in self._returns(blind):
+            # Blind isolation after a completion is opt-in, just like an SB
+            # reraise. Default return batches keep their original BB 3bet scope.
+            for row in self._returns(blind, explicit=bool(decisions)):
                 if actors and row.task.actor not in actors:
                     continue
                 if decisions:
@@ -481,7 +493,7 @@ class FinalQueue(ColdQueue):
                     node,
                     self.nodes.get(task.parent),
                     complete=True,
-                    opening=self.nodes.get(valid.via),
+                    prior=self.nodes.get(valid.via),
                 )
         if reason:
             if old:

@@ -163,6 +163,27 @@ def _bb_option(actor, line):
     return actor == "BB" and line == SB_FIRST + "-C"
 
 
+def _conditional_option(node):
+    """A normalized BB option needs its incoming range applied at the next action."""
+    return _bb_option(node["actor"], node["line"][0]) and all(
+        abs(fsum(row["freq"]) - 1) <= len(row["freq"]) * 0.000005 + 1e-7
+        for row in node["hands"].values()
+    )
+
+
+def _action_reach(node, code):
+    """Per-combo weights after one exact decision, using the native BB convention."""
+    index = next(i for i, a in enumerate(node["actions"]) if a["code"] == code)
+    absolute = _bb_option(node["actor"], node["line"][0]) and not _conditional_option(
+        node
+    )
+    return {
+        hand: row["freq"][index]
+        * (1 if absolute else row["reach"] / len(_CLASS_INDICES[hand]))
+        for hand, row in node["hands"].items()
+    }
+
+
 def _valid_mix(task, values, weight, *, conditional=False):
     # After a small-blind completion the export gives BB action weights
     # summing to its reported range (e.g. 0.9321 for 32o with 160 left).
@@ -289,9 +310,13 @@ def _check_node(table, task, node, parent, *, full, require_min_open=True):
     if not task.line.strip("F-") and task.actor != "SB":
         if not permits_open(node["actions"]):
             raise ValueError(f"Unexpected non-blind limp at {task.id}")
-        if require_min_open and task.actor in ("UTG", "CO", "BTN") and not any(
-            a["code"] == "R2" and not a["jam"] and a["freq"] > 0
-            for a in node["actions"]
+        if (
+            require_min_open
+            and task.actor in ("UTG", "CO", "BTN")
+            and not any(
+                a["code"] == "R2" and not a["jam"] and a["freq"] > 0
+                for a in node["actions"]
+            )
         ):
             raise ValueError(f"No exact 2bb open at {task.id}")
     if full:
@@ -574,23 +599,16 @@ class ColdQueue:
             if not parent:
                 continue
             node = self.nodes[parent]
-            index = next(
-                j for j, a in enumerate(node["actions"]) if a["code"] == tokens[i]
-            )
+            expected = _action_reach(node, tokens[i])
             for hand, mass in zip(hands(), node["mass"], strict=True):
                 weight = info["range"][HAND_TO_169[hand]]
-                row = node["hands"].get(hand)
-                if not row:
+                if hand not in expected:
                     # Older sources omit some examples. Zero mass, however,
                     # means this hand was below the published reach floor.
                     if not mass and weight > _CUTOFF + 0.00021:
                         raise ValueError(f"Inconsistent {pos} reach at {task.id}")
                     continue
-                # BB facing a completion already reports absolute action mass.
-                expected = row["freq"][index]
-                if not _bb_option(pos, node["line"][0]):
-                    expected *= row["reach"] / len(_CLASS_INDICES[hand])
-                if not isclose(weight, expected, abs_tol=0.00021):
+                if not isclose(weight, expected[hand], abs_tol=0.00021):
                     raise ValueError(f"Inconsistent {pos} reach at {task.id}")
 
     def published(self):
