@@ -84,7 +84,7 @@ export const approach=[
 
 export const bubblePlay=[
   {key:'bubble-clock',heading:'泡沫前後與三家攻防',list:[...bubble,...bubbleStrategy],
-    name:'逼近泡沫',summary:'固定八個位置，對照千人賽 11 個階段。從 180、160、152 人的變化看誰的風險上升。'},
+    name:'逼近泡沫',summary:'沿著千人賽 11 個階段看打光的代價。對照剩 25%、18%、16%、15.2% 的開池和防守，看看誰能把誰淘汰。'},
   {key:'return-even-fives',list:returnEven,
     name:'小盲推回來，30bb 怎麼接？',summary:'從 55、AKo 到 99 跟 AJo，先分清兩家誰要先決定，再看小盲直接推和小加後接推有什麼不同。'},
   {key:'third-cover-overlap',list:thirdCoverLessons,
@@ -103,5 +103,5 @@ export const bubblePlay=[
 
 export const lateRounds=[
   {key:'late-lj',list:lateCourse,
-    name:'過了泡沫之後',summary:'從 152 人一路到最後 8 人。固定全桌籌碼，追蹤同一手牌怎麼進出策略。'},
+    name:'過了泡沫之後',summary:'從剩 250 人一路到最後 8 人。固定全桌籌碼，看 UTG 的 ATo 跟 HJ 的 Q9o 為什麼在進錢圈後往相反方向調整。'},
 ];

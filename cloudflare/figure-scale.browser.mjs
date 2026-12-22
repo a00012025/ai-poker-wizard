@@ -95,3 +95,27 @@ test('a different number of decimal digits does not move the zero and 100% ticks
   }));
   for(const pair of bounds)assert.deepEqual(pair,bounds[0]);
 });
+
+test('field-size frequency curves show their actual scale and fit nine ticks at 320px',async t=>{
+  const figs=await render(t,[charts('late-lj')[0],charts('late-hj')[0],charts('late-flat')[1]],320);
+  for(const [i,cap] of [25,50,100].entries()){
+    const plot=figs.nth(i).locator('.plot');
+    const scale=await plot.locator('.baseline').allTextContents();
+    assert.ok(scale.includes(cap+'%'));
+    const {ratio,ticks,inside}=await plot.evaluate(el=>{
+      const line=el.querySelector('polyline');
+      const y=line.points.getItem(0).y;
+      const marks=Array.from(el.querySelectorAll('.baseline'),s=>parseFloat(s.style.top));
+      const [top,zero]=marks.sort((a,b)=>a-b);
+      const ticks=Array.from(el.querySelectorAll('button span'),s=>s.getBoundingClientRect());
+      const card=el.closest('figure').getBoundingClientRect();
+      return {ratio:(zero-y)/(zero-top),ticks:ticks.every((x,i)=>!i||ticks[i-1].right<=x.left),
+        inside:[...el.querySelectorAll('span')].every(s=>{
+          const r=s.getBoundingClientRect();
+          return card.left<=r.left&&r.right<=card.right;
+        })};
+    });
+    assert.ok(ticks&&inside);
+    assert.ok(Math.abs(ratio*cap-[23.4,28.9,98][i])<.001);
+  }
+});

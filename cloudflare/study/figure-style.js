@@ -39,14 +39,15 @@ export const figureStyle=`
 .axis-name{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;color:var(--dim);font-size:15px}
 .trend output{color:var(--mint);font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
 .plot{position:relative;height:170px;margin:12px 4px 48px 15px}
+.plot.frequency{margin-left:32px}
 .plot svg{position:absolute;width:100%;height:100%}
 .plot button{position:absolute;top:0;height:100%;transform:translateX(-50%);border:none;background:none;border-radius:3px;font-size:14px;font-weight:600}
 .plot button span{position:absolute;white-space:nowrap;width:max-content;top:100%;left:50%;transform:translateX(-50%);line-height:2}
-.plot button:before{position:absolute;top:var(--y);left:50%;transform:translate(-50%,-50%);width:8px;height:8px;background:var(--well);border:2px solid var(--mint);border-radius:50%;content:''}
+.plot button:before{position:absolute;top:var(--y);left:50%;transform:translate(-50%,-50%);width:8px;height:8px;background:var(--well);border:2px solid var(--curve,var(--mint));border-radius:50%;content:''}
 .plot button:after{position:absolute;top:var(--y);left:50%;bottom:0;border-left:1px dashed var(--mint);content:'';opacity:0;z-index:-1}
 .plot button[aria-pressed=true]{color:var(--mint);font-weight:800}
 .plot button[aria-pressed=true]:after{opacity:.6}
-.plot button[aria-pressed=true]:before{background:var(--mint);box-shadow:0 0 0 5px #91baff36}
+.plot button[aria-pressed=true]:before{background:var(--curve,var(--mint));box-shadow:0 0 0 5px #91baff36}
 .baseline{position:absolute;right:calc(100% + 5px);transform:translateY(-50%);font-size:13px;color:var(--dim)}
 @container (max-width:420px){
   .chart table.heat{font-size:14px;border-spacing:3px}

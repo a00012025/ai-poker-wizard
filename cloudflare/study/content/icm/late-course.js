@@ -1,17 +1,38 @@
 import nodes from '../../data.js';
 import {gap,handCombos,pct} from '../../frequency.js';
 import {opposition} from '../../opposition.js';
+import {against,five,opponentGroup} from '../core/bubble-charts.js';
+import {chart} from '../../lesson-chart.js';
+import {classes,classSize} from '../../hand-classes.js';
+import {rate} from '../../third-weights.js';
 
-const stages=['152 人','100 人','50 人','24 人','16 人','8 人'];
-const equal=['i15','t10142','t9883','t11871','t12351','ift'];
-const near=['t11617','t10082','t9645','t12079','t12335','t17657'];
-const far=['t11601','t9704','t9997','t12046','t12265','t17636'];
-const line=(tables,spot)=>tables.map(id=>id+'-'+spot);
-const lj=line(equal,'LJ');
-const utg=line(near,'UTG');
-const hj=line(near,'HJ');
-const flat=line(far,'BB-LJ');
-const call=line(far,'BB-SB-jam');
+const stages=[250,180,160,152,100,50,24,16,8].map(n=>n+' 人');
+const paid={
+  equal:['t10142','t9883','t11871','t12351','ift'],
+  near:['t10082','t9645','t12079','t12335','t17657'],
+  far:['t9704','t9997','t12046','t12265','t17636']
+};
+const line=(track,spot)=>[
+  ...five(track,spot).slice(1),...paid[track].map(id=>id+'-'+spot)
+];
+const lj=line('equal','LJ');
+const utg=line('near','UTG');
+const hj=line('near','HJ');
+const flat=line('far','BB-LJ');
+const call=line('far','BB-SB-jam');
+const small=line('far','SB');
+const edge=[['152 人','t11601'],['100 人','t9704']];
+// Compare nominal combinations before modelling which cards the earlier seats folded.
+function openingChanges(){
+  let added=0,removed=0;
+  for(const h of classes){
+    const delta=classSize(h)*(rate('i15-LJ','R2',h)-rate('i25-LJ','R2',h))/100;
+    if(delta>0)added+=delta;
+    else removed-=delta;
+  }
+  return [['多開',+added.toFixed(2)],['少開',+removed.toFixed(2)]];
+}
+
 const open=a=>a.code==='R2';
 const match=a=>a.code==='C';
 const push=a=>a.jam&&a.code.startsWith('R');
@@ -24,13 +45,14 @@ export const lateCourse=[
     id:'late-lj',focus:'44',title:'進錢圈以後可以開鬆了吧？先看 LJ 的 44',
     tags:['ICM','錢圈','等碼','30bb','LJ','BB'],
     pressurePreset:{track:'equal',remaining:50,hero:2,villain:7},
-    nodeIds:[...lj,'i15-BB-LJ','t9883-BB-LJ','ift-BB-LJ'],
+    approachStudy:'approach/equal/LJ/100/44/raise/152',replayFrom:'i15-LJ',
+    nodeIds:[...lj,'i15-BB-LJ','t9883-BB-LJ','ift-BB-LJ','f7979-LJ','i25-BB-LJ'],
     intro:'千人賽，八家各有 30bb，前兩家都蓋到 LJ。剩 152 人跟剩 50 人，哪一桌比較適合拿 44 開到 2bb？先對照整個範圍，再回來看 44。',
     question:'剩 152 人開 23.4%，剩 50 人開 23.1%。整體看起來差不多，44 呢？',
     feedback:'44 從 56.5% 降到 9%。六種花色組合乘上 47.5 個百分點，平均少開 2.85 組。除以 1,326 組起手牌，也才約 0.21 個百分點。只看整體開池率，很容易漏掉這手。',
     sections:[
       {title:'LJ 比較不怕出局，後面五家呢？',paragraphs:[
-        '圖上每個時點都固定八家各有 30bb。剩 100 人代表全場剩一成，各階段的桌況獨立比較。八家等碼時，LJ 跟任何一家打光的風險溢價都一樣。這個額外的勝率門檻，從剩 152 人的 13.91 個百分點，掉到剩 100 人的 4.85，再到剩 50 人的 4.47。',
+        '圖上每個時點都固定八家各有 30bb。從剩 250 人到 152 人都還沒進錢圈，右邊五個時間點都已進錢圈。各階段的桌況獨立比較。八家等碼時，LJ 跟任何一家打光的風險溢價都一樣。這個額外的勝率門檻，從剩 152 人的 13.91 個百分點，掉到剩 100 人的 4.85，再到剩 50 人的 4.47。',
         '假設 LJ 拿 44 開到 2bb，碰到 3bet 就蓋，最多只會損失 2bb。那為什麼還要管打光的代價？因為對方在 3bet 以前，也會考慮碰到 LJ 推回來能接哪些牌。只要後面幾家更常反擊，LJ 開了又蓋、白白損失 2bb 的機會就增加了。',
         '先看 LJ 開到 2bb、一路蓋到 BB 的情況。剩 152 人 BB 加到 10bb 約 3.9%，剩 50 人加到 7.5bb 約 7.8%。BB 蓋牌也從 33% 升到 36%。LJ 多了一些直接拿底池的機會，也多了一些被再加注的機會。連反擊尺寸都不同，光看 BB 還解釋不了 LJ 為什麼調整範圍。',
         '把 BB 的口袋對攤開。剩 152 人，TT、JJ、QQ 全部平跟。剩 50 人，JJ、QQ 都加到 7.5bb，TT 也有 60.2% 跟著加。想像 LJ 拿 44，遇到加注可以蓋，也可以再付 5.5bb 去找三條。問題是，這次多遇到的大對子，偏偏是你沒中三條時很難贏的對局。',
@@ -45,8 +67,21 @@ export const lateCourse=[
         '再放入 A9o，單次開池的價值跟 66 很接近。假設兩手都誤蓋，每次輪到 LJ，會漏掉的 A9o 有十二種花色組合，66 只有六種。只用起手牌的原始組數粗估，A9o 即使每次錯少一點，累積起來也可能更值得先改。',
         '這個算法沒有扣掉前兩家蓋掉的牌，也沒有代替對手重算反應。它適合排複習順序。先保住每次都能明顯賺錢、自己又常拿到的牌，再花時間調整 55 的混合比例。',
       ],chart:{label:'剩 16 人，LJ 開到 2bb 的 EV 減蓋牌 EV',unit:' GTOW EV',colors:null,
-        rows:['44','55','66','A9o'].map(h=>[h,gap(lj[4],h,'R2','F')]),
+        rows:['44','55','66','A9o'].map(h=>[h,gap(lj.at(-2),h,'R2','F')]),
         insight:'55 的開池率高，選錯一次卻幾乎沒差。66 和 A9o 的單次價值相近，A9o 的原始組數還多一倍，漏開的累積代價更值得留意。'}},
+      {title:'把開池表往前翻，什麼牌跟 44 一起加進來？',paragraphs:[
+        '同樣的 30bb，ChipEV 裡 44 全開，小開比蓋多 0.08555bb。用 ICM 看千人賽剩 250 人，44 已經全蓋，剩 180 人仍然全蓋。再少二十人卻開到 56.2%。把「越接近錢圈就越少開小對子」當成規則，剛好會看反這段。',
+        '先看兩個端點。剩 250 人和 152 人，LJ 分別開 23.38% 和 23.42%。假設 1,326 組起手牌都發一次，兩邊相差約半組。可是 44 一手就多了約 3.39 組，光這手已經超出半組了。',
+        '把每格的開池率乘上它能發出的組數，再把增加、減少的部分分開加總。七手多開、七手少開。兩邊各換了十一組左右，抵銷之後就只剩剛才看到的半組。這裡用原始組數估算，沒另外推測前兩家蓋掉哪些牌。'
+      ],chart:chart('從剩 250 人到 152 人，LJ 多開和少開的組數',openingChanges,
+        '較常開的那批牌，一共增加約 11.38 組。少開的那批則減少約 10.88 組。這兩個數字相減，才是範圍大小的變化。',['raise','fold'],' 組')},
+      {title:'同樣是連張，98s 增加，JTo 卻減少',paragraphs:[
+        '拿 98s 跟 JTo 比。前者只有四組，從幾乎不開變成幾乎全開。後者有十二組，從一半變兩成，就少了約 3.6 組。想換掉四組不同花牌，不需要把整格刪掉。',
+        '為什麼想多留 98s？先確認它能不能看到翻牌。一路蓋到 BB，BB 的 3bet 加上全下從約 7.6% 降到 3.9%，平跟從 49.9% 升到 63.0%。LJ 更常可以在有位置的情況下，用 98s 去找順子或同花。',
+        '這個變化也有利於 JTo 看到翻牌，所以還不能用來解釋哪一手要多開。再看行動 EV。剩 152 人，98s 開比蓋多 0.00335，JTo 只多 0.00002。要簡化這桌，先留下有明顯價值的 98s，JTo 才是可以跟著對手調整的邊界。'
+      ],chart:chart('LJ 開到 2bb，兩手各留下幾組？',()=>
+        ['98s','JTo'].flatMap(h=>['i25-LJ','i15-LJ'].map((id,i)=>[h+' · '+(i?'152':'250')+' 人',handCombos(id,h,'R2')])),
+        '剩 250 人時的 98s 還有 0.09% 開池，四組乘回去不到 0.01 組。剩 152 人時增加的 98s，已經比留下的 JTo 還多。','raise',' 組')},
     ],
     rule:'泡沫過了，除了自己的壓力減輕，也要看後位能不能更常反擊。挑一手邊界牌，往上、往下各查一格。',
     transfer:'到決賽桌又回到很高的風險溢價，可以把泡沫期的 44 搬回來嗎？',
@@ -56,7 +91,8 @@ export const lateCourse=[
     id:'late-utg',focus:'ATo',title:'22bb 是全桌最短，為什麼 ATo 進錢圈後就留下來了？',
     tags:['ICM','錢圈','非對稱','22bb','UTG','BB'],
     pressurePreset:{track:'near',remaining:100,hero:0,villain:7},
-    nodeIds:[...utg,'t11617-BB-UTG','t9645-BB-UTG','t17657-BB-UTG'],
+    approachStudy:'approach/near/UTG/100/ATo/raise/152',replayFrom:'t11617-UTG',
+    nodeIds:[...utg,'s17657-UTG','i25a-BB-UTG','t10082-BB-UTG','t11617-BB-UTG','t9645-BB-UTG','t17657-BB-UTG'],
     intro:'從 UTG 到 BB 依序有 22、26、28、38、24、32、36、34bb。全桌籌碼看起來很接近，UTG 卻比後面七家都短。拿到 ATo 這種帶一張 A 的牌，光靠擋住對方的強牌，夠不夠開池？',
     question:'剩 152 人，ATo 跟 A9o 都蓋。剩 50 人，哪一手已經是純開？',
     feedback:'ATo 純開，A9o 開 55.4%。兩手拿到一張 A 都把對手的 AA 從六組擋成三組。只講阻擋 AA，分不出這兩手。',
@@ -82,6 +118,20 @@ export const lateCourse=[
           return [hero+' 對 '+villain,+(100*calls.kept.find(q=>q.name===villain).eq).toFixed(2)];
         }),
         insight:'遇到 AJo，踢腳從 9 升到 T 也追不上。真正讓兩手牌拉開差距的，是大盲會把 A9o 和 ATo 都留在平跟範圍裡。'}},
+      {title:'到了哪個階段，ATo 也開始蓋？',paragraphs:[
+        '回到錢圈前。這桌最短的 22bb 一直在 UTG。ChipEV、千人賽剩 250 人和 180 人，ATo 三次全開。剩 160 人卻只開約 3%，再少八人就全部蓋掉。',
+        '把不同踢腳放在一起看。剩 250 人，A9o 還有約 73% 開池。剩 180 人只剩 1.3%，ATo 當時開比蓋還多 0.01182。先退出去的是 A9o。到了剩 152 人，連 AJo 都只開約 29%，跟蓋牌只差 0.00003。',
+        '這裡每個決定都在 UTG，後面七家全都能淘汰你。拿 BB 當對照，UTG 對 BB 的風險溢價從剩 250 人的 7.68，一路升到剩 152 人的 15.37 個百分點。先問踢腳要提高幾級，別把整段不同花 A 同時刪掉。'
+      ],chart:chart('UTG 拿 ATo，從錢圈前到進錢圈後的開池率',()=>
+        utg.slice(0,5).map((id,i)=>[stages[i],rate(id,'R2','ATo')]),
+        '剩 152 人全蓋，剩 100 人又全開。兩個觀察點中間沒有逐手資料，不能從這裡判定剛進錢圈的第一手就要全開。','raise')},
+      {title:'又開回 17%，可以直接用剩 250 人的範圍嗎？',paragraphs:[
+        '剩 250 人和 100 人，UTG 的小開率是 17.06% 和 17.04%。固定同一手 A9o，開池份量卻少了約 3.85 組。把目光移到對角線上的 66，這手反而多了 4.43 組。',
+        '兩次 BB 再加注都能加到 7bb 或直接推到 22bb。BB 平跟從 46.1% 增到 56.1%，兩次 ATo、AJo 都全跟。拿 A9o 遇到這兩手，中 A 要小心踢腳。拿 66 則是兩邊都沒中對時，還能繼續領先。',
+        'A9o 兩次小開跟蓋牌的 EV 差都不到 0.00004。66 則從開比蓋少 0.00014，變成開比蓋多 0.00088。這些細小差距可能受求解精度影響。實戰記得 ATo 已經加回來，再依序檢查 A9o 和小對子的邊界，比分別背兩張 17% 的表好用。'
+      ],chart:chart('UTG 開池，A9o 和 66 的組數',()=>
+        ['A9o','66'].flatMap(h=>['i25a-UTG','t10082-UTG'].map((id,i)=>[h+' · '+(i?'100':'250')+' 人',handCombos(id,h,'R2')])),
+        '不同花的 A9 有十二組，66 只有六組。一邊少開約三成，另一邊多開七成多，組數卻接近互抵。','raise',' 組')},
     ],
     rule:'全桌最短時，先數後面有幾家能讓你出局，再看被跟注後，手上的牌靠什麼贏。',
     transfer:'同桌換到 38bb 的 HJ，進錢圈也要把邊界往外推嗎？',
@@ -91,7 +141,9 @@ export const lateCourse=[
     id:'late-hj',focus:'Q9o',title:'同一桌過了泡沫，UTG 多開，HJ 的 Q9o 反而不開了？',
     tags:['ICM','錢圈','非對稱','38bb','HJ','BB'],
     pressurePreset:{track:'near',remaining:50,hero:3,villain:7},
-    nodeIds:[...hj,'t11617-BB-HJ','t9645-BB-HJ','t12335-BB-HJ','t17657-BB-HJ'],
+    approachStudy:'approach/near/HJ/100/Q9o/raise/152',replayFrom:'t11617-HJ',
+    nodeIds:[...hj,'t10246-BB-HJ','t11617-BB-HJ','t9645-BB-HJ','t12335-BB-HJ','t17657-BB-HJ','s17657-HJ',
+      ...['UTG','UTG+1','LJ','CO','BTN'].flatMap(s=>['t11617-'+s,'t10082-'+s])],
     intro:'前面 22、26、28bb 都蓋了。HJ 有 38bb，後面 CO 24、BTN 32、SB 36、BB 34。想用 2bb 偷走底池裡的 2.5bb，後面哪幾家最有理由避開這次對抗？',
     question:'剩 152 人，HJ 的 Q9o 跟 33 都純開。剩 50 人，HJ 整體的開池率怎麼變？',
     feedback:'從 38.9% 掉到 28.5%。同桌 UTG 卻從 9.5% 升到 17.3%。泡沫一過，這兩個位置的開池調整方向恰好相反。',
@@ -114,6 +166,22 @@ export const lateCourse=[
       ],chart:{label:'HJ 開 2bb，大盲加到 8bb 的組數',unit:' 組',colors:'raise',
         rows:['TT','76s'].flatMap(h=>[['152 人','t11617-BB-HJ'],['50 人','t9645-BB-HJ']].map(([label,id])=>[h+' '+label,handCombos(id,h,'R8')])),
         insight:'BB 總共多加了約三個百分點，個別手牌卻往兩邊移動。TT 幾乎整格改成加注，76s 反而把平跟的機會留下來。'}},
+      {title:'把六個非盲位排在一起看，只有一家少開',paragraphs:[
+        '把千人賽剩 152 人和剩 100 人的兩張開池表疊在一起。每次都假設前面的人全蓋，沿著 UTG 到 BTN，看每個位置開到 2bb 的比例多了多少。',
+        'UTG 從 9.5% 放寬到 17.0%，CO 從 19.9% 放寬到 31.8%。六個位置裡，只有 HJ 少開，而且一口氣少了約 9.5 個百分點。把 HJ 的 169 格拆開，31 格少開，其他持平，找不到一手反過來多開。',
+        '回到剩 152 人。輪到 HJ，前面三家已經蓋掉，後面四家都比自己短。反過來，CO 一旦可以開池，代表 38bb 的 HJ 已經蓋了，可是後面三家全都能讓 24bb 的 CO 出局。兩個位置只隔一格，靠近錢圈時能施加的壓力卻差很多。'
+      ],chart:chart('剩 100 人的開池率減去剩 152 人的開池率',()=>
+        ['UTG','UTG+1','LJ','HJ','CO','BTN'].map(seat=>{
+          const frequency=t=>nodes[t+'-'+seat].actions.find(open).freq;
+          return [seat,+(100*(frequency('t10082')-frequency('t11617'))).toFixed(2)];
+        }),'正值代表進錢圈後開得更寬。只有 HJ 往另一邊走，隔壁 CO 卻是多開最多的位置。',null,' 個百分點')},
+      {title:'這些多開的牌，從什麼時候開始出現？',paragraphs:[
+        '先不管進錢圈以後。只看 HJ 在剩 250 人到 152 人的過程。整體從 28.9% 開到 38.9%，但 Q9o 在前兩個時間點都沒有加入。剩 160 人才有 43.3% 開到 2bb，剩 152 人已經全開。',
+        '換 33。剩 250 人都蓋，剩 180 人已經會開約 68%。這時 BB 的 KJo 幾乎全跟，44 也全跟。翻牌 A、8、2，33 還能贏沒中對的 KJo，Q9o 卻落後。換成 Q、8、2，Q9o 反過來能贏 44，33 卻還是輸。兩手留在底池想遇到的對手，剛好不一樣。',
+        '更有用的對照是 ChipEV。33 原本就有 86.3% 開池，Q9o 則完全不開。剩 100 人，33 還開 14.2%，Q9o 已經回到全蓋。用「對手怕出局，所以能多偷」來調整時，先分清楚哪些牌本來就常開，哪些只在泡沫最接近時才加得進來。'
+      ],chart:chart('HJ 拿 Q9o，小開到 2bb 的比例',()=>
+        hj.slice(0,5).map((id,i)=>[stages[i],rate(id,'R2','Q9o')]),
+        '同一桌的 33 比 Q9o 更早回到開池範圍。Q9o 是這五個時間點裡，只有兩次會選擇進池的邊界牌。','raise')},
     ],
     rule:'先找出後面哪幾家打光的壓力降得最多，再看他們會怎麼反擊。自己的風險降低，開池範圍也可能縮小。',
     transfer:'如果只看到 Q9o 從純開變純蓋，可以說是因為 BB 比較不怕出局，所以蓋更少嗎？',
@@ -123,7 +191,8 @@ export const lateCourse=[
     id:'late-flat',focus:'66',title:'同樣補 1bb，為什麼 BB 對 LJ 的平跟率從 11% 升到 54%？',
     tags:['ICM','錢圈','非對稱','15bb','BB','LJ','Flat','3bet jam'],
     pressurePreset:{track:'far',remaining:100,hero:7,villain:2},
-    nodeIds:[...flat,'t11601-LJ','t9997-LJ','t17636-LJ'],
+    approachStudy:'approach/far/BB-LJ/100/66/jam/152',replayFrom:'t11601-BB-LJ',
+    nodeIds:[...flat,'t11601-LJ','t9704-LJ','t9997-LJ','t17636-LJ','s17636-BB-LJ'],
     intro:'UTG 45bb、UTG+1 50bb 都蓋。LJ 35bb 開到 2bb，HJ 25bb、CO 40bb、BTN 20bb、SB 10bb 也都蓋。BB 有 15bb，只要再補 1bb 就能看翻牌。留意 SB 那 10bb，這手他已經不可能出局。',
     question:'剩 152 人只跟 10.8%，剩 100 人已經跟到 54.3%。多出來的跟注，主要是從哪裡來的？',
     feedback:'繼續追到剩 50 人，蓋牌從泡沫期的 76.9% 降到 30.7%，直接推只從 11.2% 變 10.8%。不過把牌一手一手點開，有一手原本只跟的 66，進錢圈以後全部推了。',
@@ -147,6 +216,20 @@ export const lateCourse=[
       ],chart:{label:'決賽桌 BB 對 LJ 小開，推到 15bb 的 EV 減平跟 EV',unit:' GTOW EV',colors:null,
         rows:['44','55','66','77'].map(h=>[h,gap(flat.at(-1),h,'R15','C')]),
         insight:'55 和 66 夾在兩段推牌範圍中間。小對子推可以逼走兩張高牌，對子再大一些，被跟後的對局也開始改善。'}},
+      {title:'從剩 250 人開始，66 是在哪裡轉成平跟的？',paragraphs:[
+        '只算籌碼，BB 的 66 全推。剩 250 人還有 98% 推，剩 180 人也幾乎全推。剩 160 人看起來沒變多少，仍然推了將近九成。這時候如果選擇平跟，代價有多大？',
+        '只差 0.00018 個獎金解 EV 單位。拿 66 推的優勢早就接近消失。再少八個人變成全跟，到了剩 100 人又全推，這次推比跟多 0.11449。這三個時間點，最不能把 66 簡化成全跟的反而是進了錢圈以後。',
+        '再找一組動得更有意思的牌。剩 152 人，ATo 約三分之二推，A7o 幾乎都蓋。剩 100 人，A7o 接近八成推，ATo 反而一組都不推了。這次要先找 ATo 的去向。'
+      ],chart:chart('BB 面對 LJ 開到 2bb，兩手不同花 A 推回去的頻率',()=>
+        ['ATo','A7o'].flatMap(h=>edge.map(([label,t])=>[h+' · '+label,rate(t+'-BB-LJ','R15',h)])),
+        '換成剩 100 人，ATo 有 95.7% 只跟。想知道 A7o 為什麼反而更常推，先比較哪一手更願意把對方的弱 A 留下來。','jam')},
+      {title:'看見同樣二十四組牌，誰比較樂意平跟？',paragraphs:[
+        'LJ 拿 A8 和 A9，同花、不同花兩次都開。你拿 ATo 或 A7o，都只擋住一張 A。牌堆裡還有三張 A、四張 8 和四張 9，所以對手兩手牌合計都有二十四組。',
+        '拿 ATo，兩家一起中 A，通常還能靠 T 踢腳領先。拿 A7o，反而是自己被壓制。如果 LJ 會把這兩手蓋給全下，拿 A7o 現在收池就很有吸引力。ATo 只花 1bb 留它們下來，也有可能多贏一筆。',
+        '剩 100 人，按 LJ 每手開到 2bb 的組數估算，ATo 對整個開池範圍約有 51.8% 勝率，A7o 只有 42.6%。A7o 這次推比跟多 0.00017，雖然推得多，平跟卻也幾乎一樣好。別把這個分工記成 A7o 一定比 ATo 更適合打光。'
+      ],chart:chart('固定 BB 底牌，對 LJ 小開範圍的估計攤牌勝率',()=>
+        ['ATo','A7o'].flatMap(h=>edge.map(([label,t])=>[h+' · '+label,against(t+'-LJ',h,'R2')])),
+        '兩手對開池範圍的勝率都下降，推牌率卻往相反方向走。這裡算的是 LJ 還沒面對反擊時的所有牌，接推以後會再變。')},
     ],
     rule:'先把 BB 的蓋、跟、小加、推分開，再找一手沒被蓋掉卻換了打法的牌。',
     transfer:'到 FT，Q9o 跟 66 都不推了。可以把兩手一起放進平跟嗎？',
@@ -156,7 +239,8 @@ export const lateCourse=[
     id:'late-call',focus:'22',title:'SB 推 10bb，BB 的 22 從全蓋變全接，怎麼到決賽桌又只接四成？',
     tags:['ICM','錢圈','非對稱','BB','SB','10bb','15bb','Open jam'],
     pressurePreset:{track:'far',remaining:152,hero:7,villain:6},
-    nodeIds:[...call,...line(far,'SB')],
+    approachStudy:'approach/far/BB-SB-jam/100/22/call/152',replayFrom:'t11601-BB-SB-jam',
+    nodeIds:[...call,...small,'s17636-BB-SB-jam'],
     intro:'從 UTG 到 BB 依序有 45、50、35、25、40、20、10、15bb。前面全蓋到 SB，他把 10bb 推進來。BB 跟 LJ 打光會冒出局的風險，換成跟 SB 打光，輸了還有 5bb。這樣就能照平常的範圍接嗎？',
     question:'剩 152 人，BB 連 66 都幾乎不接。剩 100 人，哪一對開始可以純跟？',
     feedback:'到了剩 100 人，連 22 都可以接。兩桌跟注要補的籌碼一樣，接輸的代價和 SB 的推牌範圍卻一起改變了。',
@@ -176,16 +260,32 @@ export const lateCourse=[
         'BB 拿 22，對 KQo 的估算勝率約 51%，對上 77 卻只剩約 18%。BB 若拿 K5o，少遇到壓制自己的 KQo 是好事，但多遇到 77，也只有 K 這張高牌超過對方的點數。只拿其中一種變化來猜，兩手都很容易估錯。',
         '還有一組剛好會互相壓制的連張。剩兩桌，SB 的 JTs 都拿去補盲或小開。到決賽桌有 34.6% 直接推，T9s 也改成全推。BB 拿 T9s 多碰到 JTs，兩家一起中 T 就輸踢腳。換成自己拿 JTs，對上那些 T9s 就輪到自己佔便宜。',
       ],chart:{label:'小盲直接推 10bb 的組數，尚未扣除大盲底牌',unit:' 組',colors:'jam',
-        rows:['77','KQo'].flatMap(h=>[4,5].map(i=>[h+' '+stages[i],handCombos(far[i]+'-SB',h,'R10')])),
+        rows:['77','KQo'].flatMap(h=>small.slice(-2).map((id,i)=>[h+' '+stages.at(i-2),handCombos(id,h,'R10')])),
         insight:'SB 總量下降，77 反而多推了一組多。判斷 22 能不能接，先看多出來的牌裡，有多少是壓制它的大口袋對。'}},
       {title:'把整個全下範圍放回去，差距有多大？',paragraphs:[
         '扣掉大盲手上的牌，再用 SB 每手牌推的組數估算攤牌勝率。22 和 K5o 都只少了約半個百分點。單看對手推了哪些牌，還解釋不了為什麼大盲會少接這麼多。',
         '另一邊，BB 對 SB 的風險溢價從 3.10 升到 4.89 個百分點。K5o 在最後兩桌接比蓋只多 0.03854，原本的餘裕就小。到了決賽桌，K5o 退到蓋牌那側，22 則剛好停在分界上。',
         '回去驗這兩手。BB 的 T9s 在剩兩桌時能接，到了決賽桌得蓋，JTs 卻還能全接。往另一邊看，拿 K5o 跟不起，K6s 就能接，K8o 也可以。要記一段接推範圍，先從同花連張、不同花的 K、口袋對各找一組剛好跨過門檻的牌，比把所有牌排成一條強弱順序好用。',
       ],chart:{label:'大盲對小盲全下範圍的估算勝率',unit:'%',colors:null,
-        rows:['22','K5o'].flatMap(h=>[4,5].map(i=>[h+' '+stages[i],
-          +(100*opposition(nodes[far[i]+'-SB'],h).find(g=>g.code==='R10').eq).toFixed(2)])),
+        rows:['22','K5o'].flatMap(h=>small.slice(-2).map((id,i)=>[h+' '+stages.at(i-2),against(id,h,'R10')])),
         insight:'K5o 只少了約半個百分點勝率，卻從全接變全蓋。原本就貼近跟注分界的牌，跳獎壓力變動一點就可能整格換邊。'}},
+      {title:'往錢圈前看，最低能接的對子怎麼移動？',paragraphs:[
+        '只算籌碼，22 就全接。千人賽剩 250 人也一樣。剩 180 人，22 全蓋、33 只接 1%，44 才開始全接。剩 160 人，連 44 都退出，55 還有 99.6% 接。',
+        '再少八個人，55、66 都接不起了。這時容易想成「對方總會有兩張高牌，拿個對子就能跟他拚」。先拿 66 和 77 比較。兩手碰到 AK 都有一對，可是撞到對方的 66，77 是大對打小對，自己拿 66 卻只剩一組同點數的對子。',
+        '剩 152 人，把自己的底牌扣掉，對 SB 推牌範圍的估計攤牌勝率從 66 的 55.84%，升到 77 的 58.16%。跟注 EV 一個落在零以下，一個跨過零。這是這桌的跟注分界，不能把 58% 當成所有 10bb 接推的固定門檻。'
+      ],chart:chart('剩 152 人，BB 接 SB 全下的 EV 減去蓋牌 EV',()=>
+        ['22','44','55','66','77'].map(h=>[h,gap('t11601-BB-SB-jam',h,'C','F')]),
+        '從 66 往上加一級，才開始值得跟。回到剩 100 人，連 22 跟注都比蓋多 0.21708。',null,' GTOW EV')},
+      {title:'進錢圈以後，22 少撞了哪些大對子？',paragraphs:[
+        'BB 拿 22。先看 SB 的 88、99、TT、JJ，一共二十四組。剩 152 人，約 23.87 組直接推。剩 100 人，這四手全部移去補盲或開到 2bb。這些牌還在進池，只是 BB 面對全下時遇不到了。',
+        '再看 98o 和 87o。泡沫期都不推，剩 100 人卻合計推了約 22.91 組。兩批組數很接近，22 從常常只有兩張 2 能追，換成只要對方兩張牌沒配到、也沒做成順子或同花，就有機會贏。',
+        '整個範圍算回去，22 的估計攤牌勝率從 47.75% 升到 49.98%。兩次跟注只算籌碼都划算。要解釋前一次全蓋、後一次全接，還得把接輸只剩 5bb 的獎金代價算回去。'
+      ],chart:chart('扣掉 BB 的 22，SB 有幾組直接推？',()=>
+        [[['88','99','TT','JJ'],'88–JJ'],[['98o','87o'],'98o、87o']].flatMap(([hands,name])=>edge.map(([label,t])=>{
+          const group=opponentGroup(t+'-SB','22','R10');
+          return [name+' · '+label,+group.kept.filter(k=>hands.includes(k.name)).reduce((sum,k)=>sum+k.w,0).toFixed(2)];
+        })),
+        '有些強牌搬去其他尺寸，有些不同花連張改成全下。實戰看到 SB 常推，記得再問他會不會把大對子留給小開。','jam',' 組')},
     ],
     rule:'面對全下先算還要補多少，再分別看輸完剩多少、對手推哪些牌，以及自己對他的風險溢價。',
     transfer:'已經知道 SB 大概推一半，剩 100 人跟 FT 都照同一張表接，好嗎？',
