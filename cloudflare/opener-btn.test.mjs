@@ -72,7 +72,10 @@ for(const [slug,depth,opener,hand,family,left,right,series='nines'] of [
   ['two-pair',100,'HJ','KQo','run','QhJdTc','JdTc9h','hearts'],
   ['jack-ten',35,'CO','JTs','jack','Jh9d3c','Jh3c2d','jack-ten'],
   ['five-kicker',40,'CO','87s','pairLow','9h5d5c','5d5c2h','jack-ten'],
-  ['king-high',100,'CO','J9s','pairLow','Ah9d9c','Th9d9c','jack-ten']
+  ['king-high',100,'CO','J9s','pairLow','Ah9d9c','Th9d9c','jack-ten'],
+  ['middle-king',20,'LJ','ATo','broad','KhQd7c','AdKh7c','middle-king'],
+  ['lower-hearts',60,'LJ','98s','broad','AhKd2h','AhKd8h','middle-king'],
+  ['threes',100,'LJ','53s','pairLow','5h5d3h','5h3d3h','middle-king']
 ]){
   test(slug+' restores the exact BTN flat and the matched board pair from both article formats',()=>{
     const id='opener-btn-'+slug,entry=article(id),l=entry.lesson;
@@ -242,4 +245,40 @@ test('A99 and T99 both retain the same CO trips mass, but a turned jack fills up
   assert.deepEqual(trips,[1.76,12.43,2.79,22.82]);
   assert.deepEqual(turn,[.76,14.49,0,77.27]);
   assert.deepEqual(flow,[24.94,50.38,1.22,21.63]);
+});
+
+test('turning KQ7 into AK7 leaves LJ more two pair but far fewer small bets, and the same jack turns KJ into a winner or a loser',()=>{
+  const [sizes,top,flats,miss,all,omit,turn,deep]=charts('opener-btn-middle-king');
+  assert.deepEqual(sizes,[83.3,4.58,3.52,19.7]);
+  assert.deepEqual(top,[8.33,8.53,9.56,7.44]);
+  assert.deepEqual(flats,[0,0,26,100]);
+  assert.deepEqual(miss,[39.5,48.52,25.27,23.89]);
+  assert.deepEqual(all,[72.81,53.65,79.68,91.2]);
+  assert.deepEqual(omit,[76.13,55.41,68.58,70.94]);
+  assert.deepEqual(turn,[76.97,18.38,9.09,72.73]);
+  assert.deepEqual(deep,[53.65,63.28,65.5,66.45]);
+});
+
+test('a board eight removes more small hearts than king-high draws, yet excluding all flush draws leaves most of the equity change',()=>{
+  const [sizes,top,hero,hearts,fixed,without,compare,depth]=charts('opener-btn-lower-hearts');
+  assert.deepEqual(sizes,[2.8,21.78,24.65,28.99]);
+  assert.deepEqual(top,[7.63,4.12,9.03,4.15]);
+  assert.deepEqual(hero,[61.14,58.62,39.01,35.49]);
+  assert.deepEqual(hearts,[4.935,4.025,9.155,5.31]);
+  assert.deepEqual(fixed,[12.42,83.64,0,100]);
+  assert.deepEqual(without,[58.63,52.64,61.36,58.96]);
+  assert.deepEqual(compare,[75.96,53.05,59.3,59.47]);
+  assert.deepEqual(depth,[26.8,45.26,59.24,57.09]);
+});
+
+test('moving the diamond from five to three keeps BTN 53s but reverses its full-house matchup and changes how often BTN acts first',()=>{
+  const [bets,strong,trips,omit,aces,full,redraw,flow]=charts('opener-btn-threes');
+  assert.deepEqual(bets,[9.39,43.25,52.19,52.79]);
+  assert.deepEqual(strong,[2.13,5.41,2.05,3.14]);
+  assert.deepEqual(trips,[5.96,1.53,1.08,1.08]);
+  assert.deepEqual(omit,[4.91,2.62,2.55,3.28]);
+  assert.deepEqual(aces,[85.8,87.93,88.02,87.92]);
+  assert.deepEqual(full,[97.69,97.19,87.21,44.8]);
+  assert.deepEqual(redraw,[100,4.44]);
+  assert.deepEqual(flow,[50.61,50.23,45.86,28.5]);
 });
