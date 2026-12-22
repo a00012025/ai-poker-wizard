@@ -184,6 +184,8 @@ export const followUps={
   'coverage-wheel':[['ko-bubble-ace','改看按鈕推'],['return-bounty-refund','換開池者接推']],
   'coverage-squeeze':[['third-pko-nines','換小盲擠壓'],['bounty-squeeze-ace','遇到全下']],
 
+  'pko-equal-blinds':[['ko-equal-catch','大盲接推'],['ko-equal-iso','改成補盲'],['ko-equal-fours','固定 44']],
+  'pko-cutoff':[['ko-cutoff-pairs','從小對子看'],['ko-cutoff-defence','大盲對小開'],['ko-cutoff-catch','大盲對全下']],
   'pko-bubble':[['third-pko-queen-jack','細看按鈕位'],['ko-bubble-jack','換大盲接推']],
   'pko-final':[['short-bounty-cover','兩盲都比你短'],['short-bounty-one-behind','留一個盲'],['rotation-bounty','再換座位']],
 

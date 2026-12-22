@@ -6,6 +6,8 @@ import {payout} from './payout.js';
 import {returnBounty} from './return-bounty.js';
 import {shortBountyLessons} from './short-bounty-lessons.js';
 import {thirdPkoLessons} from './third-pko-lessons.js';
+import {cutoffLessons} from './cutoff-lessons.js';
+import {equalBlinds} from './equal-blinds.js';
 
 export const route={key:'pko',label:'PKO',hint:'賞金與接推門檻',art:'target',
   title:'多一份賞金，哪些牌能接推？',intro:'先分清楚誰有機會拿賞金。固定籌碼與座位，再比較一般賽和賞金賽。'};
@@ -15,10 +17,12 @@ export const formats=[
     name:'獎金與賞金',summary:'同一手牌放到泡沫、決賽桌和 PKO，誰能讓誰棄牌？'},
   {key:'bounty-lj-width',list:bountyCourse,
     name:'PKO 賞金賽',summary:'固定非等碼與行動線。從開池到擠壓，找出加入賞金之後改變最大的手牌。'},
-  {key:'ko-equal-start',list:equalKnockouts,
+  {key:'ko-equal-start',list:[...equalKnockouts,...equalBlinds],
     name:'PKO 等碼對抗',summary:'200 人賽，從開賽的 100bb 看到剩 33 人的 20bb 和 30bb。拿同一手牌，拆開全下、平跟與小加注的價值。'},
   {key:'ko-button-coverage',list:[...knockoutPatterns,...knockoutCourse],
     name:'PKO 的泡沫與決賽桌',summary:'固定八家籌碼，從賽事前段看到決賽桌。把賞金賽和一般錦標賽的範圍放在一起看。'},
+  {key:'ko-cutoff-pairs',list:cutoffLessons,
+    name:'最後三桌，CO 和大盲的攻防',summary:'CO 有 40bb，大盲只有 15bb。從剩百人走到決賽桌，分開看開池、反推和接推。'},
 ];
 
 export const multiway=[
