@@ -1,3 +1,5 @@
+import {fiftyBlinds} from './fifty-blinds.js';
+import {fiftyFour} from './fifty-four.js';
 import {deepFlatLessons} from './deep-flat-lessons.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
@@ -105,6 +107,10 @@ export const topics=[
     name:'20bb，LJ 開池後的五種 3bet 底池',summary:'從 HJ 拿超對能收多少，看到 CO 的強牌怎麼被一張 K 擋掉。再比較兩個盲位的價格，哪些牌碰到更貴的 3bet 反而留下更多？'},
   {key:'late-3bet-broadway',list:lateThreebetLessons,
     name:'20bb，HJ 和 BTN 開池以後',summary:'同樣拿 KQ，翻到最大順和頂對，對手願意付多少？接著算 44 單靠中三條能不能回本，最後從 JTs 回頭看哪些 AA 只跟不推。'},
+  {key:'fifty-low',list:fiftyBlinds,
+    name:'50bb，盲位 3bet 後誰想多收一筆？',summary:'從 873 的頂對和 987 的超對，追到 KJ 和 A9 想收哪些牌的錢。把開池的人挪一個位置，看差異從哪一手牌開始。'},
+  {key:'fifty-wheel',list:fiftyFour,
+    name:'50bb，前位 4bet 還有多少後手？',summary:'先看 432 上誰有順子，再看一對 T 最怕哪個位置。最後固定按鈕的接推條件，算出他多接同花聽牌，為什麼 AK 反而少賺。'},
   {key:'deep-flat-straight',list:deepFlatLessons,
     name:'80bb，後位跟進來的牌',summary:'從 BTN 的同花 86 到 HJ 的不同花大牌。對手只跟 2.3bb，換一張翻牌，還能用超對和暗三條向哪些牌收錢？'},
   {key:'deep-three-kings',list:deepThreeLessons,
