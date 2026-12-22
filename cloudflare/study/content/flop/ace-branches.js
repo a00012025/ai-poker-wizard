@@ -4,6 +4,7 @@ import {handClass} from '../../hand-classes.js';
 import {boardText} from '../../notation.js';
 import {replyEquity,replyPercent} from '../../reply-equity.js';
 import {madeCategory,showdownRates} from '../../runout.js';
+import {rate,deniedShare} from '../core/board-measures.js';
 import {answers} from '../turn/turn-responses.js';
 
 const early='srp80-lj-bb-Ah6d3c-X-vs-R2',late='srp80-btn-bb-Ah6d3c-X-vs-R2';
@@ -45,6 +46,15 @@ function evidence(id,combo,...others){
 function against(id,hero,opponents){
   const equity=showdownRates(nodes[id].board,hero,opponents);
   return opponents.map((c,i)=>[boardText(c),percent(equity[i])]);
+}
+
+const base50='srp50-btn-bb-Ah6d3c-X',lj50='srp50-lj-bb-Ah6d3c-X';
+const small=base50+'-vs-R1p2',third=base50+'-vs-R2',half=base50+'-vs-R3p35';
+const jack='JdTc',queen='QdTc';
+
+function betCount(hand){
+  const node=nodes[base50],h=node.hands[hand];
+  return round(h.reach*h.freq[node.actions.findIndex(a=>a.code==='R3.35')]);
 }
 
 export const aceBranches=[
@@ -106,5 +116,68 @@ export const aceBranches=[
     rule:'遇到過牌加注，先找對手留在跟注裡的一對。自己的牌能贏那批一對，還是連它們都打不過？把這個答案帶回去看兩對和聽牌的比重，再算要補多少。',
     transfer:'同一個位置，換成 K🔷Q🔷。大盲加注時，這手牌的權益也會跟 K7 一樣多出十二個百分點嗎？',
     resolution:'從 LJ 開是 28.84% 到 36.65%，只多了 7.81 個百分點。從 BTN 開更接近，40.06% 到 40.90%。KQ 本來就能贏不少會跟的 K 高。對手拿 KT 或 K9 跟注，K7 被壓制，KQ 卻是領先的一方。',
+  },
+  {
+    id:'ace-jack-high',title:'打掉一手 Q9，你比較希望自己拿 JT 還是 QT？',
+    tags:['ChipEV','50bb','SRP','LJ','BTN','BB','A 高','權益剝奪','JTo','QTo','54s'],
+    ...evidence(half,jack,small,third),
+    nodeIds:[base50,small,third,half,lj50],
+    intro:'50bb，BTN 開到 2.3bb，大盲跟。翻牌 A❤️6🔷3☘️，大盲過牌。大約五次裡有一次，BTN 會在 6.1bb 的底池打 3.35bb。先猜猜看，這一注裡有哪些沒成對的牌？',
+    question:'54s 能聽兩頭順，JTo、QTo 連一張直接成順的轉牌都沒有。真的下了這一注，哪一手比較常出現？',
+    feedback:'先數有幾組能走到翻牌，再乘上這手牌選 3.35bb 的比例。這樣才看得出大盲面前，這一注到底是哪些牌在打。',
+    sections:[
+      {title:'54s 只有四組，JT 不同花有十二組',paragraphs:[
+        '翻牌沒擋到這幾張牌，BTN 翻前也都開。假如下注的頻率相同，光 JTo 的組合數就是 54s 的三倍。實際上，JTo 還更常選這個尺寸。',
+        '54s 約有 16% 打 3.35bb，只剩 0.63 組。JTo 約有 38%，QTo 約有 39%，加起來是 9.3 組。做個對照，AQo 被公牌擋了一張 A，只剩九組，再乘上約三分之一的下注頻率，連三組都不到。',
+        '所以要了解這個尺寸的詐唬怎麼選，值得花點時間看 JT 和 QT。兩手一張都沒中，想讓大盲蓋的牌卻很不同。',
+      ],chart:chart('只看 BTN 打 3.35bb 的牌，各剩幾組？',()=>
+        ['JTo','QTo','AQo','54s'].map(h=>[h,betCount(h)]),
+        '這四手只占下注的一部分。組數從 BTN 自己的範圍算起，還沒指定大盲拿哪兩張牌。','raise','組',0)},
+      {title:'大盲都蓋了將近一半，差在哪？',denial:{prices:[half,third,small],combos:[jack,queen]},paragraphs:[
+        '固定花色，拿 J🔷T☘️ 或 Q🔷T☘️ 各打一次 3.35bb。大盲的棄牌率只差 0.03 個百分點。兩手都能直接拿走底池，次數幾乎相同。',
+        '換個角度。如果這批要棄掉的牌可以免費看到河牌，他們原本能分走多少？對 JT 是五成，對 QT 卻只有三成半。讓對方放棄這部分的機會，就是權益剝奪。',
+        'JT 的算法是 6.1bb 乘上棄牌率 46.89%，再乘上大盲這批牌原本的 50.04% 權益，平均是 1.43bb。QT 同樣算一次，約 1.02bb。這是每次下注，光靠對手棄牌，比雙方一路過到河牌多拿的那一部分。',
+      ]},
+      {title:'把大盲的牌翻開來看',paragraphs:[
+        '假設大盲拿 Q☘️9❤️。面對這一注，他全部蓋。對 J🔷T☘️ 來說，一手目前領先我們、到河牌還有 75% 權益的牌就這麼消失了。',
+        '換成 Q🔷T☘️，誰更希望免費看到河牌？我們原本就壓制 Q9。轉牌來一張 Q，兩邊都中對，還是 T 踢腳領先。把他打掉，確實不用再怕來 9，但省下來的風險跟 JT 差很多。',
+        '再把對面換成 K❤️9☘️。兩手都還落後，攤牌權益都只剩四分之一。這一手如果肯蓋，對 JT、QT 都很好。於是下一個問題變成，為了讓他蓋，到底需要下多大？',
+      ],chart:chart('對手固定，BTN 兩手牌各有多少權益？',()=>
+        ['Qc9h','Kh9c'].flatMap(c=>[jack,queen].map(h=>[
+          handClass(h)+' 對 '+handClass(c),against(half,h,[c])[0][1]])),
+        '第一組對 Q☘️9❤️，第二組對 K❤️9☘️。四次都用同一張翻牌，分別算完 990 種轉牌與河牌組合。')},
+      {title:'想讓 K9o 離開，2bb 還不夠',paragraphs:[
+        '這次把大盲所有花色的 Q9o、K9o 都放回去。1.2bb 時，Q9o 就已經蓋得差不多了。要是目標只有這手牌，根本不需要冒險下到 3.35bb。',
+        'K9o 在 1.2bb 全跟，2bb 還跟九成九，到了 3.35bb 卻蓋掉 97%。拿 K9o 跟 2bb，和蓋牌相比多 0.035bb。換成 3.35bb，反而少 0.028bb。加大這一注，剛好把原本跟得起的 K9o 推過了界線。',
+        '實戰要找的是這種牌。先想一手領先自己、對小注還會繼續的牌。如果多付一點就能把它打掉，再來算這件事值多少。',
+      ],chart:chart('看到三個價格，大盲各蓋多少？',()=>
+        ['Q9o','K9o'].flatMap(h=>[small,third,half].map(id=>[
+          h+' 對 '+round(nodes[id].pot-nodes[base50].pot)+'bb',rate(id,'F',h)])),
+        '現在是大盲的視角。他看不到 BTN 的底牌，跟注的 EV 取決於這個價格下 BTN 的整批下注。','fold')},
+      {title:'多打 1.35bb，還要看哪些牌留下來',paragraphs:[
+        'K9o 走了，76o 這種中了一對的牌大多還在。大盲拿 7☘️6♠️，面對 3.35bb 有 99.6% 跟注。這時候我們拿 JT 和 AQ，會希望他怎麼選？',
+        '打 3.35bb，被跟後 J🔷T☘️ 對整批跟注的牌只剩 22.74%。A🔷Q☘️ 卻有 82.88%。對 JT 來說，多投了錢還是落後。對 AQ，願意留下來的那批 6 剛好肯多付一筆。兩手牌都能選同樣大小，下注的好處來自不同地方。',
+        '再看 5🔷4🔷。被跟還有四成多權益，的確比 JT 好打。但這也給了它另一個選項，先花 1.2bb 留住比較弱的牌，遇到加注還能靠順子和後門同花繼續。這手 54 有 44.7% 用最小注，只有 17.1% 打 3.35bb。',
+      ],chart:chart('大盲跟 3.35bb 後，BTN 還有幾成權益？',()=>
+        [jack,queen,'AdQc','5d4d'].map(h=>[boardText(h),replyPercent(replyEquity(half,h).call.equity)]),
+        '每次都重新扣掉 BTN 手上的兩張牌。拿 AQ 會擋到大盲的 A，拿 54 會擋到部分順子聽牌。','call')},
+      {title:'光看棄牌，會不會下得太大？',paragraphs:[
+        '對 J🔷T☘️，從 2bb 換成 3.35bb，光是讓對手棄牌，比原本多拿了 0.26bb。如果只把這一項列出來，愈往右看好像愈划算。',
+        '可是多投的 1.35bb，在大盲蓋牌時會回到手裡。他跟注，我們才要帶著這筆錢打更大的底池。他若加注，我們還得決定能不能繼續。不能從 0.26bb 直接扣掉 1.35bb，當成每次都少賺這麼多，也不能只把棄牌的好處算進來。',
+        '把後續的決策都算回去，J🔷T☘️ 打 2bb 和 3.35bb 的 EV 只差約 0.005bb，Q🔷T☘️ 更不到 0.001bb。這種小差距可能落在求解的收斂誤差裡。真正有用的是知道加大時在逼哪一手走、又願意被哪一手跟。',
+      ],chart:chart('只算大盲棄牌，多拿的底池有多大？',()=>
+        [jack,queen].flatMap(h=>[small,third,half].map(id=>[
+          handClass(h)+' 打 '+round(nodes[id].pot-nodes[base50].pot)+'bb',deniedShare(id,h)])),
+        '六根柱子都以兩家不再下注、直接攤牌為比較基準，沒有把跟注和加注的結果算進來。',null,'bb',0)},
+      {title:'最後把開池位置移到 LJ',paragraphs:[
+        '同樣開到 2.3bb、同一張翻牌、同樣能選 3.35bb，LJ 拿 JTo 和 QTo 都不到 1% 用這個尺寸。是因為前位翻前就把它們蓋光了嗎？',
+        'LJ 進到這裡還有約 10.66 組 JTo、7.06 組 QTo。它們都在，只是多半改打小注。LJ 整個範圍有 66% 用 1.2bb，3.35bb 不到 1%。換位置以後，價值牌願意收誰的錢、對方怎麼守都會變，不能單獨把 BTN 的詐唬搬過來。',
+      ],chart:chart('有拿到這手牌時，多常下 3.35bb？',()=>
+        ['JTo','QTo'].flatMap(h=>[lj50,base50].map(id=>[nodes[id].actor+' '+h,rate(id,'R3.35',h)])),
+        '這次只比同一手牌在兩個位置選這個尺寸的頻率。開頭的圖還乘了翻前帶進來的組合數。','raise',0)},
+    ],
+    rule:'選詐唬尺寸前，先找出對小注願意跟、對大注卻要蓋的牌。再拿自己的底牌去比，這些牌的棄牌值多少？如果大注趕走的是你本來就壓制的牌，得另外找理由支持加大。',
+    transfer:'大盲把 Q9o 換成 Q9s，也一樣打 1.2bb 就趕得走嗎？',
+    resolution:'面對 1.2bb，Q9s 約四分之三會跟。連打 3.35bb 都還跟約四分之三。Q❤️9❤️ 有後門同花，面對 3.35bb 約 99.8% 跟注。只記「大盲會蓋 Q9」，就會把跟得最勤的那幾組也算進去。',
   },
 ];

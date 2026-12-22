@@ -26,3 +26,19 @@ test('a weak king and top pair reverse the ordering of calls and raises against 
   assert.deepEqual(values('branches',4),[21.34,33.91,85.04,61.39]);
   assert.deepEqual(values('branches',5),[23.17,36,44.91,49.02]);
 });
+
+test('flop weights count twelve offsuit JT and only four suited 54 before their own bet rates',()=>{
+  const page=find('jack-high');
+  assert.ok(page);
+  assert.deepEqual(values('jack-high',0),[4.61,4.69,2.93,.63]);
+  assert.deepEqual(page.sections[1].denial.combos,['JdTc','QdTc']);
+  assert.deepEqual(page.sections[1].denial.prices.map(id=>nodes[id].pot),[9.45,8.1,7.3]);
+  assert.deepEqual(values('jack-high',2),[25,83.18,25,25]);
+});
+
+test('K9o crosses the fold boundary when the size increases but Q9o rarely continues even against a tiny bet',()=>{
+  assert.deepEqual(values('jack-high',3),[99.91,99.65,100,0,.15,97.11]);
+  assert.deepEqual(values('jack-high',4),[22.74,24.23,82.88,41.66]);
+  assert.deepEqual(values('jack-high',5),[.926,1.171,1.431,.561,.78,1.015]);
+  assert.deepEqual(values('jack-high',6),[.65,38.41,.63,39.04]);
+});

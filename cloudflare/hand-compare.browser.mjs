@@ -112,3 +112,27 @@ test('both three-way comparisons fit together on narrow screens and switch with 
   assert.match(await result.innerText(),/少 23\.6 個百分點[\s\S]*少 14\.7 個百分點/);
   assert.deepEqual(requests,[]);
 });
+
+test('each price splits the fold mass without changing rank ink on white cards',async t=>{
+  const item=articleById.get('ace-jack-high').lesson.sections.find(s=>s.denial);
+  const {page,requests}=await scriptFreeReader(t,[item]);
+  const fig=page.locator('figure.denial');
+  const ranks=fig.locator('.fx-cards b');
+  assert.ok(await ranks.evaluateAll(all=>all.length===3&&all.every(rank=>
+    getComputedStyle(rank).color===getComputedStyle(rank.parentElement).color)),'card rank contrast');
+  await page.setViewportSize({width:320,height:680});
+  const sizes=fig.locator('label');
+  assert.equal(await sizes.count(),3);
+  for(const [i,expected] of [1.431,1.171,.926].entries()){
+    await sizes.nth(i).click();
+    const output=fig.locator('output:visible');
+    const stake=output.locator('.denial-stake').first();
+    const share=await stake.evaluate(el=>{
+      const fold=el.querySelector('i');
+      return parseFloat(fold.style.width)*parseFloat(fold.querySelector('i').style.width)/10000;
+    });
+    assert.ok(Math.abs(share*6.1-expected)<.0006);
+    assert.ok(await output.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  }
+  assert.deepEqual(requests,[]);
+});
