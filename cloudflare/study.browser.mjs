@@ -935,6 +935,25 @@ test('unit links wrap above the list and keep each lesson clear of the site head
   }
 });
 
+test('five alternative hands keep their full ranks and suits inside the button on both sides of the river layout breakpoint',async t=>{
+  const page=await article(t,'king-check-price',320);
+  const hands=page.locator('.rv-holes').last().locator('[data-hole]');
+  assert.equal(await hands.count(),5);
+  for(const width of [320,390,768,1280]){
+    await page.setViewportSize({width,height:850});
+    const overflow=await hands.evaluateAll(buttons=>buttons.filter(button=>{
+      const frame=button.getBoundingClientRect(),text=document.createRange();
+      text.selectNodeContents(button);
+      const rect=text.getBoundingClientRect();
+      return rect.left<frame.left||rect.right>frame.right||button.scrollWidth>button.clientWidth;
+    }).map(button=>button.textContent));
+    assert.deepEqual(overflow,[],'Clipped hole cards at '+width+'px');
+  }
+  await hands.first().click();
+  assert.equal(await hands.first().getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('[data-river-card]').count(),44);
+});
+
 test('the turn reader can retake the same river card with a different hole card on a narrow phone',async t=>{
   const p=await article(t,'core-turn-barrel-three',320);
   const box=p.locator('.rv-lab');

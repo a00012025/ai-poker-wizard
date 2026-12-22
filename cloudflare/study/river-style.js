@@ -2,9 +2,9 @@ export const riverStyle=`
 .rv-lab{margin:30px 0;padding:clamp(12px,3vw,26px);background:linear-gradient(150deg,#172844,var(--well) 62%);border:1px solid var(--line);border-radius:18px;font-size:16px;container-type:inline-size;break-inside:avoid}
 .rv-lab figcaption{font-size:18px;font-weight:700;margin-bottom:18px}
 .rv-pairs,.rv-five{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.rv-holes{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.rv-holes{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:5px}
 .rv-holes b{width:100%;color:var(--dim);font-size:14px}
-.rv-holes button{flex:1;padding:8px 5px;min-height:42px;border-color:var(--stroke);background:var(--well);color:var(--copy);line-height:1}
+.rv-holes button{flex:1 0 4.4em;min-width:max-content;white-space:nowrap;padding:8px 5px;min-height:42px;border-color:var(--stroke);background:var(--well);color:var(--copy);line-height:1}
 .rv-holes [aria-pressed=true]{color:white;background:#22416a;box-shadow:inset 0 0 0 1px var(--mint);border-color:var(--mint)}
 .rv-lab output{display:flex;align-items:center;flex-direction:column;gap:14px;border-bottom:1px solid var(--stroke);padding:24px 0 16px}
 .rv-board{display:flex;align-items:center;gap:12px}
