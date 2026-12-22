@@ -162,3 +162,26 @@ test('removing only the single kings reverses the showdown ordering of KQ and K6
   game('Kd6s','AhQc',[5,0,39]);
   assert.deepEqual(plot(l),[51.77,52.39,45.09,44.38]);
 });
+
+test('on K729 a seven chops K8 against K4 but a nine preserves the kicker, and deep bets omit K4',()=>{
+  const l=lesson('raised-turn-depth'),game=replay(l,l.nodeIds[2]);
+  game('AdAc','Kc4s',[39,0,5]);
+  game('AdKd','Kc4s',[41,0,3]);
+  const k4=game('Kd8d','Kc4s',[35,6,3]),kt=game('Kd8d','KcTh',[3,0,41]);
+  assert.deepEqual([k4('7s'),k4('9s'),kt('7s'),kt('8s')],[0,1,-1,1]);
+  const deep=jointDeal(l.spectrum).find(p=>p.pos==='BB');
+  assert.ok(!deep.rows.some(r=>/^K[3-6]/.test(r.key)&&r.reach>0));
+  assert.deepEqual(plot(l),[19.06,2.5,47.14,51.67]);
+});
+
+test('the extra outs of A7 against two pair are largely offset by 87 against high cards and one pair',()=>{
+  const l=lesson('raised-turn-blind'),game=replay(l,l.nodeIds[2]);
+  game('Ad7h','9s7s',[3,0,41]);
+  game('8h7h','9s7s',[0,0,44]);
+  game('Ad7h','Kc9d',[5,0,39]);
+  game('Qd7h','Kc9d',[2,0,42]);
+  game('Ad7h','JdTd',[30,0,14]);
+  game('8h7h','JdTd',[31,0,13]);
+  assert.equal(l.sections.at(-1).chart.unit,'bb');
+  assert.deepEqual(plot(l),[.410,-.115,-.232,.063]);
+});
