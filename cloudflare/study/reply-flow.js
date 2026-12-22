@@ -1,5 +1,5 @@
 import nodes from './data.js';
-import {replyEquity} from './reply-equity.js';
+import {replyEquity,replyPercent} from './reply-equity.js';
 import {replySizes} from './reply-sizes.js';
 import {actionLabel,frequencyText} from './evidence.js';
 import {boardText,inlineCards} from './notation.js';
@@ -32,10 +32,10 @@ const ink=(r,k)=>actionColors[k==='raise'&&r.jamOnly?'jam':k];
 const exact=x=>x==null?'—':+(100*x).toFixed(3)+'%';
 function pct(x){
   if(x==null)return '—';
-  const q=Math.round(+(10000*x).toFixed(8));
+  const q=replyPercent(x);
   if(x>0&&q===0)return '＜0.01%';
-  if(x<1&&q===10000)return '＞99.99%';
-  return (q/100).toFixed(2)+'%';
+  if(x<1&&q===100)return '＞99.99%';
+  return q.toFixed(2)+'%';
 }
 const mass=x=>x>0&&x<.001?'＜0.001':String(+x.toFixed(3));
 const intro=r=>r.hero+' 拿 '+boardText(r.combo)+'，面對 '+r.actor+' 原本的範圍有 '+pct(r.total.equity)+' 勝率。';

@@ -236,3 +236,11 @@ test('QQ6 after 1.8bb preserves the source but rounds both bettor hands on the e
   }
   assert.deepEqual(chart.reportedEquity,{BB:.39302475,BTN:.606975949});
 });
+
+test('A63 keeps the exported half-thousandth when rounding equity against BB folds',async()=>{
+  const {replyEquity,replyPercent}=await import('./study/reply-equity.js');
+  const {fold}=replyEquity('srp80-lj-bb-Ah6d3c-X-vs-R2','Ks7s');
+  assert.equal(fold.equity,67665/100000);
+  assert.equal(replyPercent(fold.equity),67.67);
+  assert.equal(replyPercent(.6766499),67.66);
+});

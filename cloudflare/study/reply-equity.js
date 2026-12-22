@@ -8,6 +8,10 @@ import {legalReplies,replyLine,weightReply,withThinReplies} from './reply-weight
 // Key by the decoded range so a Worker's request cache can release the table.
 const ranges=new WeakMap();
 
+// A saved point is 0.001 percentage point. Resolve the binary float
+// residue first so a half step such as 67.665% rounds up consistently.
+export const replyPercent=x=>Math.round(+(10000*x).toFixed(8))/100;
+
 export function hasReplyEquity(id){
   return Object.hasOwn(replies,id);
 }
