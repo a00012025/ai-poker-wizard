@@ -72,6 +72,11 @@ test('deep reraises separate the value of keeping AJs in a calling range from ra
   assert.deepEqual(deeper,[0,53.92]);
 });
 
+test('100bb AJs clears 81/201, but losing suitedness or removing just the A4s shoves reverses the call',()=>{
+  const equity=series('deep-ace-jack')[7];
+  assert.deepEqual(equity,[40.3,40.82,40.77,36.74,37.63]);
+});
+
 test('a seat change in a blind price lesson opens the specified live holding at the correct decision',()=>{
   const section=blindLessons.slice(blindLessons.findIndex(l=>l.id==='core-bvb-limp-back')+1,
     blindLessons.findIndex(l=>l.id==='core-bvb-reopen'));

@@ -1,9 +1,10 @@
 import nodes from '../../data.js';
+import {gap} from '../../frequency.js';
 import {opposition} from '../../opposition.js';
 import {chart} from '../../lesson-chart.js';
 import {openingID} from '../../opening-book.js';
 import {rate,comboWeight} from '../../third-weights.js';
-import {round,open,byDepth,byHand,ladder,raise,openRate,openEV,callEV,equity,example} from './rfi-evidence.js';
+import {round,open,byDepth,byHand,ladder,raise,size,openRate,openEV,callEV,equity,example} from './rfi-evidence.js';
 
 const earlyDepths=[20,25,30,35,40];
 const early={
@@ -252,10 +253,11 @@ const deep={
       title:'先控制加注尺寸，再換位置',
       paragraphs:[
         '選 40、50、60、80、100bb 這五個深度，理由很簡單。這組解從 UTG 到 BTN 都開 2.3bb，前面底池都是 2.5bb。初始風險一樣，剩在身後、翻後還能繼續下注的籌碼不同。',
-        'UTG 的比例從 19.06% 降到 16.48%，中間三步是 17.74%、17.17%、16.63%。把同一組深度往後移到 BTN，到了 60bb 就已經開超過一半，後面變化很小。',
+        'UTG 的比例從 19.06% 降到 16.48%，中間三步是 17.74%、17.17%、16.63%。換成 BTN，40bb 就已經開過一半。從 40bb 加到 60bb，多開了 4.41 個百分點。再加到 100bb，卻只多了 0.47 個百分點。',
         '那 CO 呢？五個碼量都在 36% 到 38% 左右。只看兩端很容易推論，位置愈後，深碼就愈該多開。CO 這個反例提醒你，從 CO 到 BTN 特別的地方，是翻後終於沒有人能坐在你後面。'
       ],
-      chart:chart('一樣開 2.3bb，前後兩端各開多少？',()=>['UTG','BTN'].flatMap(s=>[40,100].map(d=>[s+' · '+d,openRate(open(d,s))])),
+      chart:chart('一樣開 2.3bb，UTG 和 BTN 各開多少？',()=>['UTG','BTN'].flatMap(s=>
+        (s==='BTN'?[40,60,100]:[40,100]).map(d=>[s+' · '+d,openRate(open(d,s))])),
         '40bb 到 100bb，UTG 少開約 2.6 個百分點，BTN 多開約 4.9 個百分點。','raise'),
       depthTrack:true
     },
@@ -318,7 +320,21 @@ const deep={
 
 const singleDepths=[26,28,30,32,38];
 const singleCO=d=>openingID('single',d,'CO');
+const coBooks=['c30-CO',singleCO(30)];
 const bbBooks=['c30-BB-CO','ap-7979-CO-BB-R2'];
+
+function openingChanges(){
+  const [before,after]=coBooks.map(id=>nodes[id]);
+  const oldRaise=before.actions.findIndex(raise),newRaise=after.actions.findIndex(raise);
+  let removed=0,added=0;
+  for(const [hand,row] of Object.entries(before.hands)){
+    const difference=comboWeight(hand,row,oldRaise)-comboWeight(hand,after.hands[hand],newRaise);
+    if(difference>0)removed+=difference;
+    else added-=difference;
+  }
+  return [['少開',round(removed)],['多開',round(added)],['合計少了',round(removed-added)]];
+}
+
 const sizing={
   title:'CO 開 2bb 或 2.1bb，54s 和 96s 為什麼換了位置？',
   aim:'學會比較兩套解，從開池價追到大盲的平跟、全下和開池者的下一個決定',
@@ -331,15 +347,25 @@ const sizing={
   feedback:'在這兩套解，54s 從很少開變成全開，96s 卻從全開變成全蓋。先不要急著把差別歸給那 0.1bb，沿著大盲的回應往下看。',
   sections:[
     {
-      title:'兩張開池表的交集有多大？',
+      title:'兩張開池表只差不到一個百分點，能直接互換嗎？',
       paragraphs:[
         '前面幾篇主要用 Multi Size 這套解，30bb 的 CO 開 2.1bb。換成 Single Size，同樣 30bb，CO 開 2bb。兩張表各自包含後面所有人能用哪些尺寸反擊、原本開池的人又能怎麼回應。這些選擇連在一起，就是一棵行動樹。',
         'CO 在兩套解分別開 37.15% 和 36.31%。初看只差不到一個百分點，約十一組。要是只從比較寬的那張表拿掉十一組，54s 和 96s 會發生什麼事？',
-        '96s 四組全拿掉，還說得通。54s 原本只開 0.54 組，換成 2bb 卻要四組全開。這兩張表各自都有另一張表很少開的牌，光是總開池率接近，還無法拿來互換。'
+        '96s 四組全拿掉，還說得通。54s 原本只開 0.54 組，換成 2bb 卻要四組全開。光從原本的表裡刪牌，怎麼刪都得不到第二張表。'
       ],
-      chart:chart('CO 拿同花小牌，各自有多常開池？',()=>['c30-CO',singleCO(30)].flatMap((id,i)=>['54s','96s'].map(h=>[h+' · '+(i?'2':'2.1'),openRate(id,h)])),
-        '每一列的 2.1 和 2 是開池到幾個大盲。往下的碼量比較先固定在 Multi Size，最後再看另一套解的相鄰深度。','raise'),
+      chart:chart('CO 拿同花小牌，各自有多常開池？',()=>coBooks.flatMap((id,i)=>['54s','96s'].map(h=>[h+' · '+(i?'2':'2.1'),openRate(id,h)])),
+        '每一列的 2.1 和 2 是開池到幾個大盲。先固定 30bb，追完兩套解裡 CO 和 BB 怎麼打，最後再看固定開 2bb，碼量加深會有什麼變化。','raise'),
       depthTrack:true
+    },
+    {
+      title:'兩張開池表的交集有多大？',
+      paragraphs:[
+        '拿 54s 算一次。四種花色各一組，開 13.5% 就相當於開了 0.54 組。兩張表都有這 0.54 組，換成 2bb 多開的是剩下的 3.46 組。',
+        '把 13×13 範圍圖裡每一格都這樣算，取兩邊比較小的組合數加起來，兩張表共有 475.88 組。再把每一格多開和少開的部分分開加總。',
+        '換成 2bb，光是 96s 和 K8o 就少開了快十組。反過來，J9o 從開 82% 變成幾乎全開，多了約 2.15 組。加上剛才的 54s，已經能解釋幾乎所有新增的組合。'
+      ],
+      chart:chart('30bb，CO 從開 2.1bb 換成開 2bb，哪些組合有變動？',openingChanges,
+        '原本開 492.62 組，少開 16.74 組又多開 5.61 組，最後開 481.49 組。只比較總數，會漏掉往相反方向移動的牌。',null,' 組')
     },
     {
       title:'你少放 0.1bb，BB 跟注省了多少？',
@@ -353,15 +379,28 @@ const sizing={
       ]),'兩種行動都以整個 BB 範圍為分母。除了平跟和全下，BB 對 2.1bb 還會加到 8.2bb，對 2bb 則加到 7.5bb。',['call','jam','call','jam'])
     },
     {
-      title:'讓 BB 拿 44，算一次直接推的好處',
+      title:'BB 拿 44，少推的牌都拿去平跟了嗎？',
       paragraphs:[
-        '先看 2.1bb 這套解。BB 拿 44，CO 拿 96s，面對 BB 全下每次都蓋。兩張底牌都比 4 大，讓他看翻牌有不少機會被反超。推進去逼走這類牌，可以馬上收下底池，也讓他沒有機會用 9 或 6 反超。這就是小對子常常想直接推的原因。',
-        '可是 CO 一開始開得小，打掉他的牌可以收走的籌碼就少一點，自己跟注的成本也降低。把全下和平跟的 EV 相減。面對 2.1bb，44 全下比跟注多賺 0.138bb。面對 2bb，平跟反而略高約 0.004bb。',
-        '再看 77。兩套解都幾乎全推。面對 2bb，77 推仍比平跟多賺約 0.44bb。例如兩套解裡，CO 拿 66 都會接推。BB 拿 77 可以讓一手小一級的對子付清，拿 44 卻是自己被更大的對子接住。'
+        '先看 CO 開 2.1bb 的 96s。兩張底牌都比 4 大，如果 BB 拿 44 平跟，翻牌出一張 9 或 6 就可能被反超。直接推能讓 96s 每次都蓋，現在就收下底池。',
+        '要趕走 96s，需要冒這麼大的風險嗎？回頭查 CO 面對 8.2bb 的回應，96s 也全部棄牌。現在再看 BB，加到 8.2bb 這個選項占了 44 的 14%，其餘 86% 全下。',
+        '換成 CO 開 2bb，BB 拿 44 有約 78% 平跟，其餘全下。平跟多了 78 個百分點，全下卻只少了約 64 個百分點。原本那 14% 的非全下 3bet 也消失了。'
       ],
-      chart:chart('BB 拿 44，CO 的開池尺寸換了，怎麼分配？',()=>bbBooks.flatMap((id,i)=>[
-        [(i?'2':'2.1')+' · 跟',rate(id,'C','44')],[(i?'2':'2.1')+' · 推',rate(id,'RAI','44')]
-      ]),'對 2.1bb 剩下的 14% 是加到 8.2bb。對 2bb 的平跟和推非常接近，不需要把 78% 對 22% 當成唯一答案。',['call','jam','call','jam'])
+      chart:chart('BB 拿 44，CO 的開池尺寸換了，怎麼分配？',()=>[
+        ['2.1 · 跟',rate(bbBooks[0],'C','44')],['2.1 · 加到 8.2',rate(bbBooks[0],'R8.2','44')],
+        ['2.1 · 推',rate(bbBooks[0],'RAI','44')],['2 · 跟',rate(bbBooks[1],'C','44')],['2 · 推',rate(bbBooks[1],'RAI','44')]
+      ],'前三列合計 100%。後兩列也合計 100%，這次 BB 可以加到 7.5bb，但 44 一次都沒用。',['call','raise','jam','call','jam'])
+    },
+    {
+      title:'同樣想讓兩張高牌蓋掉，這次加到 7.5bb 夠嗎？',
+      paragraphs:[
+        '換一手兩張表都會開的 76s。CO 開 2.1bb，碰到 8.2bb 就蓋。開 2bb，碰到 7.5bb 卻有約 98% 跟注。第二種情況下，BB 加完常常還是得拿 44 在沒位置的情況下打翻後。要讓 76s 蓋掉，這次得直接推。',
+        '再把每個加注的 EV 減掉平跟的 EV。面對 2.1bb，加到 8.2bb 和推都比平跟多賺約 0.14bb。面對 2bb，平跟只要再付 1bb，加到 7.5bb 反而比平跟少賺約 0.15bb。',
+        '那為什麼 77 兩次都幾乎全推？看 CO 拿 66，兩套解都會接推。BB 拿 77 可以讓小一級的對子付清，拿 44 卻是自己被更大的對子接住。就算面對 2bb，77 推仍比平跟多賺約 0.44bb。'
+      ],
+      chart:chart('BB 拿 44，改用兩種尺寸加注，各比平跟多賺多少？',()=>bbBooks.flatMap((id,i)=>[
+        [(i?'2 · 加到 7.5':'2.1 · 加到 8.2'),gap(id,'44',size(id),'C')],
+        [(i?'2':'2.1')+' · 推',gap(id,'44','RAI','C')]
+      ]),'對 2.1bb，兩種加注只差 0.001bb。對 2bb，推跟平跟只差約 0.004bb。這種差距可能受求解誤差影響，值得記的是哪個選項明顯落後。',['raise','jam','raise','jam'],'bb')
     },
     {
       title:'54s 能開，是因為遇到再加注能跟嗎？',

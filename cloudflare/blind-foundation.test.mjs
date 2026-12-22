@@ -36,8 +36,14 @@ test('First in, facing a shove and comparing a shove with a limp have distinct d
 
 test('BB pays no more to check and SB must still decide when the size changes',()=>{
   assert.deepEqual(values('isolate',1),[.241,.074,-.162,-.394]);
-  assert.deepEqual(values('limp-back',2),[-.323,.309,-.175,.453]);
+  assert.deepEqual(values('limp-back',3),[-.323,.309,-.175,.453]);
   assert.deepEqual(values('reopen',1),[.795,-1.314,1.119,-.992]);
+});
+
+test('14bb Q2o can fold, call or raise to six at break-even, but shoving loses EV',()=>{
+  assert.deepEqual(values('limp-back',1),[38.5,29,32.5,0]);
+  assert.deepEqual(nodes['bc14-C-R2.5'].hands.Q2o.ev,[0,0,0,-.018]);
+  assert.deepEqual(values('limp-back',2),[51.99,17.25,30.76]);
 });
 
 test('A shove and a small re-raise take different hands even within a single depth',()=>{

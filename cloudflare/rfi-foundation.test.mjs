@@ -67,16 +67,23 @@ test('isolating the BB is a different branch from winning without a flop',()=>{
 });
 
 test('a deeper button adds offsuit combinations while UTG removes them, with mixed weights',()=>{
+  assert.deepEqual(values('rfi-deep',0),[19.06,16.48,51.04,55.45,55.92]);
   assert.deepEqual(values('rfi-deep',1),[82.86,56.88,361.56,401.82]);
   assert.deepEqual(values('rfi-deep',4),[.059,.343,2.674,2.199]);
 });
 
-test('an apparent 30bb size comparison must use the BB line from the corresponding book',()=>{
+test('the net 30bb CO change hides combinations added to the narrower opening range',()=>{
+  assert.deepEqual(values('rfi-sizing',0),[13.5,100,100,0]);
+  // Count the weight added within a mixed hand, including 3.46 combos of 54s.
+  assert.deepEqual(values('rfi-sizing',1),[16.74,5.61,11.13]);
+});
+
+test('44 mixes a shove with a small 3bet in one book and a flat in the other',()=>{
   const replies=['c30-BB-CO','ap-7979-CO-BB-R2'];
   assert.deepEqual(replies.map(id=>nodes[id].parent),['c30-CO','f7979-CO']);
-  assert.deepEqual(values('rfi-sizing',0),[13.5,100,100,0]);
-  assert.deepEqual(values('rfi-sizing',2),[0,86,78.03,21.97]);
-  assert.deepEqual(values('rfi-sizing',3),[-.289,-.0917]);
+  assert.deepEqual(values('rfi-sizing',3),[0,14,86,78.03,21.97]);
+  assert.deepEqual(values('rfi-sizing',4),[.137,.138,-.14726,-.00376]);
+  assert.deepEqual(values('rfi-sizing',5),[-.289,-.0917]);
 });
 
 test('a winning jam can be worse than opening small, and some hands never reach a response node',()=>{

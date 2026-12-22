@@ -22,6 +22,16 @@ function callAndJam(ids,h){
   ]);
 }
 
+// Equal stacks, only the blinds playing for the pot, with 1bb in antes.
+function allInCall(id){
+  const total=nodes[id].depth*2+1;
+  const cost=total-nodes[id].pot;
+  return {
+    threshold:percent(cost/total),
+    inferred:hand=>percent((cost+gap(id,hand,'C','F'))/total)
+  };
+}
+
 // Condition on both BB raising to this size and calling SB's shove.
 function pairShare(id,hero){
   const group=rangeGroup(afterJam(id),hero,'C');
@@ -91,11 +101,10 @@ const queenJack={
         '回到大盲第一次決定要加多大。Q8o 兩個加注尺寸的 EV 分別是 1.747bb 和 1.748bb。先多放錢會讓自己比較容易接，並不表示一開始為了接推就值得加大。'
       ],
       chart:chart('大盲拿 Q8o，對照打平門檻和原解跟注 EV 反推的權益',()=>twelve.flatMap(id=>{
-        const reply=afterJam(id),total=nodes[reply].depth*2+1;
-        const cost=total-nodes[reply].pot;
+        const {threshold,inferred}=allInCall(afterJam(id));
         return [
-          [price(id)+'bb 打平',percent(cost/total)],
-          [price(id)+'bb 權益',percent((cost+gap(reply,'Q8o','C','F'))/total)]
+          [price(id)+'bb 打平',threshold],
+          [price(id)+'bb 權益',inferred('Q8o')]
         ];
       }),'大盲先加到 2.5bb，Q8o 還差不到半個百分點就能跟。大盲先加大後，這手牌雖然更難贏，權益卻比門檻高出一個多百分點。',[null,'call',null,'call'])
     },
@@ -373,7 +382,7 @@ const sevenPrice={
         '同樣的方法算 Q4s，跟注多賺 1.209bb，代表平均拿回 11.209bb。除以 35，約 32.03%，就有比較明顯的空間。'
       ],
       chart:chart('用原解跟注 EV 反推小盲平均分到的底池比例',
-        ()=>byHand(ends,h=>percent((10+gap(back,h,'C','F'))/(nodes[back].pot+10))),
+        ()=>byHand(ends,allInCall(back).inferred),
         '35bb 的底池，每差一個百分點就差 0.35bb。粗估只有半個百分點的優勢，很容易把該蓋的邊界算成跟。')
     }
   ],
@@ -468,13 +477,14 @@ const deepDeuces={
 
 
 const nineteen=eighty[1]+'-R19';
+const deepNineteen=hundred[1]+'-R19';
 const deepAceJack={
   slug:'deep-ace-jack',focus:'AJs',tags:['80bb','100bb','AJs','AJo','limp raise','4bet'],
   title:'80bb，為什麼 AJs 平跟，AJo 卻有六成再加注？',
   aim:'從大盲會跟和會推的牌，判斷同一個尺寸裡哪些手牌想把底池打大，哪些可以加完再蓋',
   nodeIds:[eighty[1],eighty[0],'c80-SB','c80-BB-limp',nineteen,afterJam(nineteen),
-    hundred[1],hundred[0],hundred[1]+'-R19',hundred[1]+'-R19-RAI'],
-  focusByNode:{'c80-BB-limp':'AKo',[nineteen]:'AKo',[afterJam(nineteen)]:'AJo',[hundred[1]+'-R19']:'AKo'},
+    hundred[1],hundred[0],deepNineteen,afterJam(deepNineteen)],
+  focusByNode:{'c80-BB-limp':'AKo',[nineteen]:'AKo',[afterJam(nineteen)]:'AJo',[deepNineteen]:'A4s'},
   intro:'80bb，兩家盲注還在。小盲補到 1bb，大盲加到 6.5bb。你拿 A♠️J♠️，會想再加到 19bb 嗎？把手上的 J 換成 J🔷，會更想加還是更想跟？',
   question:'同花 AJ 全部跟，換成不同花卻有將近六成再加。是不是真的因為 AJo 擋到比較多大盲想推的牌？',
   feedback:'先把 6.5bb 改回 3.5bb。大盲只加到這裡，AJs 會全部再加到 11bb。這手牌同樣可以打大底池，問題是這次要放進多少，又會留下哪些對手。',
@@ -551,13 +561,33 @@ const deepAceJack={
     {
       title:'多了 20bb，AJs 怎麼又回去加注了？',
       paragraphs:[
-        '現在兩家都是 100bb。仍然是大盲 6.5bb，小盲可以加到 19bb。拿 AJs，平跟的 EV 是 3.399bb，再加到 19bb 是 3.400bb，兩邊幾乎一樣。',
-        '這次確實有 AJs 加完再遇到推。要補 81bb，跟完一共 201bb，比 80bb 還需要更高的勝率，原解卻願意跟。大盲此時可以再加到 34bb，直接推的比例只剩約 7%，連上一手會推的 QJs 都改成跟。對手的回應也跟著換了。',
-        '如果再往下找到 ATs，兩個深度遇到 3.5bb 都願意加到 11bb，遇到 6.5bb 都只跟。80bb 時的 ATs，加到 11bb 也只比跟多 0.007bb。這些接近打平的選擇，可以一起記在分界附近。'
+        '現在兩家都是 100bb。仍然是大盲 6.5bb，小盲可以加到 19bb。拿 AJs，平跟的 EV 是 3.399bb，再加到 19bb 是 3.400bb。平跟的利潤幾乎沒變，加注卻多賺了約 0.46bb，剛好追上平跟。',
+        '大盲面對 19bb，除了跟、蓋或推，還能再加到 34bb，實際上卻只用了 0.14%。變化最大的是平跟，從約 28% 增加到 41%。像 QJs，原本全推，現在全部跟。小盲拿 AJs，兩家都翻到 J 就有機會收錢。',
+        '再把踢腳降一級。ATs 在這兩個深度，遇到 3.5bb 都願意加到 11bb，遇到 6.5bb 都只跟。先分清楚對手用了哪個尺寸，才知道該從哪一手找平跟和再加注的分界。'
       ],
       chart:chart('固定大盲加到 6.5bb，小盲 AJs 再加到 19bb 的比例',()=>[eighty[1],hundred[1]].map(id=>
         [nodes[id].depth+'bb',rate(id,'R19','AJs')]
-      ),'100bb，AJs 加到 19bb 以後，遇到推再跟能多賺 1.044bb。回到前一步，直接平跟 6.5bb 仍然是同樣好的選擇。','raise')
+      ),'100bb 的 AJs 約有一半再加，和跟注只差 0.001bb。這一小段差距可能來自求解誤差。','raise')
+    },
+    {
+      title:'大盲只剩約 7% 全下，AJs 靠哪幾手牌接得下來？',
+      paragraphs:[
+        '小盲加到 19bb，遇到大盲推 100bb，要補 81bb，跟完一共 201bb。打平需要 40.30% 的權益。原解跟注賺 1.044bb，代表平均拿回 82.044bb，除以 201，約有 40.82%。只多了半個百分點。',
+        '扣掉手上的 A♠️J♠️，估計大盲約有 4.18 組全下。光是 AKo 就占了一半左右，AJs 對它只有約三成勝率。再往下找，第二多的竟然是 A4s。',
+        '大盲原本約有 1.08 組 A4s 加到 6.5bb，小盲拿走一張 A，剩下四分之三，遇到 19bb 又有約 64% 推。乘起來只剩 0.52 組，卻占了這批全下的八分之一。',
+        'AJs 對 A4s 有約 69% 的權益。假設其他牌照舊，只有 A4s 全部改成跟 19bb，再看大盲推回來的牌，AJs 的權益就掉到 37% 左右。實戰遇到很少拿弱 A 這樣推的對手，原本勉強能接的 AJs 就得重新算。',
+        '最後把 J♠️ 換成 J🔷。大盲能推的 AKo 一樣多，自己對 AKo 的權益卻從約 30% 掉到 26%。看原解，AJo 接推只分到約 37.6% 的底池，跟一次比蓋牌少賺 5.361bb。'
+      ],
+      chart:chart('100bb，小盲補 81bb 接推，能分到多少底池？',()=>{
+        const {threshold,inferred}=allInCall(afterJam(deepNineteen));
+        const group=rangeGroup(deepNineteen,'AJs','RAI');
+        const aceFour=group.kept.find(h=>h.name==='A4s');
+        const without=(group.won-aceFour.w*aceFour.eq)/(group.weight-aceFour.w);
+        return [
+          ['打平門檻',threshold],['AJs 原解',inferred('AJs')],
+          ['AJs 估算',percent(group.eq)],['少了 A4s',percent(without)],['AJo 原解',inferred('AJo')]
+        ];
+      },'原解的權益用跟注 EV 倒推。「AJs 估算」和「少了 A4s」只算兩家底牌，沒有重建前面蓋牌的分布。缺少明細時用簡表估計。移除 A4s 後其餘牌的打法照舊，沒有重新求解。',null,'%',3)
     }
   ],
   transfer:'如果對手很少 4bet 全下，就更值得拿 AJs 加到 19bb 嗎？',
