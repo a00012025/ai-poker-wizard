@@ -3,7 +3,7 @@ import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {replyEquity} from '../../reply-equity.js';
 import {madeCategory} from '../../runout.js';
-import {equity,faces,gain,mass,pct,price,range,rate,rivers,riverShares,round,share,weightedEquity} from './seated-evidence.js';
+import {equity,faces,gain,pct,price,range,rate,rivers,riverShares,round,share,weightedEquity} from './seated-evidence.js';
 
 const street=seat=>'c30-'+seat+'-Ks7d2h-X-vs-R1p15';
 const lj=street('LJ'),btn=street('BTN');
@@ -32,7 +32,7 @@ function passiveRiver(id,hero){
 function kingContribution(id,onePair){
   const rows=riverShares(id,top);
   const kept=rows.filter(r=>(r.key.includes('K')&&madeCategory(nodes[id].board,r.combo)===1)===onePair);
-  return pct(weightedEquity(kept)*mass(kept)/mass(rows));
+  return pct(weightedEquity(kept,rows));
 }
 
 export const raisedSeats=[

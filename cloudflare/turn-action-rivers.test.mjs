@@ -134,3 +134,31 @@ test('the contribution of single kings to K8 equity includes board chops and the
   assert.deepEqual([chop('7s'),win('7s')],[0,1]);
   assert.deepEqual(plot(l),[3.36,14.06,48.65,49.96]);
 });
+
+test('QT beats more high cards but 86 gets over twice the equity contribution from made hands',()=>{
+  const l=lesson('raised-turn-nine'),game=replay(l);
+  const win=game('JdTd','6s5s',[38,0,6]);
+  const lose=game('8d6d','6s5s',[41,0,3]);
+  game('QdTd','JhTc',[37,0,7]);
+  game('8d6d','JhTc',[10,0,34]);
+  assert.deepEqual([win('8c'),lose('8c')],[1,-1]);
+  assert.deepEqual(plot(l),[31.04,17.13,4.86,11.28]);
+});
+
+test('turning 98 and T9 into folds protects both A-high and bottom two, but does nothing for TT',()=>{
+  const l=lesson('raised-turn-seven'),game=replay(l);
+  for(const c of ['AsQh','Ad2d','ThTd'])for(const v of ['Ts9d','9d8h']){
+    game(c,v,c==='ThTd'?[44,0,0]:[38,0,6]);
+  }
+  game('AsQh','Ac2c',[3,5,36]);
+  assert.deepEqual(plot(l),[.838,.875,.064]);
+});
+
+test('removing only the single kings reverses the showdown ordering of KQ and K6 at 7.3bb',()=>{
+  const l=lesson('raised-turn-ace'),game=replay(l,l.nodeIds[2]);
+  game('KdQs','KcTh',[35,6,3]);
+  game('Kd6s','KcTh',[3,6,35]);
+  game('KdQs','AhQc',[2,0,42]);
+  game('Kd6s','AhQc',[5,0,39]);
+  assert.deepEqual(plot(l),[51.77,52.39,45.09,44.38]);
+});

@@ -35,6 +35,7 @@ export function equity(id,combo){
   const actor=jointDeal(id).find(p=>p.pos===nodes[id].actor);
   return actor.rows.find(row=>row.combo===combo).equity;
 }
+
 // Count the pot shares earned on 44 rivers against each live opponent.
 // Unlike unweighted examples, preserve reach for full-range distributions.
 export function riverShares(id,hero){
@@ -43,9 +44,10 @@ export function riverShares(id,hero){
   return rows.map((r,i)=>({...r,points:Math.round(88*rates[i])/2}));
 }
 
-// A counterfactual subset keeps the original relative reach of every hand.
-export function weightedEquity(rows){
-  return rows.reduce((sum,r)=>sum+r.reach*r.points,0)/(44*mass(rows));
+// Default to the equity against these hands. Passing the full range as
+// denominator instead gives their contribution to overall pot share.
+export function weightedEquity(rows,denominator=rows){
+  return rows.reduce((sum,r)=>sum+r.reach*r.points,0)/(44*mass(denominator));
 }
 
 export function rivers(id,hero,opponents){
