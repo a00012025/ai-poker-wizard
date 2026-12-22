@@ -116,3 +116,41 @@ test('KQo equity against the exact BTN 15bb shove includes blockers and can isol
 test('the small first change in BB flat frequency conceals opposite changes for JJ and A6o',()=>{
   assert.deepEqual(rates('bubble-defend',3),[.11,95.17,49.14,6.98]);
 });
+
+test('the 3bb reference in the comparison tool and the 3.5bb reference in the article give opposite K5o limp adjustments',()=>{
+  const l=bubbleStrategy[0],s=approachState(l.approachStudy.split('/'));
+  const chip=s.points.find(p=>p.step==='chip').id;
+  assert.equal(chip,'f7979-SB');
+  const ids=[chip,s.reference.id,l.nodeIds[0],s.current.id];
+  assert.ok(ids.every(id=>l.nodeIds.includes(id)));
+  assert.deepEqual(ids.map(id=>nodes[id].actions[2].code),['R3','R3','R3.5','R3.5']);
+  assert.deepEqual(rates(l.id,6),[57.81,25.51,25.93,97.47]);
+  assert.deepEqual(ids.map(id=>+(100*nodes[id].hands.K5o.freq[1]).toFixed(2)),rates(l.id,6));
+});
+
+test('BB aces leave UTG more 4bets than calls against a shove at 152, with the reverse ordering at 250',()=>{
+  const l=bubbleStrategy.at(-1);
+  const prices=[9572,11601].flatMap(t=>['R5','R15'].map(size=>'fu-'+t+'-UTG-BB-'+size));
+  assert.ok(prices.every(id=>l.nodeIds.includes(id)));
+  // Given two aces, AA has one of six combos left, and every other Ax class loses half.
+  const ratesWithAA=(id,action)=>{
+    const n=nodes[id],i=n.actions.findIndex(a=>a.code===action);
+    let mass=0,act=0;
+    for(const [h,{reach,freq}] of Object.entries(n.hands)){
+      const remain=reach*(h==='AA'?1/6:h[0]==='A'?.5:1);
+      mass+=remain;
+      act+=remain*freq[i]/freq.reduce((a,b)=>a+b);
+    }
+    return +(100*act/mass).toFixed(2);
+  };
+  assert.deepEqual(rates(l.id,4),[33.41,42.02,28.94,25.1]);
+  assert.deepEqual(rates(l.id,4),prices.map((id,i)=>ratesWithAA(id,i%2?'C':'R15')));
+  assert.equal(ratesWithAA(prices[2],'C'),22.93);
+  for(const hand of ['T9s','A5s']){
+    assert.ok(nodes[prices[2]].hands[hand].freq[2]>.99);
+    assert.equal(nodes[prices[3]].hands[hand].freq[0],1);
+  }
+  assert.deepEqual(rates(l.id,5),[71.5,72.48,50.08,35.71]);
+  const {TT,44:low}=nodes['t11601-BB-UTG'].hands;
+  assert.ok(TT.ev[3]>TT.ev[2]&&low.ev[3]<low.ev[1]);
+});
