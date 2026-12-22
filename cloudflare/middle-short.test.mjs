@@ -27,7 +27,9 @@ const spots=[
   ['middle-short-twos',12,'UTG+1','oop','run','6h5d4c','5d4c3h','22'],
   ['core-middle-short-aces',14,'HJ','ip','pairHigh','AhKdKc','KdKc6h','A9s'],
   ['middle-short-set',14,'UTG+1','ip','small','9d3h2h','7d3h2h','22'],
-  ['middle-short-wheel',14,'HJ','ip','gap1','Ah4d2c','5h4d2c','86s']
+  ['middle-short-wheel',14,'HJ','ip','gap1','Ah4d2c','5h4d2c','86s'],
+  ['middle-short-ladder',17,'LJ','oop','gap2','7h6d3c','Tc7h6d','76s'],
+  ['middle-short-flush',17,'LJ','ip','mono','7h6h4h','Ah7h6h','53s']
 ];
 for(const [id,d,opener,role,family,a,b,hand] of spots){
   test(id+' pairs a playable preflop example with the correct seat and both public boards',()=>{
@@ -156,4 +158,28 @@ test('only 0.12 combos separate blind straights on A42 and 542 but 86 can improv
   assert.deepEqual(values(id,5),[25.64,39.54,13.46,43.2]);
   assert.deepEqual(runouts(id),[[[41,3,0],[3,32,9],[4,40,0],[31,3,10]]]);
   assert.deepEqual(values(id,6),[50.42,26.51,49.57,25.82]);
+});
+
+test('overall blind leads rise from 762 to 764 even as its specific 76s loses showdown equity',()=>{
+  const id='middle-short-ladder';
+  assert.deepEqual(values(id,0),[32.8,56.12,72.79,35.48,55.1,75.49]);
+  assert.deepEqual(values(id,1),[13,20,27,0,16,32]);
+  assert.deepEqual(values(id,2),[1.51,4.17,6.86,2.24,2.25,2.25]);
+  assert.deepEqual(values(id,3),[88.71,87.35,85.39,92.73,81.01,69.29]);
+  assert.deepEqual(values(id,4),[13.81,25.94,31.31,4.53,7.63,12.51]);
+  assert.deepEqual(values(id,5),[4.17,5,2.25,5.14]);
+  assert.deepEqual(values(id,6),[1.87,12.88,2.32,14.41]);
+  assert.deepEqual(values(id,7),[41.86,.03,55.1,.01,61.75,.01]);
+});
+test('changing only suits on 764 keeps 32 straights but leaves just two straight flushes and one is vulnerable',()=>{
+  const id='middle-short-flush';
+  assert.deepEqual(values(id,0),[75.49,.22,12.2,61.63]);
+  assert.deepEqual(values(id,1),[32,30,0,2]);
+  assert.deepEqual(values(id,2),[4.79,8.45,4.43,9.8]);
+  assert.deepEqual(values(id,3),[27.07,27.07,28.33,51.72]);
+  assert.deepEqual(values(id,4),[85.39,70.52,93.54,99.94,95.38,100]);
+  assert.deepEqual(values(id,5),[0,4.44,4.44]);
+  assert.deepEqual(runouts(id),[[[0,0,44],[44,0,0],[43,0,1],[43,0,1]]]);
+  assert.deepEqual(values(id,6),[2.32,30.03,11.38,10.71]);
+  assert.deepEqual(values(id,7),[61.77,99.06,57.27,99.25]);
 });
