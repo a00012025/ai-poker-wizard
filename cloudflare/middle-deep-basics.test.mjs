@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {articleById} from './study/catalog.js';
+import {lessonStudy} from './study/lesson-study.js';
+import {articleText} from './study/documents.js';
+import {readingPage} from './study/reader.js';
+import {riverData} from './study/river-study.js';
+import {riverStats} from './study/river-display.js';
+import {boardText} from './study/notation.js';
+import {suitDecision} from './study/suit-decisions.js';
+import nodes from './study/data.js';
+
+const bet='c30-LJ-9h7h3d-X',reply=bet+'-vs-R4p75';
+function article(slug){
+  const entry=articleById.get('core-middle-deep-'+slug);
+  assert.ok(entry,'Missing foundation lesson '+slug);
+  return entry;
+}
+const values=slug=>article(slug).lesson.sections.map(({chart})=>chart.rows.map(([,v])=>v));
+
+test('both sides of the 4.75bb bet on 973 open their own exact decision before the depth comparisons',()=>{
+  for(const [slug,topic,id,h,seat] of [
+    ['overpair','ip_blinds',bet,'TsTc','LJ'],['trap','blinds_ip',reply,'As9s','BB']
+  ]){
+    const entry=article(slug),{lesson:l,unit}=entry;
+    const {controls:{nodeIds,spectrum,examples}}=lessonStudy(l);
+    assert.equal(unit.topic,topic);
+    assert.deepEqual([nodeIds[0],nodes[id].actor,spectrum[0],spectrum[5]],[id,seat,id,h]);
+    assert.ok(suitDecision(id,h).reach>0);
+    for(const [i,key] of nodeIds.entries())assert.ok(nodes[key].hands[examples[i]]?.reach>0,key);
+    for(const text of [articleText(entry),readingPage(l,entry).replace(/<[^>]*>/g,'')]){
+      assert.ok(text.includes(boardText(nodes[id].board)));
+      assert.ok(text.includes(boardText(h)));
+      assert.ok(text.includes('4.75bb'));
+    }
+  }
+  assert.deepEqual(article('overpair').lesson.replyStudy,{id:reply,combo:'TsTc'});
+});
+
+test('TT and AA face nearly equal calling equity but the folded share retained by TT is worth twice as much',()=>{
+  const [bet,examples,folds,increment,ev,depth]=values('overpair');
+  assert.deepEqual(bet,[75.1,48.3,6.3]);
+  assert.deepEqual(examples,[24.34,4.75,24.75,3.13]);
+  assert.deepEqual(folds,[49.91,48.09,17.64,9.46]);
+  assert.deepEqual(increment,[.502,.259,.832,.904]);
+  assert.deepEqual(ev,[.505,.344,.26,.108,.004]);
+  assert.deepEqual(depth,[23.04,34.19,46.75,49.11]);
+});
+
+test('the big blind raises A9 and flats 97 while a diamond turn gives Ad9d nine extra winning rivers',()=>{
+  const [actions,range,equity,suits,hearts,price,ev,depth]=values('trap');
+  assert.deepEqual(actions,[0,39.9,50.6,100]);
+  assert.deepEqual(range,[18.64,20.03,39.74,42.88]);
+  assert.deepEqual(equity,[74.65,93.43,20.2,71.31,45.35,62.93]);
+  assert.deepEqual(suits,[50.6,50.6,0,33.76]);
+  assert.match(article('trap').lesson.title,/A9s/);
+  assert.deepEqual(hearts,[6.8,3.94]);
+  assert.deepEqual(price,[26.63,50.92,73.68]);
+  assert.deepEqual(ev,[.302,.303,-1.13,-1.624]);
+  assert.deepEqual(depth,[0,0,.42,5.37,5.61]);
+  const entry=article('trap');
+  assert.ok(entry.lesson.nodeIds.includes('c35-BB-LJ'));
+  assert.match(articleText(entry),/35bb[^。]*翻牌[^。]*未提供/);
+  const spec=article('trap').lesson.sections.find(s=>s.riverStudy).riverStudy;
+  assert.equal(spec.board,'9h7h3dQd');
+  for(const [i,hands] of spec.hands.entries())for(const h of hands){
+    assert.ok(suitDecision(i?bet:reply,h)?.reach>0);
+  }
+  const rivers=riverData(spec).games.map(side=>side.map(h=>riverStats(h).slice(0,3)));
+  assert.deepEqual(rivers,[[[5,0,39],[4,0,40]],[[36,0,8],[28,0,16]],[[14,0,30],[13,0,31]]]);
+});
+
+test('holding the ace of hearts takes away the nut draw and the ten of hearts still loses to a straight flush',()=>{
+  const l=article('trap').lesson;
+  const spec=l.sections.find(s=>s.riverStudy?.board==='9h7h3dKh')?.riverStudy;
+  assert.ok(spec);
+  const rows=riverData(spec).games;
+  assert.deepEqual(rows.map(g=>riverStats(g[0]).slice(0,3)),[[0,0,44],[6,0,38]]);
+  const ten=rows[1][0].find(r=>r[0]==='Th');
+  assert.deepEqual([ten[1],ten[2],ten[4]],[-1,5,8]);
+  assert.equal(suitDecision(reply,'Ah9s').freq[1],.997);
+});

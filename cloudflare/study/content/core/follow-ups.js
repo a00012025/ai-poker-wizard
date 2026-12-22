@@ -211,6 +211,8 @@ export const followUps={
   'board-straight-gaps':[['family-run','比較三連張'],['family-gap1','細看 T87'],['same-flop-gaps','細看 J97']],
 
   'blinds-ip':[['postrange-connect','先打還是過牌'],['postrange-kicker','過牌後怎麼接']],
+  'middle-deep-overpair':[['flop-depth-seven','同樣是 973，換成一對 7'],['deep-seats-tens','換位置重算超對']],
+  'middle-deep-trap':[['open-boundary-k72','換成一對 7 面對小注'],['flop-depth-shove','換成三連張看大盲領打']],
   'middle-short-aces':[['short-seats-sevens','換到大盲看 K77'],['middle-short-wheel','換成低張面看 86s']],
   'middle-short-kings':[['middle-short-kickers','再看 87s 的中對'],['middle-short-straights','把 65s 換到三連張']],
   'board-lead':[['lead-jam','換按鈕位接推'],['flop-depth-shove','改拿 K8'],['button-depth-straights','碼量再加深']],
