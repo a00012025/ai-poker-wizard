@@ -20,7 +20,8 @@ test('every lesson opens at the exact opener holding under discussion, with two 
     assert.equal(scene.hero,lesson.focus);
     assert.ok(lesson.nodeIds.includes(scene.link.id));
     assert.ok(lesson.nodeIds.includes(scene.link.reply));
-    assert.deepEqual(lesson.sections.map(s=>s.chart.rows.length>1),[true,true,true,true]);
+    const count={'jam-jack':5,'jam-seats':5,'jam-opener':6,'jam-depth':6,'jam-prior':5,'jam-fives':4};
+    assert.deepEqual(lesson.sections.map(s=>s.chart.rows.length>1),Array(count[lesson.id]).fill(true));
     for(const id of lesson.nodeIds)assert.ok(nodes[id],id);
   }
 });
@@ -153,4 +154,33 @@ test('a small blind flat makes the BB price worse, yet increases both calling an
   }
   assert.deepEqual(['AA','KK','QQ','JJ','AQs'].map(h=>f(node(30,'CO','SB'),'C',h)),[0,0,0,0,0]);
   assert.equal(f(node(30,'CO','BTN'),'C','AA'),1);
+});
+
+test('removing dominated tens and underpairs reverses two otherwise close rankings',()=>{
+  assert.deepEqual(rows('jack',4),[44.72,41.75,45.12,41.33]);
+  assert.deepEqual(rows('seats',4),[47.47,47.47,52.77,46.19]);
+});
+
+test('both KQo responses reach the exact 7.5bb line with identical strong-ace counts but different prices in EV',()=>{
+  const l=lesson('opener');
+  for(const seat of ['HJ','CO']){
+    for(const branch of ['3','4jam'])assert.ok(l.nodeIds.includes(pairIds(30,seat,'SB',branch)[0]));
+    const n=node(30,seat,'SB','4jam');
+    assert.equal(n.pot,39.5);
+    assert.ok(n.hands.KQo.reach>0);
+  }
+  assert.deepEqual(rows('opener',4),[21.6,57.5,6.8,55.5]);
+  assert.deepEqual(rows('opener',5),[39.39,35.5,27.16,37.77]);
+  assert.deepEqual(['HJ','CO'].map(o=>round(call(node(30,o,'SB','4jam').hands.KQo),3)),[-.24,.979]);
+});
+
+test('only JT still benefits from jamming at 30bb yet J98 allows it to overtake QJ on a hypothetical flat',()=>{
+  assert.ok(lesson('depth').nodeIds.includes('c30-CO'));
+  assert.deepEqual(rows('depth',4),[.094,.086,0,.041,-.006,.062]);
+  assert.deepEqual(rows('depth',5),[78.21,75.26,69.71,71.76]);
+  assert.equal(f(node(30,'CO','BTN'),'C','JTs'),0);
+});
+
+test('the 17bb and 20bb estimates use the surviving AJo combinations, excluding only ATo and A9o',()=>{
+  assert.deepEqual(rows('prior',4),[49.8,48.01,47.81,47]);
 });
