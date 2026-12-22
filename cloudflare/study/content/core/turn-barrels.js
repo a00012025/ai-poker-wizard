@@ -9,6 +9,7 @@ const sizes=[20,30,50];
 const third=['c20-BTN-Ad6s2h-XB-C-9c-X','c30-BTN-Ad6s2h9c-X','c50-BTN-Ad6s2h-XB-C-9c-X'];
 const seats=[third[1],'c30-LJ-Ad6s2h9c-X'];
 const prices=seats.map(id=>id+'-vs-R7p9');
+const raised=prices.map(id=>id+'-vs-R16p25');
 const byStack=read=>third.map((id,i)=>[sizes[i]+'bb',read(id)]);
 const bySeat=(ids,read)=>ids.map((id,i)=>[nodes[seats[i]].actor,read(id)]);
 const pairExamples=[['Q❤️Q🔷','QhQd'],['J🔷J❤️','JdJh'],['T🔷T❤️','TdTh']];
@@ -86,7 +87,7 @@ const position={
   id:'core-turn-barrel-position',topic,title:'兩邊都打六成第二槍，大盲可以用同一段牌接嗎？',
   aim:'保留 30bb 和 7.9bb 的價格，拆開 LJ、BTN 留在這個尺寸的 A 和兩張高牌',
   tags:[...shared,'30bb','LJ','BTN','BB','SRP'],focus:'A8s',spectrum:seats[0],
-  nodeIds:[...seats,...prices,...seats.map(id=>nodes[nodes[id].parent].parent)],
+  nodeIds:[...seats,...prices,...raised,...seats.map(id=>nodes[nodes[id].parent].parent)],
   intro:'30bb，BTN 開 2.1bb，大盲跟注。翻牌 A🔷6♠️2❤️，大盲過牌，BTN 打 1.9bb，大盲跟。轉牌 9☘️，大盲再過牌，這次 BTN 打 7.9bb。第二手把開池者換成 LJ，前面的價錢一模一樣。',
   question:'你在 BB 拿 K☘️6❤️，兩邊都是一對 6，先從哪裡開始比較？',
   feedback:'要補 7.9bb，跟完底池是 25.3bb。如果直接發完河牌，至少要有 31.2% 才能跟。但跟完還有 18.1bb，所以除了對手現在打哪些牌，還要想哪些牌河牌能繼續施壓。',
@@ -128,11 +129,22 @@ const position={
         '大盲換成 87s。桌上已經有 6 和 9，河牌出 5 或 T 可以湊成順子。面對下注，跟注能保留中順子向一對大 A 收錢的機會，加注則多了一個現在就把對手打掉的方式。',
         '對 BTN 和 LJ 兩邊都出現了加到 16.25bb 的選項，也都可以直接推到底。把這兩種加注放在一起看，和單純平跟分開。',
         '剛才看到 BTN 用這一注帶進了比較多中間牌。例如 QQ 約有 1.49 組，LJ 則不到 0.01 組。拿聽牌加注，這些只有一對、又小於 A 的牌，正是你希望讓它現在做艱難決定的對象。',
-        '要注意，這是從下注範圍找可能受壓的牌。這兩格沒有收錄對手面對這次加注的完整回應，不能直接說 QQ 都會蓋。對 LJ，87s 跟相對棄牌多 0.065bb。對 BTN，幾個行動的 EV 都靠近零，求解誤差也可能改變排列。'
+        '不過拿 87s 做決定，還得保留原來平跟的價值。對 LJ，跟相對棄牌多 0.065bb。對 BTN，幾個行動的 EV 都靠近零，求解誤差也可能改變排列。'
       ],
       chart:chart('BB 的 87s，平跟和再加注各用了多少',()=>prices.flatMap((id,i)=>
         [['平跟',call],['加注',raise]].map(([label,take])=>[nodes[seats[i]].actor+' · '+label,pct(id,take,'87s')])),
         '對 BTN，加注的部分比跟注多。對 LJ，留下去看河牌的部分明顯增加。圖上沒列的部分是棄牌。',['call','raise','call','raise'])
+    },
+    {
+      title:'加到 16.25bb，真的打掉 QQ 了嗎？',
+      paragraphs:[
+        '直接換到按鈕位。打了 7.9bb 再面對這個加注，剛才那一組半的 QQ 全蓋，JJ 也全蓋。拿 QQ 硬跟，平均比放棄少了接近 1bb。',
+        '那麼只有一對 9 的 K9s 應該也留不下來吧？這一手卻幾乎每次都推回去。同樣是 K9s，換成 LJ 才有八成多會蓋。',
+        '大盲換了對手，加到 16.25bb 的牌也一起換了。下一篇把自己放在開池者的位置，先試著拿 QQ 和 K9 各發一張河牌。'
+      ],
+      chart:chart('大盲加到 16.25bb，開池者在這一步棄牌的比例',()=>['QQ','JJ','K9s','K9s'].map((h,i)=>[
+        (i===3?'LJ':'BTN')+' · '+h,pct(i===3?raised[1]:raised[0],a=>a.code==='F',h)]),
+        '只算過牌後再加到 16.25bb 這條線。大盲若直接全下，需要另外看一次對手的回應。','fold')
     }
   ],
   transfer:'同樣是 87s，如果這一注打到全下，還能靠加注把 QQ 打掉嗎？',
@@ -142,13 +154,14 @@ const position={
 
 const earlier=['c30-BB3-7d6c5c-B-C-9c','c30-BB3-7d6c5c9c'];
 const allIn=earlier[0]+'-vs-RAI';
+const little=['2p7','6p7'].map(s=>earlier[0]+'-vs-R'+s);
 const histories=['BB 先打','BB 先過'];
 const made=[['Q❤️9❤️','Qh9h'],['J❤️9❤️','Jh9h'],['T❤️9❤️','Th9h']];
 const three={
   id:'core-turn-barrel-three',topic,title:'同樣剩 17.3bb，誰在翻牌先下注有差嗎？',
   aim:'在 3bet 底池區分兩種下注跟注，再從大盲的 AA 追到 BTN 要不要拿一對 9 接推',
   tags:[...shared,'3bet','30bb','BTN','BB'],focus:'AA',spectrum:earlier[0],
-  nodeIds:[...earlier,allIn,...earlier.map(id=>nodes[id].parent)],
+  nodeIds:[...earlier,allIn,...little,...earlier.map(id=>nodes[id].parent)],
   intro:'BTN 開 2.1bb，大盲拿 AA 加到 8.2bb，BTN 跟。翻牌 7🔷6☘️5☘️，底池 17.9bb，兩個人各剩 21.8bb。第一手，大盲打 4.5bb，BTN 跟。第二手，大盲過牌，BTN 打 4.5bb，大盲跟。',
   question:'轉牌都發 9☘️。朋友只記得底池 26.9bb，不記得翻牌誰打的。這個資訊值得把牌譜找回來看嗎？',
   feedback:'值得。現在任何一張 8 都有順子，兩張梅花大多已經是同花。先把 AA 放在旁邊，回想一下 BTN 翻牌要怎麼玩一張 8，才會走到這兩個地方。',
@@ -206,6 +219,17 @@ const three={
       chart:chart('BTN 跟全下相對棄牌，能多拿幾個大盲',()=>[['J🔷9🔷','Jd9d'],['T🔷9🔷','Td9d']].map(([name,c])=>
         [name,margin(allIn,c,'C','F')]),
         '這裡的贏輸以整段全下範圍計算。分池變獨贏只是其中一種配對下能明確算出的差異。','call','bb')
+    },
+    {
+      title:'改成小注，哪一張梅花開始重要？',
+      paragraphs:[
+        '還是大盲在翻牌先打的這一桌。現在用 JJ 試一次。拿 J🔷J❤️，遇到轉牌 2.7bb，九成多會跟。把這一注換成 6.7bb，幾乎每次都蓋。拿 J☘️J🔷，面對 6.7bb 反而全部跟。',
+        '先看一張河牌就好。假設對手拿 A♠️A❤️，河牌出 3☘️。你拿 J🔷J❤️，兩家都還只有一對，AA 照樣贏。換成 J☘️J🔷，手上剛好多了完成同花的第五張。換一張 8☘️ 再試，連原本會平分的底池都變成你獨贏。',
+        '對手也可能拿 A☘️。這次再出梅花，你反而可能多付一注。所以把這些河牌逐張算進去時，還要按對面各種 AA 和其他牌出現的比例去算。'
+      ],
+      chart:chart('只換一張 J，按鈕位遇到這兩種下注時平跟多少？',()=>['JdJh','JcJd'].flatMap((c,i)=>
+        little.map((k,j)=>[(i?'J☘️J🔷':'J🔷J❤️')+' · '+(j?'6.7':'2.7')+'bb',rate(k,c,'C')])),
+        '圖上只算跟注。大盲打 2.7bb 時，有些 JJ 也會推。這一注只占大盲整段行動約 4%，先抓花色帶來的差異。','call')
     }
   ],
   transfer:'如果大盲是 A☘️A❤️，剛才算的四張 8 還能照用嗎？',

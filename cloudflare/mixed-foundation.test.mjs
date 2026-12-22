@@ -46,7 +46,8 @@ test('on 765 the player with the higher range average loses the very top of the 
   assert.deepEqual(view.BTN.averages,['50.0%','52.1%']);
   assert.deepEqual(view.BTN.examples.find(e=>e.key==='AsAh').values,[76.4,70.8]);
   assert.deepEqual(view.HJ.examples.find(e=>e.key==='AsAh').values,[74.2,82.2]);
-  const [over,high,wet,play,shove,,delta]=columns(l);
+  const [over,high,wet,play,shove]=columns(l);
+  const delta=columns(l).at(-1);
   assert.deepEqual(over,[4.2,18.5]);
   assert.deepEqual(high,[99.2,.8,99.4,.6]);
   assert.deepEqual(wet,[5.2,10.3,7.8,1]);
@@ -115,4 +116,20 @@ test('after the flop raise, very few top pairs but almost all K9 and K7 check in
     const thru='c30-'+seat+'-Ks7d2h-X-vs-R1p15-vs-R3p8-C-9c-X-vs-R7p3';
     assert.ok([thru,thru+'-vs-RAI'].every(id=>l.nodeIds.includes(id)));
   }
+});
+
+test('follow the actual responses to a flop raise with both preflop paths preserved',()=>{
+  const eights=lesson('eights'),over=lesson('overpairs');
+  assert.deepEqual(columns(eights).at(-1),[99.8,78.5,35.7,99.8]);
+  assert.deepEqual(columns(over)[5],[0,0,100,100]);
+  assert.ok(eights.nodeIds.includes('hj3-Ad6s2h-X-vs-R1p5-vs-R7p45'));
+  assert.ok(over.nodeIds.includes('hj3-7d6c5c-X-vs-R3p8-vs-RAI'));
+});
+
+test('a club in TT has distinct effects on how often CO calls and how much TT wins in those calls',()=>{
+  const ten=lesson('club-ten'),five=lesson('ace-five');
+  assert.deepEqual(columns(ten).at(-1),[24.6,26.3,42,43.9]);
+  assert.deepEqual(columns(five).at(-1),[0,30.8,0,0]);
+  assert.ok(ten.nodeIds.includes('f80-co-btn-7d6c5c-B-vs-RAI'));
+  assert.ok(five.nodeIds.includes('f80-lj-sb-7d6c5c-B-vs-R22p8'));
 });

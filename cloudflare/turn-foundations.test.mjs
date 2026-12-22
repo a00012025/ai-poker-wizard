@@ -136,3 +136,17 @@ test('the blind isolation turn separates an earlier limp and a 3.5bb raise from 
   assert.deepEqual(values[4],[57,50.5,56.7]);
   assert.deepEqual(values[5],[91.6,92.1,1]);
 });
+
+test('the turn raise gets all of the button’s queens to fold, but the nines mostly play on',()=>{
+  const {lesson,values}=series('barrel-position','turn_bc');
+  assert.deepEqual(values.at(-1),[100,100,0,83.3]);
+  for(const seat of ['BTN','LJ'])
+    assert.ok(lesson.nodeIds.includes('c30-'+seat+'-Ad6s2h9c-X-vs-R7p9-vs-R16p25'));
+});
+
+test('two legal small bets draw different reactions from the same pair of jacks',()=>{
+  const {values,lesson}=series('barrel-three','turn_bc');
+  assert.deepEqual(values.at(-1),[91.9,0,85.7,100]);
+  for(const size of ['2p7','6p7'])
+    assert.ok(lesson.nodeIds.includes('c30-BB3-7d6c5c-B-C-9c-vs-R'+size));
+});

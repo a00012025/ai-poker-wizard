@@ -1,3 +1,4 @@
+import {replyEquity} from '../../reply-equity.js';
 import {chart} from '../../lesson-chart.js';
 import {pct} from '../../frequency.js';
 import {dealLesson} from '../../lesson-study.js';
@@ -16,7 +17,8 @@ const pairs=['88','99','TT','JJ','QQ'];
 const colours=['8h8d','8h8c','9h9d','9h9c','ThTd','ThTc'];
 const names=['8❤️8🔷','8❤️8☘️','9❤️9🔷','9❤️9☘️','T❤️T🔷','T❤️T☘️'];
 
-const ten=dealLesson(quarter,'ThTd',[co,slow,firstRaise,fourBet,stay],{
+const shoved=quarter+'-vs-RAI';
+const ten=dealLesson(quarter,'ThTd',[co,slow,firstRaise,fourBet,stay,shoved],{
   id:'core-mixed-club-ten',topic,title:'從 88 到 QQ，最常推的是哪一對？',
   tags:['ChipEV','80bb','CO','BTN','4bet','超對','同花後門'],
   aim:'先數還在底池裡的口袋對，再檢查把一張方塊換成梅花，改變的是頻率還是 EV',
@@ -100,6 +102,20 @@ const ten=dealLesson(quarter,'ThTd',[co,slow,firstRaise,fourBet,stay],{
       ],
       chart:chart('BTN 直接推，比跟 11.1bb 多賺多少？',()=>colours.slice(2).map((c,i)=>[names[i+2],margin(quarter,c,'RAI','C')]),
         '接近零的兩根柱子代表兩個選擇的價值接近。圖中沒有把加到 33.1bb 當成跟注。','jam','bb')
+    },
+    {
+      title:'加上這張梅花，會多打掉哪些牌？',
+      paragraphs:[
+        'BTN 直接推，CO 裡的 AA、KK、QQ 全都接。沒中對的 AK 呢？A♠️K🔷 有接近七成會蓋，A❤️K☘️ 卻每次都接。你拿 T☘️，照樣碰得到這些帶著大梅花的牌。',
+        '再把自己的牌放回來。從 T❤️T🔷 換成 T❤️T☘️，CO 的棄牌率增加約 1.7 個百分點。被跟時，自己能分到的底池也從 42% 上升到將近 44%。兩個好處各有一點，加起來就有差。',
+        '現在可以先算一段。被跟時總池是 162.5bb，多拿約 1.9 個百分點，這一支平均就差了約 3bb。這個差距還要乘上對方跟的機會，而且自己平跟也會因為多一張梅花而改善。最後要不要改成推，仍要回到上一張圖比較兩種行動的差價。'
+      ],
+      chart:chart('按鈕位推滿，先看能打掉多少，再看被跟時能分到多少',()=>[
+        ['打掉對方',v=>v.fold.share],['被跟權益',v=>v.call.equity]
+      ].flatMap(([label,take])=>['ThTd','ThTc'].map((c,i)=>[
+        label+' · '+(i?'T❤️T☘️':'T❤️T🔷'),percent(take(replyEquity(shoved,c)))
+      ])),
+        '逐一扣掉和 BTN 底牌衝突的組合。被跟後，每一組對手手牌各算 990 種轉河牌。',['fold','fold',null,null])
     }
   ],
   transfer:'如果有人說「4bet 底池看到三張小牌，超對一律打光」，你會先拿哪一對來檢查？',
@@ -123,7 +139,8 @@ function aceWeight(id,hero){
   return percent(mass(rows.filter(r=>r.key.includes('A')))/mass(rows));
 }
 
-const five=dealLesson(facing[0],'As5s',[...lj,...lj.map(k=>k+'-X'),facing[1],blind,pressure,defend],{
+const raised=facing.map(k=>k+'-vs-R22p8');
+const five=dealLesson(facing[0],'As5s',[...lj,...lj.map(k=>k+'-X'),facing[1],blind,pressure,defend,...raised],{
   id:'core-mixed-ace-five',topic,title:'A5s 中頂對只跟，怎麼剩一對 5 反而加注？',
   aim:'用同一個對手、同一個價錢，拆開對單一手牌的勝率和對下注範圍的權益',
   tags:['ChipEV','80bb','LJ','SB','4bet','底對','過牌加注','保護'],
@@ -219,6 +236,18 @@ const five=dealLesson(facing[0],'As5s',[...lj,...lj.map(k=>k+'-X'),facing[1],bli
       ],
       chart:chart('加到 22.8bb 的 EV，扣掉平跟的 EV',()=>twoHands((id,c)=>margin(id,c,'R22.8','C')),
         '正數表示加注比較好。單看兩種打法各自出現幾次，很難知道改選另一個選項的代價。','raise','bb')
+    },
+    {
+      title:'先看一副你最在意的 AK',
+      paragraphs:[
+        '換回 LJ。打完 4.6bb 面對小盲加到 22.8bb，手上是 A❤️K❤️。A 高面拿頂對頂踢腳，幾乎都跟。在 765，只有兩張高牌，約三成先放掉，另外還有將近六成會跟。',
+        '只要把兩張紅心換成梅花，765 這邊連一次都沒有蓋。拿 A☘️K☘️ 有機會補最大同花，而且你知道小盲不可能拿 A☘️ 去做這次加注。這一手甚至有七成多直接推回去。',
+        '回到小盲的 A♠️5♠️。它把一部分 AK 打掉，也會遇到另一些 AK 願意把整副籌碼放進來。想知道這個加注在保護什麼，至少要把這兩群分開。'
+      ],
+      chart:chart('小盲加到 22.8bb，LJ 拿同花 AK 棄牌的比例',()=>[
+        ['A❤️K❤️','AhKh'],['A☘️K☘️','AcKc']
+      ].flatMap(([label,h])=>raised.map((k,j)=>[label+' · '+(j?'765':'A62'),rate(k,h,'F')])),
+        'A 高面兩副都是頂對頂踢腳。三連面多了同花聽牌，原本會放棄的機會消失了。','fold')
     }
   ],
   transfer:'下一次看到一手底對先加注，能不能直接解讀成「不想看到轉牌，所以拿來詐唬」？',

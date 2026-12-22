@@ -10,11 +10,12 @@ const confrontation='d30-HJ-BTN-2',respond='d30-HJ-BTN-3';
 const srp='hj-Ad6s2h',reraised='hj3-Ad6s2h';
 const ace=[srp,reraised];
 const acesFacing=[srp+'-X-vs-R1p35',reraised+'-X-vs-R1p5'];
+const aceReplies=acesFacing.map((id,i)=>id+(i?'-vs-R7p45':'-vs-R4p45'));
 const contrast=(ids,read)=>ids.map((id,i)=>[i?'3bet 底池':'單加注池',read(id,i)]);
 const mass=(id,seat,include)=>+portion(id,seat,include).toFixed(1);
 const frames=(ids,labels=['BTN 平跟','BTN 3bet'])=>ids.map((id,i)=>({id,label:labels[i]}));
 
-const eights=dealLesson(srp,'8h8d',[reraised,...ace.map(k=>k+'-X'),...acesFacing,confrontation,respond],{
+const eights=dealLesson(srp,'8h8d',[reraised,...ace.map(k=>k+'-X'),...acesFacing,...aceReplies,confrontation,respond],{
   id:'core-mixed-eights',topic,title:'兩次都在 A62 拿到 88，怎麼一次剩下不到三成勝率？',
   aim:'把 BTN 的平跟換成 3bet，分別把同一副 88 發給兩家，權益會往哪裡移',
   tags:[...tags,'88','頂對','權益分布'],
@@ -85,7 +86,7 @@ const eights=dealLesson(srp,'8h8d',[reraised,...ace.map(k=>k+'-X'),...acesFacing
       paragraphs:[
         '第一桌，BTN 在 6.7bb 打 1.35bb。第二桌，在 15.1bb 打 1.5bb。面額很接近，但後者只打了底池的一成，等於給了 HJ 更便宜的價格。',
         '8❤️8🔷 在兩桌都常常付錢看轉牌，主動加注的部分卻幾乎消失。換成 A♠️9♠️ 剛好反過來。在單加注池，大部分先跟，到了 3bet 底池，九成多會加到 7.45bb。',
-        'A9s 的攤牌權益略降，加注卻增加，為什麼？還要把 BTN 打小注的頻率放回來。對手連 88 也常打一成池。面對這些牌，A9 有機會先收一筆或讓它們放棄追牌。至於 88 會不會跟加注，還得看它面對的下一個決定。',
+        'A9s 的攤牌權益略降，加注卻增加，為什麼？還要把 BTN 打小注的頻率放回來。對手連 88 也常打一成池。面對這些牌，A9 有機會先收一筆或讓它們放棄追牌。等一下換到按鈕位，就能看到 88 會不會付這筆錢。',
         '這裡有個數字值得一起看。第二桌 A♠️9♠️ 雖然常加注，平跟的 EV 卻約有 14.90bb，加注約 14.87bb。差距只有 0.023bb，可能來自求解誤差，兩種打法的價值很接近。'
       ],
       chart:chart('HJ 過牌，面對兩個小注時主動加注的比例',()=>['8h8d','As9s'].flatMap((c,i)=>
@@ -93,7 +94,7 @@ const eights=dealLesson(srp,'8h8d',[reraised,...ace.map(k=>k+'-X'),...acesFacing
         '兩邊都只看最常用的加注尺寸，第一桌是 4.45bb，第二桌是 7.45bb。A9s 這裡指定 A♠️9♠️。','raise')
     },
     {
-      title:'最後把兩次跟注各值多少算回來',
+      title:'先算 HJ 平跟各值多少',
       paragraphs:[
         '對第一注，這一副 88 有 53.3% 權益。假設跟完就一路攤牌，補 1.35bb 爭 9.4bb，需要 14.4%。直接算約賺 3.66bb。把後面兩街的下注考慮進去，平跟實際賺約 2.16bb。',
         '對第二注，權益雖然只剩 28.6%，補 1.5bb 爭 18.1bb，只需要約 8.3%。同樣先假設直接攤牌，能賺約 3.68bb。完整解裡只剩不到 0.2bb。',
@@ -101,6 +102,20 @@ const eights=dealLesson(srp,'8h8d',[reraised,...ace.map(k=>k+'-X'),...acesFacing
       ],
       chart:chart('HJ 拿 8❤️8🔷，平跟相對於蓋牌的 EV',()=>contrast(acesFacing,id=>margin(id,'8h8d','C','F')),
         '一桌 6.7bb，另一桌 15.1bb，第二桌即使只打一成池，88 要把權益換回籌碼還是辛苦得多。','call','bb')
+    },
+    {
+      title:'換到按鈕位，拿到 88 又會怎麼樣？',
+      paragraphs:[
+        '剛才 HJ 用 A9 加注，到底能不能讓輸給自己的一手 88 付錢？讓 HJ 的手牌回到整段加注範圍，這次換成 BTN 拿 88。',
+        '第一桌，BTN 打了 1.35bb，被加到 4.45bb，幾乎全跟。第二桌打了 1.5bb，遇到 7.45bb，88 還有將近八成跟。現在可以確定，對方有許多比 A9 弱的口袋對，願意再補一筆。',
+        '第二桌若指定剛才的 8❤️8🔷，跟注只剩下約三成六。把紅心換成梅花，卻接近全跟。桌上沒有梅花，兩副口袋對也都不可能成花。這兩張 8 改變的是對手還能拿哪些牌。跟或蓋的價值很接近時，還得保留求解誤差的可能。'
+      ],
+      chart:chart('按鈕位先打小注，被加注以後有多少 88 平跟？',()=>[
+        ['單加注池 · 88',pct(aceReplies[0],a=>a.code==='C','88')],
+        ['3bet 池 · 88',pct(aceReplies[1],a=>a.code==='C','88')],
+        ['3bet · 8❤️8🔷',rate(aceReplies[1],'8h8d','C')],
+        ['3bet · 8🔷8☘️',rate(aceReplies[1],'8d8c','C')]
+      ],'前兩列是各桌六副花色合計，後兩列才固定其中一副。兩家不會同時拿著同一張 8。','call')
     }
   ],
   transfer:'如果對手在 3bet 底池連沒中的高牌也幾乎全打，往後兩街卻從來不再詐唬，88 會怎麼變？',
@@ -112,10 +127,11 @@ const eights=dealLesson(srp,'8h8d',[reraised,...ace.map(k=>k+'-X'),...acesFacing
 const connected=['hj-7d6c5c','hj3-7d6c5c'];
 const wetFacing=[connected[0]+'-X-vs-R2p2',connected[1]+'-X-vs-R3p8'];
 const defending=wetFacing[1];
+const wetJam=defending+'-vs-RAI';
 const wetHands=[['88','8h8d'],['AA','AsAh'],['98s','9s8s']];
 const made=r=>/^(98|84|43|77|66|55|76|75|65)/.test(r.key);
 
-const overpairs=dealLesson(connected[0],'8h8d',[connected[1],...connected.map(k=>k+'-X'),...wetFacing,confrontation,respond],{
+const overpairs=dealLesson(connected[0],'8h8d',[connected[1],...connected.map(k=>k+'-X'),...wetFacing,wetJam,confrontation,respond],{
   id:'core-mixed-overpairs',topic,title:'BTN 多了這麼多大口袋對，最強的牌怎麼跑到 HJ 那邊？',
   aim:'分開看一整段範圍平均有多強，以及誰手上有更多能把底池打大的牌',
   tags:[...tags,'三連面','超對','雙頭順','過牌加注'],
@@ -199,6 +215,18 @@ const overpairs=dealLesson(connected[0],'8h8d',[connected[1],...connected.map(k=
       ],
       chart:chart('3bet 底池，HJ 過牌面對 3.8bb，直接推的頻率',()=>wetHands.map(([label,c])=>[label,rate(defending,c,'RAI')]),
         '三手都指定花色，依序是 8❤️8🔷、A♠️A❤️、9♠️8♠️。小數頻率可能受收斂精度影響。','jam')
+    },
+    {
+      title:'沒成對的 AK 有沒有辦法接？',
+      paragraphs:[
+        '現在從按鈕位看。3bet 底池，BTN 打 3.8bb，HJ 把剩下的 23.7bb 全推了。BTN 還要補 19.9bb，總池會變成 62.5bb。需要 31.8% 左右，兩張高牌有機會嗎？',
+        'K🔷Q❤️ 和 A❤️K🔷 都棄牌。固定這張 A❤️，只把 K🔷 換成 K☘️，就願意跟到底。這裡 K☘️ 還稱不上同花聽牌，要連來兩張梅花才會成花。手上拿走 K☘️，對手也就少了能用 K☘️ 湊出來的同花聽牌。這兩個影響和踢腳，要一起放回對方的全下範圍去看。',
+        '輪到自己拿 8❤️8🔷 推，扣掉兩張 8，BTN 約有 36.6% 會蓋。被跟時還有 49.3% 權益。直接收下 18.9bb 和有機會贏更大的底池，兩個都是全下的收入。'
+      ],
+      chart:chart('BTN 打 3.8bb，面對 HJ 全下的跟注率',()=>[
+        ['K🔷Q❤️','KdQh'],['A❤️K🔷','AhKd'],['A❤️K☘️','AhKc'],['A♠️A❤️','AsAh']
+      ].map(([name,c])=>[name,rate(wetJam,c,'C')]),
+        '這裡對手能拿到整個加注範圍，沒有假設一定是 88。','call')
     },
     {
       title:'拿走兩張 8，真的有擋到最大順嗎？',
