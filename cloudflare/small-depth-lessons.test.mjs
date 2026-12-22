@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {smallDepthLessons} from './study/content/flop/small-depth-lessons.js';
 import {smallDeepLessons} from './study/content/flop/small-depth-deep.js';
 import {smallMiddleLessons} from './study/content/flop/small-depth-middle.js';
+import {smallShortLessons} from './study/content/flop/small-depth-short.js';
 import {readerData,readingPage} from './study/reader.js';
 import {articleText} from './study/documents.js';
 import {reportFor} from './study/links.js';
@@ -12,7 +13,7 @@ import {boardText} from './study/notation.js';
 import nodes from './study/data.js';
 import {classes} from './study/hand-classes.js';
 
-const lessons=[...smallDepthLessons,...smallDeepLessons,...smallMiddleLessons];
+const lessons=[...smallDepthLessons,...smallDeepLessons,...smallMiddleLessons,...smallShortLessons];
 const bySlug=slug=>lessons.find(l=>l.id==='small-depth-'+slug);
 const values=(slug,index)=>bySlug(slug).sections[index].chart.rows.map(([,x])=>x);
 
@@ -23,6 +24,10 @@ test('the same 3.5bb open lets the BB transfer weight between the two ends of th
 });
 
 const scenes=[
+  ['royal','c12-BB-SB','oop','mono','AhKhJh','AhKh7h','SB','QQ'],
+  ['midpair','bc10-R2','oop','gap1','JhTd8c','KcJhTd','SB','J4o'],
+  ['fives','c17-BB-SB','oop','pairLow','Qh5h5d','Ah5h5d','SB','99'],
+  ['sevens','c14-BB-SB','oop','aceDry','Ah6d5c','Ah9c6d','BB','74o'],
   ['wheel','c25-BB-SB','oop','run','Ah3d2c','4h3d2c','SB','A5o'],
   ['house','c25-BB-SB','ip','pairHigh','QdQc6h','QdQcTh','BB','66'],
   ['nines','br-c35-SB-R3.5','oop','small','9h4d2c','9h8d2c','BB','K9o'],
@@ -173,4 +178,42 @@ test('K8 and K7 unblock opposite two pairs in a pool where raising more often is
   assert.deepEqual(values('kings',3),[63.12,38.84,66.61,40.3]);
   assert.deepEqual(values('kings',4),[39.9,26.06,35.48]);
   assert.deepEqual(values('kings',5),[8.95,43.8,17.11,7.89]);
+});
+
+test('dealing the two blinds without replacement keeps only the non-shove branch and a genuine flat',()=>{
+  const l=bySlug('fives');
+  assert.ok(l);
+  assert.deepEqual(values('fives',0),[1128.53,1004.6,516.54]);
+  assert.deepEqual(values('fives',1),[0,50.5,0,100]);
+  assert.deepEqual(values('fives',2),[15,17.14,5.7,2.92]);
+  assert.deepEqual(values('fives',3),[82.22,81.92,59.66,70.29]);
+  assert.deepEqual(values('fives',4),[73.56,39.89,90.17,90.86]);
+  assert.deepEqual(values('fives',5),[36.45,86.44,.33,3.54]);
+});
+
+test('the same move of one club kills 74 but leaves 87 with two ways to make a straight',()=>{
+  assert.deepEqual(values('sevens',0),[21.5,0,100,0]);
+  assert.deepEqual(values('sevens',1),[.14,38.58,0,16]);
+  assert.deepEqual(values('sevens',2),[34.24,6.36,34.24,34.24]);
+  assert.deepEqual(values('sevens',3),[41.91,17.88,44.42,42.65]);
+  assert.deepEqual(values('sevens',4),[19.68,73.31,26.11,12.31]);
+  assert.deepEqual(values('sevens',5),[45.79,85.62,60.43,87.7]);
+});
+
+test('holding the queen of hearts removes nine made flushes on both monotone flops',()=>{
+  assert.deepEqual(values('royal',0),[516.54,109.24,83.99]);
+  assert.deepEqual(values('royal',1),[62.88,66.16,100]);
+  assert.deepEqual(values('royal',2),[45,36,45,36]);
+  assert.deepEqual(values('royal',3),[2.64,31.79,2.77,31.72]);
+  assert.deepEqual(values('royal',4),[65.82,65.19,84.48,84.78]);
+  assert.deepEqual(values('royal',5),[17.91,75.74,24.89,.89]);
+});
+
+test('taking out the BB eights reverses which of top and middle pair has more equity',()=>{
+  assert.deepEqual(values('midpair',0),[100,0,100,0]);
+  assert.deepEqual(values('midpair',1),[27.07,78.38,71.21,20]);
+  assert.deepEqual(values('midpair',2),[14.46,8.38,18.81,5.88]);
+  assert.deepEqual(values('midpair',3),[61.76,64.46,62.17,61.19]);
+  assert.deepEqual(values('midpair',4),[87.21,43.84,57.52,94.63]);
+  assert.deepEqual(values('midpair',5),[76.59,21.54,21.7,39.64]);
 });
