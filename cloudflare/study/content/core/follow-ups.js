@@ -241,6 +241,8 @@ export const followUps={
   'board-top-set':[['deep-flat-broadway','同樣中頂暗三條'],['deep-flat-straight','換成最大順']],
   'board-queen-flush':[['hj-spades','換成最大同花'],['suit-nuts','比較成花和聽花']],
   'board-sixes':[['opener-btn-underpairs','換 BTN 拿 33 和 66'],['opener-btn-nines','把 66 換成 88'],['opener-btn-paired','換兩張 A 看 QQ']],
+  'board-same-rate':[['opener-btn-middle-king','多高張換一張 A'],['opener-btn-two-pair','暗三條換成兩對'],['opener-btn-jack-ten','哪幾組 JT 會進來']],
+  'board-diamond-jack':[['opener-btn-lower-hearts','換成兩張紅心'],['opener-btn-hearts','桌上三張紅心'],['opener-btn-king-high','卡順補到會贏嗎']],
 
   'ip-field':[['wet-stab','改看 A 高面'],['hj-ace','先換翻前行動']],
   'board-stab':[['turn-price-seats-king-high','跟到轉牌'],['hj-hearts','換成同花聽牌']],

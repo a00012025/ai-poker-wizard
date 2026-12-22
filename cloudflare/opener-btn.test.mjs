@@ -17,9 +17,11 @@ function article(id){
 }
 const charts=id=>article(id).lesson.sections.map(({chart})=>chart.rows.map(([,v])=>v));
 
-for(const [slug,topic,decision,combo,response,family] of [
-  ['sixes','oop_field','srp80-utg-btn-As7d2c','6s6d','-vs-R2p35','aceDry'],
-  ['king-queen','ip_field','hj-Jh9d7c-X','KdQd','-vs-R2p2','gap2']
+for(const [slug,topic,decision,combo,response,family,opener='HJ'] of [
+  ['sixes','oop_field','srp80-utg-btn-As7d2c','6s6d','-vs-R2p35','aceDry','UTG'],
+  ['king-queen','ip_field','hj-Jh9d7c-X','KdQd','-vs-R2p2','gap2'],
+  ['same-rate','oop_field','hj-KhTd5h','TsTc','-vs-R1p35','broad'],
+  ['diamond-jack','oop_field','hj-9h7h3d','QdJd','-vs-R2p2','small']
 ]){
   test(slug+' opens the right side of the BTN flat, then follows that exact suit to the opposite action',()=>{
     const entry=article('core-board-'+slug),l=entry.lesson;
@@ -31,7 +33,8 @@ for(const [slug,topic,decision,combo,response,family] of [
     assert.ok(nodeIds.includes(decision+response));
     for(const [i,id] of nodeIds.entries())assert.ok(nodes[id].hands[examples[i]]?.reach>0,id);
     const {depth,actor,board}=nodes[decision];
-    const [opener,role]=actor==='BTN'?['HJ','ip']:['UTG','oop'];
+    const role=topic==='ip_field'?'ip':'oop';
+    assert.equal(actor,role==='ip'?'BTN':opener);
     assert.deepEqual(l.matchup,{depth,pot:'SRP',opener,defender:'BTN',role,family});
     const markdown=articleText(entry);
     assert.ok(markdown.includes('/report/'+depth+'/SRP/'+opener+'/BTN/'+role+'/'+family));
@@ -281,4 +284,31 @@ test('moving the diamond from five to three keeps BTN 53s but reverses its full-
   assert.deepEqual(full,[97.69,97.19,87.21,44.8]);
   assert.deepEqual(redraw,[100,4.44]);
   assert.deepEqual(flow,[50.61,50.23,45.86,28.5]);
+});
+
+test('the four opening seats diverge on broadway flops and converge on low flops, even as AA and TT swap actions on the HJ boards',()=>{
+  const [open,broad,high,small,low,hands,block,response,depth]=charts('core-board-same-rate');
+  assert.deepEqual(open,[19,25.3,29.6,37.2]);
+  assert.deepEqual(broad,[70.5,44.83,33.1,19.36]);
+  assert.deepEqual(high,[30.87,21.19,22.82,21.77]);
+  assert.deepEqual(small,[35.37,31.7,32.76,30.97]);
+  assert.deepEqual(low,[12.64,6.69,7.59,13.95]);
+  assert.deepEqual(hands,[78.1,27.9,7.1,76.8]);
+  assert.deepEqual(block,[30.86,11.87,22.62,24.93]);
+  assert.deepEqual(response,[99.5,14.1,2.3,100]);
+  assert.deepEqual(depth,[42.63,43.25,43.36,33.77]);
+});
+
+test('QdJd and QsJs reverse the betting order between two-tone boards and a profitable 973 call becomes a fold without diamonds',()=>{
+  const [bet,eq,called,price,ev,turn,first]=charts('core-board-diamond-jack');
+  assert.deepEqual(bet,[6.7,81.8,41.6,1.7]);
+  assert.deepEqual(eq,[47.16,29.51,44.72,25.92]);
+  assert.deepEqual(called,[98.5,94.3,80.3,0]);
+  assert.deepEqual(price,[19.82,29.25,25.91]);
+  assert.deepEqual(ev,[.157,-.265,2.402,1.659]);
+  assert.deepEqual(turn,[36.27,19.81,20.42,20.63]);
+  assert.deepEqual(first,[16.88,69.47,13.65,28.67]);
+  for(const id of ['hj-9h7h3d-X-vs-R2p2','hj-KhTd5h-X-vs-R3p7']){
+    assert.ok(lessonStudy(article('core-board-diamond-jack').lesson).controls.nodeIds.includes(id));
+  }
 });
