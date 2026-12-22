@@ -1,3 +1,4 @@
+import {middleEights,middleBoats,middleDeuces} from './middle-deep-pairs.js';
 import {shortPrices} from './middle-short-quarter.js';
 import {shortSevens} from './middle-short-sevens.js';
 import {middleFours,middleSixes} from './middle-deep-lows.js';
@@ -86,8 +87,10 @@ export const topics=[
     name:'17bb，拿 76 中兩對，哪一張牌改變了領打？',summary:'先把 762 換到 763、764，再拿 T76 找例外。最後固定點數，換成三張紅心，看最大的兩組順子變強時，其他三十組要面對什麼牌。'},
   {key:'middle-short-queen',list:shortPrices,
     name:'25bb，大盲把哪些牌留到翻牌？',summary:'把 KQ 從 10bb 追到 25bb，看同花和不同花怎麼交換打法。再看 T9s 跟 A9o 加到 7.6bb 之後，哪一手跟得下去。最後換一桌，看看兩手都中頂對時，哪一手還能追成順。'},
-  {key:'middle-deep-fours',list:[middleFours,middleKicker,middleSixes,middleHearts],
-    name:'中間位置開池，怎麼看大盲留下的牌？',summary:'從大盲的 54 換到開池者的 99。兩個範圍平均權益和下注率相近的牌面，為什麼一邊多打小注，一邊多打大注？'},
+  {key:'middle-deep-fours',list:[middleFours,middleKicker,middleSixes,middleHearts,middleEights],
+    name:'中間位置開池，怎麼看大盲留下的牌？',summary:'從 35bb 的兩對和 99 開始，看下注尺寸怎麼選。40bb 換開池位置，找出 876 的順子和 A87 的紅心聽牌。最後比到 60bb，看看大盲能用哪些超對平跟進來。'},
+  {key:'middle-deep-boats',list:[middleBoats,middleDeuces],
+    name:'60bb，低張疊對旁邊那張牌有多重要？',summary:'先把 887 的 7 換成 3。大盲的三條更多了，領打反而變少。再對照 A22 和 522，為什麼開池者的平均權益更高，持續下注反而更少？'},
   {key:'deep-seats-tens',list:[deepSeatTens,...deepSeatLows,...deepSeatHighs,deepSeatHearts],
     name:'大盲跟進來，開池的是誰？',summary:'從 T9 怕的超對開始，換開池位置重算 35bb 的順子、40bb 的雙卡順和 60bb 的頂對。最後看 100bb，為什麼同樣六成權益，CO 在兩張翻牌的下注率能差四十多個百分點。'},
   {key:'button-depth-sevens',list:buttonDepthShort,

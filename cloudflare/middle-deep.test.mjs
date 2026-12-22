@@ -41,6 +41,9 @@ const reports=[
   ['kicker',35,'UTG+1','ip','pairHigh','AhQhQd','QhQd6h','99','UTG+1'],
   ['sixes',40,'LJ','oop','run','9h8d7h','8d7h6h','95s','BB'],
   ['hearts',40,'LJ','ip','aceWet','Ah8h7d','Ah7d2h','T9s','LJ'],
+  ['eights',40,'HJ','oop','gap2','7h6d3c','Tc7h6d','88','BB'],
+  ['boats',60,'LJ','oop','pairLow','8d8c7h','8d8c3h','65s','BB'],
+  ['deuces',60,'UTG+1','ip','pairLow','5h2d2c','Ah2d2c','A2s','UTG+1'],
 ];
 for(const [slug,d,opener,role,family,board,other,focus,actor] of reports){
   test(slug+' opens the stated price, cards, seat and two physical flops in reader and Markdown',()=>{
@@ -117,4 +120,45 @@ test('on A87 the high flush draw loses to T9 against A5 and overtakes it against
     [[[44,0,0],[44,0,0]],[[44,0,0],[0,0,44]]],
     [[[9,0,35],[13,0,31]],[[44,0,0],[37,0,7]]]
   ]);
+});
+
+test('99 stops shoving before it starts flatting, while 88 has a different set of redraws as a smaller pair',()=>{
+  const [flat,ev,over,lead,range,headsUp,turn]=values('eights');
+  assert.deepEqual(flat,[0,0,4.08,5.7]);
+  assert.deepEqual(ev,[.213,.002,.022,0,-.001,.075]);
+  assert.deepEqual(over,[8.16,3,1.08,12.96,9.9]);
+  assert.deepEqual(lead,[7.13,22.11,17.7,19.86,20.94]);
+  assert.deepEqual(range,[64.41,60.01,66.57,61.3,66.8,61.02]);
+  assert.deepEqual(headsUp,[13.23,25.56,13.23,25.96,55.35,8.33]);
+  assert.deepEqual(turn,[3.41,95.45,97.73,50]);
+  assert.deepEqual(rivers('eights'),[[[[0,3,41],[42,0,2],[42,2,0],[0,44,0]]]]);
+});
+
+test('holding the paired eights fixed leaves trips or better almost unchanged, yet the two open enders have different outs',()=>{
+  const [lead,big,draw,matches,nine,six,other]=values('boats');
+  assert.deepEqual(lead,[30.82,4.26,41.43,56.69]);
+  assert.deepEqual(big,[56.56,61.81,8.625,4,66.185,66.81]);
+  assert.deepEqual(draw,[14.72,7.36,5.24,1.47]);
+  assert.deepEqual(matches,[30.1,30.1,39.49,16.16,43.99,35.4]);
+  assert.deepEqual(nine,[0,85.23,90.91]);
+  assert.deepEqual(six,[89.77,0,90.91]);
+  assert.deepEqual(other,[30.68,2.07,30.82,4.26,29.67,1.33]);
+  assert.deepEqual(rivers('boats'),[
+    [[[0,0,44],[34,7,3],[40,0,4]]],
+    [[[38,3,3],[0,0,44],[40,0,4]]]
+  ]);
+});
+
+test('the stronger A22 checks more often, and removing big blind aces actually reverses the 99 ranking',()=>{
+  const [whole,trips,aceTwo,versus,vary,collision,again]=values('deuces');
+  assert.deepEqual(whole,[60.09,64.74,99.97,69.65]);
+  assert.deepEqual(trips,[.41,0,20,20]);
+  assert.deepEqual(aceTwo,[2,7.99,8,1,5.995,6]);
+  assert.deepEqual(versus,[94.4,98.48,64.01,90.71,79.21,68.01]);
+  assert.deepEqual(vary,[79.77,81.4,77.38,8.19]);
+  assert.deepEqual(collision,[4.65,91.82,8.69,89.65,81.11,4.29]);
+  assert.deepEqual(rivers('deuces'),[
+    [[[3,0,41],[44,0,0],[43,1,0]],[[2,0,42],[2,0,42],[1,0,43]]]
+  ]);
+  assert.deepEqual(again,[99.97,69.65,99.95,73.79,60.52,46.65]);
 });
