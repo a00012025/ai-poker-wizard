@@ -1,5 +1,7 @@
 import nodes from "../../data.js";
 import {pct,gap} from "../../frequency.js";
+import {chart as figure} from "../../lesson-chart.js";
+import {percent,versus} from "../core/defence-ranges.js";
 
 const seat = (depth, pos) => "c" + depth + "-" + pos;
 const jam = action => action.jam;
@@ -12,6 +14,13 @@ function chart(label, depths, fn, unit = "%") {
 
 const early = [3,4,5,6,7,8,9,10];
 const middle = [10,12,14,17,20];
+const lowAces=[[10,'A4s'],[12,'A4s'],[12,'A5s'],[12,'A6s'],[12,'A7s']];
+function againstButton(measure){
+  return lowAces.map(([depth,h])=>{
+    const {eq}=versus('d'+depth+'-UTG-BTN-2jam',h,'C');
+    return [depth+'bb '+h,percent(measure(eq,depth))];
+  });
+}
 const micro = [2,3,4,5,6];
 const deep = [17,20,25,30,35,40,50,60,80,100];
 const longStacks = [40,50,60,80,100];
@@ -157,6 +166,31 @@ export const depthCourse = [
             hand=>gap("c12-UTG",hand,"RAI","F"),"bb"),colors:"jam",
           insight:"12bb 這四手直接推都虧。最接近打平的是 A5s。踢腳提高到 6，反而再少 0.128bb。若只按踢腳大小排序，很難猜到這個落差。"
         },
+      },
+      {
+        title:"把假設的 35% 換成 BTN 真正願意接的牌",
+        paragraphs:[
+          "剛才先假設 A4s 被一家接的勝率是 35%。現在固定是 BTN 接，其他人都蓋牌。把 A4s 擋住的牌扣掉，再看 BTN 真正願意拿哪些牌接。10bb 還有 106 組，12bb 剩 94 組。少掉的十二組，剛好是九組 ATo 和三組 A9s。",
+          "把這些牌依照剩餘組合數加權，模擬發完公牌，平手各分一半。結果有點反直覺。即使打掉了會壓住自己的 ATo，A4s 被接的攤牌勝率也沒有上升。原來 A4s 對 ATo 還有約 33.7%，跟對上整段範圍差不多。",
+          "換成 A6s，BTN 的 66 從六組減成三組，跟注範圍再少三組。可是被跟到時，A6s 對 AKo 只有約 30.3%，A5s 卻有約 31.8%。擋掉三組 66，跟提升自己對其餘九十一組的勝率，是兩種不同的好處。",
+          "再看 A7s。它也擋掉三組口袋對，這次擋到的是 77。遇到 66，A7s 卻有兩張高牌，約能分到 46.4%，比 A6s 的 34.5% 多了將近十二個百分點。這是把踢腳加大開始有用的一個例子。"
+        ],
+        chart:figure("UTG 推，假設只有 BTN 接，平均能分到多少底池？",()=>againstButton(eq=>eq),
+          "前兩列換深度，後面幾列固定 12bb 換踢腳。A6s 和 A7s 都讓對方少三組能接的牌，被接時卻是 A7s 多分到約一個百分點。"),
+      },
+      {
+        title:"這些差距要靠多少棄牌才能補回來？",
+        paragraphs:[
+          "沿用同一個假設，12bb 的 A4s 被接，平均拿回 26.5 × 32.97% ≈ 8.74bb，扣掉推進去的 12bb，每次少 3.26bb。全桌都蓋的時候，則是每次賺 2.5bb。",
+          "假設全桌蓋了四次，贏 10bb，大概可以抵掉三次被接的損失。精確一點，打平需要 3.26 ÷（3.26 加 2.5），約 56.6% 直接收池。跟前面先用 35% 算出的 52.2% 比，門檻又提高了四個多百分點。",
+          "別把這個門檻拿去跟 BTN 自己的蓋牌率比。只要剩下六家有一家接，UTG 就沒能直接收池。換成大盲單獨跟注，他自己的 1bb 已經算在兩人各 12bb 裡，最後底池變成 25.5bb。開池做決定時，還要算進這些價格和範圍都不同的結果。"
+        ],
+        chart:figure("假設每次不是全桌蓋，就是只有 BTN 接，直接收池要多常才打平？",()=>
+          againstButton((eq,depth)=>{
+            const loss=depth-(2*depth+2.5)*eq;
+            return loss/(loss+2.5);
+          }),
+          "同樣推 12bb，只因被接的勝率不同，A6s 就比 A5s 多需要約 2.7 個百分點的棄牌率。這是簡化試算，原解的直接推 EV 已經包含其他位置。"),
       },
     ],
     rule: "A 小同花要分兩條線記，先找直接推何時掉到 0 以下，再看小開何時開始划算。中間可能有一段要先放棄。",
