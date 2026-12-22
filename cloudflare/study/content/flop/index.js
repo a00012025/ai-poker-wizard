@@ -40,6 +40,7 @@ import {sb25Lessons} from './sb25-lessons.js';
 import {sb25Flats} from './sb25-flat.js';
 import {smallBlindSuits} from './sb-suits.js';
 import {hijackFlops} from './sb-hijack.js';
+import {cutoffFlops} from './sb-cutoff.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -139,6 +140,8 @@ export const topics=[
     name:'20、25bb，小盲跟注後怎麼看花色？',summary:'三同花上，小盲有十多組順子和不到一組順子的差別。再換成單 A 兩同花，看兩家都中一樣的兩對，還有哪些牌能獨贏。'},
   {key:'sb-hijack-straight',list:hijackFlops,
     name:'40、60、100bb，小盲平跟 HJ',summary:'從 JT 的最大順子和兩對，看到 763 上誰會先打。再比較 AA2、AA9 和三張 2，哪些口袋對有機會贏到最後？'},
+  {key:'sb-cutoff-aces',list:cutoffFlops,
+    name:'35、40、100bb，小盲平跟 CO',summary:'CO 開池率相近，AT 在 A72 碰到更大踢腳的機會差多少？再看 T98，A 高同花擋掉哪些願意付錢的牌。'},
   {key:'sb25-sevens',list:sb25Lessons,
     name:'25bb，小盲對五個位置的 3bet',summary:'從 77 要不要推、A9o 要打掉誰，追到 JJ 翻出超對。固定手牌換一張翻牌，再把籌碼挪到 20bb 或 30bb，看看哪些強牌還會留下來。'},
   {key:'reraise-depth-bb-small-kicker',list:bbShort,
