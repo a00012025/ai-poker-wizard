@@ -1,4 +1,4 @@
-import nodes from './data.js';
+import {flopRaise} from './flop-raise.js';
 import {boardText,inlineCards,suits} from './notation.js';
 import {suitDecisions} from './suit-decisions.js';
 import {replyPercent} from './reply-equity.js';
@@ -15,11 +15,8 @@ function invalid(){
 }
 
 function seat(id,hand){
-  const node=nodes[id],blind=nodes[node?.parent],flop=nodes[blind?.parent];
-  if(!flop||!node.hands?.[hand]||blind.actor!=='BB'||node.actor!==flop.actor||
-     node.board!==flop.board||blind.board!==flop.board||node.depth!==flop.depth)invalid();
-  const bet=+(blind.pot-flop.pot).toFixed(3),raise=+(node.pot-blind.pot).toFixed(3);
-  if(!(raise>bet&&bet>0)||blind.line[1]!=='X-R'+bet||node.line[1]!==blind.line[1]+'-R'+raise)invalid();
+  const {node,flop,bet,raise}=flopRaise(id);
+  if(!node.hands?.[hand])invalid();
   const call=node.actions.findIndex(a=>a.code==='C');
   const all=suitDecisions(id,hand);
   const mass=all.reduce((x,r)=>x+r.reach,0);

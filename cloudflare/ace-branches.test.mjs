@@ -52,3 +52,13 @@ test('same raise different backdoors, same hand different opponents',()=>{
   assert.deepEqual(values('mixture',4),[55.13,39.83,22.96,28.78]);
   assert.deepEqual(values('mixture',5),[86.35,85.85,16.6,1.02,57.66,6.97,0,.22]);
 });
+
+test('seven and queen reverse their checkdown order between the bet and the paired turn',()=>{
+  const page=find('dirty-outs');
+  assert.ok(page);
+  assert.deepEqual(values('dirty-outs',0),[99.1,93.3,22.2,60.5]);
+  assert.deepEqual(values('dirty-outs',2),[0,81.82,77.27,90.91]);
+  assert.deepEqual(values('dirty-outs',3),[3.29,1.13,1.77,9.59]);
+  assert.deepEqual(values('dirty-outs',4),[40.05,46.95,31.52,20.97,28.43,32.08]);
+  assert.deepEqual(page.sections.find(s=>s.suitMix).suitMix.hand,'KQs');
+});

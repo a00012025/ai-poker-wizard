@@ -3,7 +3,7 @@ import {chart} from '../../lesson-chart.js';
 import {handClass} from '../../hand-classes.js';
 import {boardText} from '../../notation.js';
 import {replyEquity,replyPercent} from '../../reply-equity.js';
-import {madeCategory} from '../../runout.js';
+import {madeCategory,showdownRates} from '../../runout.js';
 import {rate} from '../core/board-measures.js';
 import {answers} from '../turn/turn-responses.js';
 
@@ -45,6 +45,9 @@ function distribution(id,combo,size=7.55){
 function equity(id,combo,price=7.55){
   return replyPercent(replyEquity(id,combo).actions.find(a=>a.code==='R'+price).equity);
 }
+
+const pair=['Kd7d','KdQd'],draws=['5c4c','7h5c'];
+const turnsAt=(id,size)=>({id:facing(id,size),hands:pair,turns:['7s','Qs','9s','9d','Kc']});
 
 export const aceSuits=[
   {
@@ -103,5 +106,62 @@ export const aceSuits=[
     rule:'要把一格混合策略拆成實戰好做的決定，先找同一格裡幾乎不跟的組合。再退回前一步，看你平常會不會用它下注。兩個決定是連在一起的。',
     transfer:'如果自己拿四種 K7s 都固定打 2bb，仍照圖裡各花色的比例跟，整格會跟多少？',
     resolution:'四組等重，回到 74.35%。這一算只改了自己的下注比例，暫時固定對手的加注和自己的跟注方式。若真的改變整段下注範圍，對手能怎麼調整，還要另外分析。',
+  },
+  {
+    id:'ace-dirty-outs',title:'同樣配到第二對，7 和 Q 差在哪裡？',
+    tags:['ChipEV','80bb','SRP','BTN','LJ','BB','過牌加注','KQs','K7s','權益實現'],
+    ...route(btn,'KdQd',seats.map(id=>facing(id,10.4))),
+    intro:'80bb，BTN 開到 2.3bb，BB 跟。翻牌 A❤️6🔷3☘️，BB 過牌，BTN 打 2bb。這次 BB 加大，直接加到 10.4bb。',
+    question:'手上有兩個選擇。K🔷7🔷，或 K🔷Q🔷。兩手都有後門同花，一樣是 K 高。打到攤牌，哪一手權益高？如果今天只留一組跟注，你會留哪組？',
+    feedback:'拿 K7，對這批加注有 43.97% 權益。KQ 反而稍微低一點，43.66%。要知道為什麼兩題可以有不同的答案，我們先試著發幾張轉牌。',
+    sections:[
+      {title:'加到 7.55bb 時，這兩組還不需要選',paragraphs:[
+        '先退一個尺寸。大盲加到 7.55bb，K🔷7🔷 和 K🔷Q🔷 都跟超過九成。KQ 少跟的那幾次大多拿去再加，棄牌率顯示為 0%。',
+        '加到 10.4bb，K7 大多放掉，KQ 還跟六成。為了把問題縮小一點，先假設兩手牌這次都跟。面對接下來的 26.9bb 底池，你在等哪幾張牌？',
+      ],chart:chart('BTN 打了 2bb，這兩手各跟多少？',()=>
+        [7.55,10.4].flatMap(t=>pair.map(c=>[boardText(c)+' 對 '+t+'bb',rate(facing(btn,t),'C',c)])),
+        '只看方塊這一組。沒跟的部分可能棄牌，也可能再加注。','call','%',0)},
+      {title:'同樣都是第二對，對方哪幾手也改善了？',impact:turnsAt(btn,10.4),paragraphs:[
+        '先看 7♠️。K🔷7🔷 從 K 高進步到一對，能贏只配到一對 6 或一對 3 的牌了。可是權益只從 43.97% 變成 46.99%，多了三個百分點。為什麼這麼少？',
+        '點一下 Q♠️。K🔷Q🔷 也配到第二對，權益卻上升了二十個百分點以上。兩手牌本來攤牌的勝算差不多，等到了各自想中的那一張，差距卻拉開了。',
+        '現在試試 9♠️ 和 9🔷，兩手都沒中對。黑桃換成方塊，兩手都多十幾個百分點。光看兩家有沒有後門同花，解釋不了剛才那十七個百分點的差異。',
+      ]},
+      {title:'先挑 54，再換成 75',paragraphs:[
+        '大盲加到 10.4bb，裡面有 54。翻牌他希望來 2 或 7。拿 K7 的你也在等 7，兩個人一起中，誰拿走底池？',
+        '在下面這副牌，大盲拿 5☘️4☘️。轉牌發 7♠️，他已經成順。河牌就算再來一張 7，我們也只做成三條，44 張河牌都救不回來。轉牌換成 Q♠️，拿 KQ 要躲的是四張 2 和四張 7，另外 36 張都贏。',
+        '再把大盲換成 7❤️5☘️。剛才那張 7♠️ 變成兩家都中對，我們踢腳比較大。對這手牌而言，轉牌發 7 確實是好事。算補牌不能把三張 7 全算進去，也不能因為看見 54，就把三張全部刪掉。',
+      ],riverStudy:{board:'Ah6d3c7s',seats:['BTN','BB'],hands:[pair,draws],initial:'7c'},
+      chart:chart('固定對手的底牌，兩手 K 高各配到第二對',()=>
+        draws.flatMap(other=>pair.map((c,i)=>[
+          boardText(other)+' 對 '+(i?'Q':'7'),replyPercent(showdownRates('Ah6d3c'+(i?'Qs':'7s'),c,[other])[0]),
+        ])),
+        '每組都站在 BTN 這邊。這張圖算的是指定底牌，前面能換轉牌的圖算的是大盲整個加注範圍。',null,'%',1)},
+      {title:'這個價格，到底多常遇到？',paragraphs:[
+        '看到 K7 在 10.4bb 這裡要放掉這麼多，先別急著把 BTN 打 2bb 的 K7 都刪掉。拿著 K🔷Q🔷，大盲面對小注，一百次裡大約只有一次會加到 10.4bb。對 K🔷7🔷 也差不多。',
+        '換到 LJ 就值得花時間練了。這一桌每十次差不多就有一次加到 10.4bb。大盲跟 LJ 打的時候，反而把 10.4bb 當成主要加注尺寸。',
+        '為了知道他在大注裡多放了什麼，繼續拿 K🔷Q🔷。LJ 碰到 7.55bb，攤牌權益 33.93%。碰到 10.4bb，權益卻增加到 37.19%。他加得更大，怎麼還讓 K 高多分一些？',
+      ],chart:chart('手拿 K🔷Q🔷，打 2bb 後多常遇到這兩種加注？',()=>
+        seats.flatMap(id=>[7.55,10.4].map(t=>[who(id)+' 對 '+t+'bb',
+          replyPercent(replyEquity(id,'KdQd').actions.find(a=>a.code==='R'+t).share)])),
+        '分母包含大盲所有回應，跟注、棄牌和其他加注也都在裡面。','raise')},
+      {title:'權益多了三個百分點，價錢卻貴了五個百分點',paragraphs:[
+        '大盲對 LJ 加到 10.4bb，一對的占比縮小。多出來的位置，兩對以上拿了一部分，沒成對的牌拿了更多。K 高能贏其中一些沒成對的牌，所以這一組的權益反而多了一點。',
+        '先算兩種價格各要多少權益。接 7.55bb 要補 5.55bb，直接攤牌的門檻 26.18%。接 10.4bb 要補 8.4bb，門檻升到 31.23%。多出來的攤牌權益，抵不過門檻上升的幅度。',
+        '再看有多少錢。假設後面都過牌，前者跟注多拿 1.64bb，後者還是有 1.61bb，差距很小。要是看到門檻升得比較多就說「所以一定要蓋」，仍然解釋不了這兩個正數。',
+        '兩條街照常打完，兩種價格的跟注相對棄牌約是多 0.07bb 和少 0.04bb。這才是這一手在邊界上的位置。接下來能不能跟到攤牌、中了 Q 能多拿多少，這些後續決策也算在裡面。不到 0.1bb 的差距，還得保留求解誤差的空間。',
+      ],chart:chart('LJ 拿 K🔷Q🔷，大盲哪一段牌變少？',()=>
+        ['高牌','一對','兩對以上'].flatMap((label,i)=>[7.55,10.4].map(t=>[
+          t+'bb · '+label,distribution(lj,'KdQd',t).groups[i],
+        ])),
+        '兩種價格分開看，各自三段加起來約 100%。',null,'%',0)},
+      {title:'最後，別把 KQs 四種花色湊成一手',suitMix:suits('KQs'),paragraphs:[
+        '只看 LJ 對 7.55bb。方塊跟 98.2%，紅心跟 97.2%，梅花還有 72.1%。把完全不跟的黑桃算進來，四種平均大約跟 67%。',
+        '把下圖切到 LJ。黑桃占了四成，遠比其他三組常打這一注。把它算回來，KQs 整格只跟約 53%。這次用四種花色平均，會高估跟注。上一篇 BTN 的 K7s，卻是低估。',
+        '實戰拿 K 高遇到過牌加注，可以照這個順序想。先看這個尺寸裡有多少自己贏的牌。接著問，中較小那張，對方的聽牌會怎樣？最後看沒中對的轉牌，有沒有可能再多一個聽牌。這比看見六張配對機會就決定繼續，要精確得多。',
+      ]},
+    ],
+    rule:'看兩手牌的勝率很接近時，把它們各自最希望看到的牌發出來，再替對手看一次。你中了對，對手也可能剛好中了比一對更大的牌。',
+    transfer:'假設大盲拿 7❤️5☘️，轉牌發 7♠️。BTN 拿 K🔷7🔷 已經領先，大盲有幾張能反超？為什麼扣掉它們，還不能當作是 BTN 會贏的牌？',
+    resolution:'四張 4 讓大盲成順，三張 5 讓他補到兩對。剩下 37 張裡還有三張 6 和三張 3 會平分，兩家都拿兩對配公牌的 A，K 踢腳用不到了。BTN 獨贏 31 張，六張平分只拿一半，所以最後是 34 ÷ 44，約 77.27%。',
   },
 ];

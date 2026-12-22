@@ -161,3 +161,25 @@ test('suit widths encode reach and the area equals calls even after switching op
   }
   assert.deepEqual(requests,[]);
 });
+
+test('turn estimates exclude each physical hand separately and survive a change of card offline',async t=>{
+  const item=articleById.get('ace-dirty-outs').lesson.sections.find(s=>s.impact);
+  const {page,requests}=await scriptFreeReader(t,[item]);
+  const fig=page.locator('.turn-impact');
+  assert.match(await fig.locator('output:visible').innerText(),/46\.99%[\s\S]*28\.50%/);
+  await fig.locator('label').nth(1).click();
+  assert.match(await fig.locator('output:visible').innerText(),/46\.62%[\s\S]*64\.24%/);
+  await fig.locator('summary').click();
+  for(const table of await fig.locator('table').all()){
+    assert.equal(await table.locator('td').count(),52);
+    assert.ok(await table.locator('tr').filter({has:page.getByRole('rowheader',{name:'Q',exact:true})})
+      .locator('td').first().evaluate(td=>getComputedStyle(td).outlineStyle==='solid'),'Q of spades selected');
+    assert.equal(await table.locator('td').getByText('—',{exact:true}).count(),5);
+  }
+  for(const width of [320,390,620,768,1280]){
+    await page.setViewportSize({width,height:760});
+    assert.ok(await fig.evaluate(el=>[el,...el.querySelectorAll('label,output,table,th,td')].every(
+      x=>x.scrollWidth<=x.clientWidth+1)),width+'px');
+  }
+  assert.deepEqual(requests,[]);
+});
