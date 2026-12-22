@@ -1,12 +1,12 @@
 # 公開 MTT 學堂
 
-[課程地圖](https://ai-poker-wizard.app/study) 用於賽後研究。先讀五章主線，再按行動線選擇延伸文章。每篇都有推導和圖表，讀者能直接閱讀，也能播放牌局、切換手牌和對照情境。網站公開，無須登入，不保存個人紀錄。只提供已發佈的情境。
+[課程地圖](https://ai-poker-wizard.app/study) 用於賽後研究。先讀七章主線，再按行動線選擇延伸文章。每個單元從一個決策開始，在單元裡逐步換位置、碼量、行動或牌面。每篇都有推導和圖表，讀者能直接閱讀，也能播放牌局、切換手牌和對照情境。網站公開，無須登入，不保存個人紀錄。只提供已發佈的情境。
 
 [進階專題](https://ai-poker-wizard.app/study#advanced) 分成翻前、翻牌、轉牌、ICM、決賽桌、PKO 與反例。[ICM 路徑](https://ai-poker-wizard.app/study#advanced/icm) 從全桌 30bb 的 UTG 開池開始，五個賽程入口固定 A9o，接著按順序讀盲位、面對開池、反加注與其他賽制比較。
 
 翻後限定 ChipEV 單挑。ICM 與 PKO 的教學和解庫只到翻前。討論翻前行動的可玩性時，可以推論哪些情況較難實現權益，但不能把 ChipEV 數字標成獎金賽翻後解。
 
-本輪停在 [12 月 20 日的 670 篇審閱版](handoffs/2026-12-20-mtt-review.md)。站主看過後再決定後續範圍。文章、整批報表、單牌面與翻前補解都暫停，沒有自動續作。
+[12 月 20 日的審閱紀錄](handoffs/2026-12-20-mtt-review.md) 對應第一版。新版基礎課涵蓋等碼翻前、非對稱碼量、賽程中的 ICM、決賽桌、PKO、翻牌與轉牌。非盲位學習不開放先入池 limp 的翻前樹。盲戰保留補盲、再加注與全下等實際分支。
 
 ## 分享與 AI 閱讀
 
@@ -54,9 +54,11 @@ import {cutoffReturn} from './cutoff-return.js';
 
 ### 新增基礎章節
 
-在 `content/core/` 寫課文陣列，於同目錄的 `index.js` 匯入，將 `{name,subtitle,description,list}` 加入 `chapters`。章節網址使用 `#chapter/序號`，新增時在末尾接續能保留原有書籤。`catalog.js` 會接好跨章的上一篇和下一篇。
+在 `content/core/` 寫課文陣列，於同目錄的 `index.js` 匯入。`chapters` 的排列決定顯示順序，`chapter(key,name,subtitle,description,units)` 的 `key` 決定固定書籤。課程地圖支援 `#chapter/<key>` 與 `#chapter/<key>/<unit>`。決賽桌和 PKO 插入中段，原有翻牌、轉牌的鍵依舊是 `4`、`5`。`catalog.js` 負責跨單元、跨章的上一篇和下一篇。
 
-每堂核心課指定 `topic` 和 `aim`，並在 `followUps[topic]` 放進階文章的 `id`。目前五章 32 堂對應 `src/training/daily_topics.json` 的每個 `/today` 情境各一次。新增練習情境時一起核對這份對照。如果章節數有變，更新 `documents.js` 的文字目錄說明及 `path.test.mjs` 的預期章節長度。
+每堂核心課指定 `topic` 和 `aim`，並在 `followUps[topic]` 放進階文章的 `id`。`decisionUnits` 將 `src/training/daily_topics.json` 的 32 個 `/today` 情境各對應一堂入門，後面的比較課依相同 `topic` 接在這堂課之後。決賽桌、PKO 另用 `formatUnits` 按策略問題編排，在後續比較課上用 `unit` 指明要接續的組別。新增練習情境時一起核對這份對照。
+
+轉牌課的 `sections[].riverStudy` 可提供四張公牌 `board`、兩個位置 `seats`、各自可選的兩張底牌列表 `hands` 和預設河牌 `initial`。例如 `core-turn-barrel-nines`。`runout.js` 在建置時逐一驗證底牌與公牌不重複，產生 44 張合法河牌與兩方的最佳五張。`river-study.js` 由同一份結果輸出文章中的互動資料和 Markdown。這是固定兩手牌的攤牌試算，不會替代 solver 依出牌範圍加權的 EV。
 
 在 `cloudflare/` 執行系列測試，核對決策、到達條件、圖表分母、研究連結和關鍵反例。執行 `node --test content.test.mjs advanced-paths.test.mjs path.test.mjs documents.test.mjs` 查漏登、錯分主題、課序及文字版。發布前再跑 `site-modules.test.mjs`、`site.test.mjs` 和相關瀏覽器案例。
 
@@ -88,7 +90,7 @@ import {cutoffReturn} from './cutoff-return.js';
 
 ## 資料更新
 
-單挑翻牌報表已停在第 62 份。若站主確認恢復，先核對[限流紀錄與原始清單](handoffs/2026-12-20-mtt-flop-reports.md)。一次只執行一批，每份報表完成後至少隔兩分鐘，遇到 HTTP 429 立即停。單牌面的解與整批報表分開核對。
+單挑翻牌報表依[限流紀錄與原始清單](handoffs/2026-12-20-mtt-flop-reports.md)逐份核驗。一次只執行一批，每份報表完成後至少隔兩分鐘，遇到 HTTP 429 立即停。HTTP 204 不補成零頻率。單牌面的解與整批報表分開核對。
 
 `src/study/` 負責計算，`scripts/study_*.py` 是離線匯出入口，`cloudflare/study/` 放課程、介面和衍生摘要。公開站只讀打包內容。不要提交 GTOW 憑證、本機快取、原始回應或使用者牌局記錄。重新抓取時限用本人的授權。以下指令由 repo 根目錄執行。
 
@@ -111,6 +113,8 @@ uv run python scripts/agent_change_guard.py --base origin/main
    - `scripts.study_squeeze --depth 30 --all-depths --output-dir <本人暫存目錄> --verify` 純離線重播已暫存的 30 至 100bb 等碼首輪 squeeze。改用 `--merge` 會先核對全部所選碼量的私有重播與匯出，再依原 ID 擴充 `squeeze.json` 和 `continuations.json`，新增行動線寫入 `branches.json`。重複執行保留每一手的原值。`--depth` 可重複指定，`--all-depths` 單獨使用選取 35 至 100bb。
 3. `scripts.study_continuations` 僅查本機 GTOW 快取。可用 `GTO_CACHE_DIR` 指向本人解庫。這一步會重建快取延伸線，先確認有完整來源，避免覆蓋已核對的案例。
 4. `scripts.study_flops` 重建 BB 基準報表。`scripts.study_matchups /tmp/study-lines.json --pending` 離線列出尚未查詢的路徑。過去只取得部分翻牌的回應需要另外核對。已存下原解的批次按[離線重播流程](handoffs/2026-12-20-mtt-flop-reports.md#從本機原解重建)一次比對兩邊的摘要和分布。
+   - `scripts.study_matchup_replay` 使用同一份原始基準和工作清單離線重播。比較更多碼量、位置時，先封存上一批已核對的結果，再以新基準排列這批的請求。已儲存的請求序號只能搭配產生當時的參數、工作清單和基準。
+   - `scripts.study_check_reach` 對原清單中部分缺牌的 IP 報表，逐一比對同局、同翻牌的先行者原解。只有每張缺牌都確定沒有過牌組合，才將其餘牌面另列。先在公開資料夾外產出，再以同樣參數加 `--verify` 比對，最後檢查公開欄位並放進 `report-checks.json`。`--require-complete` 要求每條候選路徑都有證據。`matchups.json` 保留原始缺漏狀態。位置矩陣和跨深度折線僅使用完整報表。個別摘要依實際涵蓋的牌面及其花色組合數計算，保留權益合計異常的提示。
 5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非等碼 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。
    - `scripts.study_expand_tables --approach` 檢查上述五個階段三組碼量的翻前逐手資料。`scripts.study_approach_actions` 核對等碼 2bb 的大盲回應、BTN 再行動及每桌 BB 面對 BTN 4bet 的原生分支。兩者預設離線，按需指定 `--cache-dir`。只在完整核對後以 `--write` 匯出。`--live` 會對缺少的翻前決策發出請求，間隔至少 20 秒。不要和其他取解程序並行。
    - `scripts.study_approach_actions --scope five` 只核對 BB 5bet 全下後的 BTN。等碼 30bb 的 ChipEV 小 4bet 太稀，低於權重門檻的分支不當成棄牌。
