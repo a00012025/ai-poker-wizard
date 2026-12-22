@@ -1,7 +1,8 @@
 import equity from './equity.json' with {type:'json'};
 import {distribution,points} from './spectrum.js';
 import {boardText} from './notation.js';
-import {boardLens,boards as codes,labels,interval,pct} from './board-lens.js';
+import {jointDeal} from './deal-mass.js';
+import {boardLens,activeBin,boards as codes,labels,interval,pct} from './board-lens.js';
 
 // Both snapshots precede any action on the flop. The two c-bet charts in
 // core-flop.js use a later node, after the BB's leading hands have left.
@@ -38,24 +39,54 @@ function view(seat){
   return {seat,bins,examples,pattern,averages:players.map(p=>p.equity+'%')};
 }
 
-export function boardViews(){
-  return Object.fromEntries(Object.keys(seats).map(seat=>[seat,view(seat)]));
+// A paired view follows the same holding through two known public decisions.
+// r.p is conditioned on both hands fitting in one deck, unlike an actor's reach.
+function pairedView(spec,seat){
+  const players=spec.frames.map(({id})=>jointDeal(id).find(row=>row.pos===seat));
+  const bins=players.map(({rows})=>distribution(rows.map(({p,equity})=>({p,eq:100*Math.min(1,Math.max(0,equity))}))));
+  const {hands,pattern}=spec.players[seat];
+  const examples=Object.entries(hands).map(([key,note])=>{
+    const raw=players.map(({rows},i)=>{
+      const combo=rows.find(r=>r.combo===key&&r.p>0);
+      if(!combo)throw Error('Unreachable hand '+spec.frames[i].id+' '+seat+' '+key);
+      return combo.equity*100;
+    });
+    return {key,note,values:raw.map(n=>+n.toFixed(1)),bins:raw.map(activeBin)};
+  });
+  return {
+    seat,labels:spec.frames.map(f=>f.label),bins,examples,pattern,
+    averages:players.map(p=>pct(p.equity)),
+  };
 }
 
-export function boardLesson(){
-  return boardLens(view('BTN'),{title,stage,method,seats});
+const pairMethod='逐一排除和公牌或對手底牌重疊的組合，按雙方能同時拿到的機率加權。每一列左端算在這一格，右端算進下一格，最後一格包含 100%。';
+const settings=spec=>spec===true?{title,stage,seats,method}:{
+  title:spec.title,stage:spec.stage,method:pairMethod,
+  seats:Object.fromEntries(Object.entries(spec.players).map(([seat,{label}])=>[seat,label]))
+};
+
+export function boardViews(spec=true){
+  const views=Object.keys(settings(spec).seats).map(seat=>spec===true?view(seat):pairedView(spec,seat));
+  const ceiling=Math.max(.35,...views.flatMap(v=>v.bins.flat()));
+  return Object.fromEntries(views.map(v=>[v.seat,{...v,ceiling}]));
 }
 
-export function boardLessonText(){
-  const all=Object.keys(seats).map(view);
+export function boardLesson(spec=true){
+  return boardLens(Object.values(boardViews(spec))[0],settings(spec));
+}
+
+export function boardLessonText(spec=true){
+  const {title,stage,method}=settings(spec);
+  const all=Object.values(boardViews(spec));
+  const header=all[0].labels??labels;
   const line=row=>'| '+row.join(' | ')+' |';
-  const ranges=all.flatMap(v=>labels.map((l,i)=>v.seat+' '+l+' 平均 '+v.averages[i]));
+  const ranges=all.flatMap(v=>header.map((l,i)=>v.seat+' '+l+' 平均 '+v.averages[i]));
   return [
     '### '+title,stage+method,
-    [line(['手牌權益',...ranges]),line(Array(5).fill('---')),
-      ...all[0].bins[0].map((_,i)=>line([interval(i),...all.flatMap(v=>v.bins.map(row=>pct(row[i])))]))].join('\n'),
+    [line(['手牌權益',...ranges]),line(Array(ranges.length+1).fill('---')),
+      ...all[0].bins[0].map((_,i)=>line([interval(i,spec!==true),...all.flatMap(v=>v.bins.map(row=>pct(row[i])))]))].join('\n'),
     ...all.map(v=>v.pattern),
-    [line(['位置','手牌',...labels,'解讀']),line(Array(5).fill('---')),
+    [line(['位置','手牌',...header,'解讀']),line(Array(5).fill('---')),
       ...all.flatMap(v=>v.examples.map(e=>line([v.seat,boardText(e.key),...e.values.map(x=>x+'%'),e.note])))].join('\n'),
   ].join('\n\n');
 }

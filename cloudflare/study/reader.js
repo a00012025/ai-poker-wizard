@@ -29,7 +29,7 @@ function passage(l,opening){
       ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖追蹤 '+l.focus+' · ChipEV 到泡沫期'):''}
       ${l.squeezeStudy&&i===0?`<a class="back" href="/study/${l.squeezeStudy}">${icon('layers')} <span>拿 ${l.focus} 看擠壓範圍與可選碼量</span> ${icon('next',16)}</a>`:''}
       ${jamExample?support('jam',jamExample):''}
-      ${showBoards?boardLesson():''}
+      ${showBoards?boardLesson(showBoards):''}
       ${depthTrack||l.openingStudy&&i===0?depthFigure(opening):''}
       ${experiments[l.id]&&i===0?'<div class="lab"></div>':''}</section>`
   ).join('');
@@ -128,11 +128,12 @@ function openingData(l){
 }
 
 export function readerData(lesson,{controls}=lessonStudy(lesson)){
+  const comparison=lesson.sections.find(s=>s.boardLesson)?.boardLesson;
   return {
     lesson:controls,
     rows:controls.nodeIds?.map(id=>replayNode(nodes[id])),
     opening:openingData(lesson),
     blind:lesson.id==='core-bvb-preflop'?blindSample():undefined,
-    boards:lesson.sections.some(s=>s.boardLesson)?boardViews():undefined,
+    boards:comparison?boardViews(comparison):undefined,
   };
 }

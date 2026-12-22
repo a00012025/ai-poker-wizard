@@ -37,7 +37,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
         parts.push('### '+chart.label,values.join('\n'),chart.insight);
       }
     });
-    if(boardLesson)parts.push(boardLessonText());
+    if(boardLesson)parts.push(boardLessonText(boardLesson));
   }
   parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
   if(l.id==='core-bvb-preflop')parts.push(blindText(blindSample(),base));
