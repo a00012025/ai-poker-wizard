@@ -6,6 +6,8 @@ import nodes from './data.js';
 import {approachPath,stepName,stageLabel} from './approach-model.js';
 import {pathStyle} from './path-style.js';
 import {pad} from './content/core/index.js';
+import {lessonSequence} from './learning.js';
+import {searchNode} from './spot-search.js';
 
 const routes=[...routeByKey.values()];
 
@@ -61,18 +63,17 @@ export function advanced(key){
 export function searchData(){
   const lessons=[...articleById.values()].filter(e=>e.kind!=='history').map(({lesson:l,kind})=>({
     id:l.id,title:l.title,aim:l.aim,intro:l.intro,question:l.question,rule:l.rule,
-    tags:l.tags,nodeIds:l.nodeIds,core:kind==='core',
-    matchup:l.matchup&&{opener:l.matchup.opener,defender:l.matchup.defender},
+    tags:l.tags,nodeIds:lessonSequence(l),core:kind==='core',
+    matchup:l.matchup&&{opener:l.matchup.opener,defender:l.matchup.defender,depth:l.matchup.depth,pot:l.matchup.pot},
     family:!!l.family,pressurePreset:!!l.pressurePreset
   }));
   const ids=new Set(lessons.flatMap(l=>l.nodeIds||[]));
   const all=Object.values(nodes);
   return {
     lessons,positions:all[0].positions,depths:[...new Set(all.map(n=>n.depth))].sort((a,b)=>a-b),
-    nodes:Object.fromEntries([...ids].map(id=>{
-      const {actor,board,depth,mode}=nodes[id];
-      return [id,{actor,board,depth,mode}];
-    }))
+    // Only the lookup table is sorted. Adjacent branches compress together
+    // while each lesson's nodeIds keep the original order of play.
+    nodes:Object.fromEntries([...ids].sort().map(id=>[id,searchNode(nodes[id])]))
   };
 }
 

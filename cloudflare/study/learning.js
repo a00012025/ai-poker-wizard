@@ -1,5 +1,6 @@
 import {initialClass} from './hand-classes.js';
 import {searchText} from './notation.js';
+import {containsWord,spotMatch,spotQuery} from './spot-search.js';
 
 // The replay starts where the introduction deals the hand. A separate
 // comparison panel may be focused on a later stage of the same tournament.
@@ -37,8 +38,11 @@ export function jamEV(folds) {
   return (folds * 15.5 + 26 * (55.5 * 0.2955 - 23)) / (folds + 26);
 }
 
-export function matching(lesson, nodes, {query='',position,depth,mode}) {
+export function matching(lesson, nodes, filters, spot=spotQuery(filters)) {
+  const {query='',position,depth,mode}=filters;
   const examples = (lesson.nodeIds || []).map(id=>nodes[id]);
+  const copy=[lesson.title,lesson.aim,lesson.intro,lesson.question,lesson.rule,...lesson.tags];
+  if(spot)return spotMatch(lesson,examples,spot,copy);
   if (!examples.length && (lesson.matchup || lesson.source || lesson.pressurePreset || lesson.family)) {
     const tags = new Set([...lesson.tags,lesson.matchup?.opener,lesson.matchup?.defender]);
     if ((position && !tags.has(position)) || (depth && !tags.has(depth+'bb')) || (mode && !tags.has(mode))) return false;
@@ -46,9 +50,10 @@ export function matching(lesson, nodes, {query='',position,depth,mode}) {
     if (!examples.some(n=>(!position || n.actor===position) && (!depth || n.depth===Number(depth))
       && (!mode || n.mode===mode)) && (position || depth || !lesson.tags.includes(mode))) return false;
   }
-  const text = searchText([lesson.title,lesson.aim,lesson.intro,lesson.question,lesson.rule,lesson.matchup?.opener,lesson.matchup?.defender,
-    ...lesson.tags,...examples.flatMap(n=>[n.actor,n.board,n.board?.replace(/[cdhs]/g,''),n.mode,n.depth+'bb'])].join(' '));
-  return searchText(query.trim()).split(/\s+/).every(word=>text.includes(word));
+  if(!query.trim())return true;
+  const text = searchText([...copy,lesson.matchup?.opener,lesson.matchup?.defender,
+    ...examples.flatMap(n=>[n.actor,n.board,n.board?.replace(/[cdhs]/g,''),n.mode,n.depth+'bb'])].join(' '));
+  return searchText(query.trim()).split(/\s+/).every(word=>containsWord(text,word));
 }
 
 export function steal(behind, defend){

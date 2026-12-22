@@ -130,6 +130,29 @@ test('lightweight search keeps all filters on back from a lesson and clears an e
   assert.ok(downloads.length>0&&downloads.every(path=>path==='/study/search.json'),downloads);
 });
 
+test('position searches put the replay first and exclude separate tables without requesting solver assets',async t=>{
+  const page=await article(t,'',390);
+  const downloads=watchDownloads(page);
+  await page.locator('a.find').click();
+  const box=page.getByRole('searchbox');
+  async function results(query,hit,miss){
+    await box.fill(query);
+    await page.locator('#results section button').evaluateAll(buttons=>buttons.forEach(button=>button.click()));
+    const ids=await page.locator('#results [data-read]').evaluateAll(links=>links.map(a=>a.dataset.read));
+    assert.ok(ids.includes(hit),query+' should include '+hit);
+    assert.ok(!ids.includes(miss),query+' should exclude '+miss);
+    return ids;
+  }
+  const co=await results('30bb CO vs SB','core-open','core-rfi');
+  assert.ok(co.indexOf('core-open')<co.indexOf('core-rfi-late'));
+  await results('SB 對 CO','core-defence-sb-jacks','core-board-four-jam');
+  const btn=await results('BTN vs BB 3bet','post-face-bet','core-board-density');
+  assert.deepEqual(await results('bb×BTN 3b','core-chip-threebet','core-board-density'),btn);
+  await results('UTG vs BB','core-defence-bb-realization','core-final-resteal');
+  await results('UTG+1 VS BB','core-final-resteal','core-defence-bb-realization');
+  assert.deepEqual(downloads,['/study/search.json']);
+});
+
 test('a directory retry may finish in the background without replacing the current lesson list',async t=>{
   const page=await article(t,'',390);
   const {promise,resolve}=Promise.withResolvers();
