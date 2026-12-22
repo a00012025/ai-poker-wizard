@@ -2,9 +2,11 @@ import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
 import {gap} from '../../frequency.js';
+import {openingChanges} from '../final/field-evidence.js';
 import {ev,points,pressure,versus,edges,openingMix} from './final-figures.js';
 
 const leader='f17465-HJ',chip='f10130-HJ';
+const moves=(label,before,after)=>openingChanges(before,after).map(([action,n])=>[label+' '+action.slice(0,2),n]);
 const directions=key=>[
   ['HJ 對 BB',pressure(17465,3,7,key)],['BB 對 HJ',pressure(17465,7,3,key)],
   ['HJ 對 SB',pressure(17465,3,6,key)],['SB 對 HJ',pressure(17465,6,3,key)]
@@ -161,6 +163,28 @@ export const firstIn=[
         chart:chart('決賽桌 CO 拿 A2o，三種選擇相對棄牌的 EV',()=>[
           ['棄牌',gap(late,'A2o','F','F')],['開到 2bb',gap(late,'A2o','R2','F')],['推到 45bb',gap(late,'A2o','R45','F')]
         ],'主動出手的價值落在小開。推滿會少掉在對手反擊時蓋牌或改用別種尺寸的機會。',['fold','raise','jam'],ev)
+      },
+      {
+        title:'開得更寬，原本會開的牌還在嗎？',
+        paragraphs:[
+          '假設要從現成的 ChipEV 開池表開始調整。UTG 多開了約十一個百分點，拿 1,326 組起手牌去乘，等於多了一百多組。那就從蓋牌區挑一百多組補進去嗎？',
+          '每格都看一次。T8s 四組，ChipEV 約 96% 開，決賽桌剩不到 7%。這一手就退出約 3.56 組。相反地，A5o 十二組由全蓋變全開。同一手只換尺寸仍算有開池，遇到混合就照比例增減。',
+          '算完整張表，UTG 新增約 159 組，也拿掉約 12 組。被拿掉的集中在 T8s、98s 到 65s 這批同花牌，以及 55、44。換成第二桌的 CO 對照自己的籌碼解，才真的是原本的牌都保留，再往外加。'
+        ],
+        chart:chart('固定各桌座位，從 ChipEV 換成 ICM，開池範圍怎麼換牌？',()=>[
+          ...moves('UTG','f7949-UTG',early),...moves('CO','f7941-CO',late)
+        ],'UTG 加入的組數扣掉退出的組數，才是兩張表開池率的差距。CO 這次沒有牌要先拿掉。',null,' 組')
+      },
+      {
+        title:'T8s 幾乎整格消失，拿它開池的代價有多大？',
+        paragraphs:[
+          '假設拿 T♠️8♠️ 加到 2bb，後面 15bb 的 HJ 推了。原本想看的順子、同花聽牌，現在要先付一大筆錢才有機會打到。拿 A5o 至少先減少對手可以推的 AA、AK。這跟前面比較 A2o、98s 時看的是同一個問題。',
+          '要小心一點。這只說明兩手可能怎麼賺錢，還沒證明這個 HJ 是 T8s 被拿掉的原因。直接檢查 UTG 的小開和蓋牌，T8s 在籌碼解高出 0.00073bb，決賽桌則低了 0.00035 個解庫單位。兩次都非常接近打平。',
+          '回到牌桌上，先記住這個位置開始能拿 A5o、KTo 開。若偶爾拿 T8s 加到 2bb，損失沒有頻率從九成六掉到一成以下看起來那麼大。這種邊緣牌也容易受到求解精度影響。'
+        ],
+        chart:chart('領先者坐 UTG，A5o 和 T8s 各有多少開到 2bb？',
+          ()=>['A5o','T8s'].flatMap(h=>[[h+' 籌碼',rate('f7949-UTG','R2',h)],[h+' 決賽桌',rate(early,'R2',h)]]),
+          '一手整格進來，另一手幾乎整格退出。看完這張圖再查 EV，才知道哪些分界值得花時間練。','raise')
       }
     ],
     transfer:'換成領先者原本坐的位置，還能照抄這兩個範圍嗎？',
@@ -231,6 +255,29 @@ export const firstIn=[
         ],
         chart:chart('18bb BTN，開小比推滿多多少 EV？',()=>edges(button,'R2',['32s','98s','KK','AA'],'R16'),
           '同一手 98s，站到能讓兩盲全下的位置就願意推。範圍裡的 AA 則留下來，讓對手有機會主動把底池做大。','raise',ev)
+      },
+      {
+        title:'兩桌各圈一次 CO 和 BTN，誰少玩、誰多玩？',
+        paragraphs:[
+          '先對齊兩個 CO。第一桌的 2bb 換成第二桌的 4bb，K9o 和 JTo 各少十二組。K4s 到 K7s 每手只有四組，四手加起來又少十六組。把 Q8s、J9s、T9s 和其他混合的部分補上，CO 一共少玩約 54 組。',
+          '現在兩桌都讓 CO 棄牌，再看 BTN。16bb 的按鈕只能選擇推到 6bb 或蓋。換成 18bb，除了直接推到 16bb 還多了小開的選擇。這次把開小跟全下加回來，BTN 反而多玩了約 151 組。',
+          '光看 72s，第二桌多玩不到四組。看 J2o、J3o，兩手加起來就多二十四組。判斷一段範圍怎麼變，把不同花牌的十二組跟同花牌的四組分開算，會比數格子快很多。'
+        ],
+        chart:chart('同一批籌碼換位，從第一桌到第二桌增減的開池組數',()=>[
+          ...moves('CO',two,four),...moves('BTN','f17467-BTN',button)
+        ],'兩個位置的籌碼都多了 2bb，開池方向卻相反。先看換位後是誰在爭盲注，再看盲位輸了會剩多少。',null,' 組')
+      },
+      {
+        title:'BTN 從最多輸 6bb 變成可能輸掉 16bb，怎麼還能打得更寬？',
+        paragraphs:[
+          '第一桌，BB 拿 6bb，桌上還有 2bb 跟 4bb 兩個更短的對手。第二桌，大盲變成 16bb，是全桌第二名，原本的兩個短碼都已經蓋牌。這次要接按鈕的全下，得押上原本很有機會比六家都走得遠的那一疊籌碼。',
+          '看圖時先固定一個方向。BB 對 BTN 的 RP 從約 13.69 升到 20.07 個百分點。反過來，BTN 自己打光的壓力也增加，對 BB 的 RP 從 4.92 升到 16.53。兩邊同時變得更怕輸。',
+          '所以回去看 32s，第二桌雖然可以推，還能只開 2bb。對手若是比解裡更願意賭上 16bb，會先削弱其中一個理由，也就是直接收下盲注的機會。要估會少賺多少，還得知道他多接了哪一批牌。'
+        ],
+        chart:chart('同一對位置換方向，等額打光的風險溢價',()=>[
+          ['首桌 BTN 對 BB',pressure(17467,5,7)],['首桌 BB 對 BTN',pressure(17467,7,5)],
+          ['次桌 BTN 對 BB',pressure(17310,5,7)],['次桌 BB 對 BTN',pressure(17310,7,5)]
+        ],'比較第二桌時別忘了小盲也從 4bb 換成 8bb。這四個數字只衡量 BTN 和 BB 一對一打光的風險。',null,points)
       }
     ],
     transfer:'如果只記得 BTN 有十幾個盲，差得了多少？',

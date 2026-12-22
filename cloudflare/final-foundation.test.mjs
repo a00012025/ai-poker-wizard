@@ -208,3 +208,44 @@ test('After a 34bb squeeze the SB owes the same amount whether BTN folds or call
   assert.deepEqual(calls,[btn-2,bb-2,bb-2]);
   assert.equal(amounts(paragraph).at(-1),sb-bb);
 });
+
+test('a wider UTG range drops some connectors while the large CO keeps the chip opening hands',()=>{
+  assert.deepEqual(values('leader',5),[11.92,159.46,0,222.32]);
+  assert.deepEqual(values('leader',6),[0,100,96.02,6.96]);
+});
+test('the same rotation tightens the short CO but widens the BTN with a different effective stack',()=>{
+  assert.deepEqual(values('short',5),[53.83,0,0,150.84]);
+  assert.deepEqual(values('short',6),[4.92,13.69,16.53,20.07]);
+});
+test('AKo encounters a higher proportion of pairs against the cutoff than the lojack shove',()=>{
+  assert.deepEqual(values('catch',6),[60.64,67.02,63.04,64.72]);
+  assert.deepEqual(values('catch',7),[68.46,6.64,43.64,28.81]);
+});
+test('A5s retains a flat versus HJ where A6s with nearly identical equity only reraises',()=>{
+  assert.deepEqual(values('flat',5),[100,100,99.83,29.71,100]);
+  assert.deepEqual(values('flat',6),[.01034,-.005,.01037,.01187]);
+});
+test('the small blind blocks different HJ opening hands while 55 and 66 cross the reshove boundary',()=>{
+  assert.deepEqual(values('resteal',5),[.01816,-.0237,-.00788,.00142]);
+  assert.deepEqual(values('resteal',6),[7.96,11.98,11.31,21.68]);
+});
+test('only the BTN small-open-then-call line has the same JT blockers with different suited equity',()=>{
+  assert.ok(lesson('defend').nodeIds.includes('t17636-BTN-BB3-jam'));
+  assert.deepEqual(values('defend',5),[29.67,28.98,28.98]);
+  assert.deepEqual(values('defend',6),[35.12,33.44,29.92]);
+  assert.deepEqual(values('defend',7),[-.00195,.01458,-.00624]);
+});
+
+test('the second flop in the A5s versus A6s comparison has two straight turn ranks versus one',()=>{
+  const example=lesson('flat').sections[6].paragraphs.join(' ');
+  const boards=example.match(/(?:[2-9](?:♠️|🔷|❤️|☘️)){3}/gu);
+  const flop=boards[1].match(/[2-9]/g).map(Number);
+  function completes(kicker){
+    return [2,3,4,5,6,7,8,9,10].filter(turn=>{
+      const ranks=[1,kicker,...flop,turn];
+      return [1,2,3,4,5,6].some(start=>[0,1,2,3,4].every(i=>ranks.includes(start+i)));
+    });
+  }
+  assert.deepEqual(completes(5),[2,6]);
+  assert.deepEqual(completes(6),[5]);
+});
