@@ -96,7 +96,7 @@ test('at 7bb the 33 boundary moves between 22 and 44, while at 14bb T9s and A2o 
 });
 
 test('changing blind seats can thin out A6o and 88 without uniformly tightening the range',()=>{
-  charts('six',[[16.57,18.95,2.01,9.81],[99.87,100,0,8.55],[11.99,1.03,3.9,12],[84.77,72.78,15.23,10.87],[.02461,-.00022,.00012,-.0017]]);
+  charts('six',[[16.57,18.95,2.01,9.81],[99.87,100,0,8.55],[11.99,1.03,3.9,12],[84.77,72.78,15.23,10.87],[.02461,-.00022,.00012,-.0017],[44.59,12.06,12.96,11.12],[0,56.93,100,0],[48.97,48.55,42.28,42.56]]);
   charts('eights',[[18.12,18.12,10.49,10.49],[13.13,15.04,1.88,.89],[6,.68,1.5,7.48],[48.22,43.66,0,0],[-.01029,-.00349,.02008,.14011],[67.72,4.5,34.94,72.32]]);
 });
 
@@ -192,4 +192,17 @@ test('the two ICM big blinds face the original 2.1bb price, not a rounded 2bb pr
   const [before,after]=l.nodeIds.slice(6,8).map(id=>nodes[id]);
   assert.deepEqual([before.hands['22'].freq[1],after.hands['22'].freq[3]],[1,.9995]);
   assert.equal(nodes[l.nodeIds[2]].hands['96s'].freq[1],0);
+});
+
+test('A 4bb 3bet over LJ is all-in only for the shorter of the two ICM blinds',()=>{
+  const l=article('six');
+  const replies=l.nodeIds.slice(6).map(id=>nodes[id]);
+  assert.deepEqual(replies.map(n=>n.parent),[l.nodeIds[0],l.nodeIds[2]]);
+  assert.deepEqual(replies.map(n=>n.actions.find(a=>a.code==='R4').jam),[true,false]);
+  for(const n of replies){
+    assert.equal(n.mode,'ICM');
+    assert.equal(n.actor,'BB');
+    assert.equal(n.pot,4.5);
+    assert.equal(n.line[0],'F-F-R2-F-F-F-F');
+  }
 });

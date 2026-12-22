@@ -1,11 +1,12 @@
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
 import {gap,handCombos} from '../../frequency.js';
-import {opening,premium,combos,points,ev} from './seat-evidence.js';
+import {opening,premium,versus,combos,points,ev} from './seat-evidence.js';
 
 const four='f17530-LJ',sixteen='f17531-LJ';
 const fourChip='as20-LJ',sixteenChip='f7965-LJ';
 const shortReply='br-as20-LJ-R2-F-F-F-F',deepReply='ft-7965-LJ-BB-R2';
+const icm4='ft-17530-LJ-BB-R2',icm16='ft-17531-LJ-BB-R2';
 const big='f17258-UTG+1',small='f17259-UTG+1';
 const bigChip='f8090-UTG+1',smallChip='f8064-UTG+1';
 
@@ -13,7 +14,8 @@ export const middleSeats=[
   {
     id:'seat-six',title:'大盲從 4bb 換成 16bb，LJ 的 A6o 幾乎消失，A5o 怎麼還在？',
     ...opening(17530,2,7,'A6o','raise',['22bb','換座','短碼','A5o','BB'],
-      [four,fourChip,sixteen,sixteenChip,shortReply,deepReply],{[shortReply]:'77',[deepReply]:'77'}),
+      [four,fourChip,sixteen,sixteenChip,shortReply,deepReply,icm4,icm16],
+      {[shortReply]:'77',[deepReply]:'77',[icm4]:'77',[icm16]:'77'}),
     intro:'千人賽最後八人，你在 LJ 有 22bb。前面兩家都蓋了，左邊 HJ 有 24bb，最短的 4bb 坐在大盲。手上 A🔷6☘️，打算開到 2bb。現在把 4bb 換到 CO，再把剛蓋掉的 50bb 換到你左邊，還開嗎？',
     question:'兩桌都只有 HJ 能淘汰你。碰到 24bb 跟碰到 50bb，最多都只輸 22bb，差在哪裡？',
     feedback:'對方跟你打光輸了，一次只剩 2bb，另一次還有 28bb。再往後看，兩桌都能淘汰的那個大盲，也從最多只拿走你 4bb，變成能拿走 16bb。',
@@ -44,7 +46,7 @@ export const middleSeats=[
       {title:'只補 1bb，為什麼兩個大盲走的路很不一樣？',paragraphs:[
         '這一步先回到 ChipEV。LJ 開到 2bb，HJ 到小盲都蓋，底池 4.5bb。兩個大盲都是再補 1bb 就能看翻牌。補完後，原桌只剩 2bb，換座後還有 14bb。兩家的跟注價格相同，能在後面投入的籌碼差了七倍。',
         '看大盲的 77，4bb 時全跟，16bb 時全推。再看整段牌，4bb 的大盲反而有更高的全下率。分母算的是所有輪到他的牌，4bb 的版本連 A2o 都推，16bb 的 A2o 卻全跟。',
-        '這兩筆大盲回應只算籌碼，能指出兩桌後續的差別。沒有同一路線的決賽桌回應，不能把這張圖拿來聲稱 16bb 的大盲在獎金壓力下一定會推 77。',
+        '先記住大盲的 77。下一步把它拿回 LJ，看自己還願不願意開。最後再坐回大盲，把這兩桌的獎金解放進來。',
       ],chart:chart('ChipEV，LJ 開 2bb 以後，兩位大盲怎麼防守？',()=>[
         ['4bb 平跟',rate(shortReply,'C')],['16bb 平跟',rate(deepReply,'C')],
         ['4bb 全下',rate(shortReply,'RAI')],['16bb 全下',rate(deepReply,'RAI')],
@@ -55,6 +57,29 @@ export const middleSeats=[
       ],chart:chart('決賽桌 LJ，兩手口袋對開到 2bb 比蓋多多少？',()=>['77','66'].flatMap(h=>[
         [h+' 原桌',gap(four,h,'R2','F')],[h+' 換座',gap(sixteen,h,'R2','F')],
       ]),'66 原本就接近開或蓋都可以，換座後退出。77 原本有明確的開池優勢，換座後才輪到它混合。',null,ev)},
+      {title:'回到獎金解，大盲少玩的牌原本在哪裡？',paragraphs:[
+        '還是 LJ 開到 2bb，其餘人都蓋。4bb 的大盲從 ChipEV 換成決賽桌，平跟從約 85% 降到 45%。16bb 的大盲更明顯，平跟從約 73% 降到 12%，全下比例卻還是在 11% 左右。',
+        '這時換大盲看桌上的其他人。第一桌自己只剩 4bb，是全桌最短，對 LJ 打光的風險溢價約 5.59 個百分點。第二桌有 16bb，前面剛蓋掉的 CO 才有 4bb，自己如果先出局就放棄了等他出局的機會。這桌對 LJ 的風險溢價約 14.35 個百分點。',
+        '大盲的 A2o 就是很好的例子。原桌從只算籌碼的全推，變成在獎金解裡全跟。第二桌從全跟變成全蓋。兩種變化都能讓大盲少放籌碼，只有第二種會直接把底池讓給 LJ。',
+      ],chart:chart('決賽桌，面對 LJ 開 2bb 的大盲回應',()=>[
+        ['4bb 平跟',rate(icm4,'C')],['16bb 平跟',rate(icm16,'C')],
+        ['4bb 推',rate(icm4,'R4')],['16bb 推',rate(icm16,'R16')],
+      ],'16bb 決賽桌還有約 1.66% 加到 4bb。相同籌碼的 ChipEV 用的是 6bb。換計分方式也換了再加注尺寸，兩個效果一起看。',['call','call','jam','jam'])},
+      {title:'加到 4bb，在兩桌是完全不同的動作',paragraphs:[
+        '先看 AA。兩桌拿到都加到 4bb。第一桌已經全下，LJ 只要再付 2bb 就能攤牌。第二桌還有 12bb 沒放進去，LJ 可以跟注看翻牌，也可以再把壓力丟回來。手上有 AA，對手願意繼續加注當然很好。',
+        '那 77 呢？4bb 的大盲有約 57% 直接推，其餘跟注。兩個動作的 EV 只差 0.00013。16bb 的大盲在 ChipEV 原本全推，到了決賽桌反而全部平跟，平跟比推多約 0.011。跟完手上還有 14bb，沒有必要現在就把名次押進去。',
+        '往下看一點，16bb 拿 33 和 44 卻幾乎每次都推。平跟後想讓口袋對大過翻牌上每一張公牌，44 只能碰到 2 和 3，77 則可以一路到 6。小對子先推能打掉一些有兩張高牌的組合，77 還有更多機會在翻牌後拿原本這一對繼續玩。',
+      ],chart:chart('大盲拿 77，面對 LJ 開 2bb 時直接推的比例',()=>[
+        ['4bb 籌碼',rate(shortReply,'RAI','77')],['4bb 獎金',rate(icm4,'R4','77')],
+        ['16bb 籌碼',rate(deepReply,'RAI','77')],['16bb 獎金',rate(icm16,'R16','77')],
+      ],'第一桌多推，第二桌少推。兩個盲位面對的開池範圍、能投入的金額和打輸的代價一起改變。','jam')},
+      {title:'回頭檢查，A5o 靠多擋幾組全下留在 LJ 嗎？',paragraphs:[
+        '現在只看換座後那桌，大盲有 16bb。固定他原本的策略，假設你拿 A5o 開到 2bb，扣掉底牌後約剩 131.30 組大盲直接推。換成 A6o，約 131.09 組。A5o 甚至多碰到一點全下。',
+        '大盲平跟時，A5o 的估計權益比 A6o 高約 0.42 個百分點。大盲直接推時，反而低約 0.28 個百分點。把這兩段放在一起，至少能排除「A5o 比 A6o 多擋掉很多大盲全下，所以能多開十一組」這個猜測。',
+        '回到實戰，先看 A8o 以上能穩定開，再處理這一小段邊界。只用最後一家大盲的反應，沒有辦法解釋全部差額。你還要通過左邊 50bb 的 HJ，也有打到翻牌後的選擇，而且兩手相對棄牌的 EV 都離零非常近。',
+      ],chart:chart('大盲 16bb，LJ 對大盲各段回應的估計攤牌權益',()=>['C','R16'].flatMap(code=>
+        ['A5o','A6o'].map(h=>[(code==='C'?'平跟 ':'全下 ')+h,versus(icm16,h,code,'eq')])
+      ),'扣掉底牌，按對手的組合和頻率算到河牌，平手分半。沒有加進前面幾家棄牌透露的資訊、後續下注和名次價值。')}
     ],
     transfer:'換座後整體少開，所有同花大牌也跟著退嗎？',
     resolution:'Q9s 原桌全蓋，換座後反而約開三成。只算籌碼也從約一成開變成全開。把這手跟 A6o 放在一起，就能看出兩桌的開池範圍各有對方沒放進來的牌。',
