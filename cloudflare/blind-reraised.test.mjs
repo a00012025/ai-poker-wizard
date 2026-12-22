@@ -106,3 +106,18 @@ test('the rare 20bb non-all-in 3bet still reaches A97; pairing the board, a diam
   game('9h7d','AsAc',[0,0,44]);
   assert.deepEqual([top('Td'),two('Td'),top('3s'),two('3s'),set('7d'),set('Td')],[1,-1,1,-1,-1,1]);
 });
+
+test('on the same 876 more straights can mean fewer nuts, and the lower straight flush can lose',()=>{
+  const l=study('lower',80,'3bet','oop','run','54s');
+  assert.deepEqual(plot(l,0),[34.4,38.37,16.3,26.27]);
+  assert.deepEqual(plot(l,1),[5.6,6.59,4.1,2.13]);
+  assert.deepEqual(plot(l,2),[6.712,1.104,0,1.72]);
+  assert.deepEqual(plot(l,3),[4.95,.45,.45,.45]);
+  assert.deepEqual(plot(l,4),[90.98,90.45,91.64]);
+  assert.deepEqual(plot(l,5),[36.34,44.88,37.27,36.02]);
+  const game=river(l);
+  const eight=game('5h4h','Ts9s',[9,0,35]),ten=game('5h4h','Th9h',[0,0,44]);
+  const full=game('5h4h','7s6s',[1,0,43]);
+  game('5s4s','Ts9s',[0,0,44]);
+  assert.deepEqual([eight('7h'),ten('7h'),full('7h'),full('Ah')],[1,-1,1,-1]);
+});

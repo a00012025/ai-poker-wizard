@@ -33,6 +33,7 @@ import {deepSeatTens,deepSeatHearts} from './deep-seats.js';
 import {deepSeatHighs} from './deep-seats-high.js';
 import {deepSeatLows} from './deep-seats-low.js';
 import {blindJack,blindMiddle} from './blind-reraised-pairs.js';
+import {blindLower} from './blind-reraised-straights.js';
 import {blindAceFlat,blindAceNine} from './blind-reraised-aces.js';
 import {sb25Lessons} from './sb25-lessons.js';
 import {sb25Flats} from './sb25-flat.js';
@@ -127,8 +128,8 @@ export const topics=[
     name:'40bb，小盲開到 3.5bb 以後',summary:'從 AA2 的葫蘆、KQJ 的最大順，一路看到 A98 上兩種 76。每次只換一張牌，對照兩家的範圍、下注尺寸和真正輪到大盲的次數。'},
   {key:'small-depth-density',list:smallDeepLessons,
     name:'60 到 100bb，同樣開到 4bb',summary:'AK 少了三分之一，頂兩對的占比怎麼沒變？從 J62 與 T62 多出來的卡順、會輸給皇家同花順的 98，看到 654 面對過牌時還能排除哪些牌。'},
-  {key:'reraise-depth-blind-jack',list:[blindJack,blindMiddle],
-    name:'兩盲再加注，翻牌還有哪些對子？',summary:'先看 J52 上兩人各有幾組頂對，換掉紅心再追一張河牌。接著看 4bet 底池，大盲少跟一手 87s，為什麼同一張翻牌上 AA 和 KK 想要的結果不同？'},
+  {key:'reraise-depth-blind-jack',list:[blindJack,blindLower,blindMiddle],
+    name:'兩盲再加注，頂對、小順和超對怕什麼？',summary:'數完 J52 的頂對，再看 876 上小盲的同花順為什麼會輸。最後換成 4bet 底池，大盲少跟一手 87s，為什麼 AA 和 KK 想要的結果不同？'},
   {key:'reraise-depth-blind-ace-flat',list:[blindAceFlat,blindAceNine],
     name:'A97，從頂對到兩對',summary:'大盲的底兩對怎麼輸給一手 AK？把 20bb 換到 50bb，再看 80bb 的 4bet 底池，頂兩對怎麼會被一張 J 影響。'},
   {key:'sb25-top-set',list:sb25Flats,
