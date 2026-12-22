@@ -9,9 +9,9 @@ import argparse
 from pathlib import Path
 
 from scripts.study_equity import _cache_path
-from scripts.study_matchup_replay import STUDY, _load, _write, check_target
 from src.study.check_reach import supplement
 from src.study.matchup_replay import InvalidReport
+from src.study.report_files import STUDY, check_target, load_report, stage_reports
 
 
 def main(argv=None):
@@ -31,20 +31,20 @@ def main(argv=None):
             check_target(target, path, (args.base,), args.verify)
         if not args.verify and target.resolve().is_relative_to(STUDY.resolve()):
             parser.error("write a separate preview outside the public data")
-        jobs = _load(args.replay_dir / "worklist.json")
-        base = _load(args.base)
+        jobs = load_report(args.replay_dir / "worklist.json")
+        base = load_report(args.base)
         nodes = {}
         for name in ("nodes", "depths", "blinds", "duels"):
-            table = _load(STUDY / f"{name}.json")
+            table = load_report(STUDY / f"{name}.json")
             if not nodes.keys().isdisjoint(table):
                 parser.error("duplicate preflop node identifier")
             nodes.update(table)
 
         def read(i):
-            return _load(args.replay_dir / f"{i:03d}.json")
+            return load_report(args.replay_dir / f"{i:03d}.json")
 
         def load(**params):
-            entry = _load(_cache_path(args.points_dir, params))
+            entry = load_report(_cache_path(args.points_dir, params))
             if entry["is_null"] is not False:
                 raise InvalidReport("unverified cache record")
             return entry["response"]
@@ -59,17 +59,17 @@ def main(argv=None):
         if pending and args.require_complete:
             parser.error("unverified exclusions remain")
         if args.verify:
-            if result != _load(target):
+            if result != load_report(target):
                 parser.error("supplement differs from replay")
         else:
             if target.exists():
-                previous = _load(target)
+                previous = load_report(target)
                 if (
                     not isinstance(previous, dict)
                     or not previous.items() <= result.items()
                 ):
                     parser.error("previously verified scope changed or missing")
-            _write([(target, result)])
+            stage_reports([(target, result)])
     except InvalidReport as exc:
         parser.error(str(exc))
     except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError):

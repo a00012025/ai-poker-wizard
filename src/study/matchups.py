@@ -26,10 +26,12 @@ def compact(summary):
     return {k: summary[k] for k in ("bet", "small", "eq", "ev", "board", "exampleBet")}
 
 
+def flop_key(line, checked):
+    return f"{line['depth']:g}-{line['opener']}-{'ip' if checked else 'bb'}"
+
+
 def saved(data, source_line, checked):
-    depth, opener = source_line["depth"], source_line["opener"]
-    role = "ip" if checked else "bb"
-    entry = data.get(f"{depth}-{opener}-{role}")
+    entry = data.get(flop_key(source_line, checked))
     if not entry or entry["tree"] != source_line["gametype"]:
         return
     if parse_qs(urlparse(entry["url"]).query)["preflop_actions"] != [
