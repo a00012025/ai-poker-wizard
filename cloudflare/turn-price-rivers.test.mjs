@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
+import {turnPriceReraised} from './study/content/turn/turn-price-reraised.js';
 import {turnPriceDepth} from './study/content/turn/turn-price-depth.js';
 import {turnPriceSeats} from './study/content/turn/turn-price-seats.js';
 import {answers} from './study/content/turn/turn-responses.js';
@@ -251,4 +252,75 @@ test('two A8s see the same subset of 17.3bb raises after excluding both aces, bu
   assert.deepEqual(['Ad8d','Ac8d'].map(h=>equity(l,h,kept[0])),[40.8,54.6]);
   replay(l,'Ac8d','8c6d',[7,36,1]);
   replay(l,'Ac8d','7c2c',[6,0,38]);
+});
+
+const reraised=name=>turnPriceReraised.find(l=>l.id==='turn-price-reraised-'+name);
+
+test('QQ can still call the c-bettor’s check-shove even if he stops turning JJ into a shove',()=>{
+  const l=reraised('queens'),h='QsQc';
+  const rest=replies(l,h,'RAI').filter(r=>r.combo[0]+r.combo[2]!=='JJ');
+  assert.equal(equity(l,h,rest),54.6);
+  assert.ok(body(l).includes('54.6%'));
+  replay(l,h,'JdJc',[42,0,2]);
+  replay(l,h,'AsAc',[0,0,44]);
+});
+
+test('AK and AQ without clubs make up nearly half of BB folds against diamond KJ',()=>{
+  const l=reraised('diamonds'),folds=replies(l,'KdJd','F');
+  const high=folds.filter(r=>/^A[hsd][KQ][hsd]$/.test(r.combo));
+  assert.equal(round(100*mass(high)/mass(folds),1),44.4);
+  assert.ok(body(l).includes('44.4%'));
+  replay(l,'KdJd','AsKs',[3,4,37]);
+  replay(l,'KcJc','AsKs',[44,0,0]);
+});
+
+test('small check-raises include sets, weaker pairs and active draws with different river risks',()=>{
+  const l=reraised('small-raise');
+  const small=replies(l,'JsJh','R13.45');
+  const sets=small.filter(r=>['AA','66','22','99'].includes(r.combo[0]+r.combo[2]));
+  assert.equal(round(100*mass(sets)/mass(small),1),42.1);
+  replay(l,'JsJh','4d4c',[42,0,2]);
+  replay(l,'JsJh','8h7h',[36,0,8]);
+  replay(l,'JsJh','6h6d',[2,0,42]);
+  replay(l,'AhKh','6h6d',[0,0,44]);
+});
+
+test('a single KQ combo moved to pure check-jam crosses the no-club QQ threshold',()=>{
+  const l=reraised('club'),h='QsQd';
+  const jams=replies(l,h,'RAI');
+  const target=jams.find(r=>r.combo==='KhQc');
+  const full=suitDecision(l.replyStudy.id,target.combo).reach;
+  const raise=full-target.reach;
+  const rates=showdownRates('7d6c5c9c',h,jams.map(r=>r.combo));
+  const cost=mass(jams)*14.2,points=jams.reduce((s,r,i)=>s+r.reach*62.5*rates[i],0);
+  const one=62.5*rates[jams.indexOf(target)]-14.2;
+  assert.equal(round((cost-points)/one),.15);
+  assert.equal(round((points-cost+one*raise)/(mass(jams)+raise)),.22);
+  assert.ok(body(l).includes('0.22bb'));
+  replay(l,'QsQc','6h6d',[10,3,31]);
+  replay(l,'QsQd','6h6d',[2,4,38]);
+});
+
+test('after removing sets and eights, AA against HJ is very close to its equity against BB without kings',()=>{
+  const l=reraised('shoves'),h='AsAd';
+  const bets=range(l,'BB',h).filter(r=>r.key!=='KK');
+  const id='hj3-7d6c5c-X-vs-R3p8-C-9c-vs-RAI';
+  const jams=legalReplies(h,jointDeal(id).find(p=>p.pos==='HJ').rows);
+  const rest=jams.filter(r=>!r.key.includes('8')&&!['55','66','77','99'].includes(r.key));
+  assert.deepEqual([equity(l,h,bets),equity(l,h,rest)],[71.9,73.5]);
+  replay(l,h,'KhKd',[38,4,2]);
+  replay(l,h,'KhKc',[30,3,11]);
+});
+
+test('AA with the ace of clubs never shoves in the T9 example. The interactive comparison uses real KK instead',()=>{
+  const l=reraised('kickers'),id=l.replyStudy.id;
+  const bb=source(l,'BB');
+  assert.ok(bb.some(r=>r.combo==='AsAd'));
+  assert.ok(!bb.some(r=>r.combo.includes('Ac')&&r.combo[0]+r.combo[2]==='AA'));
+  assert.match(l.sections[2].chart.label,/假設.*A❤️A☘️/);
+  const rates=['Ts9s','Qs9s','ThTd'].map(h=>splitEquity(id,h,c=>c[0]==='8'));
+  assert.deepEqual(rates,[[25.6,92.1],[25.9,45.6],[20,92.2]]);
+  replay(l,'Ts9s','KhKc',[7,0,37]);
+  replay(l,'Qs9s','KhKc',[4,3,37]);
+  replay(l,'ThTd','KhKc',[4,0,40]);
 });
