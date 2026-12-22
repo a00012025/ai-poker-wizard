@@ -7,6 +7,7 @@ import {buttonDepthPaired} from './button-depth-paired.js';
 import {raiseLastLessons} from './raise-last-lessons.js';
 import {buttonDepthShort} from './button-depth-short.js';
 import {checkReachLessons} from './check-reach-lessons.js';
+import {smallDepthLessons} from './small-depth-lessons.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
@@ -61,6 +62,8 @@ export const topics=[
     name:'大盲過牌後，BTN 能多常打小注？',summary:'A75 和 K86 都多了順子聽牌，過牌和下大各增加多少？最後拿紅心 98，算出翻到同花順卻還得怕一張紅心的原因。'},
   {key:'button-depth-nines',list:buttonDepthPaired,
     name:'從九高散面到公牌三條',summary:'找出 963 容易少算的聽牌，再看 644 的踢腳為什麼從 5 換成 A，對整個開池範圍反而少贏。最後算 KQQ 和 QQ2 各自的葫蘆。'},
+  {key:'small-depth-pairs',list:smallDepthLessons,
+    name:'40bb，小盲開到 3.5bb 以後',summary:'從 AA2 的葫蘆、KQJ 的最大順，一路看到 A98 上兩種 76。每次只換一張牌，對照兩家的範圍、下注尺寸和真正輪到大盲的次數。'},
   {key:'blind-flop-ace',list:flopBlindLessons,
     name:'兩盲單挑，翻前換條路再看翻牌',summary:'SB 補盲、BB 加注或 SB 自己開池。同樣是這兩個人，哪些強牌走到了翻牌？'},
   {key:'same-flop-jack',list:sameFlopLessons,
