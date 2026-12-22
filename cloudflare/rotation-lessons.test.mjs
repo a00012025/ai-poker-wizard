@@ -28,7 +28,7 @@ test('each comparison opens the two seats described by the article and has a mat
     assert.equal(main.line[0],Array(h).fill('F').join('-'));
     for(const ref of l.nodeIds){
       assert.equal(nodes[ref].stage,'FT',ref);
-      assert.ok(nodes[ref].hands[l.focus],ref);
+      assert.ok(nodes[ref].hands[l.focusByNode?.[ref]??l.focus]?.reach>0,ref);
     }
   }
 });
@@ -107,4 +107,40 @@ test('a decision table linked from a final-table article selects the featured ha
   assert.ok(studyText(link).includes(link+')'));
   const pressure=lesson('rotation-lojack');
   assert.ok(studyText('/study/lesson/'+pressure.id).includes('/study/strategy/t1053/2/0/LJ/A9o/raise.md)'));
+});
+
+test('the shift to UTG sheds T9o calls in the BB even as the opener gives up A9o',()=>{
+  const id='rotation-lojack';
+  assert.deepEqual(values(id,4),[6.27,24.02,37.97]);
+  for(const [i,key] of ['t1053-BB-LJ','t1377-BB-LJ','t1560-BB-UTG'].entries()){
+    assert.equal(nodes[key].parent,lesson(id).nodeIds[i]);
+    assert.equal(nodes[key].pot,4.5);
+  }
+});
+
+test('the 90bb cutoff trades away almost ten combinations of A2o while opening the small pair',()=>{
+  assert.deepEqual(values('rotation-cover',4),[.55,6,11.66,2.08]);
+});
+
+test('the button can turn A9o into a shove over 5bb and BB folds all its residual A6o',()=>{
+  const id='rotation-button';
+  assert.deepEqual(values(id,4),[75.4,84.46,20.18,14.32]);
+  assert.deepEqual(values(id,5),[49.14,26.66,49.28,26.6]);
+  const md=studyText('/study/lesson/'+id);
+  for(const k of ['t1053','t1377']){
+    const bb=nodes[k+'-BB-BTN4-jam'];
+    assert.equal(bb.line[0],'F-F-F-F-F-R2-F-R5-RAI');
+    assert.equal(bb.hands.A6o.freq[0],1);
+    assert.equal(bb.hands.A9o,undefined);
+    assert.ok(md.includes('/spot/'+k+'-BB-BTN4-jam/A6o.md)'));
+  }
+});
+
+test('the 40bb CO with a 45bb BB can open 22 at a low price but never jams 40bb',()=>{
+  assert.deepEqual(values('rotation-bounty',4),[6.97,93.03,63.82,0]);
+  const base=nodes['k17128-CO'],other=nodes['f17134-CO'];
+  assert.deepEqual(nodes['f17638-CO'].stacks,other.stacks);
+  const bundles=n=>n.stacks.map((s,i)=>[s,n.bounties[i]]).sort(([a],[b])=>a-b);
+  assert.deepEqual(bundles(base),bundles(other));
+  assert.equal(other.actions.find(a=>a.jam).freq,0);
 });
