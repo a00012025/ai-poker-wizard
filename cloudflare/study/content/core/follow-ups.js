@@ -31,8 +31,8 @@ export const followUps={
   'defence-sb-jacks':[['sb-ten','加注後遇到推'],['jam-jack','換開池者看'],['sb25-jack','小盲拿 QJo 推誰']],
   'defence-button-trap':[['hj-co-tens','換到 CO'],['sb-aces','換到小盲']],
   'defence-sb-depth':[['sb-six','比較棄牌率'],['deny-six','只換開池者'],['sb25-sevens','口袋對小一點改拿 77']],
-  'defence-sb-pairs':[['sb25-sevens','把 55 換成 77'],['sb25-low','小盲有沒有留下 TT']],
-  'defence-sb-connectors':[['sb25-nines','換成同花 A 看誰會跟'],['sb25-jack','往後再移一個位置']],
+  'defence-sb-pairs':[['sb25-top-set','接著發 542'],['sb25-sevens','把 55 換成 77'],['sb25-low','小盲有沒有留下 TT']],
+  'defence-sb-connectors':[['sb25-bottom-straight','平跟後翻出 876'],['sb25-nines','換成同花 A 看誰會跟'],['sb25-jack','往後再移一個位置']],
   'field-seats':[['utg-flat','比較整體防守'],['small-blind-reraise','換成 LJ 開池']],
   'field-lojack':[['small-blind-reraise','換到後位'],['hj-co-ace','再加深碼量']],
   'field-hijack':[['squeeze-trap','跟注後再推'],['field-squeeze-ten','看擠壓者的牌']],
@@ -55,7 +55,7 @@ export const followUps={
   'defence-opener-kq':[['jam-seats','換加注位置'],['sb-queen','看小盲怎麼推']],
   'defence-four-ak':[['four-small','小加後怎麼打'],['deep-button-aq','全下後誰會接']],
   'defence-five-aq':[['deep-blind-forty','看大盲怎麼加'],['deep-opener-returns','改拿 AKo']],
-  'defence-cold-nines':[['cold-sixes','小盲直接推'],['third-cold-blinds','泡沫期看兩盲']],
+  'defence-cold-nines':[['cold-sixes','小盲直接推'],['third-cold-blinds','泡沫期看兩盲'],['sb25-eights','換開池者拿 99']],
   'field-four':[['hj-co-nines','面對小 4bet'],['deep-early-tens','加深到 100bb']],
 
   'squeeze':[['squeeze-blinds','換到小盲'],['squeeze-origin','換到大盲'],['squeeze-thirty-ak','細看 AK']],
@@ -215,7 +215,7 @@ export const followUps={
   'middle-short-kings':[['middle-short-kickers','再看 87s 的中對'],['middle-short-straights','把 65s 換到三連張']],
   'board-lead':[['lead-jam','換按鈕位接推'],['flop-depth-shove','改拿 K8'],['button-depth-straights','碼量再加深']],
   'board-two-pair':[['bb-flop-gaps','從兩對換頂對'],['draw-aces','對手加大尺寸'],['reraise-depth-nine','換 3bet 池的 A9o']],
-  'board-six-on-pairs':[['open-boundary-qq6','同樣是 QQ6'],['same-flop-pair','同樣是 J88']],
+  'board-six-on-pairs':[['open-boundary-qq6','同樣是 QQ6'],['same-flop-pair','同樣是 J88'],['sb25-boats','99 翻到葫蘆']],
 
   'oop-field':[['utg-caller','換平跟位置'],['short-report-gap','拉回整組牌面']],
   'board-cold-call':[['short-report-jack','從 J 高換 T 高'],['deep-flat-overpairs','追蹤翻前 AA']],
