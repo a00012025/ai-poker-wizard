@@ -1,4 +1,7 @@
-import {bigBlindReshove,blockingFolds,facingDeuces,freeFlop,inducingJam} from './limp-comparisons.js';
+import {
+  againstWideCalls,bigBlindReshove,blockingFolds,bountyChips,
+  bubbleCallers,facingDeuces,freeFlop,inducingJam,
+} from './limp-comparisons.js';
 import {available} from '../../hand-classes.js';
 import {handCombos,handEV,gap,pct} from "../../frequency.js";
 import {opposition} from '../../opposition.js';
@@ -179,6 +182,7 @@ export const blinds = [
           insight:"JTs 要等到大盲加到 4bb 才改推，A5s 對小尺寸就已經推得更好。兩手面對同樣的價格，差別要從被接以後各自遇到什麼牌找起。"
         },
       },
+      againstWideCalls,
     ],
     rule:"先算小盲跟完的底池和後手，再換到大盲的位置算接推要補多少。小盲跟得越貴，大盲接推反而可能越便宜。",
     transfer:"那拿 AA 對 4bb 也想直接推嗎？",
@@ -467,6 +471,7 @@ export const blinds = [
           insight:"大盲推的 22 比 AKo 多，AQo 則完全沒推。看見極窄的全下範圍，先找出哪些強牌會用小尺寸加注，才知道該拿什麼牌估算接推的價值。"
         },
       },
+      bubbleCallers,
     ],
     rule:"要把 raise call 當成實戰規則，先查這手牌原本多常開池，再查對手多常推回來。兩步都很少發生時，記得保留條件。",
     transfer:"決賽桌若對方只加到 11.5bb，AQo 還想用平跟便宜看 Flop 嗎？",
@@ -530,6 +535,7 @@ export const blinds = [
           insight:"55 被跟時比 22 更常贏，卻更想平跟。攤牌勝率只涵蓋全下被接的結果，平跟看翻牌也有自己的價值。"
         },
       },
+      bountyChips,
     ],
     rule:"先把全下分成對手棄牌和接推兩種結果，再比較平跟。最後把上一輪補盲的比例乘回來，才知道對方會看到幾組牌。",
     transfer:"如果大盲從 34bb 增加到 38bb，小盲還有 36bb，能繼續把這個推當成相同的風險嗎？",
