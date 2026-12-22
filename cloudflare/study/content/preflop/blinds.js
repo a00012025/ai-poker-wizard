@@ -1,4 +1,4 @@
-import {bigBlindReshove,freeFlop,inducingJam} from './limp-comparisons.js';
+import {bigBlindReshove,blockingFolds,facingDeuces,freeFlop,inducingJam} from './limp-comparisons.js';
 import {available} from '../../hand-classes.js';
 import {handCombos,handEV,gap,pct} from "../../frequency.js";
 import {opposition} from '../../opposition.js';
@@ -250,7 +250,7 @@ export const blinds = [
   {
     id:"limp-shove",title:"30bb 拿 22，直接推跟等他加注再推差多少？",
     tags:["ChipEV","BvB","20bb","30bb","50bb","limp jam","SB","BB"],
-    nodeIds:["c20-SB","c30-SB","c30-BB-limp","bc30-C-R3.5","bc30-C-R3.5-RAI","bc30-C-RAI","c50-SB","bc50-C-R3.5"],
+    nodeIds:["c20-SB","c30-SB","c30-BB-limp","bc30-C-R3.5","bc30-C-R3.5-RAI","bc30-C-RAI","c50-SB","bc50-C-R3.5","c50-BB-limp","bc50-C-R3.5-RAI"],
     intro:"20bb 時，前面都蓋到小盲，22 純推。到了 30bb，22 改成先補盲。這手牌還願意打光嗎？要看大盲補了多少籌碼進來。",
     question:"大盲加到 3.5bb，小盲的 22 最常怎麼打？",
     feedback:"先補盲，遇到 3.5bb 再推。只有走到這一步才是純推，大盲有約 58% 一開始就過牌看 Flop 了。",
@@ -294,7 +294,7 @@ export const blinds = [
         title:"50bb 的 22 偶爾還推，55 也可以比照辦理嗎？",
         paragraphs:[
           "讓大盲維持加到 3.5bb，小盲這次有 50bb。22 有一半多直接推，33 卻都跟。先把兩個選項的 EV 相減，再沿著 44、55 往上看。",
-          "就算沒有中暗三條，55 也可能靠現有的牌力收池。假設翻牌 8、4、3，對手拿 A4。小盲拿 55 還領先，拿 22 已經落後。現在讓 A4 棄牌，兩手放棄的翻後機會就不同。這只是用一個可能的翻牌說明差別，沒有假設大盲每次拿 A4 都會先加注。"
+          "就算沒有中暗三條，55 也可能靠現有的牌力收池。大盲拿 A4o 有 24% 加到 3.5bb，約 2.88 組，碰到小盲推都會蓋。若小盲改跟，假設翻牌 8、4、3，小盲拿 55 還領先 A4o，拿 22 已經落後。讓 A4o 棄牌，兩手放棄的翻後機會就不同。A4s 在這裡全過牌，這四組不該放進比較。"
         ],
         chart:{
           label:"50bb，補盲遇到 3.5bb，直接推減去跟注",unit:"bb",colors:null,
@@ -302,6 +302,7 @@ export const blinds = [
           insight:"22 和 33 的全下頻率差超過一半，兩手改跟的代價卻都很小。到了 55，硬推會少賺約 0.2bb。實戰要省力，先分清哪些牌一定要留下平跟。"
         },
       },
+      facingDeuces,
     ],
     rule:"準備用小對子 limp jam，先算能贏多少死錢，再拆開大盲的接推範圍，看兩高張和更大的口袋對各占多少。",
     transfer:"兩家從 30bb 加深到 50bb，22 改用平跟，是因為直接推開始虧損嗎？",
@@ -546,7 +547,7 @@ export const blinds = [
         title:"補到 25bb 到底會剩多少？",
         paragraphs:[
           "小盲已經放了 11bb，補 14bb 後底池 51bb，後手各 55bb。TT 在低張面還能領先不少兩高張。AA 平跟有 55.383bb，推有 55.401bb，面對這麼大的底池，兩者差距很小。",
-          "AKo 各擋掉大盲一半的 AA、KK 組合。只看自己的底牌，翻牌完全沒有 A 或 K 的機率是 44 × 43 × 42 ÷（50 × 49 × 48）≈ 67.6%。小盲沒位置，底池又跟後手差不多大，沒中時可能很難繼續。翻前推能避開這個難題。不過這項試算沒考慮大盲加到 25bb 的牌張分布，沒中也不代表一定輸。",
+          "先別急著替 AKo 算擋了幾組 AA。大盲拿 AA 面對 11bb 全都平跟，根本沒加到 25bb。這條線上，小盲手裡的 K 仍能擋掉一半 KK。只看自己的底牌，翻牌完全沒有 A 或 K 的機率是 44 × 43 × 42 ÷（50 × 49 × 48）≈ 67.6%。小盲沒位置，底池又跟後手差不多大，沒中時可能很難繼續。翻前推能避開這個難題。不過這項試算沒考慮大盲加到 25bb 的牌張分布，沒中也不代表一定輸。",
           "大盲拿 QJo，加到 25bb 以後還有機會蓋掉嗎？回到他面對 11bb 的決定，約三成二的 QJo 會加到 25bb。小盲再推，QJo 硬接比蓋少 8.483bb。AKo 推，讓兩張都可能反超自己的牌退出。改拿 AA，反倒希望對手翻到 Q 或 J，能再多付一些。",
         ],
         chart:{label:"SB 補盲回加到 11bb，再遇到 25bb，推減跟的 EV",unit:"bb",rows:[["TT",-0.191],["AKo",4.748],["AA",0.018]]},
@@ -581,6 +582,7 @@ export const blinds = [
           insight:"扣牌以前，大盲的 AKo 比 QQ 多，扣完順序就反過來了。手裡的 K 會移除一半的 KK，也會跟 A 一起減少對方拿相同兩張高牌平分底池的機會。"
         },
       },
+      blockingFolds,
     ],
     rule:"深碼打到 4b，先指出誰還有機會讓對方棄牌，跟注後剩幾倍底池，再把打光與保留翻後決策分開比。",
     transfer:"回到第一條線，小盲從 11bb 推到 80bb。大盲拿 AKo 也要補 54bb 嗎？",
