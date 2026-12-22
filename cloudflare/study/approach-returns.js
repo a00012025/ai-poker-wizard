@@ -9,7 +9,7 @@ const amount=(n,m)=>m.code==='C'?1:m.code==='RAI'?n.stacks[n.positions.indexOf(m
 
 function branch(n){
   const {actor,line}=n;
-  if(n.board||n.street!=='preflop'||!['SB','CO','BTN'].includes(actor)||
+  if(n.board||n.street!=='preflop'||actor==='BB'||
     !line[0]?.includes('R')||String(n.positions)!==String(seatOrder))return;
   const moves=events(n).filter(e=>e.code!=='F');
   if(!moves.length||moves.length>2)return;
@@ -25,11 +25,11 @@ function branch(n){
     return {group:'面對後位大額開池',spot:actor+'-vs-'+seat+'-'+price,first:true,shove:first.jam,seat,size,
       title:actor+' 對 '+seat+' '+action};
   }
-  if(actor!==seat||!['CO','SB'].includes(actor)||last.seat!=='BB')return;
+  if(actor!==seat||last.seat!=='BB')return;
   const limp=first.code==='C';
   if(limp&&seat!=='SB'||!limp&&(!first.code.startsWith('R')||first.jam))return;
   const start=limp?'limp':amount(n,first);
-  return {group:actor==='CO'?'CO 面對大盲再加注':'盲位戰回到小盲',
+  return {group:actor==='SB'?'盲位戰回到小盲':actor+' 面對大盲再加注',
     spot:actor+'-reply-'+start+'-'+price,
     title:actor+(limp?' 補盲':' 開 '+bb(start))+'，BB '+action};
 }
@@ -43,7 +43,7 @@ function connected(node,nodes){
     if(!p||p.board||p.mode!==node.mode||p.stage!==node.stage||p.gametype!==node.gametype||
       String(p.stacks)!==String(node.stacks)||String(p.positions)!==String(node.positions))return false;
     const prior=p.line[0],prefix=prior?prior+'-':'';
-    if(!node.line[0].startsWith(prefix))return false;
+    if(!node.line[0].startsWith(prefix)||events(node)[prior?prior.split('-').length:0]?.seat!==p.actor)return false;
     const [action,...pass]=node.line[0].slice(prefix.length).split('-');
     if(!action||direct&&pass.length||pass.some(c=>c!=='F')||
        !p.actions.some(a=>a.code===action&&a.freq>0))return false;
@@ -57,7 +57,8 @@ export function returnIndex(nodes){
   const points=new Map(),index=new Map();
   for(const [id,node] of Object.entries(nodes)){
     const extra=branch(node);
-    if(!extra||!connected(node,nodes))continue;
+    if(!extra||!node.actions?.some(a=>a.freq>0)||
+       !node.actions.every(a=>Number.isFinite(a.freq))||!connected(node,nodes))continue;
     const key=decisionKey(node);
     points.set(key,points.has(key)?null:{id,node,extra});
   }

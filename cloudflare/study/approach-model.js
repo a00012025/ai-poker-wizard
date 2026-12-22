@@ -62,7 +62,12 @@ function allTracks(){
       addLine(spot,points);
     }
     for(const {spot,points} of firstResponses(replies,set,core))addLine(spot,points,true);
-    for(const {extra,points} of returnsAt(returns,set,core))addLine(extra.spot,points,false,extra);
+    // The button already has a full timeline. Keep new exact-price responses
+    // without repeating a group already offered by the main decision menu.
+    const listed=new Set([...lines.values()].flatMap(row=>row.points.map(p=>p.id)));
+    for(const {extra,points} of returnsAt(returns,set,core)){
+      if(points.some(p=>!listed.has(p.id)))addLine(extra.spot,points,false,extra);
+    }
     if(lines.size)result.set(track,lines);
   }
   if(result.size===Object.keys(tracks).length)index=result;
@@ -182,10 +187,10 @@ function measure(point,hand,metric){
   return {...point,hero,villain,opponent,...risk,reverse,mix,total,rate,reach,count,ev,metric};
 }
 
-// On a first response only the opener and the seats yet to act are live.
-function exposureToOpen({hero,villain,node:{stacks,positions}}){
+// After action returns from the big blind the other six players have folded.
+function headsUpRisk({hero,villain,node:{stacks,positions}},returned){
   const effective=Math.min(stacks[hero],stacks[villain]);
-  const behind=positions.filter((s,i)=>i>hero&&stacks[i]>=stacks[hero]);
+  const behind=returned?[]:positions.filter((s,i)=>i>hero&&stacks[i]>=stacks[hero]);
   return {effective,left:stacks[hero]-effective,behind};
 }
 
@@ -196,7 +201,7 @@ export function inspectApproach(state){
   const priceChange=reference?prices(current.node)!==prices(reference.node):null;
   const primary=points.filter(p=>core.has(p.step));
   const overlap=reference?actionOverlap(reference.node,current.node,state.metric):null;
-  const exposure=state.defence||state.extra?.first?exposureToOpen(current):undefined;
+  const exposure=state.defence||state.extra?headsUpRisk(current,state.extra&&!state.extra.first):undefined;
   const price=state.extra?priceToContinue(current.node):undefined;
   const parallel=state.match?measure(state.match,state.hand,state.metric):undefined;
   return {...state,current,reference,points,primary,priceChange,overlap,exposure,price,parallel};

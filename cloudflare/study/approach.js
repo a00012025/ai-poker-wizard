@@ -37,11 +37,11 @@ const typeColor=dir=>dir>=0?'var(--call-light)':'var(--coral)';
 const diffText=delta=>delta==null?'無法對照':Math.abs(delta)<.0005?'變化不到 0.1 個百分點':
   (delta>0?'增加 ':'減少 ')+(100*Math.abs(delta)).toFixed(1)+' 個百分點';
 
-function seatStrip({current:{node:n,hero,villain},exposure}){
+function seatStrip({current:{node:n,hero,villain},exposure,extra}){
   const largest=Math.max(...n.stacks);
   return n.positions.map((seat,i)=>{
     const role=i===hero?'seat-now':i===villain?'seat-against':'';
-    const status=!exposure?'':i<hero&&i!==villain?' data-out':
+    const status=!exposure?'':!role&&(i<hero||extra&&!extra.first)?' data-out':
       exposure.behind.includes(seat)?' data-covers':'';
     const length=100*n.stacks[i]/largest;
     return `<span class="${role}"${status} style="--length:${length}%">${seat}<b>${n.stacks[i]}</b></span>`;

@@ -1,4 +1,5 @@
 import {approachPath,approachState,inspectApproach,moveApproach,metricName,stepName,stageLabel,tracks} from './approach-model.js';
+import {exposure as duelExposure} from './pressure-pair.js';
 import {priceReading} from './approach-returns.js';
 import {openerComparison} from './approach-shift.js';
 import {pct,historyText} from './notation.js';
@@ -10,8 +11,9 @@ export const heroName=p=>p.node.actor+' '+p.node.stacks[p.hero]+'bb';
 export const priceMenu=p=>p.node.actions.map(a=>actionLabel(a,p.node)).join('、');
 export const rpValue=p=>p.rp==null?'缺資料':+(100*p.rp).toFixed(2)+' 個百分點';
 export const missingStages=d=>d.missing.length?'這條線尚未收錄 '+d.missing.map(stepName).join('、')+'。':'';
-export function exposureNote({exposure,current:{opponent,node}}){
+export function exposureNote({exposure,extra,current:{opponent,node,hero,villain}}){
   if(!exposure)return '';
+  if(extra&&!extra.first)return duelExposure(node,hero,villain);
   const {left,behind,effective}=exposure;
   const risk=left?'輸了還剩 '+left+'bb':'輸了就出局';
   const later=behind.length?'身後的 '+behind.join('、')+(left?' 能':' 也能')+'讓 '+node.actor+' 出局。':
