@@ -903,7 +903,7 @@ test('one opening hand crosses seats and stacks without changing the 13×13 orie
   await page.keyboard.press('ArrowLeft');
   assert.equal(await map.locator('[aria-pressed=true][data-cross]').getAttribute('data-cross'),'BTN,100');
   await page.locator('.opening-map [data-book=single]').click();
-  assert.equal(await map.locator('[data-cross]').count(),23*7);
+  assert.equal(await map.locator('[data-cross]').count(),24*7);
   assert.equal(await at('UTG',17).count(),0);
   await at('UTG',20).click();
   assert.match(await page.locator('.opening-key').innerText(),/Single Size.*UTG.*20bb.*KQs.*2bb/s);

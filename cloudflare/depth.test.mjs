@@ -95,7 +95,7 @@ test('all complete supplemental openings are searchable by exact table and hand'
       }
     }
   }
-  assert.deepEqual(published.sort((a,b)=>a-b),[11,13,15,16,19,20,22,25,26,28,30,32,35,38,40,45,50,55,60,70,130,160,200]);
+  assert.deepEqual(published.sort((a,b)=>a-b),[10,11,13,15,16,19,20,22,25,26,28,30,32,35,38,40,45,50,55,60,70,130,160,200]);
   assert.deepEqual(bookDepths('single'),published);
 });
 
