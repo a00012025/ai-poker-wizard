@@ -20,6 +20,19 @@ test('discoverable stage pages include the price, direction of RP, all eight sta
   for(const path of approachCases())assert.ok(list.includes('/study/'+path),path);
 });
 
+test('the directory includes the unique 4.5bb price and identifies the example hand before following a link',()=>{
+  const list=studyText('/study/index/approach').split('\n');
+  for(const scene of ['UTG-reply-2-4.5','BB-vs-UTG-2-4.5-15-jam']){
+    const line=list.find(s=>s.includes('/approach/far/'+scene+'/180/'));
+    assert.ok(line,scene);
+    const path=line.match(/\/study\/(.+)\.md/)[1];
+    const s=approachState(path.split('/'));
+    assert.equal(s.ref,'only');
+    assert.ok(line.split(']')[0].includes(s.hand));
+    assert.ok(line.includes('4.5bb'));
+  }
+});
+
 test('the ICM opening chapter distinguishes the first crossover from the later Q9o switch',()=>{
   const lesson=library.find(l=>l.id==='core-icm-rfi');
   const seen=lesson.sections.map(s=>s.chart?.rows.map(([,x])=>x));

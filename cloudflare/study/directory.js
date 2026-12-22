@@ -1,6 +1,6 @@
 import {turnRoots,turnCompare} from './turn-compare.js';
 import {historyText,seatOrder,stageText} from './notation.js';
-import {approachCases,approachState,stageLabel,tracks} from './approach-model.js';
+import {approachCases,approachState,metricName,stageLabel,stepName,tracks} from './approach-model.js';
 import {thirdLinks} from './third.js';
 import nodes from './data.js';
 import tables from './icm.json' with {type:'json'};
@@ -55,9 +55,17 @@ export function listing(key){
   if(!names.has(key))return null;
   const rows=['# '+names.get(key)];
   if(key==='approach'){
+    rows.push('先選一張牌桌，再沿著同一條行動線比較不同賽程。例牌優先挑各階段都還在範圍裡、行動組合數變化較大的牌。一手牌的增減不代表整個範圍跟著變。');
+    let track;
     for(const path of approachCases()){
       const d=approachState(path.split('/'));
-      rows.push(line([tracks[d.track],stageLabel(d.step),historyText(d.current.node)].join(' · '),path));
+      if(track!==d.track){
+        track=d.track;
+        rows.push('## '+tracks[track]);
+      }
+      const ref=d.reference?'對照 '+stepName(d.ref):'此價位只收錄一期';
+      const hand=d.hand+' '+metricName(d.metric,d.current.node);
+      rows.push(line([stageLabel(d.step),historyText(d.current.node),hand,ref].join(' · '),path));
     }
   }else if(key==='third'){
     for(const {path,id} of thirdLinks()){

@@ -124,14 +124,35 @@ export function moveApproach(state,update){
   return approachState(approachPath(next).split('/'));
 }
 
+// Pick a visible change in actual combos. One tiny, almost absent hand
+// switching from 0 to 100% should not outrank several live combos.
+function example(points,actions){
+  const shared=actions.filter(k=>k!=='fold'&&points.every(p=>p.node.actions.some(a=>actionKind(a)===k)));
+  let best;
+  for(const hand of classes){
+    const records=points.map(p=>p.node.hands[hand]);
+    if(records.some(h=>!(h?.reach>0)||!h.freq.some(x=>x>0)))continue;
+    const freqs=records.map(h=>handFrequency(hand,h));
+    for(const metric of shared){
+      const counts=points.map(({node},i)=>records[i].reach*kindRate(node,freqs[i],metric));
+      const peak=Math.max(...counts);
+      const change=peak-Math.min(...counts);
+      if(!best||change>best.change||change===best.change&&peak>best.peak)best={hand,metric,change,peak};
+    }
+  }
+  return best;
+}
+
 export function approachCases(){
   const paths=[];
   for(const [track,lines] of allTracks()){
     for(const {spot,points,actions} of lines.values()){
-      if(points.length<2)continue;
-      for(const {step} of points){
-        const ref=points.find(p=>p.step!==step).step;
-        paths.push(approachPath({track,spot,step,ref,hand:'AQo',metric:actions[0]}));
+      const common=example(points,actions);
+      for(const current of points){
+        const reference=points.find(p=>p!==current);
+        // A few limp ranges have no hand in common across the whole series.
+        const sample=common||reference&&example([current,reference],actions)||example([current],actions);
+        paths.push(approachPath({track,spot,step:current.step,ref:reference?.step??'only',...sample}));
       }
     }
   }

@@ -265,10 +265,22 @@ test("a selected spot can be read as markdown with fold and call equity context,
 
 test('LLM index links to decision catalogues and selected charts with working deep links',async()=>{
   const index=await (await open('/study.md')).text();
-  for(const key of ['ChipEV-30','reports','flops','pressure','equity','postflop','PKO']){
+  for(const key of ['ChipEV-30','reports','flops','pressure','equity','postflop','PKO','approach']){
     const path='/study/index/'+key+'.md';
     assert.ok(index.includes(path));
     const doc=await (await open(path)).text();
+    if(key==='approach'){
+      const interactive=path.slice(0,-3);
+      const page=await (await open(interactive)).text();
+      const sample=doc.match(/\((https:\/\/[^)]+\/BB-vs-UTG-2-4\.5-15-jam\/180\/[^)]+)\.md\)/);
+      assert.ok(sample);
+      assert.ok(page.includes('href="'+sample[1]+'"'));
+      for(const file of [path,interactive]){
+        const head=await open(file,'HEAD');
+        assert.equal(head.status,200);
+        assert.ok(head.headers.get('etag'),file);
+      }
+    }
     const links=[...doc.matchAll(/\(https:\/\/ai-poker-wizard\.app(\/study\/[^)]+\.md)\)/g)];
     assert.ok(links.length>2);
     if(key==='ChipEV-30')assert.ok(doc.includes('/spot/d30-CO-SB-2.md'));
