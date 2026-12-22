@@ -18,18 +18,21 @@ from src.study.family_points import (
 )
 from src.study.flops import family
 from src.study.priced_replies import (
+    _behind,
     _candidates,
+    _investments,
     _money,
     _path,
     _source_ids,
     _verify_menu,
+    _wagers,
     _weights,
     opening_pairs,
     verify_reply,
 )
 
 _LEGACY = ("first", "core", "kings")
-TIERS = (*_LEGACY, "families", "compare")
+TIERS = (*_LEGACY, "families", "compare", "check-raise")
 # Teaching contrasts to 9c, in study order. Hold the complete flop history
 # fixed for each card. These are examples, not weighted texture averages.
 COMPARISONS = {
@@ -76,6 +79,16 @@ _FIRST = {
     "c50-BTN": ("X-R2",),
     "c30-LJ": ("X-R1.9",),
 }
+# Same rainbow K72 and turn as the BTN depth comparisons. The last two
+# routes are SB limp/call vs BB iso and HJ call vs BTN 3-bet.
+_CHECK_RAISES = {
+    "c20-BTN": "X-R1.1-R3.65-C",
+    "c30-BTN": "X-R1.15-R3.8-C",
+    "c50-BTN": "X-R1.2-R4-C",
+    "c30-LJ": "X-R1.15-R3.8-C",
+    "iso": "X-R2-R5.95-C",
+    "hj3": "X-R3.8-R11.3-C",
+}
 
 
 @dataclass(frozen=True)
@@ -116,7 +129,11 @@ def _planned(tiers, turns, flop_actions):
     for tier, route in _legacy_routes():
         if tier in tiers:
             yield route
-    if tiers <= set(_LEGACY):
+    if "check-raise" in tiers:
+        for label, line in _CHECK_RAISES.items():
+            for card in turns or ("9c",):
+                yield Route(label, "Ks7d2h", line, card)
+    if not tiers.intersection(("families", "compare")):
         return
     for label in sorted(_CORE, key=lambda key: key != "c30-BTN"):
         for board, contrasts in COMPARISONS.items():
@@ -131,7 +148,8 @@ def _planned(tiers, turns, flop_actions):
 
 
 def _valid_flop(line):
-    return line == "X-X" or bool(re.fullmatch(r"(?:X-)?R[0-9]+(?:\.[0-9]+)?-C", line))
+    price = r"R[0-9]+(?:\.[0-9]+)?"
+    return line == "X-X" or bool(re.fullmatch(rf"(?:X-(?:{price}-)?)?{price}-C", line))
 
 
 def routes(*, tiers=(), lines=(), boards=(), branch=None, turns=(), flop_actions=()):
@@ -143,6 +161,7 @@ def routes(*, tiers=(), lines=(), boards=(), branch=None, turns=(), flop_actions
         or set(boards) - COMPARISONS.keys()
         or branch not in (None, "call", "xx")
         or ((turns or flop_actions) and tiers.intersection(_LEGACY))
+        or (flop_actions and "check-raise" in tiers)
         or any(not re.fullmatch("[AKQJT2-9][cdhs]", card) for card in turns)
         or any(not _valid_flop(line) for line in flop_actions)
         or any(branch and (branch == "xx") != (line == "X-X") for line in flop_actions)
@@ -319,14 +338,15 @@ def _verify_weights(seat, before, after):
 def _turn_point(base, paths, route, parent_id, previous, oop, ip, checked):
     pre = previous["line"][0]
     board = route.board + route.turn
-    price = 0 if checked or route.flop == "X-X" else route.flop.split("-")[-2][1:]
+    # A caller facing a check-raise has already invested the original bet.
+    own, paid = _investments(previous, _behind(previous))
     node = {k: previous[k] for k in ("mode", "gametype", "depth")}
     node.update(
         board=board,
         street="turn",
         parent=parent_id,
         actor=ip if checked else oop,
-        pot=float(_money(previous["pot"]) + _money(price)),
+        pot=float(_money(previous["pot"]) + paid - own),
         line=[pre, route.flop, "X" if checked else ""],
         equity={oop: None, ip: None},
     )
@@ -363,26 +383,29 @@ def _flop_sources(base, paths, read, first, second):
     return choices, previous, prior
 
 
-def _resolve_calls(first, choices, selected, read):
+def _resolve_calls(base, paths, first, choices, selected, read):
     """Compare complete paths, including OOP's prior check and the caller's blockers."""
     ranked = any(r.flop is None for r in selected)
     exact = {r.flop[:-2] for r in selected if r.flop and r.flop != "X-X"}
-    if exact - choices.keys():
-        raise ValueError(
-            f"No exact flop wager at {first}: {sorted(exact - choices.keys())}"
-        )
-    calls = {}
-    for line, (price, bettor) in choices.items():
-        if (
-            not price.published
-            or price.code == "RAI"
-            or (not ranked and line not in exact)
-        ):
-            continue
+    raised = defaultdict(set)
+    for line in exact:
+        if line.count("R") == 2:
+            raised[line.rpartition("-")[0]].add(line)
+    calls, pending = {}, {}
+
+    def resolve(price, bettor):
+        line = price.node["line"][1]
+        if not price.published:
+            pending[line] = price
+            return
         raw = read(price.node)
         verify_reply(price, raw, bettor)
         _physical(raw)
-        calls[line] = price.key, raw, price.weight * _weights(raw)["C"][0]
+        calls[line] = price.key, raw, price.weight * _weights(raw)["C"][0], bettor
+
+    for line, (price, bettor) in choices.items():
+        if price.code != "RAI" and (ranked or line in exact or line in raised):
+            resolve(price, bettor)
     if ranked:
         # Resolve the winner once per flop, before applying any turn blocker.
         best = max(calls, key=lambda line: calls[line][2], default=None)
@@ -394,7 +417,23 @@ def _resolve_calls(first, choices, selected, read):
                 route = replace(route, flop=best + "-C")
             resolved[route] = requested or resolved.get(route, False)
         selected = resolved
-    return selected, calls
+    # Keep the historical ranking limited to calls of opening bets. A
+    # check-raise is requested by its exact price after a verified bet.
+    for line, targets in raised.items():
+        if line in pending:
+            pending.update(dict.fromkeys(targets, pending[line]))
+        elif line in calls:
+            key, raw, _, _ = calls[line]
+            prices, _ = _wagers(
+                base, paths, key, base[key], raw, choices[line][0].weight
+            )
+            for price in prices:
+                if price.node["line"][1] in targets:
+                    resolve(price, raw)
+    unknown = exact - calls.keys() - pending.keys()
+    if unknown:
+        raise ValueError(f"No exact flop wager at {first}: {sorted(unknown)}")
+    return selected, calls, pending
 
 
 def _verify_turn(point, raw, origin, code, projected, wager):
@@ -408,16 +447,21 @@ def _verify_turn(point, raw, origin, code, projected, wager):
     # The off-suit exchange happens at the street boundary only. The
     # checked-to response must still reproduce this exact turn's ranges.
     board = node["board"][:6]
-    reviewed = not node["line"][2] and (
-        (
-            board == "Ks7s2s"
-            and Route(point.label, board, node["line"][1]) in routes(tiers=["kings"])
-        )
-        or (
-            point.label == "c30-BTN"
-            and (
-                board in ("Ah6d4h", "9h7h3d")
-                or (board == "KhKdKc" and node["line"][1] in ("X-X", "X-R1.9-C"))
+    flop = node["line"][1]
+    reviewed = (
+        not node["line"][2]
+        and flop.count("R") < 2
+        and (
+            (
+                board == "Ks7s2s"
+                and Route(point.label, board, flop) in routes(tiers=["kings"])
+            )
+            or (
+                point.label == "c30-BTN"
+                and (
+                    board in ("Ah6d4h", "9h7h3d")
+                    or (board == "KhKdKc" and flop in ("X-X", "X-R1.9-C"))
+                )
             )
         )
     )
@@ -546,13 +590,15 @@ def scan(
             raise ValueError(f"Missing public flop pair at {first}")
         oop, ip = base[first]["actor"], base[second]["actor"]
         choices, checked, xx = _flop_sources(base, paths, read, first, second)
-        resolved, calls = _resolve_calls(first, choices, selected, read)
+        resolved, calls, pending = _resolve_calls(
+            base, paths, first, choices, selected, read
+        )
         for route, requested in resolved.items():
             before, _, last = route.flop.rpartition("-")
-            parent_id, origin, weight = second, checked, xx
+            parent_id, origin, weight, wager = second, checked, xx, None
             if last == "C":
-                if before not in calls:
-                    price, _ = choices[before]
+                if before in pending:
+                    price = pending[before]
                     key = price.node["parent"] + "=" + price.code
                     states.append(
                         State(
@@ -560,7 +606,7 @@ def scan(
                         )
                     )
                     continue
-                parent_id, origin, weight = calls[before]
+                parent_id, origin, weight, wager = calls[before]
             root = _turn_point(
                 base, paths, route, parent_id, base[parent_id], oop, ip, False
             )
@@ -572,7 +618,7 @@ def scan(
                 last,
                 weight,
                 "unreachable" if weight <= 0 else "",
-                wager=choices[before][1] if last == "C" else None,
+                wager=wager,
             )
             if requested or after.published:
                 load(

@@ -239,3 +239,131 @@ def test_filtered_export_revalidates_unselected_cards_and_never_contacts_a_provi
     with pytest.raises(ValueError, match="Missing published"):
         main(args + ["--turn", "9c"], provider=lambda: pytest.fail("online"))
     assert saved == output.read_text() and not (cache / ".turn-followups").exists()
+
+
+def test_check_raise_tier_holds_board_and_prices_fixed_for_depth_and_position():
+    planned = routes(tiers=["check-raise"])
+    assert {(r.board, r.turn) for r in planned} == {("Ks7d2h", "9c")}
+    assert {r.label: r.flop for r in planned} == {
+        "c20-BTN": "X-R1.1-R3.65-C",
+        "c30-BTN": "X-R1.15-R3.8-C",
+        "c50-BTN": "X-R1.2-R4-C",
+        "c30-LJ": "X-R1.15-R3.8-C",
+        "iso": "X-R2-R5.95-C",
+        "hj3": "X-R3.8-R11.3-C",
+    }
+    contrast = routes(tiers=["check-raise"], turns=["7c", "Ac"], lines=["iso"])
+    assert [(r.flop, r.turn) for r in contrast] == [
+        ("X-R2-R5.95-C", "7c"),
+        ("X-R2-R5.95-C", "Ac"),
+    ]
+    with pytest.raises(ValueError):
+        routes(tiers=["check-raise"], flop_actions=[PAID])
+
+
+RAISED = "X-R1.9-R7.1-C"
+XR = dict(tiers=["families"], boards=["Ks7s2s"], flop_actions=[RAISED])
+
+
+def _raised():
+    from tests.test_study_raise_prices import book
+
+    # 80% raise then a 1/3 call reaches more deals than the immediate 10% call.
+    base, bets, read, key, facing = book(checked=True, code="R7.1", frequency=0.8)
+    base.update(bets)
+    raw = {(n["board"], *n["line"][1:]): read(n) for n in base.values() if n["board"]}
+    params = postflop_params(base[key]) | {"flop_actions": RAISED[:-2]}
+    base["facing"] = extract(facing, params, key)
+    raw["Ks7s2s", RAISED[:-2], ""] = facing
+    return base, raw
+
+
+def test_check_raise_conditions_both_hands_and_calls_only_the_difference():
+    base, raw = _raised()
+    for action in ("", "X"):
+        turn = raw_node(action, board="Ks7s2s5h")
+        game = turn["game"]
+        game["pot"] = 19.9
+        game["current_street"].update(start_pot=19.9, end_pot=19.9)
+        for seat in game["players"]:
+            seat["current_stack"] = 20.8
+        bb, ip = turn["players_info"]
+        bb["range"][index("AhQh")] = 0.6 * 0.1 * 0.8 * (0.1 if action else 1)
+        bb["range"][index("Tc9c")] = 0.4 * 0.1 * 0.8 * (0.1 if action else 1)
+        ip["range"][index("Ah2d")] = 0.9 * 0.9 / 3
+        ip["range"][index("4c3c")] = 0
+        if action:
+            for row in turn["action_solutions"]:
+                row["total_frequency"] = row["strategy"][index("Ah2d")]
+        raw["Ks7s2s5h", RAISED, action] = turn
+    states, nodes = _study(base, raw, turns=["5h", "9c"], **XR)
+    # AhQh blocks Ah2d. Only Tc9c vs Ah2d follows X, B, R, C, and 9c kills it.
+    assert [s.status for s in states] == [
+        "cached",
+        "cached",
+        "unreachable",
+        "conditional",
+    ]
+    assert states[0].flop_weight == pytest.approx(
+        0.4 * 0.9 * 0.1 * 0.9 * 0.8 / 3 / 0.46
+    )
+    root, after = nodes.values()
+    assert (root["parent"], root["actor"], root["pot"]) == ("facing", "BB", 19.9)
+    assert (after["parent"], after["actor"], after["pot"]) == (
+        states[0].key,
+        "LJ",
+        19.9,
+    )
+    assert after["line"][1:] == [RAISED, "X"]
+    # Replaying a prior check-raise never makes it a ranked opening bet.
+    replay, exported = _study(
+        base,
+        raw,
+        tiers=["families"],
+        boards=["Ks7s2s"],
+        branch="call",
+        turns=["5h"],
+        published=nodes,
+        replay_published=True,
+    )
+    assert [s.route.flop for s in replay[::2]] == [PAID, RAISED]
+    assert exported == nodes
+
+
+def test_missing_check_raise_price_reports_the_next_dependency_without_fetching():
+    base, raw = _raised()
+    bet = base.pop("facing")["parent"]
+    for pending in (bet + "=R7.1", base[bet]["parent"] + "=R1.9"):
+        states, nodes = _study(
+            base, raw, **XR, fetch=lambda _: pytest.fail("unverified previous action")
+        )
+        assert not nodes
+        assert [(s.status, s.key) for s in states] == [("needs-price", pending)]
+        base.pop(bet, None)
+
+
+@pytest.mark.parametrize("bad", ["substitute", "invested", "parent", "range"])
+def test_replay_rejects_corrupt_flop_check_raise_before_requesting_turn(bad):
+    base, raw = _raised()
+    response = raw["Ks7s2s", RAISED[:-2], ""]
+    game = response["game"]
+    if bad == "substitute":
+        game["is_hand_spot_substitute"] = True
+    if bad == "invested":
+        next(p for p in game["players"] if p["is_active"])["chips_on_table"] = 0
+    if bad == "parent":
+        base["facing"]["parent"] = "c30-LJ-Ks7s2s-X"
+    if bad == "range":
+        response["players_info"][0]["range"][index("Tc9c")] = 0.04
+    with pytest.raises(ValueError, match="facing"):
+        _study(base, raw, **XR, fetch=lambda _: pytest.fail("corrupt prior action"))
+
+
+@pytest.mark.integration
+def test_turn_reader_includes_selected_fourbet_parents_of_public_prices():
+    from scripts.study_turn_followups import _sources
+
+    folder = Path(__file__).parents[1] / "cloudflare/study"
+    base, turns = _sources(folder)
+    history = base | turns
+    assert {n["parent"] for n in history.values() if n["board"]} <= history.keys()
