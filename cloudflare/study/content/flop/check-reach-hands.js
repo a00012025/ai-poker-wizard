@@ -1,0 +1,69 @@
+// Selected teaching figures only. Replay with tests/test_study_check_reach_lessons.py.
+// 'mass' counts weighted OOP combos, 'eq' and 'big' are percentages. 'big' always
+// denotes the indicated price, even when a third (larger) size has positive mass.
+// EV in bb is ordered as check, smaller bet, indicated bet, shove.
+export const samples={
+  'AhAd4h':{route:'50/4bet/UTG/LJ',price:8.6,hands:{
+    'AA':{eq:99.99,big:0.0,ev:[43.71,44.066,43.622,41.076]},
+    'A4s':{eq:96.74,ev:[44.178,44.636,44.297,42.293]},
+    'AKs':{mass:1.564,eq:87.86,big:91.6},
+    'AKo':{mass:0.804,eq:88.69,big:79.8},
+    'AQo':{eq:86.62,big:30.97},
+    'TT':{mass:2.472,eq:42.1,big:43.87},
+    'KK':{mass:5.856,eq:63.35,big:49.65},
+    'QQ':{mass:0.876,eq:62.46,big:4.83},
+  }},
+  'Kd9h6h':{route:'50/4bet/UTG/HJ',price:8.6,hands:{
+    'AA':{big:99.55},
+    'AKo':{big:83.44},
+    'TT':{big:63.52},
+    'AQo':{big:84.58},
+    'AsQc':{eq:29.84,ev:[6.681,6.758,6.787,5.749]},
+    'AhQc':{eq:34.94,ev:[10.443,10.577,10.6,8.741]},
+    'AsKs':{eq:69.2},
+    'AhKh':{eq:83.02},
+  }},
+  'KhJdJc':{route:'50/4bet/UTG+1/BTN',price:8.6,hands:{
+    'KK':{eq:97.7,big:10.0},
+    'AJo':{eq:90.46,big:95.15},
+    'KTs':{eq:63.31,big:0.0},
+    'AA':{eq:82.66,big:59.95},
+    'QQ':{eq:55.77,big:0.22,ev:[15.172,15.591,15.457,11.963]},
+    'AQo':{eq:42.93,big:42.07},
+    'A3s':{eq:26.46,big:88.6},
+  }},
+  'Th7d7c':{route:'50/3bet/LJ/SB',price:10.2,hands:{
+    'AA':{mass:6.0,big:66.2},
+    'JJ':{big:90.18},
+    'AhAc':{big:64.9},
+    'AsAc':{big:67.6},
+    'AKo':{mass:11.376,big:72.42},
+    'AQo':{mass:10.992,big:74.29},
+    'AJo':{mass:9.24,big:81.39},
+    '9h8h':{eq:44.42,big:0.0},
+  }},
+  'Th7h7d':{route:'50/3bet/LJ/SB',price:10.2,hands:{
+    'AA':{mass:6.0,big:38.9},
+    'JJ':{big:97.05},
+    'AhAc':{eq:86.44,big:15.9,ev:[27.158,27.492,27.479,26.38]},
+    'AsAc':{eq:83.77,big:73.1,ev:[26.533,27.061,27.066,26.193]},
+    'AKo':{mass:11.376,big:64.98},
+    'AQo':{mass:10.992,big:59.83},
+    'AJo':{mass:9.24,big:68.21},
+    '9h8h':{eq:59.52,big:0.0,ev:[17.444,17.509,17.146,15.771]},
+  }},
+  '9h7h7d':{route:'50/3bet/LJ/BB',price:10.55,hands:{
+    'K9s':{mass:2.556,eq:65.99,big:99.97},
+    'A9o':{mass:3.762,big:83.87},
+    'TT':{big:91.13},
+    'AA':{big:27.08},
+    '99':{mass:1.086},
+  }},
+  '9h9d7h':{route:'50/3bet/LJ/BB',price:10.55,hands:{
+    'K9s':{mass:1.704,eq:88.48,big:0.0},
+    'A9o':{mass:2.508,big:30.23},
+    'TT':{big:70.57},
+    'AA':{big:43.15},
+    '99':{mass:0.362},
+  }},
+};
