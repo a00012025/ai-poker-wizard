@@ -47,6 +47,6 @@ export function familyIndex(el,initialBoard){
       <p>每個翻牌面只歸一組，符合前面的條件就停止分類。先看三條、疊對（T 以上算高）、三同花。接著看三張牌能不能用兩張底牌組成順子，A 也能當 1，按最短跨度分成三連、缺一或缺兩個點數。</p>
       <p>其餘翻牌中，至少兩張 T 以上歸為多高張。只有一張高牌的話，A 高分為彩虹和兩同花，K 高和 Q 高一組，J 高和 T 高一組。剩下的就是低張散面。每張卡片展示該篇開頭的翻牌。報表中的代表牌面則選用最接近組內平均下注率的一張。</p>
     </details>
-    <div class="tiles">${tiles.join('')}<a class="more" href="#flops">交叉比較 36 份完整報表　→</a></div></section>`;
+    <div class="tiles">${tiles.join('')}<a class="more" href="#flops">固定牌面，換位置和碼量比較　→</a></div></section>`;
   boardPicker(el.querySelector("#board-picker"),families,groups,initialBoard);
 }

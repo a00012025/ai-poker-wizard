@@ -114,7 +114,7 @@ function route(){
 let rendered,lessonIDs;
 function graphLinks(){
   const path=location.pathname;
-  if(!/^\/study\/(equity|turns|report)\//.test(path))return;
+  if(!/^\/study\/(equity|turns|report|flop)\//.test(path))return;
   document.querySelector('link[rel=canonical]')?.setAttribute('href',location.origin+path);
   document.querySelector('link[rel=alternate]')?.setAttribute('href',path+'.md');
 }

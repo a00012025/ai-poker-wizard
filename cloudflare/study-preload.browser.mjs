@@ -431,6 +431,41 @@ for(const [url,trigger,ready,key] of [
   });
 }
 
+test('the family heatmap keeps missing depth/seat pairs separate and switches both axes without other assets',async t=>{
+  const {page,assets,errors}=await visit(t,'/flop/30/BTN/ip/families/mono/bet');
+  await page.setViewportSize({width:320,height:844});
+  const cell=key=>page.locator('[data-spot="'+key+'"]');
+  await cell('30:BTN').waitFor({timeout:5000});
+  for(const key of ['10:CO','60:BTN','60:CO'])assert.ok(await cell(key).isDisabled(),key);
+  // A warning or an extra example above the grid must not move the cell
+  // under the reader's finger. Arrow keys skip the missing CO line.
+  const thin=cell('10:HJ');
+  await thin.evaluate(el=>el.scrollIntoView({block:'center'}));
+  const top=(await thin.boundingBox()).y;
+  await thin.click();
+  assert.ok(Math.abs(top-(await thin.boundingBox()).y)<2);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator(':focus').getAttribute('data-spot'),'10:BTN');
+  await cell('60:UTG').click();
+  await page.locator('.fr-lab [data-role=bb]').click();
+  await page.locator('.fr-lab [data-mode=cuts]').click();
+  await page.locator('.fr-lab [data-cell="UTG:low"]').click();
+  await page.locator('.fr-lab [data-metric=eq]').click();
+  const path='/flop/60/UTG/bb/cuts/low/eq';
+  assert.equal(page.url(),siteURL+path);
+  assert.equal(await page.locator('link[rel=alternate]').evaluate(el=>el.href),siteURL+path+'.md');
+  assert.equal(await page.locator('link[rel=canonical]').evaluate(el=>el.href),siteURL+path);
+  assert.equal(await page.locator('.fr-reading').getAttribute('data-reading'),'43.36');
+  await page.locator('.fr-lab [data-stack]').selectOption('10');
+  await page.locator('.fr-lab [data-seat]').selectOption('HJ');
+  assert.equal(page.url(),siteURL+'/flop/10/HJ/bb/cuts/low/eq');
+  assert.match(await page.locator('.fr-lab').innerText(),/0\.9375%.*26\.11%/);
+  assert.equal(await page.locator('.fr-reading').getAttribute('data-reading'),'39.03');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(assetKeys(assets),['flops-data']);
+  assert.deepEqual(errors,[]);
+});
+
 test('a report can change openers before and after both catalogues and the event tables arrive',async t=>{
   const {page,assets,errors}=await visit(t,'#tools','a[href="#matchups"]');
   const sweep=page.locator('.sweep-series [data-sweep]').first();
