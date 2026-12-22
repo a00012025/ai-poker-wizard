@@ -6,7 +6,7 @@ import {margin} from './turn-measures.js';
 import {chart} from '../../lesson-chart.js';
 import {replyEquity} from '../../reply-equity.js';
 import {suitDecision} from '../../suit-decisions.js';
-import {dealEquity,percent,rate,scene} from './board-measures.js';
+import {dealEquity,deniedShare,percent,rate,scene} from './board-measures.js';
 
 const field={depth:30,pot:'SRP',opener:'HJ',defender:'BTN',role:'ip'};
 const dry='hj-Ad6s2h-X',wet='hj-Ah6d4h-X',fifth=wet+'-vs-R1p35';
@@ -55,10 +55,7 @@ function stab(){
         '用 6.7bb 的底池試算。每次對手放棄，9♠️8♠️ 比免費攤牌多拿約 77% 的底池。乘上約 23% 的棄牌機會，平均每次出手，光是讓這些牌離開，就比免費攤牌多了約 1.18bb。',
         '拿 K❤️Q❤️ 時，對手棄牌約 28%。可是打掉的牌本來就只能分走約 9%，兩個比例乘上 6.7bb，只多了約 0.17bb。同樣花 1.35bb，光看哪次能打跑更多對手，順序正好會排反。',
         '那打 1.35bb 就比過牌多賺 1.18bb 嗎？再看 solver 的 EV。9♠️8♠️ 打這一注約值 1.324bb，過牌約值 1.310bb，差距反而很小。剛才的試算只處理對手放棄的情況。被跟、被加注，還有自己過牌後可以怎麼打，全都會影響最後的 EV。'
-      ],chart:chart('只算 HJ 蓋牌時，BTN 比免費攤牌多拿的籌碼',()=>potential.map(([label,h])=>{
-        const {fold}=replyEquity(fifth,h);
-        return [label,+(nodes[wet].pot*fold.share*(1-fold.equity)).toFixed(3)];
-      }),'每列都乘過這手牌能買到的棄牌率。這裡把對方沒有棄牌時的影響暫時放在一旁。',null,'bb')}
+      ],chart:chart('只算 HJ 蓋牌時，BTN 比免費攤牌多拿的籌碼',()=>potential.map(([label,h])=>[label,deniedShare(fifth,h)]),'每列都乘過這手牌能買到的棄牌率。這裡把對方沒有棄牌時的影響暫時放在一旁。',null,'bb')}
     ],
     rule:'想用沒中的牌下注，先找一手會被你打掉、現在卻贏你的牌。再問自己過牌能免費看到哪些好轉牌，被跟以後還有幾種贏法。',
     transfer:'拿 A♠️8♠️，對 HJ 蓋牌那一段有超過 97% 權益，也該幾乎都過嗎？',

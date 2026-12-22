@@ -45,10 +45,26 @@ test('the big blind moves from folding to calling the same offsuit king at the s
 });
 
 test('small-bet response shares distinguish what folds to K7 and what pays KQ after removing both cards',()=>{
-  assert.deepEqual(values('kicker',5),[43.07,36.04,67.66,75.98]);
+  assert.deepEqual(values('kicker',5),[43.07,36.04,67.67,75.98]);
   assert.deepEqual(values('kicker',6),[28.84,40.06,21.34,29.65]);
 });
 
 test('the count of worse hands only uses bets still possible against the selected KTo suit',()=>{
   assert.deepEqual(values('kicker',2),[32.26,51.34]);
+});
+
+test('near-range A63 and A72 bets can hide a twenty-point change in the half-pot size',()=>{
+  const item=lesson('protect');
+  assert.ok(item);
+  assert.deepEqual(item.dealStudy,{id:'srp50-btn-bb-Ah6d3c-X',combo:'7h7d'});
+  assert.deepEqual(values('protect',0),[99.68,99.96,99.9,99.98]);
+  assert.deepEqual(values('protect',1),[.87,20.72,1.02,19.62]);
+  assert.deepEqual(values('protect',2),[.1,2.77,15.1,40.42,40.81,4.07]);
+});
+
+test('at one-third pot KK gets more folds but denies less equity than sevens',()=>{
+  assert.deepEqual(values('protect',3),[41.02,39.18,3.7,18.89]);
+  assert.deepEqual(values('protect',4),[.07,.093,.366,.451]);
+  assert.deepEqual(values('protect',5),[0,.15,97.11,.89,62.81,98.85]);
+  assert.deepEqual(values('protect',6),[40.81,11.9,40.42,43.5]);
 });

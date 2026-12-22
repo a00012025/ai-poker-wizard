@@ -2,7 +2,7 @@ import nodes from '../../data.js';
 import {jointDeal} from '../../deal-mass.js';
 import {dealLesson} from '../../lesson-study.js';
 import {legalReplies} from '../../reply-weights.js';
-import {replyEquity} from '../../reply-equity.js';
+import {replyEquity,replyPercent} from '../../reply-equity.js';
 import {suitDecision} from '../../suit-decisions.js';
 import {gap} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
@@ -99,12 +99,12 @@ export const aceKicker=dealLesson(early,hero,[late,...both.map(k=>nodes[k].paren
       title:'換你拿 K♠️7♠️，這一注希望誰蓋？',
       paragraphs:[
         '從開池者再看同一件事。拿 K♠️7♠️ 下 2bb，先排除大盲拿到這兩張牌的可能。你在 LJ 時，大盲蓋了約 43%。你在 BTN 時，只蓋約 36%。',
-        '連這批蓋掉的牌都不一樣。把原本要蓋的牌留下來發完五張公共牌，LJ 的 K♠️7♠️ 對它們還有 67.66% 權益。換到 BTN，反而有 75.98%。',
+        '連這批蓋掉的牌都不一樣。把原本要蓋的牌留下來發完五張公共牌，LJ 的 K♠️7♠️ 對它們還有 67.67% 權益。換到 BTN，反而有 75.98%。',
         '為什麼這次權益高，讓對手蓋掉的好處反而小？在 LJ 下注，連 KT 都可能直接放棄。你在 BTN，KT 幾乎一定跟。留下來領先你的手牌變多，蓋掉的牌又有更多原本就打不過你。'
       ],
       chart:chart('對手蓋得多不多，以及 K♠️7♠️ 原本有多常能贏它們',()=>[
-        ...compare(id=>percent(replyEquity(id,'Ks7s').fold.share)).map(([p,x])=>[p+' 遇棄牌',x]),
-        ...compare(id=>percent(replyEquity(id,'Ks7s').fold.equity)).map(([p,x])=>[p+' 對棄牌',x])
+        ...compare(id=>replyPercent(replyEquity(id,'Ks7s').fold.share)).map(([p,x])=>[p+' 遇棄牌',x]),
+        ...compare(id=>replyPercent(replyEquity(id,'Ks7s').fold.equity)).map(([p,x])=>[p+' 對棄牌',x])
       ],'前兩列是 BB 棄牌率，後兩列是 K♠️7♠️ 對這批牌的攤牌權益。兩者的分母不同。',['fold','fold',null,null])
     },
     {
@@ -115,7 +115,7 @@ export const aceKicker=dealLesson(early,hero,[late,...both.map(k=>nodes[k].paren
         '這兩手都還要考慮加注、過牌能看到哪些轉牌，以及後面再下注會發生什麼。單看被跟後的權益，會漏掉 K7 這一邊最重要的差別。'
       ],
       chart:chart('下 2bb 被跟，對留下來這批牌還有多少權益？',()=>[['K🔷Q🔷','KdQd'],['K♠️7♠️','Ks7s']].flatMap(([name,h])=>both.map(id=>[
-        bettor(id)+' '+name,percent(replyEquity(id,h).call.equity)
+        bettor(id)+' '+name,replyPercent(replyEquity(id,h).call.equity)
       ])),'這是被跟以後直接攤牌的比較。對方加注和翻到下一張牌後的打法都還沒算進去。')
     }
   ],

@@ -29,6 +29,7 @@ import {middleBlind} from './middle-short-blind.js';
 import {aceCaller} from './ace-caller.js';
 import {aceMix} from './ace-mix.js';
 import {aceKicker} from './ace-kicker.js';
+import {aceProtect} from './ace-protect.js';
 import {boardLessons} from './board-lessons.js';
 import {finalCross} from './final-cross.js';
 import {finalDepth} from './final-field-depth.js';
@@ -121,7 +122,7 @@ export const chapters=[
     formatUnits(bountyLessons,{pko:'賞金換算與等碼對抗','pko-open':'非等碼開池與再加注','pko-bubble':'泡沫期與決賽桌'},boundaries('pko'))),
   chapter('4','翻牌攻防','範圍如何碰上牌面',
     '回到單挑 ChipEV。從翻前行動還原兩家的牌，換位置、換底池，看誰有理由先下注。',
-    decisionUnits([...flopCourse,fourbetPrimer],fourbetAces,boardLessons,aceCaller,aceMix,aceKicker,middleBlind,middleOpener,middleDeepBasics,middleNines,familyGuides,blindBridge,threeAceKing,bbThreeRanges)),
+    decisionUnits([...flopCourse,fourbetPrimer],fourbetAces,boardLessons,aceCaller,aceMix,aceProtect,aceKicker,middleBlind,middleOpener,middleDeepBasics,middleNines,familyGuides,blindBridge,threeAceKing,bbThreeRanges)),
   chapter('5','轉牌與綜合應用','跟著上一街的行動讀牌',
     '同一張翻牌，分別走過雙方過牌、下注跟注、過牌加注。再換一張轉牌，追蹤上一街留下來的牌。',
     decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,turnTrap,aceFourCore,kingChecks,kingBetCore,mixedBets,mixedFour))

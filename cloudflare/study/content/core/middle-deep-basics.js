@@ -9,7 +9,7 @@ import {replyEquity} from '../../reply-equity.js';
 import {showdown} from '../flop/deep-family.js';
 import {spot} from '../flop/deep-seats-study.js';
 import {larger,round} from '../flop/short-report-study.js';
-import {family,percent,rate,remaining} from './board-measures.js';
+import {deniedShare,family,percent,rate,remaining} from './board-measures.js';
 import {margin} from './turn-measures.js';
 
 const lj='c30-LJ-9h7h3d-X',bb=lj+'-vs-R4p75',board='9h7h3d';
@@ -21,8 +21,8 @@ const dispersedDepths=[20,30,40,50,60,80,100];
 // Counterfactual only. Replace the free showdown by one bet and a fold
 // or call, and leave raises and future streets out of both contributions.
 function immediate(label,c,folded){
-  const {fold,call}=replyEquity(bb,c),pot=nodes[lj].pot;
-  if(folded)return [label+' 打掉',round(pot*fold.share*(1-fold.equity),3)];
+  if(folded)return [label+' 打掉',deniedShare(bb,c)];
+  const {call}=replyEquity(bb,c),pot=nodes[lj].pot;
   return [label+' 被跟',round((nodes[bb].pot-pot)*call.share*(2*call.equity-1),3)];
 }
 

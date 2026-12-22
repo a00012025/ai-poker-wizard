@@ -210,6 +210,7 @@ export const followUps={
   'ip-blinds':[['post-price','先算棄牌率'],['reply-faces','誰會付錢'],['postrange-spades','單色面怎麼接']],
   'board-density':[['same-flop-jack','換到 J 高面'],['same-flop-size','看下注尺寸'],['deep-seats-hearts','看權益一樣的兩張翻牌']],
   'ace-kicker':[['family-aceDry','對照 A84 上的 KK'],['deep-seats-hearts','換到兩張高牌']],
+  'ace-protect':[['family-aceDry','對照 A84 上的 KK'],['middle-short-straights','換到低張順面']],
   'ace-mix':[['family-aceDry','換一種 A 高面'],['middle-short-straights','改看低張順面']],
   'ace-caller':[['family-aceDry','換成 A84 看 KK'],['deep-seats-hearts','換成兩張高牌']],
   'board-depth':[['family-pairLow','比較整組牌面'],['reply-jack-eights','換大盲看'],['flop-depth-house','翻到最大葫蘆']],
