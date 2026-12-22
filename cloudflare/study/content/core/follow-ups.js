@@ -217,9 +217,9 @@ export const followUps={
   'board-straight-gaps':[['family-run','比較三連張'],['family-gap1','細看 T87'],['same-flop-gaps','細看 J97']],
 
   'blinds-ip':[['postrange-connect','先打還是過牌'],['postrange-kicker','過牌後怎麼接']],
-  'middle-deep-overpair':[['flop-depth-seven','同樣是 973，換成一對 7'],['deep-seats-tens','換位置重算超對']],
-  'middle-deep-nines':[['button-depth-nines','改看按鈕的九高散面'],['deep-seats-tens','大盲的一對 T 怕誰']],
-  'middle-deep-trap':[['middle-deep-fours','同樣兩對，換成 54'],['open-boundary-k72','換成一對 7 面對小注']],
+  'middle-deep-overpair':[['middle-deep-eights','數大盲平跟的超對'],['flop-depth-seven','同樣是 973，換成一對 7'],['deep-seats-tens','換位置重算超對']],
+  'middle-deep-nines':[['middle-deep-boats','再看兩頭順哪一頭能贏'],['button-depth-nines','改看按鈕的九高散面'],['deep-seats-tens','大盲的一對 T 怕誰']],
+  'middle-deep-trap':[['middle-deep-broadway','換成一對 K 比踢腳'],['middle-deep-fours','同樣兩對，換成 54'],['open-boundary-k72','換成一對 7 面對小注']],
   'middle-short-aces':[['short-seats-sevens','換到大盲看 K77'],['middle-short-wheel','換成低張面看 86s']],
   'middle-short-kings':[['middle-short-kickers','再看 87s 的中對'],['middle-short-straights','把 65s 換到三連張'],['sb25-kicker-lead','換小盲拿 K8s']],
   'board-lead':[['lead-jam','換按鈕位接推'],['flop-depth-shove','改拿 K8'],['button-depth-straights','碼量再加深']],

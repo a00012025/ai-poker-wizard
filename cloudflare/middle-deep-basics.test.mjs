@@ -115,3 +115,13 @@ test('942 to 982 replaces small bets and leaves a very different price despite f
   const games=riverData(spec).games;
   assert.deepEqual(games.map(g=>riverStats(g[0]).slice(0,3)),[[0,0,44],[10,0,34]]);
 });
+
+test('each middle-seat foundation links its worked extension in both reading formats',()=>{
+  for(const [from,to] of [['overpair','eights'],['nines','boats'],['trap','broadway']]){
+    const e=article(from);
+    const target='/study/lesson/middle-deep-'+to;
+    for(const text of [articleText(e),readingPage(e.lesson,e)]){
+      assert.ok(text.includes(target),from+' → '+to);
+    }
+  }
+});
