@@ -119,3 +119,9 @@ test('the two-table 8bb branch offers 16bb, the final 9bb branch has no such 4be
   assert.deepEqual(sections[1].chart.rows.map(([label])=>label),['ChipEV','100 人','50 人','24 人','16 人']);
   assert.deepEqual(sections.at(-1).chart.rows.map(([,x])=>x),[0,100,99.81,93.82,0,0]);
 });
+
+test('with 2bb sunk, interpolating from the jam range overstates the original 30bb call on middle pairs',()=>{
+  const lesson=stageLessons.find(l=>l.id==='core-stage-fours');
+  const {rows}=lesson.sections.map(s=>s.chart).find(c=>c.unit==='bb'&&c.rows.length===6)??{};
+  assert.deepEqual(rows?.map(([,v])=>v),[1.555,.258,3.919,2.424,6.23,4.525]);
+});

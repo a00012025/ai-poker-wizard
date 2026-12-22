@@ -23,11 +23,15 @@ export function riskLine(label,{track,hero,villain},insight){
   insight,null,' 個百分點');
 }
 
+export function estimatedShare(id,hand,code){
+  const groups=opposition(nodes[id],hand);
+  const warning=reconstructionWarning(nodes[id],groups);
+  if(warning)throw Error(id+' '+warning);
+  return groups.find(g=>g.code===code).eq;
+}
+
 export function showdown(label,id,hands,code,insight){
   return chart(label,()=>hands.map(hand=>{
-    const groups=opposition(nodes[id],hand);
-    const warning=reconstructionWarning(nodes[id],groups);
-    if(warning)throw Error(id+' '+warning);
-    return [hand,+(100*groups.find(g=>g.code===code).eq).toFixed(2)];
+    return [hand,+(100*estimatedShare(id,hand,code)).toFixed(2)];
   }),insight);
 }
