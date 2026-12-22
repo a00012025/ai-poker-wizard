@@ -848,3 +848,21 @@ test('the blind lesson can rotate the hero and replay both 20bb JTo calls in the
   assert.ok(await tree.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.ok(!await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/study.js'))));
 });
+
+test('unit links wrap above the list and keep each lesson clear of the site header',async t=>{
+  const page=await article(t,'',390);
+  for(const width of [390,1360,320,768]){
+    await page.setViewportSize({width,height:860});
+    for(const chapter of [1,2,3,4,5]){
+      await page.locator('[data-chapter="'+chapter+'"]').click();
+      await page.waitForSelector('[data-chapter="'+chapter+'"][aria-current]');
+      const problem=await page.locator('.unit-links').evaluate(el=>{
+        const buttons=[...el.children].map(a=>a.getBoundingClientRect());
+        const heading=el.parentElement.querySelector('.unit-lessons:not([hidden]) h3');
+        const line=heading.getBoundingClientRect().top;
+        return buttons.filter(r=>r.bottom>line||r.height>68||r.right>innerWidth).length;
+      });
+      assert.equal(problem,0,width+'px chapter '+chapter);
+    }
+  }
+});

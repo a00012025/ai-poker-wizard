@@ -58,7 +58,7 @@ export const openingStyle=`
 .cross-grid button:hover,.cross-grid button[aria-pressed=true]{outline:2px solid var(--mint);outline-offset:1px}
 .open-cross output{display:grid;gap:4px;line-height:1.6;font-size:16px;color:var(--dim);margin-top:14px}
 .open-cross output b{color:var(--mint)}
-.open-cross [data-more-depths]{font-size:14px;margin-top:12px}
+.open-cross [data-more-depths]{display:inline-flex;align-items:center;min-height:40px;font-size:14px;color:var(--mint);background:var(--pale);border-color:var(--stroke);margin-top:14px;padding:7px 14px}
 @container cross (max-width:440px){
   .cross-grid{gap:4px;grid-template-columns:24px 1fr 1.4fr .77fr .77fr .82fr 1fr .82fr}
   .cross-grid>span{font-size:clamp(10px,3.6cqi,13px);letter-spacing:-.03em}
