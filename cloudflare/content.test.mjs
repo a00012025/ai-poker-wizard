@@ -30,3 +30,18 @@ test('cross-topic reading order keeps the published sequence of tournament serie
     'late-lj','ft-cover','return-bounty-live','third-final-even-king','short-bounty-cover'];
   assert.deepEqual(readingTracks.map(t=>t.key).filter(k=>keys.includes(k)),keys);
 });
+
+test('every pinned equity example opens the named holding for the acting side',async()=>{
+  const {equityPath,lessonEquity}=await import('./study/equity-lines.js');
+  const {jointDeal}=await import('./study/deal-mass.js');
+  const invalid=[];
+  for(const {lesson} of articleById.values()){
+    if(!lesson.spectrum)continue;
+    const preset=lessonEquity(lesson);
+    const [scene,key,,,side,combo]=preset;
+    if(!equityPath(...preset)||combo&&!jointDeal(scene)[+side].rows.some(r=>r.combo===combo&&r.key===key)){
+      invalid.push([lesson.id,scene,side,key,combo]);
+    }
+  }
+  assert.deepEqual(invalid,[]);
+});

@@ -91,7 +91,7 @@ const preflop=['c20-BB-BTN','c30-BB-BTN','c50-BB-BTN'];
 const turnDepth={
   id:'core-turn-raise-depth',topic,title:'翻牌加注被跟，20bb 的 KQo 到哪裡去了？',
   aim:'從翻前的分流開始，沿著三種後手去找 KJ、K9 想打大底池的條件',
-  tags:[...shared,'20bb','30bb','50bb','BB','BTN','SRP'],focus:'KJo',spectrum:nine,
+  tags:[...shared,'20bb','30bb','50bb','BB','BTN','SRP'],focus:'K9o',spectrum:nine,
   nodeIds:[...depths,...preflop,...depths.map(firstRaise),...depths.map(response)],
   intro:'20bb，BTN 開 2bb，BB 跟。翻牌 K♠️7🔷2❤️，BB 過牌，BTN 打 1.1bb，BB 加到 3.65bb，BTN 跟。轉牌發 9☘️，先來替大盲挑一手能再打一注的頂對。',
   question:'拿 KQ 夠不夠好？如果有 50bb，這手牌願意打多大？',

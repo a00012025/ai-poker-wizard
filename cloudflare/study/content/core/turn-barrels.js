@@ -11,7 +11,7 @@ const seats=[third[1],'c30-LJ-Ad6s2h9c-X'];
 const prices=seats.map(id=>id+'-vs-R7p9');
 const byStack=read=>third.map((id,i)=>[sizes[i]+'bb',read(id)]);
 const bySeat=(ids,read)=>ids.map((id,i)=>[nodes[seats[i]].actor,read(id)]);
-const pairExamples=[['Q🔷Q❤️','QdQh'],['J🔷J❤️','JdJh'],['T🔷T❤️','TdTh']];
+const pairExamples=[['Q❤️Q🔷','QhQd'],['J🔷J❤️','JdJh'],['T🔷T❤️','TdTh']];
 const call=a=>a.code==='C';
 const raise=a=>a.code.startsWith('R');
 const depth={
@@ -44,9 +44,9 @@ const depth={
         '50bb 的 QQ 幾乎全部過牌。若只看 TT 這一手，很容易以為口袋對到了 9☘️ 都應該繼續收錢。','raise')
     },
     {
-      title:'勝率差多少？先把花色固定',followCombo:'QdQh',
+      title:'勝率差多少？先把花色固定',followCombo:'QhQd',
       paragraphs:[
-        '在 50bb 的轉牌，先拿 Q🔷Q❤️，再拿 J🔷J❤️ 和 T🔷T❤️。現在沒有任何同花能完成。只要兩家一路過牌到攤牌，這三手對大盲剩餘範圍的勝率其實非常接近。',
+        '在 50bb 的轉牌，先拿 Q❤️Q🔷，再拿 J🔷J❤️ 和 T🔷T❤️。現在沒有任何同花能完成。只要兩家一路過牌到攤牌，這三手對大盲剩餘範圍的勝率其實非常接近。',
         '想像大盲有 K♠️J☘️。你拿 TT，讓對方免費看河牌，三張 K 和三張 J 都會讓他反超。拿 QQ 呢？發 J 他還是輸，剩下三張 K 能救他。',
         '再換成 Q♠️J☘️。面對 TT，六張牌都還有用。面對 QQ，出 Q 讓你拿到三條，出 J 還是你比較大。剝奪權益這件事，得看你拿的是哪一對、想趕走的剛好又是哪兩張牌。'
       ],
@@ -69,7 +69,7 @@ const depth={
       title:'最後回到 50bb，估一下選錯的代價',
       paragraphs:[
         '比較相同尺寸。50bb，在 10.1bb 裡打 8.4bb，和直接過牌相比，哪一個結果比較好？現在才把河牌所有可能的後續一起算回來。',
-        'J🔷J❤️ 幾乎沒差，牌桌上偶爾換個打法影響很小。Q🔷Q❤️ 這裡打多了會有代價，T🔷T❤️ 則剛好相反。兩個數字都遠小於下注本身的 8.4bb。',
+        'J🔷J❤️ 幾乎沒差，牌桌上偶爾換個打法影響很小。Q❤️Q🔷 這裡打多了會有代價，T🔷T❤️ 則剛好相反。兩個數字都遠小於下注本身的 8.4bb。',
         '把剛才的例子串起來，牌越小，有些蓋掉的高牌本來有更多勝率。牌越大，免費發牌的代價變小，也更適合在對手河牌主動下注時接住一部分詐唬。這個解釋能對上方向，至於每一項各貢獻多少 EV，要改變對方策略重新求解才看得出來。'
       ],
       chart:chart('50bb 打 8.4bb 的 EV 減掉過牌 EV',()=>pairExamples.map(([name,c])=>
