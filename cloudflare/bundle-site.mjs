@@ -158,8 +158,8 @@ export async function bundleSiteModules() {
 
 // Offline previews and browser tests load a single data: URL. Bundle the same
 // public modules in memory, including their dynamic imports.
-export async function bundleSite(){
-  const {assets,...modules}=await bundleSiteModules();
+export async function bundleSite(prebuilt){
+  const {assets,...modules}=prebuilt??await bundleSiteModules();
   const bounds={},members=[];
   let offset=0;
   for(const [path,body] of Object.entries(assets)){
