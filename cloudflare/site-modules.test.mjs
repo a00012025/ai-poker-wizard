@@ -346,7 +346,10 @@ test('each published lesson keeps one canonical HTML page and its exact source M
   // The blind lesson already carries its 30bb tree. The other stacks
   // are separate static resources, each anchored to the correct SB.
   const otherDepths=depths.filter(d=>d!==30);
-  assert.equal(Object.keys(parts.assets).length,5+2*library.length+otherDepths.length);
+  const approach='/study/index/approach';
+  assert.ok(parts.assets[approach+'.md']===studyText(approach));
+  assert.ok(parts.assets[approach+'.html'].includes('href="https://ai-poker-wizard.app/study/approach/'));
+  assert.equal(Object.keys(parts.assets).length,5+2+2*library.length+otherDepths.length);
   assert.ok(!Object.hasOwn(parts.assets,'/study/blinds/30.json'));
   for(const depth of otherDepths){
     const path='/study/blinds/'+depth+'.json';
