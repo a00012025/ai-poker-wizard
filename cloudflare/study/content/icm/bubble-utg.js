@@ -4,7 +4,7 @@ import {rate,comboWeight} from '../../third-weights.js';
 import {chart} from '../../lesson-chart.js';
 import {against,five,opponentGroup,progression} from '../core/bubble-charts.js';
 import {equityWithout,percent,shareOf} from '../core/defence-ranges.js';
-import {utgTables} from './utg-bb-tree.js';
+import {utgTables} from './short-bb-tree.js';
 
 const [quarter,eighteen,sixteen,bubble]=utgTables;
 const opens=five('far','UTG');

@@ -1,5 +1,5 @@
 import nodes from '../../data.js';
-import {utgTables} from './utg-bb-tree.js';
+import {utgTables} from './short-bb-tree.js';
 import {handCombos,pct} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';

@@ -21,6 +21,7 @@ import {approachShort} from './approach-short.js';
 import {approachShove} from './approach-shove.js';
 import {bubbleStrategy} from './bubble-strategy.js';
 import {bubbleUtg} from './bubble-utg.js';
+import {bubbleMiddle} from './bubble-middle.js';
 import {bubble} from './bubble.js';
 import {cutoffReturn} from './cutoff-return.js';
 import {lateCourse} from './late-course.js';
@@ -75,6 +76,8 @@ export const approach=[
     name:'小盲補盲或加注後，怎麼應付大盲反擊？',summary:'從 TT 補盲再推，到 10bb 的 Q8s 接全下。先看大盲會把哪些牌拿去加注，再判斷小盲跟注能留住誰。'},
   {key:'approach-back-connectors',heading:'從 3bet 追到 5bet',list:approachBack,
     name:'開池遇到大盲 3bet · 怎麼一路調整？',summary:'從 30bb 等碼換到非等碼。先固定 3bet 尺寸，再比較平跟、小 4bet 和全下。'},
+  {key:'bubble-utg-small',list:[...bubbleUtg,...bubbleMiddle],
+    name:'大盲 15bb，從 UTG 一路換到 HJ',summary:'千人賽剩 250、180、160 和 152 人。固定這桌的八個碼量，從大盲的 3bet 拆到開池者的 4bet，再對照 15bb 直接推和小加注各自在攻擊哪些牌。'},
   {key:'cutoff-return-ten',list:cutoffReturn,
     name:'CO 開到 2bb，大盲加回來了',summary:'先分清楚大盲推滿和留後手，再看 CO 的防守。換成大盲只剩 15bb 時，接全下的比例下降，實際跟注的組數為什麼幾乎沒變？'},
   {key:'approach-four-jacks',list:approachFour,
@@ -84,7 +87,7 @@ export const approach=[
 ];
 
 export const bubblePlay=[
-  {key:'bubble-clock',heading:'泡沫前後與三家攻防',list:[...bubble,...bubbleStrategy,...bubbleUtg],
+  {key:'bubble-clock',heading:'泡沫前後與三家攻防',list:[...bubble,...bubbleStrategy],
     name:'逼近泡沫',summary:'沿著千人賽 11 個階段看打光的代價。對照剩 25%、18%、16%、15.2% 的開池和防守，看看誰能把誰淘汰。'},
   {key:'return-even-fives',list:returnEven,
     name:'小盲推回來，30bb 怎麼接？',summary:'從 55、AKo 到 99 跟 AJo，先分清兩家誰要先決定，再看小盲直接推和小加後接推有什麼不同。'},
