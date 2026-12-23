@@ -36,6 +36,8 @@ import {blindJack,blindMiddle} from './blind-reraised-pairs.js';
 import {blindLower,blindDeuce} from './blind-reraised-straights.js';
 import {blindWheel} from './blind-reraised-flushes.js';
 import {blindAceFlat,blindAceNine} from './blind-reraised-aces.js';
+import {blindSuited} from './blind-reraised-suits.js';
+import {blindTens} from './blind-reraised-tens.js';
 import {sb25Lessons} from './sb25-lessons.js';
 import {sb25Flats} from './sb25-flat.js';
 import {smallBlindSuits} from './sb-suits.js';
@@ -137,6 +139,8 @@ export const topics=[
     name:'兩盲再加注，單 A 彩虹和全紅心差在哪裡？',summary:'大盲的底兩對怎麼輸給一手 AK？從 20bb 到 80bb，先看 A97 上頂兩對最怕哪一張，再看 A82 上誰手裡有兩張紅心。'},
   {key:'reraise-depth-blind-lower',list:[blindLower,blindDeuce],
     name:'兩盲遇到三連面，成順和聽順怎麼打？',summary:'876 上小盲能拿同花順輸掉整個底池。再看 543 上大盲拿 K2 中了一對，為什麼反而不想看到第二對。'},
+  {key:'reraise-depth-blind-suited',list:[blindSuited,blindTens],
+    name:'小盲跟到 9bb，35bb 到 40bb 換了哪些牌？',summary:'先看六組多的 J9 裡有幾組能同時聽順和聽花。再看 A98 轉 J，拿 AT 擋掉的 TT 究竟是好事還是壞事。'},
   {key:'sb25-top-set',list:sb25Flats,
     name:'25bb，小盲平跟 HJ 或 CO',summary:'從 542 上的暗三條、876 上的小順，看翻前少跟一手牌會怎樣。再看小盲在 K92 和 J88 主動下注，想讓對手哪些牌付錢。'},
   {key:'sb-suits-straight',list:smallBlindSuits,

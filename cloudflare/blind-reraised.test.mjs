@@ -6,7 +6,8 @@ import {readerData,readingPage} from './study/reader.js';
 import {studyText} from './study/documents.js';
 import {reportFor} from './study/links.js';
 import {riverData} from './study/river-study.js';
-import {range} from './study/content/flop/short-report-study.js';
+import {boardText} from './study/notation.js';
+import {range,sample} from './study/content/flop/short-report-study.js';
 
 const key=slug=>'reraise-depth-blind-'+slug;
 function study(slug,depth,pot,role,family,hand){
@@ -149,4 +150,50 @@ test('K2 reaches the 4bet flop but pairing the deuce is bad and making two pair 
   const chop=game('AdTh','AcQd',[3,4,37]);
   game('AdTh','AcKd',[0,4,40]);
   assert.deepEqual([good('2d'),good('As'),bad('6s'),chop('2d')],[-1,1,1,0]);
+});
+
+// The anchor and the comparison must be the verified pair from the
+// intended side of this particular report, not two neighbouring averages.
+function paired(slug,depth,pot,role,family,hand,price,a,b){
+  const l=study(slug,depth,pot,role,family,hand);
+  const d=sample(l.matchup);
+  assert.equal(l.matchup.spread,'matched');
+  assert.deepEqual([d.arrivals.price,d.peer.board,d.item.board],[price,a,b]);
+  assert.ok(d.arrivals.rows.find(r=>r[0]===hand)?.[role==='oop'?1:2]>0);
+  const md=studyText('/study/lesson/'+l.id);
+  for(const x of [a,b])assert.ok(md.includes(boardText(x)));
+  return l;
+}
+
+test('J9 reaches two blind 3bet flops in similar amounts, but only suited hearts beat AA by equity on QT4',()=>{
+  const l=paired('suited',40,'3bet','oop','broad','J9s','9','JhTh5d','AhTh5d');
+  assert.deepEqual(plot(l,0),[66.968,79.044,91.752,81.888,22.026,19.602]);
+  assert.deepEqual(plot(l,1),[1.56,3.84,5.16,2.952]);
+  assert.deepEqual(plot(l,2),[13.96,9.95,16.13,29.75]);
+  assert.deepEqual(plot(l,3),[44.75,.44,27.82,66.94]);
+  assert.deepEqual(plot(l,-3),[33.03,55.35]);
+  assert.deepEqual(plot(l,-2),[15,10]);
+  assert.deepEqual(plot(l,-1),[61.34,61.6,61.68,61.86]);
+  const game=river(l);
+  const nuts=game('Jh9h','AhKh',[10,0,34]),low=game('Js9d','AhKh',[8,0,36]);
+  game('Jh9h','AsAc',[15,0,29]);
+  assert.deepEqual([nuts('8h'),low('8h'),nuts('Jc'),nuts('9s')],[1,-1,-1,1]);
+});
+
+test('on A98J AT does better than A9 against TT and JJ separately but blocks half the weaker TT',()=>{
+  const l=paired('tens',35,'3bet','oop','aceDry','A9o','9','Ah9d2c','Ah9d8c');
+  assert.deepEqual(plot(l,0),[4.54,45.83,74.03,3.13]);
+  assert.deepEqual(plot(l,1),[-.183,-.291,.582,.537]);
+  assert.deepEqual(plot(l,2),[5.4,10.21,4.51,3.66]);
+  assert.deepEqual(plot(l,3),[24.18,3.88,28.45,4.28]);
+  assert.deepEqual(plot(l,4),[77.27,88.64,4.55,18.18]);
+  assert.deepEqual(plot(l,5),[5.25,2.625,3,3]);
+  assert.deepEqual(plot(l,6),[50.83,51.06,86.36,25,80.32,70.03]);
+  const game=river(l);
+  const pair=game('AcTs','TcTh',[35,8,1]),two=game('Ac9s','TcTh',[34,0,10]);
+  game('Ac9s','JdJh',[2,0,42]);
+  game('AcTs','JdJh',[8,0,36]);
+  game('Ac9s','AsKd',[38,0,6]);
+  game('AcTs','AsKd',[11,0,33]);
+  assert.deepEqual([pair('7d'),two('7d'),pair('Td'),two('Ts')],[0,-1,-1,-1]);
 });
