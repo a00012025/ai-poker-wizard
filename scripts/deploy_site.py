@@ -24,7 +24,10 @@ _INDEX = {
 _MIME = {
     "html": "text/html", "md": "text/markdown", "json": "application/json",
     "css": "text/css", "xml": "application/xml", "txt": "text/plain",
+    "js": "text/javascript",
 }
+_STATIC_ASSET_RE = re.compile(r"^/study/assets/[a-zA-Z0-9][a-zA-Z0-9._-]*/[0-9a-f]{24}\.txt$")
+_STATIC_CODE_RE = re.compile(r"^/study/code/[a-zA-Z0-9][a-zA-Z0-9._-]*\.js$")
 _MAX_ASSET = 25 * 1024 * 1024  # Workers Static Assets, bytes per file
 
 
@@ -114,7 +117,11 @@ def _check_assets(assets):
     if not lessons or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9+-]*\.md", page) for page in lessons):
         raise ValueError("Invalid apw-site lesson index")
     pages = {"/study/lesson/" + page[:-3] + ext for page in lessons for ext in (".html", ".md")}
-    styles = assets.keys() - _INDEX - pages - _blind_assets(assets)
+    extras = assets.keys() - _INDEX - pages - _blind_assets(assets)
+    styles = {
+        path for path in extras
+        if not (_STATIC_ASSET_RE.fullmatch(path) or _STATIC_CODE_RE.fullmatch(path))
+    }
     if len(styles) != 1 or not pages.issubset(assets):
         raise ValueError("Unexpected apw-site study asset list")
     style = styles.pop()
@@ -204,7 +211,7 @@ def prepare(edge: Path, base: str, headers: dict) -> PreparedSite:
     metadata = {
         "main_module": "site.js", "compatibility_date": "2026-10-01",
         "bindings": [{"type": "assets", "name": "STUDY_PUBLIC"}],
-        "assets": {"jwt": token, "config": {"run_worker_first": True, "html_handling": "none"}},
+        "assets": {"jwt": token, "config": {"run_worker_first": False, "html_handling": "drop-trailing-slash"}},
     }
     files["metadata"] = (None, json.dumps(metadata), "application/json")
     return PreparedSite(len(manifest), sum(map(len, buckets)), len(buckets), files)

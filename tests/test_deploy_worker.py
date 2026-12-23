@@ -30,6 +30,9 @@ ASSETS = {
     "/study/topics.json": '{"topics":{}}',
     "/study/index/approach.html": "<h1>賽程中的 ICM</h1>",
     "/study/index/approach.md": "# 賽程中的 ICM",
+    "/sitemap.xml": '<?xml version="1.0" encoding="UTF-8"?><urlset/>',
+    "/robots.txt": "User-agent: *\nAllow: /\n",
+    **{f"/study/topic/{k}.html": f"<h1>{k}</h1>" for k in ("preflop", "flop", "turn", "icm", "final", "pko", "edges")},
     "/study/lesson/two-pair.html": "<h1>兩對</h1>",
     "/study/lesson/two-pair.md": "# 兩對",
 }
@@ -140,7 +143,7 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                     "main_module": "site.js", "compatibility_date": "2026-10-01",
                     "bindings": [{"type": "assets", "name": "STUDY_PUBLIC"}],
                     "assets": {"jwt": "cached-completion", "config": {
-                        "run_worker_first": True, "html_handling": "none"}},
+                        "run_worker_first": False, "html_handling": "drop-trailing-slash"}},
                 }
                 for name, source in SITE.items():
                     part = files[name]
