@@ -414,7 +414,7 @@ test("only the landing page opts into same-origin scripts for the card flight",a
   const [,url]=html.match(/<script src="(\/[^"]+)"/);
   const images=[...html.matchAll(/<img [^>]*src="([^"]+\.webp)"/g)].map(m=>m[1]);
   for(const [,url] of html.matchAll(/url\((\/[^)]+\.webp)\)/g))images.push(url);
-  assert.deepEqual(new Set(images),new Set(["/conjurer.webp","/deck.webp","/abilities.webp","/training.webp","/study-example.webp"]));
+  assert.deepEqual(new Set(images),new Set(["/conjurer.webp","/deck.webp","/abilities.webp","/training.webp","/study-example.webp","/pairing.webp"]));
   for(const url of images){
     const response=await open(url);
     assert.equal(response.headers.get("content-type"),"image/webp");

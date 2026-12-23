@@ -1,6 +1,6 @@
 export const styles = `
 @font-face{font-family:Cinzel;src:url(/cinzel.woff2) format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:APW Ming;src:url(/ming.woff2?v=growth) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:APW Ming;src:url(/ming.woff2?v=arcane) format("woff2");font-weight:700;font-display:swap}
 .home{--display:Cinzel,"APW Ming","Songti TC","Noto Serif CJK TC",serif;--gold:#ffdda0;--line:#604024;--link:#ff975d}
 :root{--ink:#0b090b;--paper:#fff4e1;--red:#ff4926;--link:#ff8766}
 *{box-sizing:border-box;min-width:0}
@@ -76,34 +76,21 @@ h3:first-child{margin-top:0}
 .arcana{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 .arcana a{position:relative;display:flex;flex-direction:column;text-align:center;align-items:center;padding:26px 8%;border:1px solid #875428;border-radius:18px;outline:1px solid #86532680;outline-offset:-8px;background:radial-gradient(ellipse at bottom,#301507,transparent 70%),#030202}
 .arcana a::before{content:"";width:76%;aspect-ratio:1;background:url(/abilities.webp) var(--x,0%) var(--y,0%)/300% 211%;mask-image:radial-gradient(ellipse,#000 58%,transparent 74%)}
-.arcana a:nth-child(3n+2){--x:50%;--delay:5%}
-.arcana a:nth-child(3n){--x:100%;--delay:10%}
+.arcana a:nth-child(3n+2){--x:50%}
+.arcana a:nth-child(3n){--x:100%}
 .arcana a:nth-child(n+4){--y:95%}
 .arcana small{order:-1;margin:0}
 .arcana strong{font-size:clamp(24px,2.2vw,32px);color:var(--gold)}
 .arcana span{margin:8px 0 20px}
 .arcana b{margin-top:auto;color:var(--link)}
 .arcana a:is(:hover,:focus-visible){border-color:var(--gold);outline-color:#ff9451;box-shadow:0 0 42px #ee641735;text-decoration:none}
-@keyframes turn{from{opacity:.1;transform:perspective(900px) rotateY(-65deg) translateY(36px)}}
-@supports(animation-timeline:view()){
-  @media(prefers-reduced-motion:no-preference){
-    .arcana a:not(:focus){animation:turn linear both;animation-timeline:view();animation-range:entry 0% entry calc(45% + var(--delay,0%))}
-    .arcana a::before{transition:filter .4s,transform .4s}
-    .arcana a:hover::before{filter:brightness(1.25);transform:scale(1.07)}
-  }
-}
 .story img{display:block;width:100%;height:auto;margin:20px auto;border:1px solid var(--line);border-radius:12px;box-shadow:0 0 44px #e75a111a}
 .story figure{margin:36px auto;text-align:center;max-width:420px}
 .story figcaption{font-size:14px;color:#d4b79d}
 .story p+*,.story .cta+p{margin-top:20px}
 .story p+a{display:inline-block}
 .story b{color:var(--gold)}
-.cycle{display:flex;align-items:center;justify-content:space-between;margin:28px 0 0;padding:0;list-style:none;color:var(--gold);font-weight:700;font-size:clamp(14px,1.25vw,18px)}
-.cycle li{display:flex;align-items:center;gap:.55em}
-.cycle li+li::before{content:"→";color:var(--link)}
 .story h2{font-size:clamp(30px,3.35vw,49px)}
-#start h3 a{text-decoration:none;color:var(--gold)}
-#start h3 a:hover{text-decoration:underline}
 @media(max-width:1000px){
   .home header{justify-content:center;gap:8px}
   .arcana{grid-template-columns:repeat(2,1fr)}
@@ -133,7 +120,6 @@ h3:first-child{margin-top:0}
   }
 }
 .guide .cta,.steps>p{margin-top:28px}
-.steps section+section{border-top:1px solid var(--line);padding-top:26px;margin-top:26px}
 details{border-top:1px solid var(--line)}
 details:last-of-type{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;padding:12px 0;font:bold 21px/1.6 Arial,sans-serif;color:var(--link)}
