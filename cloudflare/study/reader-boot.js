@@ -1,6 +1,7 @@
 import {enableGrowth} from './growth-display.js';
 import {enablePots} from './pot-display.js';
 import {enableRivers} from './river-display.js';
+import {enableOpeningPairs} from './opening-pair-display.js';
 import {enableBlindWalk} from './blind-walk.js';
 import {table} from './table.js';
 import {preloadCode,currentTool,preloadModules,loadModule} from './tool-assets.js';
@@ -96,10 +97,11 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,boards,blind,pots,rivers,growth},state){
+function attachLesson({lesson,rows,boards,blind,pots,rivers,growth,openingPairs},state){
   if(growth)enableGrowth(view,growth);
   if(pots)enablePots(view,pots);
   if(rivers)enableRivers(view,rivers);
+  if(openingPairs)enableOpeningPairs(view,openingPairs);
   if(blind)enableBlindWalk(view.querySelector('.blind-walk'),blind);
   enableTrends(view);
   if(boards)enableBoardLesson(view,boards);
@@ -161,7 +163,7 @@ function attachLesson({lesson,rows,boards,blind,pots,rivers,growth},state){
 }
 
 function chapter(hash){
-  const [,key,unit]=hash.split('/');
+  const [,key,unit,start]=hash.split('/');
   const chapters=[...view.querySelectorAll('[data-chapter]')];
   const current=Math.max(0,chapters.findIndex(el=>el.dataset.chapter===key));
   const list=document.getElementById('syllabus');
@@ -178,6 +180,15 @@ function chapter(hash){
   }
   for(const group of list.querySelectorAll('[data-unit-lessons]')){
     group.hidden=group.dataset.unitLessons!==selected.dataset.unit;
+  }
+  if(start&&unit===selected.dataset.unit&&key===chapters[current].dataset.chapter){
+    const stops=list.querySelectorAll('[data-unit-lessons]:not([hidden]) h4[data-start]');
+    const target=[...stops].find(h=>h.dataset.start===start);
+    if(target){
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+      return;
+    }
   }
   if(hash==='path'||hash.startsWith('chapter/')){
     const target=matchMedia('(max-width:760px)').matches?list:document.getElementById('path');

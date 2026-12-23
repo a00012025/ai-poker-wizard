@@ -8,31 +8,39 @@ import {blindText} from './blind-walk.js';
 import {growthText} from './growth-study.js';
 import {potText} from './pot-study.js';
 import {riverText} from './river-study.js';
+import {afterSetup} from './lesson-chart.js';
+import {impactText} from './turn-card-display.js';
+import {suitMixText} from './suit-mixture.js';
+import {denialText} from './denial.js';
+import {replyPairText} from './reply-pair-study.js';
+import {rangeSwapText} from './range-swap-study.js';
+import {openingPairText} from './opening-pair-study.js';
+import {sectionsOf,unitSection} from './lesson-sections.js';
 import {lessonStudy} from './lesson-study.js';
 import {foldDetails,foldSource} from './fold-window.js';
 import {boardLessonText} from './board-lesson.js';
 import {readingTracks,chapters,articleById,neighbors,nextLabel,unitPosition,openingTrack} from './catalog.js';
 import {directory} from './directory.js';
-import {flopText} from './flops.js';
+import {firstFlop,flopLink,flopText} from './flops.js';
 import {bookDepths,bookTitle,ladderPath,stems} from './opening-book.js';
 import {crossText,openingState} from './opening.js';
-import {pressurePath} from './pressure.js';
+import {pressurePath,pressureTable} from './pressure.js';
 import {ladderText} from './ladder.js';
 import {experiments} from './experiments.js';
 import {visualText} from './visual-text.js';
 import {actionLabel,frequencyText as pct} from './evidence.js';
 import {handFrequency} from './hand-classes.js';
-import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
 
 export function articleText(entry,study=lessonStudy(entry.lesson)){
   const {lesson:l,number,chapter,chapterNumber,unit,previous,next,related}=entry;
+  const section=unitSection(entry);
   const {turn,compare,bounty,report,controls}=study;
   const link=a=>'['+a.title+']('+base+'/lesson/'+a.id+'.md)';
   const parts=['# '+l.title,
-    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
+    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+(section?' ／ '+section.title:'')+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
     l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
-  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy} of l.sections){
+  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy,openingPair,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
@@ -41,6 +49,12 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
         const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+chart.unit+(details[k]??''));
         parts.push('### '+chart.label,values.join('\n'),chart.insight);
       }
+      if(openingPair&&i===afterSetup(paragraphs))parts.push(openingPairText(openingPair,base));
+      if(rangeSwap&&i===afterSetup(paragraphs))parts.push(rangeSwapText(rangeSwap));
+      if(impact&&i===afterSetup(paragraphs))parts.push(impactText(impact));
+      if(suitMix&&i===afterSetup(paragraphs))parts.push(suitMixText(suitMix));
+      if(denial&&i===afterSetup(paragraphs))parts.push(denialText(denial));
+      if(replyPair&&i===afterSetup(paragraphs))parts.push(replyPairText(replyPair));
     });
     if(growth)parts.push(growthText(growth));
     if(potStudy)parts.push(potText(potStudy));
@@ -81,7 +95,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   }
   const p=l.pressurePreset;
   if(compare)parts.push('[比較其他對局與牌面的策略]('+base+'/'+compare+'.md)');
-  if(l.family)parts.push(flopText(['flop','30','BTN','ip','families',l.family,'bet']));
+  if(l.family)parts.push(flopText(['flop','30','BTN','ip','families',l.family,'bet'],{embedded:true}));
   const experiment=experiments[l.id];
   if(experiment){
     const {title,controls:inputs,result,explain}=experiment;
@@ -97,8 +111,8 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     parts.push(visualText(pressurePath(l.rotation,hero,villain,metric,true).split('/')));
   }
   if(p){
-    const t=tables.find(x=>x.track===p.track&&x.remaining===p.remaining);
-    parts.push(visualText(['pressure',t.id,String(p.hero),String(p.villain)]));
+    const t=pressureTable(p);
+    if(t)parts.push(visualText(pressurePath(t,p.hero,p.villain,p.pressureMetric,controls.final).split('/')));
   }
   if(previous)parts.push('上一篇　'+link(previous));
   if(next)parts.push(nextLabel(entry)+'　'+link(next));
@@ -107,11 +121,19 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   return parts.join('\n\n');
 }
 
+function unitText(unit){
+  return ['### '+unit.name,...sectionsOf(unit).flatMap(({title,list})=>[
+    ...(title?['#### '+title]:[]),
+    list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n'),
+  ])];
+}
+
 export function studyText(path){
   if(path==='/study'){
     return ['# MTT 學堂','依序學習 '+chapters.length+' 章核心課程，再進入進階專題。各課末尾的「進階選讀」可以比較其他手牌或情境。圖表已轉成文字，移除 .md 可開啟互動版。',
+      '想比較翻牌策略，可以從 '+flopLink(firstFlop,'30bb BTN 對 BB 的三同花')+' 開始，固定牌面換碼量或開池位置。',
       ...chapters.flatMap((c,i)=>['## 第 '+(i+1)+' 章　'+c.name,c.description,
-        ...c.units.flatMap(u=>['### '+u.name,u.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')])]),
+        ...c.units.flatMap(unitText)]),
       '## 進階專題',
       ...readingTracks.flatMap(t=>['## '+t.name,t.list.map(l=>'- ['+l.title+']('+base+'/lesson/'+l.id+'.md)').join('\n')]),
       '## 依位置、碼量與賽制查資料','[從剩 25% 到泡沫期]('+base+'/approach/near/HJ/250/33/raise/chip.md) · [解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md) · [轉牌對照]('+base+'/turns.md)',directory,

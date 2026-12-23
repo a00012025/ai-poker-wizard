@@ -6,9 +6,10 @@ import {versus as branch,percent} from '../core/defence-ranges.js';
 import {hijack,cutoff as co} from '../preflop/sb25-branches.js';
 import {count,showdown} from './deep-family.js';
 import {caller,equity,group,larger,round,sample,shares,sizes,topPair,versus} from './short-report-study.js';
+import {lesson,three} from './sb25-study.js';
+import {eights,boats} from './sb25-three-ranks.js';
 
 const seats=['UTG+1','LJ','HJ','CO','BTN'];
-const three=(opener,family,depth=25)=>({depth,pot:'3bet',opener,defender:'SB',role:'oop',family,spread:'matched'});
 const sb=(seat,depth=25)=>'d'+depth+'-'+seat+'-SB-2';
 const bySeat=read=>seats.map(seat=>[seat,read(seat)]);
 
@@ -21,20 +22,6 @@ const facingJam={
   BTN:'x-MTTMRonlyGeneral-25.0-F-F-F-F-F-R2.1-RAI-F'
 };
 const facingFour=m=>'br-'+caller(m)+'-RAI';
-
-function lesson(slug,matchup,focus,{also=[],extra=[],tags,...body}){
-  const lines=[matchup,...also];
-  const paths=lines.flatMap(m=>{
-    const id=caller(m);
-    return [id,nodes[id].parent];
-  });
-  return {
-    id:'sb25-'+slug,matchup,focus,replayFrom:paths[1],
-    nodeIds:[...new Set([...paths,...extra])],
-    tags:[...new Set(['ChipEV','3bet','SB',...lines.flatMap(m=>[m.opener,m.depth+'bb']),...tags])],
-    ...body
-  };
-}
 
 // Conditional illustration only. No re-solve and no reconstruction of
 // folded seats. Each w already excludes cards held by the button.
@@ -232,8 +219,8 @@ export const sb25Lessons=[
     resolution:'LJ 拿 KK 有 47.6% 跟進來。公牌扣完後那組 K♠️K❤️ 也有機會在 LJ 手裡了。現在若拿 AA，除了 99，還得把撞上四條的可能性也算進去。',
     rule:'遇到公牌成對，先數葫蘆跟四條。再把沒有那張大牌的手牌攤開來，找出另一張公牌讓誰從落後變領先。兩步可以得到相反的答案。'
   }),
-
-
+  eights(),
+  boats(),
   lesson('nines',cutoff,'ATs',{
     title:'想讓 CO 的 A9o 跟進來，還是現在就蓋掉？',
     tags:['A8s','A9s','A9o','去極化','踢腳'],extra:[facingJam.CO,facingFour(cutoff)],

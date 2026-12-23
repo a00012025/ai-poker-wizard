@@ -3,7 +3,8 @@ import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {replyEquity} from '../../reply-equity.js';
 import {madeCategory,showdownRates} from '../../runout.js';
-import {example,faces,gain,mass,pct,price,range,rate,rivers,round,share} from './seated-evidence.js';
+import {answers} from './turn-responses.js';
+import {equity,example,faces,gain,mass,pct,price,range,rate,rivers,round,share} from './seated-evidence.js';
 
 const flop='f80-co-btn-7d6c5c',free=flop+'-X-X-9c',paid=flop+'-9c';
 const shove=paid+'-B',half=free+'-vs-R22p25',lead=[flop,flop+'-B',flop+'-X'];
@@ -33,6 +34,33 @@ function threshold(){
   const {due,final}=price(shove);
   return [['對散牌',pct(high)],['對成牌',pct(made)],['散牌占比',pct(groups[0].weight/mass(rows))],
     ['打平所需占比',pct((due/final-made)/(high-made))]];
+}
+
+// Compare the two physical AQ selections before normalizing either range.
+// The same BTN hand has the same policy in both cases, so shared rows cancel.
+function distinctReplies(){
+  const groups=draws.map(c=>answers(shove,c));
+  return groups.flatMap((rows,i)=>{
+    const other=new Set(groups[1-i].map(r=>r.combo));
+    const unique=rows.filter(r=>!other.has(r.combo));
+    return nodes[shove].actions.map(({code},j)=>{
+      const weight=unique.reduce((s,t)=>s+t.reach*t.freq[j],0);
+      return [boardText(draws[i])+(code==='F'?' 棄':' 跟'),round(weight)];
+    });
+  });
+}
+
+// Add the same small weight from CO's non-jam line without displacing any
+// existing jam. Q9's original equity already accounts for the rare AT shove.
+function extraBluff(){
+  const {due,final}=price(shove);
+  const total=mass(range(shove,topPair)),original=equity(shove,topPair);
+  const extra=.024,choices=[ace,'AcTd'];
+  const shares=showdownRates(nodes[shove].board,topPair,choices);
+  const call=x=>round(final*x-due,3);
+  return [['原解',call(original)],...choices.map((c,i)=>[
+    '多推 '+boardText(c),call((total*original+extra*shares[i])/(total+extra)),
+  ])];
 }
 
 export const seatedCutoff=[
@@ -66,7 +94,8 @@ export const seatedCutoff=[
         '但遇到 9🔷8🔷，兩手 AQ 都只有九張梅花能贏。對方用掉一張 8，餘下兩張非梅花 8 能平分，總共十份。對手已經成順又沒有梅花時，這兩個同花聽牌的大小沒有差別。',
       ],chart:chart('對同一手跟注，AQ 能從 44 張河牌拿回幾份？',()=>['KsKc','9d8d'].flatMap(other=>
         draws.map(c=>[boardText(c)+' 對 '+other[0]+other[2],rivers(paid,c,[other])[0][1]])
-      ),'前兩列的 KK 固定帶一張 K☘️，後兩列的 98 固定兩張方塊。兩組對手翻牌都跟，轉牌都能接全下。',null,'份',0)},
+      ),'前兩列的 KK 固定帶一張 K☘️，後兩列的 98 固定兩張方塊。兩組對手翻牌都跟，轉牌都能接全下。',null,'份',0),
+        riverStudy:{board:nodes[paid].board,seats:['CO','BTN'],hands:[['AhQc','AcQh'],['KsKc','9d8d','Qd9d']],initial:'8c'}},
       {title:'全下的第一筆錢來自棄牌，第二筆可能是負的',paragraphs:[
         '先拿 A❤️Q☘️。對手棄掉 27.81%，每次我們拿走原本的 66.7bb。乘起來約 18.55bb。這筆錢不含自己剛推出去又收回來的 47.9bb。',
         '被跟時，這手 AQ 對跟注範圍只有 24.967% 權益。最後底池 162.5bb，乘上這個比例，再減 47.9bb，被跟一次平均少約 7.33bb。乘上 72.19% 的被跟機率，這一段貢獻約負 5.29bb。',
@@ -80,6 +109,12 @@ export const seatedCutoff=[
       ],chart:chart('直接全下比過牌多拿多少？',()=>[
         ['雙過 Q☘️',gain(free,queen,'RAI','X',3)],...faces([queen,ace,'AhQd'],c=>gain(paid,c,'RAI','X',3))
       ],'第一列是翻牌雙過的 A❤️Q☘️，後三列是翻牌下注被跟。每次都在同一個決定比較兩種打法，沒有跨底池相減。','jam','bb',0)},
+      {title:'多打走的牌，有多少是因為擋到同花？',paragraphs:[
+        '讓 CO 在兩手 AQ 之間切換。先把兩邊 BTN 都拿得到的牌劃掉。像 K♠️K☘️ 兩邊都會跟，會改變 AQ 被跟時的權益，卻解釋不了為什麼換成 A☘️ 以後，跟注的組合變少了。',
+        'CO 拿 A❤️Q☘️ 時，BTN 才拿得到 A♠️A☘️ 和 A☘️J🔷，兩手都接。CO 改拿 A☘️Q❤️，這兩手消失了，卻放回 A❤️J☘️ 和 K❤️Q☘️，這兩手都棄。把所有換進換出的牌都算進去，跟注少了約 3.38 組，棄牌還多了約 1.88 組。',
+        '光看同花，跟注只少了約 1.31 組。剩下約兩組來自超對、聽牌等其他牌。下次拿著 A☘️ 想推，可以試著各舉一手被擋掉的跟注和放回去的棄牌，再看過牌時 A☘️ 幫得上什麼忙。',
+      ],chart:chart('扣掉兩邊都拿得到的牌，BTN 各多了幾組回應？',distinctReplies,
+        '左邊的 AQ 是 CO 的手牌，棄或跟的是 BTN。這裡比較組合數，尚未除以各自的總範圍，所以兩列棄牌的差不能直接讀成百分點。',['fold','call','fold','call'],'組',1)},
     ],
     transfer:'同樣把梅花放在 A 上，只改成 A☘️Q🔷。會像紅心 Q 那手一樣只推約六成半嗎？',
     resolution:'這手有 98.2% 推，推與過仍只差約 0.06bb。兩手都能用 A☘️ 擋掉大同花，解卻分配不同的混合比例。實戰更值得先顧好沒梅花時的選擇。',
@@ -130,6 +165,13 @@ export const seatedCutoff=[
         '原本占 28.14%，只差約 0.23 個百分點。若在試算中提高 0.25 個百分點，跟注就會從少拿約 0.21bb 變成多拿約 0.02bb。這只是在量邊界有多窄，沒有重算整棵策略，也沒有假定實戰對手真的多推。',
       ],chart:chart('固定兩群內部的組成，散牌要占多少才打平？',threshold,
         '前兩列是 BTN 對不同對手牌的權益。後兩列才是 CO 的散牌占比。不能拿全下裡的散牌占比直接和跟注所需的權益比較。',null,'%',0)},
+      {title:'多推的散牌換個踢腳，跟注還會轉正嗎？',paragraphs:[
+        '先讓 CO 拿 A☘️Q❤️。河牌 8🔷 時，兩家都用公牌上的順子。只把 Q❤️ 換成 T🔷，同一張 8🔷 卻讓 CO 用 T 接上更大的順子。三張非梅花 8 全都從平分變成輸，T❤️ 和 T♠️ 也能反超頂對。',
+        '所以對 A☘️Q❤️，Q🔷9🔷 能分到相當於 30.5 張。對 A☘️T🔷 只剩 27 張。原解的 CO 拿後者只有 0.2% 會推，走到這裡只剩約 0.00023 組。實際遇到全下時，很少會看到這組 AT。',
+        '現在保留原本的 6.76 組全下，分兩次試算，每次只從一手原先沒推的部分挪 0.024 組進來。兩次的散牌占比一樣，多推 AQ 時跟注略贏，多推 AT 時跟注卻還是略輸。這種小差距不值得拿來記打法。更有用的是先分辨對手多推的高張，哪些連公牌成順都能繼續贏你。',
+      ],chart:chart('同樣增加散牌，Q🔷9🔷 跟全下賺還是虧？',extraBluff,
+        '兩次都只在原來的全下範圍加 0.024 組，分母也跟著增加。圖裡每列都是跟相對棄的 EV。這個試算沒有讓兩家重新調整策略。','call','bb',1),
+        riverStudy:{board:nodes[shove].board,seats:['BTN','CO'],hands:[['Qd9d','Kh9h'],['AcQh','AcTd','AhQc']],initial:'8d'}},
     ],
     transfer:'若對手剛好把全下改成過牌，Q🔷9🔷 對同一個人的權益會剩多少？還值得自己推嗎？',
     resolution:'翻牌打過、轉牌等到 CO 過，Q🔷9🔷 對過牌範圍約有 51.9% 權益，卻有約 85% 跟著過。推比過牌少約 0.11bb。若翻牌也雙過，轉牌 CO 再過，這手則有約 68% 打 11.1bb。',

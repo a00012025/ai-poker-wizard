@@ -58,7 +58,11 @@ test('raised flop studies open on the priced decision, exact holding and same eq
     const md=studyText('/study/lesson/'+l.id);
     assert.ok(path&&md.includes('/study/'+path)&&studyText('/study/'+path),key);
     assert.doesNotMatch(html+md,/NaN|undefined|\[object Object\]/,key);
-    assert.equal((html.match(/<figure\b/g)||[]).length,l.sections.length,key);
+    const labs=l.sections.filter(s=>s.riverStudy).length;
+    assert.equal((html.match(/<figure class="chart"/g)||[]).length,l.sections.length,key);
+    assert.equal((html.match(/<figure class="rv-lab"/g)||[]).length,labs,key);
+    assert.equal((html.match(/<figure\b/g)||[]).length,l.sections.length+labs,key);
+    assert.equal((md.match(/### 逐張比較河牌/g)||[]).length,labs,key);
     assert.ok(html.includes('data-material="equity"')&&html.includes('data-material="hands"'),key);
     if(l.turnAgainst){
       const view=measureTurns(turnView(turn.path.split('/')));

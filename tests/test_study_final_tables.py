@@ -36,15 +36,22 @@ def full(matches):
     return FinalQueue(select(matches), base)
 
 
-@pytest.mark.integration
-def test_ft_replay_reuses_published_shove_defences_and_the_intermediate_fold(tmp_path):
+@pytest.fixture(scope="module")
+def released_final(tmp_path_factory):
     from scripts.study_final_tables import _options, _replay
 
-    args = _options(["--output", str(tmp_path / "new.json")])
-    queue, _, _ = _replay(args, None)
+    output = tmp_path_factory.mktemp("ft") / "new.json"
+    q, _, _ = _replay(_options(["--output", str(output)]), None)
+    return q
+
+
+@pytest.mark.integration
+def test_ft_replay_reuses_published_shove_defences_and_the_intermediate_fold(
+    released_final,
+):
     paths = {
         s.task.line: (s.id, s.task.parent, s.status)
-        for s in queue.schedule(scope="defend", tables=[8026])
+        for s in released_final.schedule(scope="defend", tables=[8026])
         if s.task
     }
     assert paths["F-F-F-F-R20"] == ("fu-8026-CO-R20-BTN", "s17636-CO", "existing")
@@ -54,6 +61,42 @@ def test_ft_replay_reuses_published_shove_defences_and_the_intermediate_fold(tmp
         "existing",
     )
     assert paths["F-F-F-F-F-R15"] == ("fu-8026-BTN-R15-SB", "s17636-BTN", "existing")
+
+
+@pytest.mark.integration
+def test_return_reuses_published_decisions_and_both_native_prices(released_final):
+    # Paths already owned by other lessons stay in place. New routes retain
+    # both native prices, including the rare 30bb shove and decimal sizes.
+    targets = {
+        "ft-7927-CO-BB-R2-R6": ("F-F-F-F-R2-F-F-R6", "CO", "ft-7927-CO-BB-R2"),
+        "ft-7927-CO-BB-R2-RAI": ("F-F-F-F-R2-F-F-RAI", "CO", "ft-7927-CO-BB-R2"),
+        "ft-8032-UTG-BB-R2-R8p5": ("R2-F-F-F-F-F-F-R8.5", "UTG", "ft-8032-UTG-BB-R2"),
+        "ft-8033-BTN-BB-R2p1-R9p97": (
+            "F-F-F-F-F-R2.1-F-R9.97",
+            "BTN",
+            "ft-8033-BTN-BB-R2p1",
+        ),
+        "ft-7979-UTG-BB-R2-RAI": ("R2-F-F-F-F-F-F-RAI", "UTG", "ap-7979-UTG-BB-R2"),
+    }
+    assert {
+        s.id: (s.task.line, s.task.actor, s.task.parent)
+        for s in released_final.schedule(scope="return", decisions=targets)
+    } == targets
+    returns = {
+        s.id: s
+        for s in released_final.schedule(
+            scope="return", tables=[7979, 17636], openers=["BTN"]
+        )
+    }
+    assert returns["ap-7979-BTN-BB-R2-RAI"].status == "existing"
+    assert returns["t17636-BTN-BB3-jam"].task.line.endswith("-R15")
+    assert not list(
+        released_final.schedule(
+            scope="return", tables=[7979], openers=["CO"], actors=["BB"]
+        )
+    )
+    sb = released_final.schedule(scope="return", tables=[7979], openers=["SB"])
+    assert {s.task.line for s in sb} == {SB_FIRST + "-R3-R7.5", SB_FIRST + "-R3-RAI"}
 
 
 @pytest.mark.integration
@@ -167,6 +210,166 @@ def advance(q, t, n=7):
     for seat in SEATS[:n]:
         state = next(s for s in q.schedule(scope="open") if s.status == "pending")
         q.resolve(state.task, opening(t, seat, "C" if seat == "SB" else "R2.1"))
+
+
+@pytest.fixture
+def blind_defence(table):
+    """UTG opens 2.1bb except 32o. BB has one regular and one very rare raise."""
+    from copy import deepcopy
+    from src.solver.strategy import HAND_TO_169
+
+    q = queue(table)
+    first = opening(table, "UTG")
+    fold, small = first["action_solutions"]
+    fold["strategy"][HAND_TO_169["32o"]] = 1
+    small["strategy"][HAND_TO_169["32o"]] = 0
+    q.resolve(next(q.schedule()).task, first)
+    defence = next(s.task for s in q.schedule(scope="defend", actors=["BB"]) if s.task)
+    bb = _response(table, "BB", SEATS[1:7], {"UTG": 2.1}, price="R8.5")
+    rows = bb["action_solutions"]
+    for code in ("C", "RAI"):
+        rows.append(deepcopy(rows[0]))
+        rows[-1]["action"].update(code=code, allin=code == "RAI")
+    for row, value in zip(rows, (0.6899, 0.11, 0.2, 0.0001), strict=True):
+        row.update(strategy=[value] * 169, total_frequency=value)
+    rows[0]["strategy"][HAND_TO_169["TT"]] = 0.68
+    rows[-1]["strategy"][HAND_TO_169["TT"]] = 0.01
+    q.resolve(defence, bb)
+
+    def response(jam=False):
+        put = {"UTG": 2.1, "BB": 30 if jam else 8.5}
+        raw = _response(table, "UTG", SEATS[1:7], put, price="C")
+        raw["players_info"][0]["range"] = small["strategy"].copy()
+        weights = rows[-1 if jam else 1]["strategy"].copy()
+        raw["players_info"].append(
+            {"player": {"position": "BB"}, "range": weights, "total_eq": None}
+        )
+        return raw
+
+    return q, response
+
+
+def test_return_requires_two_complete_prices_and_does_not_expand_all(
+    blind_defence, table
+):
+    q, _ = blind_defence
+    small, jam = q.schedule(scope="return")
+    assert (small.status, jam.status) == ("pending", "rare")
+    assert small.task.actor == jam.task.actor == "UTG"
+    assert small.task.parent == jam.task.parent == "ft-19254-UTG-BB-R2p1"
+    assert all(s.id not in {small.id, jam.id} for s in q.schedule(scope="all"))
+    for parent in (small.task.parent, "ft-19254-UTG"):
+        base = dict(q.output)
+        node = base[parent]
+        base[parent] = {
+            **node,
+            "hands": {k: v for k, v in node["hands"].items() if k != "AA"},
+        }
+        assert not list(queue(table, base).schedule(scope="return"))
+
+
+@pytest.mark.parametrize("parent", ["UTG", "UTG-BB-R2p1"])
+def test_return_requires_hands_behind_each_price(blind_defence, table, parent):
+    q, _ = blind_defence
+    # A positive total without a single supporting hand cannot unlock a price.
+    for row in q.output["ft-19254-" + parent]["hands"].values():
+        row["freq"][0] += row["freq"][1]
+        row["freq"][1] = 0
+    prices = [
+        s.task.line.split("-")[-1]
+        for s in queue(table, q.output).schedule(scope="return")
+    ]
+    assert prices == ([] if parent == "UTG" else ["RAI"])
+
+
+@pytest.mark.parametrize(
+    "bad", ["opener", "blind", "wrong_price", "raise_after_shove", "no_reach"]
+)
+def test_return_rejects_wrong_price_or_range_before_staging(blind_defence, bad):
+    q, response = blind_defence
+    small, jam = q.schedule(scope="return")
+    target = jam if bad == "raise_after_shove" else small
+    raw = response(jam=target == jam)
+    if bad in ("opener", "blind"):
+        raw["players_info"][int(bad == "blind")]["range"][12] = 0.9
+    elif bad == "wrong_price":
+        raw["game"]["players"][-1]["chips_on_table"] = 8.6
+    elif bad == "raise_after_shove":
+        raw["action_solutions"][1]["action"].update(code="RAI", allin=True)
+    else:
+        raw["players_info"][0]["range"] = [0] * 169
+    with pytest.raises(ValueError):
+        q.resolve(target.task, raw)
+    assert target.id not in q.output and target.task.path not in q.index
+
+
+def test_published_return_needs_every_reached_class_at_the_open_price(
+    blind_defence, table
+):
+    from src.study.final_tables import FinalQueue
+    from src.study.showdown import hands
+
+    q, response = blind_defence
+    small = next(q.schedule(scope="return"))
+    node = q.resolve(small.task, response())
+    assert len(node["hands"]) == 168 and "32o" not in node["hands"]
+    assert node["hands"]["AA"]["reach"] == pytest.approx(1.8)
+    FinalQueue([table], q.output, published=q.output).replay({}, None, read=None)
+    i = hands().index("AA")
+    del node["hands"]["AA"]
+    node["mass"][i] = 0
+    node["grid"] = node["grid"][:i] + "-" + node["grid"][i + 1 :]
+    with pytest.raises(ValueError):
+        FinalQueue([table], q.output, published=q.output).replay({}, None, read=None)
+
+
+@pytest.mark.integration
+def test_return_cli_exact_batch_rare_opt_in_and_proof_replay(
+    project, blind_defence, capsys
+):
+    from scripts.study_final_tables import main
+
+    output, _, cached = project
+    q, response = blind_defence
+    Path("cloudflare/study/final-actions.json").write_text(json.dumps(q.output))
+    args = [
+        "--output",
+        str(output),
+        "--cache-dir",
+        str(cached.parent),
+        "--scope",
+        "return",
+        "--fill",
+        "--limit",
+        "5",
+    ]
+    calls = []
+
+    def provider(**kwargs):
+        def request(params):
+            calls.append(params["preflop_actions"])
+            return response(jam=calls[-1].endswith("RAI"))
+
+        return request
+
+    one = ["--decision", "ft-19254-UTG-BB-R2p1-RAI"]
+    with pytest.raises(ValueError):
+        main(
+            args + one + ["--decision", "ft-19254-UTG-BB-R2p1-R8p6"], provider=provider
+        )
+    assert not calls and not output.exists()
+    main(args, provider=provider)
+    assert calls == ["R2.1-F-F-F-F-F-F-R8.5"]
+    report = capsys.readouterr().out
+    assert "rare" in report and "tables=1 " in report
+    main(args + one, provider=provider)
+    main(args + one, provider=provider)
+    assert calls == ["R2.1-F-F-F-F-F-F-R8.5", "R2.1-F-F-F-F-F-F-RAI"]
+    assert set(json.loads(output.read_bytes())["new"]) == {
+        one[1],
+        "ft-19254-UTG-BB-R2p1-R8p5",
+    }
+    main(["--output", str(output), "--verify"])
 
 
 @pytest.mark.parametrize("kind", ["absolute", "conditional", "mixed"])
@@ -378,6 +581,9 @@ def test_cache_only_can_restore_after_interruption_but_not_a_moved_proof(project
         ["--limit", "1"],
         ["--interval", "19.9"],
         ["--interval", "nan"],
+        ["--decision", "ft-19254-UTG"],
+        ["--scope", "return", "--same-price"],
+        ["--scope", "return", "--bubble"],
         ["--output", "cloudflare/study/icm.json"],
         ["--output", "stored/data.json"],
     ],
@@ -612,3 +818,124 @@ def test_publication_cannot_silently_ignore_scope(project):
     _, args, _ = project
     with pytest.raises(SystemExit):
         main(args + ["--publish"])
+
+
+@pytest.fixture
+def small_blind_raise(table):
+    q = queue(table)
+    advance(q, table, 6)
+    task = next(q.schedule(scope="defend", openers=["BTN"], actors=["SB"])).task
+    q.resolve(task, _response(table, "SB", SEATS[:5], {"BTN": 2.1}, price="R7"))
+    return q
+
+
+def _after_sb(table, actor="BB"):
+    folded = SEATS[:5] + ([] if actor == "BB" else ["BB"])
+    raw = _response(table, actor, folded, {"BTN": 2.1, "SB": 7}, price="C")
+    if actor == "BTN":
+        raw["players_info"][0]["range"] = [0.3] * 169
+        raw["players_info"].extend(
+            {"player": {"position": pos}, "range": [weight] * 169, "total_eq": None}
+            for pos, weight in [("SB", 0.3), ("BB", 0.7)]
+        )
+    return raw
+
+
+COLD_BB = "ft-19254-BTN-SB-R2p1-R7-BB"
+BACK_BTN = "ft-19254-BTN-SB-R2p1-R7-F"
+
+
+def test_sb_reraise_needs_explicit_cold_decision_then_actual_bb_fold(
+    small_blind_raise, table
+):
+    from src.study.final_tables import FinalQueue
+
+    q = small_blind_raise
+    assert not list(q.schedule(scope="return"))
+    with pytest.raises(ValueError):
+        list(q.schedule(scope="return", decisions=[COLD_BB, BACK_BTN]))
+    (cold,) = q.schedule(scope="return", decisions=[COLD_BB])
+    assert cold.task.actor == "BB"
+    assert cold.task.parent == "ft-19254-BTN-SB-R2p1"
+    assert cold.task.line == "F-F-F-F-F-R2.1-R7"
+    q.resolve(cold.task, _after_sb(table))
+    assert not list(q.schedule(scope="return"))
+    (back,) = q.schedule(scope="return", decisions=[BACK_BTN], actors=["BTN"])
+    assert back.task.actor == "BTN"
+    assert back.task.parent == COLD_BB
+    assert back.task.line == "F-F-F-F-F-R2.1-R7-F"
+    assert back.via == "ft-19254-BTN"
+    child = q.resolve(back.task, _after_sb(table, "BTN"))
+    assert child["hands"]["AA"]["reach"] == pytest.approx(1.8)
+    FinalQueue([table], q.output, published=q.output).replay({}, None, read=None)
+    assert not any(s.id in (BACK_BTN, COLD_BB) for s in q.schedule(scope="all"))
+
+
+@pytest.mark.parametrize("absent", ["all_folds", "hand_support", "complete_range"])
+def test_sb_return_cannot_infer_bb_folds_from_a_possible_line(
+    small_blind_raise, table, absent
+):
+    q = small_blind_raise
+    (cold,) = q.schedule(scope="return", decisions=[COLD_BB])
+    raw = _after_sb(table)
+    fold, call = raw["action_solutions"]
+    if absent == "all_folds":
+        fold.update(total_frequency=0, strategy=[0] * 169)
+        call.update(total_frequency=1, strategy=[1] * 169)
+    if absent == "hand_support":
+        fold["strategy"] = [0] * 169
+        call["strategy"] = [1] * 169
+    q.resolve(cold.task, raw)
+    if absent == "complete_range":
+        del q.output[COLD_BB]["hands"]["AA"]
+        q = queue(table, q.output)
+    with pytest.raises(ValueError):
+        list(q.schedule(scope="return", decisions=[BACK_BTN]))
+
+
+@pytest.mark.parametrize("seat", ["BTN", "SB", "BB"])
+def test_sb_return_checks_all_three_ranges_before_staging(
+    small_blind_raise, table, seat
+):
+    q = small_blind_raise
+    (cold,) = q.schedule(scope="return", decisions=[COLD_BB])
+    q.resolve(cold.task, _after_sb(table))
+    (back,) = q.schedule(scope="return", decisions=[BACK_BTN])
+    raw = _after_sb(table, "BTN")
+    next(row for row in raw["players_info"] if row["player"]["position"] == seat)[
+        "range"
+    ][0] = 0.9
+    with pytest.raises(ValueError):
+        q.resolve(back.task, raw)
+    assert BACK_BTN not in q.output
+
+
+@pytest.mark.integration
+def test_explicit_sb_return_survives_a_restart_between_bb_and_opener(
+    project, small_blind_raise, table
+):
+    from scripts.study_final_tables import main
+
+    output, args, _ = project
+    Path("cloudflare/study/final-actions.json").write_text(
+        json.dumps(small_blind_raise.output)
+    )
+    calls = []
+
+    def provider(**kwargs):
+        def request(params):
+            line = params["preflop_actions"]
+            calls.append(line)
+            return _after_sb(table, "BTN" if line.endswith("-F") else "BB")
+
+        return request
+
+    run = args + ["--scope", "return", "--opener", "BTN", "--fill", "--limit", "1"]
+    with pytest.raises(ValueError):
+        main(run + ["--decision", BACK_BTN], provider=provider)
+    assert not calls and not output.exists()
+    for key in (COLD_BB, BACK_BTN, BACK_BTN):
+        main(run + ["--decision", key], provider=provider)
+    assert calls == ["F-F-F-F-F-R2.1-R7", "F-F-F-F-F-R2.1-R7-F"]
+    assert json.loads(output.read_bytes())["new"][BACK_BTN]["parent"] == COLD_BB
+    main(args + ["--verify"])

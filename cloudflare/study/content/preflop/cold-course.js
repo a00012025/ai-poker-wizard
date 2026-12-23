@@ -2,7 +2,7 @@ import nodes from '../../data.js';
 import {opposition} from '../../opposition.js';
 import {chart as figure} from '../../lesson-chart.js';
 import {equityWithout,percent,versus} from '../core/defence-ranges.js';
-import {handCombos,pct} from '../../frequency.js';
+import {gap,handCombos,pct} from '../../frequency.js';
 
 const co='d40-LJ-CO-2', single='c40-BB-LJ', third='x-MTTGeneral-40.0-F-F-R2.3-F-R6.9-F-F';
 const positions=['UTG','UTG+1','LJ','HJ','CO','BTN'];
@@ -120,6 +120,21 @@ export const coldCourse=[
         rows:['AJo','ATo','KQo','AQo'].map(h=>[h,ev(coReply,h,'C')]),
         insight:'確定會被 LJ 打蓋的 AJo，遇到 BB 冷推未必照做。即使最後都推到 40bb，發動全下的人和前面還有誰都會改變接推的條件。'
       }},
+      {title:'CO 真的跟了，兩手牌還差十個百分點嗎？',paragraphs:[
+        '繼續讓大盲蓋。假設 LJ 拿這兩手都推，再用 CO 原本會接 LJ 全下的牌來比。剛才面對所有 3bet，AQo 有約 51%、A5s 約 41%。現在只看跟進來的牌，兩手都剩三成左右。',
+        '先找出 AQo 還能贏得比 A5s 多的地方。碰到 TT，AQo 有兩張高牌，攤牌約 43%。換成 A5s，只有一張高牌，剩約 33%。遇到 AKo 呢？AQo 約 26%，反倒是 A5s 還有約 32%。'
+      ],chart:figure('大盲已蓋，LJ 對 CO 接推範圍的估計權益',()=>
+        ['A5s','AQo'].flatMap(h=>{
+          const calls=versus(coReply,h,'C');
+          return [[h+' 原本',percent(calls.eq)],[h+' 拿掉中對',equityWithout(calls,['77','88','99','TT','JJ'])]];
+        }),
+        '這裡把 77 到 JJ 一起拿掉。這五手原本占 CO 接推範圍將近三成。少了它們，A5s 反而領先 AQo。只換跟注範圍，沒有重算兩家的策略。')},
+      {title:'只比被跟以後的權益，還漏掉一個選項',paragraphs:[
+        'LJ 的 AQo 全下本身已經很賺，相對於現在蓋掉，多賺約 1.22bb。可是只跟到 6.9bb，還能多賺約 1.29bb。AJo 這種會被打掉的牌，現在就留在底池裡了。',
+        'A5s 推比蓋多賺約 0.71bb，平跟只多約 0.63bb。讓 CO 帶著 AJo 看翻牌，對這兩手牌的意義剛好相反。'
+      ],chart:figure('同樣是 LJ，推到 40bb 比跟到 6.9bb 多賺多少？',()=>
+        ['A5s','AQo'].map(h=>[h,gap(ljReply,h,'RAI','C')]),
+        '回到大盲，AQo 連冷跟的 EV 都略低於棄牌，LJ 卻有一個很好的平跟選項。比較兩個位置，要把身後的人、已經放的錢和能改打的那條線一起帶進來。','jam','bb')},
     ],
     rule:'遇到 A5s 推、AQo 蓋這種反轉，先分清楚原本加注的範圍和願意接全下的範圍。缺少後者，就把估算寫成假設。',
     transfer:'如果 CO 根本沒有加注，直接蓋到 BB，A5s 也要推嗎？',
@@ -210,6 +225,15 @@ export const coldCourse=[
         rows:['22','33','T9s','QJo'].map(h=>[h,ev(blindReply,h,'C')]),
         insight:'這一桌小盲能關門。若 BB 冷跟後還在後面，除了價格改變，也可能撞上慢打的大對。兩條線的接推率要分開查。'
       }},
+      {title:'BTN 真的看到大盲冷跟，哪一手最怕慢打的 AA？',paragraphs:[
+        '先把小盲的牌放在旁邊。BTN 拿 TT，大盲所有會冷跟的牌扣完兩張 T，剩約 3.57 組，AA 的 0.87 組占了約四分之一。BTN 如果拿 AKo，剩下約 3.16 組冷跟牌，AA 只占約 14%。',
+        '碰到 AA，AKo 明明更慘，攤牌權益不到 7%，TT 至少還有約 19%。但是 TT 比 AKo 更常碰到這手牌。如果碰到習慣把 AA 全推的大盲，哪一手得到的好處反而比較大？'
+      ],chart:figure('只看大盲冷跟的牌，BTN 的估計權益',()=>
+        ['TT','AKo'].flatMap(h=>{
+          const flats=versus(small[5],h,'C');
+          return [[h+' 原本',percent(flats.eq)],[h+' 拿掉 AA',equityWithout(flats,['AA'])]];
+        }),
+        'TT 多贏十一個百分點左右，AKo 多不到八個，順序換過來了。這次只移除大盲的 AA，沒有假設小盲一定放棄，也沒有把這個單挑勝率當成 BTN 反推的 EV。')},
     ],
     rule:'看到冷跟很少，先問分母是哪一段範圍，再查這條線有沒有冷跟選項。沒有這個行動就無法從解裡讀到它的成本。',
     transfer:'如果 BTN 開，SB 直接蓋，BB 拿 AA 適合只補到 2.1bb 嗎？',

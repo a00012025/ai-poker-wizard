@@ -157,3 +157,33 @@ test('98s differs from 87s and T9s with the same flat and same 8.1bb squeeze opt
   assert.equal(nodes['sq30-BTN-SB-BB-raise-F'].hands['98s'].freq[0],1);
   assert.equal(nodes['sq30-BTN-SB-BB-jam'].hands.KJo.freq[0],1);
 });
+
+test('AK changes postflop prospects despite almost identical double-fold chances on either squeeze size',()=>{
+  assert.deepEqual(charts('ak')[5],[46.4,46.4,60.89,60.89]);
+  assert.deepEqual(charts('ak')[6],[63.85,44.62,39.48,39.48]);
+});
+
+test('compare the small blind pairs only to the first flat, before anybody faces a squeeze',()=>{
+  assert.deepEqual(charts('nines')[5],[49.93,52.27,55.56,52.89]);
+});
+
+test('LJ first and HJ after a fold leave different heads-up subsets for the suited broadways',()=>{
+  assert.deepEqual(charts('broadway')[5],[33.39,37.19,34.61,40.23,33.43,39.54]);
+  assert.deepEqual(charts('jacks')[5],[2.06,2.02,2.95,3.57]);
+  assert.deepEqual(charts('jacks')[6],[34.98,58.03,48.22]);
+});
+
+test('A7o blocks more BTN jams but A8o takes the pot more often on the exact two-fold branch',()=>{
+  assert.deepEqual(charts('seven')[5],[15.98,10.96,15.72,11.61]);
+  assert.deepEqual(charts('seven')[6],[46.48,46.63,46.43]);
+});
+
+test('the big blind already posted 1bb and needs both opponents to fold to win immediately',()=>{
+  for(const id of ['raise','raise-F','jam','jam-F'])assert.ok(lesson('defend').nodeIds.includes('sq30-UTG+1-CO-BB-'+id));
+  assert.deepEqual(charts('defend')[5],[54.11,42.85,81.23,56.64]);
+});
+
+test('T9s does not win more uncontested pots than 98s but fares better against SB calls containing A8',()=>{
+  assert.deepEqual(charts('suited')[5],[59.97,60.64,60.03]);
+  assert.deepEqual(charts('suited')[6],[32.56,31.84,37.99,31.09]);
+});

@@ -25,7 +25,8 @@ test('Single Size studies link the actual first decision, never a similarly size
       assert.ok(n.hands[hand]&&n.stacks.every(v=>v===n.depth),id);
       seen.add(n.depth);
     }
-    assert.equal(lesson.sections.length,4);
+    assert.equal(lesson.sections.length,5);
+    assert.ok(lesson.sections.at(-1).chart.after>=1,lesson.id);
     for(const {paragraphs,chart} of lesson.sections){
       assert.ok(chart.insight&&paragraphs[chart.after??0],lesson.id);
       assert.ok(chart.rows.length<=5&&chart.rows.length>=2,lesson.id);
@@ -77,4 +78,21 @@ test('BTN 52s enters between the two 2.5bb opens, retaining the very small gains
   assert.deepEqual(values('button-deuce',1),[-.07897,-.07101,-.00332,.00654,.01899]);
   assert.deepEqual(values('button-deuce',2),[.00419,.10303,.19985,.41121]);
   assert.deepEqual(values('button-deuce',3),[-.09687,-.01417,.01899,-.13667,-.19783]);
+});
+
+test('moving one class out of the shove range changes the remaining weighted showdown, not the call price',()=>{
+  assert.deepEqual(values('king-ten',4),[47.3,40.78,58.56,60.89]);
+  assert.deepEqual(values('blind-fours',4),[38.91,46.09,50.3,61]);
+});
+
+test('uniform deals scale by six, four or twelve combos and the premium spread nets to AQs minus AKo',()=>{
+  assert.deepEqual(values('ace-four',4),[.422,5.907,.269,21.175]);
+  const spread=values('premium',4);
+  assert.deepEqual(spread,[.9397,1.22137,1.16554,.95607]);
+  for(const [i,j] of [[0,1],[2,2]])assert.equal(+(spread[i]-spread[i+1]).toFixed(5),values('premium',0)[j]);
+});
+
+test('a flopped straight against a set differs sharply from the same straight against a higher one',()=>{
+  assert.deepEqual(values('queen-eight',4),[65.1,64.49,6.52,.45]);
+  assert.deepEqual(values('button-deuce',4),[83.08,64.49,6.52]);
 });

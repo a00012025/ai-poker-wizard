@@ -1,8 +1,9 @@
 import {chart} from '../../lesson-chart.js';
+import {ranks} from '../../hand-classes.js';
 import {rate} from '../../third-weights.js';
 import {gap} from '../../frequency.js';
 import {opponentGroup} from './bubble-charts.js';
-import {equityWithout,percent} from './defence-ranges.js';
+import {equityWithout,percent,shareOf} from './defence-ranges.js';
 import {ev,points,pressure,versus,frequencies,edges} from './final-figures.js';
 
 const openers=['UTG','LJ','CO','BTN'];
@@ -12,6 +13,17 @@ const cutoff='ft-17636-HJ-CO-R2',cutoffChip='od-8026-HJ-CO';
 const underGun='t17468-UTG+1',btn='ft-17468-UTG+1-BTN-R2',bb='t17468-BB-UTG+1';
 const small='ft-17465-HJ-SB-R2';
 const first='t17636-BB-UTG',last='t17636-BB-BTN';
+const buttonCalls='t17636-BTN-BB3-jam',broadways=['QJs','JTs','JTo'];
+const pairs=['55','66','77','88'];
+const aces=['A2s','A3s','A4s','A5s','A6s'];
+function underAK(seat){
+  const group=opponentGroup('t17468-'+seat,'AKo','R15');
+  const weak=[...ranks.slice(2)].flatMap(rank=>['A'+rank+'s','A'+rank+'o']);
+  return [
+    [seat+' 小一點的 A',shareOf(group,weak)],
+    [seat+' 口袋對',shareOf(group,[...ranks].map(rank=>rank+rank))]
+  ];
+}
 
 export const facingOpen=[
   {
@@ -92,6 +104,27 @@ export const facingOpen=[
           const jam=opponentGroup('t17636-BTN',h,'R15');
           return [[h+' 原本',percent(jam.eq)],[h+' 調整後',equityWithout(jam,['KJo','QTo'])]];
         }),'KQs 少約 1.24 個百分點，77 卻多約 0.46 個。對手推得少，先問他少推的牌對你來說有多好打。')
+      },
+      {
+        title:'對方推得更寬，AKo 會跟著更好嗎？',
+        paragraphs:[
+          '回到八人各有 15bb 那桌。給大盲一手四個位置都能接的 AKo，先把「會不會跟」這件事固定下來。從 UTG 一路換到按鈕，對手推的比例逐步增加，大盲接推的範圍也跟著變寬。',
+          '結果 AKo 最想接的是 LJ。換成 CO，對方推的頻率從 3.7% 加到 14.05%，AKo 的估計攤牌勝率卻少了將近四個百分點。回到跟比蓋的 EV，LJ 推時多約 1.62，CO 推時只多約 1.07，順序一樣。'
+        ],
+        chart:chart('等碼 15bb，大盲的 AKo 對不同位置全下的估計攤牌勝率',
+          ()=>openers.map(p=>[p+' 推',versus('t17468-'+p,'AKo','R15')]),
+          '對手的全下範圍越往後越寬，AKo 的勝率卻先升、再降、最後回升。先抓住中間降下去的兩個位置。')
+      },
+      {
+        title:'從 LJ 換到 CO，多出來的是哪些對局？',
+        paragraphs:[
+          'LJ 推 AQo，扣掉 BB 的一張 A 還有九組。A5s 到 A2s 也各有三組。這些牌跟 AKo 一起中 A 時，通常要靠另一張底牌補成兩對或更好的牌才能反超。',
+          'CO 也會推 AQo，甚至多出 AJo。可是從 33 到 66，四對就有二十四組會一起推。AKo 不再是碰到一張 A 就能壓制對方，翻牌沒中時常常還在追一對。要看 AKo 較喜歡哪一桌，必須把兩類牌分別除以對方所有能推的組數。',
+          '這也提供一個檢查手牌的方式。假設同一位對手把更多小對子拿去推，原本想多跟一些大 A 的理由就弱了一點。換成比那些對子大的 99，卻可能是很好的消息。兩手面對同一個調整，值得分開算。'
+        ],
+        chart:chart('扣掉 AKo 後，全下範圍中各有多少弱 A 和口袋對？',
+          ()=>[...underAK('LJ'),...underAK('CO')],
+          '弱 A 包含 AQ 到 A2，同花和不同花都計入。LJ 推過來接近七成是這類牌，CO 只剩四成多，口袋對反而多了二十多個百分點。')
       }
     ],
     transfer:'回到八家等碼的例子，BTN 仍推滿 15bb，只把 BB 換成 30bb，小盲照樣蓋。大盲能沿用原來的跟注範圍嗎？',
@@ -139,7 +172,7 @@ export const facingOpen=[
         paragraphs:[
           '第一桌 CO 面對 UTG，直接再加注叫 3bet。這個 7bb 的範圍裡有 AA、AKs，也有 A6s，但 AQs 和 QQ 反而幾乎都平跟。當加注集中在頂端強牌和一批比較弱的牌，中間有攤牌價值的手常用來跟注，就叫極化。',
           'A♠️6♠️ 拿走一張 A，UTG 能拿到的 AA 從六組變三組，AK 從十六組變十二組。被跟之後仍可能做出最大的同花。QQ 也能擋住 AQ、KQ，偏偏這些又是它希望留在池裡的牌。',
-          '這組解的 QQ 有約 95% 跟注，平跟比 3bet 卻只高約 0.002。可以從頻率認出範圍的形狀，偶爾用 QQ 加到 7bb 在這裡代價很小。真正昂貴的是選了另一個極端，直接打到 58bb。'
+          '這組解的 QQ 有約 95% 跟注，平跟比 3bet 卻只高 0.00124。可以從頻率認出範圍的形狀，偶爾用 QQ 加到 7bb 在這裡代價很小。真正昂貴的是選了另一個極端，直接打到 58bb。'
         ],
         chart:chart('64bb 的 CO，拿到各手牌後加到 7bb 的比例',()=>frequencies(leaders,'R7',['AA','QQ','AKs','AQs','A6s']),
           '原桌只算籌碼，QQ 約 77% 加到 7bb。兩種計價都有同一個尺寸，還是得重新分配哪些強牌要保留在平跟裡。','raise')
@@ -163,6 +196,29 @@ export const facingOpen=[
         chart:chart('第二桌 CO 的 99，三個行動相對棄牌的 EV',()=>[
           ['跟 2bb',gap(cutoff,'99','C','F')],['加到 4.5bb',gap(cutoff,'99','R4.5','F')],['推到 25bb',gap(cutoff,'99','R25','F')]
         ],'直接推相對棄牌只少約 0.015，跟最佳的平跟相比卻少了約 0.107。檢討一手牌的損失要拿最佳可用選項來比。',['call','raise','jam'],ev)
+      },
+      {
+        title:'A2s 一路看到 A6s，為什麼只有 A5s 大量平跟？',
+        paragraphs:[
+          '先回到 HJ 有 25bb、CO 有 40bb 的那桌。HJ 開 2bb，一路把小同花 A 排開。A2s、A3s、A4s 幾乎全加到 4.5bb，A5s 突然只剩三成加注，下一格 A6s 又回到全加。',
+          '如果理由只是有一張 A 能擋住對方的 AA 和 AK，這五手很難排出這樣的差距。換張小牌，AA 一樣從六組剩三組。先比 A5s、A6s 兩手，對 HJ 小開估計有 44.98% 和 45.04% 攤牌勝率，連十分之一個百分點都差不到。',
+          '再看第一桌對 UTG，A5s 約 79% 跟，A6s 只跟約半個百分點。兩張桌都看得到同一道分界，值得回頭拆開平跟和加注各值多少。'
+        ],
+        chart:chart('CO 面對 HJ 開池，每一手加到 4.5bb 的頻率',
+          ()=>frequencies(cutoff,'R4.5',aces),
+          '只看 3bet，A5s 很像被跳過。把平跟也放進來，這五手沒有一手需要大量棄牌。','raise')
+      },
+      {
+        title:'加注差不多值錢，平跟卻差了很多',
+        paragraphs:[
+          '先算加注。A5s 和 A6s 加到 4.5bb，相對蓋牌都多大約 0.01。再算平跟。A5s 幾乎不會因為改跟而少賺，A6s 如果照抄，連蓋牌都比這樣跟好。',
+          '想像 A♠️5♠️ 看見 2❤️3☘️4🔷，用上兩張底牌已經成順。換 A♠️6♠️，還要補一張 5。又例如 3❤️4☘️7🔷，拿 A5s 轉牌來 2 能成 A 到 5，來 6 能成 3 到 7。拿 A6s 想在轉牌成順，就只剩 5。這類翻牌提供了一個思考方向，沒辦法單靠兩個例子就分出順子機會占了多少 EV。',
+          '實戰想簡化時，A5s 先固定跟或加，這桌兩條路只差 0.00003。反過來把其他同花 A 都當 A5s 平跟，損失就不只這麼一點。遇到混合，先確認另一手牌跟不跟得起，會比記住 29.71% 有用。'
+        ],
+        chart:chart('CO 對 HJ，分開比較平跟與加注各比蓋牌多多少 EV',()=>[
+          ...['A5s','A6s'].map(h=>[h+' 跟',gap(cutoff,h,'C','F')]),
+          ...['A5s','A6s'].map(h=>[h+' 加注',gap(cutoff,h,'R4.5','F')])
+        ],'從 A5s 換成 A6s，先跨過零的是平跟。加注的價值反而略高一些。',null,ev,0)
       }
     ],
     transfer:'第一桌的 99 也要全部冷跟嗎？',
@@ -231,6 +287,29 @@ export const facingOpen=[
         chart:chart('10bb 小盲的 AJo，面對 HJ 小開時的 EV',()=>[
           ['跟到 2bb',gap(small,'AJo','C','F')],['加到 4bb',gap(small,'AJo','R4','F')],['推 10bb',gap(small,'AJo','R10','F')]
         ],'小盲已付半個盲，還是沒選擇便宜看翻牌。這次加注讓大盲面對更高的價格，也把決定交回原本開池的人。',['call','raise','jam'],ev)
+      },
+      {
+        title:'跟著 AJo 往下看，十個盲的 55 和 66 怎麼剛好倒過來？',
+        paragraphs:[
+          '同一桌、同一個 HJ 小開。小盲拿 55 全推，換成 66 卻幾乎都蓋。拿 77 還是很少出手，到了 88 又推接近 98%。如果只想背一個「幾對以上推」的答案，這裡馬上就會碰到問題。',
+          '先確認推和蓋的 EV。55 推多 0.01816，66 推反而少 0.02370。88 看起來幾乎每次都推，實際只比蓋高 0.00142。從很常推到很少推，這三手各自押錯一次的代價並不一樣。',
+          '再拿這四手對 HJ 選擇開 2bb 的整段範圍估算勝率，依序約 52%、54%、56%、59%。66 的攤牌條件比 55 好，這點符合直覺。下一步要找的是對方棄牌以後，哪些對局根本不會打到攤牌。'
+        ],
+        chart:chart('小盲面對 HJ 開 2bb，直接推 10bb 的 EV 減蓋牌 EV',
+          ()=>edges(small,'R10',pairs),
+          '55 和 66 落在零的兩邊。77、88 的差距更接近零，尤其 88 不適合把高頻率讀成非推不可。',null,ev)
+      },
+      {
+        title:'把兩張 6 從領先者的小開範圍拿掉',
+        paragraphs:[
+          '回到 HJ。這桌 Q6o 全小開，A6o 也幾乎全小開。假設小盲拿 66，這兩手原本各十二組，現在各少六組。換成 55，擋到的是 Q5o、T5s 和少量 J5o，合計不到八組。',
+          '如果 A6o、Q6o 遇到全下會放棄，拿 66 就先替對方拿掉了約十二組可能被趕走的牌。同時 HJ 的 22 到 77 幾乎都已經直接推了。66 比 55 大一格，卻很難在這條線多遇到一手願意付錢的小對子。',
+          '這個解釋能走多遠？88 擋掉的小開組數更多，仍然常推。總組數裡也可能有原本願意跟注的牌，況且大盲還沒行動。這張圖只能量出哪些牌到不了 HJ 的小開，不能把它當成面對反推的實際棄牌率。'
+        ],
+        chart:chart('固定小盲的口袋對，HJ 原本能小開的牌少了幾組？',()=>pairs.map(h=>{
+          const g=opponentGroup('f17465-HJ',h,'R2');
+          return [h,+(g.raw-g.weight).toFixed(2)];
+        }),'55 換成 66，差約四組。檢查 blocker 時先認出擋掉的是哪些手牌，再判斷那些牌原本會跟還是會蓋。',null,' 組')
       }
     ],
     transfer:'當對手很少用弱牌小開，哪個理由會先失效？',
@@ -240,9 +319,9 @@ export const facingOpen=[
   {
     slug:'defend',focus:'65s',tags:['ChipEV','BB','防守','15bb','65s','JTo','權益實現'],
     nodeIds:[first,'s17636-BB-UTG','t17636-BB-HJ','t17636-BB-CO',last,'s17636-BB-BTN',
-      't17636-UTG','s17636-UTG','t17636-HJ','t17636-CO','t17636-BTN','s17636-BTN'],
+      't17636-UTG','s17636-UTG','t17636-HJ','t17636-CO','t17636-BTN','s17636-BTN',buttonCalls],
     focusByNode:{'t17636-UTG':'ATs','s17636-UTG':'ATs','t17636-BTN':'KJo','s17636-BTN':'KJo',
-      't17636-BB-HJ':'JTo','t17636-BB-CO':'JTo'},
+      't17636-BB-HJ':'JTo','t17636-BB-CO':'JTo',[buttonCalls]:'AKo'},
     rotation:{id:'t17636',hero:7,villain:0,metric:'rp'},
     strategyStudy:'strategy/t17636/7/0/BB-UTG/65s/call',
     title:'大盲只補 1bb，為什麼跟 65s、蓋 JTo？',
@@ -306,6 +385,37 @@ export const facingOpen=[
         ],
         chart:chart('BTN 開 2bb，大盲推 15bb 比平跟多多少 EV？',()=>edges(last,'R15',['65s','QJs','JTs','AJo'],'C'),
           '65s 還是清楚偏好跟，AJo 的全下有較明顯優勢。中間兩手更適合拿來理解範圍怎麼組成。','jam',ev)
+      },
+      {
+        title:'按鈕小開，大盲推回去。JTs 和 JTo 會讓他蓋掉一樣多的牌嗎？',
+        paragraphs:[
+          '固定 BTN 有 20bb、小盲蓋、BB 推到 15bb。把 BB 的底牌分別換成 J♠️T♠️ 和 J♠️T🔷。兩手都擋到 JJ、TT 各三組，也都擋到一組 AJs、一組 ATs。',
+          '唯一有機會讓兩手阻擋結果不同的，是 BTN 自己也拿 JT。BB 拿 J♠️T♠️，對方還有三組 JTs。BB 拿 J♠️T🔷，只剩兩組。可是這桌 BTN 的 JTs 跟 JTo 都在第一步直接推了，根本沒走到開 2bb 的範圍。',
+          '所以只按 BTN 小開再接推的組合重建，兩次都是約 64.48 組跟、158.03 組蓋。BB 拿同花或不同花，估計遇到跟注的比例完全一樣。這裡只移除兩張底牌，沒重建前面各家蓋掉哪些牌。'
+        ],
+        chart:chart('BB 推回去，BTN 在小開範圍裡還有多少會跟？',
+          ()=>broadways.map(h=>[h,versus(buttonCalls,h,'C','share')]),
+          'JTs、JTo 都約 29% 會被跟，回頭查大盲的解，一手全推，另一手幾乎全跟。','call', '%',2)
+      },
+      {
+        title:'哪些贏法只有 JTs 留得下來？',
+        paragraphs:[
+          '把 BTN 願意接的那批牌留下來。假設他拿 A❤️K☘️，公牌一路發成 8♠️4♠️2❤️6♠️3🔷。J♠️T♠️ 會贏下整池，J♠️T🔷 卻只能拿 J 高攤牌。兩手的點數都沒配到，花色決定結果。',
+          '把這一個例子換成所有可能的接推手牌，發到河牌的估計勝率從 29.92% 提高到 33.44%。推回去的好處，在於拿到一樣多的棄牌，同花那手卻能在被接的那一部分拿回更多。'
+        ],
+        chart:chart('BB 推、BTN 跟，對這段跟注範圍的估計攤牌勝率',
+          ()=>broadways.map(h=>[h,versus(buttonCalls,h,'C')]),
+          '這次只算 BTN 願意接的對局，沒有把過程中會蓋掉的牌算進去。QJs 被接時還比 JTs 更好。')
+      },
+      {
+        title:'那 QJs 為什麼又改成跟？',
+        paragraphs:[
+          '推比跟好多少，要把放棄平跟的代價扣回來。從 JTs 換成 QJs，推的 EV 從 0.22410 增加到 0.25275。平跟也會從 0.20952 提高到 0.25470，而且增加得更多。',
+          '反過來，JTo 的跟和推都賺，跟只多約 0.006。它和 JTs 的擋牌效果相同，卻不適合因為兩張高牌都一樣就把整格一起推掉。下一次看到推牌範圍在某一格突然斷開，可以照順序查對手蓋牌的部分、被跟的勝率，還有這手牌本來可以怎麼打。'
+        ],
+        chart:chart('同一個按鈕小開，大盲推的 EV 減平跟的 EV',
+          ()=>edges(last,'R15',broadways,'C'),
+          '拿 QJs 直接推也會賺。最後把它留在跟注裡，差距只有約 0.002，可能受到求解收斂影響。',null,ev,0)
       }
     ],
     transfer:'對手平常從按鈕很少直接推，還能沿用這張表嗎？',

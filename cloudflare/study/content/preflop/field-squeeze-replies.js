@@ -1,7 +1,9 @@
 import nodes from '../../data.js';
 import {gap,handEV} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
-import {opposition} from '../../opposition.js';
+import {equityWithout,percent,versus} from '../core/defence-ranges.js';
+import {jointFolds} from './joint-folds.js';
+import {onFlop} from './flop-showdown.js';
 import {rate} from '../../third-weights.js';
 import {combinations,round,withSqueezeStudy} from './field-squeeze-evidence.js';
 
@@ -11,7 +13,8 @@ const small='sq50-CO-BTN-SB',big='sq50-CO-BTN-BB';
 const ace='sq50-BTN-SB-BB';
 const replies=id=>[id+'-raise',id+'-raise-F',id+'-jam',id+'-jam-F'];
 const both=(id,branch,read)=>[id+'-'+branch,id+'-'+branch+'-F'].map(n=>[nodes[n].actor,read(n)]);
-const equity=(id,hero)=>round(100*opposition(nodes[id],hero).find(g=>g.code==='C').eq,2);
+const equity=(id,hero)=>percent(versus(id,hero,'C').eq);
+const bothFold=(id,hero)=>percent(jointFolds(id,id+'-F',hero));
 const compare=(id,list,branch,read)=>list.flatMap(h=>
   both(id,branch,n=>read(n,h)).map(([seat,v])=>[seat+' '+h,v]));
 
@@ -58,6 +61,22 @@ export const squeezeReplies=[
       ],chart:chart('T9s 對各家跟注範圍，單挑發到底的估計權益',()=>replies(ten).map((id,i)=>
         [nodes[id].actor+(i<2?' 跟小加':' 接推'),equity(id,'T9s')]),
         'LJ 那格單獨拿他會跟的牌來比，沒有假設 HJ 一定蓋。這是兩手牌的模擬權益，沒有計算翻後下注或第三家。')},
+      {title:'兩盲都蓋了，原本進池的兩家會一起蓋幾次？',paragraphs:[
+        '假設一被跟就損失整筆加注，按鈕位要拿 8.1bb 去爭 7.1bb，得有約 53% 直接贏下來才夠。現在把 T♠️9♠️ 拿走，配對 LJ 開池和 HJ 跟注的組合，排除重複發到的牌。先套用 LJ 的棄牌率，再用 LJ 蓋了以後 HJ 的棄牌率。',
+        '這樣估下來，小加只有約 8% 能直接收池。換成推 50bb，兩家都蓋的機率一下升到七成出頭。收池次數變成將近九倍，是不是就划算了？'
+      ],chart:chart('先假設兩盲都蓋，兩家都要蓋多少才夠？',()=>
+        [['8.1bb','raise',8.1],['50bb','jam',50]].flatMap(([size,k,risk])=>[
+          [size+' 打平',percent(risk/(risk+nodes[ten].pot))],
+          [size+' 估計',bothFold(ten+'-'+k,['Ts','9s'])],
+        ]),'推牌的打平門檻也升到約 88%。這個門檻刻意把被跟後的價值歸零，兩家棄牌估計也沒算其他座位拿走的牌。回到原解，小加賺錢的地方得繼續往後找。')},
+      {title:'HJ 跟了，T9s 翻到哪張頂對比較好？',paragraphs:[
+        'BTN 加到 8.1bb，兩盲和 LJ 都蓋，HJ 再跟。翻牌 T☘️7🔷2❤️。你拿 T♠️9♠️，面對 HJ 留下的 ATs、KTs、QTs、JTs，每一手踢腳都輸。扣掉手牌和公牌，這四手還有約 5.36 組。',
+        '把 T☘️ 換成 9☘️。你還是頂對，對面這四手反而都沒中一對。沒有公牌的 T 擋著，現在 HJ 甚至有約 8.03 組。這次是你比較想見到他們。'
+      ],chart:chart('對 HJ 再跟 8.1bb 的範圍，T9s 假設發完轉河的權益',()=>
+        [['T72','Tc7d2h'],['972','9c7d2h']].flatMap(([name,b])=>[
+          [name+' 原本',onFlop(ten+'-raise-F','C',b,'Ts9s')],
+          [name+' 少四手',onFlop(ten+'-raise-F','C',b,'Ts9s',['ATs','KTs','QTs','JTs'])],
+        ]),'拿掉這些同花 T，T 高面改善約四個百分點，9 高面卻略降。這次對手確實只有 HJ 一家，試算把同一手牌的花色均分，不含翻後下注和其他人的棄牌資訊。')},
     ],
     transfer:'把按鈕位換成 98s，能把剛才將近一半的小加照搬過去嗎？',
     resolution:'98s 只有 6.4% 加到 8.1bb，跟和蓋都接近零，小加約負 0.004bb。先分清楚 T9s 本來就有賺錢的平跟，98s 已經踩到進不進池的分界。',
@@ -104,6 +123,20 @@ export const squeezeReplies=[
         '把每一手接推牌依組合與接牌比例加權，再扣掉自己的兩張。只拿 UTG+1 接推的範圍來做單挑模擬，QJs 約 31.83%，KJs 約 30.83%。等前位蓋了，兩手對 CO 的接推範圍都有四成多。'
       ],chart:chart('各手同花牌對兩家接推範圍的單挑攤牌權益',()=>compare(suited,['KJs','QJs','JTs'],'jam',equity),
         '各列分開模擬，沒有計算兩家都接的底池。QJs 少擋了 AK，碰到剩下的 AK 卻比較有機會追上。這兩個效果得一起看。',null,'%',2)},
+      {title:'多擋四組 AK，收池的機會差多少？',paragraphs:[
+        '把 UTG+1 跟 CO 依原本開池、平跟比例排在一起，扣掉大盲的牌。同一張牌不能同時在兩家手上。要讓大盲直接贏下 7.1bb，得先讓開池者蓋，再讓還沒動的 CO 也蓋。',
+        'KJs 比 QJs 多擋四組 AK，卻也讓 UTG+1 多留一組 AQs。CO 的 AQo 還有三成會接。拿著一張 Q，會同時減少他原本會接和會蓋的部分。兩個位置一起算，差距會有多大？'
+      ],chart:chart('大盲推 50bb，兩家都蓋的估計機率',()=>
+        ['QJ','KJ','JT'].map(h=>[h+'s',bothFold(suited+'-jam',[h[0]+'s',h[1]+'s'])]),
+        'KJs 確實略多收池，三手卻都落在 69% 附近。這個估計沒有用前面棄牌的資訊。三手在原解裡只有 QJs 直接推，還要看另一條路，對手沒有蓋的時候呢？')},
+      {title:'把 UTG+1 的 AK 全拿掉，哪一手最不開心？',paragraphs:[
+        '只拿 UTG+1 願意接推的牌比較。QJs 碰到不同花 AK 約有 39% 權益，對同花 AK 也有約 36%。這兩個數字看起來都輸錢。可是放回對手整段接推的牌，好不好得換個比較對象。',
+        '如果這十六組 AK 都不在，QJs 主要就要去打 TT 以上的口袋對和 AQs。手上還能用兩張不同點數去追的 AK，反而是相對好打的部分。換成 KJs，對 AK 同中 K 還要輸踢腳。'
+      ],chart:chart('只對開池者的接推範圍攤牌，保留和拿掉 AK 的估計權益',()=>
+        ['QJs','KJs'].flatMap(h=>{
+          const g=versus(suited+'-jam',h,'C');
+          return [[h+' 原本',percent(g.eq)],[h+' 少 AK',equityWithout(g,['AKs','AKo'])]];
+        }),'原本 QJs 領先，拿掉 AK 就換 KJs 領先。這裡只改變已經被接之後的組成，沒有算 AK 改蓋帶來的收池價值，也沒有排除 CO 還可能跟進來。')},
     ],
     transfer:'換 JTs，兩張也都不跟 AK 撞點數，照樣推嗎？',
     resolution:'JTs 推只值 0.249bb，加到 10.4bb 有 0.665bb。碰到 TT，JTs 約 39% 權益，QJs 還有兩張高牌，約 47%。UTG+1 願意拿 TT 全部接，這六組裡，JTs 擋掉三組，QJs 一組也沒擋到。能對付 AK 只通過其中一關。',
@@ -151,6 +184,13 @@ export const squeezeReplies=[
       ],chart:chart('KJs 在兩盲推，對各家接推範圍的單挑攤牌權益',()=>[small,big].flatMap(id=>
         both(id,'jam',n=>equity(n,'KJs')).map(([seat,v])=>[nodes[id].actor+' 對 '+seat,v])),
         '只模擬兩人發到底。小盲推時大盲也能接，CO 接後 BTN 還能再跟，這些結果都不能從四個百分比讀出來。')},
+      {title:'小盲比大盲多推這麼多，兩家就會比較常蓋嗎？',paragraphs:[
+        '先讓小盲推的那一桌，後面的大盲也蓋掉。現在兩桌都只剩 CO 和 BTN。拿 K❤️J❤️，按兩家的開池和平跟比例排出所有不撞牌的配法，先讓 CO 回應。只有他蓋了，才繼續看 BTN 願不願意單獨接。',
+        '再把踢腳換 T。KTs 在兩個盲位都全推，乍看像是更容易讓前面兩家蓋掉的牌。先用同一個算法驗證。'
+      ],chart:chart('假設另一個盲位已經蓋，CO 和 BTN 都蓋的估計機率',()=>
+        ['J','T'].flatMap(k=>[small,big].map(id=>
+          [nodes[id].actor+' · K'+k+'s',bothFold(id+'-jam',['Kh',k+'h'])])),
+        '兩桌拿 KTs 都略少收池。換到 BB，KJs 平跟賺 1.816bb，KTs 只剩 1.454bb。比較想推的那手，放棄平跟的代價比較小。這裡沒有把 SB 推時 BB 也接的可能算進去。')},
     ],
     transfer:'拿 KJs 坐小盲，若不推，改加到 9.8bb 能比補盲多賺多少？',
     resolution:'小加值 0.834bb，比跟只好 0.017bb，仍比推少 0.103bb。相同的 KJs 移到大盲，三種入池方式的差距才都縮到 0.01bb 以內。',
@@ -192,9 +232,23 @@ export const squeezeReplies=[
         '從 ATo 升到 AJo，對小盲的權益增加將近十一個百分點。兩列各自估算，沒有把 BTN 蓋掉的暗牌分布帶進小盲那列。')},
       {title:'只加到 10.3bb，能留下哪些原本也願意接的牌？',paragraphs:[
         '大盲加到 10.3bb，BTN 的 ATo 有 99% 跟、1% 推回來。若 BTN 蓋，輪到小盲，他的 ATo 卻全推。AJo 在這兩條路上也都會反推。原本想留較差的 A 看翻牌，遇到不同位置，接下來的底池可能差很多。',
-        '再看 A9s。按鈕位全跟，等他蓋了，小盲的 A9s 有 62.5% 跟，其餘推。AJs 有機會在 A 高牌面贏踢腳，還能在兩張同花的翻牌聽最大同花。這些都是保留後手的好處。單看翻前的 EV，還無法分別算出每一項貢獻多少。'
+        '再看 A9s。按鈕位全跟，等他蓋了，小盲的 A9s 有 62.5% 跟，其餘推。你拿 AJo，若有人拿 A9 跟進來，在 A 高牌面就有機會贏踢腳。單看翻前的 EV，還無法分別算出每一項貢獻多少。'
       ],chart:chart('大盲加到 10.3bb，兩家各拿多少比例反推？',()=>compare(ace,['ATo','AJo','A9s'],'raise',(id,h)=>rate(id,'RAI',h)),
         'BTN 的 ATo 絕大多數願意跟你看翻牌，小盲留下的 ATo 則直接把決定丟回來。這裡看的是誰先推，和上一張接推圖的問題不同。','jam')},
+      {title:'如果兩家都不拿 ATo 接，AJo 會少贏多少？',paragraphs:[
+        '先讓按鈕位那九組 ATo 全部退出。你拿 A♠️J🔷，原本對 BTN 的接推範圍約有 44% 權益，現在只剩約 41.5%。如果輪到 SB 單獨接，原本 ATo 只有約 1.58 組，拿掉以後還有五成以上。',
+        '影響不只取決於 ATo 有幾組。BTN 接推的牌約有 112 組，小盲只有約 21 組。兩邊 ATo 占的比例其實都接近 8%。為什麼移除它，損失比較大的還是對 BTN 那一邊？'
+      ],chart:chart('大盲拿 AJo，把兩家的接推牌各拿掉 ATo，單挑估計權益',()=>
+        [ace+'-jam',ace+'-jam-F'].flatMap(id=>{
+          const seat=nodes[id].actor,g=versus(id,'AJo','C');
+          return [[seat+' 原本',percent(g.eq)],[seat+' 少 ATo',equityWithout(g,['ATo'])]];
+        }),'你對 ATo 有約七成權益。拿掉它，換去打剩下那批牌，對 BTN 只剩四成多，對 SB 還有五成多。同樣少約 8% 的弱牌，要看剩下誰來補這個比例。這裡還沒算對方改蓋的收益。')},
+      {title:'那把 J 也換成黑桃，應該更想推嗎？',paragraphs:[
+        '大盲換 A♠️J♠️，全下可以賺 5.809bb，比 AJo 推多了 0.722bb。再看兩手都加到 10.3bb 的情況。AJo 值 4.997bb，AJs 則有 6.119bb，這一次同花多賺了 1.122bb。',
+        '想像 BTN 跟，手上還留著剛才的 ATo。翻牌 A 高時，兩手同樣有機會用踢腳贏錢。換成兩張黑桃又沒中一對的牌面，A♠️J♠️ 多了能聽最大同花的機會。保留後手，可以讓這些牌面繼續有下注和反擊的空間。'
+      ],chart:chart('大盲面對 BTN 開、SB 跟，全下比加到 10.3bb 多賺多少？',()=>
+        ['AJo','AJs'].map(h=>[h,gap(ace,h,'RAI','R10.3')]),
+        'AJs 推的收益也提高了，卻從全推換成全部小加。能接更大底池的牌，同時也可能是最值得留下後手的牌。',null,'bb')},
     ],
     transfer:'實戰如果小盲會把 ATo 全部先加走，大盲的 AJo 還有同樣多的價值對象嗎？',
     resolution:'在小盲跟進來這條路，先少約 1.58 組原本會接到底的 ATo。按鈕位的九組還在。要知道整手推和小加的排序會不會翻轉，還要看小盲補進什麼牌，再用新策略重算。',

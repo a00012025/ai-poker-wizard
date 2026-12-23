@@ -1,4 +1,7 @@
 import nodes from '../../data.js';
+import {coldDepths} from './field-cold-depths.js';
+import {squeezeDepths} from './field-squeeze-depths.js';
+import {openerDepths} from './field-opener-depths.js';
 import {gap,handCombos} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {planReplay} from '../../replay-motion.js';
@@ -491,6 +494,9 @@ export const fieldResponses=[
     resolution:'會。面對 2bb 小開，KJs 推比蓋多賺 0.222bb。遇到直接全下，跟比蓋少賺 0.398bb。拿著兩張不含 A 的大牌，也會遇到能推卻不能接的情況。',
     rule:'短碼先看誰的錢已經放完。對小開，想想還能打掉什麼。對直接全下，重看對手選這個尺寸的牌，算跟注價格，也留意還有幾家能跟進來。'
   },
+  ...[...squeezeDepths,...openerDepths,...coldDepths].map(({slug,...lesson})=>({
+    id:'core-field-'+slug,...lesson,
+  })),
   {
     id:'core-field-four',topic:'threebet',title:'UTG 把 4bet 從 15.4bb 換成全下，99 還能接嗎？',
     aim:'跟著 UTG+1 的口袋對走過兩個 4bet 尺寸，分清楚還剩幾組牌、跟注價格和跟棄的 EV 差',

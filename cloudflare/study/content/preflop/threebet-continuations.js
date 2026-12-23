@@ -1,7 +1,7 @@
 import nodes from '../../data.js';
 import {gap,handCombos,pct} from '../../frequency.js';
 import {opposition} from '../../opposition.js';
-import {afterFlat,moreThrees,nineOrEight,exchangeBroadways} from './threebet-experiments.js';
+import {afterFlat,moreThrees,nineOrEight,exchangeBroadways,blindTraps,jackKicker,queenSuits,aceOfSpades} from './threebet-experiments.js';
 
 const ev=(id,h,a)=>gap(id,h,a,'F');
 const rate=(id,action,hand)=>pct(id,a=>a.code===action,hand);
@@ -442,6 +442,7 @@ export const threebetContinuations=[
           insight:'面對較大的加注，JJ 有更多小對可以收，卻沒有多撞上 AA、KK。在這桌把尺寸大直接解讀為更強，反而會錯過價值。'
         },
       },
+      blindTraps(sizes,sizeNames),
     ],
     rule:'看到大尺寸，先算跟完還剩多少，再把對手會用這個尺寸的牌分成高牌和口袋對。考慮從跟注改成全下，就再問一遍，對方願意跟到底的牌，有哪些是自己領先的？',
     transfer:'如果實戰對手習慣用 AA、KK 加到 14bb，JJ 還能照推嗎？',
@@ -522,6 +523,7 @@ export const threebetContinuations=[
           insight:'兩手各剩九種合法花色。再乘上選 8bb 的比例和面對 21bb 的蓋牌率，才能分開看到原本就沒加的牌和真的被打蓋的牌。'
         },
       },
+      jackKicker(inPosition[0]),
     ],
     rule:'固定尺寸比較位置時，先查對手拿哪些牌加注，再看自己在平跟範圍裡的價值。最後用期望值差距決定哪些混合比例可以簡化。',
     transfer:'拿 AJs 對 HJ，是否也要像 AJo 那樣大多蓋掉？',
@@ -600,6 +602,8 @@ export const threebetContinuations=[
           insight:'AA 和 AKs 各有約 0.5% 改加到 37bb。遇到平跟仍得保留 AA，別因為缺了 AKs 就把跟注範圍的上限一起調低。'
         },
       },
+      queenSuits(lojack[0]),
+      aceOfSpades,
     ],
     rule:'手上擋到哪些牌，可以幫忙判斷對手還剩什麼。付錢進翻牌以前，再看自己會在什麼牌面繼續、哪些牌面容易把剩下的籌碼輸給更好的同類牌。',
     transfer:'換成 BTN 拿 KQo，固定先加到 8bb，被回加到 21bb。開池者從 LJ 往後移，結論還一樣嗎？',

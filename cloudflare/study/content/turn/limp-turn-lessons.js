@@ -5,11 +5,13 @@ import {suitDecision} from '../../suit-decisions.js';
 import {boardText} from '../../notation.js';
 import {legalReplies} from '../../reply-weights.js';
 import {showdownRates} from '../../runout.js';
+import {answers} from './turn-responses.js';
 
 const dry='limp-Ad6s2h',quiet=dry+'-X-X-9c',lead=dry+'-vs-R1-C-9c';
 const iso='iso-Ad6s2h',defend=iso+'-X-vs-R2',barrel=defend+'-C-9c-X';
 const low='limp-7d6c5c',raised='iso-7d6c5c';
 const small=low+'-X-vs-R2-C-9c',large=raised+'-vs-R6-C-9c';
+const overbet=lead+'-vs-R7p5',half=barrel+'-vs-R6',shove=large+'-vs-RAI';
 const pairs=['KsKh','QsQh','JsJh','TsTh'],kings=['Kd8h','Kc8h'];
 const round=(v,d=2)=>+v.toFixed(d);
 const pct=v=>round(v*100);
@@ -39,7 +41,19 @@ function duel(id,hero,other){
 }
 
 function plainPair(id,hero,rank){
-  return share(id,hero,c=>c[0]!==c[2]&&c.includes(rank)&&c.match(/[A962]/g).length===1);
+  return share(id,hero,c=>c.includes(rank)&&onePair(c));
+}
+
+const onePair=c=>c[0]!==c[2]&&c.match(/[A962]/g)?.length===1;
+const mass=rows=>rows.reduce((s,r)=>s+r.reach,0);
+function callers(id,hero){
+  const call=index(id,'C');
+  return answers(id,hero).map(({combo,reach,freq})=>({combo,reach:reach*freq[call]})).filter(r=>r.reach);
+}
+
+function calledEquity(hero,rows){
+  const eq=showdownRates(nodes[large].board,hero,rows.map(r=>r.combo));
+  return pct(rows.reduce((s,r,i)=>s+r.reach*eq[i],0)/mass(rows));
 }
 
 // On A-6-2-9 rainbow an unpaired opponent cannot flush. Count only the
@@ -53,7 +67,7 @@ function threats(hero){
 const gutter={
   id:'limp-turn-gutter',title:'小盲都過六成五，為什麼 54 打超池的頻率從 5% 變成 83%？',
   tags:[...tags,'補盲底池','超池下注','卡順'],
-  spectrum:lead,focus:'54o',nodeIds:[lead,quiet,dry,dry+'-X',dry+'-vs-R1',lead+'-X'],
+  spectrum:lead,focus:'54o',nodeIds:[lead,quiet,dry,dry+'-X',dry+'-vs-R1',lead+'-X',overbet],
   intro:'30bb，SB 拿 5☘️4❤️ 補到 1bb，BB 過牌。翻牌 A🔷6♠️2❤️，底池 3bb，小盲打 1bb 被跟。轉牌 9☘️，底池 5bb，手上的 5 高還是只聽一張 3。',
   question:'這手牌有八成多會打 7.5bb。如果翻牌雙方都過牌，現在底池 3bb，換算成同樣的比例，還想打 4.5bb 嗎？',
   feedback:'這次只剩 5.4%。有趣的是兩次的攤牌勝率只差 0.1 個百分點，連小盲整體的過牌率都幾乎一樣。先把 BB 翻牌願意付的那 1bb 拆開來看。',
@@ -75,11 +89,12 @@ const gutter={
       '這裡的 K8 跟得比 K6 勤。看到跟注先把加注拿走的牌扣掉，才知道轉牌真正剩下哪些對手。','call')},
     {title:'大盲如果蓋掉 K 高，誰最開心？',paragraphs:[
       '小盲還有另一手翻牌會打 1bb 的 K☘️Q❤️。先假設大盲真的拿 K♠️8❤️。兩家底牌都知道，剩 44 張河牌。54 靠四張 3、三張 5 和三張 4 贏。KQ 則只怕三張 8。',
-      '假如一筆下注能把 K8 趕走，54 可以拿到原本大多要輸掉的底池。換成 KQ，K8 就算留下來也幾乎追不上。小盲過牌時，大盲這組 K8 會跟著過，KQ 有機會免費把優勢帶到河牌。',
-      '再把大盲換成 K❤️6☘️。這次 54 補到一對還不夠，得靠 3 做成 6 高順。KQ 補到 K 則撞上兩對，只剩三張 Q 能贏。遇到願意付比較多錢的牌，兩手牌的勝率順序反過來了。',
+      '小盲打 7.5bb，K♠️8❤️ 每次都蓋。拿 54 趕走 K8，可以拿到原本大多要輸掉的底池。換成 KQ，K8 就算留下來也幾乎追不上。小盲過牌時，大盲這組 K8 會跟著過，KQ 有機會免費把優勢帶到河牌。',
+      '再把大盲換成 K❤️6☘️。它每次都跟。這次 54 補到一對還不夠，得靠 3 做成 6 高順。KQ 補到 K 則撞上兩對，只剩三張 Q 能贏。遇到願意付比較多錢的牌，兩手牌的勝率順序反過來了。',
     ],chart:chart('固定大盲底牌，發完 44 張河牌後小盲的攤牌權益',()=>['Ks8h','Kh6c'].flatMap(other=>
       ['5c4h','KcQh'].map(c=>[c[0]+c[2]+' 對 '+other[0]+other[2],duel(lead,c,other)])),
-      '54 對 K8 只拿得到約兩成，正適合拿它來試算偷池的價值。這兩手是假設的對手，不能當成大盲面對超池後的跟注範圍。')},
+      '54 對 K8 只拿得到約兩成，正適合拿它來試算偷池的價值。這裡比較的是兩組指定底牌。小盲的 K☘️Q❤️ 在原解裡不打這個超池，拿它來打是假設。'),
+        riverStudy:{board:nodes[lead].board,seats:['SB','BB'],hands:[['5c4h','KcQh'],['Ks8h','Kh6c']],initial:'5d'}},
     {title:'打 7.5bb 的價值牌，為什麼 AJ 比兩對積極？',paragraphs:[
       '小盲 A❤️J♠️ 有 90.5% 勝率，99.6% 打超池。9♠️6❤️ 有 92.7%，打這麼大的頻率卻只有 15.2%。先假設我們希望一對 9 或一對 6 拿來抓詐唬，哪一手比較容易遇到它們？',
       '把小盲的底牌各扣一次，只算剛好一對的牌。拿 AJ 時這兩群合起來有 25.8%，拿 96 剩 18.5%。拿 96 能贏所有一對 A，卻也把其他可能付錢的牌各擋掉一張。',
@@ -94,6 +109,16 @@ const gutter={
     ],chart:chart('小注被跟後，小盲轉牌各行動的 EV',()=>['5c4h','KcQh'].flatMap(c=>
       ['X','R7.5'].map(code=>[c[0]+c[2]+(code==='X'?' 過牌':' 打 7.5'),round(value(lead,c,code),3)])),
       '少打一次 54 的代價很小。把能贏對手許多棄牌的 KQ 一起拿去打大，才容易付出明顯的代價。',null,'bb')},
+    {title:'真的付了 7.5bb 的那批牌，有幾成只是一對 9 或 6？',paragraphs:[
+      '固定小盲的 5☘️4❤️，大盲會棄約 58%，平跟約 42%，沒有加注。被跟時 54 還有約 12% 攤牌勝率。現在再回到價值牌，看看同一筆超池，是從誰手上收到錢。',
+      '拿 A❤️J♠️，把大盲每一手走到轉牌的比例乘上跟注率。剛好一對 9 或一對 6 的牌還有約 97 組。原本只占對手轉牌範圍四分之一，現在卻占了付錢那群人的一半以上。',
+      '換成 9♠️6❤️，這批牌只剩約 67 組。沒擋住 A 確實有好處，願意付錢的一對 A 從約 18.4 組增加到 27.6 組。但少了將近 30 組中對，只多收約 9 組頂對，兩件事加起來，能收錢的對象還是少了。',
+      '所以想找出哪些兩對可以偶爾打小，先看對手有沒有拿中對接超池。他愈肯接，中對在他跟注範圍裡分量愈重，自己拿掉一張 9 和一張 6 的影響就愈值得考慮。',
+    ],chart:chart('大盲跟了 7.5bb，哪些一對留下來？',()=>['AhJs','9s6h'].flatMap(hero=>{
+      const rows=callers(overbet,hero);
+      const group=rank=>pct(mass(rows.filter(r=>onePair(r.combo)&&rank.test(r.combo)))/mass(rows));
+      return [[hero[0]+hero[2]+' 對 9 或 6',group(/[96]/)],[hero[0]+hero[2]+' 對 A',group(/A/)]];
+    }),'分母換成大盲的平跟範圍。小盲持 AJ 時約 187 組，持 96 時約 163 組。兩列合計之外，還有聽牌、兩對等其他手牌。','call')},
   ],
   transfer:'如果目的是讓一對 6 都很難跟，5☘️4❤️ 要不要乾脆全下？',
   resolution:'底池才 5bb，小盲還有 28bb。全下的 EV 約負 0.54bb，比過牌少 1.53bb。即使假設對方會多放掉一些中對，拿 28bb 冒險和拿 7.5bb 冒險，需要對手多蓋的牌差很多。',
@@ -103,7 +128,7 @@ const gutter={
 const kingsLesson={
   id:'limp-turn-kings',title:'A 高面打第二槍，為什麼輪到 QQ 打，KK 反而停？',
   tags:[...tags,'隔離加注','口袋對','保護'],
-  spectrum:barrel,focus:'QQ',nodeIds:[barrel,defend+'-C-9c',defend,iso+'-X',iso],
+  spectrum:barrel,focus:'QQ',nodeIds:[barrel,defend+'-C-9c',defend,iso+'-X',iso,half],
   intro:'30bb，SB 補齊，BB 拿 Q♠️Q❤️ 加到 3.5bb，小盲跟。翻牌 A🔷6♠️2❤️，小盲過牌，大盲打 2bb 被跟。轉牌 9☘️，小盲再過，底池 12bb，兩家各剩 24.5bb。',
   question:'大盲的 QQ 有 79.2% 勝率，約 87% 打 6bb。把底牌往上換一級，K♠️K❤️ 有 80% 勝率，怎麼卻有 98% 過牌？',
   feedback:'不妨先替小盲找一手翻牌會跟、轉牌還沒中對的牌。讓它免費看一張河牌，對這兩手口袋對的威脅差多少？',
@@ -127,7 +152,8 @@ const kingsLesson={
       '面對 K♠️K❤️，河牌掉 K 會送給大盲三條，掉 J 還是輸。換成 Q♠️Q❤️，三張 K 都能讓小盲反超。再換成 T♠️T❤️，連三張 J 也算了。',
       '把這手 KJ 趕走，KK 在這 44 張河牌裡一張都沒多贏。如果小盲河牌偶爾還會拿沒中的 KJ 詐唬，KK 留在過牌範圍也有機會接住那筆錢。',
     ],chart:chart('小盲拿 K🔷J☘️，直接攤牌時大盲能贏幾成？',()=>cards(pairs,c=>duel(barrel,c,'KdJc')),
-      'QQ 和 JJ 都只怕三張 K。JJ 的對手如果改拿 Q 高，下一張 Q 才會讓這兩手口袋對拉開。')},
+      'QQ 和 JJ 都只怕三張 K。JJ 的對手如果改拿 Q 高，下一張 Q 才會讓這兩手口袋對拉開。'),
+        riverStudy:{board:nodes[barrel].board,seats:['BB','SB'],hands:[['QsQh','KsKh'],['KdJc','7h6h']],initial:'Kc'}},
     {title:'把一手 KJ 換成小盲的整個範圍',paragraphs:[
       '知道大盲拿了哪兩張牌，先排掉小盲所有撞牌的組合，再依每一手走到這裡的權重計算。這次只挑小盲還沒成對、但河牌配到一張就能超車的高牌。',
       'QQ 要找 K 高，JJ 要找 K 高跟 Q 高，TT 再多算一批 J 高。以 QQ 為例，小盲整個過牌範圍裡有 30.85% 屬於這類 K 高。每手都剩三張 K，44 張河牌中占了 6.82%。',
@@ -140,6 +166,15 @@ const kingsLesson={
       '實戰先判斷對手面對翻牌小注會不會放掉 KT、KJ。對手連這些牌都常蓋，QQ 靠趕走 K 高得到的好處便會縮水。再看對手是否會用一對 6 或 9 跟第二槍，決定還有多少薄價值值得收。',
     ],chart:chart('同樣打半池，比過牌多賺多少？',()=>cards(pairs,c=>gain(barrel,c,'R6')),
       '這裡量的是原解裡整條後續行動的 EV 差。保護只是其中一項，還有較弱牌跟注、被加注和河牌再下注的價值。',null,'bb')},
+    {title:'打半池以後，那三張 K 真的都不用怕了嗎？',paragraphs:[
+      '只看小盲沒有成對的 K 高。大盲拿 Q♠️Q❤️ 打 6bb，對方的 K🔷8🔷 有 98.6% 會蓋，K🔷J☘️ 反而有 62.2% 平跟。面對 QQ，兩手牌都只剩三張 K。換成大盲整個下注範圍，兩手的跟注 EV 分別約 −0.015bb 和 ＋0.017bb，剛好落在棄牌這條線的兩側。頻率差這麼多，實際得失卻很接近。',
+      '加總小盲手上的 K 高，約七成會被趕走。把上一張圖的 0.25bb 乘上這個比例，約有 0.18bb 是靠對手棄牌就能保住的。這一步只算原本 12bb 的底池，也假設過牌後雙方一路攤牌。',
+      '剩下來的 KJ 呢？它跟了 6bb，QQ 對這一手還有 41 張河牌能贏。站在 QQ 這邊，同一筆下注能從棄牌裡拿到保護，也能從願意跟的牌裡收到價值。換成 7❤️6❤️ 則每次都跟，連 KK 都得讓它看五張能反超的河牌。',
+    ],chart:chart('大盲拿 Q♠️Q❤️ 打半池，小盲的 K 高怎麼分？',()=>{
+      const high=answers(half,'QsQh').filter(({combo:c})=>c[0]!==c[2]&&c.includes('K')&&!/[A962]/.test(c));
+      const [fold,call]=['F','C'].map(code=>high.reduce((s,r)=>s+r.reach*r.freq[index(half,code)],0));
+      return [['棄牌',pct(fold/mass(high))],['平跟',pct(call/mass(high))],['加注',pct(1-(fold+call)/mass(high))]];
+    },'只在 K 高這一群裡比較。這裡有七成棄牌，換回小盲整個過牌範圍，棄牌率約為 37%。',['fold','call','raise'],'%',0)},
   ],
   transfer:'小盲如果拿 7❤️6❤️，哪一手口袋對最怕送他一張河牌？',
   resolution:'這手 76 翻牌有 92.5% 平跟。轉牌面對 KK、QQ、JJ、TT，能翻贏的都是兩張 6 和三張 7。對手主要剩這種小對子時，四手牌需要保護的差距就小了。',
@@ -152,7 +187,7 @@ const sameStraight=c=>c.includes('8')&&!c.includes('T')&&!flush(c);
 const eight={
   id:'limp-turn-eight',title:'9 高順還能追 K 高同花，怎麼反而不推了？',
   tags:[...tags,'補盲底池','隔離加注','平分底池','順子'],
-  spectrum:large,focus:'K8o',nodeIds:[large,small,raised,raised+'-vs-R6',large+'-X',low,low+'-X',low+'-X-vs-R2',raised+'-X-X-9c'],
+  spectrum:large,focus:'K8o',nodeIds:[large,small,raised,raised+'-vs-R6',large+'-X',low,low+'-X',low+'-X-vs-R2',raised+'-X-X-9c',shove],
   intro:'30bb，SB 補齊，跟了 BB 加到 3.5bb 的隔離加注。翻牌 7🔷6☘️5☘️，小盲往 8bb 裡先打 6bb，大盲跟。轉牌 9☘️，底池 20bb，雙方各剩 20.5bb。',
   question:'小盲拿 K🔷8❤️，幾乎每次都把剩下的籌碼推進去。手上的 K 換成 K☘️，攤牌勝率從 70.7% 升到 82.2%，怎麼反而一次都沒推？',
   feedback:'先把兩條盲戰路線擺在一起看。換到大盲翻前沒加注的底池，反而是有 K☘️ 的那組 K8 更常自己先打。關鍵在於這一注能不能直接結束後面的行動。',
@@ -180,7 +215,8 @@ const eight={
       ...['8s4h','Tc8d'].flatMap(other=>kings.map(c=>[
         boardText(c.slice(0,2))+' 對 '+boardText(other),duel(large,c,other)])),
       ['K☘️ 對 8☘️4❤️',duel(large,'Kc8h','8c4h')]],
-      '小盲的 8 都是紅心。看最後一列，兩手雖然都能追同花，還得逐張檢查對手有沒有比 K 高花更大的牌。',null,'%',2)},
+      '小盲的 8 都是紅心。看最後一列，兩手雖然都能追同花，還得逐張檢查對手有沒有比 K 高花更大的牌。',null,'%',2),
+        riverStudy:{board:nodes[large].board,seats:['SB','BB'],hands:[['Kd8h','Kc8h'],['8s4h','Tc8d','8c4h']],initial:'7c'}},
     {title:'把其他 8 和已經做成的同花放回來',paragraphs:[
       '回到 20bb 底池。固定小盲底牌，從大盲的翻牌跟注範圍裡移除衝突牌。拿著 8 又沒拿 T 的牌，得先扣掉兩張梅花都在手上的組合。這些牌已經是同花，不能算成跟我們平分。',
       '小盲拿 K☘️，會拿掉大盲手上 K 高的同花。遇上同花的比例從約 7.8% 降到 5.2%。碰到同一條 9 高順則還有一成多。這時只說「我擋住同花，應該更常推」，就忽略了自己過牌也能賺的部分。',
@@ -196,6 +232,15 @@ const eight={
     ],chart:chart('小盲全下比過牌多賺多少？',()=>[small,large].flatMap(id=>kings.map(c=>[
       (id===small?'7bb · ':'20bb · ')+boardText(c),gain(id,c,'RAI')])),
       '先在同一個底池裡比較兩個花色。兩桌的全下各是 27bb 和 20.5bb，用相同的動作名稱，實際冒的風險差很多。',null,'bb')},
+    {title:'如果兩手 K8 都推，誰被跟時的勝率更好？',paragraphs:[
+      '大盲拿 8♠️4❤️、8☘️4❤️ 或 T☘️8🔷，面對 20.5bb 都會跟。把前面比較過的 44 張河牌換成整個跟注範圍，分開看兩件事。第一，對手有跟的時候能拿回多少。第二，如果兩家現在同樣是 9 高順，河牌還有誰能獨贏。',
+      '沒梅花的 K8 對上同一條順子，平均只能分到約 44%。拿到 K☘️ 卻能分到約 59%。連大盲其他跟注的牌都算進來，帶 K☘️ 那手被跟後有七成勝率，推進去的收益也從 16.99bb 升到 21.28bb。',
+      '可是 K☘️8❤️ 過牌就能拿到 21.87bb。原解這手牌一次都沒推。剛才是假設自己改推，大盲仍照原來的範圍接。就算全下本身很賺，還是得跟同一手牌能走的其他路比較。',
+    ],chart:chart('小盲推 20.5bb 被跟，能分到多少底池？',()=>kings.flatMap(hero=>{
+      const rows=callers(shove,hero);
+      return [[boardText(hero)+' 全部',calledEquity(hero,rows)],
+        [boardText(hero)+' 同順',calledEquity(hero,rows.filter(r=>sameStraight(r.combo)))]];
+    }),'「同順」只看對手現在也拿 9 高順的牌，平分各算一半。K☘️8❤️ 這兩列試算的回應會扣掉這兩張手牌，沒有替大盲重新求解。')},
   ],
   transfer:'一樣是隔離底池，如果翻牌兩邊都過，K☘️8❤️ 還要常常過牌嗎？',
   resolution:'這次底池只有 8bb，兩家都剩 26.5bb。排掉小盲手上的 K☘️8❤️，大盲有同花的比例降到 2.32%。小盲有 51.6% 打 2bb、47.9% 打 4bb，幾乎每次都自己收錢。',

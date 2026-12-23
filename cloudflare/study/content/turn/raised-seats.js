@@ -3,7 +3,7 @@ import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {replyEquity} from '../../reply-equity.js';
 import {madeCategory} from '../../runout.js';
-import {equity,faces,gain,pct,range,rate,rivers,share} from './seated-evidence.js';
+import {equity,faces,gain,pct,price,range,rate,rivers,riverShares,round,share,weightedEquity} from './seated-evidence.js';
 
 const street=seat=>'c30-'+seat+'-Ks7d2h-X-vs-R1p15';
 const lj=street('LJ'),btn=street('BTN');
@@ -17,6 +17,23 @@ const queens='QsQc',tens='ThTd';
 const pockets=(ids,read)=>[queens,tens].flatMap(combo=>ids.map((id,i)=>[
   (i?'BTN ':'LJ ')+combo[0].repeat(2),read(id,combo)
 ]));
+
+// Keep BB's response to 7.3bb fixed. In both lines the river is dealt
+// without further betting. A turn jam can be called or folded immediately.
+function passiveRiver(id,hero){
+  const {fold,call,raise}=replyEquity(id,hero);
+  const {due,final}=price(id),parent=nodes[id].parent;
+  const pot=nodes[parent].pot,stack=24.1;
+  const jam=Math.max(-due,raise.equity*(pot+2*stack)-stack);
+  const bet=fold.share*pot+call.share*(call.equity*final-due)+raise.share*jam;
+  return round(bet-equity(parent,hero)*pot);
+}
+
+function kingContribution(id,onePair){
+  const rows=riverShares(id,top);
+  const kept=rows.filter(r=>(r.key.includes('K')&&madeCategory(nodes[id].board,r.combo)===1)===onePair);
+  return pct(weightedEquity(kept,rows));
+}
 
 export const raisedSeats=[
   {
@@ -44,12 +61,13 @@ export const raisedSeats=[
           r.key.includes(rank)&&madeCategory(nodes[id].board,r.combo)===1)])
       ),'兩對和三條先另外放。單對 7 在兩桌都占三成左右。兩桌的差異，不能只靠「前面位置開得緊」這句話猜。')},
       {title:'擋到跟注，也會擋到對手的補牌',paragraphs:[
-        '拿 T❤️T🔷，大盲所有帶紅心 T 或方塊 T 的 T9 都要刪掉。對 BTN 過牌的不同花 T9 從 5.12 組減成 2.73 組。相反地，原本拿 QQ 擋著的不同花 Q7，又從 1.92 組回到 3.45 組。',
+        '拿 T❤️T🔷，大盲所有帶紅心 T 或方塊 T 的 T9 都要刪掉。大盲對 BTN 過牌時留下的不同花 T9 從 5.12 組減成 2.73 組。相反地，原本拿 QQ 擋著的不同花 Q7，又從 1.92 組回到 3.45 組。',
         '剩下的 T♠️9❤️ 若碰到 QQ，河牌發 T 可以變兩對，發 9 可以變三條，共五張。若碰到 TT，發 T 讓對方變成三條，能救自己的只剩兩張 9。Q🔷7❤️ 碰到兩手口袋對，情況正好交換。',
         '所以拿 TT 擋掉幾組 T9，只算了第一步。剩下那些一對 9 配什麼踢腳？哪些願意跟？跟了以後，還有幾張河牌能反超 TT？',
       ],chart:chart('固定大盲的牌，口袋對能贏幾張河牌？',()=>['Ts9h','Qd7h'].flatMap(other=>
         [queens,tens].map(c=>[c[0].repeat(2)+' 對 '+boardText(other),rivers(early,c,[other])[0][1]])
-      ),'兩手牌和四張公牌都已知，餘下四十四張。這裡先逐組數贏面，把對方實際上會不會跟留給下一步。',null,'張',0)},
+      ),'兩手牌和四張公牌都已知，餘下四十四張。這裡先逐組數贏面，把對方實際上會不會跟留給下一步。',null,'張',0),
+        riverStudy:{board:nodes[checks[0]].board,seats:['LJ','BB'],hands:[['QsQc','ThTd'],['Ts9h','Qd7h','Ah5d']],initial:'Tc'}},
       {title:'把願意跟的人留下來',paragraphs:[
         'T♠️9❤️ 會付這筆錢嗎？對 LJ 和 BTN，這手都是超過 99% 平跟。Q🔷7❤️ 遇到 LJ 幾乎都跟，碰上 BTN 則會棄掉約 29%。再換成 A🔷7❤️，對 LJ 只跟約 36%，對 BTN 卻有約 61%。',
         '把大盲所有平跟都放回來。LJ 拿 QQ 和 TT，被跟後的攤牌權益都只剩約 44%。同樣兩手移到 BTN，則都還有接近 59%。有人看到這裡會想，LJ 打這筆錢怎麼可能有價值？',
@@ -73,6 +91,12 @@ export const raisedSeats=[
         '練習時，先比較過牌和打 7.3bb。大盲有哪些一對 7 會跟？試著列出兩手，再回頭看更大的尺寸，從哪裡開始吃虧？',
       ],chart:chart('打 7.3bb 相對過牌的期望值差多少？',()=>pockets(checks,(id,c)=>gain(id,c,'R7.3','X',3)),
         '看第二組 TT，兩個位置的正負號也對調。把頻率表換成每次決定的收益，才看得出簡化策略最該守住的是哪一筆錢。','raise','bb',0)},
+      {title:'如果河牌兩家都不能下注，QQ 還會想打嗎？',paragraphs:[
+        '做個假設。大盲對 7.3bb 的回應都照舊，遇到全下仍能選跟或棄。只改一件事，兩家只要走到河牌就直接攤牌。這樣可以先把眼前這筆錢算清楚。',
+        '拿 LJ 的 QQ 來看。大盲棄牌，我們拿 13.3bb。大盲跟注，拿 27.9bb 乘上 43.61%，再扣掉 7.3bb。大盲推回來，接推的收益約比棄牌多 0.13bb，但前面仍然付了 7.3bb。三種結果各乘上出現的機率，加起來約 7.65bb。',
+        '同樣假設下，過牌後直接攤牌有 8.46bb，下注少拿約 0.81bb。回到真正能打河牌的解，過牌只值 7.74bb，下注卻有 7.76bb。差別主要出在過牌後拿不回原本的攤牌權益。只看大盲願不願意拿弱牌跟，還會漏掉這一段。',
+      ],chart:chart('假設河牌雙過，打 7.3bb 比過牌多拿多少？',()=>pockets(bets,passiveRiver),
+        '每列都和同一手牌過到攤牌比較。這次固定轉牌回應，沒有重新求解，也不能從差額判斷大盲在哪張河牌會詐唬。',null,'bb',1)},
     ],
     transfer:'若兩手差這麼多，夾在中間的 J❤️J🔷 會不會剛好各打一半？',
     resolution:'LJ 打 7.3bb 有 24.7%，BTN 有 42.6%。兩桌的過牌 EV 都略高，差距在 0.03bb 內。換一對 J，跟著換的是大盲能留的 J9、J7 和各種聽牌，沒有理由把另外兩手的頻率直接取平均。',
@@ -130,6 +154,14 @@ export const raisedSeats=[
       ],chart:chart('K🔷8🔷 把剩下的錢全推，和跟注差多少？',()=>leads.map((id,i)=>[
         i?'BTN':'LJ',gain(id,top,'RAI','C')
       ]),'把已經放進去的翻前和翻牌籌碼留在原地。跟注要 7.3bb，全下要 24.1bb，兩個選項都是在大盲這一筆下注之後比較。','jam','bb')},
+      {title:'換到 BTN 多拿的十二個百分點，從哪裡來？',paragraphs:[
+        '讓 BTN 拿 K🔷8🔷，發一張 7♠️。對 K☘️6🔷 平分，對 K❤️8❤️ 也平分，遇到 K❤️T❤️ 卻輸。若把 7♠️ 換成 9♠️，第一組對手輸給我們的 8 踢腳，第二組還是平分，第三組仍然贏。這些頂對看起來差不多，河牌卻差很多。',
+        '把 BB 的單對 K 放在一起。BTN 這桌，踢腳較弱的 K 占整筆下注的 8.52%。對這一批，K8 平均贏三十五張、平分六張，折合三十八份。8.52% 乘以 38 除以 44，光這一群就貢獻 7.36 個百分點。撞到同樣的 K8，還能再分到 5.12 個百分點。',
+        '把較大的踢腳也算回來，單對 K 的貢獻從 LJ 的 3.36 增加到 BTN 的 14.06 個百分點。其他所有牌合起來只差約 1.31 個百分點。這個分法和前面刪掉 22 的試算回答不同問題，後者會重算分母，兩個差距不能再相加。',
+      ],chart:chart('K8 的攤牌權益有多少來自對手的單對 K？',()=>[true,false].flatMap(single=>
+        leads.map((id,i)=>[(i?'BTN ':'LJ ')+(single?'單對 K':'其餘'),kingContribution(id,single)])),
+        '一次只看 BB 手上的單對 K 或其他牌，分母都保留全部下注。同一位置的兩列相加，就是 K8 能分到的底池占比。',null,'%',1),
+        riverStudy:{board:nodes[leads[1]].board,seats:['BTN','BB'],hands:[['Kd8d','AdKd'],['Kc6d','Kh8h','KhTh']],initial:'7s'}},
     ],
     transfer:'如果對手平常會在大盲拿 22 跟 BTN 的開池，這一整篇還能照搬嗎？',
     resolution:'翻牌就要把暗三條 2 放回候選。明確改變的是原本不可能出現的組合，至於他多常用來加注、轉牌打多少，仍然要另找證據。直接把對 LJ 的 2.26 組搬過來，也等於替他決定了後面兩街。要是他把暗三條全都留在翻牌平跟的範圍，這一條過牌加注裡照樣看不到。',

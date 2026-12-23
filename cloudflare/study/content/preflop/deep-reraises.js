@@ -1,6 +1,8 @@
 import nodes from '../../data.js';
 import {gap,handCombos,pct} from '../../frequency.js';
 import {opposition} from '../../opposition.js';
+import {chart} from '../../lesson-chart.js';
+import {equityWithout} from '../core/defence-ranges.js';
 
 const parent=id=>nodes[id].parent;
 const ev=(id,h,code)=>gap(id,h,code,'F');
@@ -109,6 +111,15 @@ export const deepReraises=[
           insight:'對 CO，AQo 全推，AQs 幾乎全跟，兩手各自改用另一個動作都只差很少。對 HJ，兩手改推的代價都接近 1bb。兩桌的小 4bet 價格也差了 1bb。',
         },
       },
+      {title:'如果 AKo 都改用小 4bet，還是比較想接 CO 嗎？',paragraphs:[
+        '實戰碰到有人拿 AKo 喜歡留後手，可以反過來檢查剛才那個理由。固定 BTN 拿 AQo，先把兩個位置的 AKo 全部移到小加注，其他手牌照原比例推。現在只看碰到全下時，AQo 能分回多少。',
+        '遇到 AKo，AQo 只剩約 26% 權益。HJ 全下原本有約 37% 是這手牌，拿掉之後，剩下的 JJ、TT 還有 A4s、A5s，大致分成兩類。遇到兩手口袋對還在拚兩張高牌，遇到小同花 A 則是 AQo 壓著它們打。'
+      ],chart:chart('BTN 的 AQo 對開池者全下範圍的估計權益',()=>
+        latePush.flatMap(([seat,id])=>{
+          const jam=facing(parent(id),'AQo','RAI');
+          return [[seat+' 原本',pctOf(jam.eq)],[seat+' 少 AKo',equityWithout(jam,['AKo'])]];
+        }),
+        'HJ 從約 41% 提高到 51%，CO 只從約 45% 提高到 49%。原來最難接的位置反而好接一點。這裡用同一套組合權重做前後比較，實際遇到原本的全下仍以接推 EV 為準。')},
     ],
     rule:'先區分這次跟完能不能攤牌。已經全下時，找出壓制自己的牌占推牌範圍多少。還能再加時，要拿全下的收益和只跟注的收益比較。',
     transfer:'換成 AJo，面對 CO 推 60bb，還能像 AQo 一樣接嗎？',
@@ -175,6 +186,17 @@ export const deepReraises=[
           insight:'KQo 直接推能比蓋多賺 1.407bb，比 QJo 多得多。可是一推就放棄了價值 1.853bb 的跟注。選一手牌拿來推，還要計算原本可以怎麼打。',
         },
       },
+      {title:'大盲只多接一點 AJo，會先傷到哪一手？',paragraphs:[
+        '把實戰的差別縮到一手牌。假設大盲拿 AJo 加到 10.2bb 以後，有三分之一開始接全下，其他手牌和小底池的打法都不變。BTN 拿 QJo，估計大盲原本有約 5.72 組 AJo 會蓋。改跟其中三分之一，整體只多接約一個百分點。',
+        '大盲原本蓋，你直接收走 14bb。現在他多跟一次，QJo 只有約 27.2% 權益。最後的底池 161.5bb 乘上 27.2%，再扣你推進去的 77.7bb，平均會虧約 34bb。光是這一次跟注就差了約 48bb。'
+      ],chart:chart('假設大盲多接三分之一的 AJo，BTN 推比平跟多賺多少？',()=>
+        broadways.map(h=>{
+          const folds=facing(overButton[1],h,'F'),aj=folds.kept.find(k=>k.name==='AJo');
+          const extra=folds.share*aj.w/folds.weight/3;
+          const change=extra*(161.5*aj.eq-77.7-nodes[onButton].pot);
+          return [h,+(gap(onButton,h,'RAI','C')+change).toFixed(3)];
+        }),
+        '先用原解的推減跟，再只改動 AJo 願意多付的這一小部分。QJo 從打平變成少賺接近半個大盲。比較 KQo，它對 AJo 還有約四成權益，但本來就很適合平跟，仍然不想改推。','jam','bb')},
     ],
     rule:'挑選主動全下的牌時，依次看能讓哪些牌退出、被跟還能贏多少，最後把推和目前最好的其他選項放在一起比較。',
     transfer:'實戰想把 QJo 的三種打法簡化成平跟，會不會放棄很大的收益？',
@@ -245,6 +267,17 @@ export const deepReraises=[
           insight:'UTG+1 的 AKo 全蓋，HJ 接也會少 0.595bb。到 BTN 接和蓋幾乎沒差。AKs 在這三個位置卻都能穩定接，兩種 AK 不能合併處理。',
         },
       },
+      {title:'如果多出來的一手剛好是 JJ 呢？',paragraphs:[
+        '把位置換回 UTG+1。原本 UTG 拿 JJ 約三分之二跟到 8bb，剩下加到 21bb。假設現在你碰到一百次全下，其中九十九次仍照原本的牌分配，另一次換成 JJ。這次換牌不會被你手上的 TT 或 QQ 擋到。',
+        '你拿 TT，撞到 JJ 約有 18.1% 權益。分 202.5bb 再扣 92bb，這次平均少賺約 55bb。你拿 QQ，碰到同一手 JJ 卻有約 82% 權益，這次能多賺約 74bb。'
+      ],chart:chart('UTG+1 接推比蓋牌多賺多少？只把一百次中的一次換成 JJ',()=>
+        ['TT','QQ'].flatMap(h=>{
+          const before=ev(firstPush,h,'C');
+          const pair=facing(openEarly,h,'R21').kept.find(k=>k.name==='JJ');
+          const after=.99*before+.01*(202.5*pair.eq-92);
+          return [[h+' 原本',before],[h+' 加入 JJ',+after.toFixed(3)]];
+        }),
+        '同一個改動讓 TT 從能接變成要蓋，QQ 反而多了約 0.74bb。這個百分之一是所有推牌裡面 JJ 的占比，和發到 JJ 以後有百分之一會推差很多。','call','bb')},
     ],
     rule:'拿相鄰口袋對比較，先找對手有沒有夾在中間的對子。若主要對手都是同一批高牌，再看各自擋到哪些順子，以及跟注離打平還有多遠。',
     transfer:'若 UTG 只加到 21bb，99 也得蓋掉嗎？',
@@ -312,6 +345,15 @@ export const deepReraises=[
           insight:'遇到 UTG，KTs 連平跟都會少賺 1.129bb。遇到 HJ，只有推明顯落後。這手牌走到 24bb 時不足一組，先記住加小和全下的代價差別。',
         },
       },
+      {title:'真的加到 40bb，HJ 再推，還要付最後 60bb 嗎？',paragraphs:[
+        '大盲加到 40bb 以後，HJ 仍能推 100bb。這次跟完底池 201.5bb，打平需要約 29.8%。先拿 KTs，扣掉一張 K，HJ 留在全下裡的 KK 約剩 1.2 組，AA 還有 1.43 組。',
+        '換大盲拿 A5s。這手也有加到 40bb 的打法。現在 AA 只剩約 0.71 組，KK 回到約 2.4 組。兩手都擋掉一半的大對子，卻不能只比誰擋得多。A5s 對 KK 還可以等 A，約有 33% 權益。KTs 對 KK 連配到 K 都沒用，只剩約 15%。'
+      ],chart:chart('HJ 反推後，大盲只對推牌範圍的估計權益',()=>
+        ['KTs','A5s'].flatMap(h=>{
+          const shove=facing(hjForty,h,'RAI');
+          return [[h+' 原本',pctOf(shove.eq)],[h+' 少 AA、KK',equityWithout(shove,['AA','KK'])]];
+        }),
+        '拿掉 AA 和 KK，兩手都接近三成。把大對子放回來，KTs 只剩約 22%，A5s 卻還在打平線附近。這裡按 HJ 的全下組合試算，沒重建其他人蓋掉的牌。大盲最後跟或蓋的解尚未收錄，A5s 這手先當成邊界。')},
     ],
     rule:'研究少見的再加注，先算有多少組牌走得到這裡。比較加注尺寸時，算這一次還得投入多少，再和只跟的收益比較。',
     transfer:'大盲對 HJ 把 KTs 加到 40bb，這個尺寸裡還有幾組 AA？',
@@ -381,6 +423,18 @@ export const deepReraises=[
           insight:'UTG 拿 AKo 推算約 37.71%，貼著門檻，跟和蓋只差 0.007bb。換成 HJ，跟注已明顯勝過棄牌。大盲改成全下，範圍和價格都要重算。',
         },
       },
+      {title:'把大盲加到 40bb 的牌分兩堆，兩堆居然都比較難打',paragraphs:[
+        '先把 100bb 全下那條線放下。比較大盲加到 40bb 的牌，第一堆只放 AA 和 KK，第二堆放其他所有牌。你拿 AKo，坐 UTG 只對第一堆有約 13% 權益，換到 HJ 剩約 10%。原因是 HJ 這邊的大對子裡面，有更高比例是 AA。',
+        '再看第二堆。UTG 對這批牌約有 62%，HJ 只有 57%。兩次分開看，都是坐 UTG 的 AKo 比較好打。把兩堆合在一起又會怎麼樣？'
+      ],chart:chart('假設不再下注，AKo 對大盲加到 40bb 的牌能分回多少？',()=>{
+        const groups=overBlind.map(([seat,id])=>[seat,facing(id,'AKo','R40')]);
+        const pairs=['AA','KK'];
+        return [
+          ...groups.map(([seat,g])=>[seat+' 對大對',equityWithout(g,g.kept.filter(k=>!pairs.includes(k.name)).map(k=>k.name))]),
+          ...groups.map(([seat,g])=>[seat+' 對其餘',equityWithout(g,pairs)]),
+          ...groups.map(([seat,g])=>[seat+' 對全部',pctOf(g.eq)])
+        ];
+      },'合在一起換 HJ 領先。UTG 遇到大對子的機會約 49%，HJ 只有 33%。用各自的比例加權，會比單看每堆誰占優勢更有用。跟到 40bb 還剩 60bb，這個試算沒算後面的下注。')},
     ],
     rule:'投入 24bb 以後仍然能棄牌。先分清對手用哪一段牌再加，再算這一次要補多少。只要還有後手，就把翻中頂對以後可能贏輸的錢一起考慮。',
     transfer:'HJ 拿 AQo 若只遇到 40bb，也要像面對全下一樣全蓋嗎？',

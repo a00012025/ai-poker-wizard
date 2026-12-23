@@ -62,7 +62,12 @@ function allTracks(){
       addLine(spot,points);
     }
     for(const {spot,points} of firstResponses(replies,set,core))addLine(spot,points,true);
-    for(const {extra,points} of returnsAt(returns,set,core))addLine(extra.spot,points,false,extra);
+    // The button already has a full timeline. Keep new exact-price responses
+    // without repeating a group already offered by the main decision menu.
+    const listed=new Set([...lines.values()].flatMap(row=>row.points.map(p=>p.id)));
+    for(const {extra,points} of returnsAt(returns,set,core)){
+      if(points.some(p=>!listed.has(p.id)))addLine(extra.spot,points,false,extra);
+    }
     if(lines.size)result.set(track,lines);
   }
   if(result.size===Object.keys(tracks).length)index=result;
@@ -119,14 +124,35 @@ export function moveApproach(state,update){
   return approachState(approachPath(next).split('/'));
 }
 
+// Pick a visible change in actual combos. One tiny, almost absent hand
+// switching from 0 to 100% should not outrank several live combos.
+function example(points,actions){
+  const shared=actions.filter(k=>k!=='fold'&&points.every(p=>p.node.actions.some(a=>actionKind(a)===k)));
+  let best;
+  for(const hand of classes){
+    const records=points.map(p=>p.node.hands[hand]);
+    if(records.some(h=>!(h?.reach>0)||!h.freq.some(x=>x>0)))continue;
+    const freqs=records.map(h=>handFrequency(hand,h));
+    for(const metric of shared){
+      const counts=points.map(({node},i)=>records[i].reach*kindRate(node,freqs[i],metric));
+      const peak=Math.max(...counts);
+      const change=peak-Math.min(...counts);
+      if(!best||change>best.change||change===best.change&&peak>best.peak)best={hand,metric,change,peak};
+    }
+  }
+  return best;
+}
+
 export function approachCases(){
   const paths=[];
   for(const [track,lines] of allTracks()){
     for(const {spot,points,actions} of lines.values()){
-      if(points.length<2)continue;
-      for(const {step} of points){
-        const ref=points.find(p=>p.step!==step).step;
-        paths.push(approachPath({track,spot,step,ref,hand:'AQo',metric:actions[0]}));
+      const common=example(points,actions);
+      for(const current of points){
+        const reference=points.find(p=>p!==current);
+        // A few limp ranges have no hand in common across the whole series.
+        const sample=common||reference&&example([current,reference],actions)||example([current],actions);
+        paths.push(approachPath({track,spot,step:current.step,ref:reference?.step??'only',...sample}));
       }
     }
   }
@@ -182,10 +208,10 @@ function measure(point,hand,metric){
   return {...point,hero,villain,opponent,...risk,reverse,mix,total,rate,reach,count,ev,metric};
 }
 
-// On a first response only the opener and the seats yet to act are live.
-function exposureToOpen({hero,villain,node:{stacks,positions}}){
+// After action returns from the big blind the other six players have folded.
+function headsUpRisk({hero,villain,node:{stacks,positions}},returned){
   const effective=Math.min(stacks[hero],stacks[villain]);
-  const behind=positions.filter((s,i)=>i>hero&&stacks[i]>=stacks[hero]);
+  const behind=returned?[]:positions.filter((s,i)=>i>hero&&stacks[i]>=stacks[hero]);
   return {effective,left:stacks[hero]-effective,behind};
 }
 
@@ -196,7 +222,7 @@ export function inspectApproach(state){
   const priceChange=reference?prices(current.node)!==prices(reference.node):null;
   const primary=points.filter(p=>core.has(p.step));
   const overlap=reference?actionOverlap(reference.node,current.node,state.metric):null;
-  const exposure=state.defence||state.extra?.first?exposureToOpen(current):undefined;
+  const exposure=state.defence||state.extra?headsUpRisk(current,state.extra&&!state.extra.first):undefined;
   const price=state.extra?priceToContinue(current.node):undefined;
   const parallel=state.match?measure(state.match,state.hand,state.metric):undefined;
   return {...state,current,reference,points,primary,priceChange,overlap,exposure,price,parallel};

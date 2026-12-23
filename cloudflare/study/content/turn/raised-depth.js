@@ -2,7 +2,7 @@ import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {madeCategory} from '../../runout.js';
-import {equity,example,faces,gain,pct,price,range,rate,rivers,round,share} from './seated-evidence.js';
+import {equity,example,faces,gain,pct,price,range,rate,rivers,riverShares,round,share,weightedEquity} from './seated-evidence.js';
 
 const flop20='c20-BTN-Ks7d2h-X-vs-R1p1',flop50='c50-BTN-Ks7d2h-X-vs-R1p2';
 const raises=[flop20+'-vs-R3p65',flop50+'-vs-R4'];
@@ -68,9 +68,22 @@ export const raisedDepth=[
       {title:'把錢全推進去，先檢查踢腳弱的那一手',paragraphs:[
         '20bb 的 AA 推比跟多約 0.004bb。到 50bb，直接推少約 0.165bb。差距有放大，不過拿 AA 來檢查這個簡化，還看不出它最容易出錯的地方。',
         '深碼拿 K🔷8🔷 平跟約值 3.74bb，推只剩約 2.10bb。這手對大盲下注原本還有 54% 左右的贏面，可是一旦自己推，大盲就有機會把那些比較差的牌丟掉。這是推和跟的收益差，沒有把對手接推的比例當成已知。',
+        '要看 K8 為什麼差這麼多，先回到短碼那桌。大盲拿 K☘️4♠️ 打 4.2bb。河牌配對一張 7 或一張 9，BTN 的踢腳還有用嗎？',
       ],chart:chart('改成直接全下，和跟注差多少？',()=>kings.flatMap(c=>both(
         leads,c[0]+c[2],id=>gain(id,c,'RAI','C',3)
-      )),'每一手都用同一桌的跟注作比較。50bb 拿 K🔷8🔷，全下 43.7bb 比加到 24.1bb 多放 19.6bb，EV 卻少約 1.63bb。','jam','bb')},
+      )),'每一手都用同一桌的跟注作比較。50bb 拿 K🔷8🔷，全下 43.7bb 比加到 24.1bb 多放 19.6bb，EV 卻少約 1.63bb。','jam','bb'),
+        riverStudy:{board:nodes[leads[0]].board,seats:['BTN','BB'],hands:[['Kd8d','AdAc','AdKd'],['Kc4s','KcTh']],initial:'7s'}},
+      {title:'大盲少打了很多頂對，K8 怎麼反而更難受？',paragraphs:[
+        'K🔷8🔷 對 K☘️4♠️，河牌發 7♠️，兩家都用 K、7 兩對，最大的踢腳是桌上的 9，平分。改發 9♠️，兩家都有 K、9 兩對，這次剩下的公牌最大只有 7，手裡那張 8 剛好能贏。',
+        '為什麼特別挑 K4？固定 K🔷8🔷，大盲會用 K3 到 K6 打 4.2bb，合計占整筆下注約 16%。這批牌都和 K4 一樣，讓我們贏 35 張、平分 6 張。光靠這四種較差的頂對，就拿到約 13.8 個百分點的攤牌權益。到了 50bb 的 11.7bb 下注裡，這四手全都不見了。',
+        '對上單對 K 以外的牌，深碼反而多拿了約 4.5 個百分點。可是從單對 K 拿到的份額少了約 16.6 個百分點，整體權益還是從 66% 掉到 54%。下次拿弱頂對，先找對手會拿來下注、踢腳又比你小的那幾手，再決定這一對值多少錢。',
+      ],chart:chart('BTN 拿 K🔷8🔷，攤牌權益裡有多少來自單對 K？',()=>[true,false].flatMap(king=>
+        both(leads,king?'單對 K':'其他牌',id=>{
+          const rows=riverShares(id,weak);
+          const group=rows.filter(r=>(r.key.includes('K')&&madeCategory(nodes[id].board,r.combo)===1)===king);
+          return pct(weightedEquity(group,rows));
+        })
+      ),'每列都乘過這群對手占整筆下注的比例。把同一桌的兩列加起來，才是 K8 對上整筆下注的攤牌權益。',null,'%',1)},
     ],
     transfer:'50bb 大盲翻牌若只跟 1.2bb，9☘️ 再過，BTN 的 A🔷A☘️ 還需要打很小才能收到錢嗎？',
     resolution:'底池是 8.5bb，兩邊各有 46.5bb。AA 約 99.7% 打 17bb，剛好兩倍池。這次換成 BTN 自己先定價，大盲也沒用翻牌加注篩過範圍。',
@@ -114,7 +127,8 @@ export const raisedDepth=[
         '再選一個能讓結果反過來的對手。讓 BTN 拿 J🔷T🔷，只要你用 A7 接，他還能靠四張 Q、四張 8、三張 J 和三張 T 贏你。你改拿 8❤️7❤️，藏住一張 8，反而可以多贏一次。原本拿 87 覺得很糟的踢腳，在這裡剛好幫上忙。',
       ],chart:chart('面對 50bb 這批下注，兩組第三對能各贏幾張河牌？',()=>['Kh8s','Kc9d','9s7s'].flatMap(other=>
         [ace,eight].map(c=>[c[0]+c[2]+' 對 '+other[0]+other[2],rivers(deep,c,[other])[0][1]])
-      ),'只看這三個對手，都是 A7 多三張機會。遇到其他牌，像是 AK，發 A 會讓對方中更大的兩對，不能再多算這三張。',null,'張')},
+      ),'只看這三個對手，都是 A7 多三張機會。遇到其他牌，像是 AK，發 A 會讓對方中更大的兩對，不能再多算這三張。',null,'張'),
+        riverStudy:{board:nodes[afterChecks[1]].board,seats:['BB','BTN'],hands:[['Ad7h','Qd7h','8h7h'],['Kc9d','9s7s','JdTd']],initial:'8s'}},
       {title:'兩桌的 A7，跟注究竟差了多少？',paragraphs:[
         '把大盲的牌固定好，短碼 A7 跟約值 0.018bb，深碼約 0.016bb。這兩個小數字都很接近零。短碼雖有 97% 棄，跟注 EV 卻略高，這種程度要容許求解收斂誤差。',
         '再看 8❤️7❤️。短碼跟注少約 0.018bb，到了深碼會少約 0.325bb。這次跟 A7 的攤牌權益明明只差不到 0.2 個百分點，跟注的期望值卻差約 0.34bb。',
@@ -130,6 +144,21 @@ export const raisedDepth=[
         const {due,final}=price(id);
         return round(equity(id,ace)*final-due-gain(id,ace,'C','F',4));
       }),'先算能免費看到底的結果，再減掉包含河牌行動的跟注收益。這個差額已經包括兩家的後續決策。',null,'bb')},
+      {title:'三張 A 的好處，怎麼最後只剩不到半個百分點？',paragraphs:[
+        '回到 50bb，固定 A🔷7❤️。BTN 的兩對以上占這筆下注 19.07%，我們對這一群還有 7.73% 權益。乘起來，整個底池約有 1.47% 能靠對上這群牌拿回來。換成 8❤️7❤️，只剩 0.38%。光看這裡，兩手差了超過一個百分點。',
+        '再看另外兩群。對上高牌，87 多拿了 0.62 個百分點，對上單對還多了 0.31 個百分點。把三筆都算回來，A7 有 44.63% 權益，87 有 44.46%。把每一筆都乘上跟完的底池 37.5bb，看看原本能從兩對以上多拿的 0.41bb，還能剩下多少。',
+        '如果跟完就攤牌，這 0.17 個百分點乘上 37.5bb，大概只值 0.06bb。原解跟注的差距卻有 0.34bb。下次要查哪一手更適合抓詐唬，還得分開看河牌中兩對時能再收多少，沒中時又擋住哪些會繼續打的牌。',
+      ],chart:chart('跟完直接攤牌，A7 比 87 多拿多少？',()=>{
+        const id=afterChecks[1],{final}=price(id);
+        const hands=[ace,eight].map(c=>riverShares(id,c));
+        return [[2,'對兩對以上'],[1,'對單對'],[0,'對高牌'],[null,'全部加總']].map(([category,name])=>{
+          const [a,b]=hands.map(rows=>{
+            const group=category==null?rows:rows.filter(r=>Math.min(2,madeCategory(nodes[id].board,r.combo))===category);
+            return weightedEquity(group,rows);
+          });
+          return [name,round((a-b)*final,3)];
+        });
+      },'每手都重新排除兩張底牌，再按 BTN 的下注組數加權。正數是 A7 多拿的錢，負數是 87 多拿的錢。',null,'bb',1)},
     ],
     transfer:'20bb 那桌，大盲翻牌若只跟 1.1bb，轉牌一樣過牌，BTN 打 6.4bb。A🔷7❤️ 還是幾乎都棄嗎？',
     resolution:'這次反而有約 99% 跟，原解比棄多約 0.10bb。那條路的轉牌底池只有 7.7bb，BTN 打的比例更大，A7 對這一批下注卻有約 43% 權益。不能省掉翻牌有沒有加注這個條件。',

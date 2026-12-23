@@ -1,8 +1,8 @@
 """Single Size decisions beyond the original 2bb defence and third-player panels."""
 
+import json
 from collections import Counter
 from copy import deepcopy
-import json
 
 import pytest
 
@@ -10,7 +10,7 @@ from scripts.study_expand_tables import _sources
 from src.gtow.cache import _cache_key
 from src.solver.strategy import HAND_TO_169
 from src.study.approach_actions import reply_tables
-from src.study.branches import Branch, SB_FIRST
+from src.study.branches import SB_FIRST, Branch
 from src.study.cold_actions import ColdQueue
 from tests.test_study_cold_actions import CO, FOLDER, _response
 
@@ -80,13 +80,19 @@ def test_five_stage_plan_requires_the_correct_price_and_previous_decision(
         ("far", "blocked"): 11,
         ("bvb", "existing"): 11,
         ("bvb", "pending"): 39,
+        ("utg-bb", "pending"): 30,
+        ("utg+1-bb", "pending"): 29,
+        ("utg+1-bb", "unreachable"): 1,
+        ("lj-bb", "pending"): 30,
+        ("hj-bb", "pending"): 28,
+        ("hj-bb", "unreachable"): 2,
         ("co-bb", "pending"): 30,
         ("third", "existing"): 45,
         ("third", "pending"): 45,
         ("third", "blocked"): 45,
     }
     ready = [s.task for _, _, s in states if s.status == "pending"]
-    assert len({t.path for t in ready}) == len(ready) == 151
+    assert len({t.path for t in ready}) == len(ready) == 151 + 117
     assert all(s.status == "existing" for _, slot, s in states if slot == "CO-BTN")
     assert all(t.path not in q.index and t.parent in q.nodes for t in ready)
     assert {(t.line, t.actor) for t in ready if t.parent == "cold-7979-cold-CO"} == {
@@ -113,7 +119,19 @@ def test_five_stage_plan_requires_the_correct_price_and_previous_decision(
         CO + "-F-F-R15",
     }
     assert all(t.actor == "BB" for t in ready if t.line.endswith("-R9.9"))
-    assert all(t.actor == "CO" for t in ready if t.parent.endswith("BB-CO"))
+    assert {
+        s.id
+        for topic, _, s in states
+        if topic.endswith("-bb") and s.status == "unreachable"
+    } == {"fu-11564-UTG+1-BB-R30", "fu-11594-HJ-BB-R30", "fu-11564-HJ-BB-R30"}
+    for topic, _, state in states:
+        if topic.endswith("-bb") and state.status == "pending":
+            opener = topic.removesuffix("-bb").upper()
+            parent = published[state.task.parent]
+            assert parent["actor"] == "BB"
+            assert published[parent["parent"]]["actor"] == opener
+            assert state.task.line.startswith(parent["line"][0] + "-")
+            assert state.task.actor == opener
     assert all(t.params["depth"] == t.stacks[0] + 0.125 for t in ready)
     for t in tables:
         third = list(q.schedule(topics=["third"], tables=[t.id]))
@@ -383,3 +401,67 @@ def test_known_fourbet_prices_have_priority_over_new_unknown_prices(tables, publ
         if s.status == "pending"
     ]
     assert [t.actor for t in ready] == ["BTN"] * 11 + ["SB"] * 9
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("table_id", "small"),
+    [(9572, "R5"), (9524, "R4.5"), (11588, "R5"), (11601, "R5")],
+)
+def test_far_utg_can_only_reply_to_original_big_blind_prices(
+    tables, published, table_id, small
+):
+    from src.study.further_actions import FurtherQueue
+
+    q = FurtherQueue(tables, published)
+    decisions = list(q.schedule(topics=["utg-bb"], tables=[table_id]))
+    assert {s.task.actor for _, _, s in decisions} == {"UTG"}
+    assert {s.task.parent for _, _, s in decisions} == {f"t{table_id}-BB-UTG"}
+    assert {s.task.line for _, _, s in decisions} == {
+        f"R2-F-F-F-F-F-F-{code}" for code in (small, "R15")
+    }
+    assert {s.id for _, _, s in decisions} == {
+        f"fu-{table_id}-UTG-BB-{code}" for code in (small, "R15")
+    }
+
+
+@pytest.mark.integration
+def test_existing_single_size_response_preempts_an_equivalent_further_price(tmp_path):
+    from scripts.study_further_actions import main
+
+    output = tmp_path / "panels.json"
+    main(
+        [
+            "--topic",
+            "utg-bb",
+            "--table",
+            "7979",
+            "--output",
+            str(tmp_path / "stage.json"),
+            "--panels",
+            str(output),
+        ]
+    )
+    assert (
+        json.loads(output.read_bytes())["7979"]["UTG-BB-RAI"] == "ft-7979-UTG-BB-R2-RAI"
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("table_id,small", [(11601, "R5"), (9524, "R4.5")])
+def test_bb_reply_only_after_an_offered_fourbet(tables, published, table_id, small):
+    from src.study.further_actions import FurtherQueue
+
+    filters = dict(topics=["utg-bb-return"], tables=[table_id])
+    assert not list(FurtherQueue(tables, published).schedule(**filters))
+    saved = json.loads((FOLDER / "further-actions.json").read_bytes())
+    q = FurtherQueue(tables, published, saved)
+    # Both BB raises have an UTG response, but only the small one allows
+    # another raise. A future saved decision should resolve to the same path.
+    entries = [state for _, _, state in q.schedule(**filters) if state.task]
+    assert len(entries) == 1
+    slot = entries[0]
+    assert slot.id == f"fu-{table_id}-UTG-BB-{small}-R15"
+    assert slot.task.actor == "BB"
+    assert slot.task.parent == f"fu-{table_id}-UTG-BB-{small}"
+    assert slot.task.line == f"R2-F-F-F-F-F-F-{small}-R15"

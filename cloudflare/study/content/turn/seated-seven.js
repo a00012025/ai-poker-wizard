@@ -4,6 +4,7 @@ import {planReplay} from '../../replay-motion.js';
 import {replyEquity} from '../../reply-equity.js';
 import {madeCategory} from '../../runout.js';
 import {suitDecision} from '../../suit-decisions.js';
+import {matchups} from './turn-responses.js';
 import {checkDown,compare,equity,example,faces,pct,price,range,rate,rivers,share} from './seated-evidence.js';
 
 const flop='hj3-7d6c5c',call=flop+'-X-vs-R3p8';
@@ -43,19 +44,21 @@ export const seatedSeven=[
       {title:'假設有人願意免費發完，誰比較高興？',followCombo:draw,paragraphs:[
         '翻牌雙過，轉牌 HJ 又過，A🔷T☘️ 還能拿到約 53.4% 的底池。BTN 在有位置的一邊，此時過牌就一定能看河牌。即使沒補到，還有機會拿 A 高攤贏。',
         '若翻牌打 3.8bb 被跟，這手牌對同樣過牌的 HJ 只剩約 33.8%。頂對也從約 64% 掉到 53%。兩手的權益都下降，下注頻率卻往不同方向走。換句話說，光看對手跟過一注後變強了，仍分不出要把哪一手留給河牌。',
-        '拿 HJ 的 K❤️Q♠️ 來看。翻牌雙過，這手還在 HJ 的範圍裡，轉牌有 96.7% 會再過。翻牌若面對 3.8bb，卻有 99.8% 會棄。BTN 兩手牌都能打走這組 KQ，得到的好處一樣嗎？',
+        '拿 HJ 的 K❤️Q♠️ 來看。翻牌雙過，這手還在 HJ 的範圍裡，轉牌有 96.7% 會再過。翻牌若面對 3.8bb，這手就全棄了。如果兩家都沒打，把同一注留到轉牌再打，這手 KQ 仍有 99.8% 會棄。BTN 用哪一手打走它，差別在哪裡？',
       ],chart:chart('HJ 在 9☘️ 過牌，BTN 對整個範圍的攤牌權益',()=>[draw,pair].flatMap(c=>
         compare(behind,c===draw?'AT':'A9',id=>pct(suitDecision(id,c).equity))
       ),'分母已經排除拿不到的底牌。若先看 HJ 會跟哪些牌才算勝率，就看不見過牌能保留多少價值。')},
       {title:'K❤️Q♠️ 棄掉時，哪一手多拿得比較多？',paragraphs:[
         '對 A❤️9🔷，KQ 有三張 K 和三張 Q 能反超。四張 8 會讓公牌成順，兩邊都只能平分。若打走它，頂對就省去六張會輸、四張要分的河牌，相當於 44 張裡多收八份。',
         '對 A🔷T☘️，K☘️ 和 Q☘️ 反而讓 BTN 成花。四張 8 也都由 BTN 獨贏。讓這手 KQ 棄掉，AT 只省下四張會輸的河牌。光看這一組，保護頂對的好處是保護 A 高的兩倍。',
-        '如果翻牌打過呢？HJ 的 K❤️Q♠️ 面對翻牌 3.8bb 全棄。把 AT 固定再數一次，HJ 沒中對、沒順子也沒梅花的散牌，從轉牌過牌範圍的 45.6% 掉到 12.3%。',
+        '把河牌停在 8☘️，先讓 HJ 拿 K❤️Q♠️。BTN 拿 A❤️9🔷 只能跟對方一起用公牌，換成 A🔷T☘️ 就能用 T☘️ 成花獨贏。現在 HJ 只要把 Q♠️ 換成 Q☘️，這張 8☘️ 就改由 HJ 收走整池。',
+        '翻牌打過就找不到這一組 KQ 了。固定 BTN 的 A🔷T☘️ 再數一次，HJ 沒中對、沒順子也沒梅花的散牌，從轉牌過牌範圍的 45.6% 掉到 12.3%。',
       ],chart:chart('BTN 拿 A🔷T☘️，HJ 轉牌過牌後還有什麼？',()=>{
         const type=t=>madeCategory(nodes[paid].board,t.combo);
         return [...both(behind,'無梅花散牌',draw,t=>!t.combo.includes('c')&&type(t)===0),
           ...both(behind,'順以上',draw,t=>type(t)>=4)];
-      },'散牌那兩列排除了有一張梅花的高牌。篩掉很多原本能輕鬆打走的牌以後，第二槍還要能承受對手繼續放錢。',null,'%',0)},
+      },'散牌那兩列排除了有一張梅花的高牌。篩掉很多原本能輕鬆打走的牌以後，第二槍還要能承受對手繼續放錢。',null,'%',0),
+        riverStudy:{board:nodes[behind[0]].board,seats:['BTN','HJ'],hands:[['AdTc','Ah9d'],['KhQs','KhQc']],initial:'8c'}},
       {title:'AT 第二槍打走的牌，有多少原本就贏它？',paragraphs:[
         '翻牌打過，現在 BTN 用 A🔷T☘️ 打 5.7bb，HJ 會棄約 25%。只看這批棄牌，假設直接攤牌，BTN 竟然只能拿約 44.6%。這代表底池超過一半的份額原本會分給對手。',
         '例如 A❤️J♠️ 現在用 J 踢腳贏過 T，卻會棄掉。換成 A☘️J❤️ 就全推。BTN 就算再來梅花也輸，能靠三張 T 和三張非梅花的 8 獨贏，44 張裡只剩六張。',
@@ -70,6 +73,14 @@ export const seatedSeven=[
         '回到 BTN 還能選擇過牌時，打 5.7bb 比過牌多約 0.43bb。A❤️9🔷 打同一注卻少約 0.08bb。後者差距很小，值得記住的是前者壓得走贏自己的牌，碰到反擊也付得起。',
       ],chart:chart('A🔷T☘️ 面對 HJ 過牌全下，能不能接？',afterShove,
         '門檻用這一次還得付的錢計算。對手有些聽牌讓 T☘️ 失效，仍要把其他會推的順子、暗三條和半詐唬一起放回來。',[null,'call'])},
+      {title:'同樣能被頂對打敗，哪一組 KQ 願意棄？',paragraphs:[
+        '回到翻牌雙過那桌。K❤️Q♠️ 和 K❤️Q☘️ 都還沒中對。後者對 A❤️9🔷 有十四張能贏，另外三張能分。打走它的好處大得多，但你打 3.8bb，它真的會走嗎？',
+        'K❤️Q☘️ 在 9☘️ 只有約 16% 過牌。這一小部分遇到 3.8bb，約 42% 跟，57% 加到 11.3bb，剩下也會加注，幾乎沒有一手讓你直接收池。Q☘️ 讓它有機會在河牌成花，又擋掉 BTN 一部分已經成花的牌。',
+        '再看 HJ 過牌後面對這一注的全部 KQ。九組沒梅花的至少棄 99%，七組帶梅花的最多棄 0.1%。下次想保護頂對，先分開算。前一批能打走，值得算省下哪幾張河牌。後一批會繼續，得接著想被跟或被加注後還能拿回多少。',
+      ],chart:chart('HJ 面對 3.8bb，兩組 KQ 在哪一街棄牌？',()=>['KhQs','KhQc'].flatMap(c=>{
+        const label=c==='KhQs'?'無梅花':'帶 Q☘️';
+        return [['翻牌 '+label,rate(call,c,'F')],['轉牌 '+label,rate(delay,c,'F')]];
+      }),'兩次都是第一槍。轉牌那兩列限翻牌雙過、HJ 又過的情況，不能把翻牌的棄牌率乘進來。','fold','%',0)},
     ],
     transfer:'把梅花從 T 換到 A，改拿 A☘️T🔷。翻牌打過 3.8bb，轉牌仍然適合打 5.7bb 嗎？',
     resolution:'這手約 77% 打 5.7bb，另約 20% 打 11.35bb。打小的遇到全下還有約 37.5% 權益。換張梅花也會移除原本能拿 A☘️ 半詐唬的對手。',
@@ -119,6 +130,14 @@ export const seatedSeven=[
       ],chart:chart('同樣面對 5.7bb，三組 AT 的攤牌權益',()=>faces(
         [dry,draw,'AcTd'],c=>pct(equity(barrel,c))
       ),'換一張梅花也會擋掉對手原本能拿的詐唬。這三列已各自扣掉撞牌，再按剩餘的下注組合重算。',null,'%',0)},
+      {title:'QQ 六種花色，帶梅花的真的只占一半嗎？',paragraphs:[
+        '六組 QQ 裡，三組有 Q☘️。假設它們一路都打得一樣多，A🔷T☘️ 遇到 QQ，一半能贏十四張，一半只贏五張，平均是 9.5 張。',
+        '可是翻牌打過、轉牌又打 5.7bb 的 QQ 裡，帶 Q☘️ 的占了 88.5%。拿十四張乘 11.5%，再加上五張乘 88.5%，平均只贏約六張。A🔷T🔷 原本就能贏約 5.2 張。把 T🔷 換成 T☘️，對這批 QQ 平均多贏不到一張。',
+        '換成 A☘️T🔷，河牌再來梅花就不用怕 Q☘️。面對同一批 QQ，平均能贏約十四張。先看對方願意連打兩槍的是哪種花色，接下來才知道手上的聽花值多少。',
+      ],chart:chart('只對 BTN 願意連打兩槍的 QQ，三手 AT 能分多少？',()=>
+        matchups(barrel,[dry,draw,'AcTd'],[['QQ',c=>c[0]==='Q'&&c[2]==='Q']]),
+        '每組 QQ 都按走到第二槍的分量計算。這裡只留下 QQ，所以三手的權益都跟上一張看完整範圍的圖不同。',null,'%',1),
+        riverStudy:{board:nodes[barrel].board,seats:['HJ','BTN'],hands:[['AdTd','AdTc','AcTd'],['QsQh','QsQc']],initial:'8c'}},
     ],
     transfer:'改拿 A❤️T♠️，還是兩張都沒梅花。翻牌沒後門方塊，走到轉牌第二槍的機會一樣嗎？',
     resolution:'它翻牌面對 3.8bb 就有 93.7% 棄牌。若真的跟到 9☘️ 再過，遇到 5.7bb 仍全棄。兩手轉牌答案一樣，差別早在前一街就出現了。',

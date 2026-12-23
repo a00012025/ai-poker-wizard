@@ -3,6 +3,8 @@ import {gap,handEV} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
 import {combinations,round,withSqueezeStudy} from './field-squeeze-evidence.js';
+import {eitherPlayerHas} from './joint-folds.js';
+import {percent} from '../core/defence-ranges.js';
 
 const button='br-d40-HJ-CO-2-C',small=button+'-F',big=small+'-F';
 const opener=['UTG','UTG+1','LJ'];
@@ -22,7 +24,7 @@ const raise=id=>nodes[id].actions.find(a=>a.code.startsWith('R')&&!a.jam).code;
 function headsUpSPR(id){
   const n=nodes[id],price=Number(n.line[0].split('-').find(c=>c.startsWith('R')).slice(1));
   const size=Number(raise(id).slice(1)),posted={BTN:0,SB:.5,BB:1}[n.actor];
-  return round((n.depth-size)/(n.pot+size-posted+size-price),2);
+  return (n.depth-size)/(n.pot+size-posted+size-price);
 }
 
 export const squeezePositions=[
@@ -65,6 +67,14 @@ export const squeezePositions=[
       ],chart:chart('固定三個位置，按鈕位 ATo 推到底的 EV',()=>['sq30-HJ-CO-BTN','br-d35-HJ-CO-2-C',button].map(id=>
         [nodes[id].depth+'bb',handEV(id,'ATo','RAI')]),
         '三桌的開池價和可用尺寸也一起變。可以確定的是，三次都能找到比推更好的選擇。','jam','bb')},
+      {title:'兩手都中 A，T 和 J 的差別究竟有多常用得上？',paragraphs:[
+        '回到 A❤️7☘️3🔷。假設兩盲都蓋，按鈕位拿 A♠️T🔷 看翻牌。只問踢腳的話，兩位對手只要有一人拿 AJ、AQ 或 AK，就有一家壓著你的頂對。',
+        '自己換成 A♠️J🔷，最直接的改變是 AJ 只能跟你分，另一邊 AT 還會輸給你。把 HJ 開池的牌和 CO 跟進來的牌配好，排除重複的牌，再算至少一家有這些牌的機率。'
+      ],chart:chart('翻牌 A73，對手握有指定踢腳的估計機率',()=>[
+        ['ATo 遇 AJ 以上',percent(eitherPlayerHas('d40-HJ-CO-2','AsTdAh7c3d',h=>['AJ','AQ','AK'].includes(h.slice(0,2))))],
+        ['AJo 遇 AQ 以上',percent(eitherPlayerHas('d40-HJ-CO-2','AsJdAh7c3d',h=>['AQ','AK'].includes(h.slice(0,2))))],
+        ['AJo 遇 AT',percent(eitherPlayerHas('d40-HJ-CO-2','AsJdAh7c3d',h=>h.startsWith('AT')))],
+      ],'從 T 換到 J，撞上更大踢腳的機會少了五個多百分點。還有約 7% 能遇到 AT，但這時第三家可能拿著更大的牌。多人池找到一手會付錢的對手，還要看另一家有什麼。')},
     ],
     transfer:'如果只記得 AJo 可以加，想不起這一次該混多少，直接蓋掉會不會最省事？',
     resolution:'加到 7.3bb 和平跟都值 0.285bb。忘了小加頻率，還有一條有位置的平跟可以保留。若換成 A9o，平跟卻虧 0.402bb，不能沿用同一個備案。',
@@ -111,6 +121,13 @@ export const squeezePositions=[
       ],chart:chart('CO 換拿 AJs，非全下加注減平跟的 EV',()=>cutoff.map((id,i)=>
         [opener[i]+' 開',gap(id,'AJs',raise(id),'C')]),
         '開池者一路往後移，小加的差距逐漸縮小，三次仍然都是平跟領先。','raise','bb')},
+      {title:'把 HJ 的 AK 減掉以後，開池那家還剩多少？',paragraphs:[
+        '回到 CO 拿 A❤️Q❤️，假設只跟，後面三家都蓋。翻牌 A♠️8🔷3☘️。HJ 比較少用 AK 平跟，前面開池的人卻仍然有 AK。拿到頂對時，不能只用 HJ 的牌來估輸踢腳的機會。',
+        '先固定這三張公牌，把兩家的範圍按翻前頻率配在一起。UTG 開的那一桌，開池者約有 4.26% 拿 AK，HJ 約有 2.89%。換成 LJ 開，開池者剩約 3.02%，HJ 約 2.35%。兩家都有的少數情況只算一次。'
+      ],chart:chart('CO 拿同花 AQ，翻牌 A83 至少一家有 AK 或 AJ 的機率分別是多少？',()=>
+        opener.flatMap(o=>['AK','AJ'].map(hand=>[o+' 開 · '+hand,
+          percent(eitherPlayerHas('d40-'+o+'-HJ-2','AhQhAs8d3c',h=>h.startsWith(hand)))])),
+        '越往後開，CO 確實比較少遇到 AK。還有一點容易漏掉，踢腳較小的 AJ 也沒有變多。少付給 AK 和多收到 AJ 的錢是兩件事，對手開得更寬只驗證了其中一個方向。')},
     ],
     transfer:'LJ 開的那桌，AQs 直接推有 56.5%。若選擇加到 8.1bb，會少賺多少？',
     resolution:'小加 1.706bb，推 1.708bb，只差 0.002bb，可能來自求解收斂或四捨五入。值得記的是兩種加注都比平跟好，這點在 UTG 開池時還沒出現。',
@@ -154,6 +171,14 @@ export const squeezePositions=[
         '同一排的 22，跟注 EV 從 0.414 到 0.434、0.457bb，三次都明顯高於蓋牌。碼量變深、價格也變貴，眼前這三桌最一致的差別，始終是手上已經有一對，還是得靠公牌慢慢做成大牌。'
       ],chart:chart('固定前兩家，按鈕位的 54s 有多常跟？',()=>['sq30-UTG-UTG+1-BTN','br-d35-UTG-UTG+1-2-C-F-F-F',pairs[3]].map(id=>
         [nodes[id].depth+'bb',rate(id,'C','54s')]),'三桌先跟進來的牌也不同。頻率走高，仍沒有證據說這手跟注賺得愈來愈多。','call')},
+      {title:'同樣中暗三條，哪一桌比較容易收到兩對的錢？',paragraphs:[
+        '回到 2♠️2☘️。現在你在 BTN 跟注，兩盲都蓋。先發 A☘️K♠️2🔷。UTG 可以有 AK，UTG+1 也能帶一部分 AK 進來。你希望有人拿到頂兩對。最怕的 AA、KK 則各剩三種配法。',
+        '再發 9☘️8♠️2🔷。同樣中最小的暗三條，這次你希望遇到 98，怕遇到 99、88。單看牌張，一樣有兩種更大的對子可以中三條。但 UTG+1 很常拿中對平跟，拿 98 進來的機會卻小得多。'
+      ],chart:chart('BTN 拿 22，固定翻牌後按兩家翻前範圍估計',()=>
+        [['AK2','AcKs2d',['AA','KK'],'AK'],['982','9c8s2d',['99','88'],'98']].flatMap(([name,b,sets,two])=>[
+          [name+' · 更大三條',percent(eitherPlayerHas('d40-UTG-UTG+1-2','2s2c'+b,h=>sets.includes(h)))],
+          [name+' · 頂兩對',percent(eitherPlayerHas('d40-UTG-UTG+1-2','2s2c'+b,h=>h.startsWith(two)))],
+        ]),'至少一家有更大三條的機會從約 3% 升到接近 10%，頂兩對卻從接近 9% 掉到不到 1%。這兩項既不互斥，也還沒計入後續發牌和下注。把「中三條一定打得光而且一定贏」拿來算回報，很容易算得太樂觀。')},
     ],
     transfer:'如果坐 HJ 拿 54s，看到前面兩家都有 40bb，夠不夠支持跟注？',
     resolution:'這桌跟注虧 0.082bb，後面還有四家。能贏到的上限很高，和平均能拿回多少是兩個問題。若改拿 22，跟注已經是正值。',
@@ -184,7 +209,7 @@ export const squeezePositions=[
         '假設只剩 HJ 跟你，CO 和其餘位置全蓋。按鈕位加到 7.3bb，HJ 再補 5bb。原有的 7.1bb 加上兩筆新投入，翻牌有 19.4bb，兩人各剩 32.7bb。後手除以底池，就是常說的 SPR，這裡約 1.69。',
         '小盲加到 8.8bb，自己只再放 8.3bb，HJ 補 6.5bb。翻牌底池 21.9bb，各剩 31.2bb，SPR 降到 1.42。假如 CO 也跟，底池會到 28.4bb，後手只比底池多一點。',
         '無位置時，本來每一街都得先決定要不要下注。加大翻前底池，遇到一對好踢腳或最大同花聽牌，桌上剩下的籌碼比較容易在少數幾次下注裡放完。代價是撞到更好的 A 也會更快打大。這是根據尺寸的推演，沒有假設 HJ 一定跟。'
-      ],chart:chart('只剩 HJ 跟非全下擠壓，翻牌時的後手是底池幾倍？',()=>seats.map(id=>[nodes[id].actor,headsUpSPR(id)]),
+      ],chart:chart('只剩 HJ 跟非全下擠壓，翻牌時的後手是底池幾倍？',()=>seats.map(id=>[nodes[id].actor,round(headsUpSPR(id),2)]),
         '兩盲的加注尺寸分別是 8.8 和 9.3bb，還要各自扣除已經貼的盲注。這個倍數只描述打到翻牌的那條路。',null,' 倍')},
       {title:'同一張 A，哪些踢腳適合把籌碼放完？',paragraphs:[
         '小盲的 AJs 有 78.5% 小加、21.5% 全下。再往下一格，ATs 卻有 65% 全下，剩下全部跟。更小的 A9s 一次都不推，約四分之三加到 8.8bb。',
@@ -197,6 +222,12 @@ export const squeezePositions=[
         '其實兩桌都沒有 AJs 平跟。35bb 小加值 1.612bb，推值 1.614bb。40bb 小加值 1.454bb，推值 1.453bb。差距都在千分之幾個大盲，可能只是收斂誤差。兩個深度比較穩定的結論，是主動加注。'
       ],chart:chart('固定 HJ 開、CO 跟，小盲拿 AJs 直接推的比例',()=>['sq30-HJ-CO-SB','br-d35-HJ-CO-2-C-F',small].map(id=>
         [nodes[id].depth+'bb',rate(id,'RAI','AJs')]),'30bb 能加到 8.1bb，也沒有平跟。全下率的折點，和放棄加注的折點要分開讀。','jam')},
+      {title:'翻牌跟轉牌各下一半底池，夠不夠打光？',paragraphs:[
+        '假設 HJ 跟了擠壓，其他人都蓋。小盲有 31.2bb，翻牌底池 21.9bb。先打半池 10.95bb，對手跟了，轉牌時底池變 43.8bb。你只剩 20.25bb，已經不到半池了。',
+        '換成按鈕位加到 7.3bb。翻牌打 19.4bb 的一半，對手跟，轉牌底池是 38.8bb。你卻還有 23bb，第二次打半池，河牌仍剩 3.6bb。這就是前面那個 SPR 差距在牌桌上的樣子。'
+      ],chart:chart('假設翻牌與轉牌下相同底池比例，第二次剛好全下要打多少？',()=>
+        seats.map(id=>[nodes[id].actor,percent((Math.sqrt(1+2*headsUpSPR(id))-1)/2)]),
+        '兩次都打半池，第一次放進原底池的一半，第二次再放進原底池的一倍，剛好能打完 1.5 倍底池。這是估後手的算法。AJs 中一對要不要打光，仍要看對手能跟兩次的牌。')},
     ],
     transfer:'若把小盲的 AJs 換成 AJo，同樣有 A 和 J，還是整手加注嗎？',
     resolution:'AJo 有 61.5% 平跟，跟值 0.403bb，加到 8.8bb 值 0.402bb，推只值 0.290bb。這裡一路加到 AJs 的形狀，只能先用在同花那一排。',
@@ -242,6 +273,12 @@ export const squeezePositions=[
         '77 會碰到小盲平跟的 88，66 還要再碰到他 69% 平跟的 77。大盲拿 77，加到 9.3bb 和推都比跟多賺約 0.55bb。換成 66，小加和跟幾乎一樣，推反而比跟少 0.243bb。'
       ],chart:chart('固定小盲平跟，大盲各手口袋對推減跟的 EV',()=>['66','77','88'].map(h=>[h,gap(eights[2],h,'RAI','C')]),
         '同一個小盲，面對 88 已沒有更大的對子，對 66 卻還能有兩級。評估平跟範圍的上限，要和自己的牌放在一起。','jam','bb')},
+      {title:'小盲沒有大對，你的 88 是不是就很少撞上大對了？',paragraphs:[
+        '先把原開池的 HJ 放回來。你是大盲，拿 8♠️8🔷。不管第二家從哪裡跟，HJ 的 99 以上都還有機會一路走過來。這個風險不能一起刪掉。',
+        '把 HJ 的開池範圍依序和 CO、BTN、SB 的平跟範圍配對，排除手牌衝突。現在只要兩家之中有人拿 99 到 AA 就算一次。這次要估的是大盲行動之前會遇到多少大對。'
+      ],chart:chart('HJ 開池，大盲拿 88，至少一家拿到更大口袋對的估計機率',()=>
+        callers.map(s=>[s+' 跟',percent(eitherPlayerHas('d40-HJ-'+s+'-2','8s8d',h=>larger.includes(h)))]),
+        '換小盲跟，仍有約十次一次會遇到大對。要判斷能不能推，再問兩家會不會拿比較小的對子接，還有哪些兩張高牌會放棄。不能把前面這個比例直接當成被接的機率。')},
     ],
     transfer:'BTN 跟的那桌，88 只有三分之一推，其餘都可以省下來平跟嗎？',
     resolution:'其餘 66% 全部加到 9.3bb。兩個加注的 EV 都是 3.017bb，跟只有 2.332bb。先記住這桌要主動加注，尺寸比例可以晚一點再學。',

@@ -156,3 +156,31 @@ test('77 crosses the 4bet boundary twice despite increasing prices, with a narro
   assert.deepEqual(rows('sevens',3),[prices[2],pct(won/mass),pct((won+equity('77','JJ'))/(mass+1))]);
   assert.deepEqual(rows('sevens',4),['66','77','88','AQo'].map(h=>delta(ids[2],h,1,0)));
 });
+
+test('at 60bb the non-jam keeps QQ+ and leaves CO a flop, while AQo releases against the shove',()=>{
+  const small=back60+'-R18',jam=back60+'-RAI';
+  assert.ok(lesson('sevens').nodeIds.includes(small));
+  assert.equal(nodes[small].line[0],nodes[back60].line[0]+'-R18');
+  assert.deepEqual(['AA','KK','QQ'].map(h=>range(back60,h).freq[2]),[1,1,1]);
+  assert.deepEqual(rows('sevens',5),['77','AQo'].flatMap(h=>[small,jam].map(i=>delta(i,h,1,0))));
+  assert.deepEqual(rows('sevens',5),[1.05,.015,.777,-.802]);
+  assert.deepEqual(rows('sevens',6),[94.76,36.91,18.37,76]);
+});
+
+test('a heads-up jam risks the full CO stack and earns only the initial pot when HJ folds',()=>{
+  assert.deepEqual(rows('tens',5),[4.6,2.778,8.813]);
+  assert.deepEqual(rows('jacks',5),[4.6,-11.325,-11.144,16.788]);
+  for(const h of ['AJo','KQo','QJo'])assert.equal(range('d30-HJ-CO-3jam',h).freq[0],1);
+});
+
+test('removing the weak aces does not reverse the ranking until the mirror AQo is excluded',()=>{
+  assert.deepEqual(rows('call',5),[44.89,45.82,48.07,45.17]);
+});
+
+test('the overpairs matter on J72 and barely affect A72 after the 40bb re-raise',()=>{
+  assert.deepEqual(rows('ace',5),[77.45,77.49,56,86.13]);
+});
+
+test('the share of queens or better in a small 4bet declines despite a rising combo count',()=>{
+  assert.deepEqual(rows('nines',5),[47.31,40.26,36.56,40.88]);
+});

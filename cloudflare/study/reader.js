@@ -4,6 +4,14 @@ import {potData} from './pot-study.js';
 import {potLesson} from './pot-display.js';
 import {riverData} from './river-study.js';
 import {riverLesson} from './river-display.js';
+import {afterSetup} from './lesson-chart.js';
+import {impactFigure} from './turn-card-display.js';
+import {suitMixFigure} from './suit-mixture.js';
+import {denialFigure} from './denial.js';
+import {replyPairFigure} from './reply-pair-study.js';
+import {rangeSwapFigure} from './range-swap-study.js';
+import {openingPairData} from './opening-pair-study.js';
+import {openingPairFigure} from './opening-pair-display.js';
 import {familyTurnGuide} from './family-turn-guide.js';
 import {inlineCards,boardText} from './notation.js';
 import {boardLesson,boardViews} from './board-lesson.js';
@@ -21,6 +29,7 @@ import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
 import {blindTree} from './blind-trees.js';
 import {blindWalk} from './blind-walk.js';
+import {unitSection} from './lesson-sections.js';
 import {lessonStudy} from './lesson-study.js';
 
 function support(id,name){
@@ -28,12 +37,20 @@ function support(id,name){
 }
 
 function passage(l,opening){
-  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
+  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,openingPair,rangeSwap,replyPair,denial,suitMix,impact,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
-      ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${openingGrid&&j===0?openingMap(opening):''}`).join('')}
+      ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>`+
+        (chart&&j===(chart.after??0)?figure(l,chart):'')+
+        (openingPair&&j===afterSetup(paragraphs)?openingPairFigure(openingPairData(openingPair)):'')+
+        (rangeSwap&&j===afterSetup(paragraphs)?rangeSwapFigure(rangeSwap,i):'')+
+        (impact&&j===afterSetup(paragraphs)?impactFigure(impact,i):'')+
+        (suitMix&&j===afterSetup(paragraphs)?suitMixFigure(suitMix,i):'')+
+        (denial&&j===afterSetup(paragraphs)?denialFigure(denial,i):'')+
+        (replyPair&&j===afterSetup(paragraphs)?replyPairFigure(replyPair,i):'')+
+        (openingGrid&&j===0?openingMap(opening):'')).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
       ${l.id==='core-bvb-preflop'&&i===2?blindWalk(blindTree()):''}
-      ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖追蹤 '+l.focus+' · ChipEV 到泡沫期'):''}
+      ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖逐階段比較 '+l.focus):''}
       ${l.squeezeStudy&&i===0?`<a class="back" href="/study/${l.squeezeStudy}">${icon('layers')} <span>拿 ${l.focus} 看擠壓範圍與可選碼量</span> ${icon('next',16)}</a>`:''}
       ${jamExample?support('jam',jamExample):''}
       ${growth?growthFigure(growthData(growth)):''}
@@ -90,13 +107,15 @@ function references(l){
 }
 export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
   const {number,kind}=context;
+  const section=unitSection(context);
+  const landmark=section?`<a class="section-back" href="/study${context.back}/${section.key}">${section.label}</a>`:'';
   const {turn,compare,bounty,controls:{nodeIds:order}}=study;
   const opening=openingState(l,{nodes,stems});
   return `<article class="reader">
     ${sidebar(l,context)}
     <div class="reading-column">
       <div class="reading-title">
-        <div class="reading-index">${kind==='core'?`第 ${number} 課<span class="unit-position">${unitPosition(context)}</span>`:kind==='history'?'歷史復盤':'進階專題'}</div>
+        <div class="reading-index">${kind==='core'?`第 ${number} 課<span class="unit-position">${unitPosition(context)}</span>${landmark}`:kind==='history'?'歷史復盤':'進階專題'}</div>
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>
@@ -146,6 +165,7 @@ export function readerData(lesson,{controls}=lessonStudy(lesson)){
   const growth=lesson.sections.filter(s=>s.growth).map(s=>growthData(s.growth));
   const pots=lesson.sections.filter(s=>s.potStudy).map(s=>potData(s.potStudy));
   const rivers=lesson.sections.filter(s=>s.riverStudy).map(s=>riverData(s.riverStudy));
+  const openingPairs=lesson.sections.filter(s=>s.openingPair&&s.paragraphs.length).map(s=>openingPairData(s.openingPair).reader);
   const comparison=lesson.sections.find(s=>s.boardLesson)?.boardLesson;
   return {
     lesson:controls,
@@ -155,6 +175,7 @@ export function readerData(lesson,{controls}=lessonStudy(lesson)){
     growth:growth.length?growth:undefined,
     pots:pots.length?pots:undefined,
     rivers:rivers.length?rivers:undefined,
+    openingPairs:openingPairs.length?openingPairs:undefined,
     boards:comparison?boardViews(comparison):undefined,
   };
 }

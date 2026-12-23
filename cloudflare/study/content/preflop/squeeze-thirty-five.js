@@ -5,6 +5,11 @@ import {available,classes,classSize} from '../../hand-classes.js';
 import {chart} from '../../lesson-chart.js';
 import {comboWeight,rate} from '../../third-weights.js';
 import showdown from '../../showdown.json' with {type:'json'};
+import {eitherPlayerHas} from './joint-folds.js';
+import {percent} from '../core/defence-ranges.js';
+
+const pairChance=(id,hero,pairs)=>percent(eitherPlayerHas(id,hero,h=>pairs.includes(h)));
+const twoSpades=(_,cards)=>cards[1]==='s'&&cards[3]==='s';
 
 const ten='x-MTTGeneral-35.0-F-F-F-R2.2-F-C-F', ten30='sq30-HJ-BTN-BB';
 const queens=['x-MTTGeneral-35.0-R2.2-F-F-C-F','br-d35-UTG+1-HJ-2-C-F','br-d35-LJ-HJ-2-C-F'];
@@ -51,7 +56,7 @@ export const squeezeThirtyFive=[
   {
     id:'squeeze-thirty-five-ten',title:'多了 5bb，大盲反而把 T9s 從平跟改成全下？',
     focus:'T9s',tags:['ChipEV','35bb','30bb','擠壓','squeeze','HJ','BTN','BB','T9s'],
-    nodeIds:[ten,ten30,'d35-HJ-BTN-2','d30-HJ-BTN-2','br-d35-HJ-CO-2-C-F-F'],
+    nodeIds:[ten,ten30,'d35-HJ-BTN-2','d30-HJ-BTN-2','br-d35-HJ-CO-2-C-F-F','c35-HJ','c30-HJ'],
     intro:'八人桌各 35bb，HJ 開到 2.2bb，CO 蓋，BTN 跟，小盲蓋。你在大盲拿 T♠️9♠️，只要補 1.2bb 就能看翻牌。這麼好的價格，為什麼還會想把身後 34bb 都推進去？',
     question:'如果全桌改成 30bb、HJ 開 2.1bb，這手同花連張會更願意直接推嗎？',
     feedback:'30bb 的 T9s 全部平跟，35bb 卻有 99.6% 推。要看懂這個轉折，先把焦點移到已經跟注的按鈕位。兩桌他都跟了將近兩成的牌，藏在裡面的口袋對卻差很多。',
@@ -89,6 +94,15 @@ export const squeezeThirtyFive=[
       ],chart:chart('大盲推到底，比補盲平跟多賺多少？',()=>[['30 · T9s',jamGap(ten30,'T9s')],
         ...['98s','T9s','JTs'].map(h=>['35 · '+h,jamGap(ten,h)])],
         '左邊的 30 和 35 是大盲數。先看同樣的 T9s 何時跨過零，再看 35bb 時它跟上下兩手連張有多遠。','jam','bb')},
+      {title:'把 HJ 的牌也放回來，還是少了這麼多大對嗎？',paragraphs:[
+        '你拿 T♠️9♠️，BTN 的 JJ 以上少了九組多，但開池的 HJ 也能拿到大對。現在把 HJ 開池與 BTN 跟注的牌配在一起，排掉兩人拿到同一張牌的組合，再看至少一家有 JJ 以上的機會。',
+        '30bb 時，HJ 約有 6.58%，BTN 約有 5.43%。兩家同時拿到的約 0.34% 被算了兩遍，所以要從加總扣掉一次。到了 35bb，HJ 仍有約 6.56%，BTN 只剩約 1.69%。'
+      ],chart:chart('BB 拿 T9s，開池與平跟兩家至少一人有這類對子的估計機率',()=>
+        [30,35].flatMap(d=>{
+          const id='d'+d+'-HJ-BTN-2';
+          return [[d+'bb · JJ 以上',pairChance(id,'Ts9s',['AA','KK','QQ','JJ'])],
+            [d+'bb · TT、99',pairChance(id,'Ts9s',['TT','99'])]];
+        }),'雖然 99、TT 增加，單看這兩手，撞到的機率只多約 0.8 個百分點。這裡估的是兩家原先拿到什麼，沒用其他人的棄牌資訊，也還沒讓他們決定要不要接推。')},
     ],
     transfer:'如果實戰的 BTN 仍常拿 AA、KK 跟進來等人加注，大盲還要照著這一桌推 T9s 嗎？',
     resolution:'多出來的兩手大對都不受 T9s 阻擋，又能在攤牌時壓住它。先下修靠全下逼退兩家的預期，重看補 1.2bb 這條路有多便宜。精確調幅還要看對方拿哪些牌少跟了。',
@@ -135,6 +149,13 @@ export const squeezeThirtyFive=[
         '所以在牌桌上想起「KQs 常常可以推」只完成了一半。下一步先判斷，跟進去後能不能靠位置，從較差的 K 和 Q 身上繼續拿價值。這會決定手上這四組牌有多值得保留。'
       ],chart:chart('30bb 與 35bb，KQs 全下率過半的是同一批位置嗎？',switches,
         '每種位置各算一次。十種搭配新加入，另外十種退出。剛好抵銷的總數，沒辦法告訴你眼前這一桌該怎麼打。',null,' 種',2)},
+      {title:'HJ 留了更多 KJ，翻出 K 真的比較常遇到嗎？',paragraphs:[
+        '回到 K♠️7☘️3🔷。假設 BTN 拿 K❤️Q❤️ 平跟，兩盲都蓋，開池和跟注兩家一起看翻牌。只看 HJ，原本 UTG 開池，他拿到 KJ 約占 2%。換 LJ 開，這個比例接近 3%。',
+        '前面那家也會拿 KJ 開。UTG 和 LJ 都能這樣打，LJ 同時還多開了其他牌。算進這張翻牌和手上的 K，開池者有 KJ 的比例反而從約 4.1% 降到 3.1%。兩個位置剛好抵銷了一大部分。'
+      ],chart:chart('BTN 拿同花 KQ，翻牌 K73 至少一家有 KJ 或 AK 的機率分別是多少？',()=>
+        ['UTG','LJ'].flatMap(o=>['KJ','AK'].map(h=>[o+' 開 · '+h,
+          percent(eitherPlayerHas('d35-'+o+'-HJ-2','KhQhKs7c3d',name=>name.startsWith(h)))])),
+        '較弱的 KJ 幾乎沒變，壓住你的 AK 卻少了一截。這裡按兩家翻前範圍配對，排除手牌和翻牌的衝突。只追最後那個跟注的人，容易把頂對變好打的理由看反。')},
     ],
     transfer:'假如 HJ 面對 LJ 時，把原本平跟的 KJo 全部蓋掉，KQs 原本平跟的好處會怎樣？',
     resolution:'先少了一批容易中同一對、反而多付一注的對手。還要確認他拿什麼牌補進來。若改成慢打 AK，和單純少跟 KJo 對平跟的影響不一樣。',
@@ -180,6 +201,13 @@ export const squeezeThirtyFive=[
       ],chart:chart('AQo 直接推減掉平跟的 EV，從 30bb 比到 35bb',()=>[['LJ · 30',ace30],['LJ · 35',aces[0]],['BTN · 30',btn30],['BTN · 35',aces[3]]].map(([label,id])=>
         [label,jamGap(id,'AQo')]),
         '四個局面都沒推，但選錯的代價不同。先把同一桌能平跟的收益扣掉，才看得出哪個位置還接近全下的邊界。','jam','bb',2)},
+      {title:'只拿 A♠️，和拿兩張黑桃各自換到了什麼？',paragraphs:[
+        '假設 BTN 跟，兩盲蓋。回到 8♠️6♠️3☘️，先讓自己拿 A❤️Q🔷。前兩家只要有一人拿兩張黑桃，就已經有同花聽牌。把 UTG 開池與 UTG+1 跟注的牌配在一起，扣掉公牌和自己的牌，約有 23% 會遇到。',
+        '先只換成 A♠️Q🔷。你還是要連發兩張黑桃才能做成同花，但對手不再有 A♠️J♠️、A♠️5♠️ 這些牌。再換成 A♠️Q♠️，連 K♠️Q♠️、Q♠️J♠️ 也不會碰到，自己反倒只需要一張黑桃。'
+      ],chart:chart('翻牌 863 兩張黑桃，前面兩家至少一人有兩張黑桃的估計機率',()=>
+        [['A❤️Q🔷','AhQd'],['A♠️Q🔷','AsQd'],['A♠️Q♠️','AsQs']].map(([name,h])=>
+          [name,percent(eitherPlayerHas('d35-UTG-UTG+1-2',h+'8s6s3c',twoSpades))]),
+        'A♠️ 一張就讓對手有同花聽牌的機會降了將近一半。Q♠️ 再多給自己一條成牌的路。前者在擋牌，後者同時改變你能怎麼贏。圖裡沒推算任何人在這張翻牌會不會下注。')},
     ],
     transfer:'坐在 CO 時，還有哪一個位置跟進來，特別會傷到 AQo 平跟的價值？',
     resolution:'BTN 有機會便宜跟入，之後每條街都在你後面行動。兩個盲位也能加注或跟入，但跟入之後翻牌還是在你前面先表態。',
@@ -224,6 +252,15 @@ export const squeezeThirtyFive=[
         '實戰只知道「對方很愛拿兩張高牌跟」還不夠。先想是哪一張高牌容易和他重疊，再看手裡另一張牌能不能贏踢腳。這些才會影響你願不願意把跟注的好處換成現在就打光。'
       ],chart:chart('同一桌換成 QJ，哪些牌還會推 35bb？',()=>hands(['KJs','QJs','KJo','QJo'],h=>rate(kicker,'RAI',h)),
         '用不同花 KJ 或 QJ 擠到 10.6bb，還保留遇到反推可以退出的空間。兩手若直接推，都比平跟少賺超過半個大盲。','jam','%',2)},
+      {title:'K♠️J♠️ 聽到第二大的同花，對面也在聽的時候呢？',paragraphs:[
+        '回到 T♠️7♠️2☘️，假設大盲跟進來看翻牌。拿 K♠️J♠️，牌堆裡最多還有九張黑桃。一旦知道前面有人也拿兩張黑桃，要先扣掉兩張，更重要的是，他有沒有 A♠️？',
+        '試著只列 UTG+1 能平跟的兩張黑桃。K、J 在手上，T、7 在桌上，照他的平跟範圍，剩 A♠️Q♠️、A♠️9♠️ 和 A♠️5♠️ 三種。換成開池的 UTG 才多出 Q♠️9♠️、9♠️8♠️ 這些比較小的聽牌。'
+      ],chart:chart('翻牌 T72 兩張黑桃，至少一家拿到以下聽牌的估計機率',()=>
+        [['K♠️J♠️','KsJs'],['K♠️J🔷','KsJd']].flatMap(([label,h])=>{
+          const known=h+'Ts7s2c',id='d35-UTG-UTG+1-2';
+          return [[label+' · 兩黑桃',percent(eitherPlayerHas(id,known,twoSpades))],
+            [label+' · 含 A♠️',percent(eitherPlayerHas(id,known,(n,c)=>twoSpades(n,c)&&c.includes('As')))]];
+        }),'你拿兩張黑桃，對面也拿兩張的情況不到 8%。但只看這些情況，6.98 ÷ 7.98，約八成七至少一家拿著更大的同花聽牌。這個條件很重要，不能說自己一成花就有八成七會輸。')},
     ],
     transfer:'遇到常常跟著看翻牌的兩家，小盲已蓋，大盲 KTo 可以因為擋 AK 就一直加到 10.6bb 嗎？',
     resolution:'若他們連原本想趕走的 KJ、KQ 也一起帶進來，KTo 在低剩餘籌碼的多人池容易中 K 還輸踢腳。得確認新增的跟注組合有多少反而由你領先。',
@@ -232,7 +269,7 @@ export const squeezeThirtyFive=[
   {
     id:'squeeze-thirty-five-treys',title:'33 到了 35bb 還能推嗎？先查小盲平跟了哪些更大的對子',
     focus:'33',tags:['ChipEV','35bb','30bb','擠壓','squeeze','CO','BTN','SB','BB','33','44'],
-    nodeIds:[treys,treys30,button,'d35-CO-SB-2','d30-CO-SB-2','d35-BTN-SB-2','c35-CO','c35-BTN'],
+    nodeIds:[treys,treys30,button,'d35-CO-SB-2','d30-CO-SB-2','d35-BTN-SB-2','c35-CO','c35-BTN','c30-CO'],
     intro:'八人桌各 35bb，CO 開 2.2bb，BTN 蓋，小盲跟。你在大盲拿 3♠️3🔷。兩家都可能拿兩張高牌，現在全下，讓他們放棄大約一半的勝率，有沒有比補 1.2bb 看翻牌更好？',
     question:'如果開池位置從 CO 換成 BTN，小盲仍然平跟，同樣的 33 還是會選同一條路嗎？',
     feedback:'CO 開，33 全跟。BTN 開，33 有九成推。兩次大盲都面對 6.4bb 的底池，非全下也都能加到 8.9bb。有一個值得先查的差別，藏在小盲拿到 44、55、66 時的第一個決定。',
@@ -271,6 +308,13 @@ export const squeezeThirtyFive=[
       ],chart:chart('固定 35bb，兩手最小的口袋對全下比平跟多賺多少？',()=>['22','33'].flatMap(h=>
         [[treys,'CO'],[button,'BTN']].map(([id,s])=>[s+' · '+h,jamGap(id,h)])),
         '兩手小對子一起換邊，才更有理由回頭檢查前兩家的範圍。看到一手 33 的頻率變動，還分不出是局部混合還是整段邊界都移動了。','jam','bb')},
+      {title:'一邊開得更寬，一邊多跟了小對，兩家要怎麼合起來看？',paragraphs:[
+        '大盲有 3♠️3🔷。先把一件事定義清楚，我們想算的是至少一家拿 44 以上口袋對的機會。只要有一家就算一次，兩家都有也只算一次。算的時間點在小盲跟完、你還沒推之前。',
+        '35bb，CO 開、SB 跟。把兩家的牌照原先的行動頻率配在一起，排掉會重複發到同一張牌的組合。CO 拿到大於 33 的對子約占 13.89%，SB 約占 7.26%，同時拿到的部分約 0.96%。合起來是 20.19%。'
+      ],chart:chart('BB 拿 33，開池者和小盲至少一家有更大口袋對的估計機率',()=>
+        [[30,'CO'],[35,'CO'],[35,'BTN']].map(([d,o])=>[d+'bb · '+o+' 開',
+          pairChance('d'+d+'-'+o+'-SB-2','3s3d',['44','55','66','77','88','99','TT','JJ','QQ','KK','AA'])]),
+        '同樣是小盲跟、35bb，換成 BTN 開，這批對子從五次裡約一次降到八次裡約一次。少碰到壓著你的牌是一個好處，實際少被接多少，還要知道這些對子原本多常接推。')},
     ],
     transfer:'如果小盲多跟進來的 44 到 66 遇到推全部蓋掉，還能把這批牌當成少推的理由嗎？',
     resolution:'這時反而有更多領先 33 的牌可以被你趕走。仍要看開池者能接多少，還有小盲少用了哪些牌來跟。光憑第一輪的組合數推不出全下的新頻率。',
@@ -279,7 +323,7 @@ export const squeezeThirtyFive=[
   {
     id:'squeeze-thirty-five-fives',title:'小盲用 55 推了三分之一，為什麼更大的 66 一次都不推？',
     focus:'55',tags:['ChipEV','35bb','30bb','擠壓','squeeze','CO','BTN','SB','BB','55','66','A5s'],
-    nodeIds:[fives,fives30,big,'d35-CO-BTN-2','d30-CO-BTN-2',fives30+'-raise',fives30+'-raise-F',fives30+'-jam',fives30+'-jam-F'],
+    nodeIds:[fives,fives30,big,'d35-CO-BTN-2','d30-CO-BTN-2',fives30+'-raise',fives30+'-raise-F',fives30+'-jam',fives30+'-jam-F','c35-CO'],
     intro:'八人桌各 35bb。CO 開到 2.2bb，BTN 跟，輪到你在小盲拿 5♠️5❤️。大盲還沒說話。跟 1.7bb、加到 8.5bb、直接推到底，哪一條路最能讓對手拿著 66 難以決定？',
     question:'如果小盲已經願意拿 55 推，把它換成 66，是不是更應該推？',
     feedback:'66 直接推的確比 55 更賺，卻沒被放進全下範圍。要解釋這個現象，先看升一級口袋對以後，平跟和非全下加注還各多賺了多少。',
@@ -317,6 +361,17 @@ export const squeezeThirtyFive=[
       ],chart:chart('35bb，同樣兩家入池，兩個盲位推比跟多賺多少？',()=>['55','66'].flatMap(h=>
         [['SB',fives],['BB',big]].map(([seat,id])=>[seat+' · '+h,jamGap(id,h)])),
         '最接近零的是小盲的 55。把它挪去大盲，原本便宜的平跟還能結束翻前行動，放棄這條路的成本就增加了。','jam','bb')},
+      {title:'66 想留下哪些 55 原本不想見到的牌？',paragraphs:[
+        '把視角拉回 35bb。CO 開，BTN 跟。你拿 55，對手的 66 屬於把你壓住的那一群。換成你拿 66，兩位對手的 55 又都能完整留下，這次換你壓住他們。',
+        '用兩家原本的開池與平跟比例配對，扣掉你手上的對子。先問至少一家拿著更大的口袋對，再問至少一家拿著更小的。這是分開統計的兩件事，CO 拿 AA、BTN 拿 44 會在兩邊各算一次。'
+      ],chart:chart('CO 開、BTN 跟，兩家至少一人拿到比小盲大或小的口袋對',()=>{
+        const pairs=['22','33','44','55','66','77','88','99','TT','JJ','QQ','KK','AA'];
+        return ['5','6'].flatMap(r=>{
+          const h=r+r,k=pairs.indexOf(h),cards=r+'s'+r+'d',id='d35-CO-BTN-2';
+          return [[h+' · 對手較大',pairChance(id,cards,pairs.slice(k+1))],
+            [h+' · 對手較小',pairChance(id,cards,pairs.slice(0,k))]];
+        });
+      },'升到 66，遇到大對的機會減少約三個百分點，遇到小對的機會卻多了接近四個。若對手遇到全下常把這批小對蓋掉，選小加或平跟能留下哪些牌，就值得多想一步。這裡還沒有放入 BB。')},
     ],
     transfer:'看見 CO 拿 66 不接小盲 30bb 推，就能說小盲 55 成功趕走所有 66 嗎？',
     resolution:'BTN 還有平跟進來的 66，等 CO 蓋牌後會全部接。再往前一步，連大盲也還沒表態。要沿著真正的行動次序逐家檢查。',

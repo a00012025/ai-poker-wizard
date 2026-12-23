@@ -1052,3 +1052,25 @@ test('The blind range follows all 169 hands, ignores stale depth requests and re
   assert.equal(await tree.locator('[data-blind-hand]').inputValue(),'A9s');
   assert.ok(await tree.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 });
+
+test('a shared course section focuses its first decision and leaves every blind lesson available',async t=>{
+  const page=await article(t,'',320);
+  await page.locator('.unit-links [data-unit="bvb-preflop"]').click();
+  const url='/study#chapter/1/bvb-preflop/bvb-limp-back';
+  const link=page.locator('.syllabus a[href="'+url.slice(6)+'"]');
+  assert.equal(await link.count(),1);
+  await link.focus();
+  await page.keyboard.press('Enter');
+  const start=page.locator('h4[data-start="bvb-limp-back"]');
+  await page.waitForURL('**'+url);
+  await page.waitForSelector('h4[data-start="bvb-limp-back"]:focus');
+  const top=async()=>assert.ok((await start.boundingBox()).y<120);
+  await top();
+  await page.reload();
+  await start.waitFor();
+  await top();
+  assert.ok(await page.locator('.syllabus [data-read="core-bvb-preflop"]').isVisible());
+  assert.ok(await page.locator('.syllabus [data-read="core-bvb-reopen"]').isVisible());
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  assert.deepEqual(await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.endsWith('/study.js'))),[]);
+});

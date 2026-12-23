@@ -7,6 +7,25 @@ import {gap} from './study/frequency.js';
 const section=(id,i)=>threebetContinuations.find(l=>l.id===id).sections[i].chart;
 const series=(id,i)=>section(id,i).rows.map(([,v])=>v);
 
+test('against JJ the two BB calls converge after removing aces and kings from the smaller raise',()=>{
+  assert.deepEqual(series('three-hijack-sizes',5),[46.91,60.53,61.09,61.09]);
+});
+
+test('KJ faces the same preflop range but loses to AK on K72 and beats it on J72',()=>{
+  assert.deepEqual(series('three-lojack',5),[70.1,78.3,68.52,65.11]);
+});
+
+test('a front-door spade draw separates KQs from KQo, and a single ace of spades removes both a draw card and clean runouts',()=>{
+  assert.deepEqual(series('three-facing-twenty-one',5),[64.6,75.98,60.88,60.87]);
+  assert.deepEqual(series('three-facing-twenty-one',6),[47.27,41.21,17.98,13.43]);
+});
+
+test('a partial or unavailable opponent strategy cannot supply a full preflop range for a sample flop',async()=>{
+  const {onFlop}=await import('./study/content/preflop/flop-showdown.js');
+  assert.throws(()=>onFlop('br-d100-LJ-CO-2-R8-F-F-F','R21','Kc9s2s','KsQs'));
+  assert.throws(()=>onFlop('d100-LJ-HJ-2','R21','Kc9s2s','KsQs'));
+});
+
 test('each comparison opens on a reachable featured hand, after the intended raises only',()=>{
   const routes=[
     ['K8o','BTN',12,'F-F-F-F-F-R2-F-RAI'],

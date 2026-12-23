@@ -1,5 +1,9 @@
+import {middleEights,middleBoats,middleDeuces} from './middle-deep-pairs.js';
 import {shortPrices} from './middle-short-quarter.js';
 import {shortSevens} from './middle-short-sevens.js';
+import {middleFours,middleSixes} from './middle-deep-lows.js';
+import {middleBroadway,middleHeartBlock,middleSevens} from './middle-deep-hundred.js';
+import {middleKicker,middleHearts} from './middle-deep-high.js';
 import {shortLows} from './middle-short-lows.js';
 import {shortDraws} from './middle-short-draws.js';
 import {shortLeads} from './middle-short-leads.js';
@@ -22,17 +26,32 @@ import {bbCutoff} from './bb-reraised-cutoff.js';
 import {bbHijack} from './bb-reraised-hijack.js';
 import {bbStraights} from './bb-reraised-straights.js';
 import {bbButton} from './bb-reraised-button.js';
+import {bbShort} from './bb-reraised-short.js';
 import {reraiseThree} from './reraise-depth-three.js';
 import {reraiseFour} from './reraise-depth-four.js';
 import {deepSeatTens,deepSeatHearts} from './deep-seats.js';
 import {deepSeatHighs} from './deep-seats-high.js';
 import {deepSeatLows} from './deep-seats-low.js';
+import {blindJack,blindMiddle} from './blind-reraised-pairs.js';
+import {blindLower,blindDeuce} from './blind-reraised-straights.js';
+import {blindWheel} from './blind-reraised-flushes.js';
+import {blindAceFlat,blindAceNine} from './blind-reraised-aces.js';
+import {blindSuited} from './blind-reraised-suits.js';
+import {blindTens} from './blind-reraised-tens.js';
+import {blindBoats} from './blind-reraised-paired.js';
+import {blindFirst} from './blind-reraised-first.js';
 import {sb25Lessons} from './sb25-lessons.js';
+import {sb25Flats} from './sb25-flat.js';
+import {smallBlindSuits} from './sb-suits.js';
+import {hijackFlops} from './sb-hijack.js';
+import {cutoffFlops} from './sb-cutoff.js';
 import {deepThreeLessons} from './deep-three-lessons.js';
 import {betBoundaryLessons} from './bet-boundary-lessons.js';
 import {contrasts} from './contrasts.js';
 import {dealLessons} from './deal-lessons.js';
 import {deepReplyLessons} from './deep-reply-lessons.js';
+import {aceNine} from './ace-nine.js';
+import {aceBranches} from './ace-branches.js';
 import {drawResponseLessons} from './draw-response-lessons.js';
 import {equityCourse} from './equity-course.js';
 import {familyLessons} from './family-lessons.js';
@@ -41,6 +60,13 @@ import {flopBlindLessons} from './flop-blind-lessons.js';
 import {flopDepthLessons} from './flop-depth-lessons.js';
 import {flopFourLessons} from './flop-four-lessons.js';
 import {flopHjLessons} from './flop-hj-lessons.js';
+import {openerButtonComparisons} from './opener-btn-comparisons.js';
+import {openerButtonBackdoor} from './opener-btn-backdoor.js';
+import {openerButtonUnderpairs} from './opener-btn-underpairs.js';
+import {openerButtonHijack} from './opener-btn-hijack.js';
+import {openerButtonCutoff} from './opener-btn-cutoff.js';
+import {openerButtonLojack} from './opener-btn-lojack.js';
+import {openerButtonFirst} from './opener-btn-first.js';
 import {fourBoundaryLessons} from './four-boundary-lessons.js';
 import {fourbet} from './fourbet.js';
 import {lateThreebetLessons} from './late-threebet-lessons.js';
@@ -65,6 +91,7 @@ import {utgThreebetLessons} from './utg-threebet-lessons.js';
 import {second20Lessons} from './second20-lessons.js';
 import {fourbetPositionLessons} from './fourbet-position-lessons.js';
 import {fourbetTextures} from './fourbet-textures.js';
+import {smallBlindFour} from './sb-four.js';
 
 export const route={key:'flop',label:'翻牌',hint:'牌面、權益與尺寸',art:'cards',
   title:'同一張翻牌，誰更想下注？',intro:'先辨認牌面家族，再固定三張牌，換位置和底池，比較兩家帶到翻牌的範圍。'};
@@ -82,6 +109,12 @@ export const topics=[
     name:'17bb，拿 76 中兩對，哪一張牌改變了領打？',summary:'先把 762 換到 763、764，再拿 T76 找例外。最後固定點數，換成三張紅心，看最大的兩組順子變強時，其他三十組要面對什麼牌。'},
   {key:'middle-short-queen',list:shortPrices,
     name:'25bb，大盲把哪些牌留到翻牌？',summary:'把 KQ 從 10bb 追到 25bb，看同花和不同花怎麼交換打法。再看 T9s 跟 A9o 加到 7.6bb 之後，哪一手跟得下去。最後換一桌，看看兩手都中頂對時，哪一手還能追成順。'},
+  {key:'middle-deep-fours',list:[middleFours,middleKicker,middleSixes,middleHearts,middleEights],
+    name:'中間位置開池，怎麼看大盲留下的牌？',summary:'從 35bb 的兩對和 99 開始，看下注尺寸怎麼選。40bb 換開池位置，找出 876 的順子和 A87 的紅心聽牌。最後比到 60bb，看看大盲能用哪些超對平跟進來。'},
+  {key:'middle-deep-boats',list:[middleBoats,middleDeuces],
+    name:'60bb，低張疊對旁邊那張牌有多重要？',summary:'先把 887 的 7 換成 3。大盲的三條更多了，領打反而變少。再對照 A22 和 522，為什麼開池者的平均權益更高，持續下注反而更少？'},
+  {key:'middle-deep-broadway',list:[middleBroadway,middleHeartBlock,middleSevens],
+    name:'100bb，對手越強，哪些牌還有機會追？',summary:'UTG+1 開池，先拿大盲的 AK 和 KQ 比踢腳。LJ 開池，翻出三張紅心，對手也有同花怎麼辦？最後換到 HJ，看 87 和 AA 碰到最大順，誰更有機會贏。'},
   {key:'deep-seats-tens',list:[deepSeatTens,...deepSeatLows,...deepSeatHighs,deepSeatHearts],
     name:'大盲跟進來，開池的是誰？',summary:'從 T9 怕的超對開始，換開池位置重算 35bb 的順子、40bb 的雙卡順和 60bb 的頂對。最後看 100bb，為什麼同樣六成權益，CO 在兩張翻牌的下注率能差四十多個百分點。'},
   {key:'button-depth-sevens',list:buttonDepthShort,
@@ -102,8 +135,28 @@ export const topics=[
     name:'40bb，小盲開到 3.5bb 以後',summary:'從 AA2 的葫蘆、KQJ 的最大順，一路看到 A98 上兩種 76。每次只換一張牌，對照兩家的範圍、下注尺寸和真正輪到大盲的次數。'},
   {key:'small-depth-density',list:smallDeepLessons,
     name:'60 到 100bb，同樣開到 4bb',summary:'AK 少了三分之一，頂兩對的占比怎麼沒變？從 J62 與 T62 多出來的卡順、會輸給皇家同花順的 98，看到 654 面對過牌時還能排除哪些牌。'},
+  {key:'reraise-depth-blind-jack',list:[blindJack,blindMiddle],
+    name:'兩盲再加注，頂對和超對怕什麼？',summary:'數完 J52 的頂對，換一張紅心看小盲的處境。再換成 4bet 底池，大盲少跟一手 87s，為什麼 AA 和 KK 想要的結果不同？'},
+  {key:'reraise-depth-blind-ace-flat',list:[blindAceFlat,blindAceNine,blindWheel],
+    name:'兩盲再加注，單 A 彩虹和全紅心差在哪裡？',summary:'大盲的底兩對怎麼輸給一手 AK？從 20bb 到 80bb，先看 A97 上頂兩對最怕哪一張，再看 A82 上誰手裡有兩張紅心。'},
+  {key:'reraise-depth-blind-lower',list:[blindLower,blindDeuce],
+    name:'兩盲遇到三連面，成順和聽順怎麼打？',summary:'876 上小盲能拿同花順輸掉整個底池。再看 543 上大盲拿 K2 中了一對，為什麼反而不想看到第二對。'},
+  {key:'reraise-depth-blind-suited',list:[blindSuited,blindTens],
+    name:'小盲跟到 9bb，35bb 到 40bb 換了哪些牌？',summary:'先看六組多的 J9 裡有幾組能同時聽順和聽花。再看 A98 轉 J，拿 AT 擋掉的 TT 究竟是好事還是壞事。'},
+  {key:'reraise-depth-blind-boats',list:[blindBoats,blindFirst],
+    name:'兩盲的 3bet 底池，T 和 9 怎麼連？',summary:'先找出 T99 和 TT9 上誰有葫蘆，再換到大盲。明明過到他更常下注，為什麼反而更少打出第一注？'},
+  {key:'sb25-top-set',list:sb25Flats,
+    name:'25bb，小盲平跟 HJ 或 CO',summary:'從 542 上的暗三條、876 上的小順，看翻前少跟一手牌會怎樣。再看小盲在 K92 和 J88 主動下注，想讓對手哪些牌付錢。'},
+  {key:'sb-suits-straight',list:smallBlindSuits,
+    name:'20、25bb，小盲跟注後怎麼看花色？',summary:'三同花上，小盲有十多組順子和不到一組順子的差別。再換成單 A 兩同花，看兩家都中一樣的兩對，還有哪些牌能獨贏。'},
+  {key:'sb-hijack-straight',list:hijackFlops,
+    name:'40、60、100bb，小盲平跟 HJ',summary:'從 JT 的最大順子和兩對，看到 763 上誰會先打。再比較 AA2、AA9 和三張 2，哪些口袋對有機會贏到最後？'},
+  {key:'sb-cutoff-aces',list:cutoffFlops,
+    name:'35、40、100bb，小盲平跟 CO',summary:'從 A72 的踢腳和 T98 的 A 高同花，看到 JTT 上的三條與 922 的口袋對。最後在 432 換個開池位置，看 65 和 A5 各想遇到哪一副順子。'},
   {key:'sb25-sevens',list:sb25Lessons,
     name:'25bb，小盲對五個位置的 3bet',summary:'從 77 要不要推、A9o 要打掉誰，追到 JJ 翻出超對。固定手牌換一張翻牌，再把籌碼挪到 20bb 或 30bb，看看哪些強牌還會留下來。'},
+  {key:'reraise-depth-bb-small-kicker',list:bbShort,
+    name:'大盲加到 6bb，按鈕怎麼跟？',summary:'K43 上，K6 比 KJ 多了哪兩種後門順子？再換成 AK9 和 AT9，比較前位跟注和按鈕跟注，哪些第二對會改變下注方向。'},
   {key:'reraise-depth-bb-kicker',list:[...bbCutoff,...bbHijack,...bbStraights,...bbButton],
     name:'大盲加回去以後，還能帶什麼牌到翻牌？',summary:'從 35bb 的 KQ 踢腳、40bb 的雙紅心和 60bb 的口袋 5，走到 100bb 的 3bet 和 4bet。每次換一張牌，找出哪幾手會改變兩家的打法。'},
   {key:'reraise-depth-broadway',list:[...reraiseThree,...reraiseWheel],
@@ -116,6 +169,16 @@ export const topics=[
     name:'輪到大盲，哪些牌想先打？',summary:'先看大盲平跟的成本，再拿一手真的會跟的牌，看翻牌對上前位、按鈕和小盲各想怎麼打。'},
   {key:'hj-ace',list:flopHjLessons,
     name:'HJ 遇到 BTN，平跟和 3bet 差在哪？',summary:'兩個位置都不變。當 BTN 翻前從平跟換成加注，HJ 過牌還能代表哪些牌？'},
+  {key:'opener-btn-nines',list:[...openerButtonComparisons,openerButtonBackdoor,openerButtonUnderpairs],
+    name:'BTN 平跟，開池者在什麼牌面能先打？',summary:'換一個點數，從 A9o、KJo 和 J9o 查出哪一家多了頂對、兩對或最大順。再看小注打出來以後，A5s 和小口袋對怎麼回應。'},
+  {key:'opener-btn-hearts',list:openerButtonHijack,
+    name:'40 到 100bb，HJ 遇到按鈕平跟',summary:'從一張紅心拆開 KJ 的勝率，再拿掉七組 A9o。最後看 JT 變成頂兩對，為什麼整體反而少下注。'},
+  {key:'opener-btn-jack-ten',list:openerButtonCutoff,
+    name:'CO 開池，哪些牌能讓 BTN 付錢？',summary:'先算 JT 到底會跟進來幾組，再把兩家底牌攤開。955 的 6、T99 的 J，都讓一方成順，另一方卻做成了葫蘆。'},
+  {key:'opener-btn-middle-king',list:openerButtonLojack,
+    name:'LJ 對 BTN，同一手牌遇到不同的對手組合',summary:'先看整批 A 高升成頂對，再看 Q❤️J❤️ 想遇到多大的紅心。最後把一對 5 換成一對 3，比較雙方能拿到的葫蘆。'},
+  {key:'opener-btn-royal',list:openerButtonFirst,
+    name:'UTG 對 BTN，先從翻前的跟注找原因',summary:'先追 20bb 的 AK 為什麼怕 AJ，再拿三條和同花去找擋掉的強牌。最後到 100bb 的 A66，算一次讓對手免費看牌的代價。'},
   {key:'reraise-depth-royal',list:reraiseFour,
     name:'CO 再加注，按鈕跟進 4bet 底池',summary:'從 JT7 上的紅心 AK，看到 K42 和 Q42 的踢腳，再換成三張紅心，看看什麼時候連 A 高同花都只剩一張能救。'},
   {key:'flop-four-price',list:flopFourLessons,
@@ -146,6 +209,10 @@ export const topics=[
     name:'加注大小透露了什麼',summary:'先看 A64 的兩對怎麼抗衡大注，再看 J97 上的 AJ 被加多大還有勝率。最後替兩頭順換一張紅心，觀察大盲願意投入多少籌碼。'},
   {key:'lead-straight',list:leadResponseLessons,
     name:'765 上誰先下注，另一家怎麼接？',summary:'大盲拿小順先打，BTN 的加注裡有哪些牌？看完 20bb 直接推和 K 高跟注的條件，再換大盲過牌，觀察 BTN 多打 1.25bb 會讓哪些牌改變打法。'},
+  {key:'ace-branches',list:aceBranches,
+    name:'A 高彩虹面，大盲加注時瞄準誰？',summary:'從 K7、KQ 和 AK 看同一批過牌加注。跟注範圍裡少了哪些一對，為什麼對 K 高有利，對頂對卻很傷？'},
+  {key:'ace-nine',list:aceNine,
+    name:'A96 上的一個底池',summary:'先坐大盲，找出 T9 面對 LJ 和 BTN 防守的分界。換去開池的位置，用同一批棄牌解釋 22 和 55，再數三組暗三條能收到幾手頂對的錢。'},
   {key:'deep-reply-kings',list:deepReplyLessons,
     name:'80bb 4bet 底池，從小注到全下',summary:'從 CO 和 BTN、LJ 和小盲兩條線出發。回到 A 高面和三連面，算出哪幾手牌能打第二槍，哪幾手能接轉牌的全下。'},
   {key:'raise-last-six',list:raiseLastLessons,
@@ -188,6 +255,8 @@ export const topics=[
     name:'80bb 非盲位的 4bet 底池',summary:'從 UTG+1 對 CO 到 CO 對 BTN。跟著兩家把翻前的牌分完，再看一樣的下注率怎麼藏著不同的尺寸。'},
   {key:'fourbet-texture-queen',list:fourbetTextures,
     name:'80bb，翻牌只換一張',summary:'從兩種頂對開始，跟著 KQo、K9s 拆開每個花色，再看三連面上拿到最大順子之前，誰更有本錢下注。'},
+  {key:'sb-four-ace-ten',list:smallBlindFour,
+    name:'80bb，小盲跟進 4bet 底池',summary:'CO 開始拿 ATo 加到 22bb，小盲的 JJ 在 Q43 和 T42 會多遇到誰？再發 765，先比較 88 和 99 的補牌，最後換掉 AA 的一個花色。'},
   {key:'four-range',list:fourbet,
     name:'4bet 底池',summary:'在還有後手的 4bet pot，追到兩家各自帶了什麼牌走到 Turn。'},
 ];

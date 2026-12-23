@@ -4,6 +4,13 @@ import {riverStyle} from './river-style.js';
 import {familyTurnStyle} from './family-turn-guide-style.js';
 import {boardLessonStyle} from './board-lesson-style.js';
 import {blindStyle} from './blind-style.js';
+import {handCompareStyle} from './hand-compare-style.js';
+import {impactStyle} from './turn-card-style.js';
+import {suitMixStyle} from './suit-mixture-style.js';
+import {denialStyle} from './denial-style.js';
+import {replyPairStyle} from './reply-pair-style.js';
+import {rangeSwapStyle} from './range-swap-style.js';
+import {openingPairStyle} from './opening-pair-style.js';
 import {openingStyle} from './opening-style.js';
 export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+familyTurnStyle+`
 .reader{
@@ -25,6 +32,12 @@ export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+famil
 .reading-column{min-width:0;font-size:18px}
 .reading-index{font-size:15px;font-weight:650;color:var(--mint);padding:5px 0}
 .unit-position{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);color:var(--dim);font-weight:500;font-variant-numeric:tabular-nums}
+.section-back{
+  display:inline-flex;align-items:center;padding:4px 0;min-height:32px;margin-left:14px;
+  color:var(--mint);text-decoration:underline;text-decoration-color:var(--stroke);
+  text-underline-offset:4px;white-space:nowrap
+}
+.section-back:hover{text-decoration-color:currentColor}
 .reading-title h1{margin:8px 0 20px;line-height:1.38}
 .reading-column :is(.reading-title,.passage,.lead-in,.transfer,.takeaway)>p{line-height:1.96;margin:16px 0;color:var(--copy)}
 .reading-title>p{font-size:19px}
@@ -54,6 +67,13 @@ export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+famil
   .track{height:8px}
 }
 ${openingStyle}
+${openingPairStyle}
+${handCompareStyle}
+${rangeSwapStyle}
+${replyPairStyle}
+${denialStyle}
+${suitMixStyle}
+${impactStyle}
 ${blindStyle}
 .takeaway{padding:22px 26px;border-radius:14px;background:var(--pale)}
 .takeaway h2{font-size:16px;color:var(--mint)}

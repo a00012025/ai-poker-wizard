@@ -1,3 +1,4 @@
+import {replyEquity} from '../../reply-equity.js';
 import {legalReplies} from '../../reply-weights.js';
 import nodes from '../../data.js';
 import {jointDeal} from '../../deal-mass.js';
@@ -46,4 +47,12 @@ export function dealEquity(id,combo){
 export function remaining(id,combo,keys){
   const rows=legalReplies(combo,jointDeal(id)[0].rows);
   return +rows.reduce((sum,r)=>keys.includes(r.key)?sum+r.reach:sum,0).toFixed(2);
+}
+
+// In the fold branch only, compare winning the pot to running both hands
+// to showdown without further betting. Raises and calls do not contribute.
+export function deniedShare(id,combo){
+  const {fold}=replyEquity(id,combo);
+  const pot=nodes[nodes[id].parent].pot;
+  return +(pot*fold.share*(1-fold.equity)).toFixed(3);
 }

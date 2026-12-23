@@ -130,3 +130,24 @@ test('removing only A2–A8 and renormalizing the CO-facing range flips A9o and 
   assert.deepEqual([co.hands.A6o.freq[1],co.hands.A5o.freq[1]],[1,1]);
   assert.ok(co.hands.A9o.ev[1]>co.hands.A5s.ev[1]);
 });
+
+test('only a joint fold ends the hand before showdown, and KTs wins immediately about as often as KTo',()=>{
+  assert.deepEqual(values('button')[5],[51.17,51.17,49.8,56.63]);
+  const bb=nodes[panels[17636]['BTN-BB']],btn=nodes[panels[17636]['BTN-back']];
+  assert.deepEqual([bb.actor,btn.actor],['BB','BTN']);
+  assert.deepEqual([bb.line[0],btn.line[0]],['F-F-F-F-F-R2-R10','F-F-F-F-F-R2-R10-F']);
+});
+
+test('the lower aces favor ATo, while the stronger aces favor 66',()=>{
+  assert.deepEqual(values('side')[5],[70.01,62.79,30.97,53.87]);
+  const sb=nodes[panels[17636]['BTN-SB']];
+  assert.deepEqual(['A9o','ATo','AKo'].map(h=>sb.hands[h].freq[2]),[1,1,1]);
+});
+
+test('suited wheel aces beat A6s versus the same high kickers even though A6s fares better against fives',()=>{
+  assert.deepEqual(values('kicker')[5],[31.88,32.33,31.06,31.13]);
+  const utg=nodes[panels[17128]['UTG-back']];
+  assert.deepEqual(['A5s','A6s','A7s'].map(h=>utg.hands[h].freq[1]),[1,.381,.9999]);
+  const vsFive=h=>equities.matrix[classes.indexOf(h)][classes.indexOf('55')]/100;
+  assert.deepEqual(['A5s','A6s'].map(vsFive),[36.54,46.4]);
+});

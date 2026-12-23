@@ -5,6 +5,8 @@ import {chart} from '../../lesson-chart.js';
 import {handFrequency} from '../../hand-classes.js';
 import {rate} from '../../third-weights.js';
 import {combinations,round,withSqueezeStudy} from './field-squeeze-evidence.js';
+import {eitherPlayerHas} from './joint-folds.js';
+import {percent} from '../core/defence-ranges.js';
 
 const first='br-d50-UTG-UTG+1-2-C',button=first+'-F-F-F',blind=button+'-F-F';
 const prior='br-d40-UTG-UTG+1-2-C-F-F-F',later='br-d50-UTG-LJ-2-C-F-F';
@@ -49,7 +51,8 @@ export const squeezeDepths=[
   {
     id:'field-squeeze-menu',title:'UTG 開、UTG+1 跟，按鈕位的 99 為什麼到了 50bb 全部加注？',
     focus:'99',tags:['ChipEV','50bb','40bb','擠壓','squeeze','UTG','UTG+1','LJ','BTN','BB','99','解樹'],
-    nodeIds:[button,prior,later,blind,'d50-UTG-UTG+1-2','d50-UTG-LJ-2',first,first+'-F',first+'-F-F',button+'-F'],
+    nodeIds:[button,prior,later,blind,'d50-UTG-UTG+1-2','d50-UTG-LJ-2',first,first+'-F',first+'-F-F',button+'-F',
+      'c40-UTG','c50-UTG','d40-UTG-UTG+1-2'],
     intro:'50bb，UTG 開到 2.3bb，UTG+1 跟，中間都棄牌。你在按鈕位拿 9♠️9🔷。40bb 的同一桌，99 有 81% 平跟。現在多了 10bb，原解突然每次都加到 8.1bb。若你想把這手記成「愈深愈該擠」，先找找平跟值多少。',
     question:'一手牌的範圍圖上沒有綠色，怎麼分辨是平跟不划算，還是根本沒有拿平跟來算？',
     feedback:'打開這手的可選動作，只有棄牌、加到 8.1bb 和全下。沒有平跟的 EV。可以說加到 8.1bb 贏過蓋牌和推，單靠這桌沒辦法知道它能不能贏過跟注。',
@@ -85,6 +88,13 @@ export const squeezeDepths=[
         '22 更清楚。按鈕位那三個選項裡，兩個加注都虧，所以蓋牌。大盲的 22 卻能用跟注賺 1.626bb。先檢查有沒有這條路，再看走這條路的價格和翻後位置，才能分辨是哪些條件改變了答案。'
       ],chart:chart('原本兩家進池，50bb 大盲各手牌的平跟 EV',()=>['22','88','99','TT'].map(h=>[h,handEV(blind,h,'C')]),
         '大盲是同一對開池者和平跟者之後，這個深度唯一能讀到平跟 EV 的位置。這些收益仍然不能填到按鈕位。','call','bb')},
+      {title:'如果覺得 99 變得比較強，能不能先用前兩家的牌驗算？',paragraphs:[
+        '有一個解釋可以先檢查。也許 50bb 這一桌，UTG+1 常把大對加走，現在前面兩家比較少有人能拿著比 99 強的對子等你擠壓。',
+        '固定自己手上的 9♠️9🔷，把 UTG 開池和 UTG+1 平跟的牌配在一起，排掉重複出現的底牌。只要有一家拿到 TT 以上就算一次，兩家同時拿到也只算一次。先比較同樣的位置從 40bb 加到 50bb，最後才換 LJ 跟。'
+      ],chart:chart('BTN 拿 99，擠壓以前至少一家有 TT 以上的估計機率',()=>
+        [[40,'UTG+1'],[50,'UTG+1'],[50,'LJ']].map(([d,c])=>[d+'bb · '+c+' 跟',
+          percent(eitherPlayerHas('d'+d+'-UTG-'+c+'-2','9s9d',h=>['AA','KK','QQ','JJ','TT'].includes(h)))]),
+        '同一組位置都接近四次遇到一次。換成 LJ 跟，這批大對反而略少，BTN 卻又以平跟為主。大對多少說不通這個轉折，回頭確認哪些動作有被放進解裡，才知道兩桌能比到哪裡。')},
     ],
     transfer:'如果賽後看到自己在原題跟了 99，可以照著這一格記成少賺 0.085bb 嗎？',
     resolution:'0.085bb 是加到 8.1bb 和棄牌的差。這手實際選的是跟，得找到同碼量、同位置而且有開放平跟的解，才能拿它和最佳行動比。',
@@ -130,6 +140,15 @@ export const squeezeDepths=[
       ],chart:chart('扣掉 KTs，小盲在兩個深度先跟進來的組合',()=>['KJ','KQ','AT'].flatMap(ranks=>[40,50].map(d=>
         [d+'bb '+ranks,round(combinations('d'+d+'-CO-SB-2','C',[ranks+'s',ranks+'o'],'KTs'))])),
         '把同花、不同花合計，扣掉自己的牌。要再往下研究，最值得查的是兩家拿這些牌會跟小加、再推，還是連全下也願意接。','call',' 組',2)},
+      {title:'平跟進去中一張 K，真的愈深愈怕輸踢腳？',paragraphs:[
+        '留在大盲，假設拿 K♠️T♠️ 跟，翻牌 K🔷6☘️2❤️。這次把 CO 和小盲兩家都算進來。先找 AK、KQ、KJ 這三種贏我們踢腳的牌，把同花和不同花都算進去。',
+        '自己拿走一張 K，公牌再用一張。兩位對手若剛好都拿 K，只能分到剩下那兩張。按開池和跟注的比例配出所有不重複的組合，再看至少有一人拿到上面三種牌的機率。'
+      ],chart:chart('大盲平跟，翻牌 K62 至少一家拿著更好踢腳的 K',()=>
+        [40,50].flatMap(d=>['T','9'].map(k=>{
+          const better=k==='T'?['AK','KQ','KJ']:['AK','KQ','KJ','KT'];
+          return [d+'bb · K'+k+'s',percent(eitherPlayerHas('d'+d+'-CO-SB-2','Ks'+k+'sKd6c2h',
+            h=>better.includes(h.slice(0,2))))];
+        })),'兩桌拿 KTs 都在 11% 左右。換成更容易輸踢腳的 K9s，50bb 卻是全跟。這裡只算踢腳，沒有算兩對或暗三條。想用推牌解決踢腳問題，得先看這一推能不能讓那些牌退出，以及自己被接時還能靠什麼贏。')},
     ],
     transfer:'同樣 50bb，KTs 全推，KJs 多半跟，那 K9s 要不要一起推？',
     resolution:'K9s 跟有 1.114bb，推只剩 0.892bb，原解全跟。KTs 是這一桌的特定組合，沒辦法拿來畫一條所有更小同花 K 都能推的線。',

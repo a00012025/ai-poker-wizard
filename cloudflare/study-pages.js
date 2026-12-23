@@ -28,6 +28,16 @@ export function* publication(sheet){
   yield [sheet,'text/css',bookStyle];
   yield ['/study/topics.json','application/json',JSON.stringify(topicData(STUDY_COVERAGE))];
   yield ['/study/search.json','application/json',JSON.stringify(searchData())];
+  // Finding reachable examples across the full ICM catalogue needs every
+  // participating hand grid. Do that once at build time, outside the Worker.
+  const index='/study/index/approach';
+  const directory=studyText(index);
+  // Web links open the interactive decision. The companion .md page keeps
+  // its plain-text destinations for readers and assistants.
+  const content=documentContent(directory.replaceAll('.md)',')'));
+  const body=frame('', '<article class="document">'+content.html+'</article>');
+  yield [index,'text/html',documentPage({path:index,title:content.title,page:body})];
+  yield [index+'.md','text/markdown',directory];
   for(const entry of [null,...articleById.values()]){
     const lesson=entry?.lesson;
     const study=lesson&&lessonStudy(lesson);
@@ -41,7 +51,7 @@ export function* publication(sheet){
     const view=lesson?readingPage(lesson,entry,study):courseMap();
     const summary=lesson?'圖表數值與解庫來源':'全部課程文字索引';
     const reference='<details class="policy"><summary>'+summary+'</summary><article class="document">'+html+'</article></details>';
-    const page=frame(!entry||entry.kind==='core'?'map':'advanced',view+reference).replace(/<(button|input|select)\b/g,'<$1 inert data-pending');
+    const page=frame(!entry||entry.kind==='core'?'map':'advanced',view+reference);
     yield [path,'text/html',documentPage({path,title,page,sheet:lesson?sheet:null,reader})];
     yield [path+'.md','text/markdown',doc];
   }

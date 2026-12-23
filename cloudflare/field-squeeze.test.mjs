@@ -178,3 +178,46 @@ test('matching each trio shows a decline in all 56 shove rates while CO–SB–B
   assert.deepEqual(nodes[other].hands.KTs.freq,[0,1,0,0]);
   assert.equal(nodes[id].line[0],nodes[other].line[0]);
 });
+
+test('the 50bb BTN call is missing even though the two prior ranges contain about as many overpairs as at 40bb',()=>{
+  assert.deepEqual(values('menu')[5],[24.71,24.65,22.79]);
+  assert.deepEqual(values('depth')[5],[10.94,15.6,10.87,15.87]);
+});
+
+test('a flopped ace exposes ATo to AJ, while AQ keeps some AJ no matter who opens',()=>{
+  assert.deepEqual(values('ato')[5],[16.23,10.73,7.03]);
+  assert.deepEqual(values('queens')[5],[7.09,8.81,5.93,8.55,5.34,7.88]);
+});
+
+test('a flopped bottom set faces more sets but fewer top two pairs on 982 than on AK2',()=>{
+  assert.deepEqual(values('deuces')[5],[3.14,8.76,9.93,.91]);
+});
+
+test('two bets using the same fraction of a growing heads-up pot exactly fit the three stacks',()=>{
+  const percentages=values('jack')[5];
+  assert.deepEqual(percentages,[54.54,48.1,46.71]);
+  for(const [i,[pot,stack]] of [[19.4,32.7],[21.9,31.2],[22.4,30.7]].entries()){
+    const fraction=percentages[i]/100;
+    assert.ok(Math.abs(pot*fraction+pot*(1+2*fraction)*fraction-stack)<.005);
+  }
+});
+
+test('moving the initial flat to SB removes its traps without removing the original HJ open',()=>{
+  assert.deepEqual(values('eights')[5],[15.67,13.63,9.86]);
+});
+
+test('LJ and HJ rarely both fold to 8.1bb, yet the price of abandoning every called shove is higher still',()=>{
+  assert.deepEqual(values('ten')[5],[53.29,8.02,87.57,71.4]);
+  assert.deepEqual(values('ten')[6],[71.65,76.03,73.54,73.05]);
+});
+
+test('the two fold rates barely separate QJ from KJ but the unblocked AK changes their showdown ordering',()=>{
+  assert.deepEqual(values('suited')[5],[69.11,69.53,69.25]);
+  assert.deepEqual(values('suited')[6],[31.83,27.89,30.83,31.33]);
+  assert.deepEqual(values('king')[5],[69.29,69.58,68.21,68.23]);
+});
+
+test('removing ATo hurts AJo against both seats, and changing to AJs reverses the price ranking',()=>{
+  assert.deepEqual(values('offsuit')[5],[44.02,41.51,55.3,53.85]);
+  assert.deepEqual(values('offsuit')[6],[.09,-.31]);
+});

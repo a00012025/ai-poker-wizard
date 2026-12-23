@@ -5,6 +5,8 @@ import {gap,pct} from '../../frequency.js';
 import {opposition} from '../../opposition.js';
 import {chart} from '../../lesson-chart.js';
 import {comboWeight} from '../../third-weights.js';
+import {versus} from '../core/defence-ranges.js';
+import {jointFolds} from './joint-folds.js';
 
 const chip='s17636',bubble='t11601';
 const positions=['UTG','CO','BTN'];
@@ -37,7 +39,7 @@ function kickerShare(pos,hero,rank){
 
 function whenCalled(){
   return ['CO','BTN'].flatMap(seat=>['JTs','T9s'].map(hand=>{
-    const call=opposition(nodes[branch(8026,seat,'back')],hand).find(g=>g.code==='C');
+    const call=versus(branch(8026,seat,'back'),hand,'C');
     return [seat+' · '+hand,+(call.eq*100).toFixed(1)];
   }));
 }
@@ -86,6 +88,14 @@ const connectors={
     ],chart:chart('剩 152 人，小盲推牌相對棄牌的期望值',()=>['JTs','T9s'].flatMap((h,i)=>
       positions.slice(i).map(p=>[p+' · '+h,gap(against(p),h,'R10','F')])),
       '這裡的零點換成棄牌，單位沿用一般賽原解，不能和第一張圖的 bb 相減。對 CO 的 JTs 差距很小，頻率與行動排序也可能受求解誤差影響。',null,unit)},
+    {title:'同樣拿 JTs 推，能直接收下幾次？',paragraphs:[
+      '假設小盲拿 J♠️T♠️ 推到 10bb，想不攤牌就收池，大盲和開池的人得先後蓋掉。把大盲可能拿到的底牌逐一配給開池那家，扣掉和小盲或彼此撞牌的組合，再乘上兩家各自走到這一步和蓋牌的比例。',
+      '只算籌碼時，對著 CO 推，十次大概只能直接贏一次。換成 BTN，可以直接贏兩次以上。回想前面被接時的數字，JTs 對 CO 和 BTN 都有約 41% 權益。兩桌先拉開距離的地方，是有多少次根本不用發牌。',
+      '到了泡沫，兩家都更常蓋。拿 T♠️9♠️ 對 BTN 試推，假設對手策略不變，估計也能直接拿池約 68.3%。這已經跟 JTs 很接近，原解的 T9s 還是蓋。看看 BTN 的 A9o。它會接，翻出一張 9，T9s 也跟著中對卻輸踢腳。只對 BTN 接推的牌估攤牌權益，JTs 約有 37.3%，T9s 約 35.4%。'
+    ],chart:chart('J♠️T♠️ 推到 10bb，大盲和開池者都蓋的機率',()=>
+      [8026,11601].flatMap((k,i)=>['CO','BTN'].map(seat=>
+        [(i?'泡沫 ':'籌碼 ')+seat,percent(jointFolds(...afterPush(k,seat),['Js','Ts']))])),
+      '只計有後續明細的組合，忽略先前其他人的蓋牌資訊。估計直接贏幾次以後，還要分開看大盲再推、開池者接推，以及不推時平跟值多少。',null,'%',2)},
   ],
   transfer:'要是對手把 KJo、QJo 從直接推改成開 2bb，JTs 還要照推嗎？',
   resolution:'先查這兩手加進來以後會不會接推。若都開了就蓋，推牌多了直接收池的機會。若連接推也增加，JTs 被跟時會碰到更多壓制自己的 J。還要把大盲的回應一起放回來，才知道推和平跟的差距往哪裡變。',
@@ -160,6 +170,16 @@ const four={
     ],chart:chart('BTN 開池，小盲加到 4bb 相對全下的期望值',()=>['AA','KK','QQ','AKs'].map(h=>
       [h,gap(against('BTN'),h,'R4','R10')]),
       '看到 QQ 的負值，要把比較方向轉回來。這裡改推比小加多約 0.097 個 GTOW EV 單位，和 AA 的取捨正好相反。',null,unit)},
+    {title:'AA 想留住對手，自己卻先擋掉了哪些接推牌？',paragraphs:[
+      '固定在 BTN 開到 2bb 的泡沫桌。拿 AA 推 10bb，如果剛才願意付錢的是 AJo，自己已經把十二組 AJo 擋成六組。換成 QQ，AJo 一組都沒少。對 AA 來說，能贏不少的牌，偏偏很難遇到。',
+      '先把大盲和 BTN 走到這裡的底牌一組一組配好，扣掉相撞的牌，估兩家先後蓋掉的機率。再只看大盲已蓋、BTN 接推時的單挑攤牌，依照 BTN 小開後接推的組合數加權，平手各算一半。'
+    ],chart:chart('小盲推 10bb，能直接贏幾次？只剩 BTN 接時能分回多少？',()=>{
+      const [bb,back]=afterPush(11601,'BTN');
+      return [
+        ...['A','Q'].map(r=>[r+r+' 都蓋',percent(jointFolds(bb,back,[r+'s',r+'h']))]),
+        ...['AA','QQ'].map(h=>[h+' 對 BTN',percent(versus(back,h,'C').eq)])
+      ];
+    },'AA 被接能分回約八成六，推下去卻有超過四分之三直接收池。這時很值得拿小尺寸留人。QQ 推出去更常有牌願意付錢，又能打掉部分高張。這兩欄分母不同，第二項不含大盲的牌張資訊。圖中只試算推 10bb，沒有假設 BTN 看到 4bb 一定多跟哪些牌。',null,'%',1)},
   ],
   transfer:'回到 CO 開池。只看小盲拿 A3o 加到 4bb，能推論他準備碰到全下就蓋牌嗎？',
   resolution:'還不行。A3o 小加比蓋牌少約 0.00012 個 GTOW EV 單位，接近無差異。要決定後面怎麼做，得另外看是 BB 先推，還是 BB 蓋了以後 CO 推，小盲要補多少，兩家的推牌又各有哪些。',
@@ -217,6 +237,14 @@ const queen={
     ],chart:chart('剩 152 人，CO 開到 2bb 相對蓋牌的期望值',()=>['Q2o','Q3o','Q4o','Q5o'].map(h=>
       [h,gap(bubble+'-CO',h,'R2','F')]),
       '實戰遇到大盲明顯比這裡多防守，可以優先重看 Q3o、Q4o。要先分清楚他多跟還是多推，兩種打法留給 CO 的翻後機會不同。',null,unit)},
+    {title:'開得起 Q4o，偶爾捨不得蓋有多傷？',paragraphs:[
+      '把同一桌剩 152 人的局面重複一百次。每次前面都蓋到 CO，拿 Q4o 開 2bb，後面照原解打。小開比蓋掉多 0.00348 個單位，累計一百次是 0.348。',
+      '現在只改一個決定。假設這一百次裡，有一次 BTN 蓋、小盲推到 10bb、大盲蓋，自己因為已經放了 2bb 就多跟一次。跟比蓋少 0.40805，這一筆就足以吃掉前面的 0.348。原本的 2bb 早已在底池裡，比較跟和蓋的時候不用再扣一次。',
+      '換成 Q8o，原解在這裡一樣會蓋。可是前面一百次小開合計能賺 2.035，後面多跟一次只少 0.267。同樣算錯一手牌，靠近開池邊緣的 Q4o 更禁不起這個失誤。'
+    ],chart:chart('每開一百次多接一次小盲全下，小開相對棄牌還剩多少收益？',()=>
+      ['Q4o','Q5o','Q7o','Q8o'].map(h=>[h,+(100*gap(bubble+'-CO',h,'R2','F')+
+        gap(branch(11601,'CO','back'),h,'C','F')).toFixed(5)]),
+      '把一百次當成一組練習，固定對手也固定後續其他決定。這裡指定其中有一次多跟，沒有預測小盲只會推一次。要放寬到 Q4o，先把遇到反推能安心蓋掉的那一段圈出來。',null,unit,2)},
   ],
   transfer:'大盲會用 QJo 跟 2bb。那 CO 拿 Q4o，何不直接推，逼他蓋掉？',
   resolution:'同樣前兩家都蓋，大盲遇到 20bb 的確會把 QJo 蓋掉，整體也只跟約 9%。只是 CO 得拿更多籌碼去碰剩下那批強牌，輪到大盲前還有 BTN 和 SB 可能接推。只確認一手比較好的牌會蓋，還不足以支持放大尺寸。',
@@ -227,10 +255,11 @@ const buttonBack=branch(8026,'BTN','back');
 const cutoffBack=branch(8026,'CO','back');
 const nines=['K9o','Q9o','J9o','T9o'];
 const shoveRange=(seat,hand)=>opposition(nodes[against(seat,8026)],hand).find(jam);
+const isLowAce=h=>/^A[2-8]/.test(h);
 
 function versusLowAces(){
   return nines.map(hand=>{
-    const rows=shoveRange('BTN',hand).kept.filter(r=>/^A[2-8]/.test(r.name));
+    const rows=shoveRange('BTN',hand).kept.filter(r=>isLowAce(r.name));
     return [hand,percent(rows.reduce((sum,r)=>sum+r.eq*r.w,0)/mass(rows))];
   });
 }
@@ -286,6 +315,16 @@ const calls={
       '這個試算只處理自己與小盲撞牌，用一般牌堆的單挑權益。即使有大盲的蓋牌範圍，也不能從差額反推出原解如何處理餘牌，或把所有誤差歸給大盲。遇到跟蓋翻轉，實戰先採用同條線的原解。',
     ],chart:chart('只用兩家估算，與原解的跟注期望值比較',compareCalls,
       '87s 的差距更大。能湊順子只解釋了部分權益，不能取代整個決策。看這種低頻分支，先檢查有多少組走得到，再決定值得花多少時間。',null,'bb')},
+    {title:'如果小盲少推一半的小 A，先放掉哪一手？',paragraphs:[
+      '回到 BTN。假設你已經看過幾次，小盲拿 A2 到 A8 會留著跟注。先試著把這一整段的推牌比例都減半，其他牌不動。T9o 原本不擋這些小 A，112 組會少掉 56 組。對手推下來，剩下每一種牌的占比也都要重新算。',
+      'T9o 遇到這些小 A，兩張底牌都能靠中對超過對方的小踢腳，還有機會用兩張牌成順。K9o 碰到小 A 卻沒有同樣多的順子。反過來，遇到 QJ，K9o 不用中對也有機會靠 K 高贏。'
+    ],chart:chart('只用兩家底牌試算，BTN 補 8bb 比蓋牌多賺多少？',()=>
+      ['T9o','K9o'].flatMap(h=>[1,.5].map(share=>{
+        const rows=shoveRange('BTN',h).kept.map(({name,w,eq})=>({eq,w:isLowAce(name)?w*share:w}));
+        const equity=rows.reduce((s,r)=>s+r.eq*r.w,0)/mass(rows);
+        return [h+(share===1?' 原本':' 小 A 減半'),+(equity*(nodes[buttonBack].pot+8)-8).toFixed(4)];
+      })),
+      '兩手跟注都變差，T9o 的估計值從正轉負，K9o 仍為正。和前一張圖一樣，這個算法看不見其他人的蓋牌。它能幫你排出先檢查哪一手，無法算出對方少推到哪一組，原解就會改成蓋牌。',null,'bb',1)},
   ],
   transfer:'同一組籌碼，改成千人一般賽剩 152 人，為什麼對照表沒有 BTN 拿 T9o 接推的數字？',
   resolution:'這次 BTN 的 T9o 第一個決定就全推到 15bb，沒有開到 2bb 的組合。遇到空白，先回上一個決定檢查。完全沒走到、少量小開但沒有收錄後續、真的走到而且全蓋，是三種不同的情況。',

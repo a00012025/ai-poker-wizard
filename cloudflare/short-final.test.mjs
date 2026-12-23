@@ -31,3 +31,51 @@ test('every short stack example links to its starting hand and decisions',()=>{
     assert.ok(nodes[l.nodeIds[0]].hands[l.focus]);
   }
 });
+
+test('the 20bb single-size baseline confirms the TT, 66 and A5s signs at exactly two blinds',()=>{
+  const single=nodes['ft-7927-BTN-BB-R2'],bb=nodes['t17257-BB-BTN'];
+  assert.deepEqual(single.line,bb.line);
+  assert.deepEqual(single.stacks,bb.stacks);
+  assert.equal(single.pot,bb.pot);
+  assert.deepEqual(single.actions.map(a=>a.code),['F','C','R6','RAI']);
+  assert.deepEqual(values('ft-resteal',4),[1.22177,.78284,-.05172]);
+  assert.deepEqual(values('ft-resteal',5),[.00074,-.04232,.00223]);
+});
+test('the 17bb blind calls more hands than the 20bb one but has a lower pair fraction against deuces',()=>{
+  assert.deepEqual(values('ft-between',4),[7.35,9.45,36.08,37.61]);
+  assert.deepEqual(values('ft-between',5),[46.67,41.5]);
+  assert.equal(nodes['t17687-BTN'].hands['22'].freq[0],1);
+  assert.equal(nodes['t17687-BB-BTN-jam'].depth,17);
+  assert.equal(nodes['t17257-BB-BTN-jam'].depth,20);
+});
+
+test('98s blocks two blinds independently and the legal joint deal gives a different fold rate',()=>{
+  assert.deepEqual(values('ft-size',4),[91.78,94.78,94.78]);
+  assert.deepEqual(values('ft-size',5),[84.91,84.46,84.28]);
+  assert.deepEqual(values('ft-size',6),[.00781,-.01912,-.03022]);
+  const [sb,bb]=['ft-17468-BTN-SB-R15','t17468-BB-BTN-jam'].map(id=>nodes[id]);
+  assert.deepEqual(sb.stacks,bb.stacks);
+  assert.equal(bb.line[0],sb.line[0]+'-F');
+  assert.notEqual(values('ft-size',5)[0],+(100*(1-91.78/1225)*(1-99.42/1225)).toFixed(2));
+});
+test('short-stack calls change with the blind, even though all stack sizes match',()=>{
+  assert.deepEqual(values('ft-catch',3),[33.45,40.84,30.81,11.51]);
+  assert.deepEqual(values('ft-catch',4),[99.96,57.7,100,0]);
+  assert.deepEqual(values('ft-catch',5),[0,100,56.47,100,15.97,100]);
+  assert.deepEqual(values('ft-catch',6),[-.33369,.04125,.00164,.24617,.00021,.2013]);
+});
+test('when nobody calls first, adapting the same two blinds to the same open is still different',()=>{
+  assert.deepEqual(values('ft-resteal',6),[0,57.7,95.26,.2,99.84,0]);
+  assert.deepEqual(values('ft-resteal',7),[.00772,-.03199,.00932,-.0108]);
+  assert.deepEqual(values('ft-five',4),[0,42.22,99.97,0]);
+  assert.deepEqual(values('ft-five',5),[-.01363,.00588,.00635,.05138]);
+  for(const [table,stack]of [[17311,10],[17468,15],[17257,20]]){
+    for(const jam of [true,false]){
+      const sb=nodes['ft-'+table+'-BTN-SB-R'+(jam?stack:2)],bb=nodes['t'+table+'-BB-BTN'+(jam?'-jam':'')];
+      assert.deepEqual(sb.stacks,bb.stacks);
+      assert.equal(sb.actor,'SB');
+      assert.equal(bb.line[0],sb.line[0]+'-F');
+      assert.deepEqual(sb.stacks,Array(8).fill(stack));
+    }
+  }
+});

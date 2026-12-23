@@ -81,6 +81,7 @@ test('the last blind is left behind, even though the 4bb big blind cannot call t
   assert.equal(a.depth-11,1);
   charts('last-blind',[
     [39.71,37.65,37.96,37.29],[11.35,2.74,11.35,11.71],[15.95,21.7,.002],
+    [100,0,.11,87.43],[0,65.18,38.03,100],[3.67013,3.94861,1.71298,1.64223],
     [.00944,.01094,.00218,-.00411],[.34,99.66,8.08,0]
   ]);
 });
@@ -88,11 +89,13 @@ test('the last blind is left behind, even though the 4bb big blind cannot call t
 test('cover does not make the leaders equally willing to 3bet A2s, AQo and AKo',()=>{
   charts('leaders',[
     [1.94,2.15,1.74,1.2],[17.18,20.16,18.36,17.91],
-    [100,0,2.06,99.99],[44.06,43.76,44.95],[28,21,21]
+    [100,0,2.06,99.99],[44.06,43.76,44.95],[28,21,21],
+    [.00924,-.00877,.01956,-.00028],[2.06,99.99,76.94,4.82]
   ]);
   charts('cover',[
     [8.6,14.31,6.49,2.97],[4.49,4.88,10.34,0],[94.82,94.07,100,99.99],
-    [15,21,23.47,47.27],[.01578,.00003,.01687]
+    [15,21,23.47,47.27],[.01578,.00003,.01687],
+    [100,0,59.85,0],[.00185,-.02758,.01881,-.00704]
   ]);
 });
 
@@ -100,12 +103,14 @@ test('the big blind can jam more against the widest leader while flatting less',
   charts('attack',[
     [21.72,33.08,24.9,29.04],[13.02,3.21,11.38,6.09],
     [69.86,17.45,10.94,14.33],[57.32,59.51,56.57,58.77],
-    [.03157,-.00141,-.001,-.03109]
+    [.03157,-.00141,-.001,-.03109],
+    [34.21,22.5,36,36],[39.21,99.98,100,10.35]
   ]);
   charts('catch',[
     [16.48,38.2,27.64,17.38],[10.63,7.49,8.04,8.72],
     [57.02,60.13,55.28,56.58],[-.17957,.12122,.05164,.16956],
-    [48.62,50.8,47.81,58.16]
+    [57.02,56.55,55.87,57.01,55.01,57.29],
+    [.01,-2.02,-.39,1.13],[1.21,9.38,44.39,38.02],[48.62,50.8,47.81,58.16]
   ]);
 });
 
@@ -124,23 +129,27 @@ test('the two blind calls risk different amounts and the approximate equity rank
 test('two non-all-in sizes are separated before comparing fold, flat and shove alternatives',()=>{
   charts('sizes',[
     [3.41,2.55,.14],[0,69.52,70.03,0],[1.48,.74],
-    [54.76,0,59.48,2.04],[.00025,-.03988,-.12076]
+    [54.76,0,59.48,2.04],[.00025,-.03988,-.12076],
+    [45.28,33.82,14.37,15.59],[18.47,3.31,1.69,14.44]
   ]);
   charts('switch',[
     [29.2,29.54,35.19,26.02],[14.94,9.07,13.39,12.05],
     [55.8,44.81,1.97,8.16],[0,99.64,99.31,0],
-    [.00684,-.00304,.01396,.0016]
+    [.00684,-.00304,.01396,.0016],
+    [2.9,91.21,100,0,0],[-.05153,-.01843,.01515,.01045,.02051]
   ]);
 });
 
 test('equal-stack responses follow the correct 3bet and isolation histories, with only positive-reach continuations',()=>{
   charts('button',[
     [100,0,0,98.58],[85.58,55.64],[68,61,54],
-    [.00501,-.08783,-.03627],[94.87,.01,99.99,0.1]
+    [.00501,-.08783,-.03627],[94.87,.01,99.99,0.1],
+    [84.66,85.81,36.17,30.2],[2.77,2.38,3.33,4.44]
   ]);
   charts('free',[
     [54.85,85.42,42.24,19.7],[.00456,-.01485,.00173,-.02507,-.07383],
-    [79.12,8.27,4.5,8.1],[99.99,.01,37.48,59.5],[88.53,12.26,0,100]
+    [79.12,8.27,4.5,8.1],[99.99,.01,37.48,59.5],[88.53,12.26,0,100],
+    [77.9,77.92,79.96,81.16],[26.11,29.65,56.1,57.87],[-.07383,.07866]
   ]);
   for(const [id,code] of [['bift-C-R7','C-R7'],['ift-BTN-BB3','R2-F-R7'],['ift-BTN-BB3-jam','R2-F-R30']]){
     assert.ok(nodes[id].line[0].endsWith('-'+code));
@@ -166,4 +175,44 @@ test('a counterparty example points to a hand actually studied on the response, 
     const md=studyText('/study/lesson/'+l.id);
     assert.ok(md.includes('/spot/'+reply+'/'+hand+'.md)'),reply);
   }
+});
+
+test('The 17bb BB catch uses the six preceding FT folds and a 17bb effective shove by the 26bb SB',()=>{
+  const actual=nodes['t17687-BB-SB-jam'];
+  const weights=seat.slice(0,7).map((s,j)=>{
+    const d=nodes['t17687-'+s], code=s==='SB'?'R17':'F';
+    assert.deepEqual(d.stacks,actual.stacks);
+    assert.equal(d.line[0],Array(j).fill('F').join('-'));
+    const i=d.actions.findIndex(a=>a.code===code);
+    return +Object.values(d.hands).reduce((sum,r)=>sum+r.reach*r.freq[i]/r.freq.reduce((a,b)=>a+b,0),0).toFixed(3);
+  });
+  assert.deepEqual(weights,[1132.569,1088.344,887.317,940.939,1017.821,895.065,506.544]);
+  const [a,b,,,c,d]=rows('catch',4);
+  const [x,y,z,w]=rows('catch',5);
+  const [u,v,p,q]=rows('catch',6);
+  assert.ok(a>b&&c<d);
+  for(const [base,composition,runout,final,tie,bust]of [[a,x,y,c,u,p],[b,z,w,d,v,q]]){
+    assert.ok(Math.abs(base+composition+runout-final)<.02);
+    assert.ok(Math.abs(100-final-tie/2-bust)<.02);
+  }
+});
+
+test('a retained blind can be folded but is called at public precision only after BB folds to the effective shove',()=>{
+  const id='ft-17530-BTN-SB-R11';
+  const sb=nodes[id],bb=nodes[id+'-R12-BB'],last=nodes[id+'-R12-F'];
+  assert.deepEqual([sb.parent,bb.parent,last.parent],['f17530-BTN',id,id+'-R12-BB']);
+  assert.deepEqual([sb.depth,bb.depth,last.depth],[14,4,12]);
+  assert.deepEqual(sb.actions.map(a=>a.freq),[.900452,.082013,.017535]);
+  assert.equal(nodes['ft-17530-BTN-SB-R12'].actions[1].freq,.0993);
+  const [aj,all]=[0,1].map(flag=>Object.entries(sb.hands).reduce((v,[name,d])=>
+    v+(flag||name.startsWith('AJ')?d.reach*d.freq[2]:0),0));
+  assert.deepEqual([aj,all].map(x=>+x.toFixed(2)),[13.98,23.25]);
+  assert.deepEqual(bb.actions.map(a=>[a.code,a.freq]),[['F',.96128],['C',.03872]]);
+  assert.deepEqual([bb.pot,last.pot,last.pot+1,3*bb.depth+1],[25,25,26,13]);
+  assert.deepEqual(last.actions.map(a=>[a.code,a.freq]),[['F',0],['C',1]]);
+  const live=Object.entries(last.hands).filter(([,v])=>v.reach>0);
+  assert.equal(live.length,49);
+  for(const [h,d] of live)assert.deepEqual(d.freq,[0,1],h);
+  const [worst,x]=live.sort((a,b)=>a[1].ev[1]-b[1].ev[1])[0];
+  assert.deepEqual([worst,x.ev[1]-x.ev[0]],['KJo',1.64223]);
 });

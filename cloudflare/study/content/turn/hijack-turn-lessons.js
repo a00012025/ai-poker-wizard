@@ -7,6 +7,7 @@ import {planReplay} from '../../replay-motion.js';
 import {legalReplies} from '../../reply-weights.js';
 import {showdownRates} from '../../runout.js';
 import {suitDecision,suitDecisions} from '../../suit-decisions.js';
+import {fixedReply} from './turn-responses.js';
 
 const aces=['hj-Ad6s2h','hj3-Ad6s2h'];
 const low=['hj-7d6c5c','hj3-7d6c5c'];
@@ -17,8 +18,9 @@ const aceBets=['hj-Ad6s2h-X-vs-R1p35','hj3-Ad6s2h-X-vs-R1p5'];
 const lowBets=['hj-7d6c5c-X-vs-R2p2','hj3-7d6c5c-X-vs-R3p8'];
 const first=aces.map(bothCheck),barrels=aceBets.map(called).map(checked);
 const leads=lowBets.map(called),behind=leads.map(checked);
+const half=first[1]+'-vs-R7p55',shove=leads[1]+'-vs-RAI',quarter=behind[1]+'-vs-R5p7';
 const round=(n,d=2)=>+n.toFixed(d);
-const pct=n=>round(n*100);
+const pct=n=>Math.round(n*10000)/100;
 const potName=i=>i?'3bet':'平跟';
 const compare=(ids,label,read)=>ids.map((id,i)=>[potName(i)+' '+label,read(id)]);
 const index=(id,code)=>nodes[id].actions.findIndex(a=>a.code===code);
@@ -42,6 +44,13 @@ function gain(id,combo,code){
 // immediately before and after checking without switching the range to BTN.
 function range(id,seat,held){
   return legalReplies(held,jointDeal(id).find(r=>r.pos===seat).rows);
+}
+
+function foldAndEquity(id,cards){
+  return cards.flatMap(c=>{
+    const {fold,call}=fixedReply(id,c);
+    return [[boardText(c)+' 對手棄',pct(fold.share)],[boardText(c)+' 被跟後',pct(call.equity)]];
+  });
 }
 
 function price(id){
@@ -77,7 +86,7 @@ export const hijackTurnLessons=[
     id:'hijack-turn-queen-high',title:'HJ 的轉牌下注率都約 33%，為什麼 QT 一桌幾乎全打，另一桌幾乎全過？',
     tags:['ChipEV','30bb','HJ','BTN','SRP','3bet','轉牌','延遲下注'],
     ...lesson('QdTd',first[1],first[0],...aces,...aces.map(checked),...first.map(checked),
-      ...aceBets,...aceBets.map(called),...barrels),
+      ...aceBets,...aceBets.map(called),...barrels,half),
     intro:'八人桌 30bb，HJ 開到 2.1bb，BTN 一桌平跟，另一桌加到 6.3bb，HJ 跟。兩桌都是單挑，翻牌 A🔷6♠️2❤️，雙方過牌。轉牌 9☘️，又輪到 HJ。',
     question:'同一張轉牌，HJ 整體過牌率只差不到一個百分點。手上拿 Q🔷T🔷，能不能也用同樣的打法？',
     feedback:'BTN 平跟那桌，HJ 拿這手牌只過 0.8%。換成 3bet 底池，過牌率跳到 99%。兩邊都錯過後門同花，也都不可能靠一張河牌成順。先回頭看，剛才跟著過牌的 BTN 手上還有什麼。',
@@ -108,7 +117,8 @@ export const hijackTurnLessons=[
           ...rows.map((r,i)=>[potName(i)+' QQ 以上',share(r,x=>['AA','KK','QQ'].includes(x.key))]),
           ...rows.map((r,i)=>[potName(i)+' K 高',share(r,x=>x.key[0]==='K'&&!'K962'.includes(x.key[1]))])
         ];
-      },'K 高只算沒碰到公牌的散牌。兩群牌現在都贏 QT，但碰到河牌 Q 或 T，肯付錢的口袋對和沒中對的 K 高不能當成同一種對手。',null,'%',0)},
+      },'K 高只算沒碰到公牌的散牌。兩群牌現在都贏 QT，但碰到河牌 Q 或 T，肯付錢的口袋對和沒中對的 K 高不能當成同一種對手。',null,'%',0),
+        riverStudy:{board:nodes[first[1]].board,seats:['HJ','BTN'],hands:[['QdTd','8h7h'],['KsKd','KsJh','AsAh']],initial:'Ts'}},
       {title:'改拿 8❤️7❤️，哪些河牌還有用？',paragraphs:[
         '在 A🔷6♠️2❤️9☘️ 上，河牌一張 5 或 T 就能讓 87 成順。對上剛才的 KK，八張都能贏。就算 BTN 慢打 AA，河牌來這八張，暗三條也得輸。',
         '在 3bet 局，HJ 拿 8❤️7❤️ 有 99.2% 打半池的 7.55bb。把這一注換成 Q🔷T🔷 去打，原本比過牌多賺約 0.22bb，變成少賺約 0.87bb。遇到跟注後還剩哪些贏法，會直接影響這個選擇。',
@@ -127,6 +137,13 @@ export const hijackTurnLessons=[
           ...rows.map((r,i)=>[potName(i)+' 帶 A',share(r,x=>x.combo.includes('A'))])
         ];
       },'第一群只數 33、44、55、77、88。66 已是暗三條，不能因為點數小就和需要躲兩張高牌的 55 算在一起。',null,'%',0)},
+      {title:'回到翻牌雙過那桌，87 真的能多逼走一些牌嗎？',paragraphs:[
+        '固定翻前 3bet、翻牌雙過。Q🔷T🔷 原本只有 0.4% 打半池。轉牌 HJ 打 7.55bb，BTN 拿 K♠️K🔷 有 92% 平跟，A♠️A❤️ 則每次都跟。現在換兩手牌試試看，哪一手比較常讓對手棄牌？',
+        '拿 8❤️7❤️ 打，BTN 反而少棄了一點。兩手都只能打走不到三成，真正拉開差距的是被跟以後，QT 只能拿回約 1% 的底池，87 卻還有約 18%。',
+        '為什麼 QT 連原本那六張補牌都快看不到了？扣掉 Q🔷 和 T🔷，BTN 跟注裡有約 63% 是 AA、KK、QQ。對這三種牌，河牌 Q 或 T 一張都沒用。把 QT 換成 87，八張成順的牌卻全都還在。',
+        '所以挑半詐唬時，可以先排出對手最常跟的三種牌，逐手數被跟後還有幾張能贏。兩張高牌對上小對子可能有六張補牌，對上大口袋對，連一張都沒有也很常見。',
+      ],chart:chart('3bet 局打半池，先看 BTN 棄多少，再看 HJ 被跟後的勝率',()=>foldAndEquity(half,['QdTd','8h7h']),
+        '用 BTN 原有的回應，逐組扣掉撞牌再算。被跟後的勝率假設直接攤牌，沒有把河牌再下注的收益算進去。',['fold','call','fold','call'],'%',0)},
     ],
     rule:'遇到兩桌整體下注率差不多，先挑一手你想打走的牌，從翻前開始追到轉牌。再挑一手對方願意繼續的牌，數自己的河牌還有幾張能贏。',
     transfer:'回到翻牌雙過的 3bet 底池。如果 HJ 轉牌放棄用 QT 詐唬，最大暗三條就該全力收錢嗎？',
@@ -135,7 +152,7 @@ export const hijackTurnLessons=[
   {
     id:'hijack-turn-jam',title:'翻牌過牌跟注，9☘️ 一來，HJ 用什麼牌先推？',
     tags:['ChipEV','30bb','HJ','BTN','SRP','3bet','轉牌','全下','半詐唬'],
-    ...lesson('AhJc',leads[1],leads[0],...low,...low.map(checked),...lowBets,...low.map(bothCheck)),
+    ...lesson('AhJc',leads[1],leads[0],...low,...low.map(checked),...lowBets,...low.map(bothCheck),shove),
     intro:'30bb，HJ 開 2.1bb。BTN 平跟那桌，翻牌 7🔷6☘️5☘️ 打 2.2bb。BTN 加到 6.3bb 被跟那桌，同一張翻牌打 3.8bb。兩桌 HJ 都是先過牌，再跟注。轉牌 9☘️，現在有一張 8 就成順，兩張梅花就成花。',
     question:'HJ 在 3bet 局有約 14% 直接推。把這些全下的牌攤開，最常見的是同花、順子，還是沒中對的散牌？',
     feedback:'把手牌按翻前到現在的行動比例加總，只帶一張梅花的散牌跟順子各有四組半左右。反而已經做成同花的牌幾乎都不急著推。先算這筆全下給兩家什麼價格，再拆開看。',
@@ -171,7 +188,8 @@ export const hijackTurnLessons=[
         '換成 HJ 拿 A☘️J❤️，碰到 Q☘️ 反而是自己能做成更大的花。兩手 AJ 的點數一樣，面對同一組超對，河牌能拿回的錢卻可能相差三倍以上。',
       ],chart:chart('指定 BTN 拿 QQ，發完 44 張河牌，HJ 能分到多少？',()=>['QhQd','QhQc'].flatMap(qq=>[
         'AhJc','AcJh'
-      ].map(aj=>[boardText(aj)+' 對 '+boardText(qq.slice(2)),pct(showdownRates(nodes[leads[1]].board,aj,[qq])[0])])),'BTN 固定一張 Q❤️，換另一張 Q。這四組配牌都能走到轉牌，試算只看雙方攤牌，沒有假設 QQ 一定會接推。')},
+      ].map(aj=>[boardText(aj)+' 對 '+boardText(qq.slice(2)),pct(showdownRates(nodes[leads[1]].board,aj,[qq])[0])])),'BTN 固定一張 Q❤️，換另一張 Q。這四組配牌都能走到轉牌，試算只看雙方攤牌，沒有假設 QQ 一定會接推。'),
+        riverStudy:{board:nodes[leads[1]].board,seats:['HJ','BTN'],hands:[['AhJc','AcJh'],['QhQd','QhQc','QsQh']],initial:'7c'}},
       {title:'有 A☘️ 的 AJ 更能撐，反而比較少推',paragraphs:[
         '把剛才指定的 QQ 換回 BTN 翻牌打 3.8bb 的整個範圍。轉牌輪到 HJ 先動，BTN 還沒表態。HJ 拿 A❤️J☘️ 有約 85% 全下，A☘️J❤️ 卻只推約 20%。要看清這個差別，還得知道兩手牌過牌能留下多少價值。',
         '帶 J☘️ 那手，過牌約值 3.39bb，推約值 3.42bb。帶 A☘️ 那手，過牌已經值 8.06bb，推約值 8.08bb。補到梅花更有把握，還擋住 A☘️K☘️ 這類已經成花的對手。這些好處過牌時也用得到。',
@@ -179,6 +197,13 @@ export const hijackTurnLessons=[
       ],chart:chart('HJ 全下比過牌多賺或少賺多少？',()=>leads.flatMap((id,i)=>[
         'AhJc','AcJh'
       ].map(c=>[potName(i)+' '+boardText(c),gain(id,c,'RAI')])),'兩種底池都用自己的過牌 EV 當基準。換桌後 BTN 翻前與翻牌留下的牌也不同，所以不能只靠全下占底池幾成解釋所有差異。',null,'bb')},
+      {title:'再把 QQ 放回跟注範圍，驗算這筆全下值多少',paragraphs:[
+        '面對 HJ 推 19.9bb，Q❤️Q🔷 只跟約 37%，Q❤️Q☘️ 每次都跟。前面讓 A❤️J☘️ 試打這兩手 QQ，現在知道了，對自己最難打的那一手反而比較容易碰到。',
+        '也別把「沒有 Q☘️」都當成棄牌。換成 Q♠️Q❤️，跟注率就有約 92%。兩組沒梅花的 QQ，跟注比棄牌分別差約 0.02bb、好約 0.04bb，都接近打平。解算收斂也可能影響這些混合頻率。帶 Q☘️ 的那手跟注卻能多賺約 8.05bb，這個差異才值得特別記。',
+        '拿 A❤️J☘️ 推，有約四成直接收走 22.7bb。其餘六成被跟，只分到約 17% 的 62.5bb，扣掉新推的 19.9bb，平均每次被跟會少約 9.26bb。兩種結果按比例加起來，全下約值 3.42bb。',
+        'A☘️J❤️ 推更常讓對手棄牌，被跟也更能打。全下約值 8.08bb，卻不能因此說它更需要推。還記得它過牌就有多少嗎？8.06bb。這才是拿來比較的起點。',
+      ],chart:chart('HJ 推 19.9bb，BTN 的棄牌率和 HJ 被跟後的勝率',()=>foldAndEquity(shove,['AhJc','AcJh']),
+        '一組 AJ 各看兩個比例。前者決定多常直接拿走底池，後者決定被跟時分到多少。兩者不用加到 100%。',['fold','call','fold','call'])},
     ],
     rule:'評估先推的候選牌時，先算還有多少後手，再拿一組可能接推的超對換花色。比較自己被跟還能靠什麼贏，也要算過牌保留了多少價值。',
     transfer:'如果兩桌翻牌都過牌，還能把 A❤️J☘️ 列在主動全下裡嗎？',
@@ -187,7 +212,7 @@ export const hijackTurnLessons=[
   {
     id:'hijack-turn-flush',title:'同樣有 94% 勝率，BTN 拿 K 高同花怎麼忽然想過牌？',
     tags:['ChipEV','30bb','HJ','BTN','SRP','3bet','轉牌','同花','順子'],
-    ...lesson('Kc7c',behind[1],behind[0],...leads,...low.map(checked),...lowBets,...low.map(bothCheck).map(checked)),
+    ...lesson('Kc7c',behind[1],behind[0],...leads,...low.map(checked),...lowBets,...low.map(bothCheck).map(checked),quarter),
     intro:'30bb，HJ 開到 2.1bb，BTN 拿 K☘️7☘️。翻前平跟那桌，翻牌 7🔷6☘️5☘️，BTN 打 2.2bb 被跟。另一桌 BTN 加到 6.3bb 被跟，翻牌打 3.8bb 也被跟。兩桌轉牌都發 9☘️，HJ 再過牌。',
     question:'同樣從頂對加同花聽牌變成 K 高同花，兩桌都只剩不到 6% 的底池會分給對手。哪一桌更需要趁現在收錢？',
     feedback:'平跟局幾乎每次都繼續打。3bet 局卻有約 93% 過牌。要比較這兩手牌，先把「現在就輸」跟「河牌才會被反超」分開，再算如果少打一街，最後還要打多大。',
@@ -216,7 +241,8 @@ export const hijackTurnLessons=[
         const hands=['Ac8c','Ac2c','6h6d','Th8h'];
         const rates=showdownRates(nodes[behind[1]].board,'Kc7c',hands);
         return hands.map((c,i)=>['對 '+boardText(c),pct(rates[i])]);
-      },'固定雙方底牌後，河牌還有 44 張。面對暗三條，讓對手免費看牌有風險。面對 T 高順，考量的是他現在比較願意付，還是等河牌再付。',null,'%',0)},
+      },'固定雙方底牌後，河牌還有 44 張。面對暗三條，讓對手免費看牌有風險。面對 T 高順，考量的是他現在比較願意付，還是等河牌再付。',null,'%',0),
+        riverStudy:{board:nodes[behind[1]].board,seats:['BTN','HJ'],hands:[['Kc7c','Qc8c'],['Th8h','6h6d','Ac2c']],initial:'7s'}},
       {title:'對手分走的那 6%，到底來自哪些牌？',paragraphs:[
         '假設底池統一換算成 100bb，轉牌以後不再下注。對每一組 HJ 的底牌發完 44 張河牌，再乘上它占整個過牌範圍的比例。把同一類的結果加起來，就知道這群牌總共能分走多少。',
         '平跟局的 HJ 合計能分走約 5.68bb，其中光 A 高同花就拿了 3.83bb。這些牌大多已經贏你，現在打大也保護不了。3bet 局合計約 5.82bb，暗三條卻從原本只拿 0.37bb，變成能拿 1.46bb。',
@@ -236,6 +262,14 @@ export const hijackTurnLessons=[
         const {pot,left}=price(id),bet=i?5.7:3.65;
         return [[potName(i)+' 過牌',pct(left/pot)],[potName(i)+' 打 '+bet,pct((left-bet)/(pot+2*bet))]];
       }),'這裡只算雙方都願意付錢時的底池大小。河牌若是第四張梅花，原本打算拿順子付錢的人也可能改變主意。',null,'%',0)},
+      {title:'轉牌打 5.7bb，遇到 HJ 過牌全下要怕什麼？',paragraphs:[
+        '把剛才四組牌放回 HJ 的位置。原本一張河牌都贏不了 K☘️7☘️ 的 T❤️8❤️ 有八成多會推，還能追葫蘆的 6❤️6🔷 每次都推。兩手已經領先的 A 高同花呢？都只跟。',
+        '看見對手全下，很容易先想到自己輸給哪些花。但這裡暗三條可以向一對和聽牌收錢，也有機會讓對手放棄河牌反超的機會。A 高同花比較不怕免費看牌，跟注還能留下對方沒成對的詐唬。',
+        '假設 BTN 拿 K☘️7☘️ 打了這一注。照 HJ 實際推的範圍來算，BTN 還有約 90% 勝率。連打這一注更常見的 A☘️9♠️，被推時也有約 38%。此時補 14.2bb 爭 62.5bb，只需要約 23%。光靠牌面有三張梅花，很容易多棄一手頂對加大聽花。',
+        '再試一張容易數錯的河牌。回到前面 44 張河牌的圖，把 BTN 換成 Q☘️8☘️，對手仍拿 6❤️6🔷。河牌 7☘️ 讓暗三條做成葫蘆，卻也讓 BTN 做成同花順。兩手同花都只輸九張，少掉的那張 7，原因完全不同。',
+      ],chart:chart('BTN 打 5.7bb，HJ 各有多常過牌全下？',()=>['Th8h','6h6d','Ac2c','Ac8c'].map(c=>[
+        boardText(c),rate(quarter,c,'RAI')
+      ]),'HJ 面對的是整個下注範圍。T❤️8❤️ 跟注和推的 EV 差不到 0.01bb。BTN 的 K☘️7☘️ 只有 1.3% 打這個尺寸，不能當成常見的下注牌。','jam','%',0)},
     ],
     rule:'拿強牌想慢打，先找會被河牌嚇跑的付錢對象，再找能免費反超你的牌。最後從後手回推，確認少打一街會不會讓最後一注大到很難收。',
     transfer:'還是 BTN 拿 K☘️7☘️，若翻牌雙方都過牌，9☘️ 發下來 HJ 再過，3bet 局還會這麼常慢打嗎？',

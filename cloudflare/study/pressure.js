@@ -185,11 +185,19 @@ export function pressurePath(t,h,v,metric,final){
   return ['pressure',t.id,h,v].join('/')+suffix+timeline;
 }
 
+// A standalone bubble table has no trajectory. A stale id must never
+// silently select one of the standard 30bb arrangements at that stage.
+export function pressureTable({id,track,remaining}){
+  const rows=strategyTables();
+  if(id!==undefined)return rows.find(t=>t.id===id);
+  if(track)return rows.find(t=>t.field===1000&&t.track===track&&t.remaining===remaining);
+}
+
 export function pressurePreset(parts){
   if(!Array.isArray(parts)||!parts.every(p=>typeof p==='string'))return null;
   const [kind,id,h,v,metric]=parts;
   if(kind!=='pressure'||h===v||![h,v].every(x=>/^[0-7]$/.test(x)))return null;
-  const t=strategyTables().find(t=>t.id===id);
+  const t=pressureTable({id});
   if(!t)return null;
   const final=t.stage==='FT'&&parts.at(-1)!=='timeline';
   const pressureMetric=metric==='bf'?'bf':'rp';
@@ -220,8 +228,7 @@ function board(t,final,state){
 }
 
 export function explore(el,final,preset){
-  const pool=strategyTables().filter(t=>t.field===1000&&t.track);
-  let t=preset?.id?tables.find(x=>x.id===preset.id):preset?pool.find(x=>x.track===preset.track&&x.remaining===preset.remaining):pool.find(x=>final?x.stage==='FT'&&x.track==='far':x.remaining===152&&x.track==='near');
+  let t=pressureTable(preset??(final?{track:'far',remaining:8}:{track:'near',remaining:152}));
   if(!t){el.textContent='尚未收錄這個階段的完整配置。';return;}
   const strategy={spot:preset?.spot,hand:preset?.hand,metric:preset?.metric};
   const rotation={};
@@ -281,7 +288,7 @@ export function explore(el,final,preset){
       t=tables.find(x=>x.id===value);
       if(!final)strategy.spot=undefined;
     }
-    else if(k==='track')t=pool.find(x=>x.track===value&&x.remaining===t.remaining);
+    else if(k==='track')t=pressureTable({track:value,remaining:t.remaining});
     else{
       const field=k==='field'?+value:t.field;
       if(k==='shape')state.shape=value;

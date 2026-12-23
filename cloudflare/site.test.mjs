@@ -8,6 +8,8 @@ import {matching} from './study/learning.js';
 import {census} from './study/coverage.js';
 import {bookDepths,openingID} from './study/opening-book.js';
 import {openingState} from './study/opening.js';
+import {pairBooks} from './study/opening-pair-display.js';
+import {classes,classSize} from './study/hand-classes.js';
 import nodes from './study/data.js';
 import {replay} from './study/notation.js';
 
@@ -170,13 +172,34 @@ test('the map and articles use a small independent script with its own cache val
   assert.ok(Buffer.byteLength(source)<128*1024,'the reader must not include the library or solver snapshots');
 });
 
-test('the shipped replay projection preserves every lesson scenario and all opening mixes without carrying hand EVs',async()=>{
+function checkPair(spec,model){
+  const {actor,depth}=nodes[spec.multi];
+  const {seat,hand}=model;
+  assert.deepEqual([seat,model.depth,hand],[actor,depth,spec.hand]);
+  const decoded=pairBooks(model);
+  assert.equal(decoded.length,2);
+  for(const [i,id] of [spec.multi,spec.single].entries()){
+    const {actions,hands}=nodes[id],book=decoded[i];
+    assert.equal(model.books[i].hands,undefined,id);
+    assert.deepEqual(book.actions.map(a=>a.code),actions.map(a=>a.code),id);
+    assert.deepEqual(Object.keys(book.hands).sort(),[...classes].sort(),id);
+    assert.deepEqual(book.hands[hand].freq,hands[hand].freq,id);
+    assert.equal(book.reach[hand]??classSize(hand),hands[hand].reach,id);
+    const fold=actions.findIndex(a=>a.code==='F');
+    const ev=hands[hand].ev;
+    const deltas=ev.flatMap((v,k)=>k===fold?[]:[+(v-ev[fold]).toFixed(5)]);
+    const start=classes.indexOf(hand)*deltas.length;
+    assert.deepEqual(book.ev.slice(start,start+deltas.length),deltas,id);
+  }
+}
+
+test('each shipped replay omits hand EVs and carries the right opening ladder or pair of trees',async()=>{
   for(const l of library){
     if(!l.nodeIds?.length)continue;
     const page=await (await open('/study/lesson/'+l.id)).text();
     const payload=page.match(/<script type="application\/json" id="reader-data">([^<]+)<\/script>/);
     assert.ok(payload,l.id);
-    const {rows,opening,lesson:{nodeIds}}=JSON.parse(payload[1]);
+    const {rows,opening,openingPairs,lesson:{nodeIds}}=JSON.parse(payload[1]);
     const [first,...rest]=nodeIds;
     assert.equal(first,l.replayFrom??l.nodeIds[0],l.id);
     const remaining=l.nodeIds.slice();
@@ -185,7 +208,15 @@ test('the shipped replay projection preserves every lesson scenario and all open
     assert.deepEqual(rest,remaining,l.id);
     assert.deepEqual(rows.map(replay),nodeIds.map(id=>replay(nodes[id])),l.id);
     assert.ok(rows.every(n=>!n.hands),l.id);
+    const pairs=l.sections.flatMap(s=>s.openingPair?[s.openingPair]:[]);
+    assert.equal(openingPairs?.length??0,pairs.length,l.id);
+    pairs.forEach((p,i)=>checkPair(p,openingPairs[i]));
+    if(pairs.length&&!l.openingStudy&&l.id!=='core-rfi'){
+      assert.equal(opening,undefined,l.id);
+      continue;
+    }
     if(l.topic!=='rfi'&&!l.openingStudy)continue;
+    assert.ok(opening,l.id);
     const positions=l.openingStudy?[l.openingStudy.seat]:nodes['c30-UTG'].positions.slice(0,-1);
     const replayNodes=openingState(l,opening).nodes;
     for(const book of ['multi','single'])for(const d of bookDepths(book))for(const p of positions){
@@ -234,10 +265,22 @@ test("a selected spot can be read as markdown with fold and call equity context,
 
 test('LLM index links to decision catalogues and selected charts with working deep links',async()=>{
   const index=await (await open('/study.md')).text();
-  for(const key of ['ChipEV-30','reports','pressure','equity','postflop','PKO']){
+  for(const key of ['ChipEV-30','reports','flops','pressure','equity','postflop','PKO','approach']){
     const path='/study/index/'+key+'.md';
     assert.ok(index.includes(path));
     const doc=await (await open(path)).text();
+    if(key==='approach'){
+      const interactive=path.slice(0,-3);
+      const page=await (await open(interactive)).text();
+      const sample=doc.match(/\((https:\/\/[^)]+\/BB-vs-UTG-2-4\.5-15-jam\/180\/[^)]+)\.md\)/);
+      assert.ok(sample);
+      assert.ok(page.includes('href="'+sample[1]+'"'));
+      for(const file of [path,interactive]){
+        const head=await open(file,'HEAD');
+        assert.equal(head.status,200);
+        assert.ok(head.headers.get('etag'),file);
+      }
+    }
     const links=[...doc.matchAll(/\(https:\/\/ai-poker-wizard\.app(\/study\/[^)]+\.md)\)/g)];
     assert.ok(links.length>2);
     if(key==='ChipEV-30')assert.ok(doc.includes('/spot/d30-CO-SB-2.md'));
@@ -251,6 +294,25 @@ test('a family article includes the matching BB report and embedded equity data'
   assert.equal(res.status,200);
   const doc=await res.text();
   assert.ok(doc.includes('/flop/30/BTN/ip/families/mono/bet')&&doc.includes('/equity/'));
+  const links=[...doc.matchAll(/\/study\/(flop\/[^)]+)\.md\)/g)].map(m=>m[1]);
+  assert.deepEqual(links,['flop/30/BTN/ip/families/mono/bet']);
+  assert.ok(doc.includes('/study/index/flops.md'));
+});
+
+test('a text-only reader can start with the flop directory and follow a priced seat to a different decision',async()=>{
+  for(const url of ['/llms.txt','/study/llms.txt','/study']){
+    const map=await (await open(url)).text();
+    assert.ok(map.includes('/study/index/flops.md'),url);
+  }
+  const index=await (await open('/study/index/flops.md')).text();
+  assert.match(index,/0\.9375%/);
+  assert.ok(!index.includes('/flop/10/CO/'));
+  const href='/study/flop/17/UTG+1/bb/cuts/all/bet.md';
+  assert.ok(index.includes(href));
+  const report=await (await open(href)).text();
+  assert.ok(report.includes('/study/flop/17/UTG+1/bb/cuts/all/eq.md'));
+  assert.ok(report.includes('/study/flop/17/UTG+1/ip/cuts/all/bet.md'));
+  assert.equal((await open('/study/index/flops/unlisted.md')).status,404);
 });
 
 test('the first document and Markdown explain a rare min-open, and no report is invented for a jam-only seat',async()=>{

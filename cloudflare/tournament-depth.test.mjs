@@ -68,16 +68,16 @@ test('BB calls more often with 77 and ATo when a mixed stack BTN jams despite th
   check('ft-between',{3:[0,97.8,0,100]});
 });
 
-test('equal-stack pressure is linked to the same BTN hand at 180, 160 and 152 players, plus UTG as control',()=>{
+test('equal-stack pressure and a 2bb ChipEV baseline use the same BTN hand from 25% to 15.2% left, plus UTG as control',()=>{
   const {focus,nodeIds}=lessons.find(l=>l.id==='bubble-clock');
   assert.equal(focus,'K5o');
-  const openers=nodeIds.slice(0,4),responses=nodeIds.slice(4);
-  assert.deepEqual(openers.map(id=>pct(id,a=>a.code==='R2',focus)),[0,.3,30.5,0]);
+  const openers=nodeIds.slice(0,6),responses=nodeIds.slice(6);
+  assert.deepEqual(openers.map(id=>pct(id,a=>a.code==='R2',focus)),[0,0,0,.3,30.5,0]);
   assert.deepEqual(responses.map(id=>nodes[id].parent),openers);
-  assert.deepEqual(responses.map(id=>pct(id,a=>a.code==='C','96o')),[0,59.8,100,0]);
+  assert.deepEqual(responses.map(id=>pct(id,a=>a.code==='C','96o')),[100,0,0,59.8,100,0]);
 });
 test('falling BB pressure does not make the TT shove a closer substitute for flatting at 32bb effective',()=>{
-  check('bubble-two-blinds',{2:[-.0004,-.02209,-.02589]});
+  check('bubble-two-blinds',{2:[.06435,-.0004,-.02209,-.02589]});
 });
 test('A5s faces lower equity but higher call EV when it switches from the covering BTN to the short SB',()=>{
   // The two opening ranges now use every hand's exact shove frequency.
@@ -96,7 +96,7 @@ test('BB shove weights against CO isolate the small-pair exception to the low ag
 test('the larger 15bb opening branch adds just over eight nominal KQo calls for BB',()=>{
   const {focus,nodeIds}=lessons.find(l=>l.id==='bubble-steal');
   assert.equal(focus,'76s');
-  assert.deepEqual(nodeIds.slice(6,8).map(id=>pct(id,a=>a.code==='C','KQo')),[0,67.9]);
+  assert.deepEqual(nodeIds.filter(id=>id.endsWith('-BB-BTN-jam')).slice(-2).map(id=>pct(id,a=>a.code==='C','KQo')),[0,67.9]);
 });
 
 test('sixteen players left, equal-stack LJ separates a near-indifferent 55 from 44 and 66',()=>{

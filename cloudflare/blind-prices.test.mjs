@@ -80,7 +80,10 @@ test('100bb AJs clears 81/201, but losing suitedness or removing just the A4s sh
 test('a seat change in a blind price lesson opens the specified live holding at the correct decision',()=>{
   const section=blindLessons.slice(blindLessons.findIndex(l=>l.id==='core-bvb-limp-back')+1,
     blindLessons.findIndex(l=>l.id==='core-bvb-reopen'));
-  assert.equal(section.length,6);
+  assert.deepEqual(section.map(l=>l.id.slice('core-bvb-'.length)),[
+    'queen-jack','jack-ten','king-jack','seven-price','limp-kq','limp-nine',
+    'limp-ace-king','deep-deuces','deep-ace-jack',
+  ]);
   for(const l of section){
     const {nodeIds,examples}=lessonStudy(l).controls;
     assert.equal(new Set(nodeIds).size,nodeIds.length);

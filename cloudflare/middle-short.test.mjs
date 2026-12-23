@@ -202,7 +202,7 @@ test('a 25bb blind can 3bet both T9s and A9o yet only T9s reaches showdown again
   const id='middle-short-price';
   assert.deepEqual(values(id,0),[100,100,18.4,47.5,0,0]);
   assert.deepEqual(values(id,1),[18.4,27,54.6,84.6,5.4,10]);
-  assert.deepEqual(values(id,2),[46.86,49.78,21.8,19.49]);
+  assert.deepEqual(values(id,2),[46.85,49.77,21.8,19.48]);
   assert.deepEqual(values(id,3),[33.79,37.13,32.72]);
   assert.deepEqual(values(id,4),[40.4,25.79,19.78,28.06,45.37,64.04]);
   assert.deepEqual(values(id,5),[1.399,.467]);

@@ -8,6 +8,8 @@
 
 [12 月 20 日的審閱紀錄](handoffs/2026-12-20-mtt-review.md) 對應第一版。[12 月 23 日的基礎課改版](handoffs/2026-12-23-mtt-course.md)涵蓋等碼翻前、非對稱碼量、賽程中的 ICM、決賽桌、PKO、翻牌與轉牌。[位置與碼量比較](handoffs/2026-12-23-mtt-matchups.md)整理開池、面對開池、決賽桌與翻牌家族的對照案例。非盲位學習不開放先入池 limp 的翻前樹。盲戰保留補盲、再加注與全下等實際分支。
 
+[12 月 23 日的學習路徑與交接](handoffs/2026-12-23-mtt-range-path.md)整理 274 篇基礎課的分段、進階範例、報表涵蓋範圍和暫停進度。
+
 ## 分享與 AI 閱讀
 
 頁首只有一個「複製文章」按鈕。文章頁複製完整推導和圖表的 Markdown，保留作者設定的起點。獨立工具會依網址還原手牌、位置和圖表設定。分享特定一手牌時，可複製獨立工具的網址。網站不呼叫模型或傳送訪客輸入。
@@ -123,6 +125,8 @@ uv run python scripts/agent_change_guard.py --base origin/main
    - `scripts.study_check_reach` 對原清單中部分缺牌的 IP 報表，逐一比對同局、同翻牌的先行者原解。只有每張缺牌都確定沒有過牌組合，才將其餘牌面另列。先在公開資料夾外產出，再以同樣參數加 `--verify` 比對，最後檢查公開欄位並放進 `report-checks.json`。`--require-complete` 要求每條候選路徑都有證據。`matchups.json` 保留原始缺漏狀態。位置矩陣和跨深度折線僅使用完整報表。個別摘要依實際涵蓋的牌面及其花色組合數計算，保留權益合計異常的提示。
 5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非等碼 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。
    - `scripts.study_final_tables` 以 `--field 200 --matched --mode both --scope open` 核對同座位、相同碼量的決賽桌開池。`--bubble --pressure --modes <本人賽事目錄>` 另查非等碼泡沫桌的泡沫係數與雙向風險溢價，`--bubble` 核對開池。三個任務分開指定 `--output`，以 `--dry-run` 先盤點，再以 `--cache-only` 讀本機，授權時才用 `--fill --limit N`。保存每批對應的證據檔，重播同一批 `--verify` 成功後才 `--publish`。只發布已驗證的完整桌型，沒有接推資料的座位不借用別桌。
+   - `scripts.study_final_tables --scope return --mode chip --table 17257 --opener CO --details --dry-run --output /tmp/ft-co-return.json` 列出 CO 開池、其餘玩家棄牌、BB 再加注後輪回 CO 的決策。`--table` 一律填 ICM 桌號，這裡配對到 20bb 的 ChipEV 桌 7927。`--opener` 和 `--actor` 都指開池者。僅列開池與 BB 原生回應均有完整逐手資料的路徑，沿用既有 ID，不補查上游或延伸 limp。`--scope all` 仍停在首輪防守，`--same-price` 限 `key`、`defend`。
+   - 依 `--details` 的 ID 重複指定 `--decision ft-7927-CO-BB-R2-R6 --decision ft-7927-CO-BB-R2-RAI`，可只取 BB 加到 6bb 與全下的兩條回應。任一 ID 不符就整批停止。開池至 BB 再加注之間的任一已知行動頻率在 0.5% 以下（含）會標成 `rare`，僅在指定該 ID 時讀快取或排入查詢。重播和合併沿用同一 `--output`，`--publish` 須移除篩選參數。
    - `scripts.study_expand_tables --approach` 檢查上述五個階段三組碼量的翻前逐手資料。`scripts.study_approach_actions` 核對等碼 2bb 的大盲回應、BTN 再行動及每桌 BB 面對 BTN 4bet 的原生分支。兩者預設離線，按需指定 `--cache-dir`。只在完整核對後以 `--write` 匯出。`--live` 會對缺少的翻前決策發出請求，間隔至少 20 秒。不要和其他取解程序並行。
    - `scripts.study_approach_actions --scope five` 只核對 BB 5bet 全下後的 BTN。等碼 30bb 的 ChipEV 小 4bet 太稀，低於權重門檻的分支不當成棄牌。
    - `scripts.study_open_defences` 重播 315 個首輪決策，其中 42 個沿用已收錄的節點。先用 `--order position --details` 檢查，指定 `--opener`、`--actor` 或 `--stage` 可縮小範圍。`--cache-only` 只接受完全相符的解，`--fill` 需設定 `--limit`，中斷後用相同的 `--output` 續跑。

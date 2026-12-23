@@ -86,16 +86,22 @@ function track(rates){
     .map(k=>`<i style="--tone:${colors[k]};flex:${rates[k]}"></i>`).join('');
 }
 
-function grid(s){
-  const n=source(s);
-  const tones=Object.values(colors);
+export function openingCell(n,name){
+  const r=parts(n,name);
+  const main=Object.keys(r).sort((a,b)=>r[b]-r[a])[0];
+  const solid=r[main]===1;
+  const kind=main==='open'?'raise':main;
+  return {
+    label:name+'，'+mix(n,name),mode:solid?kind:'mixed',fold:kind==='fold',ink:colors[main],
+    body:name+(solid?'':rangeMix(Object.keys(colors).map(k=>r[k]),Object.values(colors)))
+  };
+}
+
+export function openingGrid(n,selected){
   return ranks.map(name=>{
-    const r=parts(n,name);
-    const main=Object.keys(r).sort((a,b)=>r[b]-r[a])[0];
-    const solid=r[main]===1;
-    const kind=main==='open'?'raise':main;
-    return `<button type="button" data-slot="${name}" tabindex="${name===s.key?0:-1}" aria-pressed="${name===s.key}"
-      aria-label="${name}，${mix(n,name)}" data-mix="${solid?kind:'mixed'}" ${kind==='fold'?'data-fold':''} style="--ink:${colors[main]}">${name}${solid?'':rangeMix(Object.keys(colors).map(k=>r[k]),tones)}</button>`;
+    const c=openingCell(n,name);
+    return `<button type="button" data-slot="${name}" tabindex="${name===selected?0:-1}" aria-pressed="${name===selected}"
+      aria-label="${c.label}" data-mix="${c.mode}" ${c.fold?'data-fold':''} style="--ink:${c.ink}">${c.body}</button>`;
   }).join('');
 }
 
@@ -110,7 +116,7 @@ export function openingMap(s){
     <div class="opening-tools">${s.control}<button type="button" data-example="UTG,30">回到 Multi · UTG 30bb · ${s.key}</button></div>
     <div class="open-positions" role="group" aria-label="開池位置">${s.seats.map(p=>`<button type="button" data-open="${p}" aria-pressed="${p===s.seat}">${p}</button>`).join('')}</div>
     <div class="open-legend" aria-label="整個範圍的行動分配">${legend(source(s))}</div>
-    <div class="open-range hand-matrix range-actions" role="group" aria-label="選擇起手牌">${grid(s)}</div>
+    <div class="open-range hand-matrix range-actions" role="group" aria-label="選擇起手牌">${openingGrid(source(s),s.key)}</div>
     <small>上方是整個範圍的比例。底色代表最常用的行動，色條顯示混合比例。選一格，再換位置或碼量。</small>
     <output aria-live="polite">${detail(s)}</output>
   </div>
@@ -236,7 +242,7 @@ export function enableOpening(el,lesson,s,show,onChange){
       });
       root.querySelectorAll('[data-open]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.open===s.seat));
       root.querySelector('.open-legend').innerHTML=legend(source(s));
-      gridEl.innerHTML=grid(s);
+      gridEl.innerHTML=openingGrid(source(s),s.key);
       root.querySelector('output').innerHTML=detail(s);
     }
     onChange?.(s);

@@ -37,3 +37,27 @@ test('chip comparison fixes stacks and opening size, yet preserves the changed r
   assert.equal(nodes['s17636-BB-BTN'].actions[2].code,'R5');
   assert.equal(nodes['t17636-BB-BTN'].actions[2].code,'R4');
 });
+
+test('BB calls the same 14bb against two different effective all-ins, and the smaller pairs occupy a different share',()=>{
+  assert.deepEqual(chart('ft-cover',3),[28.83,0,5.79,4.7]);
+  assert.deepEqual(chart('ft-cover',4),[0.30844,-0.17933,-0.11942,0.32535]);
+});
+test('a 3bet to 4bb is a separate alternative for TT and 99',()=>{
+  assert.deepEqual(chart('ft-defend',4),[.07138,.00226,.00277,.00113]);
+});
+test('the blocker comparison removes folds as well as calls before dividing',()=>{
+  assert.deepEqual(chart('ft-four',4),[38.67,34.99,44.9,41.7,36.04]);
+  assert.deepEqual(chart('ft-four',5),[.0826,.10115,.0006,-.00136,-.24248]);
+});
+test('holding T9s removes a T from both weaker and stronger Tx',()=>{
+  assert.deepEqual(chart('ft-short',4),[36.51,31.99,34.29,40.04]);
+  assert.deepEqual(chart('ft-short',5),[.23368,-.07711,-.35758,-.51937]);
+});
+test('K5o has its highest showdown equity where it never flats, and a larger 3bet must risk more',()=>{
+  assert.deepEqual(chart('ft-tables',4),[42.55,41.42,41.77,39.65]);
+  assert.deepEqual(chart('ft-tables',5),[31.72,55.75,66.09]);
+  for(const key of ['t17636','ift','t17657']){
+    const l=finalLessons.find(l=>l.id==='ft-tables');
+    assert.ok(l.nodeIds.includes(key+'-BTN-BB3'));
+  }
+});

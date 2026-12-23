@@ -1,6 +1,9 @@
 import nodes from '../../data.js';
 import pressure from '../../icm.json' with {type:'json'};
 import {gap,pct} from '../../frequency.js';
+import {chart as evidence} from '../../lesson-chart.js';
+import {rate} from '../../third-weights.js';
+import {jointFolds} from '../preflop/joint-folds.js';
 import {opposition} from '../../opposition.js';
 
 const equal=['t17311','t17468','t17257'];
@@ -8,6 +11,13 @@ const btn=equal.map(k=>k+'-BTN');
 const defend=equal.map(k=>k+'-BB-BTN');
 const catchJam=defend.map(k=>k+'-jam');
 const reraise=equal.map(k=>k+'-BTN-BB3');
+const small=equal.map(k=>'ft-'+k.slice(1)+'-BTN-SB-R2');
+const smallCatch=equal.map((k,i)=>'ft-'+k.slice(1)+'-BTN-SB-R'+nodes[btn[i]].depth);
+const catchHands=['77','ATo','AJo'];
+const blindPairs=(a,b,hands,value)=>a.flatMap((first,i)=>[first,b[i]].map(id=>{
+  const {depth,actor}=nodes[id],h=hands?.[i];
+  return [depth+'bb '+actor+(h?' '+h:''),value(id,h)];
+}));
 const tags=['決賽桌','ICM','10bb','15bb','20bb','BTN','BB'];
 const jam=a=>a.jam&&a.code.startsWith('R');
 const code=c=>a=>a.code===c;
@@ -18,6 +28,9 @@ const against=(id,h,action='C')=>opposition(nodes[id],h).find(g=>g.code===action
 const connectors=['98s','87s','76s'];
 const bb=defend[2],chip='c20-BB-BTN',four='t17257-BB-BTN4';
 const mixed='t17687-BTN',mixedChip='s17687-BTN';
+const single10='ft-8065-BTN',singleJam=single10+'-BB-RAI',singleOpen=single10+'-BB-R2';
+const single20='ft-7927-BTN-BB-R2',jamBlinds=[catchJam[2],'t17687-BB-BTN-jam'];
+const percent=x=>+(100*x).toFixed(2);
 function pressureRows(){
   const table=pressure.find(t=>t.id==='t17687');
   const seat=p=>nodes[mixed].positions.indexOf(p);
@@ -27,7 +40,7 @@ function pressureRows(){
 export const shortFinal=[
   {
     id:'ft-size',focus:'A9o',title:'等碼決賽桌從 20bb 變 10bb，為什麼 BTN 能玩更多牌？',
-    tags:[...tags,'Open jam'],nodeIds:[...btn,...catchJam,...defend,'t17468-BTN-BB3-jam'],
+    tags:[...tags,'Open jam'],nodeIds:[...btn,...catchJam,...defend,'t17468-BTN-BB3-jam',smallCatch[1]],
     intro:'千人賽決賽桌剩八家，大家籌碼都一樣。假設下一級盲注直接翻倍，原本整桌 20bb 變成 10bb。獎金沒變，BTN 後面也還是兩家，能沿用原本的開池範圍嗎？',
     question:'10、15、20bb，哪一桌 BTN 第一家入池會玩最多牌？',
     feedback:'10bb 約玩 49.4%，15bb 約玩 40.2%，20bb 只剩 36.5%。這三桌 BTN 對大盲的風險溢價卻一樣，都是約 13.13 個百分點。',
@@ -53,10 +66,26 @@ export const shortFinal=[
         '假設 SB 已經蓋牌，只看 BB 接推的範圍。扣掉 BTN 的底牌再依組數加權，98s、87s、76s 被接的估算勝率分別約 33.3%、33.0%、33.0%。既然差得這麼少，換個方向看，哪一手能減少被跟的機會？',
         'BB 拿 77 全蓋，88 約八成接，99 全接。BTN 拿 76s，這三種口袋對裡只擋到原本就不接的 77。換成 87s，少掉三種 88，按八成的跟注率折算，少約 2.4 組。再換成 98s，除了擋 88，又多擋了三組會接的 99。',
         '盲注再升一級，大家都剩 10bb。BB 的 77 這次全接，87s 也能擋到一部分會接推的 77。上一桌拿著 7 沒什麼幫助，現在就有用。要把這種選牌方式搬到別桌，得重新找一次對手最小會接的對子。',
-        '這是能從 BB 的範圍驗證的一項好處。要解釋 BTN 整個推牌決定，還得把小盲先接的情況、兩盲都跟的情況，以及小開後的價值一起納入。',
+        '先把盲注調回 15bb，往前退一步。小盲才是第一個要決定是否跟注的人。剛才那張 8，到了小盲還有沒有用？',
       ],chart:{...chart('固定 BTN 這手牌，大盲還能接推的估算組數',
         connectors.map(h=>[h,+against(catchJam[1],h).weight.toFixed(2)]),' 組'),colors:'call',
         insight:'三手被接後的勝率幾乎一樣，98s 卻能拿掉五組多的大盲跟注。先找到對手最小會接的口袋對，就知道哪張連牌開始有阻擋價值。'}},
+      {title:'同一張 8，怎麼只擋到大盲？',paragraphs:[
+        '小盲一樣有 15bb，卻要先決定跟不跟，後面還坐著大盲。拿 88 直接接，EV 比棄牌少約 0.217，小盲每次都蓋。拿 99 才會每次都接。',
+        '所以按鈕拿 87s，只能少遇到大盲拿 88 接。換成 98s，多出來的 9 同時擋到小盲和大盲各三組願意接的 99。這兩家不能同時分到同一張 9，下一步還得把相撞的發牌拿掉。'
+      ],chart:evidence('BTN 推 15bb，扣掉手牌後，小盲還有幾組會接？',()=>connectors.map(h=>[h,+against(smallCatch[1],h).weight.toFixed(2)]),
+        '面對小盲，87s 跟 76s 一樣，擋不到接推的牌。拿 98s 才少遇到三組。','call',' 組')},
+      {title:'把兩盲放回同一副牌，能不能直接拿到 2.5bb？',paragraphs:[
+        '先固定按鈕的 9♠️8♠️。剩下五十張，發給小盲兩張，有 1,225 種發法。每一種再從四十八張裡發兩張給大盲，有 1,128 種。拿小盲棄牌的比例，乘上小盲棄牌後大盲也會蓋的比例。把所有合法的發法平均起來。',
+        '如果各自算完就把兩家的棄牌率相乘，98s 會得到約 85%。扣掉兩家用了同一張牌的情況，約 84.91%。這一桌差距很小，但這個算法也能用來檢查其他手牌。'
+      ],chart:evidence('15bb 的按鈕直接推，兩盲都蓋的估計機會',()=>connectors.map(h=>[
+        h,percent(jointFolds(smallCatch[1],catchJam[1],[h[0]+'s',h[1]+'s']))
+      ]),'假設三手都推，並沿用原解的兩盲回應。這裡算了兩盲不能共用一張牌，沒利用前面五家蓋牌的資訊。','fold')},
+      {title:'直接收池只差半個百分點，為什麼不能一起推？',paragraphs:[
+        '拿 98s 和 87s 比，兩盲都蓋的機會只差約 0.45 個百分點。可是兩手都靠近能不能推的分界，差一點就換邊。把全下跟直接棄牌的 EV 畫在同一張圖上，會比看兩手一個幾乎全推、一個完全不推，容易理解得多。',
+        '這個比較說明 98s 多了一項好處。它沒有把兩家都跟的結果拆出來，也沒有單獨改掉阻擋效果再求解，因此不能把兩手全部的 EV 差距都算在這 0.45 個百分點上。'
+      ],chart:evidence('按鈕推 15bb 的 EV 減掉直接蓋牌的 EV',()=>connectors.map(h=>[h,gap(btn[1],h,'R15','F')]),
+        '等對手把 88 從跟注改成蓋牌時，先重新數手上的 8 還擋得到誰，再考慮同花連張要不要調整。',null,' GTOW EV')},
     ],
     rule:'盲注一漲，先重算無人抵抗能拿到自己籌碼的幾成，再看邊界牌要換尺寸還是退出範圍。',
     transfer:'87s 在 10bb 直接推，到了 20bb 是不是只要改成開小就好？',
@@ -64,7 +93,7 @@ export const shortFinal=[
   },
   {
     id:'ft-catch',focus:'ATo',title:'BTN 推過來，BB 的 ATo 到幾個盲要放掉？',
-    tags:[...tags,'ChipEV','接全下'],nodeIds:[...catchJam,'c10-BB-BTN',...btn,'c10-BTN'],
+    tags:[...tags,'ChipEV','接全下'],nodeIds:[...catchJam,'c10-BB-BTN',...btn,'c10-BTN',single10,singleJam,singleOpen,defend[0],...smallCatch],
     intro:'決賽桌八人等碼，BTN 直接推，SB 蓋。BB 已經放了 1bb，拿到 ATo。整桌各有 10bb、15bb、20bb 時，這手牌都能接嗎？',
     question:'只比較這三個深度，哪一桌 ATo 會接，往下一格 A9o 就蓋？',
     feedback:'10bb 兩手都接。15bb 只接 ATo。20bb 兩手都蓋。先算不同深度跟注各要補多少，再看 BTN 拿哪些牌推。',
@@ -76,7 +105,7 @@ export const shortFinal=[
         '把 20bb 的推牌表攤開，A9s 幾乎全推，AJo 也幾乎全推，夾在中間的 ATs、ATo 卻都小開。這對拿 ATo 的大盲有什麼影響？他還有機會壓住 A9s，卻得面對幾乎全數留下的 AJo。原始組數一邊只有四組，另一邊有十二組。',
       ],chart:chart('BB 面對 BTN 全下的跟注比例',[...series(catchJam,call,'A9o'),...series(catchJam,call,'ATo')])},
       {title:'把碼量固定在 10bb，拿掉獎金試一次',paragraphs:[
-        '同樣八家各 10bb、BTN 推、SB 蓋，ChipEV 的大盲約接 30.6%，決賽桌只接 11.5%。回頭看 BTN，ChipEV 直接推 37.6%，決賽桌還稍微增加到 40.8%。如果只看對方推得更寬就跟著多接，調整的方向會剛好相反。',
+        '同樣八家各 10bb、BTN 推、SB 蓋。先看提供多種下注尺寸的 ChipEV 解，大盲約接 30.6%，決賽桌只接 11.5%。回頭看 BTN，ChipEV 直接推 37.6%，決賽桌還稍微增加到 40.8%。如果只看對方推得更寬就跟著多接，調整的方向會剛好相反。',
         '例如 66，ChipEV 接比蓋多 2.117bb，決賽桌同一條線卻是純蓋。等碼打光，輸了拿第八名，贏了有四分之一籌碼，卻還沒拿到冠軍獎金。這兩個結果的獎金價值不對稱，兩套解裡 BTN 的推牌組成也跟著改變。',
         '等額輸贏時，泡沫因子（BF）約 1.71，打平要約 63.1% 勝率，比五成多出的 13.1 個百分點叫風險溢價。實際上 BB 蓋掉還有 9bb，跟贏拿 21.5bb。相對於蓋牌，跟輸少 9bb，跟贏多 12.5bb，輸贏金額不同，不能直接把 41.9% 加上 13.1 個百分點當成精確答案。',
       ],chart:chart('同樣 10bb，BB 整體接推比例',[['ChipEV',pct('c10-BB-BTN',call)],['決賽桌',pct(catchJam[0],call)]])},
@@ -89,6 +118,31 @@ export const shortFinal=[
         [1,2].flatMap(i=>['A9o','ATo'].map(h=>[nodes[btn[i]].depth+'bb '+h,
           +(100*against(btn[i],h,nodes[btn[i]].actions.find(jam).code).eq).toFixed(2)]))),colors:null,
         insight:'四個數字全部超過五成，BB 卻只接其中一手。BB 的牌力要和跟輸的代價一起看，不能把五成當成決賽桌的跟注線。'}},
+      {title:'同樣 10bb，換一套籌碼解，66 仍然能接嗎？',paragraphs:[
+        '前面拿決賽桌跟提供多種下注尺寸的 ChipEV 解比。這一次兩邊都改用每一步只有一種非全下尺寸的解。按鈕能開 2bb 或直接推。籌碼解直接推 33.45%，跟剛才的 37.6% 差了四個多百分點。',
+        '再看大盲。兩套籌碼解都接三成左右，66 仍然全接。這套跟比蓋多 2.49bb。決賽桌大盲卻只接一成多，66 跟比蓋少約 0.284 個 GTOW EV 單位。'
+      ],chart:evidence('單一尺寸的兩張 10bb 桌，按鈕推多少、大盲接多少？',()=>[
+        ['籌碼 BTN 推',rate(single10,'RAI')],['決賽桌 BTN 推',rate(btn[0],'R10')],
+        ['籌碼 BB 接',rate(singleJam,'C')],['決賽桌 BB 接',rate(catchJam[0],'C')]
+      ],'按鈕推得更多，大盲接得更少。改用另一套籌碼解對照，兩家的調整方向都保留下來。',['jam','jam','call','call'])},
+      {title:'66 接不起 10bb，遇到 2bb 卻可以自己推？',paragraphs:[
+        '只改按鈕的動作。按鈕先開到 2bb，大盲拿 66 不只可以補 1bb，還有約六成會推。按鈕的牌已經換了一批，推回去也多了對方可能棄牌的好處。',
+        '把這兩條路分開記。自己推，按鈕還得判斷要不要補 8bb。對方先推，跟注只能去攤牌。這一桌的 66 面對小開，平跟的 EV 甚至比推多約 0.005，頻率和 EV 的小落差可能受收斂影響。'
+      ],chart:evidence('大盲拿 66，面對不同開池尺寸，有多常打光 10bb？',()=>[
+        ['對 2 籌碼推',rate(singleOpen,'RAI','66')],['對 2 決賽桌推',rate(defend[0],'R10','66')],
+        ['對推籌碼接',rate(singleJam,'C','66')],['對推決賽桌接',rate(catchJam[0],'C','66')]
+      ],'前兩列是大盲主動全下，後兩列是大盲跟注全下。同樣打光，對方還有沒有機會蓋是關鍵差別。',['jam','jam','call','call'])},
+      {title:'同樣一手牌，坐到小盲還敢不敢接？',paragraphs:[
+        '按鈕直接推，把大盲比較靠近分界的三手牌拿出來。10bb 看 77，15bb 看 ATo，20bb 看 AJo。每桌八人都等碼，只換成你坐小盲，輪到你先表態。',
+        '10bb 的 77 在小盲全蓋，15bb 的 ATo 接一半多，20bb 的 AJo 也只偶爾接。大盲面對同一個按鈕推，這三手卻都能全接。'
+      ],chart:evidence('按鈕推滿。小盲先決定，大盲只看小盲已蓋的情況',()=>blindPairs(smallCatch,catchJam,catchHands,(id,h)=>rate(id,'C',h)),
+        '每兩列一組，固定碼量、推的人和手牌。只有大盲能確定自己一跟，就跟按鈕單挑。','call')},
+      {title:'少付半個盲，差多少？',paragraphs:[
+        '以 15bb 為例。小盲要再付 14.5bb。假設大盲棄牌，最後底池 32bb，籌碼門檻約 45.3%。換成小盲先棄牌，大盲補 14bb 爭 31.5bb，門檻約 44.4%。',
+        '兩邊差不到一個百分點。更重要的是，小盲決定跟的當下，還不知道大盲會不會也跟。決賽桌只要跟輸就可能出局，遇到多一副牌時，中一對 A 也更有機會輸踢腳。',
+        '再看 20bb 的 AJo。小盲跟與蓋的差距只有約 0.0002，大盲跟卻多約 0.20。複習時先記住大盲這一側很有理由跟，小盲則在邊界上。兩個位置的價格和身後人數一起改變，無法只從圖上分出各占多少。'
+      ],chart:evidence('同樣三組邊界牌，跟注比棄牌多多少 EV？',()=>blindPairs(smallCatch,catchJam,catchHands,(id,h)=>gap(id,h,'C','F')),
+        '15bb 的小盲 ATo 也接近打平。對手的推牌範圍有變化，先檢查這些邊界牌。',null,' GTOW EV')},
     ],
     rule:'先用死錢算籌碼價格，然後查對方真的用哪些牌推。接輸會出局時，再把跟贏、跟輸、蓋牌後的籌碼各換成獎金期望。',
     transfer:'10bb 既然 A9o 都能接，A5s 有同花又能成小順，要不要一起接？',
@@ -96,10 +150,10 @@ export const shortFinal=[
   },
   {
     id:'ft-resteal',focus:'TT',title:'BB 的 TT，10bb 推、15bb 跟、20bb 又推？',
-    tags:[...tags,'3bet jam','ChipEV'],nodeIds:[...defend,chip,...reraise,...equal.map(k=>k+'-BTN-BB3-jam'),btn[1],btn[2]],
+    tags:[...tags,'3bet jam','ChipEV'],nodeIds:[...defend,chip,single20,...small,...reraise,...equal.map(k=>k+'-BTN-BB3-jam'),btn[1],btn[2]],
     intro:'等碼決賽桌，BTN 開到 2bb，SB 蓋，BB 拿 TT。籌碼從 10bb 增加到 20bb，能不能找出一條分界，夠深就改成平跟？',
     question:'哪一個深度，BB 拿 TT 幾乎全部只補 1bb？',
-    feedback:'10bb 約八成推，15bb 全跟，20bb 又有將近八成推。假設三桌都簡化成平跟，哪一桌真的會少賺很多？',
+    feedback:'10bb 約八成推，15bb 幾乎全跟，20bb 又有將近八成推。假設三桌都簡化成平跟，哪一桌真的會少賺很多？',
     sections:[
       {title:'想簡化 TT 的打法，哪個選擇代價最小？',paragraphs:[
         '只看 TT，先把 15bb 和 20bb 兩個深度擺在一起。15bb 平跟後還有 13bb 可以打，20bb 平跟後還有 18bb，為什麼多了 5bb 反而更常推？',
@@ -109,7 +163,7 @@ export const shortFinal=[
         '到了 20bb，66 有超過一半小開，但面對 BB 直接推又會蓋。要理解 TT 為什麼換打法，得把 BTN 小開後會接推和會蓋的牌分開，再跟 BB 平跟後能從這些牌拿到的價值比較。',
       ],chart:chart('BB 拿 TT 對 BTN 開 2bb 的直接推比例',series(defend,jam,'TT'))},
       {title:'同樣是 20bb，A5s 跟 66 的調整方向卻相反',paragraphs:[
-        '固定 20bb。BB 拿 66 在 ChipEV 全推，到了決賽桌卻全跟。A5s 在 ChipEV 全跟，到了決賽桌反而推約 82%。只用「決賽桌少打光」這條原則，這兩手至少會判斷錯一手。',
+        '固定 20bb。先看提供多種下注尺寸的 ChipEV 解。BB 拿 66 全推，到了決賽桌卻全跟。A5s 在 ChipEV 全跟，到了決賽桌反而推約 82%。只用「決賽桌少打光」這條原則，這兩手至少會判斷錯一手。',
         'A5s 會把對方 AA 從 6 組減到 3 組，AKo 從 12 組減到 9 組。66 沒擋到這些牌。兩套解裡都有這個效果，差別在於 BTN 願意拿哪些牌接。決賽桌 BTN 小開面對推，只有約 21.1% 跟。若跟注範圍裡大 A 和大對占比高，擋到這些牌就可能特別有用。',
         '再看選錯行動的成本。決賽桌 A5s 推比跟只多 0.00223，66 推卻比跟少 0.04232。兩套解的 BB 小 3bet 尺寸也不同，ChipEV 加到 6bb，決賽桌加到 5bb。這次固定了碼量和開池大小，後續可選的動作仍有差。',
       ],chart:chart('20bb 大盲面對 2bb，兩手牌的直接推比例',['66','A5s'].flatMap(h=>[chip,bb].map(k=>[h+(k===chip?' 籌碼':' 決賽桌'),pct(k,jam,h)])))},
@@ -126,6 +180,29 @@ export const shortFinal=[
       ],chart:{...chart('20bb 大盲推回去，估算 BTN 小開後的跟注率',
         ['66','A5s'].map(h=>[h,+(100*against(equal[2]+'-BTN-BB3-jam',h).share).toFixed(2)])),colors:'call',
         insight:'擋掉約十二組跟注，跟注率卻只差兩個百分點。估計一次全下能打蓋多少牌，得同時重算會跟和會蓋的組數。'}},
+      {title:'換一套同樣是 20bb 的籌碼解，結論還在嗎？',paragraphs:[
+        '只改看另一套每一步提供單一非全下尺寸的解。八家一樣各有 20bb，按鈕開到 2bb，小盲蓋。大盲一樣能加到 6bb 或推滿。這時直接推的比例從前面那套的 16.59% 降到 14.79%。',
+        '總量有差，TT、66 卻都還是全推，A5s 也都只跟。看下面的圖，推比跟多多少個大盲，正值代表推比較好。即使理論上的混合頻率不容易記，至少能先確定這三手牌在兩套籌碼解裡都站在同一邊。',
+        '這張圖只把推拿來跟平跟比。66 和 TT 也能再加到 6bb，拿 66，推比加到 6bb 多約 0.073bb，拿 TT 則多約 0.068bb。把其中一手從推改成小加，跟從推改成平跟，代價相差很多。'
+      ],chart:evidence('20bb 單一尺寸籌碼解，大盲推比平跟多多少？',()=>['TT','66','A5s'].map(h=>[h,gap(single20,h,'RAI','C')]),
+        '66 如果把決賽桌的平跟帶回這裡，每次大約少賺 0.78bb。A5s 反過來改成推，差距只有約 0.05bb。',null,'bb')},
+      {title:'回到決賽桌，若只能先修正一手，挑哪一手？',paragraphs:[
+        '現在把問題倒過來。只算籌碼時，兩手口袋對都推，A5s 只跟。整套直接搬到這張決賽桌，大盲拿 TT 還有推，A5s 少賺約 0.002，66 直接推卻少了約 0.042。',
+        '可以把三手牌放在一起記。66 已經有一對，能夠便宜保留落後它的牌，又不想在對手只用大對和高張跟注時打光。TT 能被一些更小的對子接。A5s 雖然未成對，卻能擋到願意打光的 AA 和 AK。'
+      ],chart:evidence('20bb 決賽桌，同樣把直接推的 EV 減掉平跟的 EV',()=>['TT','66','A5s'].map(h=>[h,gap(bb,h,'R20','C')]),
+        '這張的單位是獎金解的 GTOW EV。只在同一張圖裡比較代價，跨圖看方向有沒有改變。',null,' GTOW EV')},
+      {title:'66 在大盲全跟，坐到小盲也照做嗎？',paragraphs:[
+        '按鈕開 2bb，換成小盲。10bb 的 66 不只沒有推，連跟都放棄。15bb 卻有九成五推，20bb 更幾乎全推。大盲面對這三次小開，反而是最短的那桌最常推。',
+        '小盲補 1.5bb 以後還要等大盲表態。大盲可以跟進來，也可以加注，讓你得再想一次要不要繼續。大盲自己只補 1bb 就能確定看到翻牌。兩家放棄平跟的代價原本就不同。',
+        '回到 10bb 的小盲。按鈕這時只剩 8.58% 會開小。66 直接推比蓋少約 0.10，平跟也少約 0.057。原本在 15bb 好用的推，往下少了五個盲，兩條繼續的路都變得不值得走。'
+      ],chart:evidence('按鈕開 2bb，兩盲各自拿 66 反推的比例',()=>blindPairs(small,defend,null,id=>rate(id,'R'+nodes[id].depth,'66')),
+        '每桌的大盲都只看小盲已蓋牌的局面。10bb 的小盲 66 不推是因為放棄了，15bb 的大盲 66 不推則是幾乎全跟。','jam')},
+      {title:'把最容易記反的 15bb 單獨拿出來',paragraphs:[
+        'TT 在大盲約 99.99% 平跟，小盲卻有 92% 推。66 的分工也一樣。這一桌兩家都能加到 4bb 或直接推 15bb，連選項大小都相同。',
+        '看大盲那兩格，TT 改推少約 0.032，66 少約 0.011。換到小盲，兩手都是推比跟好。若坐錯位置還照剛才的方式打，整組口袋對的打法就會顛倒。'
+      ],chart:evidence('15bb 決賽桌，口袋對推比跟多多少 EV？',()=>['TT','66'].flatMap(h=>[small[1],defend[1]].map(id=>[
+        [nodes[id].actor,h].join(' '),gap(id,h,'R15','C')
+      ])),'小盲推可以讓大盲考慮放棄，平跟則把這個決定留給大盲。大盲最後行動，沒有這項額外的好處。',null,' GTOW EV')},
     ],
     rule:'想簡化混合策略，先查慣用的動作比最佳選擇少多少 EV。即使三桌的推牌率差很多，也可能只有一桌選錯比較傷。',
     transfer:'如果 BB 在 15bb 拿 TT 改成小 3bet 到 4bb，會比直接推少損失一點嗎？',
@@ -134,7 +211,7 @@ export const shortFinal=[
   {
     id:'ft-five',focus:'K5o',title:'決賽桌 20bb，BB 拿 K5o 竟然加到 5bb？',
     tags:['決賽桌','ICM','20bb','BB','BTN','3bet','4bet'],
-    nodeIds:[bb,reraise[2],four,four+'-jam',...reraise.slice(0,2),btn[2]],
+    nodeIds:[bb,reraise[2],four,four+'-jam',...reraise.slice(0,2),btn[2],small[2]],
     intro:'八人決賽桌等碼 20bb，BTN 開到 2bb，小盲蓋。大盲拿 AKo 常常 3bet 到 5bb，拿 K5o 竟然也有四成多用同一個尺寸。換一張高一點的踢腳呢？',
     question:'其他條件不變，K5o 換成 K8o，BB 小 3bet 的比例會怎麼變？',
     feedback:'K5o 約 42.2% 加到 5bb，K8o 只剩 4.2%。頻率差了十倍，兩手牌放棄平跟的代價也差這麼多嗎？',
@@ -164,6 +241,18 @@ export const shortFinal=[
         ['對 10 再推',+against(four,'AA','R20').weight.toFixed(2)],['對 20 跟',+against(four+'-jam','AA').weight.toFixed(2)]
       ],' 組'),colors:['jam','call'],
         insight:'兩個尺寸都能打蓋 K5o，只有小尺寸還留得住部分會推來偷池的牌。從這群牌找，才看得出 AA 留給對手最後一次加注機會的價值。'}},
+      {title:'同樣是 K5o，小盲加到 4.5bb 也有用嗎？',paragraphs:[
+        '換到小盲，按鈕還是開 2bb。小盲可以加到 4.5bb，剛好跟大盲加到 5bb 一樣，都要再放 4bb。手上的 K 也一樣能擋到按鈕的 KK 和 AK。',
+        '但小盲的 K5o 每次都蓋。若改成 K5s，卻幾乎全加到 4.5bb。大盲剛好反過來，小加的牌是不同花的 K5o，同花的 K5s 放在推跟之間。'
+      ],chart:evidence('按鈕開 2bb，小盲加到 4.5bb 或大盲加到 5bb 的比例',()=>['K5o','K5s'].flatMap(h=>[
+        ['SB '+h,rate(small[2],'R4.5',h)],['BB '+h,rate(bb,'R5',h)]
+      ]),'兩個尺寸都要再付 4bb。小盲還得經過大盲這一關，大盲動手的時候則只剩按鈕。','raise')},
+      {title:'K5s 在大盲很少小加，因為小加會輸嗎？',paragraphs:[
+        '沒有。K5s 在大盲加到 5bb，期望值比直接蓋牌多約 0.051。只是平跟能多約 0.110，推更有約 0.114。願意拿去平跟或全下的牌，就不必勉強塞進小加的範圍。',
+        '小盲的 K5s 呢？跟比蓋低約 0.005，推比蓋低約 0.010。只剩加到 4.5bb 能贏過蓋牌，這個尺寸自然留下來。面對兩種都能小加的位置，先查另外兩條路有沒有更好的去處。'
+      ],chart:evidence('先跟棄牌比，小盲和大盲拿 K5 小加的 EV',()=>['K5o','K5s'].flatMap(h=>[
+        ['SB '+h,gap(small[2],h,'R4.5','F')],['BB '+h,gap(bb,h,'R5','F')]
+      ]),'四格裡，小加比蓋牌賺最多的 BB K5s，實際上一點都不用這個尺寸。',null,' GTOW EV')},
     ],
     rule:'學小 3bet 時，先把被推要蓋跟被推要接的牌各挑一手。最容易犯的大錯往往在付了第一筆錢以後。',
     transfer:'假設 BB 拿 K5o 加到 5bb，只有對方蓋牌才會贏，一旦對方繼續就損失全部新增投入。46% 的蓋牌率夠嗎？',
@@ -198,6 +287,23 @@ export const shortFinal=[
       ],chart:{...chart('BTN 推 20bb，小盲蓋，BB 接推比例',
         ['77','ATo'].flatMap(h=>[[h+' 等碼',pct(catchJam[2],call,h)],[h+' 非等碼',pct('t17687-BB-BTN-jam',call,h)]])),colors:'call',
         insight:'整體只多接約兩個百分點，兩手邊界牌卻幾乎整格換了打法。拿 22 推時，放進來的 77 和 ATo，對自己的威脅也不一樣。'}},
+      {title:'拿 22，哪一桌被大盲接了反而比較有勝算？',paragraphs:[
+        '先做一個假設。即使在非等碼桌，按鈕也拿 22 推，小盲蓋，大盲照原來的方式接。這樣可以單獨看大盲的反應。原解的按鈕拿 22 每次都棄牌。',
+        '手上兩張 2 擋不到對手拿來跟的 77、ATo。扣掉這兩張牌，非等碼桌的大盲比較常接。可是只看真的被接的情況，22 的攤牌權益反而從約 36% 上升到近 38%。',
+        '把新加入的兩手牌拆開看就清楚了。22 對 77 估計只有約 18%，對 ATo 卻有約 52%。前者多出來不到六組，後者卻多了將近十二組。'
+      ],chart:evidence('固定按鈕拿 22，估計大盲接的機會和被接後的權益',()=>[
+        ...jamBlinds.map(id=>[nodes[id].depth+'bb 接推',percent(against(id,'22').share)]),
+        ...jamBlinds.map(id=>[nodes[id].depth+'bb 被接',percent(against(id,'22').eq)])
+      ],'前兩列是大盲接的機會，後兩列是按鈕被接後能分到的底池比例。只扣按鈕手牌，沒有推算前面棄掉的牌。',['call','call',null,null])},
+      {title:'多了六組大口袋對，怎麼還比較少撞到大對子？',paragraphs:[
+        '20bb 等碼桌，大盲拿來接推的口袋對約四十二組，全部接推的牌約九十組。換到 17bb 那桌，口袋對多到約四十八組，接推的牌卻增加到約一百一十六組。分子變大了，分母長得更快。',
+        '所以如果只記得「現在連 77 都接」，會高估被接時碰到更大口袋對的機會。這時要再加回兩個考量。第一，對手接得更常，你直接拿走盲注的機會變少。第二，小盲有 26bb，他還沒蓋牌時，事情跟這個假設不一樣。',
+        '現在可以排除一種直覺上的解釋。22 從全推變成全蓋，並非因為被大盲接時變得更難贏。只看這一項，勝率甚至稍微高了一點。'
+      ],chart:evidence('在大盲已經跟注的牌裡，有多少是比 22 大的口袋對？',()=>jamBlinds.map(id=>{
+        const group=against(id,'22');
+        const pairs=group.kept.filter(x=>x.name.length===2&&x.name!=='22').reduce((s,x)=>s+x.w,0);
+        return [nodes[id].depth+'bb 大盲',percent(pairs/group.weight)];
+      }),'兩桌都先假設小盲棄牌。這兩個比例描述大盲已經接下來的牌，無法直接換算成按鈕推比蓋多賺多少。')},
     ],
     rule:'把覆蓋關係往兩邊算。自己輸了會剩多少，對手如果接輸又會剩多少。再用同一組籌碼的 ChipEV 解查哪些差別在獎金加入以前就存在。',
     transfer:'這桌如果只有 BB 跟，BTN 推 20bb 以後看見的最後底池是不是 41.5bb？',

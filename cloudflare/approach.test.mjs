@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
+import {actionKind} from './study/strategy-profile.js';
 import {approachCases,approachState,approachPath,inspectApproach,conditionalMix} from './study/approach-model.js';
 
 const resolve=path=>approachState(path.split('/'));
@@ -78,7 +79,16 @@ test('every published stage comparison resolves to an exact table, actor and han
   for(const path of cases){
     const s=resolve(path);
     assert.equal(approachPath(s),path);
-    assert.notEqual(s.current.id,s.reference.id);
+    if(s.points.length===1){
+      assert.ok(s.defence||s.extra);
+      assert.equal(s.ref,'only');
+      assert.equal(s.reference,undefined);
+    }else assert.notEqual(s.current.id,s.reference.id);
+    for(const point of [s.current,s.reference].filter(Boolean)){
+      const h=point.node.hands[s.hand];
+      assert.ok(h?.reach>0&&h.freq.some(x=>x>0),path+' '+point.id);
+      assert.ok(point.node.actions.some(a=>actionKind(a)===s.metric),path+' '+s.metric);
+    }
     for(const p of s.points){
       assert.deepEqual(nodes[p.id].stacks,nodes[s.current.id].stacks);
       assert.equal(nodes[p.id].actor,nodes[s.current.id].actor);

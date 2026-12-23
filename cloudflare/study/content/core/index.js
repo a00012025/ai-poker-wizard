@@ -23,8 +23,13 @@ import {bubbleBlinds} from './bubble-blinds.js';
 import {squeezeResponses} from './squeeze-responses.js';
 import {defenceLessons} from './defence-lessons.js';
 import {middleOpener} from './middle-short-aces.js';
+import {middleDeepBasics} from './middle-deep-basics.js';
+import {middleNines} from './middle-deep-nines.js';
 import {middleBlind} from './middle-short-blind.js';
 import {aceCaller} from './ace-caller.js';
+import {aceMix} from './ace-mix.js';
+import {aceKicker} from './ace-kicker.js';
+import {aceProtect} from './ace-protect.js';
 import {boardLessons} from './board-lessons.js';
 import {finalCross} from './final-cross.js';
 import {finalDepth} from './final-field-depth.js';
@@ -36,13 +41,16 @@ import {kingChecks} from './turn-king-checks.js';
 import {kingBetCore} from './turn-king-bets.js';
 import {turnBarrels} from './turn-barrels.js';
 import {singleOpenings} from './single-openings.js';
+import {openingControls} from './opening-controls.js';
 import {turnRaises} from './turn-raises.js';
+import {coldField} from './cold-field.js';
 import {fieldResponses} from './field-responses.js';
 import {mixedBets} from './mixed-bets.js';
 import {familyGuides} from './family-guides.js';
 import {mixedFour} from './mixed-four.js';
 import {responseRanges} from './response-ranges.js';
 import {blindBridge} from './blind-bridge.js';
+import {smallBlindFlops} from './sb-flat-flops.js';
 import {turnTrap} from './turn-trap.js';
 import {tournamentBoundaries} from './tournament-boundaries.js';
 
@@ -101,7 +109,7 @@ const boundaries=topic=>tournamentBoundaries.filter(l=>l.topic.startsWith(topic)
 export const chapters=[
   chapter('1','等碼翻前','從開池到盲戰',
     '先讓八個人坐一樣深。同一手牌從前位拿到後位，再把碼量從深換成淺，看看哪些牌會換打法。',
-    decisionUnits(equalCourse,blindLessons,rfiLessons,openingShifts,defenceLessons,squeezeResponses,singleOpenings,fieldResponses,responseRanges)),
+    decisionUnits(equalCourse,blindLessons,rfiLessons,openingShifts,defenceLessons,squeezeResponses,singleOpenings,openingControls,fieldResponses,coldField,responseRanges)),
   chapter('2','非對稱碼量','誰能贏走多少籌碼',
     '你和開池者都有 30bb，後面卻坐著一個 10bb 的小盲。他推進來，哪些人還能再加注？',
     decisionUnits(stacksCourse,asymLessons,shortBlindTables,boundaries('chip_'))),
@@ -116,7 +124,7 @@ export const chapters=[
     formatUnits(bountyLessons,{pko:'賞金換算與等碼對抗','pko-open':'非等碼開池與再加注','pko-bubble':'泡沫期與決賽桌'},boundaries('pko'))),
   chapter('4','翻牌攻防','範圍如何碰上牌面',
     '回到單挑 ChipEV。從翻前行動還原兩家的牌，換位置、換底池，看誰有理由先下注。',
-    decisionUnits([...flopCourse,fourbetPrimer],fourbetAces,boardLessons,aceCaller,middleBlind,middleOpener,familyGuides,blindBridge,threeAceKing,bbThreeRanges)),
+    decisionUnits([...flopCourse,fourbetPrimer],fourbetAces,boardLessons,aceCaller,aceMix,aceProtect,aceKicker,middleBlind,middleOpener,middleDeepBasics,middleNines,familyGuides,smallBlindFlops,blindBridge,threeAceKing,bbThreeRanges)),
   chapter('5','轉牌與綜合應用','跟著上一街的行動讀牌',
     '同一張翻牌，分別走過雙方過牌、下注跟注、過牌加注。再換一張轉牌，追蹤上一街留下來的牌。',
     decisionUnits(turnCourseCore,turnChecks,turnBarrels,turnRaises,turnTrap,aceFourCore,kingChecks,kingBetCore,mixedBets,mixedFour))

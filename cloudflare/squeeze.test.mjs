@@ -145,3 +145,9 @@ test("30bb overcall chart pairs each open and flat with the same seat folding in
   assert.equal(net(late,"22"),1.611);
   assert.equal(ev(late,"22","RAI"),1.897);
 });
+
+test("PKO 66 collects fewer uncontested pots but meets a weaker small-blind call after BTN folds",()=>{
+  const charts=squeeze.find(l=>l.id==='squeeze-bounty').sections.map(s=>s.chart.rows.map(r=>r[1]));
+  assert.deepEqual(charts[4],[74.32,69.83]);
+  assert.deepEqual(charts[5],[38.18,37.47,44.22,52.12]);
+});

@@ -2,6 +2,7 @@ import nodes from "../../data.js";
 import {pct,gap} from "../../frequency.js";
 import {chart as figure} from "../../lesson-chart.js";
 import {percent,shareOf,versus} from "../core/defence-ranges.js";
+import {onFlop} from "./flop-showdown.js";
 
 const seat = (depth, pos) => "c" + depth + "-" + pos;
 const jam = action => action.jam;
@@ -472,6 +473,19 @@ export const depthCourse = [
           ])),
           insight:"BTN 在 100bb 整體平跟更多，KJo 卻跟得更少。拿 ATo 開池要估被跟的代價，先把可能同中頂對的 AQo 和 AJo 挑出來看。"
         }
+      },
+      {
+        title: "對方多跟了 AQo，中 A 就一定更難打嗎？",
+        paragraphs:[
+          "假設 UTG 拿 A♠️T🔷 開，只有 BTN 跟。翻牌 A☘️7🔷2❤️。扣掉自己的 A 和桌上一張 A，AQo 還有六種花色配法。40bb 乘上 65.5% 的平跟率，約 3.93 組。100bb 乘上 88%，增加到 5.28 組。",
+          "但同花的 AQ 和 AJ 呢？40bb 的 BTN 兩手都全跟，100bb 只剩 47% 和 68.5% 跟。連不同花 AJ 一起算，這四格合計竟然從約 12.34 組減到 11.97 組。整段平跟範圍還從約 170 組擴到 186 組。"
+        ],
+        chart:figure("UTG 拿 ATo 中頂對，對 BTN 平跟的牌發完轉河",()=>
+          [40,100].flatMap(d=>{
+            const id="d"+d+"-UTG-BTN-2";
+            return [[d+"bb 原本",onFlop(id,"C","Ac7d2h","AsTd")],
+              [d+"bb 少 AQo",onFlop(id,"C","Ac7d2h","AsTd",["AQo"])]];
+          }),"抽掉 AQo，兩桌的 ATo 都更有利。但比完整範圍，100bb 在這張牌面反而略高。這裡同一手牌的花色平均分配，假設兩家不再下注。後手深時，一旦落後要再付多少錢，光靠攤牌權益還看不出來。")
       },
       {
         title: "整體開得更寬，哪些牌卻賺得更少？",

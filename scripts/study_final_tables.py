@@ -1,4 +1,4 @@
-"""Preview FT decisions or --bubble first-in/pressure data. Only --fill can go live."""
+"""Preview regular or --pko FT decisions or --bubble data. Only --fill goes live."""
 
 import argparse
 import json
@@ -26,16 +26,25 @@ from src.study.bubble_tables import (
 )
 from src.study.expand_tables import _exact
 from src.study.final_tables import SCOPES, SEATS, FinalQueue, pairings, select
+from src.study.pko_final_tables import PkoQueue, pko_matches, published_final_ids
 from src.study.preflop_cache import cached_preflop
 
 
 def _options(argv):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--table", type=int, action="append", help="ICM table ID")
     parser.add_argument(
+        "--table", type=int, action="append", help="Native tournament table ID"
+    )
+    tournament = parser.add_mutually_exclusive_group()
+    tournament.add_argument(
         "--bubble",
         action="store_true",
         help="Regular 1,000-entry, 152 left, asymmetric 20/30/40bb tables. Missing ICM opens only.",
+    )
+    tournament.add_argument(
+        "--pko",
+        action="store_true",
+        help="1,000-entry PKO final tables. Extend published openings in an independent checkpoint.",
     )
     parser.add_argument(
         "--pressure",
@@ -64,7 +73,18 @@ def _options(argv):
         "--scope",
         choices=SCOPES,
         default="open",
-        help="open = first in; key = blinds vs UTG, CO, BTN or SB; defend = all first replies; all = opens and replies",
+        help="open = first in; key = blinds vs UTG, CO, BTN or SB; defend = all first replies; all = opens and first replies; return = opener vs a verified BB 3bet or explicit SB branch",
+    )
+    parser.add_argument(
+        "--decision",
+        action="append",
+        help=(
+            "With --scope return only. Repeat exact IDs for a batch. After an SB raise, "
+            "select ft-<table>-<opener>-SB-<open>-<raise>-BB first, then the same ID "
+            "ending in -F instead of -BB if BB can fold. For SB limp vs BB raise, "
+            "select ft-<table>-SB-BB-C-<raise>. With --pko, append the exact 4bet "
+            "and BB 5bet jam prices to the BB 3bet route."
+        ),
     )
     parser.add_argument("--cache-dir", type=Path, action="append")
     parser.add_argument(
@@ -96,24 +116,25 @@ def _options(argv):
         help="Fetch missing decisions only; stop on 429 or denial",
     )
     args = parser.parse_args(argv)
+    if args.decision and args.scope != "return":
+        parser.error("--decision requires --scope return")
     if args.pressure and not args.bubble:
         parser.error("--pressure requires --bubble")
     if args.modes and not args.pressure:
         parser.error("--modes requires --pressure")
     if args.bubble and (args.scope != "open" or args.mode == "chip" or args.same_price):
         parser.error("--bubble supports ICM openings only")
+    if args.pko and (args.mode != "both" or args.matched or args.same_price):
+        parser.error("--pko has no regular ICM or ChipEV comparison")
     if args.pressure and (args.actor or args.opener or args.cache_dir):
         parser.error("--pressure uses whole tables and local mode metadata")
     if args.pressure:
         args.modes = args.modes or Path(".game_modes_cache.json")
     if not args.output:
-        name = (
-            "bubble-pressure"
-            if args.pressure
-            else "bubble-opens"
-            if args.bubble
-            else "final-tables"
-        )
+        if args.bubble:
+            name = "bubble-pressure" if args.pressure else "bubble-opens"
+        else:
+            name = "final-pko" if args.pko else "final-tables"
         args.output = Path(f"/tmp/study-{name}.json")
     if args.publish:
         if (
@@ -246,18 +267,23 @@ def _replay(args, revision):
     target = FOLDER / "tournament.json" if args.bubble else FINAL
     released = files.get(target, {})
     catalogue, pressure = FOLDER / "solutions.json", FOLDER / "icm.json"
-    originals[catalogue], originals[pressure] = (
-        catalogue.read_bytes(),
-        pressure.read_bytes(),
-    )
-    data, rows = json.loads(originals[catalogue]), json.loads(originals[pressure])
+    originals[catalogue] = catalogue.read_bytes()
+    data = json.loads(originals[catalogue])
+    if not args.pko:
+        originals[pressure] = pressure.read_bytes()
+        rows = json.loads(originals[pressure])
     if args.bubble:
         matches = bubble_pairs(data)
         known_pressure(matches, rows)
         q = BubbleQueue(matches, base, released)
     else:
-        matches = pairings(data, rows)
-        q = FinalQueue(select(matches), base, published=released)
+        published = published_final_ids(released, pko=args.pko)
+        if args.pko:
+            matches = pko_matches(data)
+            q = PkoQueue(matches, base, published=published)
+        else:
+            matches = pairings(data, rows)
+            q = FinalQueue(select(matches), base, published=published)
     selected = _selection(matches, args)
     pairs = None
     if args.same_price:
@@ -299,6 +325,7 @@ def main(argv=None, *, provider=None):
         "pairs": pairs,
         "openers": args.opener,
         "actors": args.actor,
+        "decisions": args.decision,
     }
     if not any(q.schedule(**filters)):
         raise ValueError("No FT decisions for selection")
@@ -363,6 +390,8 @@ def main(argv=None, *, provider=None):
         if write:
             save()
     rows = list(q.schedule(**filters))
+    if args.scope == "return":
+        selected = {s.table for s in rows}
     for tier in ("1000", "200", "chip"):
         n = sum(t.tier == tier for t in selected)
         if n:

@@ -35,10 +35,11 @@ test('Comparisons start with a 200-entry opening, a matched ChipEV reference and
     assert.equal(example(group[0]),hand);
     assert.equal(featuredStrategy(l).link,l.strategyStudy);
     assert.equal(new Set(ids).size,ids.length);
-    for(const n of group){
+    for(const [i,n] of group.entries()){
       assert.ok(n.hands[example(n)]?.reach>0,id);
       if(n.line[0].includes('R')||n.line[0].includes('C')){
-        assert.equal(n.gametype,'MTTGeneral_ICM8m1000PTFT',id);
+        const players=ids[i].startsWith('ft-'+tid+'-')?200:1000;
+        assert.equal(n.gametype,'MTTGeneral_ICM8m'+players+'PTFT',id);
       }
     }
   }
@@ -50,7 +51,9 @@ test('Equal risk premiums allow a depth reversal with offsetting entrants and ex
   assert.deepEqual(values('depth',2),[36.84,27.96]);
   assert.deepEqual(values('depth',3),[.02169,.05474,.10867]);
   assert.deepEqual(values('depth',4),[38.55,29.4,29.86]);
-  assert.deepEqual(values('depth',5),[-.01256,-.00125,.01071,.00539]);
+  assert.deepEqual(values('depth',5),[40.03,83.65,85.13,85.13]);
+  assert.deepEqual(values('depth',6),[37.87,32.73,39.46,33.69]);
+  assert.deepEqual(values('depth',7),[-.01256,-.00125,.01071,.00539]);
 });
 
 test('A3o contributes more combinations than K2s despite the smaller frequency change',()=>{
@@ -105,4 +108,33 @@ test('30bb SB can decline the raise with more than forty percent raw equity',()=
   assert.deepEqual(values('nine',3),[47.78,52.83,58.31,60.78]);
   assert.deepEqual(values('nine',4),[-.29623,-.13655,-.05465,.10361]);
   assert.deepEqual(values('nine',5),[-.00121,-.00399,-.00661,.00909]);
+});
+
+test('Q5s two blind fold estimates respect SB then BB order and identify field-specific passing hands',()=>{
+  assert.deepEqual(values('queen',6),[42.7,41.71,85.34,86.2]);
+  assert.deepEqual(values('queen',7),[56.47,0,80.72,4.63]);
+  for(const key of ['queen','depth']){
+    for(const sizing of [2,10,15])for(const seat of ['SB','BB']){
+      assert.ok(lesson(key).nodeIds.includes('ft-18776-BTN-'+seat+'-R'+sizing));
+    }
+  }
+});
+
+test('The last 5bb after the 10bb HJ open still allow folds when BB shoves',()=>{
+  assert.deepEqual(values('ten',6),[19.52,80.45,28.39,71.61]);
+  assert.deepEqual(values('ten',7),[1.32607,.63917,.56098,.00315]);
+  const last='ft-18776-HJ-BB-R10-R15';
+  assert.ok(lesson('ten').nodeIds.includes(last));
+  assert.equal(lesson('ten').focusByNode[last],'KQo');
+  assert.equal(nodes[last].hands.KQo.freq[0],.7113);
+});
+
+test('The shorter field adds KJo calls despite a drop in total BB calls over a 15bb SB shove',()=>{
+  assert.deepEqual(values('jack',6),[99.97,0,53.81,80.18]);
+  assert.deepEqual(values('jack',7),[201.7,130.62,266.45,179.22]);
+});
+
+test('The 30bb BB uses three isolation sizes and the biggest one is the best showdown for 93o',()=>{
+  assert.deepEqual(values('nine',6),[68.62,17.34,10.15,3.89]);
+  assert.deepEqual(values('nine',7),[40.33,37.06,39.4,49.17]);
 });

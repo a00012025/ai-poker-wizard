@@ -28,6 +28,8 @@ ASSETS = {
     "/study.md": "[兩對](https://ai-poker-wizard.app/study/lesson/two-pair.md)",
     "/study/search.json": '{"lessons":[{"id":"two-pair"}]}',
     "/study/topics.json": '{"topics":{}}',
+    "/study/index/approach.html": "<h1>賽程中的 ICM</h1>",
+    "/study/index/approach.md": "# 賽程中的 ICM",
     "/study/lesson/two-pair.html": "<h1>兩對</h1>",
     "/study/lesson/two-pair.md": "# 兩對",
 }

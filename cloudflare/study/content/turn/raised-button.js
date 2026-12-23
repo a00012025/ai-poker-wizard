@@ -3,7 +3,7 @@ import {chart} from '../../lesson-chart.js';
 import {boardText} from '../../notation.js';
 import {replyEquity} from '../../reply-equity.js';
 import {madeCategory} from '../../runout.js';
-import {equity,example,faces,gain,mass,pct,price,range,rate,rivers,round,share} from './seated-evidence.js';
+import {equity,example,faces,gain,mass,pct,price,range,rate,rivers,riverShares,round,share,weightedEquity} from './seated-evidence.js';
 
 const flop='c30-BTN-Ks7d2h-X-vs-R1p15',raise=flop+'-vs-R3p8';
 const nine=raise+'-C-9c',seven=raise+'-C-7c',ace=raise+'-C-Ac';
@@ -57,7 +57,8 @@ export const raisedButton=[
         '固定手上的 J🔷T🔷，大盲用大注的時候，65 是小注那邊的三倍左右，JT 和 86 卻都少了。遇到更大一筆，還得先問變多的是哪一群，才能理解自己拿 J 高也會打贏的那一段。',
       ],chart:chart('BTN 拿 J🔷T🔷，不同聽牌在大盲下注裡占多少？',()=>['65','86','JT'].flatMap(key=>
         bySize(nineBets,key,id=>share(range(id,draw),r=>r.key.startsWith(key)))
-      ),'這一張先把 BTN 的手牌固定住。換回 QT 或 86 時，大盲被擋掉的牌會跟著換，下一張圖會分手牌重算。')},
+      ),'這一張先把 BTN 的手牌固定住。換回 QT 或 86 時，大盲被擋掉的牌會跟著換，要分手牌重算。'),
+        riverStudy:{board:nodes[nineBets[1]].board,seats:['BTN','BB'],hands:[['JdTd','QdTd','8d6d'],['6s5s','JhTc','KcJh']],initial:'8c'}},
       {title:'如果能免費看到底，這兩手會選反',paragraphs:[
         '對大注，QT 約有 35.90% 權益。乘跟注後的 35.4bb，再扣要補的 11.05bb，估計能多拿約 1.66bb。換成 86，算出來反而要少約 0.99bb。這就是第一段做的預測。',
         '再看包含河牌的結果。QT 跟下去約少 0.74bb，86 卻能多約 1.78bb。原來以為 86 連價格都不夠，現在跟注的價值已經比 QT 多了約兩個半大盲。只拿兩手對 KJ 能贏的張數來算，照樣看不到這筆錢。',
@@ -71,6 +72,17 @@ export const raisedButton=[
         '86 對大注若推，比棄還少約 0.87bb。它很需要保留跟注後那筆錢。QT 對小注平跟約值 0.69bb，對大注改成全下仍然比棄少約 0.11bb，解裡有 99.1% 棄牌。',
       ],chart:chart('把兩個價格放回來，平跟比棄牌多多少？',()=>holding(nineBets,draws),
         '三組比較都要在同一手牌內讀。這裡最值得分出價格的正是 QT，只有它的跟注收益在兩個金額之間換了正負號。','call','bb',0)},
+      {title:'QT 多出來的贏面，來自哪一群對手？',paragraphs:[
+        '讓大盲拿 6♠️5♠️，河牌發 8☘️。拿 JT，兩家都成順，BTN 的順子比較大。換成 86，自己中一對 8，卻幫大盲補成順子。可是 86 在這組對碰裡還能贏 41 張，因為來 6 可以靠 8 踢腳贏，來 5 又能補成順子。',
+        '把所有只剩高牌的對手放回來。固定 QT，他們占整筆大注的 43.13%，QT 對他們有 71.97% 權益。乘起來，35.90% 整體權益裡，有 31.04 個百分點來自這群人。換成 86，這一段只剩 17.13 個百分點。',
+        '只看已經有一對或更好的對手，86 能拿回的底池份額反而是 QT 的兩倍多。所以看到一手聽牌的權益很高，還要先看有多少來自高牌攤贏。河牌還有錢能打，這一段最需要回頭查能不能拿到。',
+      ],chart:chart('BB 打 11.05bb，兩手牌的攤牌權益分別從哪裡來？',()=>[true,false].flatMap(air=>
+        [gut,low].map(c=>{
+          const id=nineBets[1],rows=riverShares(id,c);
+          const group=rows.filter(r=>(madeCategory(nodes[id].board,r.combo)===0)===air);
+          return [c[0]+c[2]+(air?' 對高牌':' 對成牌'),pct(weightedEquity(group,rows))];
+        })
+      ),'把同一手牌的兩列加起來才是整體攤牌權益。每列都已經乘上會遇到這群對手的比重。',null,'%',1)},
     ],
     transfer:'重新發第四張，改成 7☘️。大盲仍打 7.3bb，剛才這三手還有哪一手能跟？',
     resolution:'三手都棄。這一次 JT 連雙頭順都沒有。雖然還有約 33% 攤牌權益，跟注卻少約 0.69bb。相同的價格，轉牌有沒有把那些原本散開的點數接起來，差別很大。',
@@ -127,6 +139,15 @@ export const raisedButton=[
       ],chart:chart('BTN 各打兩個價格，比跟著過多拿多少？',()=>[high,deuce].flatMap(c=>
         ['R2.65','R7.3'].map(code=>[boardText(c)+(code==='R2.65'?' 小注':' 7.3bb'),gain(paired,c,code,'X',3)])
       ),'收益來自同一次決策裡的原解選項。對 7.3bb 沒有在這裡拆大盲的回應，不能把小注的棄牌率沿用過去。','raise','bb',0)},
+      {title:'拿到更大的一對，還需要這筆保護嗎？',paragraphs:[
+        '把大盲固定成 T♠️9🔷。河牌來 9♠️，AQ 和 A2 都輸，TT 仍然靠較大的兩對贏。來 T 呢？TT 自己湊出三張 T 和兩張 7，變成葫蘆。把大盲換成 9🔷8❤️ 也一樣，兩手都沒有一張能反超 TT 的河牌。',
+        '現在把大盲面對 2.65bb 會棄的牌全部算回來。TT 對這些牌原本就有 98.69% 權益。讓它們棄掉，平均只多收 13.3bb 乘上 36.73% 的棄牌率，再乘剩下的 1.31%，約 0.064bb。',
+        'AQ 和 A2 同樣算，這一筆各有約 0.84 和 0.88bb。原解裡 A2 和 AQ 都常打小，TT 卻很少打。對手即使補到一對也贏不了時，我們讓他免費看牌的代價就小得多。',
+      ],chart:chart('把 BB 的全部棄牌算回來，直接收池比攤牌多多少？',()=>faces([high,deuce,'ThTd'],c=>{
+        const {fold}=replyEquity(probe,c);
+        return round(nodes[paired].pot*fold.share*(1-fold.equity),3);
+      }),'這裡算的是打走對手比直接攤牌多拿的錢。被跟、被加注和河牌下注都還沒算，所以不能當成整筆下注的 EV。',null,'bb',1),
+        riverStudy:{board:nodes[paired].board,seats:['BTN','BB'],hands:[['AsQh','Ad2d','ThTd'],['Ts9d','9d8h','Ac2c']],initial:'9s'}},
     ],
     transfer:'大盲在 7☘️ 自己先打 7.3bb，A♠️Q❤️ 還值得花錢嗎？若改發 9☘️ 呢？',
     resolution:'配對那一桌，AQ 約 99% 跟，比棄多約 0.09bb。轉牌改成 9☘️，大盲同樣先打 7.3bb，跟卻少約 0.27bb。那些本來怕被你小注趕走的 98 和 T9，現在已經有一對 9。',
@@ -166,7 +187,8 @@ export const raisedButton=[
         '再把對手換成 J♠️T❤️，他要等 Q 成順。KQ 拿了一張，剩三張要躲。K6 沒有擋到，得躲四張。原本以為只用來比較大小的 Q，還會影響對方的補牌。',
       ],chart:chart('對三種實際下注，兩手 K 各能從河牌拿幾份？',()=>['KcTh','AhQc','JsTh'].flatMap(other=>
         [queen,six].map(c=>[c[0]+c[2]+' 對 '+other[0]+other[2],rivers(ace,c,[other])[0][1]])
-      ),'每組都在四十四張裡逐張看，平分只算半份。頭兩列點出為什麼對手有多少 K，會影響我們對踢腳的要求。',null,'份')},
+      ),'每組都在四十四張裡逐張看，平分只算半份。頭兩列點出為什麼對手有多少 K，會影響我們對踢腳的要求。',null,'份'),
+        riverStudy:{board:nodes[aceBets[0]].board,seats:['BB','BTN'],hands:[['KdQs','Kd6s'],['KcTh','AhQc','JsTh']],initial:'Qh'}},
       {title:'擋到 AQ 以外，還少掉幾組 QJ？',paragraphs:[
         '把大注裡所有同花和不同花 AQ 合起來。自己拿 K6，大約有 7.01 組。改拿 KQ，會降到約 5.13 組。雖然剛才單挑 AQ 比較難贏，實際上遇到它的機會也跟著減少。',
         '同時，對手能拿來下注的 QJ 從約 3.05 組降到約 2.44 組。這些還在等 T 的牌，目前是我們可以抓到的詐唬。拿到 Q 也會帶走其中一部分。',
@@ -188,6 +210,16 @@ export const raisedButton=[
       ],chart:chart('大盲改成過牌全下，和跟注差多少？',()=>[deuce,'As3s'].flatMap(c=>
         bySize(aceBets,boardText(c),id=>gain(id,c,'RAI','C'))
       ),'在這兩次決定都還沒付過轉牌的錢。全下金額相同，對方手上的牌和接推需要付的錢都已經變了。','jam','bb')},
+      {title:'把會跟你比踢腳的牌拿掉，KQ 還領先嗎？',paragraphs:[
+        '先看 7.3bb。K🔷Q♠️ 對整筆下注有 57.56% 權益，K🔷6♠️ 只有 45.25%。做個假設，讓 BTN 拿單對 K 一律過牌，其他牌保留原本的打法。AK 有兩對，還是要留下來。',
+        '重新算一次，KQ 降到 51.77%，K6 卻升到 52.39%。拿掉那些能比踢腳的牌，原本相差十二個百分點的兩手，贏面已經非常接近，順序還交換了。',
+        '換成 11.05bb 再做一次，兩手都只差原來不到半個百分點。因為這筆下注原本就很少有單對 K。下次轉牌掉一張 A，先看看對手還會用哪些 K 下注。對方如果把它們都留下來過牌，就得回頭比較自己的踢腳擋掉哪些 A 和詐唬。',
+      ],chart:chart('假設 BTN 不再用單對 K 下注，大盲還有多少權益？',()=>aceBets.flatMap((id,i)=>
+        [queen,six].map(c=>{
+          const kept=riverShares(id,c).filter(r=>!(r.key.includes('K')&&madeCategory(nodes[id].board,r.combo)===1));
+          return [c[0]+c[2]+(i?' 對 11.05bb':' 對 7.3bb'),pct(weightedEquity(kept))];
+        })
+      ),'兩個尺寸都重新按剩下的下注加權。這次只比較攤牌贏面，原解包含河牌決策的跟注收益不會跟著重算。',null,'%',1)},
     ],
     transfer:'同一手 K🔷Q♠️，轉牌只把 A☘️ 換成 9☘️，大盲還會先過牌等人打嗎？',
     resolution:'這手對 9☘️ 只過約 7%，光 11.05bb 就有約 73% 會自己打。拿它跟 A☘️ 上大盲過牌以後的跟注比較以前，要先確認有多少機會真的會遇到那筆下注。',

@@ -21,10 +21,22 @@ function values(name){
 test('frequency, tournament utility, weighted combinations and risk premium keep distinct units',()=>{
   const ev=' GTOW EV';
   assert.deepEqual(lessons.map(l=>l.sections.map(s=>s.chart.unit)),[
-    ['%',ev,'%',' 組','%'],
-    ['%',' 組',' 個百分點','%','%'],
-    ['%',ev,' 組','%','%'],
+    ['%',ev,'%',' 組','%','%'],
+    ['%',' 組',' 個百分點','%','%','%'],
+    ['%',ev,' 組','%','%','%'],
   ]);
+});
+
+test('the same open followed by a 3bet or a flat produces different joint card removal',async()=>{
+  const {eitherPlayerHas}=await import('./study/content/preflop/joint-folds.js');
+  const response=slots[11564]['CO-BTN'];
+  assert.throws(()=>eitherPlayerHas(response,'As4s',()=>true,'R5.5'));
+  assert.deepEqual(values('blinds')[5],[28.84,26.5,29.58,23.65]);
+  assert.deepEqual(values('squeeze')[5],[28.05,14.17,3.05,37.25]);
+});
+
+test('a two-spade board helps 43s much more than K4o when both would flop middle pair',()=>{
+  assert.deepEqual(values('opener')[5],[60.52,60.44,60.74,73.06]);
 });
 
 test('the three classes open a matched pair with the right hand, not 5.5bb priced as 6bb',()=>{

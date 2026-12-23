@@ -45,8 +45,8 @@ export function boardText(parts){
     '# 翻牌分類 · '+cards.map(([r,s])=>r+suits[s]).join(' ')+' · '+families[family],
     rationale(cards,family),
     '這三張牌用來判斷翻牌類型。下表列出整組的加權平均與代表牌面，不能把平均值直接套用到選定的翻牌。',
-    '[重開選定翻牌]('+base+parts.join('/')+') · [這組牌面怎麼打]('+base+'lesson/family-'+family+'.md) · [加權報表]('+base+path.join('/')+'.md)',
-    flopText(path)
+    '[重開選定翻牌]('+base+parts.join('/')+') · [這組牌面怎麼打]('+base+'lesson/family-'+family+'.md)',
+    flopText(path,{embedded:true})
   ].join('\n\n');
 }
 

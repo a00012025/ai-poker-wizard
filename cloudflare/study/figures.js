@@ -5,31 +5,37 @@ import {chartColor} from './chart-color.js';
 
 const signed=n=>(n<0?'−':n>0?'+':'')+Math.abs(n);
 
-function timeline({rows,unit}){
-  const risk=unit===' 個百分點';
+function timeline(chart){
+  const {rows,unit}=chart;
+  const field=rows.every(([name])=>/ 人$/.test(name));
+  const frequency=field&&unit==='%';
+  const color=frequency&&chartColor(chart,0);
   const values=rows.map(([,v])=>v);
-  const lo=Math.min(...values,0),hi=Math.max(...values,0),span=hi-lo||1;
+  const lo=Math.min(...values,0),peak=Math.max(...values);
+  const hi=frequency?Math.max(25,25*Math.ceil(peak/25)):Math.max(peak,0);
+  const span=hi-lo||1;
   const level=v=>9+82*(hi-v)/span;
   const x=i=>100*(i+.5)/rows.length;
-  const start=values.indexOf(Math.max(...values));
+  const start=values.indexOf(peak);
   const points=rows.map(([name,v],i)=>({
     point:x(i)+' '+level(v),x:x(i),y:level(v),
-    tick:parseInt(name,10),label:(risk?name:name+'bb')+'　'+(risk?v:signed(v))+unit
+    tick:parseInt(name,10),label:(field?name:name+'bb')+'　'+(field?v:signed(v))+unit
   }));
   const poly=points.map(p=>p.point).join(' ');
   const zero=level(0);
-  return `<div class="trend">
-    <div class="axis-name">${risk?'剩餘人數':'起始碼量'}<output>${points[start].label}</output></div>
-    <div class="plot">
+  return `<div class="trend"${color?' style="--curve:'+color+'"':''}>
+    <div class="axis-name">${field?'剩餘人數':'起始碼量'}<output>${points[start].label}</output></div>
+    <div class="plot${frequency?' frequency':''}">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <polygon points="${points[0].x} ${zero} ${poly} ${points.at(-1).x} ${zero}" fill="#91baff1a"/>
+        <polygon points="${points[0].x} ${zero} ${poly} ${points.at(-1).x} ${zero}" fill="${color||'#91baff'}" fill-opacity="${color ? .14 : .1}"/>
         <line x1="0" y1="${zero}" x2="100" y2="${zero}" stroke="#90a3c2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-        <polyline points="${poly}" fill="none" stroke="var(--mint)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+        <polyline points="${poly}" fill="none" stroke="var(--curve,var(--mint))" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
       </svg>
+      ${frequency?`<span class="baseline" style="top:${level(hi)}%">${hi}%</span>`:''}
       <span class="baseline" style="top:${zero}%">0</span>
       ${points.map(({x,y,label,tick},i)=>`<button type="button" data-point="${label}" aria-label="${label}" aria-pressed="${i===start}" style="left:${x}%;width:${100/points.length}%;--y:${y}%"><span>${tick}</span></button>`).join('')}
     </div>
-    <small>${risk?'各點依比賽進程排列，橫軸間隔不代表淘汰人數。':'每一點代表一個有解的碼量。虛線上方比棄牌多賺。'}點選看數值。</small>
+    <small>${field?'各點依比賽進程排列，橫軸間隔不代表淘汰人數。':'每一點代表一個有解的碼量。虛線上方比棄牌多賺。'}點選看數值。</small>
   </div>`;
 }
 
@@ -54,7 +60,7 @@ function grid(lesson,chart){
   const rows=new Map();
   const {unit}=chart;
   const max=Math.max(...chart.rows.map(([,v])=>v));
-  const cols=phases?[180,160,152]:[20,30,50];
+  const cols=phases?[...new Set(chart.rows.map(([key])=>Number(key.split(' · ')[1])))]:[20,30,50];
   let empty=false;
   for(const [key,value] of chart.rows){
     const [name,col]=key.split(phases?' · ':' ');
@@ -62,9 +68,9 @@ function grid(lesson,chart){
     rows.get(name).set(+col,value);
   }
   const ink=chartColor(chart,0)||'var(--mint)';
-  const name=phases?'大盲與對手':'開池者';
+  const name=phases?'BB 對誰':'開池者';
   const cells=Array.from(rows,([group,values])=>{
-    const title=phases?group.replace(' ','bb 對 '):group;
+    const title=phases?group.replace(' ','bb <span>對 ')+'</span>':group;
     return `<tr><th scope="row">${title}</th>${cols.map(col=>{
       const x=values.get(col);
       if(x==null){empty=true;return '<td data-empty>—</td>'}

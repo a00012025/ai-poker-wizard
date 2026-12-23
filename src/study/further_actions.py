@@ -1,5 +1,7 @@
 """Exact replies to published openings and third-player decisions on 15 MTT tables."""
 
+from functools import partial
+
 from src.hands.position_constants import POSITION_ORDER
 from src.study.blinds import continuations
 from src.study.branches import SB_FIRST
@@ -38,12 +40,12 @@ class FurtherQueue(ColdQueue):
             self._anchors[path] = State(table, key, "existing", task)
         return self._anchors[path]
 
-    def _prices(self, t, prior, name):
+    def _prices(self, t, prior, name, *, required=True):
         if prior.id not in self.nodes:
             return
         actions = self.nodes[prior.id]["actions"]
         prices = [a["code"] for a in actions if a["code"].startswith("R")]
-        if not prices:
+        if required and not prices:
             yield name, State(
                 t, f"fu-{t.id}-{name}", "unreachable", note=f"{prior.id} has no raise"
             )
@@ -127,9 +129,15 @@ class FurtherQueue(ColdQueue):
                 name = "SB-" + code + "-" + price
                 yield name, self._step(t, name, bb, price)
 
-    def _co_bb(self, t):
-        bb = self._anchor(t, hu_path("CO", "BB", ["R2"]))
-        yield from self._prices(t, bb, "CO-BB")
+    def _vs_bb(self, t, opener):
+        bb = self._anchor(t, hu_path(opener, "BB", ["R2"]))
+        yield from self._prices(t, bb, f"{opener}-BB")
+
+    def _bb_return(self, t, opener):
+        # The opener's actual response determines the legal 4bet sizes. A
+        # completed all-in branch only offers call/fold and needs no BB reply.
+        for name, prior in self._vs_bb(t, opener):
+            yield from self._prices(t, prior, name, required=False)
 
     def _third(self, t):
         for opener in ("UTG+1", "LJ", "HJ"):
@@ -198,6 +206,16 @@ TOPICS = {
     "fourbet": FurtherQueue._fourbet,
     "far": FurtherQueue._far,
     "bvb": FurtherQueue._bvb,
-    "co-bb": FurtherQueue._co_bb,
+    # BTN has its own multi-raise continuation in ApproachQueue.
+    **{
+        f"{seat.lower()}-bb": partial(FurtherQueue._vs_bb, opener=seat)
+        for seat in OPENERS
+        if seat != "BTN"
+    },
+    **{
+        f"{seat.lower()}-bb-return": partial(FurtherQueue._bb_return, opener=seat)
+        for seat in OPENERS
+        if seat != "BTN"
+    },
     "third": FurtherQueue._third,
 }

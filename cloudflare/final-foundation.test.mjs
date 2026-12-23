@@ -75,8 +75,8 @@ test('The 2bb raise really is all in, and the 18bb leader can lose at most 16bb'
   assert.deepEqual(leader.stacks.slice(5),[18,8,16]);
   assert.equal(leader.actions.find(a=>a.code==='R16').jam,true);
   assert.deepEqual(values('short',0),[61.09,31.07,46.01,27.01]);
-  assert.deepEqual(values('short',3),[17.57,20.02,14.28,67.23]);
-  assert.deepEqual(lesson('short').sections[3].chart.colors,['raise','jam','raise','jam']);
+  assert.deepEqual(values('short',4),[17.57,20.02,14.28,67.23]);
+  assert.deepEqual(lesson('short').sections[4].chart.colors,['raise','jam','raise','jam']);
 });
 
 test('A 15bb BB pays the same 14bb against two buttons, yet 77 changes from fold to call',()=>{
@@ -207,4 +207,141 @@ test('After a 34bb squeeze the SB owes the same amount whether BTN folds or call
   const calls=[...paragraph.matchAll(/補 (\d+)bb/g)].map(([,v])=>Number(v));
   assert.deepEqual(calls,[btn-2,bb-2,bb-2]);
   assert.equal(amounts(paragraph).at(-1),sb-bb);
+});
+
+test('a wider UTG range drops some connectors while the large CO keeps the chip opening hands',()=>{
+  assert.deepEqual(values('leader',5),[11.92,159.46,0,222.32]);
+  assert.deepEqual(values('leader',6),[0,100,96.02,6.96]);
+});
+test('the same rotation tightens the short CO but widens the BTN with a different effective stack',()=>{
+  assert.deepEqual(values('short',6),[53.83,0,0,150.84]);
+  assert.deepEqual(values('short',7),[4.92,13.69,16.53,20.07]);
+});
+test('AKo encounters a higher proportion of pairs against the cutoff than the lojack shove',()=>{
+  assert.deepEqual(values('catch',6),[60.64,67.02,63.04,64.72]);
+  assert.deepEqual(values('catch',7),[68.46,6.64,43.64,28.81]);
+});
+test('A5s retains a flat versus HJ where A6s with nearly identical equity only reraises',()=>{
+  assert.deepEqual(values('flat',5),[100,100,99.83,29.71,100]);
+  assert.deepEqual(values('flat',6),[.01034,-.005,.01037,.01187]);
+});
+test('the small blind blocks different HJ opening hands while 55 and 66 cross the reshove boundary',()=>{
+  assert.deepEqual(values('resteal',5),[.01816,-.0237,-.00788,.00142]);
+  assert.deepEqual(values('resteal',6),[7.96,11.98,11.31,21.68]);
+});
+test('only the BTN small-open-then-call line has the same JT blockers with different suited equity',()=>{
+  assert.ok(lesson('defend').nodeIds.includes('t17636-BTN-BB3-jam'));
+  assert.deepEqual(values('defend',5),[29.67,28.98,28.98]);
+  assert.deepEqual(values('defend',6),[35.12,33.44,29.92]);
+  assert.deepEqual(values('defend',7),[-.00195,.01458,-.00624]);
+});
+
+test('the second flop in the A5s versus A6s comparison has two straight turn ranks versus one',()=>{
+  const example=lesson('flat').sections[6].paragraphs.join(' ');
+  const boards=example.match(/(?:[2-9](?:♠️|🔷|❤️|☘️)){3}/gu);
+  const flop=boards[1].match(/[2-9]/g).map(Number);
+  function completes(kicker){
+    return [2,3,4,5,6,7,8,9,10].filter(turn=>{
+      const ranks=[1,kicker,...flop,turn];
+      return [1,2,3,4,5,6].some(start=>[0,1,2,3,4].every(i=>ranks.includes(start+i)));
+    });
+  }
+  assert.deepEqual(completes(5),[2,6]);
+  assert.deepEqual(completes(6),[5]);
+});
+
+test('BB facing the small four-bet flats AA more often in combinations despite the reverse in conditional frequencies',()=>{
+  const {hands}=nodes['t17488-BB-BTN4'];
+  assert.deepEqual([hands.AA.reach,hands.AQs.reach],[6,.1456]);
+  assert.deepEqual([hands.AA.freq[1],hands.AQs.freq[1]],[.0213,.707]);
+  assert.deepEqual(values('four',5),[.13,.1,.04,.04]);
+});
+
+test('After a limp-reraise K2o preserves more SB folds and has less showdown equity than A2o',()=>{
+  assert.deepEqual(values('blinds',5),[42.45,51.11,32.7,21.16]);
+  const bb=nodes['bift-C-R7-R17.5'];
+  assert.deepEqual([bb.hands.A2o.reach,bb.hands.K2o.reach],[.4116,6.1212]);
+  assert.deepEqual(values('blinds',6),[.50808,.23619]);
+});
+
+test('BB facing SB 3bet keeps both value and near-indifferent AQo in its small cold four-bet',()=>{
+  assert.deepEqual(values('squeeze',5),[6,0,6.59,1.07]);
+  assert.deepEqual(values('squeeze',6),[.27117,-.1351,.00181,-.18097]);
+  const {hands}=nodes['cold-17657-BTN-BB'];
+  assert.deepEqual(hands.KJo.ev,[0,-.00291,-.08887]);
+});
+
+import {ranks,handClass} from './study/hand-classes.js';
+
+// Each four-card set has six partitions between two named seats. Sum the
+// second pair's fold weight by subset, then use inclusion-exclusion to
+// remove every deal sharing cards with the first two seats.
+function fourFolds(holding,code){
+  const cards=[...ranks].flatMap(r=>[...'shdc'].map(s=>r+s)).filter(c=>!holding.includes(c));
+  const fold=['CO','BTN','SB','BB'].map(seat=>{
+    const d=nodes['ft-17465-HJ-'+seat+'-'+code],k=d.actions.findIndex(a=>a.code==='F');
+    return cards.map((a,i)=>cards.map((b,j)=>{
+      if(i>=j)return 0;
+      const {freq}=d.hands[handClass(a+b)];
+      return freq[k]/freq.reduce((x,y)=>x+y,0);
+    }));
+  });
+  const pair=(x,y,i,j,k,l)=>
+    x[i][j]*y[k][l]+x[i][k]*y[j][l]+x[i][l]*y[j][k]+
+    x[j][k]*y[i][l]+x[j][l]*y[i][k]+x[k][l]*y[i][j];
+  const sets=(visit)=>{
+    for(let i=0;i<47;i++)for(let j=i+1;j<48;j++)
+      for(let k=j+1;k<49;k++)for(let l=k+1;l<50;l++)visit(i,j,k,l);
+  };
+  const one=new Float64Array(50),two=new Float64Array(50**2),three=new Float64Array(50**3);
+  let total=0,out=0;
+  sets((i,j,k,l)=>{
+    const w=pair(fold[2],fold[3],i,j,k,l);
+    total+=w;
+    one[i]+=w; one[j]+=w; one[k]+=w; one[l]+=w;
+    two[i*50+j]+=w; two[i*50+k]+=w; two[i*50+l]+=w;
+    two[j*50+k]+=w; two[j*50+l]+=w; two[k*50+l]+=w;
+    three[i*2500+j*50+k]+=w; three[i*2500+j*50+l]+=w;
+    three[i*2500+k*50+l]+=w; three[j*2500+k*50+l]+=w;
+  });
+  sets((i,j,k,l)=>{
+    const legal=total-one[i]-one[j]-one[k]-one[l]
+      +two[i*50+j]+two[i*50+k]+two[i*50+l]+two[j*50+k]+two[j*50+l]+two[k*50+l]
+      -three[i*2500+j*50+k]-three[i*2500+j*50+l]-three[i*2500+k*50+l]-three[j*2500+k*50+l]
+      +pair(fold[2],fold[3],i,j,k,l);
+    out+=pair(fold[0],fold[1],i,j,k,l)*legal;
+  });
+  return +(100*out/(1225*1128*1035*946)).toFixed(2);
+}
+
+test('HJ on t17465 faces four distinct replies, each after actual folds at the same price',()=>{
+  const article=lesson('table');
+  for(const price of [2,11])for(const [i,seat]of ['CO','BTN','SB','BB'].entries()){
+    const id='ft-17465-HJ-'+seat+'-R'+price;
+    assert.ok(article.nodeIds.includes(id),id);
+    assert.equal(article.focusByNode[id],'KJs');
+    assert.equal(nodes[id].actor,seat);
+    assert.equal(nodes[id].line[0],'F-F-F-R'+price+'-F'.repeat(i));
+    assert.deepEqual(nodes[id].stacks,nodes['f17465-HJ'].stacks);
+  }
+  assert.deepEqual(values('table',6),[12.95,11.07,7.54,8.3]);
+  assert.deepEqual(values('table',7),[.25977,.08256,-.50263,-.41824]);
+  assert.deepEqual(values('table',8),[-.03405,.25977,.15985,-.50263]);
+});
+
+test('recount both t17465 opening sizes with four disjoint hands instead of multiplying independent rates',()=>{
+  const exact=[['8s','7s'],['As','Ad']].flatMap(h=>['R2','R11'].map(c=>fourFolds(h,c)));
+  assert.deepEqual(exact,[44.56,63.76,55.76,73.99]);
+  assert.deepEqual(values('table',9),exact);
+});
+
+test('After two folds a 2bb CO has no fold equity, while 4bb reaches the 54s/43s boundary',()=>{
+  const id='ft-17467-CO-BB-R2',other='ft-17310-CO-BB-R4';
+  const [a,b]=[id,other].map(k=>nodes[k]);
+  assert.deepEqual([a.pot,b.pot,a.line[0],b.line[0]],[4.5,6.5,'F-F-F-F-R2-F-F','F-F-F-F-R4-F-F']);
+  for(const key of [id,other])assert.equal(lesson('short').focusByNode[key],'72o');
+  assert.equal(Object.keys(a.hands).length,169);
+  assert.ok(Object.keys(a.hands).every(h=>rate(id,'C',h)===100));
+  assert.equal(rate(other,'C'),42.99);
+  assert.deepEqual(values('short',2),[.28883,-.37021,.02638,-.07971]);
 });

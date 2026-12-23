@@ -1,32 +1,71 @@
 import {turnRoots,turnCompare} from './turn-compare.js';
-import {historyText,stageText} from './notation.js';
-import {approachCases,approachState,stageLabel,tracks} from './approach-model.js';
+import {historyText,seatOrder,stageText} from './notation.js';
+import {approachCases,approachState,metricName,stageLabel,stepName,tracks} from './approach-model.js';
 import {thirdLinks} from './third.js';
 import nodes from './data.js';
 import tables from './icm.json' with {type:'json'};
 import equity from './equity.json' with {type:'json'};
 import {checkedReport} from './checked-report.js';
+import {flopIndex} from './flop-index.js';
 import reports from './matchups.json' with {type:'json'};
 
 const base='https://ai-poker-wizard.app/study/';
 const group=n=>n.board?'postflop':n.mode==='ChipEV'?'ChipEV-'+n.depth:
   n.mode==='ICM'?n.gametype.replace('MTTGeneral_ICM8m','ICM-'):n.mode;
 const names=new Map([['approach','從 ChipEV 到泡沫期 · 固定牌桌看範圍變化'],['third','翻前三家攻防 · 位置與賽制對照'],['pressure','ICM 和決賽桌 · 逐桌 BF 與 RP'],['equity','權益光譜 · 各街與牌面'],
-  ['turns','轉牌對照 · 翻牌行動與轉牌變化'],['reports','翻牌報表 · SRP、3bet、4bet'],['postflop','翻牌與轉牌的決策點'],['PKO','賞金賽']]);
+  ['turns','轉牌對照 · 翻牌行動與轉牌變化'],['flops','單加注底池對 BB · 13 組翻牌與牌面特徵'],
+  ['reports','翻牌報表 · SRP、3bet、4bet'],['postflop','翻牌與轉牌的決策點'],['PKO','賞金賽']]);
 for(const n of Object.values(nodes)){
   const key=group(n);
   if(!names.has(key))names.set(key,key.startsWith('ChipEV')?'ChipEV · 行動者 '+n.depth+'bb':(n.gametype.includes('8m200PT')?'':'千人賽 ')+stageText(n));
 }
-const line=(title,url)=>'- ['+title+']('+base+url+'.md)';
+const link=(title,url)=>'['+title+']('+base+url+'.md)';
+const line=(title,url)=>'- '+link(title,url);
 export const directory=[...names].sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true})).map(([key,label])=>line(label,'index/'+key)).join('\n');
+
+function potIndex(){
+  const rows=[
+    link('按牌面找單加注底池對 BB 的策略','index/flops'),
+    '開池位置列在前面。翻牌由 OOP 先行，IP 的報表只看對手過牌後的決策。'
+  ];
+  const bySeat=(a,b)=>seatOrder.indexOf(a.opener)-seatOrder.indexOf(b.opener)||
+    seatOrder.indexOf(a.defender)-seatOrder.indexOf(b.defender);
+  for(const [pot,set] of Object.entries(Object.groupBy(reports,m=>m.pot))){
+    rows.push('## '+(pot==='SRP'?'單加注底池（SRP）':pot+' 底池'));
+    for(const [depth,tables] of Object.entries(Object.groupBy(set,m=>m.depth))){
+      const lines=[];
+      for(const m of tables.sort(bySeat)){
+        const choices=[];
+        const subset=checkedReport(m,'ip');
+        for(const r of ['oop','ip']){
+          if(m[r].groups||r==='ip'&&subset){
+            choices.push(link(m[r].actor+' '+r.toUpperCase(),['report',depth,pot,m.opener,m.defender,r,'all'].join('/')));
+          }
+        }
+        if(choices.length)lines.push('- '+m.opener+'×'+m.defender+' '+choices.join(' · '));
+        if(subset)lines.push('  IP 只統計 '+m.oop.actor+' 有過牌的 '+subset.groups.all.n+' 類翻牌。');
+      }
+      if(lines.length)rows.push('### '+depth+'bb',lines.join('\n'));
+    }
+  }
+  return rows;
+}
 
 export function listing(key){
   if(!names.has(key))return null;
   const rows=['# '+names.get(key)];
   if(key==='approach'){
+    rows.push('先選一張牌桌，再沿著同一條行動線比較不同賽程。例牌優先挑各階段都還在範圍裡、行動組合數變化較大的牌。一手牌的增減不代表整個範圍跟著變。');
+    let track;
     for(const path of approachCases()){
       const d=approachState(path.split('/'));
-      rows.push(line([tracks[d.track],stageLabel(d.step),historyText(d.current.node)].join(' · '),path));
+      if(track!==d.track){
+        track=d.track;
+        rows.push('## '+tracks[track]);
+      }
+      const ref=d.reference?'對照 '+stepName(d.ref):'此價位只收錄一期';
+      const hand=d.hand+' '+metricName(d.metric,d.current.node);
+      rows.push(line([stageLabel(d.step),historyText(d.current.node),hand,ref].join(' · '),path));
     }
   }else if(key==='third'){
     for(const {path,id} of thirdLinks()){
@@ -46,13 +85,10 @@ export function listing(key){
       const row=turnCompare(id,role).current;
       if(row.id)rows.push(line([row.spot.label,historyText(nodes[row.id])].join(' · '),'turns/'+id+'/'+role+'/line/all'));
     }
+  }else if(key==='flops'){
+    rows.push(...flopIndex(link));
   }else if(key==='reports'){
-    rows.push('無位置的一方先行，有位置的一方只看對手過牌後的決策。');
-    for(const m of reports)for(const r of ['oop','ip']){
-      const subset=checkedReport(m,r);
-      if(m[r].groups||subset)rows.push(line([m.depth+'bb',m.pot,m.opener,m.defender,r.toUpperCase(),m[r].actor,
-        subset?'有過牌的 '+subset.groups.all.n+' 類翻牌':''].filter(Boolean).join(' · '),['report',m.depth,m.pot,m.opener,m.defender,r,'all'].join('/')));
-    }
+    rows.push(...potIndex());
   }else{
     rows.push('座位依序為 UTG、UTG+1、LJ、HJ、CO、BTN、SB、BB。翻後只收錄部分牌型。');
     for(const [id,n] of Object.entries(nodes)){

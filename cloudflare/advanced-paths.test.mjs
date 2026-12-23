@@ -77,12 +77,13 @@ test('topic readers see lesson order instead of the same tournament tags on each
 });
 
 test('a CO open shove, a 9.9bb reraise and a limp reply sit outside the section on facing a 2bb open',()=>{
-  const starts=['approach-open-ace','approach-patterns-quarter','approach-shove-pressure','approach-back-connectors']
+  const starts=['approach-open-ace','approach-patterns-quarter','approach-shove-pressure','approach-back-connectors','bubble-clock']
     .map(id=>course.indexOf('#advanced/'+id));
   assert.ok(starts.every(index=>index>=0));
   const blocks=topics.icm.split('<h3>').slice(1);
   const rows=blocks.map(section=>links(section).filter(l=>course.includes(l)));
-  assert.deepEqual(rows,[...starts.map((start,i)=>course.slice(start,starts[i+1])),[]]);
+  assert.deepEqual(rows,starts.map((start,i)=>course.slice(start,starts[i+1])));
+  assert.deepEqual(rows[4],['#advanced/bubble-clock','#advanced/late-lj']);
   assert.ok(rows[2].includes('#advanced/approach-last-tenth-aq'));
   assert.ok(rows[2].includes('#advanced/approach-blind-return-tens'));
   assert.ok(rows[3].includes('#advanced/cutoff-return-ten'));

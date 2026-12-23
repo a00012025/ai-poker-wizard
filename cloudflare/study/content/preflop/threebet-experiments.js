@@ -2,7 +2,9 @@ import nodes from '../../data.js';
 import {gap} from '../../frequency.js';
 import {available,classSize} from '../../hand-classes.js';
 import {chart} from '../../lesson-chart.js';
-import {percent,versus} from '../core/defence-ranges.js';
+import {equityWithout,percent,versus} from '../core/defence-ranges.js';
+import {showdownRates} from '../../runout.js';
+import {onFlop} from './flop-showdown.js';
 
 export const nineOrEight={
   title:'同樣面對 12bb 全下，把 K8o 換成 K9o 呢？',
@@ -80,4 +82,57 @@ export const exchangeBroadways={
       h+(moved?' 換 '+moved+' 組':' 原範圍'),switchAceKicker(h,moved)
     ])),
     '圖中每換一組都同時少一組 AQo、多一組 AJo，再扣掉 BTN 的底牌。互動試算只做移除，能單獨看到少碰到 AQo 的影響。',null,'%',2)
+};
+
+export const blindTraps=(sizes,sizeNames)=>({
+  title:'只把 AA 和 KK 拿掉，JJ 被跟以後還差多少？',
+  paragraphs:[
+    '把 HJ 手上的兩張 J 扣掉。大盲原本加到 9.3bb，遇到推約有 37 組牌會跟，AA 和 KK 就占十二組。大盲原本加到 14bb，遇到推也有約 35 組牌會跟，裡面卻沒有 AA 和 KK。',
+    '想知道這十二組有多重要，先讓兩邊都不拿 AA 和 KK 接推。14bb 那邊的牌完全不動。9.3bb 那邊少掉約三分之一，被跟時剩下的牌就重新分配比例。'
+  ],
+  chart:chart('大盲已經接推，HJ 的 JJ 對跟注範圍的估計權益',()=>
+    sizes.flatMap((id,i)=>{
+      const calls=versus(id+'-RAI','JJ','C');
+      return [[sizeNames[i]+' 原本',percent(calls.eq)],[sizeNames[i]+' 少 AA、KK',equityWithout(calls,['AA','KK'])]];
+    }),
+    '原本差了約十四個百分點，這次剩不到一個。大盲加到 14bb 後會接的 99、TT 當然重要，只數這兩手卻會漏掉大部分的差距。這裡只試算被接的結果，沒有改動解裡推跟平跟的 EV。')
+});
+
+export const jackKicker=threeBet=>({
+  title:'KJ 中了頂對，真的都希望對手少拿 AK、KQ 嗎？',
+  paragraphs:[
+    '固定 HJ 加到 8bb，LJ 拿 K♠️J♠️ 跟。翻牌 K☘️7🔷2❤️，兩家都中頂對時，AK 和 KQ 的踢腳都比我們大。扣掉手牌和公牌，HJ 還有約 9.84 組這樣的牌。只對它們跑完轉河，KJ 約有 13% 權益。',
+    '現在只把公牌的 K☘️ 換成 J☘️，KJ 一樣是頂對。留給 HJ 的 K 從兩張變三張。AK、KQ 也跟著變成約 14.76 組，這次卻連一對都沒有。拿 KJ 跟這一批牌比，反而能分回約 84%。'
+  ],
+  chart:chart('LJ 拿 K♠️J♠️，假設不再下注，對 HJ 3bet 的牌能分回多少？',()=>
+    ['Kc7d2h','Jc7d2h'].flatMap(b=>{
+      const label=b[0]+'72';
+      return [[label+' 原本',onFlop(threeBet,'R8',b,'KsJs')],
+        [label+' 少 AK、KQ',onFlop(threeBet,'R8',b,'KsJs',['AKs','AKo','KQs','KQo'])]];
+    }),
+    '兩張牌都用 HJ 加到 8bb 的組合平分花色。拿掉同樣四格，K72 的頂對多贏八個百分點，J72 的頂對反而少贏約三個。想比較平跟能留下哪些好打的牌，先分開想自己中哪一張。')
+});
+
+export const queenSuits=raise=>({
+  title:'兩手都中頂對，只換兩張公牌的花色',
+  paragraphs:[
+    'LJ 加到 21bb。HJ 原本拿 K♠️Q🔷 會蓋牌，K♠️Q♠️ 會跟。為了比較，先假設兩手都跟。翻牌 K☘️9♠️2♠️，手上是兩張黑桃，就算對面拿 AK，還有機會用一張黑桃反超。',
+    '現在換成 K☘️9❤️2❤️。兩手都是頂對 Q 踢腳，手上即使有兩張黑桃，轉河連發兩張黑桃也湊不到五張。回到整段範圍，同花的那手還能多贏多少？'
+  ],
+  chart:chart('HJ 的兩種 KQ，各自對 LJ 加到 21bb 的整段範圍',()=>
+    [['兩黑桃','Kc9s2s'],['兩紅心','Kc9h2h']].flatMap(([label,b])=>
+      [['KQo','KsQd'],['KQs','KsQs']].map(([name,h])=>[label+' '+name,onFlop(raise,'R21',b,h)])),
+    '翻牌兩張黑桃，KQs 可以多分回十一個百分點以上。改成兩張紅心，兩手幾乎一樣。這裡平均分配每一手 4bet 的花色，跑完轉河，沒有替 KQo 求一個翻後策略。')
+});
+
+export const aceOfSpades={
+  title:'如果 LJ 剛好拿了 A♠️，哪一種黑桃反而不能來？',
+  paragraphs:[
+    '回到 K☘️9♠️2♠️。你拿 K♠️Q♠️，LJ 拿 A☘️K🔷，還有九張黑桃能幫你做同花。把他的 A 換成黑桃，剩八張。少掉一張聽牌以外，還會怎麼輸？',
+    '假設轉牌先發 6♠️，你已經反超。河牌再發 4♠️，桌上變成四張黑桃，LJ 用 A♠️ 做出更大的同花。這種連發兩張黑桃的配法有二十八種，只有 J♠️ 和 T♠️ 這一種例外。這兩張會讓你用 K♠️Q♠️ 做出 K 高同花順。'
+  ],
+  chart:chart('K☘️9♠️2♠️，HJ 拿 KQ 對兩種 AK 的攤牌權益',()=>
+    [['KQs','KsQs'],['KQo','KsQd']].flatMap(([name,h])=>
+      [['A☘️','AcKd'],['A♠️','AsKd']].map(([a,v])=>[name+' 對 '+a+'K🔷',percent(showdownRates('Kc9s2s',h,[v])[0])])),
+    '換自己拿 K♠️Q🔷，非得連發兩張黑桃才會成花。LJ 有 A♠️ 時，連這一條路都被封住了。看聽牌除了數還有幾張，再問一次，連續來兩張到底幫到誰？')
 };

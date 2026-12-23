@@ -2,7 +2,7 @@ import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {replyEquity} from '../../reply-equity.js';
 import {madeCategory} from '../../runout.js';
-import {compare,example,faces,pct,range,rate,rivers,share} from './seated-evidence.js';
+import {compare,example,faces,gain,mass,pct,range,rate,rivers,round,share} from './seated-evidence.js';
 
 const ace='f80-lj-sb-Ad6s2h',low='f80-lj-sb-7d6c5c';
 const free=flop=>flop+'-X-X-9c',paid=flop=>flop+'-9c';
@@ -61,6 +61,14 @@ export const seatedBlind=[
         ['AJ 加到 22.8',rate(delayed,aj,'R22.8')],['AJ 加到 34.95',rate(delayed,aj,'R34.95')],
         ['AJ 跟 13.8',rate(second,aj,'C')],['AQ 推',rate(second,'AhQh','RAI')],
       ],'前兩列對延遲小注，後兩列對第二槍，AQ 是 A❤️Q❤️。兩次下注的範圍、價格、可選加注尺寸都不同。',['raise','raise','call','jam'])},
+      {title:'把 J 換成 Q，對手的 AK 怎麼變少了？',paragraphs:[
+        '固定 LJ 打第二槍 13.8bb。小盲拿 A❤️J❤️，AK 占下注的 39.57%。改成 A❤️Q❤️，AK 降到 36.91%。兩手都只擋一張 A，怎麼會有差？',
+        '看組合數就清楚了。兩次剩下的 AK 都是 0.536 組。換掉 J❤️，LJ 卻多了 A☘️J❤️ 和 A♠️J❤️。把其他受影響的牌也放回來，整個下注範圍從 1.35 組增加到 1.45 組。分母變大，AK 占比才下降。',
+        '再把 LJ 固定成 A♠️J🔷。小盲拿 AJ，44 張都平分。換成 AQ，只有三張 J 會輸。相反地，遇到 A♠️K♠️，兩手都只贏三張。升一級踢腳的好處，在於讓更多弱 A 留在對方手上，原本只能平分的牌也有機會收整池。',
+      ],chart:chart('面對 13.8bb，換一個踢腳會移除哪些牌？',()=>['AK','AJ'].flatMap(key=>
+        [aj,'AhQh'].map(c=>['拿 '+c[0]+c[2]+' 對 '+key,round(mass(range(second,c).filter(t=>t.key.startsWith(key))),3)])),
+        '看 LJ 能拿幾組 AK，要用他每手牌走到這裡的分量相加。只比較上面的百分比，容易誤以為換成 Q 會擋掉 AK。',null,'組',1),
+        riverStudy:{board:nodes[second].board,seats:['SB','LJ'],hands:[['AhJh','AhQh'],['AsJd','AsKs','As8s']],initial:'Js'}},
     ],
     transfer:'改到翻牌跟過、轉牌小盲先打 8.3bb。大口袋對還肯付錢嗎？',
     resolution:'K♠️K❤️ 有 87.1% 跟，Q♠️Q🔷 有 97.7% 跟。但 A♠️K♠️ 也有約一半加到 32bb。固定小盲的 AJ，遇到這筆加注只剩約 31% 權益，不能只算能收多少口袋對。',
@@ -113,6 +121,15 @@ export const seatedBlind=[
       ],chart:chart('小盲過牌遇到 13.8bb，哪些牌推回去？',()=>faces(
         [straight,'8h7h','AcQc'],c=>rate(barrel,c,'RAI')
       ),'同花也能現在收錢，但它和順子的河牌風險不一樣。這裡能查到小盲的決定，沒有據此假設 LJ 拿某一組 AA 必然接推。','jam')},
+      {title:'手上的牌強到什麼程度，才可以放心等河牌？',paragraphs:[
+        '把 LJ 固定成 K♠️K☘️，河牌發 8☘️。小盲的 98、87 都輸給 K 高同花，A☘️Q☘️ 卻能收下整池。換成 K♠️K❤️，兩手順子只能平分，A☘️Q☘️ 還是獨贏。',
+        'LJ 打 13.8bb 後，拿掉跟 A☘️Q☘️ 撞牌的組合，還有 85 種底牌。每一種都把 44 張河牌發完，小盲全部獨贏。像 A☘️8☘️ 這手能靠 7☘️ 做成同花順的牌，恰好被小盲的 A☘️ 擋住了。這個結果只適用於這批下注。',
+        '現在底池有 69bb。小盲跟完，如果河牌雙過，收回 82.8bb 扣掉這次跟的 13.8bb，淨拿 69bb。原解平跟值 94.71bb，比這個基準多 25.71bb。直接推只多 21.67bb。兩者相差的 4.04bb，就是這次保留河牌行動能多賺的錢。',
+      ],chart:chart('A☘️Q☘️ 已經穩贏，還能多收幾個大盲？',()=>[
+        ['平跟',round(gain(barrel,'AcQc','C','F')-nodes[barrel].pot)],
+        ['全下',round(gain(barrel,'AcQc','RAI','F')-nodes[barrel].pot)],
+      ],'先扣掉河牌都不再放錢時能拿回的 69bb。這裡能看出保留河牌的價值，無法單靠這兩列判斷是哪些牌會在河牌再付錢。',['call','jam'],'bb',1),
+        riverStudy:{board:nodes[barrel].board,seats:['SB','LJ'],hands:[['9d8d','8h7h','AcQc'],['KsKc','KsKh','As8s']],initial:'8c'}},
     ],
     transfer:'如果翻牌雙過，轉牌小盲打出 11.5bb，遇到平跟就能把對手的 A 高同花刪掉嗎？',
     resolution:'不能。A☘️K☘️ 和 A☘️8☘️ 面對這筆下注都全跟。它們很少主動打 13.8bb，不代表別人先打時也很少付錢。兩個動作要各查一次。',

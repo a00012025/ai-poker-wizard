@@ -28,6 +28,8 @@ def parts(monkeypatch):
         "/study.html": "牌♠️",
         "/study.md": f"[課程](https://ai-poker-wizard.app{LESSON}.md)",
         "/study/topics.json": '{"topics":{}}',
+        "/study/index/approach.html": "<h1>賽程中的 ICM</h1>",
+        "/study/index/approach.md": "# 賽程中的 ICM",
         "/study/search.json": '{"lessons":[]}',
         LESSON + ".html": "牌♠️",
         LESSON + ".md": "牌♠️",
@@ -73,7 +75,7 @@ def test_unexpected_site_output_is_not_uploaded(tmp_path, monkeypatch, parts, ch
 
 
 @pytest.mark.parametrize("change", [
-    "missing", "not_map", "no_root", "no_topics", "no_search", "no_pages", "unpaired_md",
+    "no_approach_html", "no_approach_md", "missing", "not_map", "no_root", "no_topics", "no_search", "no_pages", "unpaired_md",
     "unpaired_html", "unlisted_pair", "missing_pair", "blank", "wrong_type", "malformed_json",
     "nested", "wrong_extension", "query", "private", "encoded_slash", "parent", "multibyte_oversize",
     "no_css", "stale_css", "second_css", "uppercase_css",
@@ -84,6 +86,8 @@ def test_complete_public_asset_whitelist_is_checked_before_the_session(tmp_path,
         del parts["assets"]
     elif change == "not_map":
         parts["assets"] = list(assets)
+    elif change in ("no_approach_html", "no_approach_md"):
+        del assets["/study/index/approach." + change.rsplit("_", 1)[1]]
     elif change in ("no_root", "no_topics", "no_search"):
         del assets[{"no_root": "/study.html", "no_topics": "/study/topics.json",
                     "no_search": "/study/search.json"}[change]]
@@ -163,7 +167,7 @@ def test_manifest_deduplicates_same_mime_and_uploads_only_requested_hashes(tmp_p
     monkeypatch.setattr(httpx.Client, "send", send)
     result = deploy_site.prepare(tmp_path, BASE, HEADERS)
     assert len(requests) == 3
-    assert (result.asset_count, result.upload_count, result.bucket_count) == (7, 4, 2)
+    assert (result.asset_count, result.upload_count, result.bucket_count) == (9, 4, 2)
     assert json.loads(result.files["metadata"][1])["assets"]["jwt"] == "only-completion"
     assert not any("only-completion" in str(v) for k, v in result.files.items() if k != "metadata")
     assert "only-upload" not in str(result.files)

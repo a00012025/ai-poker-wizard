@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {studyText} from './study/documents.js';
 import {library,neighbors,collections} from './study/catalog.js';
-import {readerData} from './study/reader.js';
+import {readerData,readingPage} from './study/reader.js';
 import {approachCases,approachIds,approachState} from './study/approach-model.js';
 import {tools} from './study/navigation.js';
 import {toolAssets} from './study/tool-assets.js';
@@ -18,6 +18,19 @@ test('discoverable stage pages include the price, direction of RP, all eight sta
   assert.ok(!studyText(path+'/extra'));
   const list=studyText('/study/index/approach');
   for(const path of approachCases())assert.ok(list.includes('/study/'+path),path);
+});
+
+test('the directory includes the unique 4.5bb price and identifies the example hand before following a link',()=>{
+  const list=studyText('/study/index/approach').split('\n');
+  for(const scene of ['UTG-reply-2-4.5','BB-vs-UTG-2-4.5-15-jam']){
+    const line=list.find(s=>s.includes('/approach/far/'+scene+'/180/'));
+    assert.ok(line,scene);
+    const path=line.match(/\/study\/(.+)\.md/)[1];
+    const s=approachState(path.split('/'));
+    assert.equal(s.ref,'only');
+    assert.ok(line.split(']')[0].includes(s.hand));
+    assert.ok(line.includes('4.5bb'));
+  }
 });
 
 test('the ICM opening chapter distinguishes the first crossover from the later Q9o switch',()=>{
@@ -111,4 +124,13 @@ test('a pure JJ call can lose over four combos upstream, without fabricating a f
   assert.ok(!absent.includes('JJ 棄牌'));
   assert.ok(!absent.includes('JJ 跟注 0%'));
   assert.doesNotMatch(absent,/\bEV\b/);
+});
+
+test('a fixed-price comparison without a ChipEV point does not advertise one on the article control',()=>{
+  const l=library.find(l=>l.id==='approach-blind-return-queen');
+  const state=approachState(l.approachStudy.split('/'));
+  assert.ok(!state.points.some(p=>p.step==='chip'));
+  const label=readingPage(l).match(/data-material="approach"><summary>(.*?)<\/summary>/s)?.[1];
+  assert.ok(label?.includes(state.hand)&&label.includes('13×13'));
+  assert.doesNotMatch(label,/ChipEV/);
 });

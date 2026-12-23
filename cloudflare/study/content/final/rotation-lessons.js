@@ -1,3 +1,6 @@
+import {chart} from '../../lesson-chart.js';
+import {rate} from '../../third-weights.js';
+import {versus} from './seat-evidence.js';
 import pressure from '../../icm.json' with {type:'json'};
 import {pair} from '../../pressure-pair.js';
 import {gap,handCombos,pct} from '../../frequency.js';
@@ -8,12 +11,16 @@ const open=a=>a.code==='R2';
 const raises=a=>a.code.startsWith('R');
 const calls=a=>a.code==='C';
 const lojack=['t1053-LJ','t1377-LJ','t1560-UTG'];
+const facingEarly=['t1053-BB-LJ','t1377-BB-LJ','t1560-BB-UTG'];
 const cutoff=['t1053-CO','t1377-CO'];
 const defend=['t1053-BB-CO','t1377-BB-CO'];
 const buttons=['t1053-BTN','t1377-BTN','t1560-BTN'];
 const bbVsBtn=['t1053-BB-BTN','t1377-BB-BTN','t1560-BB-BTN'];
 const facingJam=buttons.map(id=>id+'-BB3-jam');
+const facingFive=buttons.slice(0,2).map(id=>id+'-BB3');
+const afterFourbet=buttons.slice(0,2).map(id=>id.replace('BTN','BB-BTN4-jam'));
 const deep=['t17636-CO','k17128-CO'];
+const moved=['f17638-CO','f17134-CO'];
 const shallow=['t17657-CO','k17138-CO'];
 const lojackRows=fn=>lojack.map((id,i)=>[['LJ 原桌','LJ 換座','UTG'][i],fn(id)]);
 const blindRows=(ids,fn)=>ids.map((id,i)=>[['原桌 30 / 40','換座 80 / 50','再換 80 / 50'][i],fn(id)]);
@@ -25,7 +32,7 @@ export const rotationLessons=[
   {
     id:'rotation-lojack',title:'LJ 同樣有 70bb，最大碼坐你前面和後面，差在哪？',
     tags:['決賽桌','ICM','換座','UTG','LJ','HJ','開池','70bb'],focus:'A9o',
-    nodeIds:lojack,rotation:{id:'t1053',hero:2,villain:0,metric:'rp'},
+    nodeIds:[...lojack,...facingEarly],focusByNode:Object.fromEntries(facingEarly.map(id=>[id,'T9o'])),rotation:{id:'t1053',hero:2,villain:0,metric:'rp'},
     intro:'千人賽剩最後八個人。你在 LJ 有 70bb，拿到 A9o。最大碼有 160bb，坐在 UTG，他和下一家都蓋了。現在把這個最大碼換到你左邊的 HJ，前兩家一樣蓋到你。這手 A9o 還開嗎？',
     question:'兩桌都是 70bb 對 160bb。最大碼挪到左邊，兩人打光的風險溢價會跟著升高嗎？',
     feedback:'兩桌都多需要約 18.39 個百分點的勝率。差別在你開到 2bb 以後，原桌的 160bb 已經不能回應，換座後他第一個就有機會再加注。',
@@ -88,6 +95,13 @@ export const rotationLessons=[
           insight:'原桌有開池的理由，換座後接近打平，再往前移到 UTG 才明顯偏向棄牌。頻率變得很快，沿路付出的代價並不相同。',
         },
       },
+      {title:'大盲的 T9o 也跟著少玩，能不能就靠這點多開幾手？',paragraphs:[
+        '三桌都有人開到 2bb，中間一路棄到大盲。他已經放了 1bb，再補 1bb 就能看底池 5.5bb 的翻牌。拿 T9o，原桌只有約 6% 會蓋，換座後升到 24%，面對 UTG 又到了 38%。',
+        '先試著解釋大盲的顧慮。假如開池者拿 A9o，翻牌是 9 高，兩人都中頂對，大盲會輸踢腳。UTG 明明已經不開 A9o，怎麼 T9o 卻更常蓋？把所有開到 2bb 的牌放回來，扣掉 T9o 擋住的組合，這手的單挑權益從約 35.9%、35.0% 到 34.1%。雖然少遇到 A9o，對手留下來的大牌占比也提高了。',
+        '換回開池者。要吃到這筆大盲的棄牌，得先過前面每一關。UTG 比 LJ 還多兩家能反擊，大盲的 38% 又只描述他剛好拿到 T9o。把這兩層漏掉，就會得到「大盲常蓋，所以 UTG 可以多開」的錯誤結論。',
+      ],chart:chart('其他人都棄牌，大盲拿 T9o 面對 2bb 會蓋多少？',()=>facingEarly.map((id,i)=>
+        [['原桌 LJ','換座 LJ','改到 UTG'][i],rate(id,'F','T9o')]),
+        '三桌大盲的 T9o 平跟與蓋牌都相差不到 0.0006 個獎金期望單位。跟到翻牌還要在沒位置的情況下實現權益，單挑攤牌權益無法直接決定跟注頻率。','fold')},
     ],
     rule:'輪到你開池，先找還沒表態的最大碼。接著看有幾家能讓你出局，其餘對手又有多少機會跟進。',
     transfer:'70bb 移到 UTG，A9o 和 QJo 都退出範圍了，ATo 與 KJo 還剩多少？',
@@ -163,6 +177,13 @@ export const rotationLessons=[
           insight:'大盲整體更少棄牌，卻也更常只跟。靠偷盲賺錢的牌和希望便宜看翻牌的牌，對這兩個變化會有不同反應。',
         },
       },
+      {title:'小口袋對多開了，哪一手卻少了將近十組？',paragraphs:[
+        '前面看到大盲更常平跟。如果 CO 拿 22，對手少一次加注，自己就多一次只付 2bb、有位置看翻牌的機會。固定拿 22 並扣掉撞牌後，大盲平跟的估計比例從約 57% 到 61%。遇到他平跟的牌，22 的單挑權益兩桌都約 48.5%。',
+        '可是換成 A2o，原來約十二組都開，換座後只剩兩組多。單看一名對手，這張 A 能把 AA 從六組減到三組。但大盲願意拿 A7o 或 A8o 平跟時，自己中 A 常常輸踢腳。跟注的機會變多，對 22 和 A2o 的意義就不同。',
+        '回來檢查兩手的價差。換座後 A2o 開到 2bb 比蓋牌少 0.00004，而 22 多 0.00115 個獎金期望單位。其他人的座次和大盲加注尺寸也一起改變了。大盲看到的兩種牌局發展，可以幫忙判讀這次換牌，無法單獨證明是哪一步造成它。',
+      ],chart:chart('CO 有 90bb，換座前後各有幾組開到 2bb？',()=>['22','A2o'].flatMap(h=>
+        cutoff.map((id,i)=>[(i?'換座 ':'原桌 ')+h,handCombos(id,h,'R2')])),
+        '22 多約 5.45 組，A2o 卻少約 9.57 組。整段開池率雖然縮小，85s 也從接近零變成約 3.81 組。','raise',' 組')},
     ],
     rule:'看到自己蓋過全桌後手，先算輸給最深的一家還剩多少。再把小開能走的分支和直接打光分開估值。',
     transfer:'同一批人再換一次，CO 變成 160bb，身後仍是 20、80、50bb。對小盲打光的壓力和整體開池率各怎麼變？',
@@ -171,7 +192,8 @@ export const rotationLessons=[
   {
     id:'rotation-button',title:'BTN 20bb 拿 A9o 都會開，換座後怎麼從接七成變成不到一成？',
     tags:['決賽桌','ICM','換座','BTN','BB','20bb','3bet','跟全下'],focus:'A9o',
-    nodeIds:[...buttons,...bbVsBtn,...facingJam],rotation:{id:'t1053',hero:5,villain:7,metric:'rp'},
+    nodeIds:[...buttons,...bbVsBtn,...facingJam,...facingFive,...afterFourbet],
+    focusByNode:Object.fromEntries(afterFourbet.map(id=>[id,'A6o'])),rotation:{id:'t1053',hero:5,villain:7,metric:'rp'},
     intro:'前面都蓋到 BTN。你有 20bb，全桌最短，A9o 開到 2bb。小盲蓋掉，大盲直接推到 20bb。把整桌人換個座位，再發給你同一手牌。你還在 BTN，大盲還是蓋過你，跟注也都要補 18bb。',
     question:'跟注價格一樣，大盲推的頻率也只差幾個百分點，A9o 能不能沿用同一個接推決定？',
     feedback:'大盲有 40bb 的原桌，A9o 約接七成三。換成大盲有 50bb 的第二桌，只接約 8%。先把兩桌有多少 A9o 小開、遇到哪一段推牌，以及跟注比蓋牌多拿多少逐一拆開。',
@@ -232,6 +254,21 @@ export const rotationLessons=[
           insight:'兩桌的 55 都略虧，66 都明顯值得跟。跟 A9o 比起來，這條分界更值得優先練到不會混淆。',
         },
       },
+      {title:'如果大盲只加到 5bb，A9o 還需要蓋嗎？',paragraphs:[
+        '回到前兩桌。大盲加到 5bb，底池連小盲和前注有 8.5bb。BTN 補 3bb 就能看 11.5bb 的翻牌，後面還有 15bb。跟剛才要一次拿 18bb 出來的情況差得很遠。',
+        '第二桌尤其明顯。面對 20bb，A9o 只有約 8% 跟。面對 5bb，換成約 84% 跟、14% 直接推回去。剩下一點主要加到 10.5bb，蓋牌只占約千分之一。',
+        '開池後遇到再加注，先用對方的尺寸把這兩條路分清楚。對手還沒打光時，自己除了用位置看翻牌，也有機會直接讓他把牌放掉。先看這筆棄牌率能從哪裡來。',
+      ],chart:chart('大盲加到 5bb，BTN 拿 A9o 怎麼繼續？',()=>['C','RAI'].flatMap((code,j)=>
+        facingFive.map((id,i)=>[(i?'換座 ':'原桌 ')+(j?'推回':'平跟'),rate(id,code,'A9o')])),
+        '兩桌推回去和平跟的獎金期望都相差不到 0.0004，混合比例可能隨求解精度變動。要避免的是照著面對 20bb 的打法，把大部分 A9o 蓋掉。',['call','call','jam','jam'])},
+      {title:'同樣打到 20bb，誰先推，A9o 被接時的勝算差了快一半',paragraphs:[
+        '第一桌大盲拿 A6o，約四成加到 5bb。十二組裡約有 4.83 組走到這裡，BTN 拿著一張 A 就剩約 3.63 組。大盲遇到 BTN 再推回 20bb，這批 A6o 全蓋。這張 A 雖然擋了三組 AA，卻也拿掉一部分本來能打走的牌。',
+        '扣掉 A9o 擋住的組合，第一桌大盲加到 5bb 的牌面對全下約 58% 會蓋。跟進來的約 31 組裡，光是 KK、QQ、AA 就有十五組。這次 A9o 被跟時的權益降到約 27%。',
+        '大盲先推 20bb，BTN 只能比較跟注和蓋牌。換 BTN 自己推，才有機會直接拿到目前的 8.5bb。這也解釋了為什麼兩條路最後爭的都是 41.5bb，不能用同一個攤牌勝率決定。',
+      ],chart:chart('BTN 的 A9o 對大盲主動推、先加到 5bb 再接推的單挑權益',()=>afterFourbet.flatMap((id,i)=>[
+        [(i?'換座 ':'原桌 ')+'BB 先推',versus(bbVsBtn[i],'A9o','R20','eq')],
+        [(i?'換座 ':'原桌 ')+'BB 接推',versus(id,'A9o','C','eq')],
+      ]),'估算接推範圍時，只數前面有加到 5bb 的那部分。用每手牌的到達比例和跟注比例一起加權，沒有還原其他人蓋掉的牌。')},
     ],
     rule:'小開時先問這手牌能不能進池。真的遇到全下，再從現在能保留的籌碼、贏牌回報和對手的推牌組合重新估值。',
     transfer:'第二、三桌的 BTN 和兩盲完全相同。只拿第二桌學到的 55 棄牌、66 跟注，搬到第三桌還成立嗎？',
@@ -240,7 +277,7 @@ export const rotationLessons=[
   {
     id:'rotation-bounty',title:'CO 40bb，45bb 從 UTG 換到大盲，誰有機會拿誰的賞金？',
     tags:['決賽桌','ICM','PKO','換座','CO','BB','40bb','24bb','開池','賞金'],focus:'22',
-    nodeIds:[...deep,...shallow],rotation:{id:'t17636',hero:4,villain:7,metric:'rp'},
+    nodeIds:[...deep,...shallow,...moved],rotation:{id:'t17636',hero:4,villain:7,metric:'rp'},
     bountyStudy:{id:'k17128-CO',hand:'22',metric:'jam'},
     intro:'你在 CO 有 40bb。UTG 有 45bb，下一位有 50bb，兩人都蓋了。一路蓋到你，身後只剩 20、10、15bb 三家。下一桌也是同一批籌碼，把 45bb 放到大盲，20bb 移到前面，BTN 換成 25bb。你拿到的還是 22。',
     question:'打一般賽時，大盲的 45bb 會怎麼影響你的風險？如果改成賞金賽，再多問哪一個問題？',
@@ -303,6 +340,13 @@ export const rotationLessons=[
           insight:'只看 98s 和 44，PKO 合起來多開近六組。即使整體範圍在縮小，原本邊界上的牌也有可能更常進池。',
         },
       },
+      {title:'把 45bb 移到大盲，賞金賽的 22 最後去了哪裡？',paragraphs:[
+        '最後回到開頭的兩桌。這次逐一核對每一疊籌碼和頭上的賞金。CO 都有 40bb，自己的賞金都折算約 5.98bb。原桌在前面蓋掉的 45bb，換座後帶著約 6.76bb 的賞金坐到大盲。你單挑贏了也拿不到，他贏了卻能拿你的。',
+        '原桌後面最深的是 BTN 20bb，CO 推到 20bb 就能讓三家都面對全下。換座後要讓大盲無法再加注，CO 必須把 40bb 全推進去。原桌 22 推比蓋多 0.01256，這桌推卻少 0.45203 個獎金期望單位。整段開池範圍都沒選 40bb。',
+        '如果只剩蓋牌和全下，就會漏掉最後一條路。小盲仍然只有 10bb，BTN 有 25bb，都有可能被你淘汰。22 還有約 64% 開到 2bb，跟蓋牌只差 0.00001。這一桌最需要修的是別再推滿，偶爾少開幾組的影響就小得多。',
+      ],chart:chart('兩桌都打 PKO，CO 拿 22 的開池尺寸',()=>[deep[1],moved[1]].flatMap((id,i)=>[
+        [(i?'換座 ':'原桌 ')+'開 2bb',rate(id,'R2','22')],[i?'換座 推 40bb':'原桌 推 20bb',rate(id,i?'R40':'R20','22')],
+      ]),'BTN 也從 20bb 換成 25bb。這裡保留整桌相同的籌碼和賞金組合，不能把差異全算在大盲身上。',['raise','jam','raise','jam'])},
     ],
     rule:'先固定賽制看座位，再固定座位換賽制。賞金要沿著能淘汰對手的分支估值，別把它當作每手都能拿到的死錢。',
     transfer:'回到 CO 40bb 的原桌。K8o 也從一般賽全蓋變成 PKO 全開，會跟著 22 直接推嗎？',

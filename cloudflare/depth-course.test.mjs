@@ -96,3 +96,14 @@ test('40bb to 100bb changes the mix of hands even where the BTN opens wider',()=
   assert.equal(nodes['c40-LJ'].hands['76s'].freq[1],1);
   assert.equal(nodes['c100-LJ'].hands['76s'].freq[1],.43);
 });
+
+test("on A72 an increase in AQo alone does not lower the ATo showdown share against all BTN flats",()=>{
+  const l=depthCourse.find(l=>l.id==='deep-width');
+  for(const d of [40,100]){
+    const reply=nodes['d'+d+'-UTG-BTN-2'];
+    assert.equal(reply.actor,'BTN');
+    assert.ok(l.nodeIds.includes(reply.parent));
+    assert.equal(reply.line[0],'R2.3-F-F-F-F');
+  }
+  assert.deepEqual(l.sections[3].chart.rows.map(r=>r[1]),[79.26,80.81,80.12,82.06]);
+});

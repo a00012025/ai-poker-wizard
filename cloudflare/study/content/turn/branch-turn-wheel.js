@@ -7,6 +7,7 @@ import {replyEquity} from '../../reply-equity.js';
 import {legalReplies} from '../../reply-weights.js';
 import {showdownRates} from '../../runout.js';
 import {suitDecision} from '../../suit-decisions.js';
+import {matchups} from './turn-responses.js';
 
 // A shorter suffix on this flop leads to a different 1.9bb continuation.
 const flop='c30-BTN-Ad6s2h-X',facing=flop+'-vs-R3p15';
@@ -47,10 +48,15 @@ const rivers=(id,c,other)=>round(44*showdownRates(nodes[id].board,c,[other])[0])
 
 // Toy continuation for the one observed price: abandon every raise and
 // check down every call. It is not a replacement for the solver EV.
-function simplified(c){
-  const {fold,call,raise}=replyEquity(response,c);
+function simplified(c,callSmallRaise=false){
+  const {fold,call,raise,actions}=replyEquity(response,c);
   const pot=nodes[nine].pot,price=nodes[response].pot-pot;
-  return round(fold.share*pot+call.share*((pot+2*price)*call.equity-price)-raise.share*price,3);
+  let result=fold.share*pot+call.share*((pot+2*price)*call.equity-price)-raise.share*price;
+  if(callSmallRaise){
+    const raised=actions.find(a=>a.code==='R14.9');
+    result+=raised.share*((pot+2*14.9)*raised.equity-(14.9-price));
+  }
+  return round(result,3);
 }
 
 export const branchTurnWheel=[
@@ -84,7 +90,8 @@ export const branchTurnWheel=[
         '換成 4❤️，5❤️3❤️ 已經湊出 2 到 6 的順子，還能做同花。權益超過九成八，卻有超過一半過牌，其餘都只打 2.4bb。過牌留下來的牌也有最強的順子，BTN 不能看到你過就放心打大。',
       ],chart:chart('BB 拿同一組底牌，轉牌改變多少攤牌權益？',()=>['6h5d','5h3h'].flatMap(c=>
         [1,3].map(i=>[boardText(c)+' 轉 '+boardText(cards[i]),equity(leads[i],c)])),
-        '一手靠公牌成對大幅改善，一手靠公牌連起來。整體平均接近，是因為兩手都算在同一份範圍裡，並不表示每一手都想用同一個價格。')},
+        '一手靠公牌成對大幅改善，一手靠公牌連起來。整體平均接近，是因為兩手都算在同一份範圍裡，並不表示每一手都想用同一個價格。'),
+        riverStudy:{board:nodes[six].board,seats:['BB','BTN'],hands:[['6h5d','As6h','5h3h'],['Ah8d','Ac6d','8d8c']],initial:'8h'}},
       {title:'三條比葫蘆更常收半池，錢從哪裡來？',paragraphs:[
         '回到 6☘️，把 6❤️5🔷 換成 A♠️6❤️。你現在有三張 6 加一對 A，輸給 AA。兩手都拿走一張 6，葫蘆卻還多拿了一張 A。這對準備下注的人有什麼影響？',
         '固定 6❤️5🔷，按鈕還有約 166.92 組能和你一起走到這裡，裡面約 43.92 組帶 A。固定 A♠️6❤️，總數約 156.43 組，帶 A 的只剩約 29.60 組。這裡把兩對、葫蘆也算進去，先看能拿到多少張 A，沒有把它們都當成會跟的頂對。',
@@ -104,6 +111,13 @@ export const branchTurnWheel=[
         '換 4❤️，6❤️5🔷 有一對 6，河牌來 3 還能成順。它約 86% 打小，打 2.4bb 卻只比過牌多約 0.007bb。真正要避免的是照著三條的打法繼續收半池，這時半池已經比過牌少約 0.14bb。',
       ],chart:chart('6☘️ 上，BB 打 6bb 比過牌多賺多少？',()=>byHand(['6h5d','As6h','5h3h'],c=>gain(six,c,'R6')),
         '大盲領先整段範圍，不代表所有強牌都應該加大。把想逼走的牌和想留下的牌分開，才知道為什麼有些弱牌更需要下注。',null,'bb')},
+      {title:'已經從三條變成葫蘆，還怕 88 嗎？',paragraphs:[
+        '轉 6☘️，把按鈕換成 A❤️8🔷。大盲的 6❤️5🔷 要躲兩張 A。改拿 A♠️6❤️，牌堆只剩一張 A，翻出來兩家都是三張 A 帶兩張 6，只會平分。',
+        '再試按鈕的 8🔷8☘️。這時不管拿 65 還是 A6，都怕另外兩張 8。原來 A6 用的是三張 6 帶兩張 A，碰到三張 8 帶兩張 6，還是輸了。',
+        '所以拿 A6 雖然比 65 安心，改善主要在碰到一張 A 時。偏偏手裡這張 A 又把願意看河牌的對手拿走不少。決定要不要把注碼從兩成池拉到半池，要同時看這兩件事。',
+      ],chart:chart('固定大盲的底牌，對按鈕兩類兩對的權益',()=>matchups(six,['6h5d','As6h'],[
+        ['一張 A',(c,m)=>m===2&&c.includes('A')],['口袋對',(c,m)=>m===2&&c[0]===c[2]]
+      ]),'只算現在剛好兩對的底牌。口袋對裡也有比 6 小的牌，補到三條仍未必能反超。')},
     ],
     rule:'轉牌讓大盲領先時，分開看頂端多了多少強牌、底端還有多少牌不想攤牌。再用對手還拿得到的牌選尺寸。',
     transfer:'4❤️ 讓 BB 做出最大順子。若他過牌，你能不能把 53 從他手裡拿掉？',
@@ -139,7 +153,8 @@ export const branchTurnWheel=[
         '拿 8❤️5❤️，九張紅心照樣贏，另外三張非紅心的 7 也贏。但河牌如果是 3♠️ 或 3🔷，雙方都只能湊出 2、3、4、5、6。這兩張只各拿半池，十二張贏加兩張平分，期望值相當於十三張贏。',
         '這種差別在抽順時很常見。你要的那張牌可能剛好讓對方也用上公牌。即使對手已經拿著順子，補成比他高的順子，和補成同樣大的順子，河牌還能向他收的錢也不同。',
       ],chart:chart('對上 5🔷3☘️，四十四張河牌折合幾張獨贏？',()=>byHand(['7h5h','8h5h'],c=>rivers(four,c,'5d3c')),
-        '7❤️5❤️ 補到 3 能用上自己的 7。8❤️5❤️ 補到 3 卻用不到 8。這裡把平分各算半張，只比攤牌，還沒估誰會在河牌付錢。',null,' 張')},
+        '7❤️5❤️ 補到 3 能用上自己的 7。8❤️5❤️ 補到 3 卻用不到 8。這裡把平分各算半張，只比攤牌，還沒估誰會在河牌付錢。',null,' 張'),
+        riverStudy:{board:nodes[four].board,seats:['BTN','BB'],hands:[['7h5h','8h5h'],['5d3c','As6d','Ah9h']],initial:'3d'}},
       {title:'再換大盲的底牌，十五張可以多到十八，也能少到六',paragraphs:[
         '固定你拿 7❤️5❤️。大盲拿 K🔷6☘️，原先十五張都能贏，另外三張 7 也能用較大的一對反超。換成 A♠️6🔷，一對 7 沒用了，連 A❤️ 和 6❤️ 都不能算。你會成花，對方卻剛好做出葫蘆。',
         '最麻煩的是 A❤️9❤️。對手已經有頂對，還在聽更大的紅心。河牌發任何一張紅心他都贏，只剩三張非紅心的 3 和三張非紅心的 8 能翻盤。這組牌在大盲的解裡，轉牌確實有約一半會過。',
@@ -158,6 +173,15 @@ export const branchTurnWheel=[
         '再看 6☘️，按鈕同樣常打，但有個很重要的分母。大盲在這張只過約 3.7%，我們看的全是那一小段過牌之後的決策。常遇到的情況其實是大盲已經先下注，你得重新衡量要不要付錢。',
       ],chart:chart('四張轉牌都等到大盲過牌，BTN 拿 7❤️5❤️ 的下注率',()=>byCard(bets,id=>bet(id,'7h5h')),
         '4❤️ 給了最多能贏的河牌，反而最少下注。9☘️ 上只等 8 補順也常過，所以聽牌減少本身並不足以推導該多詐唬。','raise')},
+      {title:'那兩張平分，能解釋多少過牌價值？',paragraphs:[
+        '把大盲所有 53 放回去。指定按鈕拿 7❤️5❤️，對這批順子的權益約 31.8%。換成 8❤️5❤️，約 29.3%。大盲若拿 5🔷3☘️，剛才那兩張平分就解釋了少掉的一份。',
+        '但大盲的 53 約 6.77 組，只占整個過牌範圍的 3.5% 左右。即使每次遇到它都多拿一份，先除以 44，再乘上 12bb 和遇到的機率，平均也只差約 0.01bb。',
+        '這就知道該怎麼用這個例子了。它能提醒我們少算了哪些平分牌，卻不能解釋兩手過牌差了約 0.33bb。其他對手、河牌有沒有機會再收錢，都還得算進去。',
+      ],chart:chart('大盲過牌後，只有遇到 53 的那一部分能分回多少？',()=>byHand(['7h5h','8h5h'],c=>{
+        const rows=opponents(four,c),chosen=rows.filter(r=>r.key.startsWith('53'));
+        const rates=showdownRates(nodes[four].board,c,chosen.map(r=>r.combo));
+        return round(nodes[four].pot*chosen.reduce((s,r,i)=>s+r.reach*rates[i],0)/mass(rows),3);
+      }),'假設河牌不再下注。分子只算大盲拿 53 時按鈕能分回的底池，分母是全部合法過牌，所以已經算入碰到 53 的機率。',null,'bb')},
     ],
     rule:'先找補中後會輸、會平分和能多收一注的河牌，再比較過牌與下注的 EV。坐在後面，免費看到最後一張本身就是選項。',
     transfer:'同樣面對 5🔷3☘️，如果河牌從 3♠️ 換成 3❤️，拿 8❤️5❤️ 還會平分嗎？',
@@ -189,7 +213,8 @@ export const branchTurnWheel=[
         'T🔷9🔷 對整段過牌還有約 36% 權益，解裡卻約 98% 過牌。它很樂意免費看下一張。面對有一對又能做更大同花的牌，想靠下注逼走對手、被跟還能安心等花，兩件事都比 Q🔷J🔷 難。',
       ],chart:chart('四十四張河牌裡，BTN 對一對 A 和一對 6 能贏幾張？',()=>['As8c','6c5s'].flatMap(other=>
         ['QdJd','Td9d'].map(c=>[boardText(c)+' 對 '+(other==='As8c'?'A8':'65'),rivers(king,c,other)])),
-        '兩組對手分別是 A♠️8☘️ 和 6☘️5♠️。QJ 都多三張，並非多四張，因為 T🔷 已經算在做成同花的九張裡。',null,' 張')},
+        '兩組對手分別是 A♠️8☘️ 和 6☘️5♠️。QJ 都多三張，並非多四張，因為 T🔷 已經算在做成同花的九張裡。',null,' 張'),
+        riverStudy:{board:nodes[king].board,seats:['BTN','BB'],hands:[['QdJd','QdJh','Td9d'],['As8c','6d5d','6c5s']],initial:'4d'}},
       {title:'只拿一張方塊，能從對面抽走幾組聽花？',paragraphs:[
         '先擺著 Q❤️J❤️。大盲過牌之後，兩張底牌都是方塊的還有約 23.69 組。把 J 換成方塊，就拿掉了 J🔷6🔷 這種一對加同花聽牌，也拿掉了 J🔷2🔷 這種底對加同花聽牌。',
         '只換 Q🔷 擋掉的更多，但 Q🔷J❤️ 只有約 1.4% 下注，Q❤️J🔷 卻有約 20%。如果有人用「擋越多同花聽牌就打越多」解釋，這兩列已經是反例。',
@@ -208,6 +233,13 @@ export const branchTurnWheel=[
         '如果復盤發現某位對手連沒聽花的第三對也不常放，先重看 J🔷8❤️ 這類很難靠自己贏的下注。若要比較 Q🔷J🔷 打大或打小，3.95bb 反而比最常用的 6.6bb 略多約 0.004bb，差距小到可能受收斂誤差影響。',
       ],chart:chart('轉 K🔷，BTN 打 6.6bb 比過牌多賺多少？',()=>byHand(['QdJd','QhJh','Td9d','Jd8h','Jd8d'],c=>gain(king,c,'R6.6')),
         'J🔷8❤️ 領先過牌約 0.116bb，J🔷8🔷 卻只差約 0.006bb。後者下注的總 EV 更高，但免費看一張也能保留大部分價值。',null,'bb')},
+      {title:'大盲真的也有兩張方塊，還要怎麼數？',paragraphs:[
+        '把 6☘️5♠️ 換成 6🔷5🔷。兩張底牌和公牌都已知，再拿 Q🔷J🔷，剩下能成花的方塊從九張減成七張。好處是這七張都是我們贏，另有三張非方塊 T、三張 Q、三張 J，合計十六張。',
+        '把 J🔷 換成 J❤️。非方塊 T 和三張 Q 還是好牌，J 卻只剩兩張能贏。河牌 J🔷 會讓對手成花，T🔷 也一樣。原來的十六張一下少了一半。',
+        '只看大盲也有兩張方塊的牌，Q🔷J🔷 對它們還有約 43% 權益，T🔷9🔷 則約 32%。這個差距除了聽花大小，還包括未成花時誰能靠高牌、配對或順子拿到底池。',
+      ],chart:chart('轉 K🔷，對大盲所有方塊聽牌的攤牌權益',()=>matchups(king,['QdJd','QdJh','Td9d'],[
+        ['聽花',c=>c[1]==='d'&&c[3]==='d']
+      ]),'每手各自拿掉會撞牌的方塊組合。中間那手只帶一張方塊，聽花的是大盲。')},
     ],
     rule:'先判斷手上的花色能不能自己成花，再數它拿走哪些對手的牌。最後把下注跟免費河牌比較，才知道阻擋值不值得拿來出手。',
     transfer:'轉牌換成 9☘️，J🔷8❤️ 已經擋不到方塊同花。是否就該停下來？',
@@ -234,7 +266,8 @@ export const branchTurnWheel=[
         '回到大盲整段過牌。J8 估計攤牌權益約 20%，T8 則約 28%。過牌的期望值分別約 1.35bb 和 3.17bb。T8 選擇不下注，本來就有比較值得等的下一張。',
       ],chart:chart('四十四張河牌裡，BTN 對這兩組實際過牌能贏幾張？',()=>['As8d','7s6h'].flatMap(other=>
         ['Jd8h','Td8h'].map(c=>[boardText(c)+' 對 '+(other==='As8d'?'A8':'76'),rivers(nine,c,other)])),
-        '這裡的 A8 是 A♠️8🔷，76 是 7♠️6❤️。兩種底牌的高張有沒有用，取決於對手從哪一對開始。卡順多出來的勝張也可能已經被拿走。',null,' 張')},
+        '這裡的 A8 是 A♠️8🔷，76 是 7♠️6❤️。兩種底牌的高張有沒有用，取決於對手從哪一對開始。卡順多出來的勝張也可能已經被拿走。',null,' 張'),
+        riverStudy:{board:nodes[nine].board,seats:['BTN','BB'],hands:[['Jd8h','Td8h'],['As8d','7s6h','5d3c']],initial:'7c'}},
       {title:'兩手打同樣大，哪一手比較容易當場贏？',paragraphs:[
         '對手只能看到 6.6bb，看不到你拿 J 還是 T。為什麼兩手算出來的棄牌率還會不同？你拿 J🔷，對手不可能也拿著 J🔷。換成 T🔷，被移除的就是另一批底牌。',
         '把大盲能拿到的每一組牌，乘上它到達這裡的權重和面對 6.6bb 的棄牌頻率。J8 約有 95.53 組棄牌，T8 約有 98.20 組。各自除以大盲能拿到的全部組合，兩者都在 37% 附近。再看反加，也都接近 14%。',
@@ -258,10 +291,17 @@ export const branchTurnWheel=[
       {title:'把河牌下注拿掉一次，看看少算多少',paragraphs:[
         '做個簡化試算。大盲棄牌就收 12bb。大盲跟，假設河牌不再下注，把 25.2bb 乘上對跟注範圍的權益，扣掉自己剛放的 6.6bb。大盲反加，假設一律棄牌，損失 6.6bb。三個結果各乘上實際發生的比例再相加。',
         'J8 的三筆約是多 4.43bb、少 2.07bb、少 0.93bb。按解裡的跟注權益和各行動權重計算，合計約 1.44bb，和原解的 1.42bb 很接近。T8 照樣算只得約 2.63bb，原解卻有 3.20bb。這次簡化連下注和過牌誰比較賺都會看反。',
-        '原解裡，打 6.6bb 比過牌多的其實只有約 0.072bb 和 0.037bb。後者雖然略高，T8 還是更常過。接近的 EV 和分頻可能受到收斂影響。試算同時拿掉了按鈕面對加注的選擇和河牌的行動，沒辦法把少算的價值都歸給哪一項。',
+        '原解裡，打 6.6bb 比過牌多的其實只有約 0.072bb 和 0.037bb。T8 下注比過牌略好，實際卻更常過。接近的 EV 和分頻可能受到收斂影響。試算同時拿掉了按鈕面對加注的選擇和河牌的行動，沒辦法把少算的價值都歸給哪一項。',
       ],chart:chart('BTN 打 6.6bb，簡化試算和原解各值多少？',()=>['Jd8h','Td8h'].flatMap(c=>[
         [boardText(c)+' 試算',simplified(c)],[boardText(c)+' 原解',round(suitDecision(nine,c).ev[index(nine,'R6.6')],3)],
       ]),'試算使用保留五位小數的跟注權益。J8 這次碰巧算得接近。若拿同一個捷徑看 T8，就會低估約 0.57bb。這才是值得回頭研究後續行動的落差。',null,'bb')},
+      {title:'只把加到 14.9bb 的選擇放回來',paragraphs:[
+        '剛才假設遇到加注就棄牌。這次只改一件事，對方加到 14.9bb 就跟，直接全下仍然棄，河牌還是不再下注。要跟只差 8.3bb，所以跟注比棄牌多賺多少，要從最後 41.8bb 能分到的錢裡扣掉 8.3bb。',
+        '單看加到 14.9bb 的那批牌，J8 約有 19.71%，接下去比棄牌少約 0.06bb。T8 約有 26.19%，反而多約 2.65bb。像大盲的 A♠️8🔷 就有六成多會加到這個價錢，T8 還能靠四張 7 反超，J8 已經沒救了。',
+        '最後別忘了這一種加注只占所有回應的約 14%。乘回來，T8 打 6.6bb 的估值從 2.63bb 拉到約 3bb，仍低於原解的 3.20bb。我們還沒讓兩家用剩下的 9.85bb 打河牌。',
+      ],chart:chart('BTN 打 6.6bb，兩種簡化打法各值多少？',()=>['Jd8h','Td8h'].flatMap(c=>[
+        [boardText(c)+' 遇加就棄',simplified(c)],[boardText(c)+' 跟 14.9',simplified(c,true)]
+      ]),'兩列都從轉牌打出 6.6bb 那一刻算起。這裡用的是假設跟注後一定攤牌的收益，不能當成實際接加注的建議。',null,'bb')},
     ],
     rule:'復盤一手詐唬，先列出本來贏你卻願意蓋的牌，再算被跟和被加注還能贏多少。最後把這筆收益跟過牌比較。',
     transfer:'若對手把 K☘️2🔷 從混合跟棄改成幾乎都跟，哪一類下注更需要重看？',
