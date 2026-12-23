@@ -197,3 +197,35 @@ test('on A98J AT does better than A9 against TT and JJ separately but blocks hal
   game('AcTs','AsKd',[11,0,33]);
   assert.deepEqual([pair('7d'),two('7d'),pair('Td'),two('Ts')],[0,-1,-1,-1]);
 });
+
+test('T99 and TT9 share a high lead despite opposite quads; a 999 board can leave precisely one losing river',()=>{
+  const l=paired('boats',40,'3bet','oop','pairLow','T9s','9','Th9h9d','9h9d3h');
+  assert.deepEqual(plot(l,0),[71.69,.34,70.62,.2]);
+  assert.deepEqual(plot(l,1),[10.45,11.54,11.88,12.85]);
+  assert.deepEqual(plot(l,2),[4.078,2.865,4.876,.63]);
+  assert.deepEqual(plot(l,3),[.84,.21,.574,.955]);
+  assert.deepEqual(plot(l,4),[4.44,96.92,97.71]);
+  assert.deepEqual(plot(l,5),[1,0]);
+  assert.deepEqual(plot(l,6),[2.895,.965]);
+  const game=river(l);
+  const kicker=game('Ts9s','AhAd',[43,0,1]);
+  game('As9s','AhAd',[44,0,0]);
+  game('Ts9s','KdKs',[44,0,0]);
+  assert.deepEqual([kicker('As'),kicker('Tc')],[-1,1]);
+});
+
+test('on JT9 the BB bet rate after a check rises but the first bet per deal falls; the king river may kill Q8 or save it',()=>{
+  const l=paired('first',40,'3bet','ip','run','Q8o','9','Th9d8c','JcTh9d');
+  assert.deepEqual(plot(l,0),[29.12,49.3,10.06,8.05]);
+  assert.deepEqual(plot(l,1),[4.74,49.19,24.38,.11]);
+  assert.deepEqual(plot(l,2),[10.024,4.32,14.48,2.4]);
+  assert.deepEqual(plot(l,3),[85.19,54.05,47.79,83.6]);
+  assert.deepEqual(plot(l,4),[3.41,87.5,50]);
+  assert.deepEqual(plot(l,5),[3.31,79.1,58.78]);
+  assert.deepEqual(plot(l,6),[10.17,51.59,99.93,40.34]);
+  const game=river(l);
+  const strong=game('Qs8d','KsQc',[0,3,41]),aces=game('Qs8d','AhAd',[37,3,4]);
+  game('Qs8d','8c7c',[0,44,0]);
+  game('Js7d','AhAd',[5,4,35]);
+  assert.deepEqual([strong('Kc'),aces('Kc'),aces('8h')],[0,-1,0]);
+});
