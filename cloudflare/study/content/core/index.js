@@ -43,6 +43,7 @@ import {turnBarrels} from './turn-barrels.js';
 import {singleOpenings} from './single-openings.js';
 import {openingControls} from './opening-controls.js';
 import {turnRaises} from './turn-raises.js';
+import {coldField} from './cold-field.js';
 import {fieldResponses} from './field-responses.js';
 import {mixedBets} from './mixed-bets.js';
 import {familyGuides} from './family-guides.js';
@@ -108,7 +109,7 @@ const boundaries=topic=>tournamentBoundaries.filter(l=>l.topic.startsWith(topic)
 export const chapters=[
   chapter('1','等碼翻前','從開池到盲戰',
     '先讓八個人坐一樣深。同一手牌從前位拿到後位，再把碼量從深換成淺，看看哪些牌會換打法。',
-    decisionUnits(equalCourse,blindLessons,rfiLessons,openingShifts,defenceLessons,squeezeResponses,singleOpenings,openingControls,fieldResponses,responseRanges)),
+    decisionUnits(equalCourse,blindLessons,rfiLessons,openingShifts,defenceLessons,squeezeResponses,singleOpenings,openingControls,fieldResponses,coldField,responseRanges)),
   chapter('2','非對稱碼量','誰能贏走多少籌碼',
     '你和開池者都有 30bb，後面卻坐著一個 10bb 的小盲。他推進來，哪些人還能再加注？',
     decisionUnits(stacksCourse,asymLessons,shortBlindTables,boundaries('chip_'))),

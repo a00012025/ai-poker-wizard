@@ -1,6 +1,7 @@
 import {blindContinuations} from './blind-continuations.js';
 import {blinds} from './blinds.js';
 import {bunchingLesson} from './bunching-lesson.js';
+import {coldFieldComparisons} from './cold-field.js';
 import {coldCourse} from './cold-course.js';
 import {cold} from './cold.js';
 import {deepReraises} from './deep-reraises.js';
@@ -82,6 +83,8 @@ export const topics=[
     name:'4bet 和 5bet 之後',summary:'從 60bb 的 AQ 跟到 100bb 的再加注。先看誰願意接全下，再換到另一邊，算清楚加到 40bb 和直接推的差別。'},
   {key:'third-cold-blinds',list:thirdColdLessons,
     name:'CO 和 BTN 都入池了，輪到兩個盲位',summary:'先看小盲和大盲拿 TT 面對 3bet，為什麼一個蓋、一個推。回到 CO 的 4bet 範圍，再把 BTN 換成平跟，拆開小盲的擠壓範圍。'},
+  {key:'cold-kicker-cross',list:coldFieldComparisons,
+    name:'前面兩家加注，第三家怎麼選？',summary:'從 CO 推 25bb 和 30bb 開始，找出讓 AQo 和 KQs 換順序的那幾組牌。'},
   {key:'three-jack',list:[...cold,...coldCourse],
     name:'第三家面對 3bet',summary:'還沒入池就有人再加注，跟進以後，最初開池的人會怎麼做？'},
 ];
