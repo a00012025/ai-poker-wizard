@@ -14,7 +14,10 @@ import httpx
 
 _BOARDS = "study-boards.bin"
 _FILES = ("site.js", "study-pages.js", "study-program.js", "study-data.txt", _BOARDS)
-_INDEX = {"/study.html", "/study.md", "/study/search.json", "/study/topics.json"}
+_INDEX = {
+    "/study.html", "/study.md", "/study/search.json", "/study/topics.json",
+    "/study/index/approach.html", "/study/index/approach.md",
+}
 _MIME = {"html": "text/html", "md": "text/markdown", "json": "application/json", "css": "text/css"}
 _MAX_ASSET = 25 * 1024 * 1024  # Workers Static Assets, bytes per file
 
