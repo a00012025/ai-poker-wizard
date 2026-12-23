@@ -15,6 +15,7 @@ import {denialText} from './denial.js';
 import {replyPairText} from './reply-pair-study.js';
 import {rangeSwapText} from './range-swap-study.js';
 import {openingPairText} from './opening-pair-study.js';
+import {sectionsOf,unitSection} from './lesson-sections.js';
 import {lessonStudy} from './lesson-study.js';
 import {foldDetails,foldSource} from './fold-window.js';
 import {boardLessonText} from './board-lesson.js';
@@ -33,10 +34,11 @@ import nodes from './data.js';
 
 export function articleText(entry,study=lessonStudy(entry.lesson)){
   const {lesson:l,number,chapter,chapterNumber,unit,previous,next,related}=entry;
+  const section=unitSection(entry);
   const {turn,compare,bounty,report,controls}=study;
   const link=a=>'['+a.title+']('+base+'/lesson/'+a.id+'.md)';
   const parts=['# '+l.title,
-    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
+    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+(section?' ／ '+section.title:'')+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
     l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
   for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy,openingPair,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
     parts.push('## '+title);
@@ -119,12 +121,19 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   return parts.join('\n\n');
 }
 
+function unitText(unit){
+  return ['### '+unit.name,...sectionsOf(unit).flatMap(({title,list})=>[
+    ...(title?['#### '+title]:[]),
+    list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n'),
+  ])];
+}
+
 export function studyText(path){
   if(path==='/study'){
     return ['# MTT 學堂','依序學習 '+chapters.length+' 章核心課程，再進入進階專題。各課末尾的「進階選讀」可以比較其他手牌或情境。圖表已轉成文字，移除 .md 可開啟互動版。',
       '想比較翻牌策略，可以從 '+flopLink(firstFlop,'30bb BTN 對 BB 的三同花')+' 開始，固定牌面換碼量或開池位置。',
       ...chapters.flatMap((c,i)=>['## 第 '+(i+1)+' 章　'+c.name,c.description,
-        ...c.units.flatMap(u=>['### '+u.name,u.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')])]),
+        ...c.units.flatMap(unitText)]),
       '## 進階專題',
       ...readingTracks.flatMap(t=>['## '+t.name,t.list.map(l=>'- ['+l.title+']('+base+'/lesson/'+l.id+'.md)').join('\n')]),
       '## 依位置、碼量與賽制查資料','[從剩 25% 到泡沫期]('+base+'/approach/near/HJ/250/33/raise/chip.md) · [解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md) · [轉牌對照]('+base+'/turns.md)',directory,

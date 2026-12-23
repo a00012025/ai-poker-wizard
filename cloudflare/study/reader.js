@@ -29,6 +29,7 @@ import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
 import {blindTree} from './blind-trees.js';
 import {blindWalk} from './blind-walk.js';
+import {unitSection} from './lesson-sections.js';
 import {lessonStudy} from './lesson-study.js';
 
 function support(id,name){
@@ -106,13 +107,15 @@ function references(l){
 }
 export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
   const {number,kind}=context;
+  const section=unitSection(context);
+  const landmark=section?`<a class="section-back" href="/study${context.back}/${section.key}">${section.label}</a>`:'';
   const {turn,compare,bounty,controls:{nodeIds:order}}=study;
   const opening=openingState(l,{nodes,stems});
   return `<article class="reader">
     ${sidebar(l,context)}
     <div class="reading-column">
       <div class="reading-title">
-        <div class="reading-index">${kind==='core'?`第 ${number} 課<span class="unit-position">${unitPosition(context)}</span>`:kind==='history'?'歷史復盤':'進階專題'}</div>
+        <div class="reading-index">${kind==='core'?`第 ${number} 課<span class="unit-position">${unitPosition(context)}</span>${landmark}`:kind==='history'?'歷史復盤':'進階專題'}</div>
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>

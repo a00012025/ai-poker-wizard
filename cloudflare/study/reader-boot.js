@@ -163,7 +163,7 @@ function attachLesson({lesson,rows,boards,blind,pots,rivers,growth,openingPairs}
 }
 
 function chapter(hash){
-  const [,key,unit]=hash.split('/');
+  const [,key,unit,start]=hash.split('/');
   const chapters=[...view.querySelectorAll('[data-chapter]')];
   const current=Math.max(0,chapters.findIndex(el=>el.dataset.chapter===key));
   const list=document.getElementById('syllabus');
@@ -180,6 +180,15 @@ function chapter(hash){
   }
   for(const group of list.querySelectorAll('[data-unit-lessons]')){
     group.hidden=group.dataset.unitLessons!==selected.dataset.unit;
+  }
+  if(start&&unit===selected.dataset.unit&&key===chapters[current].dataset.chapter){
+    const stops=list.querySelectorAll('[data-unit-lessons]:not([hidden]) h4[data-start]');
+    const target=[...stops].find(h=>h.dataset.start===start);
+    if(target){
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+      return;
+    }
   }
   if(hash==='path'||hash.startsWith('chapter/')){
     const target=matchMedia('(max-width:760px)').matches?list:document.getElementById('path');

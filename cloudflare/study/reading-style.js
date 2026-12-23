@@ -32,6 +32,12 @@ export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+famil
 .reading-column{min-width:0;font-size:18px}
 .reading-index{font-size:15px;font-weight:650;color:var(--mint);padding:5px 0}
 .unit-position{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);color:var(--dim);font-weight:500;font-variant-numeric:tabular-nums}
+.section-back{
+  display:inline-flex;align-items:center;padding:4px 0;min-height:32px;margin-left:14px;
+  color:var(--mint);text-decoration:underline;text-decoration-color:var(--stroke);
+  text-underline-offset:4px;white-space:nowrap
+}
+.section-back:hover{text-decoration-color:currentColor}
 .reading-title h1{margin:8px 0 20px;line-height:1.38}
 .reading-column :is(.reading-title,.passage,.lead-in,.transfer,.takeaway)>p{line-height:1.96;margin:16px 0;color:var(--copy)}
 .reading-title>p{font-size:19px}
