@@ -18,9 +18,8 @@ unzip -t "$ZIP"
 ```
 
 Fix packaging failures at the source. Set `NOTES` in Traditional Chinese based on the
-extension diff. Include 新功能, 安裝方式 and token privacy. Users download and unzip,
-then open `chrome://extensions`, enable developer mode and load the unpacked folder.
-Existing users reload after replacing the files. There is no automatic update.
+extension diff. Include 新功能, 安裝方式 and token privacy. Users install and update from
+the Chrome Web Store (https://chromewebstore.google.com/detail/ai-poker-wizard/aacckacipmcdnfnoejembkeneabeaeof).
 
 ```bash
 gh release create "ext-v$VERSION" "$ZIP" --target "$(git rev-parse HEAD)" \

@@ -11,7 +11,7 @@ import { styles } from "./site-styles.js";
 import { homeThemeColor } from "./theme.js";
 import { SITE_ORIGIN, escapeHtml, seoHead } from "./seo.js";
 
-const release = `https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v${version}`;
+const chromeStore = "https://chromewebstore.google.com/detail/ai-poker-wizard/aacckacipmcdnfnoejembkeneabeaeof";
 const issues = "https://github.com/a00012025/ai-poker-wizard/issues";
 const bot = "https://t.me/ai_poker_wizard_bot";
 
@@ -185,11 +185,11 @@ const home = `
   <div>
     <h2>安裝訓練側欄</h2>
     <p>需要桌面版 Chrome 116 以上、Telegram 和本人 GTO Wizard 帳號。配對後會自動同步登入憑證至後端，以你的帳號查詢與建立練習。請先閱讀<a href="/privacy">隱私權政策</a>。</p>
-    <a class="cta" href="${release}">下載擴充功能 v${version} ↗</a>
+    <a class="cta" href="${chromeStore}">前往 Chrome 商店安裝 v${version} ↗</a>
   </div>
   <div class="steps">
     <details open><summary>安裝與固定</summary>
-      <p>從<a href="${release}">發行頁</a>下載 <code>ai-poker-wizard-gtow-sync-v${version}.zip</code> 並解壓縮。開啟 <code>chrome://extensions</code>，啟用開發人員模式，選「載入未封裝項目」並選取解壓後的資料夾。將圖示固定到工具列。</p></details>
+      <p>前往 <a href="${chromeStore}">Chrome 線上應用程式商店</a>安裝 AI Poker Wizard，並將圖示固定到工具列。</p></details>
     <details><summary>配對這台瀏覽器</summary>
       <p>私訊 <a href="${bot}">@ai_poker_wizard_bot</a>，輸入 <code>/pair</code>。五分鐘內點開擴充功能，貼上 12 碼配對碼，選「配對並自動同步」。每台瀏覽器都要使用新的配對碼。首次同步成功後會自動開啟每日匯入、訓練同步與週報，可用 <code>/schedule off</code> 停用。</p>
       <img src="/pairing.webp" alt="Chrome 擴充功能尚未配對時的 Telegram 設定畫面" width="720" height="1352" loading="lazy"></details>
@@ -238,7 +238,7 @@ const support = `
   <h2>ChatGPT 或 Claude 無法連線或查詢</h2>
   <p>先看<a href="/#mcp">MCP 設定指南</a>。所有使用者都能用自己的 Telegram 帳號完成 Auth0 登入，使用賽後研究功能。可先用模擬手牌測試牌型辨識。若只有解庫查詢失敗，請確認同一帳號已配對，並在擴充功能重新同步自己的 GTOW 授權。請勿在聊天中貼上任何權杖。</p>
   <h2>沒有側欄，或配對碼失效</h2>
-  <p>請使用桌面版 Chrome 116 以上。在 <code>chrome://extensions</code> 確認 AI Poker Wizard 已啟用。手動安裝版更新時，請用新版檔案覆蓋舊資料夾後重新載入擴充功能。</p>
+  <p>請使用桌面版 Chrome 116 以上。在 <code>chrome://extensions</code> 確認 AI Poker Wizard 已啟用並更新至最新版本。</p>
   <p>私訊 <a href="${bot}">Telegram Bot</a> 輸入 <code>/pair</code>，五分鐘內在工具列貼上新配對碼。若換了瀏覽器或使用者設定檔，需要重新配對。</p>
   <h2>GTOW 未連線，或成績沒有更新</h2>
   <p>在同一個 Chrome 設定檔登入 <a href="https://app.gtowizard.com/">GTO Wizard</a>，重新整理 GTOW 分頁。點工具列圖示，展開「帳號與同步」，確認最後同步時間。必要時使用「立即同步目前 GTOW token」。</p>

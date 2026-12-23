@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Poker Wizard",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "賽後手牌復盤、GTO Wizard 練習課表、個人收藏與訓練進度。",
   "minimum_chrome_version": "116",
   "side_panel": { "default_path": "panel.html" },
