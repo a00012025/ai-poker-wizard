@@ -35,12 +35,24 @@ test('all seven ICM opening seats are visible even without an identical ChipEV c
   for(const filter of ['open','fields'])assert.ok(!finalTables(tables,1000,'all',filter).includes(t));
 });
 
-test('where no BB reply is present, keep the selected opener and warn that only first-in is available',()=>{
+test('a saved BB response opens the matching price in the field panel and shared article',()=>{
   const t=table(18776);
+  const state=selection(t,7,5);
+  assert.equal(state.spot,'BB-BTN');
+  const html=comparison(t,7,5,true,state);
+  const md=strategyText('strategy/t18776/7/5/BB-BTN/all/raise'.split('/'));
+  for(const text of [html,md]){
+    assert.match(text,/ft-18776-BTN-BB-R2\b/);
+    assert.doesNotMatch(text,/BB[^\n]*BTN[^\n]*尚未收錄/);
+  }
+});
+
+test('where no BB reply is present, keep the selected opener and warn that only first-in is available',()=>{
+  const t=table(17521);
   const state=selection(t,7,5);
   assert.equal(state.spot,'BTN');
   const html=comparison(t,7,5,true,state);
-  const md=strategyText('strategy/t18776/7/5/BTN/all/raise'.split('/'));
+  const md=strategyText('strategy/t17521/7/5/BTN/all/raise'.split('/'));
   for(const text of [html,md])assert.match(text,/BB[^\n]*BTN[^\n]*尚未收錄/);
 });
 

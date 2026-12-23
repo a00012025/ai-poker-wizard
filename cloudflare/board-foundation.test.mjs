@@ -21,7 +21,12 @@ test('the flop seats and four-bet comparisons open the illustrated combo from bo
     assert.ok(jointDeal(id)[side].rows.some(row=>row.combo===combo&&row.p>0),id);
     assert.ok(suitDecision(id,combo)?.reach>0,id);
     const {controls:{spectrum,examples}}=lessonStudy(lesson);
-    assert.equal(equityPath(...spectrum),['equity',id,lesson.focus,80,'deal',side,combo].join('/'));
+    const route=['equity',id,lesson.focus,80,'deal',side,combo];
+    if(lesson.replyStudy){
+      assert.equal(lesson.replyStudy.combo,combo);
+      route.push(lesson.replyStudy.id);
+    }
+    assert.equal(equityPath(...spectrum),route.join('/'));
     assert.equal(lesson.sections[0].followCombo,combo);
     assert.equal(lesson.nodeIds[0],id);
     for(const [i,node] of lesson.nodeIds.entries()){
