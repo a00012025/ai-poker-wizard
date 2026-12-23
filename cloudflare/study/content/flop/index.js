@@ -144,7 +144,7 @@ export const topics=[
   {key:'sb-hijack-straight',list:hijackFlops,
     name:'40、60、100bb，小盲平跟 HJ',summary:'從 JT 的最大順子和兩對，看到 763 上誰會先打。再比較 AA2、AA9 和三張 2，哪些口袋對有機會贏到最後？'},
   {key:'sb-cutoff-aces',list:cutoffFlops,
-    name:'35、40、100bb，小盲平跟 CO',summary:'CO 開池率相近，AT 在 A72 碰到更大踢腳的機會差多少？再看 T98，A 高同花擋掉哪些願意付錢的牌。'},
+    name:'35、40、100bb，小盲平跟 CO',summary:'從 A72 的踢腳和 T98 的 A 高同花，看到 JTT 上的三條。最後把 K22 換成 922，QQ 變成超對，連 88 都多了八個百分點的權益。'},
   {key:'sb25-sevens',list:sb25Lessons,
     name:'25bb，小盲對五個位置的 3bet',summary:'從 77 要不要推、A9o 要打掉誰，追到 JJ 翻出超對。固定手牌換一張翻牌，再把籌碼挪到 20bb 或 30bb，看看哪些強牌還會留下來。'},
   {key:'reraise-depth-bb-small-kicker',list:bbShort,

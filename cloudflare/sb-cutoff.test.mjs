@@ -45,9 +45,44 @@ test('on monotone T98 the ace-jack removes QJ and releases worse kings. The ace-
   assert.deepEqual(depth,[48.07,22.29,85.19,78.99]);
 });
 
+test('QTo overtakes ATo on JTT only with the right opponent mix, and a queen lets it beat both gutshots',()=>{
+  const [lead,boats,kickers,entire,vsT,turn,river,kept,matched,excluded,forty]=charts('trips');
+  assert.deepEqual(lead,[44.09,6.83,41.87,4.17]);
+  assert.deepEqual(boats,[.81,1.78,2.41,1.62]);
+  assert.deepEqual(kickers,[68.2,60,41,58.5]);
+  assert.deepEqual(entire,[91.44,85.35,90.78,86.64]);
+  assert.deepEqual(vsT,[74.64,71.83,52.25,47.4]);
+  const riverPct=w=>+(100*w/44).toFixed(2);
+  assert.deepEqual(turn,[riverPct(13),100,riverPct(10.5),100]);
+  assert.deepEqual(river,[100,riverPct(10.5)]);
+  assert.deepEqual(kept,[357.506,369.58,334.506,334.506]);
+  assert.deepEqual(matched,[85.37,85.92,85.62,85.11]);
+  assert.deepEqual(excluded,[85.35,86.64,85.58,85.83]);
+  assert.deepEqual(forty,[85.34,86.65,85.36,85.9,85.6,85.09]);
+});
+
+test('a nine releases four new overpair classes but pocket eights gain equity without ever outranking the single high card',()=>{
+  const [size,sets,texture,suits,pockets,near,headToHead,share,hits,misses,exposure,same,byDepth]=charts('twos');
+  assert.deepEqual(size,[16.08,44.29,22.39,42.13]);
+  assert.deepEqual(sets,[1.8,1.65,1.78,2.23]);
+  assert.deepEqual(texture,[17.58,18.84,13.76,8.85]);
+  assert.deepEqual(suits,[16.86,18.81,11.295,5.895]);
+  assert.deepEqual(pockets,[1.35,0,6.68,1.33]);
+  assert.deepEqual(near,[18.94,18.84,20.44,10.18]);
+  assert.deepEqual(headToHead,[8.38,79.7,8.38,8.38]);
+  assert.deepEqual(share,[90.51,90.17,70.21,83.87,61,68.93]);
+  assert.deepEqual(hits,[90.09,89.69,8.17,83.53,8.34,8.26]);
+  assert.deepEqual(misses,[90.63,90.21,85.73,83.9,73.59,74.83]);
+  assert.deepEqual(exposure,[20.01,9.17,19.3,8.86]);
+  assert.deepEqual(same,[18.78,18.92,21.24,11.64]);
+  assert.deepEqual(byDepth,[49.13,86.08,38.47,86.42]);
+});
+
 for(const [slug,seat,hand,peer,item] of [
   ['aces','CO','ATs','Ah7d2c','Ah9c7d'],
   ['hearts','CO','AKs','9h8h6h','Th9h8h'],
+  ['trips','SB','QTo','ThTd2h','JhThTd'],
+  ['twos','CO','QQ','Kh2h2d','9h2h2d'],
 ]){
   test(slug+' preserves both cards and the acting seat in the cutoff report',()=>{
     const lesson=article(slug);
