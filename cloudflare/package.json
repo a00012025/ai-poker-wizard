@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test *.test.mjs",
+    "test": "node --test auth0_login.test.mjs cron.test.mjs database.test.mjs deferred.test.mjs embers.test.mjs events.test.mjs execute.test.mjs gtow.test.mjs hands.test.mjs legacy.test.mjs library.test.mjs mcp.test.mjs mcp_auth.test.mjs operations.test.mjs submit.test.mjs sync.test.mjs telegram.test.mjs telegram_chat.test.mjs telegram_decisions.test.mjs telegram_menus.test.mjs telegram_queue.test.mjs telegram_sources.test.mjs telegram_static.test.mjs telegram_trace.test.mjs telegram_training.test.mjs training.test.mjs training_sync.test.mjs transactions.test.mjs worker.test.mjs site.test.mjs site-seo.test.mjs",
+    "test:study": "node --input-type=module -e \"import {readdirSync} from 'node:fs'; import {spawnSync} from 'node:child_process'; const core=new Set(['auth0_login.test.mjs','cron.test.mjs','database.test.mjs','deferred.test.mjs','embers.test.mjs','events.test.mjs','execute.test.mjs','gtow.test.mjs','hands.test.mjs','legacy.test.mjs','library.test.mjs','mcp.test.mjs','mcp_auth.test.mjs','operations.test.mjs','submit.test.mjs','sync.test.mjs','telegram.test.mjs','telegram_chat.test.mjs','telegram_decisions.test.mjs','telegram_menus.test.mjs','telegram_queue.test.mjs','telegram_sources.test.mjs','telegram_static.test.mjs','telegram_trace.test.mjs','telegram_training.test.mjs','training.test.mjs','training_sync.test.mjs','transactions.test.mjs','worker.test.mjs','site.test.mjs','site-seo.test.mjs']); const files=readdirSync('.').filter(f=>f.endsWith('.test.mjs')&&!core.has(f)).sort(); const r=spawnSync(process.execPath,['--test',...files],{stdio:'inherit'}); process.exit(r.status??1);\"",
+    "test:all": "node --test *.test.mjs",
     "test:study-browser": "node --test *.browser.mjs"
   },
   "dependencies": {

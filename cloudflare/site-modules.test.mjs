@@ -215,7 +215,7 @@ test('an unreadable preflop or board gzip member affects only its slice, never a
 
 test('multipart and self-contained Workers agree on public responses and UTF-8 bytes',async t=>{
   const {open}=await install(t);
-  const source=await bundleSite();
+  const source=await bundleSite(parts);
   const {default:single}=await import('data:text/javascript;base64,'+source.toString('base64'));
   for(const path of ['/','/privacy','/support','/logo.png','/favicon-48.png','/robots.txt','/sitemap.xml','/study','/study/lesson/core-rfi',
     '/study/spot/c30-BTN-Ad6s2h-XB.md','/study/equity/c30-BTN-Ad6s2h-XB/AA/80',
