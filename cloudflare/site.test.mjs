@@ -37,7 +37,7 @@ test("install page leads to the correct release, pairing and public policies", a
   const html = await page.text();
   assert.equal(page.status, 200);
   for (const url of [
-    "https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v3.0.3",
+    "https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v3.0.4",
     "https://t.me/ai_poker_wizard_bot", "/privacy", "/support"
   ]) assert.ok(html.includes(`href="${url}"`));
   assert.match(html, /\/pair/);
