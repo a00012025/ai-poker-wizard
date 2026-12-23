@@ -1,6 +1,6 @@
 export const knockoutStyle=`
 .ko-lab h1 span{display:inline-block}
-.ko-lab{--standard:#80b6ff;--prize:#ffbd82}
+.ko-lab{--standard:var(--call-light);--prize:#ffbd82}
 .ko-lab .regular{--tone:var(--standard)}
 .ko-lab .knockout{--tone:var(--prize)}
 .ko-lab .ko-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,.76fr);gap:12px 16px;margin:20px 0}
@@ -40,7 +40,7 @@ export const knockoutStyle=`
 .ko-plot path{fill:none;stroke:var(--tone);stroke-width:2;vector-effect:non-scaling-stroke}
 .ko-plot path.regular{stroke-dasharray:5 3}
 .ko-plot button{position:relative;flex:1;min-width:0;border:0;background:transparent}
-.ko-plot button:after{content:'';position:absolute;inset:-8px 0 -34px;border-radius:6px;z-index:-1;background:#91baff;opacity:0;transition:opacity .12s}
+.ko-plot button:after{content:'';position:absolute;inset:-8px 0 -34px;border-radius:6px;z-index:-1;background:var(--mint);opacity:0;transition:opacity .12s}
 .ko-plot button:hover:after{opacity:.07}
 .ko-plot button[aria-pressed=true]:after{opacity:.16}
 .ko-plot i{position:absolute;left:50%;top:calc(100% - var(--score));width:9px;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:var(--tone)}

@@ -2,7 +2,7 @@ export const handCompareStyle=`
 .hand-compare{
   container:compare / inline-size;margin:28px 0;padding:clamp(12px,2.4vw,24px);
   border:1px solid var(--line);border-radius:18px;
-  background:linear-gradient(145deg,#182b44,var(--well) 50%);
+  background:linear-gradient(145deg,var(--pale),var(--well) 50%);
   font-size:16px;line-height:1.5;font-variant-numeric:tabular-nums;break-inside:avoid
 }
 .hand-compare figcaption{display:flex;align-items:center;gap:clamp(12px,4cqi,24px);margin-bottom:18px}

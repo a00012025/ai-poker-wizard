@@ -8,7 +8,7 @@ export const rangeSwapStyle=`
 .rs-num{background:var(--surface);border:1px solid var(--stroke);font:700 14px/22px var(--code);border-radius:50%;text-align:center}
 .rs-rate{text-align:right}
 .rs-rate strong{font-size:24px;line-height:1.2}
-.rs-meter{background:#293a50;height:9px;border-radius:3px;overflow:hidden}
+.rs-meter{background:var(--muted);height:9px;border-radius:3px;overflow:hidden}
 .rs-meter::before{display:block;content:"";background:var(--bet);height:100%;width:var(--freq)}
 .range-swap li:nth-child(2) .rs-meter::before{background:repeating-linear-gradient(115deg,var(--bet) 0 5px,#e35466 5px 8px)}
 .range-swap [data-shift=up]{--result:var(--mint)}

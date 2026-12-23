@@ -1,5 +1,5 @@
 // Each action serves as both a mark on a dark chart and a tile behind light labels.
-export const actionColors={fold:'#5e708b',call:'#087e6b',raise:'#ca374c',jam:'#8c50d0'};
+export const actionColors={fold:'#6b6159',call:'#087e6b',raise:'#ca374c',jam:'#8c50d0'};
 function baseColor({code,jam}){
   if(code==='C'||code==='X')return actionColors.call;
   if(code==='F')return actionColors.fold;

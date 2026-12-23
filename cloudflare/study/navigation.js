@@ -16,7 +16,6 @@ const icons = {
 };
 export const icon=(name,w=20)=>`<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
 
-const mark=`<svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path fill="currentColor" d="M20 1C17 8 2 13 2 24c0 8 10 12 16 5-1 5-3 8-5 9h14c-2-1-4-4-5-9 6 7 16 3 16-5C38 13 23 8 20 1Z"/><path fill="white" d="M10 18q5 0 9 3v8q-4-3-9-3zm20 0q-5 0-9 3v8q4-3 9-3z"/></svg>`;
 export const titles={map:'基礎課程',advanced:'進階專題',search:'搜尋課程',tools:'研究工具',about:'資料說明'};
 const tabs=['map','advanced','tools'];
 const toolGroups={
@@ -50,13 +49,13 @@ export const tools=Object.values(toolGroups).flat();
 export function frame(active,main=''){
   return `<a class="skip-link" href="#view">跳至正文</a>
   <header class="top"><div class="wrap">
-    <a class="identity" href="/study" data-home>${mark}<b>MTT 學堂</b></a>
+    <a class="identity" href="/study" data-home><img src="/logo.png" alt="" width="34" height="34"><span class="identity-text"><span class="identity-brand">AI Poker Wizard</span><b>MTT 學堂</b></span></a>
     <nav aria-label="學堂導覽">${tabs.map(id=>`<a href="#${id}" ${active===id?'aria-current="page"':''}>${titles[id]}</a>`).join('')}</nav>
     <div class="top-actions"><a class="find" aria-label="搜尋課程" href="#search" ${active==='search'?'aria-current="page"':''}>${icon('search',19)}<span>搜尋課程</span></a>
       <button type="button" data-copy-article title="複製內文、圖表數值與來源">${icon('copy',16)}<span aria-live="polite">複製文章</span></button></div>
   </div></header>
   <main id="view" class="wrap" tabindex="-1">${main}</main>
-  <footer class="wrap"><a href="/">AI Poker Wizard</a><span>限賽後學習</span><a href="#about">資料說明</a><a href="/privacy">隱私權</a></footer>`;
+  <footer class="wrap"><a href="/">AI Poker Wizard</a><span>限賽後學習</span><a href="#about">資料說明</a><a href="/support">使用支援</a><a href="/privacy">隱私權政策</a></footer>`;
 }
 export function toolIndex(){
   const group=(title,list)=>`<section><h2>${title}</h2><div class="tool-rows">${list.map(([id,name,text,art])=>

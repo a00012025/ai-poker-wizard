@@ -97,13 +97,13 @@ button[aria-pressed=true] .fr-track b{background:var(--mint)}
 .fr-scale span:nth-child(2){flex:auto;display:flex;height:10px;border-radius:4px;overflow:hidden}
 .fr-scale i{flex:auto}
 .fr-scale span:last-child{margin-left:12px}
-.fr-comparison [data-tone="0"]{background:#1c2a40}
-.fr-comparison [data-tone="1"]{background:#274367}
-.fr-comparison [data-tone="2"]{background:#335782}
-.fr-comparison [data-tone="3"]{background:#38679c}
-.fr-comparison [data-tone="4"]{background:#5188c3;color:var(--on-accent)}
-.fr-comparison [data-tone="5"]{background:#75a5de;color:var(--on-accent)}
-.fr-comparison [data-tone="6"]{background:#acceff;color:var(--on-accent)}
+.fr-comparison [data-tone="0"]{background:#2a1e14}
+.fr-comparison [data-tone="1"]{background:#47311b}
+.fr-comparison [data-tone="2"]{background:#684722}
+.fr-comparison [data-tone="3"]{background:#845924}
+.fr-comparison [data-tone="4"]{background:#b5833c;color:var(--on-accent)}
+.fr-comparison [data-tone="5"]{background:#d7a65c;color:var(--on-accent)}
+.fr-comparison [data-tone="6"]{background:#f8d48e;color:var(--on-accent)}
 .fr-heat{border-spacing:4px;font-size:14px;text-align:center}
 .fr-heat th{font-weight:600;color:var(--dim);white-space:nowrap}
 .fr-heat th[data-guide]{color:var(--coral)}

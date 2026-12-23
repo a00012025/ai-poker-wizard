@@ -1,7 +1,7 @@
 export const openingPairStyle=`
 .opening-pair{
   container:opening-pair / inline-size;margin:28px 0;padding:clamp(12px,2.6vw,22px);
-  background:linear-gradient(140deg,#172842,var(--well) 50%);border:1px solid var(--line);border-radius:18px;
+  background:linear-gradient(140deg,var(--pale),var(--well) 50%);border:1px solid var(--line);border-radius:18px;
   font-size:16px;line-height:1.5;font-variant-numeric:tabular-nums;break-inside:avoid;
 }
 .opening-pair figcaption{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;margin-bottom:14px}

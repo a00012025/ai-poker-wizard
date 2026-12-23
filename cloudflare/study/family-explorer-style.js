@@ -54,13 +54,13 @@ export const familyExplorerStyle=`
 .fx-empty:before{content:"";flex:auto;border-top:1px dashed var(--stroke)}
 .fx-track{display:block;position:relative;background:${actionColors.call};height:16px;border-radius:4px;isolation:isolate;min-width:0}
 .fx-fill{position:absolute;inset:0;transform-origin:left center;border-radius:4px}
-.fx-mark{position:absolute;top:-3px;bottom:-3px;transform:translateX(-1px);width:2px;background:white;border-radius:4px;box-shadow:0 0 0 1px #14254499}
+.fx-mark{position:absolute;top:-3px;bottom:-3px;transform:translateX(-1px);width:2px;background:white;border-radius:4px;box-shadow:0 0 0 1px #14100d99}
 .fx-foot{width:100%;padding-inline:4px;margin:18px 0;color:var(--dim);font-size:15px}
 .fx-read{position:sticky;top:10px;min-width:0;border:1px solid var(--stroke);background:var(--paper);border-radius:18px;scroll-margin:12px;overflow:clip}
 .fx-read:focus{outline:none}
-.fx-focus{background:radial-gradient(ellipse at 16% 0%,#284b62 0%,transparent 53%),linear-gradient(125deg,#16354a 0%,#192d4a 50%,var(--surface) 100%);padding:22px}
+.fx-focus{background:radial-gradient(ellipse at 16% 0%,#4a3118 0%,transparent 53%),linear-gradient(125deg,#2a1e14 0%,#241a12 50%,var(--surface) 100%);padding:22px}
 .fx-lead{gap:20px}
-.fx-lead small{font-size:14px;color:#c1d6ef}
+.fx-lead small{font-size:14px;color:var(--mint)}
 .fx-lead h2{font-size:clamp(17px,1.7vw,21px);margin:2px 0;line-height:1.35}
 .fx-lead p{font-size:15px;color:var(--fg)}
 .fx-cards>span:first-child{transform:rotate(-6deg) translateY(3px)}

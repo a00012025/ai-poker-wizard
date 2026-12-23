@@ -8,7 +8,7 @@ export const denialStyle=`
 .denial-hand b{font-size:18px}
 .denial-stake{border-radius:5px;background:var(--well);height:22px}
 .denial-stake i{display:block;height:100%;border-radius:5px}
-.denial-stake>i{background:#3f597b;outline:1px solid #9fbcde}
+.denial-stake>i{background:var(--stroke);outline:1px solid var(--dim)}
 .denial-stake>i>i{background:var(--mint);transform-origin:left}
 @media (prefers-reduced-motion:no-preference){
   .denial-stake>i>i{animation:denial-fill .34s ease-out}

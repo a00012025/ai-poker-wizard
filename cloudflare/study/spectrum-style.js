@@ -74,7 +74,7 @@ ${replyStyle}
   .eq-walk-track button{transition:background-color .2s ease,border-color .2s ease,color .2s ease}
 }
 .eq-step-meter{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:5px;isolation:isolate}
-.eq-step-meter:before{content:'';width:100%;height:6px;border-radius:3px;background:#3d4e66}
+.eq-step-meter:before{content:'';width:100%;height:6px;border-radius:3px;background:var(--muted)}
 .eq-step-meter strong{width:49px;flex-shrink:0;text-align:right;white-space:nowrap;font:600 14px/1.4 var(--code)}
 .eq-step-meter i,.eq-step-meter b{position:absolute;left:0;width:calc((100% - 57px)*var(--pct));height:6px;border-radius:3px;background:var(--player)}
 .eq-step-meter b{background:var(--fg)}

@@ -32,8 +32,8 @@ export const figureStyle=`
 .mirror>div:first-child b:first-child{color:var(--call-light)}
 .mirror>div:first-child b:last-child{color:var(--jam-light)}
 .opposing{margin-top:6px}
-.opposing span{position:relative;isolation:isolate;font-weight:600;font-size:15px;text-align:start;padding:5px 9px;border-left:1px solid #a1afc5}
-.opposing span:first-child{border-left:0;border-right:1px solid #a1afc5;text-align:end}
+.opposing span{position:relative;isolation:isolate;font-weight:600;font-size:15px;text-align:start;padding:5px 9px;border-left:1px solid var(--dim)}
+.opposing span:first-child{border-left:0;border-right:1px solid var(--dim);text-align:end}
 .opposing span:before{content:'';position:absolute;inset:0 auto 0 0;width:var(--size);background:color-mix(in srgb,var(--move) 42%,var(--surface));border-bottom:4px solid var(--move);border-radius:3px;z-index:-1}
 .opposing span:first-child:before{left:auto;right:0}
 .axis-name{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;color:var(--dim);font-size:15px}
@@ -47,7 +47,7 @@ export const figureStyle=`
 .plot button:after{position:absolute;top:var(--y);left:50%;bottom:0;border-left:1px dashed var(--mint);content:'';opacity:0;z-index:-1}
 .plot button[aria-pressed=true]{color:var(--mint);font-weight:800}
 .plot button[aria-pressed=true]:after{opacity:.6}
-.plot button[aria-pressed=true]:before{background:var(--curve,var(--mint));box-shadow:0 0 0 5px #91baff36}
+.plot button[aria-pressed=true]:before{background:var(--curve,var(--mint));box-shadow:0 0 0 5px #e8be7a36}
 .baseline{position:absolute;white-space:nowrap;right:calc(100% + 5px);transform:translateY(-50%);font-size:13px;color:var(--dim)}
 @container (max-width:420px){
   .chart table.heat{font-size:14px;border-spacing:3px}
@@ -69,21 +69,21 @@ export const figureStyle=`
 .fold-controls{justify-content:space-between;gap:12px}
 .fold-controls span{font-size:14px;color:var(--dim);margin-right:2px}
 .fold-controls button{color:var(--copy);font:650 14px/1.5 var(--text);min-height:40px;min-width:44px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer}
-.fold-controls [aria-pressed=true]{background:#27456e;color:#fff;border-color:#90bfff}
-.fold-controls [data-jammer][aria-pressed=true]{background:#522977;border-color:#c595fa}
+.fold-controls [aria-pressed=true]{background:var(--mint);color:var(--on-accent);border-color:var(--mint)}
+.fold-controls [data-jammer][aria-pressed=true]{background:#522977;color:#fff;border-color:#c595fa}
 .fold-field{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:20px auto}
-.fold-field span{display:grid;justify-items:center;gap:6px;color:var(--dim);border-radius:9px;background:#101d2c;border:1px solid transparent;padding:8px 0}
+.fold-field span{display:grid;justify-items:center;gap:6px;color:var(--dim);border-radius:9px;background:var(--paper);border:1px solid transparent;padding:8px 0}
 .fold-field b{font:650 13px/1.4 var(--code)}
 .fold-field small,.fold-window>small{font:500 13px/1.6 var(--text);color:inherit}
-.fold-field i{display:block;position:relative;width:31px;height:24px;color:#41526b}
-.fold-field i:before,.fold-field i:after{content:'';position:absolute;inset:0 auto 0 1px;width:17px;border:1px solid currentColor;border-radius:3px;background:repeating-linear-gradient(45deg,#112541 0 2px,currentColor 2px 4px);transform:rotate(-11deg)}
+.fold-field i{display:block;position:relative;width:31px;height:24px;color:var(--stroke)}
+.fold-field i:before,.fold-field i:after{content:'';position:absolute;inset:0 auto 0 1px;width:17px;border:1px solid currentColor;border-radius:3px;background:repeating-linear-gradient(45deg,#231a12 0 2px,currentColor 2px 4px);transform:rotate(-11deg)}
 .fold-field i:after{left:auto;right:1px;transform:rotate(11deg)}
-.fold-field .fc-hero{color:#cee7ff;border-color:#6695c8}
-.fold-field .fc-hero i{color:#80b7f5}
+.fold-field .fc-hero{color:var(--gold);border-color:var(--mint)}
+.fold-field .fc-hero i{color:var(--mint)}
 .fold-field .fc-jam{color:var(--jam-light);border-color:#9054cc}
 .fold-field .fc-jam i{color:var(--jam-light)}
-.fold-field [data-known=true] i{color:#7593ae;transform:rotate(90deg) scale(.79)}
-.fold-field [data-known=true] small{color:#ccdff4}
+.fold-field [data-known=true] i{color:var(--dim);transform:rotate(90deg) scale(.79)}
+.fold-field [data-known=true] small{color:var(--copy)}
 .fold-window output{display:grid;grid-template-columns:repeat(3,1fr);row-gap:8px;text-align:center;align-items:center;margin:0 0 12px;padding:12px 0;border-block:1px solid var(--line)}
 .fold-window output div{display:grid;gap:3px}
 .fold-window output b{font:700 clamp(15px,4cqi,22px)/1.5 var(--code);color:var(--fg)}

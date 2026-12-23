@@ -29,8 +29,8 @@ export const spreadCss=`
 }
 .rsp-bars:before{content:"";pointer-events:none;position:absolute;inset:0 auto 0 calc(var(--mean) - 1px);border-left:2px dashed var(--coral)}
 .rsp-bars button{border:0;display:flex;align-items:end;justify-content:center;background:none;border-radius:4px 4px 0 0}
-.rsp-bars button:hover,.rsp-bars button[aria-pressed=true]{background:#91baff14}
-.rsp-bars i{background:#496eac;border-radius:4px 4px 0 0;width:80%;min-height:3px}
+.rsp-bars button:hover,.rsp-bars button[aria-pressed=true]{background:color-mix(in srgb,var(--mint) 10%,transparent)}
+.rsp-bars i{background:color-mix(in srgb,var(--mint) 45%,var(--surface));border-radius:4px 4px 0 0;width:80%;min-height:3px}
 .rsp-bars button[aria-pressed=true] i{background:var(--mint)}
 .rsp-axis{font:13px/1.5 var(--code);display:grid;grid-template-columns:1fr auto 1fr}
 .rsp-axis span:last-child{text-align:right}

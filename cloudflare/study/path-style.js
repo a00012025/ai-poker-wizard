@@ -9,7 +9,7 @@ export const pathStyle=`
 .path-menu a:hover{background:var(--paper)}
 .path-menu a[aria-current]{color:var(--mint);background:var(--pale)}
 @media(min-width:761px) and (min-height:650px){.study-paths aside{position:sticky;top:24px}}
-.path-start{background:linear-gradient(115deg,#192e4b,var(--well));border:1px solid var(--muted);border-radius:16px;padding:24px 30px 12px}
+.path-start{background:linear-gradient(115deg,var(--pale),var(--well));border:1px solid var(--muted);border-radius:16px;padding:24px 30px 12px}
 .path-start p{line-height:1.75;color:var(--copy);margin:8px 0 16px}
 .path-first{display:flex;gap:12px;align-items:center;color:var(--mint);padding-block:14px;border-top:1px solid var(--muted)}
 .path-first b{color:var(--fg);font-weight:600}
@@ -20,7 +20,7 @@ export const pathStyle=`
 .path-clock a{position:relative;display:grid;justify-items:center;place-content:center;gap:8px;min-height:48px;padding-block:5px;color:var(--mint);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.4;border-radius:8px;white-space:nowrap}
 .path-clock a:before{content:'';width:10px;height:10px;border-radius:50%;background:currentColor}
 .path-clock:before{content:'';position:absolute;inset-inline:10%;top:calc(50% - .7em - 5px);height:2px;background:var(--stroke);z-index:-1}
-.path-clock a:hover{color:var(--fg);background:#a1c9ff18}
+.path-clock a:hover{color:var(--fg);background:color-mix(in srgb,var(--mint) 12%,transparent)}
 .topic-rows h3{margin:28px 0 12px;font-size:18px}
 .topic-rows a{scroll-margin-block:16vh;line-height:1.6;min-height:58px;padding-block:15px}
 .topic-rows a:focus{background:var(--pale);border-radius:8px;color:var(--mint)}

@@ -1,5 +1,5 @@
 export const potStyle=`
-.pots-lab{display:grid;gap:12px;margin:30px 0;padding:clamp(12px,3vw,26px);background:linear-gradient(158deg,#172b39,var(--well) 60%);border:1px solid var(--line);border-radius:18px;font-size:16px;line-height:1.55;container-type:inline-size;break-inside:avoid;font-variant-numeric:tabular-nums}
+.pots-lab{display:grid;gap:12px;margin:30px 0;padding:clamp(12px,3vw,26px);background:linear-gradient(158deg,#2b2119,var(--well) 60%);border:1px solid var(--line);border-radius:18px;font-size:16px;line-height:1.55;container-type:inline-size;break-inside:avoid;font-variant-numeric:tabular-nums}
 .pots-lab figcaption{font-size:18px;font-weight:700}
 .pot-how,.pot-sum,.pot-key{font-size:14px;color:var(--dim)}
 .pot-choices{display:flex;gap:7px}
@@ -13,10 +13,10 @@ export const potStyle=`
 .pot-title>span,.pot-total>span+span{font-size:15px;color:var(--copy)}
 .pot-lane{height:11px;border-radius:3px;background:var(--surface);overflow:hidden}
 .pot-lane>span{display:flex;height:100%;overflow:hidden;border-radius:3px}
-.pot-lane i{background:#7bafd9;box-shadow:inset -1px 0 #0d1e33}
-[data-pot-layer]+[data-pot-layer] i{background:#e4c58b}
-[data-pot-layer]+[data-pot-layer]+[data-pot-layer] i{background:#abd7ef}
-.pot-lane i.dead{background:#8490a2}
+.pot-lane i{background:var(--mint);box-shadow:inset -1px 0 var(--well)}
+[data-pot-layer]+[data-pot-layer] i{background:#68ccb4}
+[data-pot-layer]+[data-pot-layer]+[data-pot-layer] i{background:var(--coral)}
+.pot-lane i.dead{background:#7a6c5e}
 .pots-lab [data-pot-reset]{justify-self:start;font-size:14px;padding:8px 12px;color:var(--mint);min-height:42px}
 @media (prefers-reduced-motion:no-preference){
   .pot-lane>span{transform-origin:left;animation:pot-show .36s cubic-bezier(.21,.77,.17,1)}

@@ -10,8 +10,8 @@ export const turnStyle=`
 .turn-heading,.turn-context,.turn-filters{justify-content:space-between;gap:15px}
 .turn-heading{margin:16px 0 26px}
 .turn-board{gap:5px;color:var(--dim);flex-wrap:nowrap;font:700 1.25rem var(--code)}
-.turn-board .fx-cards>span{width:45px;height:61px;font-size:23px;background:#f6f8ff;border-radius:7px;box-shadow:0 5px 16px #0003}
-.turn-board .fx-cards:last-child>span{box-shadow:0 0 0 3px #729fde,0 0 28px #6399eb4d}
+.turn-board .fx-cards>span{width:45px;height:61px;font-size:23px;background:var(--card);border-radius:7px;box-shadow:0 5px 16px #0003}
+.turn-board .fx-cards:last-child>span{box-shadow:0 0 0 3px var(--mint),0 0 28px #e8be7a4d}
 .turn-context{border-bottom:1px solid var(--line);align-items:flex-end;padding-bottom:20px}
 .turn-explorer label{display:grid;gap:6px;min-width:0;font-size:.86rem;color:var(--dim);line-height:1.5}
 .turn-explorer select{width:100%;height:43px;padding:6px 22px 6px 11px;min-width:0;font-size:1rem;background:var(--paper);color:var(--fg)}
@@ -29,7 +29,7 @@ export const turnStyle=`
 .turn-compare>small span{color:var(--jam-light)}
 .turn-lanes{display:grid;gap:7px;margin:12px 0}
 .turn-lanes .turn-row{position:relative;display:grid;grid-template-columns:minmax(190px,1.08fr) minmax(0,1.4fr);gap:15px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--paper);padding:16px 22px;font:inherit;color:var(--fg);line-height:1.55}
-.turn-lanes .turn-row[aria-pressed=true]{background:linear-gradient(110deg,#203754,#142339 70%);box-shadow:inset 4px 0 var(--mint);border-color:#789ed0}
+.turn-lanes .turn-row[aria-pressed=true]{background:linear-gradient(110deg,var(--pale),var(--paper) 70%);box-shadow:inset 4px 0 var(--mint);border-color:var(--mint)}
 .turn-caption strong{display:block;font-size:1.04rem;line-height:1.6;text-wrap:pretty}
 .turn-caption small{margin-top:3px}
 .turn-lanes .turn-gap{background:var(--well);color:var(--dim)}
@@ -38,7 +38,7 @@ export const turnStyle=`
 .turn-measure:first-child>span:first-child{color:var(--mint)}
 .turn-measure:last-child>span:first-child{color:var(--raise-light)}
 .turn-measure b{font:700 1rem var(--code);text-align:right}
-.turn-bar{display:flex;overflow:hidden;height:10px;border-radius:5px;background:#36475e}
+.turn-bar{display:flex;overflow:hidden;height:10px;border-radius:5px;background:var(--muted)}
 .turn-bar i{height:100%}
 .turn-insight{border-left:3px solid var(--mint);padding:2px 23px;margin:32px 0;max-width:760px}
 .turn-insight p{margin-top:.55em}

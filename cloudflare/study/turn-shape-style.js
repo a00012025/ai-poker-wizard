@@ -1,9 +1,9 @@
 export const turnShapeStyle=`
-.turn-shapes{--band0:#567399;--band1:#789df8;--band2:#55ccb9;--band3:#f7d17a;--band4:#ffac82;--band5:#a8bad1;margin:28px 0 32px;container-type:inline-size}
+.turn-shapes{--band0:#85725f;--band1:#789df8;--band2:#55ccb9;--band3:#f7d17a;--band4:#ffac82;--band5:var(--dim);margin:28px 0 32px;container-type:inline-size}
 .turn-shapes h3{margin-bottom:4px}
 .ts-routes,.ts-legend,.ts-seats{display:flex;gap:8px 20px;flex-wrap:wrap}
 .ts-routes{margin-top:16px;font-size:.96rem}
-.ts-routes b,.ts-side b{display:inline-grid;place-items:center;border-radius:5px;background:var(--pale);color:#c0d8ff;font:700 .94rem/1 var(--code);width:24px;height:24px}
+.ts-routes b,.ts-side b{display:inline-grid;place-items:center;border-radius:5px;background:var(--pale);color:var(--gold);font:700 .94rem/1 var(--code);width:24px;height:24px}
 .ts-routes b{margin-right:7px}
 .ts-legend{margin:18px 0 9px;gap:5px 17px;font:.9rem/1.65 var(--code);color:var(--copy)}
 .ts-legend span{white-space:nowrap}

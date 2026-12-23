@@ -13,7 +13,8 @@ rm -f "$OUT"
 
 required=(manifest.json config.js background.js content.js page_session.js
           popup.html popup.css popup.js panel.html panel.css panel.js companion.js README.md
-          icons/icon16.png icons/icon32.png icons/icon48.png icons/icon128.png)
+          icons/icon16.png icons/icon32.png icons/icon48.png icons/icon128.png
+          fonts/cinzel.woff2 fonts/Cinzel-OFL.txt)
 for file in "${required[@]}"; do
   [[ -f "$EXT/$file" ]] || { echo "missing extension file: $file" >&2; exit 1; }
 done

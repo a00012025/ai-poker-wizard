@@ -13,7 +13,7 @@ export const compareStyle=`
 .duo .match-depth>h3{font-size:18px;line-height:1.55;text-wrap:balance}
 .match-depth .spot-trend p{margin-bottom:6px}
 .depth-chart{--ink:#ff7287;--tint:#9e243b;container-type:inline-size;font-size:15px}
-.depth-chart.depth-eq{--ink:var(--mint);--tint:#2b5997}
+.depth-chart.depth-eq{--ink:var(--mint);--tint:#6e4b26}
 .depth-cap,.depth-scale{display:flex;justify-content:space-between;color:var(--dim)}
 .depth-cap{align-items:baseline;gap:8px}
 .depth-cap b{color:var(--ink);font:700 19px/1.4 var(--code)}

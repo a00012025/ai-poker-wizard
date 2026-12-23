@@ -75,7 +75,7 @@ export const thirdStyle=`
 .mv-track>div{display:flex}
 .mv-track i{flex:0 0 0;height:22px}
 .mv-lost{border-radius:5px 0 0 5px;background:repeating-linear-gradient(125deg,var(--move) 0 3px,transparent 3px 6px)}
-.mv-shared{background:color-mix(in srgb,var(--move) 36%,#677992)}
+.mv-shared{background:color-mix(in srgb,var(--move) 36%,var(--stroke))}
 .mv-added{border-radius:0 5px 5px 0;background:var(--move)}
 .mv-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .mv-picks button{justify-content:space-between;width:100%;font-size:15px;gap:4px;margin:8px 0 0;padding:8px 12px;min-height:44px}

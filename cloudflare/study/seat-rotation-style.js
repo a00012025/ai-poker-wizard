@@ -43,7 +43,7 @@ export const rotationStyle=`
 .rot-stacks span{display:grid;grid-template-rows:1fr 20px;gap:5px;height:100%;text-align:center;min-width:0}
 .rot-stacks i{
   align-self:end;width:100%;height:var(--height);min-height:4px;
-  border-radius:5px 5px 1px 1px;background:#6f88a9;transform-origin:bottom
+  border-radius:5px 5px 1px 1px;background:color-mix(in srgb,var(--dim) 70%,var(--surface));transform-origin:bottom
 }
 .rot-stacks .self{color:var(--mint)}
 .rot-stacks .opponent{color:var(--coral)}
