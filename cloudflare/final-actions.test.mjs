@@ -2,7 +2,52 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes,{studySources} from './study/data.js';
 import additions from './study/final-actions.json' with {type:'json'};
+import {classes,classSize,handFrequency} from './study/hand-classes.js';
+import {replay} from './study/notation.js';
 import {strategyTables} from './study/strategy-panel.js';
+
+function checkRange(id,n){
+  const {events,next}=replay(n);
+  assert.equal(next,n.actor,id);
+  assert.equal(n.mass.length,169,id);
+  assert.equal(n.grid.length,169,id);
+  const last=events.findLastIndex(e=>e.seat===n.actor);
+  if(last<0)assert.equal(Object.keys(n.hands).length,169,id);
+  assert.deepEqual(Object.keys(n.hands).sort(),classes.filter((h,i)=>n.mass[i]>0).sort(),id);
+
+  // A returning player already chose a price. Find that exact decision even
+  // when BB folded in between or the same player has raised twice.
+  let prior,col;
+  if(last>=0){
+    const path=events.slice(0,last).map(e=>e.code).join('-');
+    prior=n;
+    do{
+      const p=nodes[prior.parent];
+      assert.ok(p&&p.line[0].length<prior.line[0].length,id);
+      prior=p;
+    }while(prior.actor!==n.actor);
+    assert.equal(prior.line[0],path,id);
+    col=prior.actions.findIndex(a=>a.code===events[last].code&&a.freq>0);
+    assert.ok(col>=0,id);
+  }
+  for(const [i,h] of classes.entries()){
+    const row=n.hands[h],label=id+' '+h;
+    assert.equal(n.grid[i]==='-',!row,label);
+    if(prior){
+      const source=prior.hands[h];
+      assert.equal(!!source,prior.mass[i]>0,label);
+      const weight=source?source.reach*handFrequency(h,source)[col]/classSize(h):0;
+      // The export floor is per combo. A class below it must stay blank.
+      assert.equal(!!row,weight>=.005,label);
+      if(row)assert.ok(Math.abs(row.reach/classSize(h)-weight)<.00021,label);
+    }
+    if(!row)continue;
+    assert.ok(Math.abs(100*row.reach-n.mass[i])<=.501,label);
+    assert.equal(row.freq.length,n.actions.length,label);
+    assert.equal(row.ev.length,n.actions.length,label);
+    assert.ok(row.ev.every(Number.isFinite)&&row.freq.every(v=>v>=0&&v<=1),label);
+  }
+}
 
 test('FT publishes each full decision once and preserves the older IDs it extends',()=>{
   assert.equal(studySources.filter(s=>s===additions).length,1);
@@ -14,11 +59,12 @@ test('FT publishes each full decision once and preserves the older IDs it extend
     if(!Object.hasOwn(additions,id)){paths.add(route);continue;}
     assert.equal(nodes[id],additions[id],id);
     assert.ok(!original.some(s=>Object.hasOwn(s,id)),id);
-    assert.equal(Object.keys(n.hands).length,169,id);
+    checkRange(id,n);
     if(n.parent){
       const p=nodes[n.parent];
       assert.equal(p.gametype,n.gametype,id);
       assert.deepEqual(p.stacks,n.stacks,id);
+      assert.deepEqual(p.bounties,n.bounties,id);
     }
   }
   for(const [id,n] of Object.entries(additions)){
