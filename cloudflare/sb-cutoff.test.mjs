@@ -78,11 +78,30 @@ test('a nine releases four new overpair classes but pocket eights gain equity wi
   assert.deepEqual(byDepth,[49.13,86.08,38.47,86.42]);
 });
 
+test('a cutoff wheel from A5o increases both straight equities conditionally, but neither beats the whole range by another point',()=>{
+  const [lead,open,counts,portions,blocked,large,low,vs,removed,howOften,full,sets]=charts('wheel');
+  assert.deepEqual(lead,[48.41,32.94,43.32,17.53]);
+  assert.deepEqual(open,[0,0,0,59.5]);
+  assert.deepEqual(counts,[8,8,8,15.14]);
+  assert.deepEqual(portions,[2.26,3.4,2.25,2.09,1.75,3.05,3.26,1.71]);
+  assert.deepEqual(blocked,[7.14,5.355,3.57]);
+  const potPct=w=>+(w*100/990).toFixed(2);
+  const tie=990-42*41/2;
+  assert.deepEqual(large,[potPct(990-tie/2),potPct(990-tie/2-36-9/2),potPct((990-45)/2)]);
+  assert.deepEqual(low,[50,potPct((990-45)/2),potPct(tie/2)]);
+  assert.deepEqual(vs,[68.56,80.31,27.12,35.66]);
+  assert.deepEqual(removed,[68.56,68.56,27.12,27.12]);
+  assert.deepEqual(howOften,[1.76,2.58,1.88,2.3]);
+  assert.deepEqual(full,[95.65,95.76,92.15,91.92]);
+  assert.deepEqual(sets,[89.87,89.17,89.87,90.03]);
+});
+
 for(const [slug,seat,hand,peer,item] of [
   ['aces','CO','ATs','Ah7d2c','Ah9c7d'],
   ['hearts','CO','AKs','9h8h6h','Th9h8h'],
   ['trips','SB','QTo','ThTd2h','JhThTd'],
   ['twos','CO','QQ','Kh2h2d','9h2h2d'],
+  ['wheel','SB','65s','5h4d3c','4d3c2h'],
 ]){
   test(slug+' preserves both cards and the acting seat in the cutoff report',()=>{
     const lesson=article(slug);
