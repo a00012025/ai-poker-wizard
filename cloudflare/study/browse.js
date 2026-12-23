@@ -77,6 +77,38 @@ export function searchData(){
   };
 }
 
+export function topicLinksStrip(){
+  const cards=routes.map(r=>{
+    const count=r.topics.reduce((n,t)=>n+t.list.length,0);
+    return `<a class="topic-hub-card" href="/study/topic/${r.key}">${icon(r.art,20)}<span><b>${r.label}專題</b><small>${r.hint} · ${count} 篇</small></span>${icon('next',16)}</a>`;
+  }).join('');
+  return `<section class="topic-hubs" aria-label="進階專題分類"><h2>進階專題分類</h2><div class="topic-hub-grid">${cards}</div></section>`;
+}
+
+export function topicHubPage(current){
+  const first=current.topics[0].list[0];
+  const menu=routes.map(r=>
+    `<a href="/study/topic/${r.key}" ${current===r?'aria-current="page"':''}>${icon(r.art,21)}
+      <span><b>${r.label}</b><small>${r.hint}</small></span></a>`).join('');
+  const sections=current.topics.map(t=>{
+    const items=t.list.map((lesson,i)=>articleLink(lesson,
+      `<span class="lesson-no">${pad(i+1)}</span><b>${lesson.title}</b>${icon('next',16)}`)).join('');
+    return `<section class="topic-rows"><h3>${t.name} · ${t.list.length} 篇</h3>${t.summary?`<p>${t.summary}</p>`:''}${items}</section>`;
+  }).join('');
+  return `<section class="course-layout study-paths">
+    <aside><h2>專題分類</h2>
+      <div role="navigation" aria-label="專題分類" class="path-menu">${menu}</div>
+    </aside>
+    <div>
+      <div class="path-start"><h1>${current.label}：${current.title}</h1><p>${current.intro}</p>
+        ${current.clock?stageLinks(current.clock):''}
+        ${articleLink(first,'<span>第一篇</span><b>'+first.title+'</b>'+icon('forward',20),'path-first')}
+      </div>
+      ${sections}
+    </div>
+  </section>`;
+}
+
 export function topicData(report){
   const keys=[...routeByKey.keys(),...publicTracks.map(t=>t.key)];
   const topics=Object.fromEntries(keys.map(key=>[key,advanced(key)]));

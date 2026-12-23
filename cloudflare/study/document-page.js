@@ -17,7 +17,7 @@ export function documentContent(doc,{demoteHeadings=false,htmlLinks=false}={}){
   return {title:source.split('\n')[0].slice(2),html};
 }
 
-export function documentPage({title,path,page,sheet,reader='',hints='',description=DEFAULT_STUDY_DESCRIPTION,robots,ogType='website',jsonLd=[]}){
+export function documentPage({title,path,page,sheet,reader='',hints='',description=DEFAULT_STUDY_DESCRIPTION,robots,ogType='website',jsonLd=[],script=true,extraStyle='',alternateMarkdown=true}){
   // Script-driven controls wait for reader hydration. Native hand choices
   // update their panels in CSS and work even if the script never arrives.
   if(reader)page=page.replace(/<(button|select|input(?![^>]*\sdata-native\b))\b/g,'<$1 inert data-pending');
@@ -25,11 +25,11 @@ export function documentPage({title,path,page,sheet,reader='',hints='',descripti
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="${themeColor}">
 <title>${escapeHtml(title)} · AI Poker Wizard</title>
-<link rel="alternate" type="text/markdown" href="${escapeHtml(path)}.md">
+${alternateMarkdown?`<link rel="alternate" type="text/markdown" href="${escapeHtml(path)}.md">`:''}
 ${seoHead({path,title,description,type:ogType,robots,jsonLd})}
-${sheet?`<link id="reader-style" rel="stylesheet" href="${sheet}">`:`<style id="reader-style">${layout}</style>`}
+${sheet?`<link id="reader-style" rel="stylesheet" href="${sheet}">`:`<style id="reader-style">${layout}${extraStyle}</style>`}
 <style id="paper">.support{display:none}[data-pending]{opacity:.6}</style>
 ${hints}
-<script type="module" src="/study.js${reader?'?reader=2':''}"></script></head>
+${script?`<script type="module" src="/study.js${reader?'?reader=2':''}"></script>`:''}</head>
 <body><div id="app">${page}</div>${reader}</body></html>`;
 }

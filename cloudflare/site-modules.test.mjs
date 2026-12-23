@@ -6,7 +6,7 @@ import {registerHooks} from 'node:module';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {bundleSite,bundleSiteModules} from './bundle-site.mjs';
 import {studyText} from './study/documents.js';
-import {library} from './study/catalog.js';
+import {library,routeByKey} from './study/catalog.js';
 import {topicData,searchData} from './study/browse.js';
 import {census} from './study/coverage.js';
 import {depths,openingID} from './study/opening-book.js';
@@ -349,7 +349,8 @@ test('each published lesson keeps one canonical HTML page and its exact source M
   const approach='/study/index/approach';
   assert.ok(parts.assets[approach+'.md']===studyText(approach));
   assert.ok(parts.assets[approach+'.html'].includes('href="https://ai-poker-wizard.app/study/approach/'));
-  assert.equal(Object.keys(parts.assets).length,7+2+2*library.length+otherDepths.length);
+  for(const key of routeByKey.keys())assert.ok(Object.hasOwn(parts.assets,'/study/topic/'+key+'.html'),key);
+  assert.equal(Object.keys(parts.assets).length,7+2+routeByKey.size+2*library.length+otherDepths.length);
   assert.ok(!Object.hasOwn(parts.assets,'/study/blinds/30.json'));
   for(const depth of otherDepths){
     const path='/study/blinds/'+depth+'.json';

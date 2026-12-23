@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bundleSite} from './bundle-site.mjs';
-import {library} from './study/catalog.js';
+import {library,routeByKey} from './study/catalog.js';
 
 const bundle = await bundleSite();
 const {default: site} = await import('data:text/javascript;base64,' + bundle.toString('base64'));
@@ -35,14 +35,20 @@ test('robots.txt allows crawling and advertises the sitemap without blocking ren
   assert.doesNotMatch(body, /^Disallow:\s*\/study\/(?:code|assets)\//m);
 });
 
-test('sitemap.xml lists curated HTML pages and every published lesson without duplicates or .md URLs', async () => {
+const TOPIC_KEYS = [...routeByKey.keys()];
+const TITLE_KEYWORDS = /德州撲克|MTT|GTO|ICM|PKO/;
+
+test('sitemap.xml lists curated HTML pages, topic hubs and every published lesson without duplicates or .md URLs', async () => {
   const res = await req('/sitemap.xml');
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type'), /^application\/xml/);
   const xml = await res.text();
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
   assert.equal(new Set(locs).size, locs.length);
-  const expectedStatic = ['/', '/study', '/support', '/privacy', '/study/index/approach'].map(p => ORIGIN + p);
+  const expectedStatic = [
+    '/', '/study', '/support', '/privacy', '/study/index/approach',
+    ...TOPIC_KEYS.map(key => `/study/topic/${key}`),
+  ].map(p => ORIGIN + p);
   for (const url of expectedStatic) assert.ok(locs.includes(url), url);
   for (const {id} of library) assert.ok(locs.includes(`${ORIGIN}/study/lesson/${id}`), id);
   assert.equal(locs.length, expectedStatic.length + library.length);
@@ -68,23 +74,61 @@ test('HTTP and trailing-slash URLs 301 redirect to canonical HTTPS URLs and set 
   }
 });
 
-test('/study links all published lessons via HTML and keeps exactly one H1', async () => {
+test('/study links all topic hubs and published lessons via HTML and keeps exactly one H1', async () => {
   const html = await (await req('/study')).text();
   assert.equal(h1Count(html), 1);
+  const beforePolicy = html.split('<details class="policy">')[0];
+  for (const key of TOPIC_KEYS) {
+    assert.ok(beforePolicy.includes(`href="/study/topic/${key}"`), `/study must visibly link /study/topic/${key}`);
+  }
   const policy = html.match(/<details class="policy">([\s\S]*?)<\/details>/)?.[1] ?? '';
   assert.equal((policy.match(/href="https:\/\/ai-poker-wizard\.app\/study\/[^"]*\.md"/g) || []).length, 0);
   for (const {id} of library) {
     assert.ok(policy.includes(`href="${ORIGIN}/study/lesson/${id}"`), id);
   }
   assert.equal(canonical(html), `${ORIGIN}/study`);
+  const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? '';
+  assert.match(title, /德州撲克/);
+  assert.match(title, /MTT/);
   assert.ok(meta(html, 'description')?.includes(String(library.length)));
+  assert.match(meta(html, 'description') ?? '', /德州撲克/);
   const ld = jsonLdBlocks(html);
   assert.ok(ld.some(x => x['@type'] === 'CollectionPage'));
   assert.ok(ld.some(x => x['@type'] === 'BreadcrumbList'));
 });
 
-test('lesson HTML has a single H1, unique description, OG tags, Article JSON-LD and no .md body links', async () => {
-  const sampleIds = ['core-rfi', 'approach-open-button'];
+test('all 7 topic hubs are static indexable HTML pages covering every lesson in their category', async () => {
+  for (const key of TOPIC_KEYS) {
+    const route = routeByKey.get(key);
+    const res = await req(`/study/topic/${key}`);
+    assert.equal(res.status, 200, key);
+    const html = await res.text();
+    assert.equal(h1Count(html), 1, key);
+    assert.equal(canonical(html), `${ORIGIN}/study/topic/${key}`, key);
+    assert.doesNotMatch(html, /rel="alternate" type="text\/markdown"/, `${key} has no companion .md`);
+    assert.doesNotMatch(html, /<script(?![^>]*type="application\/ld\+json")/i, `${key} should not load client scripts`);
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? '';
+    assert.match(title, TITLE_KEYWORDS, `${key} title missing search keyword: ${title}`);
+    const desc = meta(html, 'description') ?? '';
+    assert.ok(desc.length >= 25 && desc.length <= 155, `${key} desc length ${desc.length}`);
+    assert.match(desc, TITLE_KEYWORDS, `${key} desc missing keyword: ${desc}`);
+    for (const other of TOPIC_KEYS) {
+      assert.ok(html.includes(`href="/study/topic/${other}"`), `${key} missing nav link to ${other}`);
+    }
+    for (const topic of route.topics) {
+      for (const lesson of topic.list) {
+        assert.ok(html.includes(`href="/study/lesson/${lesson.id}"`), `${key} missing lesson ${lesson.id}`);
+      }
+    }
+    const ld = jsonLdBlocks(html);
+    assert.ok(ld.some(x => x['@type'] === 'CollectionPage' && x.url === `${ORIGIN}/study/topic/${key}`), key);
+    assert.ok(ld.some(x => x['@type'] === 'BreadcrumbList'), key);
+  }
+  assert.equal((await req('/study/topic/nonexistent')).status, 404);
+});
+
+test('lesson HTML has a single H1, keyword-enriched title/description, topic breadcrumbs, OG tags, Article JSON-LD and no .md body links', async () => {
+  const sampleIds = ['core-rfi', 'approach-open-button', 'open-micro'];
   const descriptions = new Set();
   for (const id of sampleIds) {
     const html = await (await req(`/study/lesson/${id}`)).text();
@@ -92,8 +136,11 @@ test('lesson HTML has a single H1, unique description, OG tags, Article JSON-LD 
     const policy = html.match(/<details class="policy">([\s\S]*?)<\/details>/)?.[1] ?? '';
     assert.equal((policy.match(/href="https:\/\/ai-poker-wizard\.app\/study\/[^"]*\.md"/g) || []).length, 0, id);
     assert.equal(canonical(html), `${ORIGIN}/study/lesson/${id}`);
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? '';
+    assert.match(title, TITLE_KEYWORDS, `${id} title missing search keyword: ${title}`);
     const desc = meta(html, 'description');
-    assert.ok(desc && desc.length >= 20, id);
+    assert.ok(desc && desc.length >= 20 && desc.length <= 155, id);
+    assert.match(desc, TITLE_KEYWORDS, `${id} desc missing search keyword: ${desc}`);
     descriptions.add(desc);
     assert.equal(meta(html, 'og:type'), 'article');
     assert.equal(meta(html, 'og:url'), `${ORIGIN}/study/lesson/${id}`);
@@ -101,10 +148,23 @@ test('lesson HTML has a single H1, unique description, OG tags, Article JSON-LD 
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
     const ld = jsonLdBlocks(html);
     assert.ok(ld.some(x => x['@type'] === 'Article' && x.url === `${ORIGIN}/study/lesson/${id}`), id);
-    assert.ok(ld.some(x => x['@type'] === 'BreadcrumbList'), id);
+    const crumbs = ld.find(x => x['@type'] === 'BreadcrumbList')?.itemListElement ?? [];
+    assert.ok(crumbs.length >= 3, id);
+    if (id === 'approach-open-button') {
+      assert.ok(crumbs.some(c => c.item === `${ORIGIN}/study/topic/icm`), id);
+      assert.ok(html.includes('href="/study/topic/icm"'), `${id} should link back to /study/topic/icm`);
+    }
+    if (id === 'open-micro') {
+      assert.ok(crumbs.some(c => c.item === `${ORIGIN}/study/topic/preflop`), id);
+      assert.ok(html.includes('href="/study/topic/preflop"'), `${id} should link back to /study/topic/preflop`);
+    }
     assert.ok(html.includes(`<link rel="alternate" type="text/markdown" href="/study/lesson/${id}.md">`), id);
   }
   assert.equal(descriptions.size, sampleIds.length);
+  // Lessons without aim should use rule/takeaway instead of the raw story intro.
+  const approachHtml = await (await req('/study/lesson/approach-open-button')).text();
+  const approachDesc = meta(approachHtml, 'description') ?? '';
+  assert.doesNotMatch(approachDesc, /^千人賽，八人桌每家 30bb。剩 160 人到剩 152 人/);
 });
 
 test('non-HTML resources send X-Robots-Tag noindex and Markdown responses send canonical Link headers', async () => {
@@ -154,6 +214,13 @@ test('static pages expose canonical, description, OG tags, 48x48 favicon and acc
     assert.match(html, /<link rel="icon" type="image\/png" sizes="48x48" href="\/favicon-48\.png">/);
     assert.match(html, /<link rel="apple-touch-icon" href="\/logo\.png">/);
     if (path === '/') {
+      const homeTitle = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? '';
+      assert.match(homeTitle, /德州撲克/);
+      assert.match(homeTitle, /MTT/);
+      assert.match(homeTitle, /GTO/);
+      assert.match(desc, /德州撲克/);
+      assert.match(desc, /MTT/);
+      assert.match(desc, /GTO/);
       assert.ok(html.includes(library.length.toLocaleString('en-US')), 'home copy must reflect actual lesson count');
       assert.doesNotMatch(html, /逾 600 篇/);
       assert.ok(jsonLdBlocks(html).some(x => x['@type'] === 'WebSite' && x.url === `${ORIGIN}/`));

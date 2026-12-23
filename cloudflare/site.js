@@ -252,7 +252,11 @@ const support = `
 </article>`;
 
 const pages = new Map([
-  ["/", ["最懂你的個人化撲克成長系統", "從 MTT 課程、Solver 查詢、AI 教練問答到賽後復盤，依你的實戰數據找出漏洞，安排個人化撲克訓練。", home]],
+  ["/", [
+    "AI 德州撲克教練｜MTT 策略學堂與 GTO 復盤系統",
+    `專為德州撲克 MTT 玩家設計的賽後 AI 教練系統：收錄 ${STUDY_LESSON_COUNT.toLocaleString("en-US")} 篇 GTO Wizard 策略教材、實戰牌譜漏洞分析、個人化訓練課表與 ChatGPT/Claude MCP 查詢工具。`,
+    home,
+  ]],
   ["/privacy", ["隱私權政策", "了解 AI Poker Wizard 如何處理 Telegram 配對、GTO Wizard 授權同步、手牌分析與資料保存刪除方式。", privacy]],
   ["/support", ["使用支援", "AI Poker Wizard 安裝配對、GTO Wizard 同步、MCP 連線與常見問題疑難排解。", support]],
 ]);

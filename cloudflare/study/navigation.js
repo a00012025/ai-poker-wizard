@@ -46,7 +46,7 @@ const toolGroups={
   ]
 };
 export const tools=Object.values(toolGroups).flat();
-export function frame(active,main=''){
+export function frame(active,main='',crumb=''){
   return `<a class="skip-link" href="#view">跳至正文</a>
   <header class="top"><div class="wrap">
     <a class="identity" href="/study" data-home><img src="/logo.png" alt="" width="34" height="34"><span class="identity-text"><span class="identity-brand">AI Poker Wizard</span><b>MTT 學堂</b></span></a>
@@ -54,7 +54,7 @@ export function frame(active,main=''){
     <div class="top-actions"><a class="find" aria-label="搜尋課程" href="#search" ${active==='search'?'aria-current="page"':''}>${icon('search',19)}<span>搜尋課程</span></a>
       <button type="button" data-copy-article title="複製內文、圖表數值與來源">${icon('copy',16)}<span aria-live="polite">複製文章</span></button></div>
   </div></header>
-  <main id="view" class="wrap" tabindex="-1">${main}</main>
+  <main id="view" class="wrap" tabindex="-1">${crumb}${main}</main>
   <footer class="wrap"><a href="/">AI Poker Wizard</a><span>限賽後學習</span><a href="#about">資料說明</a><a href="/support">使用支援</a><a href="/privacy">隱私權政策</a></footer>`;
 }
 export function toolIndex(){

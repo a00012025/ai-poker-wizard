@@ -14,10 +14,12 @@ import httpx
 
 _BOARDS = "study-boards.bin"
 _FILES = ("site.js", "study-pages.js", "study-program.js", "study-data.txt", _BOARDS)
+_TOPIC_HUBS = frozenset(f"/study/topic/{k}.html" for k in ("preflop", "flop", "turn", "icm", "final", "pko", "edges"))
 _INDEX = {
     "/study.html", "/study.md", "/study/search.json", "/study/topics.json",
     "/study/index/approach.html", "/study/index/approach.md",
     "/sitemap.xml", "/robots.txt",
+    *_TOPIC_HUBS,
 }
 _MIME = {
     "html": "text/html", "md": "text/markdown", "json": "application/json",

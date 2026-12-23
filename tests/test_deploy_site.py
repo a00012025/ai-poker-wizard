@@ -33,6 +33,7 @@ def parts(monkeypatch):
         "/study/search.json": '{"lessons":[]}',
         "/sitemap.xml": '<?xml version="1.0" encoding="UTF-8"?><urlset/>',
         "/robots.txt": "User-agent: *\nAllow: /\n",
+        **{f"/study/topic/{k}.html": f"<h1>{k}</h1>" for k in ("preflop", "flop", "turn", "icm", "final", "pko", "edges")},
         LESSON + ".html": "牌♠️",
         LESSON + ".md": "牌♠️",
     }
@@ -77,7 +78,7 @@ def test_unexpected_site_output_is_not_uploaded(tmp_path, monkeypatch, parts, ch
 
 
 @pytest.mark.parametrize("change", [
-    "no_approach_html", "no_approach_md", "no_sitemap", "no_robots", "missing", "not_map", "no_root", "no_topics", "no_search", "no_pages", "unpaired_md",
+    "no_approach_html", "no_approach_md", "no_sitemap", "no_robots", "no_topic_hub", "missing", "not_map", "no_root", "no_topics", "no_search", "no_pages", "unpaired_md",
     "unpaired_html", "unlisted_pair", "missing_pair", "blank", "wrong_type", "malformed_json",
     "nested", "wrong_extension", "query", "private", "encoded_slash", "parent", "multibyte_oversize",
     "no_css", "stale_css", "second_css", "uppercase_css",
@@ -92,6 +93,8 @@ def test_complete_public_asset_whitelist_is_checked_before_the_session(tmp_path,
         del assets["/study/index/approach." + change.rsplit("_", 1)[1]]
     elif change in ("no_sitemap", "no_robots"):
         del assets["/sitemap.xml" if change == "no_sitemap" else "/robots.txt"]
+    elif change == "no_topic_hub":
+        del assets["/study/topic/icm.html"]
     elif change in ("no_root", "no_topics", "no_search"):
         del assets[{"no_root": "/study.html", "no_topics": "/study/topics.json",
                     "no_search": "/study/search.json"}[change]]
@@ -171,7 +174,7 @@ def test_manifest_deduplicates_same_mime_and_uploads_only_requested_hashes(tmp_p
     monkeypatch.setattr(httpx.Client, "send", send)
     result = deploy_site.prepare(tmp_path, BASE, HEADERS)
     assert len(requests) == 3
-    assert (result.asset_count, result.upload_count, result.bucket_count) == (11, 4, 2)
+    assert (result.asset_count, result.upload_count, result.bucket_count) == (18, 4, 2)
     assert json.loads(result.files["metadata"][1])["assets"]["jwt"] == "only-completion"
     assert not any("only-completion" in str(v) for k, v in result.files.items() if k != "metadata")
     assert "only-upload" not in str(result.files)
