@@ -323,13 +323,30 @@ function currentScript(request,etag){
   return tags==='*'||tags.split(',').some(tag=>tag.trim().replace(/^W\//,'')===etag.slice(2));
 }
 
-function studyResponse(body,type,status=200,etag,immutable=false,extraHeaders={}){
+function edgeCache(){
+  return typeof caches!=='undefined'?caches.default:null;
+}
+
+function storeInCache(cache,ctx,key,response){
+  if(!cache||!key||response.status!==200)return;
+  const task=cache.put(key,response).catch(()=>{});
+  if(ctx?.waitUntil)ctx.waitUntil(task);
+}
+
+function cachedResponse(hit,head){
+  const headers=new Headers(hit.headers);
+  headers.set('X-Cache','HIT');
+  return new Response(head?null:hit.body,{status:hit.status,headers});
+}
+
+function studyResponse(body,type,status=200,etag,immutable=false,extraHeaders={},cacheControl){
+  const cc=status>=400?"no-store":cacheControl||(immutable?"public, max-age=31536000, immutable":"public, max-age=300, s-maxage=604800");
   return new Response(body, {
     status,
     headers: {
       ...(etag?{ETag:etag}:{}),
       "Content-Type":type+"; charset=utf-8",
-      "Cache-Control":status>=400?"no-store":immutable?"public, max-age=31536000, immutable":"public, max-age=60",
+      "Cache-Control":cc,
       "Content-Security-Policy":"default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
       "Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
       "Strict-Transport-Security":HSTS,
@@ -342,7 +359,7 @@ function canonicalLink(htmlPath){
   return `<${SITE_ORIGIN}${htmlPath}>; rel="canonical"`;
 }
 
-async function fetchPage(request,env){
+async function fetchPage(request,env,ctx){
   if(!["GET","HEAD"].includes(request.method)){
     return new Response(null,{status:405,headers:{Allow:"GET, HEAD"}});
   }
@@ -357,39 +374,58 @@ async function fetchPage(request,env){
     });
   }
   const head=request.method==="HEAD";
+  const cache=edgeCache();
   if(assets.has(path)){
     const [body,type]=assets.get(path);
-    return new Response(head?null:body,{headers:{"Content-Type":type,"Cache-Control":"public, max-age=86400","Strict-Transport-Security":HSTS}});
+    return new Response(head?null:body,{headers:{"Content-Type":type,"Cache-Control":"public, max-age=86400, s-maxage=604800","Strict-Transport-Security":HSTS}});
   }
   if(path==="/deal.js")return new Response(head?null:DEAL_SCRIPT,{headers:{
-    "Content-Type":"text/javascript; charset=utf-8","Cache-Control":"public, max-age=300","Strict-Transport-Security":HSTS,
+    "Content-Type":"text/javascript; charset=utf-8","Cache-Control":"public, max-age=300, s-maxage=86400","Strict-Transport-Security":HSTS,
   }});
   try{
     if(path.startsWith('/study/assets/')){
       if(!Object.hasOwn(STUDY_ASSETS,path))return studyResponse(null,'text/plain',404);
       const [start,end,etag]=STUDY_ASSETS[path];
       const cached=currentScript(request,etag);
-      const body=head||cached?null:studyScript([(await import('./study-program.js')).slice(start,end)]);
-      return studyResponse(body,'text/plain',cached?304:200,etag,true,{"X-Robots-Tag":"noindex"});
+      if(head||cached)return studyResponse(null,'text/plain',cached?304:200,etag,true,{"X-Robots-Tag":"noindex"});
+      const key=cache?new Request(`${url.origin}/__apw_cache/${encodeURIComponent(etag)}`):null;
+      const hit=key?await cache.match(key):null;
+      if(hit)return cachedResponse(hit,false);
+      const raw=(await import('./study-program.js')).slice(start,end);
+      const extra=cache?{"X-Robots-Tag":"noindex","X-Cache":"MISS"}:{"X-Robots-Tag":"noindex"};
+      storeInCache(cache,ctx,key,studyResponse(raw,'text/plain',200,etag,true,{"X-Robots-Tag":"noindex"}));
+      return studyResponse(studyScript([raw]),'text/plain',200,etag,true,extra);
     }
     if(path.startsWith('/study/code/')){
       if(!Object.hasOwn(STUDY_CODE,path))return studyResponse(null,'text/plain',404);
       const etag=STUDY_CODE[path];
       const cached=currentScript(request,etag);
-      const body=head||cached?null:studyScript([(await import('./study-program.js')).code[path]]);
-      return studyResponse(body,'text/javascript',cached?304:200,etag,true,{"X-Robots-Tag":"noindex"});
+      if(head||cached)return studyResponse(null,'text/javascript',cached?304:200,etag,true,{"X-Robots-Tag":"noindex"});
+      const key=cache?new Request(`${url.origin}/__apw_cache/${encodeURIComponent(etag)}`):null;
+      const hit=key?await cache.match(key):null;
+      if(hit)return cachedResponse(hit,false);
+      const raw=(await import('./study-program.js')).code[path];
+      const extra=cache?{"X-Robots-Tag":"noindex","X-Cache":"MISS"}:{"X-Robots-Tag":"noindex"};
+      storeInCache(cache,ctx,key,studyResponse(raw,'text/javascript',200,etag,true,{"X-Robots-Tag":"noindex"}));
+      return studyResponse(studyScript([raw]),'text/javascript',200,etag,true,extra);
     }
     if(path==='/study.js'){
       const reader=['1','2'].includes(url.searchParams.get('reader'));
       const etag=reader?STUDY_READER.etag:STUDY_ETAG;
       const cached=currentScript(request,etag);
-      let body=null;
+      const cc="public, max-age=3600, s-maxage=604800";
       // Both imports are cached by the module loader. Never initialize the
       // article catalog for a script download or the program for a cache hit.
-      if(!head&&!cached){
-        body=reader?STUDY_READER.code:studyScript((await import('./study-program.js')).default);
-      }
-      return studyResponse(body,'text/javascript',cached?304:200,etag,false,{"X-Robots-Tag":"noindex"});
+      if(head||cached)return studyResponse(null,'text/javascript',cached?304:200,etag,false,{"X-Robots-Tag":"noindex"},cc);
+      const key=cache?new Request(`${url.origin}/__apw_cache/${encodeURIComponent(etag)}`):null;
+      const hit=key?await cache.match(key):null;
+      if(hit)return cachedResponse(hit,false);
+      const parts=reader?null:(await import('./study-program.js')).default;
+      const body=reader?STUDY_READER.code:studyScript(parts);
+      const raw=reader?STUDY_READER.code:parts[0];
+      const extra=cache?{"X-Robots-Tag":"noindex","X-Cache":"MISS"}:{"X-Robots-Tag":"noindex"};
+      storeInCache(cache,ctx,key,studyResponse(raw,'text/javascript',200,etag,false,{"X-Robots-Tag":"noindex"},cc));
+      return studyResponse(body,'text/javascript',200,etag,false,extra,cc);
     }
     const textIndex=path==='/llms.txt'||path==='/study/llms.txt';
     const key=textIndex?'/study.md':path;
@@ -411,13 +447,20 @@ async function fetchPage(request,env){
     }
     if(path.startsWith('/study/lesson/')||path.startsWith('/study/styles/'))return studyResponse(null,'text/plain',404);
     if(path.startsWith('/study/')){
+      const cacheKey=cache?new Request(`${url.origin}/__apw_cache/${CACHE_VERSION}${path}`):null;
+      const hit=cacheKey?await cache.match(cacheKey):null;
+      if(hit)return cachedResponse(hit,head);
       const {renderStudy}=await import('./study-pages.js');
       const page=renderStudy(path,head);
       if(page){
-        const extra=page.type==='text/markdown'
+        const baseExtra=page.type==='text/markdown'
           ?{"X-Robots-Tag":"noindex","Link":canonicalLink(path.slice(0,-3))}
           :{};
-        return studyResponse(page.body,page.type,200,undefined,false,extra);
+        const extra=cache?{...baseExtra,"X-Cache":"MISS"}:baseExtra;
+        const cc="public, max-age=3600, s-maxage=604800";
+        const res=studyResponse(page.body,page.type,200,undefined,false,extra,cc);
+        if(!head)storeInCache(cache,ctx,cacheKey,studyResponse(page.body,page.type,200,undefined,false,baseExtra,cc));
+        return res;
       }
     }
   }catch{
@@ -425,7 +468,7 @@ async function fetchPage(request,env){
   }
   if (path === "/logo.png" || path === "/favicon-48.png") {
     return new Response(request.method === "HEAD" ? null : path === "/logo.png" ? logo : icon48, {
-      headers: {"Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "Strict-Transport-Security": HSTS},
+      headers: {"Content-Type": "image/png", "Cache-Control": "public, max-age=86400, s-maxage=604800", "Strict-Transport-Security": HSTS},
     });
   }
   const page = pages.get(path);
@@ -434,7 +477,7 @@ async function fetchPage(request,env){
     status: page ? 200 : 404,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": page ? "public, max-age=300, s-maxage=86400" : "no-store",
       "Content-Security-Policy": `default-src 'none'; ${path === "/" ? "script-src 'self'; " : ""}font-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",

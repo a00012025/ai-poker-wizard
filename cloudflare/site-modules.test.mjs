@@ -49,9 +49,85 @@ async function install(t,failure,boards=parts['study-boards.bin']){
     if(path===failure)return new Response('private diagnostic',{status:500});
     return Object.hasOwn(parts.assets,path)?new Response(parts.assets[path]):new Response(null,{status:404});
   }}};
-  return {loaded,reads,open:(path,method='GET',headers={})=>site.fetch(
-    new Request('https://ai-poker-wizard.app'+path,{method,headers}),env)};
+  return {loaded,reads,open:(path,method='GET',headers={},ctx)=>site.fetch(
+    new Request('https://ai-poker-wizard.app'+path,{method,headers}),env,ctx)};
 }
+
+test('dynamic study pages and scripts reuse caches.default without importing heavy modules on a hit',async t=>{
+  const store=new Map();
+  const puts=[];
+  const waitUntil=[];
+  const cache={
+    async match(req){
+      const key=typeof req==='string'?req:req.url;
+      return store.get(key)?.clone();
+    },
+    async put(req,res){
+      const key=typeof req==='string'?req:req.url;
+      puts.push(key);
+      store.set(key,new Response(await res.arrayBuffer(),{status:res.status,headers:res.headers}));
+    },
+  };
+  const prevCaches=globalThis.caches;
+  globalThis.caches={default:cache};
+  t.after(()=>{
+    if(prevCaches===undefined)delete globalThis.caches;
+    else globalThis.caches=prevCaches;
+  });
+  const ctx={waitUntil:p=>waitUntil.push(p)};
+
+  const first=await install(t);
+  const path='/study/spot/c30-BTN-Ad6s2h-XB.md';
+  const miss=await first.open(path+'?bust=1','GET',{},ctx);
+  assert.equal(miss.status,200);
+  assert.equal(miss.headers.get('x-cache'),'MISS');
+  assert.match(miss.headers.get('cache-control')??'',/s-maxage=/);
+  const missBody=await miss.text();
+  assert.ok(first.loaded.includes('study-pages.js'));
+  await Promise.all(waitUntil.splice(0));
+  assert.equal(puts.length,1);
+
+  // Fresh Worker instance simulates another isolate at the same colo.
+  const second=await install(t);
+  const hit=await second.open(path+'?bust=2','GET',{},ctx);
+  assert.equal(hit.status,200);
+  assert.equal(hit.headers.get('x-cache'),'HIT');
+  assert.equal(await hit.text(),missBody);
+  assert.deepEqual(second.loaded,['site.js']);
+
+  const headHit=await second.open(path+'?bust=3','HEAD',{},ctx);
+  assert.equal(headHit.status,200);
+  assert.equal(headHit.headers.get('x-cache'),'HIT');
+  assert.equal(headHit.body,null);
+  assert.deepEqual(second.loaded,['site.js']);
+
+  // /study.js caches cleanly by ETag and skips study-program.js on a hit.
+  const scriptMiss=await first.open('/study.js','GET',{},ctx);
+  assert.equal(scriptMiss.status,200);
+  assert.equal(scriptMiss.headers.get('x-cache'),'MISS');
+  assert.match(scriptMiss.headers.get('cache-control')??'',/s-maxage=/);
+  const scriptBody=await scriptMiss.text();
+  await Promise.all(waitUntil.splice(0));
+  assert.equal(puts.length,2);
+
+  const third=await install(t);
+  const scriptHit=await third.open('/study.js','GET',{},ctx);
+  assert.equal(scriptHit.status,200);
+  assert.equal(scriptHit.headers.get('x-cache'),'HIT');
+  assert.equal(await scriptHit.text(),scriptBody);
+  assert.deepEqual(third.loaded,['site.js']);
+
+  // Errors (503/404) must never be written to caches.default.
+  const broken=await install(t,'study-pages.js');
+  const err=await broken.open('/study/spot/uncached-error','GET',{},ctx);
+  assert.equal(err.status,503);
+  await Promise.all(waitUntil.splice(0));
+  assert.equal(puts.length,2);
+  const missing=await third.open('/study/spot/does-not-exist','GET',{},ctx);
+  assert.equal(missing.status,404);
+  await Promise.all(waitUntil.splice(0));
+  assert.equal(puts.length,2);
+});
 
 test('the entry can serve static pages, reader, HEAD and conditional requests without the study tables',async t=>{
   const {loaded,open}=await install(t);
@@ -350,7 +426,10 @@ test('each published lesson keeps one canonical HTML page and its exact source M
   assert.ok(parts.assets[approach+'.md']===studyText(approach));
   assert.ok(parts.assets[approach+'.html'].includes('href="https://ai-poker-wizard.app/study/approach/'));
   for(const key of routeByKey.keys())assert.ok(Object.hasOwn(parts.assets,'/study/topic/'+key+'.html'),key);
-  assert.equal(Object.keys(parts.assets).length,7+2+routeByKey.size+2*library.length+otherDepths.length);
+  const sliceAssetKeys=Object.keys(parts.assets).filter(k=>k.startsWith('/study/assets/'));
+  const codeAssetKeys=Object.keys(parts.assets).filter(k=>k.startsWith('/study/code/'));
+  assert.ok(sliceAssetKeys.length>0&&codeAssetKeys.length>0);
+  assert.equal(Object.keys(parts.assets).length,7+2+routeByKey.size+2*library.length+otherDepths.length+sliceAssetKeys.length+codeAssetKeys.length);
   assert.ok(!Object.hasOwn(parts.assets,'/study/blinds/30.json'));
   for(const depth of otherDepths){
     const path='/study/blinds/'+depth+'.json';

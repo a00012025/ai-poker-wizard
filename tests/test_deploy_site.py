@@ -34,6 +34,8 @@ def parts(monkeypatch):
         "/sitemap.xml": '<?xml version="1.0" encoding="UTF-8"?><urlset/>',
         "/robots.txt": "User-agent: *\nAllow: /\n",
         **{f"/study/topic/{k}.html": f"<h1>{k}</h1>" for k in ("preflop", "flop", "turn", "icm", "final", "pko", "edges")},
+        "/study/assets/meta/0123456789abcdef01234567.txt": "slice",
+        "/study/code/shared-0123abcd.js": "export default 1;",
         LESSON + ".html": "牌♠️",
         LESSON + ".md": "牌♠️",
     }
@@ -174,7 +176,7 @@ def test_manifest_deduplicates_same_mime_and_uploads_only_requested_hashes(tmp_p
     monkeypatch.setattr(httpx.Client, "send", send)
     result = deploy_site.prepare(tmp_path, BASE, HEADERS)
     assert len(requests) == 3
-    assert (result.asset_count, result.upload_count, result.bucket_count) == (18, 4, 2)
+    assert (result.asset_count, result.upload_count, result.bucket_count) == (20, 4, 2)
     assert json.loads(result.files["metadata"][1])["assets"]["jwt"] == "only-completion"
     assert not any("only-completion" in str(v) for k, v in result.files.items() if k != "metadata")
     assert "only-upload" not in str(result.files)

@@ -45,9 +45,10 @@ function storeSlices({data,index,paths,versions}){
     key,raw:data.slice(...range),compressed:!!decisionMenu(key),
   }));
   const text=slices.filter(s=>!s.compressed).map(s=>s.raw).join('');
-  const members=[],bounds={},registry={};
+  const members=[],bounds={},registry={},staticFiles={};
   let plain=0,packed=text.length;
   for(const {key,raw,compressed} of slices){
+    staticFiles[paths[key]]=raw;
     if(compressed){
       const member=gzipSync(raw);
       members.push(member);
@@ -59,7 +60,7 @@ function storeSlices({data,index,paths,versions}){
     }
     registry[paths[key]]=[...bounds[key],'W/"'+versions[key]+'"'];
   }
-  return {text,boards:Buffer.concat(members),bounds,registry};
+  return {text,boards:Buffer.concat(members),bounds,registry,staticFiles};
 }
 
 // Embedded in both lazy Worker modules. Workers give us an ArrayBuffer,
@@ -126,7 +127,7 @@ export async function bundleSiteModules() {
   const layout=sliceStudy(sorted);
   const {paths}=layout;
   const hash=text=>createHash('sha256').update(text).digest('hex');
-  const {text,boards,bounds,registry}=storeSlices(layout);
+  const {text,boards,bounds,registry,staticFiles}=storeSlices(layout);
   const unpack='const unpackStudy='+unpackStudy.toString()+';const applySlice='+applySlice.toString()+';\n';
   const pageSource=pages.outputFiles[0].text;
   const {assets,tags,order,client,readerMenu}=await renderIndex(pageSource,sorted,paths,layout,report,hash);
@@ -145,10 +146,11 @@ export async function bundleSiteModules() {
     'const STUDY_MEMO=new Map();const STUDY_DATA=('+readSlices.toString()+')(DATA,'+
     JSON.stringify(bounds)+','+JSON.stringify(layout.manifest)+',unpackStudy,STUDY_MEMO);\n';
   const lessonCount=Object.keys(tags).filter(p=>p.startsWith('/study/lesson/')&&!p.endsWith('.md')).length;
+  const cacheVersion=hash(main+JSON.stringify(etags)+lightweight+tools.outputFiles[0].text+JSON.stringify(tags)).slice(0,16);
   return {
-    'site.js':'const DEAL_SCRIPT='+JSON.stringify("/*"+license+"*/\n"+film.outputFiles[0].text)+';const STUDY_LESSON_COUNT='+lessonCount+';const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
+    'site.js':'const CACHE_VERSION='+JSON.stringify(cacheVersion)+';const DEAL_SCRIPT='+JSON.stringify("/*"+license+"*/\n"+film.outputFiles[0].text)+';const STUDY_LESSON_COUNT='+lessonCount+';const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
       ';const STUDY_ASSETS='+JSON.stringify(registry)+';\n'+entry.outputFiles[0].text,
-    assets,
+    assets:{...assets,...staticFiles,...modules},
     'study-pages.js':renderer+tools.outputFiles[0].text+'\nexport const {renderStudy}=toolPages;\n',
     'study-program.js':wire+'export const code='+JSON.stringify(modules)+';\nexport function slice(i,j){return DATA.slice(i,j)}\nexport default ['+JSON.stringify(main)+'];\n',
     'study-data.txt':text,
