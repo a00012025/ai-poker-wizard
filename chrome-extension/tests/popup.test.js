@@ -14,7 +14,10 @@ function element() {
   };
 }
 
-test("pairing requires informed consent to send account data", async () => {
+test("pairing submits with a 12-character code without a consent gate", async () => {
+  const popupHtml = fs.readFileSync(path.join(__dirname, "..", "popup.html"), "utf8");
+  assert.doesNotMatch(popupHtml, /id="consent"|隱私權政策|我同意將本人 GTO Wizard/);
+
   const nodes = {};
   const messages = [];
   const context = {
@@ -25,10 +28,10 @@ test("pairing requires informed consent to send account data", async () => {
     navigator:{ platform:"Test" }, Intl, setTimeout,
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..","popup.js"),"utf8"),context);
-  nodes["#pair-code"].value = "ABCD-EFGH-JKLM";
+  nodes["#pair-code"].value = "ABCD-EFGH";
   await nodes["#pair-button"].listeners.click();
   assert.ok(!messages.includes("PAIR_DEVICE"));
-  nodes["#consent"].checked = true;
+  nodes["#pair-code"].value = "ABCD-EFGH-JKLM";
   await nodes["#pair-button"].listeners.click();
   assert.ok(messages.includes("PAIR_DEVICE"));
 });

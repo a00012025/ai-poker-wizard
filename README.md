@@ -35,7 +35,7 @@
 
 ### 配對 Telegram 與 Chrome 側欄
 
-1. 在桌面版 Chrome 116 以上[安裝擴充功能](chrome-extension/README.md#安裝)，私訊 [@ai_poker_wizard_bot](https://t.me/ai_poker_wizard_bot) 輸入 `/pair`。五分鐘內將 12 碼配對碼貼到擴充功能，確認同步說明並登入自己的 GTOW。
+1. 在桌面版 Chrome 116 以上前往 [Chrome 線上應用程式商店安裝擴充功能](https://chromewebstore.google.com/detail/ai-poker-wizard/aacckacipmcdnfnoejembkeneabeaeof)，私訊 [@ai_poker_wizard_bot](https://t.me/ai_poker_wizard_bot) 輸入 `/pair`。五分鐘內將 12 碼配對碼貼到擴充功能，按「配對並自動同步」，再登入自己的 GTOW。
 2. 確認「帳號與同步」顯示同步成功。傳一手已結束的牌給 Bot，或開啟側欄，輸入手牌與自己的判斷後查詢。
 3. 要復盤整場，先將手牌歷史上傳到 GTOW Analyze。待 GTOW 處理完成後，按「同步手牌到 DB」或私訊 `/ingest`。收到完成通知後，用 `/review` 查看最近一場的關鍵決策。
 4. 用 `/today` 開始今日練習，或在側欄從分享的手牌建立練習。用 `/training` 查看進度。

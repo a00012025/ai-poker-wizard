@@ -4,16 +4,13 @@
 
 ## 安裝
 
-1. 到 [GitHub Releases](https://github.com/a00012025/ai-poker-wizard/releases) 找最新的 `ext-v*` 版本，下載對應版本的 `ai-poker-wizard-gtow-sync-v<版本>.zip`。
-2. 解壓縮下載檔案。
-3. 開啟 `chrome://extensions`，啟用右上角「開發人員模式」。
-4. 點擊「載入未封裝項目」，選擇剛才解壓縮的資料夾。
-5. 將 **AI Poker Wizard** 固定在 Chrome 工具列。
+1. 前往 [Chrome 線上應用程式商店](https://chromewebstore.google.com/detail/ai-poker-wizard/aacckacipmcdnfnoejembkeneabeaeof) 安裝 **AI Poker Wizard**。
+2. 將 **AI Poker Wizard** 固定在 Chrome 工具列。
 
 ## 第一次配對
 
 1. 私訊 [@ai_poker_wizard_bot](https://t.me/ai_poker_wizard_bot)，輸入 `/pair`。
-2. 五分鐘內將 12 碼配對碼貼到 Extension popup，閱讀並勾選同步說明。
+2. 五分鐘內將 12 碼配對碼貼到 Extension popup，按「配對並自動同步」。
 3. 正常開啟並登入 GTO Wizard。
 
 按「開啟訓練與查詢側欄」即可開始使用。工具列的「帳號與同步」會顯示最後成功同步時間。需要重試時可按「立即同步目前 GTOW token」。

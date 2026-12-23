@@ -149,8 +149,7 @@ test('private onboarding exposes installation and the MCP endpoint',async t=>{
     const {text}=calls.findLast(call=>call.chat_id);
     assert.ok(text.includes('https://mcp.ai-poker-wizard.app/mcp'));
     if (command==='/start') {
-      assert.ok(text.includes('https://github.com/a00012025/ai-poker-wizard/releases/latest'));
-      assert.ok(text.includes('chrome://extensions'));
+      assert.ok(text.includes('https://chromewebstore.google.com/detail/ai-poker-wizard/aacckacipmcdnfnoejembkeneabeaeof'));
       assert.ok(text.includes('/pair'));
     }
   }

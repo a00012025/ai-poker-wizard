@@ -62,7 +62,4 @@ summary { cursor: pointer; color: var(--copy); font-weight: 600; }
 summary:hover { color: var(--gold); }
 #open-panel { margin-top: 14px; font-size: 14px; }
 
-#consent { width: auto; margin-right: 6px; accent-color: var(--accent); vertical-align: middle; }
-a { color: var(--accent); font-size: 12px; text-underline-offset: 3px; }
-a:hover { color: var(--gold); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

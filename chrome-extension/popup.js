@@ -66,13 +66,11 @@ $("#pair-code").addEventListener("input", (event) => {
 
 $("#pair-button").addEventListener("click", async () => {
   const button = $("#pair-button");
-  if (!$("#consent").checked) return message("請先閱讀並同意帳號同步說明。", true);
   const code = $("#pair-code").value;
   if (code.replaceAll("-", "").length !== 12) return message("請輸入完整的 12 碼配對碼。", true);
   setBusy(button, true); message("配對中…");
   try {
     await send("PAIR_DEVICE", { code, deviceName: `Chrome · ${navigator.platform || "Desktop"}` });
-    $("#consent").checked = false;
     message("配對成功；若 GTOW 已登入，token 也已同步。");
     await render();
   } catch (error) { message(errorText(error.message), true); }
