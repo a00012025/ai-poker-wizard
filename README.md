@@ -29,7 +29,7 @@
 
 ## 快速開始
 
-- **先讀一課**　[公開學堂](https://ai-poker-wizard.app/study)免登入，收錄超過 600 篇教材（含歸檔）。想知道圖表怎麼來的，可看[資料口徑與更新方式](docs/MTT_STUDY.md)。
+- **先讀一課**　[公開學堂](https://ai-poker-wizard.app/study)免登入，收錄超過 1,200 篇教材（含歸檔）。想知道圖表怎麼來的，可看[資料口徑與更新方式](docs/MTT_STUDY.md)。
 - **先找教材問 AI**　按下方 [MCP 設定](#在-chatgpt-或-claude-設定賽後複盤-mcp)連接 ChatGPT 或 Claude。搜尋文章只需本人 Telegram 授權。
 - **用自己的手牌訓練**　準備 Telegram、桌面版 Chrome 和本人 GTOW 帳號。解庫範圍和練習功能依訂閱而定。
 

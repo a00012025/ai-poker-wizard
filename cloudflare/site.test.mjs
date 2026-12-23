@@ -46,7 +46,7 @@ test("install page leads to the correct release, pairing and public policies", a
 test("policy and support are distinct, publicly readable documents without tracking scripts", async () => {
   for (const [path, markers] of [
     ["/privacy", ["Auth0", "review:read", "Supabase", "OpenAI", "Cloudflare", "Telegram", "/logout", "GTOW", "自動開啟", "/schedule on", "/schedule off"]],
-    ["/support/", ["ChatGPT", "https://github.com/a00012025/ai-poker-wizard/issues", "/revoke", "/pair"]],
+    ["/support", ["ChatGPT", "https://github.com/a00012025/ai-poker-wizard/issues", "/revoke", "/pair"]],
   ]) {
     const page = await open(path + "?ignored=private-marker");
     assert.equal(page.status, 200);
@@ -72,7 +72,8 @@ test("login and website share a public PNG that the site's policy permits", asyn
   assert.match(page.headers.get("content-security-policy"), /img-src 'self'/);
   const html = await page.text();
   assert.match(html, /<img [^>]*src="\/logo.png"/);
-  assert.match(html, /rel="icon" [^>]*href="\/logo.png"/);
+  assert.match(html, /rel="icon" [^>]*href="\/favicon-48\.png"/);
+  assert.match(html, /rel="apple-touch-icon" [^>]*href="\/logo\.png"/);
   const logo = await open("/logo.png");
   assert.equal(logo.status, 200);
   assert.equal(logo.headers.get("content-type"), "image/png");
@@ -85,7 +86,7 @@ test("login and website share a public PNG that the site's policy permits", asyn
 });
 
 test("study works from the product page without exposing query data or enabling third-party scripts", async () => {
-  const study = await open("/study/?private-marker");
+  const study = await open("/study?private-marker");
   assert.equal(study.status, 200);
   assert.match(await (await open("/")).text(), /href="\/study"/);
   assert.match(study.headers.get("content-security-policy"), /script-src 'self';/);
@@ -249,7 +250,7 @@ test("a shared article URL serves its question, chart numbers and reasoning with
   assert.ok(html.includes('62s')&&html.includes("0.379bb")&&html.includes('rel="alternate"'));
   const map=await (await open('/study')).text();
   const state=JSON.parse(map.match(/id="reader-data">([^<]+)<\/script>/)[1]);
-  assert.ok(map.match(/<details class="policy">([\s\S]+?)<\/details>/)[1].includes('/study/lesson/two-pair.md'));
+  assert.ok(map.match(/<details class="policy">([\s\S]+?)<\/details>/)[1].includes('href="https://ai-poker-wizard.app/study/lesson/two-pair"'));
   assert.ok(!Object.hasOwn(state,'doc'),'the full index must not travel a second time inside the reader state');
   assert.equal((await open('/study/lesson/constructor')).status,404);
 });
@@ -300,10 +301,11 @@ test('a family article includes the matching BB report and embedded equity data'
 });
 
 test('a text-only reader can start with the flop directory and follow a priced seat to a different decision',async()=>{
-  for(const url of ['/llms.txt','/study/llms.txt','/study']){
+  for(const url of ['/llms.txt','/study/llms.txt']){
     const map=await (await open(url)).text();
     assert.ok(map.includes('/study/index/flops.md'),url);
   }
+  assert.ok((await (await open('/study')).text()).includes('href="https://ai-poker-wizard.app/study/index/flops"'));
   const index=await (await open('/study/index/flops.md')).text();
   assert.match(index,/0\.9375%/);
   assert.ok(!index.includes('/flop/10/CO/'));

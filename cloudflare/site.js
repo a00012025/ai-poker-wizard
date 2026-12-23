@@ -5,9 +5,11 @@ import {portalStyles} from "./portal-styles.js";
 import pairing from "./pairing.webp";
 import { compassStyles } from "./compass-styles.js";
 import logo from '../chrome-extension/icons/icon128.png';
+import icon48 from '../chrome-extension/icons/icon48.png';
 import {version} from "../chrome-extension/manifest.json";
 import { styles } from "./site-styles.js";
 import { homeThemeColor } from "./theme.js";
+import { SITE_ORIGIN, escapeHtml, seoHead } from "./seo.js";
 
 const release = `https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v${version}`;
 const issues = "https://github.com/a00012025/ai-poker-wizard/issues";
@@ -134,7 +136,7 @@ const home = `
   </div>
   <div>
     <details name="portal" open><summary><span aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M4 11Q12 10 20 15Q28 10 36 11V29Q28 28 20 33Q12 28 4 29Z M20 15V33 M7 15L16 18 M7 20L16 23 M33 15L24 18 M33 20L24 23 M20 2L21 6L25 7L21 8L20 12L19 8L15 7L19 6Z"/></svg></span>網頁 · MTT 學堂</summary>
-      <div><p>免登入免費閱讀，收錄逾 600 篇文章（含歸檔）。從你常打的籌碼深度開始，對照不同位置的起手牌範圍。</p><a href="/study">進入學堂 ↗</a></div>
+      <div><p>免登入免費閱讀，收錄 ${STUDY_LESSON_COUNT.toLocaleString("en-US")} 篇文章（含歸檔）。從你常打的籌碼深度開始，對照不同位置的起手牌範圍。</p><a href="/study">進入學堂 ↗</a></div>
     </details>
     <details name="portal"><summary><span aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3L32 15L20 36L8 15Z M8 15H32 M20 3L15 15L20 36L25 15Z"/><ellipse cx="20" cy="21" rx="18" ry="5" transform="rotate(-21 20 21)"/></svg></span>Telegram · 個人教練</summary>
       <div><p>私訊傳送賽後手牌截圖，或用 <code>/review</code> 回顧最近一場線上對局的關鍵決策。查詢解庫與同步訓練需先配對本人 GTO Wizard 帳號。</p><a href="${bot}">私訊教練 ↗</a></div>
@@ -250,18 +252,30 @@ const support = `
 </article>`;
 
 const pages = new Map([
-  ["/", ["最懂你的個人化撲克成長系統", home]],
-  ["/privacy", ["隱私權政策", privacy]],
-  ["/support", ["使用支援", support]],
+  ["/", ["最懂你的個人化撲克成長系統", "從 MTT 課程、Solver 查詢、AI 教練問答到賽後復盤，依你的實戰數據找出漏洞，安排個人化撲克訓練。", home]],
+  ["/privacy", ["隱私權政策", "了解 AI Poker Wizard 如何處理 Telegram 配對、GTO Wizard 授權同步、手牌分析與資料保存刪除方式。", privacy]],
+  ["/support", ["使用支援", "AI Poker Wizard 安裝配對、GTO Wizard 同步、MCP 連線與常見問題疑難排解。", support]],
 ]);
 
-function html(path, title, content) {
+const HSTS = "max-age=31536000";
+
+function html(path, title, description, content, found = true) {
   const links = [["/", "產品"], ["/study", "MTT 學堂"], ["/support", "支援"], ["/privacy", "隱私權政策"]]
     .map(([url, name]) => `<a href="${url}"${path === url ? ' aria-current="page"' : ""}>${name}</a>`).join("");
+  const jsonLd = path === "/"
+    ? [{"@context": "https://schema.org", "@type": "WebSite", name: "AI Poker Wizard", url: SITE_ORIGIN + "/"}]
+    : [];
+  const head = seoHead({
+    path: found ? path : null,
+    title,
+    description,
+    robots: found ? undefined : "noindex",
+    jsonLd,
+  });
   return `<!doctype html><html lang="zh-Hant"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    ${path === "/" ? '<meta name="description" content="從 MTT 課程、Solver 查詢、AI 教練問答到賽後復盤，依你的實戰數據找出漏洞，安排個人化撲克訓練。">' : ""}
-    <link rel="icon" href="/logo.png"><meta name="theme-color" content="${homeThemeColor}"><title>${title} · AI Poker Wizard</title>
+    <meta name="theme-color" content="${homeThemeColor}"><title>${escapeHtml(title)} · AI Poker Wizard</title>
+    ${head}
     <style>${styles}${path === "/" ? arcanaStyles+crystalStyles+orbitStyles+portalStyles+compassStyles : ""}</style></head><body class="${path === "/" ? "home" : "document"}">
     <header><a class="brand" href="/"><img src="/logo.png" alt="" width="42" height="42">AI Poker Wizard</a><nav aria-label="主選單">${path === "/" ? '<a href="#tools">產品功能</a><a href="/study">MTT 學堂</a><a href="#coach">AI 教練</a><a href="#training">訓練系統</a><a href="#mcp">MCP 設定</a><a href="#start">開始使用</a>' : links}</nav></header>
     <main>${content}</main>
@@ -305,7 +319,7 @@ function currentScript(request,etag){
   return tags==='*'||tags.split(',').some(tag=>tag.trim().replace(/^W\//,'')===etag.slice(2));
 }
 
-function studyResponse(body,type,status=200,etag,immutable=false){
+function studyResponse(body,type,status=200,etag,immutable=false,extraHeaders={}){
   return new Response(body, {
     status,
     headers: {
@@ -314,8 +328,14 @@ function studyResponse(body,type,status=200,etag,immutable=false){
       "Cache-Control":status>=400?"no-store":immutable?"public, max-age=31536000, immutable":"public, max-age=60",
       "Content-Security-Policy":"default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
       "Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
+      "Strict-Transport-Security":HSTS,
+      ...extraHeaders,
     },
   });
+}
+
+function canonicalLink(htmlPath){
+  return `<${SITE_ORIGIN}${htmlPath}>; rel="canonical"`;
 }
 
 async function fetchPage(request,env){
@@ -323,14 +343,22 @@ async function fetchPage(request,env){
     return new Response(null,{status:405,headers:{Allow:"GET, HEAD"}});
   }
   const url=new URL(request.url);
-  const path=url.pathname.replace(/\/$/,"")||"/";
+  const local=url.hostname==="localhost"||url.hostname==="127.0.0.1";
+  const path=url.pathname.replace(/\/+$/,"")||"/";
+  if((!local&&url.protocol==="http:")||(url.pathname.length>1&&url.pathname.endsWith("/"))){
+    const scheme=local?url.protocol:"https:";
+    return new Response(null,{
+      status:301,
+      headers:{Location:`${scheme}//${url.host}${path}${url.search}`,"Cache-Control":"public, max-age=86400"},
+    });
+  }
   const head=request.method==="HEAD";
   if(assets.has(path)){
     const [body,type]=assets.get(path);
-    return new Response(head?null:body,{headers:{"Content-Type":type,"Cache-Control":"public, max-age=86400"}});
+    return new Response(head?null:body,{headers:{"Content-Type":type,"Cache-Control":"public, max-age=86400","Strict-Transport-Security":HSTS}});
   }
   if(path==="/deal.js")return new Response(head?null:DEAL_SCRIPT,{headers:{
-    "Content-Type":"text/javascript; charset=utf-8","Cache-Control":"public, max-age=300",
+    "Content-Type":"text/javascript; charset=utf-8","Cache-Control":"public, max-age=300","Strict-Transport-Security":HSTS,
   }});
   try{
     if(path.startsWith('/study/assets/')){
@@ -338,14 +366,14 @@ async function fetchPage(request,env){
       const [start,end,etag]=STUDY_ASSETS[path];
       const cached=currentScript(request,etag);
       const body=head||cached?null:studyScript([(await import('./study-program.js')).slice(start,end)]);
-      return studyResponse(body,'text/plain',cached?304:200,etag,true);
+      return studyResponse(body,'text/plain',cached?304:200,etag,true,{"X-Robots-Tag":"noindex"});
     }
     if(path.startsWith('/study/code/')){
       if(!Object.hasOwn(STUDY_CODE,path))return studyResponse(null,'text/plain',404);
       const etag=STUDY_CODE[path];
       const cached=currentScript(request,etag);
       const body=head||cached?null:studyScript([(await import('./study-program.js')).code[path]]);
-      return studyResponse(body,'text/javascript',cached?304:200,etag,true);
+      return studyResponse(body,'text/javascript',cached?304:200,etag,true,{"X-Robots-Tag":"noindex"});
     }
     if(path==='/study.js'){
       const reader=['1','2'].includes(url.searchParams.get('reader'));
@@ -357,7 +385,7 @@ async function fetchPage(request,env){
       if(!head&&!cached){
         body=reader?STUDY_READER.code:studyScript((await import('./study-program.js')).default);
       }
-      return studyResponse(body,'text/javascript',cached?304:200,etag);
+      return studyResponse(body,'text/javascript',cached?304:200,etag,false,{"X-Robots-Tag":"noindex"});
     }
     const textIndex=path==='/llms.txt'||path==='/study/llms.txt';
     const key=textIndex?'/study.md':path;
@@ -366,31 +394,39 @@ async function fetchPage(request,env){
       const cached=currentScript(request,etag);
       const contentType=textIndex?'text/plain':type;
       const immutable=type==='text/css';
-      if(head||cached)return studyResponse(null,contentType,cached?304:200,etag,immutable);
+      const extra=textIndex||key.endsWith('.md')
+        ?{"X-Robots-Tag":"noindex","Link":canonicalLink(key==='/study.md'?'/study':key.slice(0,-3))}
+        :type==='application/json'?{"X-Robots-Tag":"noindex"}:{};
+      if(head||cached)return studyResponse(null,contentType,cached?304:200,etag,immutable,extra);
       // Only build-approved names reach this binding. The stream keeps
       // the response independent of the solver modules and their memory.
       const file=key+(type==='text/html'?'.html':'');
       const asset=await env.STUDY_PUBLIC.fetch(new URL(file,url.origin).href);
       if(asset.status!==200)throw new Error('Missing publication');
-      return studyResponse(asset.body,contentType,200,etag,immutable);
+      return studyResponse(asset.body,contentType,200,etag,immutable,extra);
     }
     if(path.startsWith('/study/lesson/')||path.startsWith('/study/styles/'))return studyResponse(null,'text/plain',404);
     if(path.startsWith('/study/')){
       const {renderStudy}=await import('./study-pages.js');
       const page=renderStudy(path,head);
-      if(page)return studyResponse(page.body,page.type);
+      if(page){
+        const extra=page.type==='text/markdown'
+          ?{"X-Robots-Tag":"noindex","Link":canonicalLink(path.slice(0,-3))}
+          :{};
+        return studyResponse(page.body,page.type,200,undefined,false,extra);
+      }
     }
   }catch{
     return studyResponse(head?null:'學習資料暫時無法載入，請稍後重試。','text/plain',503);
   }
-  if (path === "/logo.png") {
-    return new Response(request.method === "HEAD" ? null : logo, {
-      headers: {"Content-Type": "image/png", "Cache-Control": "public, max-age=86400"},
+  if (path === "/logo.png" || path === "/favicon-48.png") {
+    return new Response(request.method === "HEAD" ? null : path === "/logo.png" ? logo : icon48, {
+      headers: {"Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "Strict-Transport-Security": HSTS},
     });
   }
   const page = pages.get(path);
-  const [title, content] = page || ["找不到頁面", '<article><h1>找不到頁面</h1><a href="/">回到首頁</a></article>'];
-  return new Response(request.method === "HEAD" ? null : html(path, title, content), {
+  const [title, description, content] = page || ["找不到頁面", "", '<article><h1>找不到頁面</h1><a href="/">回到首頁</a></article>'];
+  return new Response(request.method === "HEAD" ? null : html(path, title, description, content, !!page), {
     status: page ? 200 : 404,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
@@ -398,6 +434,7 @@ async function fetchPage(request,env){
       "Content-Security-Policy": `default-src 'none'; ${path === "/" ? "script-src 'self'; " : ""}font-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
+      "Strict-Transport-Security": HSTS,
     },
   });
 }

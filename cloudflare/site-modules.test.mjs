@@ -59,7 +59,7 @@ test('the entry can serve static pages, reader, HEAD and conditional requests wi
   for(const path of ['/study-boards.bin','/study/assets/study-boards.bin']){
     assert.equal((await open(path)).status,404,path);
   }
-  for(const path of ['/','/privacy/','/support','/logo.png','/study.js?reader=1']){
+  for(const path of ['/','/privacy','/support','/logo.png','/favicon-48.png','/robots.txt','/sitemap.xml','/study.js?reader=1']){
     assert.equal((await open(path)).status,200,path);
   }
   const head=await open('/study.js','HEAD');
@@ -217,7 +217,7 @@ test('multipart and self-contained Workers agree on public responses and UTF-8 b
   const {open}=await install(t);
   const source=await bundleSite();
   const {default:single}=await import('data:text/javascript;base64,'+source.toString('base64'));
-  for(const path of ['/','/privacy','/support','/logo.png','/study','/study/lesson/core-rfi',
+  for(const path of ['/','/privacy','/support','/logo.png','/favicon-48.png','/robots.txt','/sitemap.xml','/study','/study/lesson/core-rfi',
     '/study/spot/c30-BTN-Ad6s2h-XB.md','/study/equity/c30-BTN-Ad6s2h-XB/AA/80',
     '/study/topics.json','/study/search.json','/study.md','/llms.txt','/study/unknown',
     '/study-data.txt','/study-boards.bin','/study-pages.js','/study.js','/study.js?reader=1']){
@@ -349,7 +349,7 @@ test('each published lesson keeps one canonical HTML page and its exact source M
   const approach='/study/index/approach';
   assert.ok(parts.assets[approach+'.md']===studyText(approach));
   assert.ok(parts.assets[approach+'.html'].includes('href="https://ai-poker-wizard.app/study/approach/'));
-  assert.equal(Object.keys(parts.assets).length,5+2+2*library.length+otherDepths.length);
+  assert.equal(Object.keys(parts.assets).length,7+2+2*library.length+otherDepths.length);
   assert.ok(!Object.hasOwn(parts.assets,'/study/blinds/30.json'));
   for(const depth of otherDepths){
     const path='/study/blinds/'+depth+'.json';
