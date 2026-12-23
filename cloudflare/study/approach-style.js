@@ -10,7 +10,7 @@ export const approachStyle=`
 .approach :is(h1,h3){margin:0}
 .approach small{display:block;font-size:14px;line-height:1.6;color:var(--dim)}
 .approach a{font-size:15px;color:var(--mint);font-weight:600}
-.phase-config{display:grid;grid-template-columns:1fr minmax(256px,1.5fr) 1fr 1fr;gap:12px}
+.phase-config{display:grid;grid-template-columns:1fr minmax(292px,1.5fr) 1fr 1fr;gap:12px}
 .phase-config label{display:grid;grid-template-columns:100%;gap:4px;color:var(--dim);font-size:14px}
 .approach .phase-config select{width:100%;height:44px;padding:4px 8px;font-size:16px;color:var(--fg);text-overflow:ellipsis}
 .phase-seats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-top:15px}
@@ -142,10 +142,10 @@ export const approachStyle=`
   .phase-focus>div{gap:6px}
   .phase-focus>div>span{width:54px}
 }
-@container bubble-lab (max-width:530px){
+@container bubble-lab (max-width:600px){
   .phase-config label:nth-child(-n+2){grid-column:1/-1;grid-template-columns:76px minmax(0,1fr);align-items:center}
 }
-@container bubble-lab (max-width:340px){
+@container bubble-lab (max-width:380px){
   .phase-config label:has([data-switch="spot"]){grid-template-columns:100%}
   .phase-config label select{padding-inline:4px}
 }

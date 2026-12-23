@@ -24,7 +24,7 @@ function branch(n){
       !first.code.startsWith('R')||!second.code.startsWith('R'))return;
     const open=amount(n,first),three=amount(n,second);
     return {group:'大盲面對 4bet',spot:'BB-vs-'+seat+'-'+open+'-'+three+'-'+price,
-      title:seat+' '+bb(open)+'，BB '+bb(three)+'，'+seat+' '+action};
+      title:seat+' '+bb(open)+'，對 BB '+bb(three)+' '+action};
   }
   if(!second){
     if(!(seat==='CO'&&['BTN','SB'].includes(actor)||seat==='BTN'&&actor==='SB')||

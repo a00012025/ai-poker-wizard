@@ -78,11 +78,11 @@ test('show the comparison before the controls and expose the original weight and
     await r.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
   });
   const url='https://ai-poker-wizard.app/study/approach/equal/BB-BTN4-jam/160/JJ/call/180';
-  // The asymmetric table includes the longest opening and re-raise pair, 2.25bb to 4.5bb.
+  // Opening, BB three-bet and the original raiser’s four-bet must fit at each grid breakpoint.
   for(const path of ['far/SB-reply-2.25-4.5/160/AQo/jam/152',url.split('/approach/')[1]]){
     await p.goto('https://ai-poker-wizard.app/study/approach/'+path);
     await p.locator('.phase-config').waitFor();
-    for(const width of [320,360,390,480,574,768,880,1024,1280]){
+    for(const width of [320,360,390,416,480,574,656,768,880,1024,1280]){
       await p.setViewportSize({width,height:900});
       const clipped=await p.locator('.phase-config select').evaluateAll(list=>list.flatMap(el=>{
         const font=getComputedStyle(el);
