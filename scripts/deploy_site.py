@@ -17,8 +17,12 @@ _FILES = ("site.js", "study-pages.js", "study-program.js", "study-data.txt", _BO
 _INDEX = {
     "/study.html", "/study.md", "/study/search.json", "/study/topics.json",
     "/study/index/approach.html", "/study/index/approach.md",
+    "/sitemap.xml", "/robots.txt",
 }
-_MIME = {"html": "text/html", "md": "text/markdown", "json": "application/json", "css": "text/css"}
+_MIME = {
+    "html": "text/html", "md": "text/markdown", "json": "application/json",
+    "css": "text/css", "xml": "application/xml", "txt": "text/plain",
+}
 _MAX_ASSET = 25 * 1024 * 1024  # Workers Static Assets, bytes per file
 
 

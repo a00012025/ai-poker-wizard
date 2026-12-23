@@ -144,8 +144,9 @@ export async function bundleSiteModules() {
   const renderer=wire+browser+'const STUDY_PATHS='+JSON.stringify(paths)+';\n'+unpack+
     'const STUDY_MEMO=new Map();const STUDY_DATA=('+readSlices.toString()+')(DATA,'+
     JSON.stringify(bounds)+','+JSON.stringify(layout.manifest)+',unpackStudy,STUDY_MEMO);\n';
+  const lessonCount=Object.keys(tags).filter(p=>p.startsWith('/study/lesson/')&&!p.endsWith('.md')).length;
   return {
-    'site.js':'const DEAL_SCRIPT='+JSON.stringify("/*"+license+"*/\n"+film.outputFiles[0].text)+';const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
+    'site.js':'const DEAL_SCRIPT='+JSON.stringify("/*"+license+"*/\n"+film.outputFiles[0].text)+';const STUDY_LESSON_COUNT='+lessonCount+';const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
       ';const STUDY_ASSETS='+JSON.stringify(registry)+';\n'+entry.outputFiles[0].text,
     assets,
     'study-pages.js':renderer+tools.outputFiles[0].text+'\nexport const {renderStudy}=toolPages;\n',
