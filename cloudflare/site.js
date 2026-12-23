@@ -1,3 +1,9 @@
+import {arcanaStyles} from "./arcana-styles.js";
+import {crystalStyles} from "./crystal-styles.js";
+import {orbitStyles} from "./orbit-styles.js";
+import {portalStyles} from "./portal-styles.js";
+import pairing from "./pairing.webp";
+import { compassStyles } from "./compass-styles.js";
 import logo from '../chrome-extension/icons/icon128.png';
 import {version} from "../chrome-extension/manifest.json";
 import { styles } from "./site-styles.js";
@@ -15,6 +21,7 @@ import cinzel from "./fonts/cinzel.woff2";
 import ming from "./fonts/ming.woff2";
 
 const assets=new Map([
+  ["/pairing.webp",[pairing,"image/webp"]],
   ["/abilities.webp",[abilities,"image/webp"]],["/study-example.webp",[example,"image/webp"]],
   ["/training.webp",[training,"image/webp"]],
   ["/conjurer.webp",[poster,"image/webp"]],["/deck.webp",[deck,"image/webp"]],
@@ -35,7 +42,11 @@ const home = `
     <a class="scroll" href="#start">使用指南　↓</a>
   </div>
 </section>
-<script src="/deal.js?v=rift" defer></script>
+<nav class="compass" aria-label="頁面章節" hidden>
+  <a href="#tools">功能</a><a href="#coach">教練</a><a href="#training">訓練</a><a href="#start">開始</a><a href="#mcp">MCP</a><a href="#install">安裝</a>
+</nav>
+<dialog class="preview" aria-label="圖片檢視"><button type="button" aria-label="關閉圖片">×</button><img alt=""></dialog>
+<script src="/deal.js?v=arcane" defer></script>
 <section class="paths" id="tools">
   <div class="feature">
     <div>
@@ -62,39 +73,56 @@ const home = `
 </section>
 <section id="coach" class="guide story">
   <div>
+    <div class="crystal" aria-hidden="true">
+      <div class="astrolabe"><i></i><i></i><i></i></div>
+      <div class="sphere"><i></i></div>
+    </div>
     <small>AI COACH</small>
     <h2>教練，為什麼<br>這手可以加注？</h2>
     <p>把你對這手牌的推理告訴教練，讓它陪你查數據、拆假設。連上自己的 GTO Wizard，還能追問某一街換個下注尺度會怎樣。</p>
     <a class="cta" href="${bot}">在 Telegram 問教練 ↗</a>
     <p><a href="#mcp">在 ChatGPT 或 Claude 研究策略 ↓</a></p>
   </div>
-  <div>
+  <div class="reading">
     <small>學堂問答示例 · 千人錦標賽</small>
     <blockquote>八人桌，每人 30 個大盲。從剩 180 人打到剩 160 人，按鈕位率先加注的頻率從 43.41% 升到 46.29%。是大盲更常棄牌了嗎？</blockquote>
-    <p><b>AI 教練</b>　剛好相反。按鈕位加注到 2 個大盲、小盲棄牌後，大盲的棄牌率從 26.21% 降到 19.14%。再看他怎麼繼續打。</p>
+    <p><b>AI 教練</b>剛好相反。按鈕位加注到 2 個大盲、小盲棄牌後，大盲的棄牌率從 26.21% 降到 19.14%。再看他怎麼繼續打。</p>
     <img src="/study-example.webp" width="1096" height="706" loading="lazy" alt="剩 180 人到 160 人，大盲平跟率從 59.62% 升到 70.18%，全下率從 3.72% 降到 0.8%。">
     <p>大盲更常平跟，也更少全下。對按鈕位來說，這代表更多機會用原來的價格看翻牌，而且翻牌後還能後手行動。</p>
     <a href="/study/lesson/approach-open-button">依學堂解庫改寫 · 查看完整牌例 ↗</a>
   </div>
 </section>
-<section id="training" class="guide story">
-  <div>
-    <small>PERSONAL TRAINING</small>
-    <h2>你的牌局，<br>決定下週練什麼。</h2>
-    <p>同樣在大盲位掉籌碼，你可能跟注太寬，另一位牌手卻常在跟注後的翻牌圈出錯。你該先練起手牌範圍，他該練翻牌後的防守。</p>
-    <ol class="cycle" aria-label="每週訓練流程"><li>實戰</li><li>分析</li><li>排課</li><li>練習</li><li>驗證</li></ol>
-    <a class="cta" href="${bot}">開啟 Telegram，輸入 /plan ↗</a>
-  </div>
-  <div>
-    <h3 id="diagnosis">從實戰找出優先順序</h3>
-    <p>配對後，把線上牌譜上傳到 GTO Wizard Analyze，在 Telegram 輸入 <code>/ingest</code> 匯入。按行動路線查看哪些情境累積的 EV 損失最大。現場牌局可個別檢討，統計只採用通過檢核的線上手牌。</p>
-    <h3>把弱點排進一週</h3>
-    <p>用 <code>/plan</code> 看本週重點，用 <code>/today</code> 開啟今日課表。每輪有 21 個主訓練日，每 7 個訓練日另安排一次複習。</p>
-    <h3>每天練兩組，共 100 手</h3>
-    <p>翻牌前、翻牌後各 50 手。從 Chrome 側欄進入練習，練完更新成績，用 <code>/training</code> 查看練習表現。</p>
+<section id="training" class="orbit story">
+  <div id="diagnosis"></div>
+  <div class="orbit-stage">
+    <div class="orbit-intro">
+      <small>PERSONAL TRAINING</small>
+      <h2>你的牌局，<br>決定下週練什麼。</h2>
+      <a class="cta" href="${bot}">開啟 Telegram，輸入 /plan ↗</a>
+    </div>
+    <div class="orbit-wheel" role="group" aria-live="polite" aria-label="每週訓練流程">
+      <div data-stage="實戰">
+        <h3>匯入線上手牌</h3>
+        <p>配對後上傳牌譜到 GTO Wizard Analyze，再用 Telegram 的 <code>/ingest</code> 匯入。</p>
+      </div>
+      <div data-stage="分析">
+        <h3>找出最大損失</h3>
+        <p>按行動路線比較 EV 損失。大盲位的問題出在翻前跟太多，還是翻牌後守不住？</p>
+      </div>
+      <div data-stage="排課">
+        <h3>排出本週重點</h3>
+        <p>用 <code>/plan</code> 找重點，<code>/today</code> 看今日課表。每輪 21 個主課日，另穿插弱項複習。</p>
+      </div>
+      <div data-stage="練習">
+        <h3>每天練 100 手</h3>
+        <p>從 Chrome 側欄練翻前、翻後各 50 手。更新成績後，用 <code>/training</code> 查進度。</p>
+      </div>
+      <div data-stage="驗證">
+        <h3>實戰有進步嗎？</h3>
+        <p>用週報對照同類情境每百次決策的 EV 損失和樣本數。只計合格線上手牌。</p>
+      </div>
+    </div>
     <figure><img src="/training.webp" width="840" height="1204" loading="lazy" alt="Chrome 側欄的今日課表，包含大盲防守與翻牌後單次加注底池練習。"><figcaption>Chrome 訓練側欄 · 練習進度為示意資料</figcaption></figure>
-    <h3>回到牌桌，驗證有沒有進步</h3>
-    <p>下一批線上牌局匯入後，從週報對照同類情境的樣本數和每百次決策的 EV 損失。練習分數升了，實戰損失也有下降嗎？樣本還少時，先累積更多牌局再判斷。</p>
   </div>
 </section>
 <section id="start" class="guide">
@@ -104,14 +132,18 @@ const home = `
     <p>想先讀課、問一手牌，或排一週訓練，選一個你現在用得上的入口。所有策略查詢與教練服務僅供賽後使用。</p>
   </div>
   <div>
-    <h3><a href="/study">網頁 · MTT 學堂 ↗</a></h3>
-    <p>免登入免費閱讀，收錄逾 600 篇文章（含歸檔）。從你常打的籌碼深度開始，對照不同位置的起手牌範圍。</p>
-    <h3><a href="${bot}">Telegram · 個人教練 ↗</a></h3>
-    <p>私訊傳送賽後手牌截圖，或用 <code>/review</code> 回顧最近一場線上對局的關鍵決策。查詢解庫與同步訓練需先配對本人 GTO Wizard 帳號。</p>
-    <h3><a href="#install">Chrome · 訓練側欄 ↓</a></h3>
-    <p>在電腦安裝擴充功能，用 Telegram 配對，即可從每日課表或自己的手牌建立練習。</p>
-    <h3><a href="#mcp">ChatGPT 與 Claude · MCP ↓</a></h3>
-    <p>連接 20 個唯讀工具。用 Telegram 授權就能搜尋教材，另行配對後可查解庫。個人實戰統計與課表請在 Telegram 查看。</p>
+    <details name="portal" open><summary><span aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M4 11Q12 10 20 15Q28 10 36 11V29Q28 28 20 33Q12 28 4 29Z M20 15V33 M7 15L16 18 M7 20L16 23 M33 15L24 18 M33 20L24 23 M20 2L21 6L25 7L21 8L20 12L19 8L15 7L19 6Z"/></svg></span>網頁 · MTT 學堂</summary>
+      <div><p>免登入免費閱讀，收錄逾 600 篇文章（含歸檔）。從你常打的籌碼深度開始，對照不同位置的起手牌範圍。</p><a href="/study">進入學堂 ↗</a></div>
+    </details>
+    <details name="portal"><summary><span aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3L32 15L20 36L8 15Z M8 15H32 M20 3L15 15L20 36L25 15Z"/><ellipse cx="20" cy="21" rx="18" ry="5" transform="rotate(-21 20 21)"/></svg></span>Telegram · 個人教練</summary>
+      <div><p>私訊傳送賽後手牌截圖，或用 <code>/review</code> 回顧最近一場線上對局的關鍵決策。查詢解庫與同步訓練需先配對本人 GTO Wizard 帳號。</p><a href="${bot}">私訊教練 ↗</a></div>
+    </details>
+    <details name="portal"><summary><span aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M21 32H4V7H36V18 M4 13H36 M8 10H9 M12 10H13 M25 16V24 M10 18H21 M10 22H18 M28 21L37 29L33 30L31 35Z"/></svg></span>Chrome · 訓練側欄</summary>
+      <div><p>在電腦安裝擴充功能，用 Telegram 配對，即可從每日課表或自己的手牌建立練習。</p><a href="#install">查看安裝指南 ↓</a></div>
+    </details>
+    <details name="portal"><summary><span aria-hidden="true"><svg viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="12" ry="17"/><ellipse cx="20" cy="20" rx="8" ry="14"/><path d="M20 11L21 18L26 20L21 22L20 29L19 22L14 20L19 18Z M4 18V22 M36 18V22 M5 20H9 M31 20H35"/></svg></span>ChatGPT 與 Claude · MCP</summary>
+      <div><p>連接 20 個唯讀工具。用 Telegram 授權就能搜尋教材，另行配對後可查解庫。個人實戰統計與課表請在 Telegram 查看。</p><a href="#mcp">設定 MCP ↓</a></div>
+    </details>
   </div>
 </section>
 <section id="mcp" class="guide">
@@ -120,23 +152,30 @@ const home = `
     <p>MCP（Model Context Protocol）讓你的聊天助手呼叫唯讀工具。用本人 Telegram 登入就能搜尋策略文章，查解庫另需<a href="#install">配對並同步 GTO Wizard</a>。</p>
   </div>
   <div>
-    <h3>選擇你的助手</h3>
-    <details open><summary>ChatGPT</summary>
-      <p>開啟 Plugins → ＋ → Add custom MCP server。填入下方連線資料，描述可填「唯讀撲克賽後研究」。閱讀風險提示後按 Create as a plugin，確認工具並安裝。新對話輸入 <code>@</code> 選取 AI Poker Wizard。<a href="https://developers.openai.com/plugins/deploy/connect-chatgpt">官方說明 ↗</a></p>
+    <details open><summary>選擇你的助手</summary>
+      <div class="assistant">
+        <input id="gpt" name="client" type="radio" checked><label for="gpt">ChatGPT</label>
+        <input id="claude" name="client" type="radio"><label for="claude">Claude</label>
+        <p>開啟 Plugins → ＋ → Add custom MCP server。填入下方連線資料，描述可填「唯讀撲克賽後研究」。閱讀風險提示後按 Create as a plugin，確認工具並安裝。新對話輸入 <code>@</code> 選取 AI Poker Wizard。<a href="https://developers.openai.com/plugins/deploy/connect-chatgpt">官方說明 ↗</a></p>
+        <p>開啟 Connectors → ＋ Add → Add custom connector。填入下方連線資料，選 OAuth → Claude’s OAuth client (CIMD)，新增後按 Connect。在對話的 ＋ → Connectors 啟用。<a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">官方說明 ↗</a></p>
+      </div>
     </details>
-    <details><summary>Claude</summary>
-      <p>開啟 Connectors → ＋ Add → Add custom connector。填入下方連線資料，選 OAuth → Claude’s OAuth client (CIMD)，新增後按 Connect。在對話的 ＋ → Connectors 啟用。<a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">官方說明 ↗</a></p>
+    <details open><summary>填入連線資料</summary>
+      <div>
+        <dl>
+          <dt>名稱</dt><dd><code>AI Poker Wizard</code><button hidden>複製名稱</button></dd>
+          <dt>網址</dt><dd><code>https://mcp.ai-poker-wizard.app/mcp</code><button hidden>複製網址</button></dd>
+          <dt>授權</dt><dd>OAuth，若詢問註冊方式選 CIMD 自動設定，免填 Client ID 和 Client Secret。</dd>
+        </dl>
+        <p>依提示用本人 Telegram 登入並授權。找不到新增選項時，請檢查帳號方案與工作區權限。</p>
+      </div>
     </details>
-    <h3>填入連線資料</h3>
-    <dl>
-      <dt>名稱</dt><dd><code>AI Poker Wizard</code></dd>
-      <dt>網址</dt><dd><code>https://mcp.ai-poker-wizard.app/mcp</code></dd>
-      <dt>授權</dt><dd>OAuth，若詢問註冊方式選 CIMD 自動設定，免填 Client ID 和 Client Secret。</dd>
-    </dl>
-    <p>依提示用本人 Telegram 登入並授權。找不到新增選項時，請檢查帳號方案與工作區權限。</p>
-    <h3>傳這句話測試連線</h3>
-    <blockquote>請用 AI Poker Wizard 的 get_coaching_guide 讀取教練指南，再幫我找翻牌圈持續下注的策略文章。</blockquote>
-    <a href="/support">連線疑難排解 →</a>
+    <details open><summary>傳這句話測試連線</summary>
+      <div>
+        <blockquote>請用 AI Poker Wizard 的 get_coaching_guide 讀取教練指南，再幫我找翻牌圈持續下注的策略文章。</blockquote><button hidden>複製提問</button>
+        <a href="/support">連線疑難排解 →</a>
+      </div>
+    </details>
   </div>
 </section>
 <section id="install" class="guide">
@@ -146,12 +185,13 @@ const home = `
     <a class="cta" href="${release}">下載擴充功能 v${version} ↗</a>
   </div>
   <div class="steps">
-    <section><h3>安裝與固定</h3>
-      <p>從<a href="${release}">發行頁</a>下載 <code>ai-poker-wizard-gtow-sync-v${version}.zip</code> 並解壓縮。開啟 <code>chrome://extensions</code>，啟用開發人員模式，選「載入未封裝項目」並選取解壓後的資料夾。將圖示固定到工具列。</p></section>
-    <section><h3>配對這台瀏覽器</h3>
-      <p>私訊 <a href="${bot}">@ai_poker_wizard_bot</a>，輸入 <code>/pair</code>。五分鐘內點開擴充功能，貼上 12 碼配對碼，選「配對並自動同步」。每台瀏覽器都要使用新的配對碼。首次同步成功後會自動開啟每日匯入、訓練同步與週報，可用 <code>/schedule off</code> 停用。</p></section>
-    <section><h3>開啟側欄</h3>
-      <p>登入自己的 <a href="https://app.gtowizard.com/">GTO Wizard</a>，再點「開啟訓練與查詢側欄」。建立今日兩組練習，或帶入本人的分享手牌，選擇想練的決策點。可用題目依訂閱與解庫涵蓋範圍而定。</p></section>
+    <details open><summary>安裝與固定</summary>
+      <p>從<a href="${release}">發行頁</a>下載 <code>ai-poker-wizard-gtow-sync-v${version}.zip</code> 並解壓縮。開啟 <code>chrome://extensions</code>，啟用開發人員模式，選「載入未封裝項目」並選取解壓後的資料夾。將圖示固定到工具列。</p></details>
+    <details><summary>配對這台瀏覽器</summary>
+      <p>私訊 <a href="${bot}">@ai_poker_wizard_bot</a>，輸入 <code>/pair</code>。五分鐘內點開擴充功能，貼上 12 碼配對碼，選「配對並自動同步」。每台瀏覽器都要使用新的配對碼。首次同步成功後會自動開啟每日匯入、訓練同步與週報，可用 <code>/schedule off</code> 停用。</p>
+      <img src="/pairing.webp" alt="Chrome 擴充功能尚未配對時的 Telegram 設定畫面" width="720" height="1352" loading="lazy"></details>
+    <details><summary>開啟側欄</summary>
+      <p>登入自己的 <a href="https://app.gtowizard.com/">GTO Wizard</a>，再點「開啟訓練與查詢側欄」。建立今日兩組練習，或帶入本人的分享手牌，選擇想練的決策點。可用題目依訂閱與解庫涵蓋範圍而定。</p></details>
     <p>用「收藏」記下手牌或練習連結，在「進度」查看各組成績。<a href="/support">配對與使用疑難排解 →</a></p>
   </div>
 </section>`;
@@ -221,7 +261,7 @@ function html(path, title, content) {
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     ${path === "/" ? '<meta name="description" content="從 MTT 課程、Solver 查詢、AI 教練問答到賽後復盤，依你的實戰數據找出漏洞，安排個人化撲克訓練。">' : ""}
     <link rel="icon" href="/logo.png"><meta name="theme-color" content="#0b090b"><title>${title} · AI Poker Wizard</title>
-    <style>${styles}</style></head><body class="${path === "/" ? "home" : "document"}">
+    <style>${styles}${path === "/" ? arcanaStyles+crystalStyles+orbitStyles+portalStyles+compassStyles : ""}</style></head><body class="${path === "/" ? "home" : "document"}">
     <header><a class="brand" href="/"><img src="/logo.png" alt="" width="42" height="42">AI Poker Wizard</a><nav aria-label="主選單">${path === "/" ? '<a href="#tools">產品功能</a><a href="/study">MTT 學堂</a><a href="#coach">AI 教練</a><a href="#training">訓練系統</a><a href="#mcp">MCP 設定</a><a href="#start">開始使用</a>' : links}</nav></header>
     <main>${content}</main>
     <footer><span><b>AI Poker Wizard</b> · 僅供賽後使用</span><nav aria-label="頁尾">${links}</nav></footer></body></html>`;

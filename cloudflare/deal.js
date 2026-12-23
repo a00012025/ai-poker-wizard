@@ -1,3 +1,8 @@
+import {initArcana} from "./arcana.js";
+import {initCrystal} from "./crystal.js";
+import {initOrbit} from "./training-orbit.js";
+import {initPortals} from "./portals.js";
+import {initCompass,initPreviews} from "./compass.js";
 import * as THREE from 'three';
 import {createFlight} from './card-flight.js';
 import {fragment} from './singularity.js';
@@ -97,3 +102,10 @@ function start(){
 motion.addEventListener('change',start);
 // Let the poster paint before allocating the GPU buffers.
 requestAnimationFrame(()=>requestAnimationFrame(start));
+
+initCompass();
+initPreviews();
+initArcana();
+initCrystal();
+initOrbit();
+initPortals();
