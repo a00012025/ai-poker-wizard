@@ -1,3 +1,4 @@
+import {prizeDuels} from './prize-duels.js';
 import {fieldLessons} from './field-lessons.js';
 import {earlyFields} from './field-early.js';
 import {lateFields} from './field-late.js';
@@ -49,6 +50,8 @@ export const seats=[
     name:'換了座位，原本會推的牌去哪了？',summary:'從等碼的 A2s 和 A9s 出發，追蹤最大碼與短碼換座後，哪些牌改開小、哪些直接蓋掉。最後固定小盲 10bb，換兩個大盲，拆開看 87o、AQs 和 88。'},
   {key:'rotation-lojack',list:rotationLessons,
     name:'決賽桌換座位',summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
+  {key:'ft-prize-ten',list:prizeDuels,
+    name:'有賞金的決賽桌，誰想打光？',summary:'小盲推 10bb，大盲拿 T9s 為什麼願意接？換小盲有 36bb，看兩種 3bet 分別找誰。再回到 BTN，把第一次推和被加注以後才推的範圍拆開來看。'},
   {key:'ft-size',list:shortFinal,
     name:'決賽桌短碼',summary:'只剩 10、15 或 20bb，從直接推、接推到小 3bet 的分界，回頭看誰能淘汰誰。'},
 ];
