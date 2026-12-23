@@ -90,8 +90,8 @@ ${blindStyle}
 .support>div{font-size:16px;margin-bottom:24px}
 .onward{margin-top:36px}
 .next-read{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 24px;color:var(--on-accent);background:var(--mint);border-radius:12px;line-height:1.6;font-size:19px;font-weight:650}
-.next-read small{color:#1d3154;display:block;font-size:14px;margin-bottom:4px}
-.next-read:hover{background:#c4daff;color:var(--on-accent)}
+.next-read small{color:#3c2a12;display:block;font-size:14px;margin-bottom:4px}
+.next-read:hover{background:var(--gold);color:var(--on-accent)}
 .return-row{display:flex;justify-content:space-between;margin:10px 0 30px}
 .return-row a{font-size:15px}
 .related-reading h2{font-size:18px;margin-bottom:10px}

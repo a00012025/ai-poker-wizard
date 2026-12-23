@@ -20,7 +20,7 @@ export const approachStyle=`
 .phase-seats [data-out]{background:transparent;color:var(--dim)}
 .phase-exposure{flex-basis:100%;margin-top:3px}
 .phase-seats b{font-family:var(--code);font-size:17px}
-.phase-seats .seat-now{background:var(--pale);color:#c6dcff}
+.phase-seats .seat-now{background:var(--pale);color:var(--mint)}
 .phase-seats .seat-against{background:#322738;color:#ffc399}
 .phase-message{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px;color:var(--copy);margin:18px 0 13px}
 .phase-message strong{color:var(--fg);font-size:18px}
@@ -71,7 +71,7 @@ export const approachStyle=`
 .phase-cols>:nth-child(n+2){grid-column:span 2}
 .phase-timeline :is(span:first-child){text-align:left}
 .approach .phase-timeline button{background:none;border:1px solid transparent;min-height:42px}
-.approach .phase-timeline button[aria-pressed=true]{background:var(--pale);border-color:#4f75a3}
+.approach .phase-timeline button[aria-pressed=true]{background:var(--pale);border-color:var(--mint)}
 .phase-timeline b{font-weight:600;white-space:nowrap}
 .phase-timeline b:last-child{color:var(--coral)}
 .phase-timeline p,.phase-risk p{font-size:16px;line-height:1.7;margin:10px 0;color:var(--copy)}

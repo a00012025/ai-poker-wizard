@@ -15,7 +15,7 @@ export const flowStyle=`
 .tf-chart svg{width:100%;height:100%;min-height:0}
 .tf-chart path[data-target]{cursor:pointer}
 .tf-chart path[data-target]:hover{opacity:1}
-.tf-trace{pointer-events:none;stroke:#f1f5fc;stroke-dasharray:2 8;stroke-linecap:round}
+.tf-trace{pointer-events:none;stroke:var(--fg);stroke-dasharray:2 8;stroke-linecap:round}
 .tf-layout .tf-map p,.tf-layout .tf-sample p{color:var(--copy);font-size:1rem;margin-top:14px}
 .tf-pick{gap:10px;min-height:36px;margin-bottom:12px}
 .tf-pick strong{font-size:1.36rem}

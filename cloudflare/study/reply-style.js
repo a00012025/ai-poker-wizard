@@ -64,9 +64,9 @@ export const replyStyle=`
 .reply-detail{padding:6px clamp(12px,5cqw,24px) 14px}
 .reply-detail p{min-height:3.7em}
 .reply-tug{height:10px;border-radius:6px;background:var(--p2,#ffa55e);overflow:hidden}
-.reply-tug i{display:block;height:100%;background:var(--p1,#88c1ff)}
+.reply-tug i{display:block;height:100%;background:var(--p1,var(--call-light))}
 .reply-labels{font:600 15px/1.5 var(--code);display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
-.reply-labels span:first-child{color:var(--p1,#88c1ff)}
+.reply-labels span:first-child{color:var(--p1,var(--call-light))}
 .reply-labels span:last-child{color:var(--p2,#ffa55e)}
 .reply-flow summary{padding:14px 0;font-weight:600}
 .reply-flow table{table-layout:auto;width:100%;border-collapse:collapse;color:var(--fg)}

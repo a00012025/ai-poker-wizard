@@ -27,8 +27,18 @@ test("extension package includes content scripts and the complete side panel", (
   for (const permission of ["clipboardWrite", "scripting"]) {
     assert.ok(!manifest.permissions.includes(permission), permission);
   }
-  const panel = read(manifest.side_panel.default_path);
-  for (const [, file] of panel.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    assert.ok(packagedFiles.includes(file), file);
+  for (const page of [popup, read(manifest.side_panel.default_path)]) {
+    for (const [, file] of page.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (/^https?:\/\//.test(file)) continue;
+      assert.ok(packagedFiles.includes(file), file);
+    }
   }
+  for (const cssFile of ["popup.css", "panel.css"]) {
+    const css = read(cssFile);
+    for (const [, asset] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+      assert.ok(packagedFiles.includes(asset), asset);
+    }
+  }
+  assert.ok(packagedFiles.includes("fonts/cinzel.woff2"));
+  assert.ok(packagedFiles.includes("fonts/Cinzel-OFL.txt"));
 });

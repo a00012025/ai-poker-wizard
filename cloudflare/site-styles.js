@@ -1,26 +1,36 @@
+import {brandFontFace,brandFontStack,palette} from "./theme.js";
+
 export const styles = `
-@font-face{font-family:Cinzel;src:url(/cinzel.woff2) format("woff2");font-weight:700;font-display:swap}
+${brandFontFace}
 @font-face{font-family:APW Ming;src:url(/ming.woff2?v=arcane) format("woff2");font-weight:700;font-display:swap}
-.home{--display:Cinzel,"APW Ming","Songti TC","Noto Serif CJK TC",serif;--gold:#ffdda0;--line:#604024;--link:#ff975d}
-:root{--ink:#0b090b;--paper:#fff4e1;--red:#ff4926;--link:#ff8766}
+:root{--ink:#0b090b;--paper:#fff4e1;--red:#ff4926;--gold:${palette.gold};--line:${palette.line};--link:${palette.accent};--display:${brandFontStack}}
+.home{--display:Cinzel,"APW Ming","Songti TC","Noto Serif CJK TC",serif;--line:#604024;--link:#ff975d}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--ink);color:var(--paper);font:17px/1.8 "PingFang TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
 header,main,footer{width:min(1180px,90%);margin:auto}
 header,footer,nav,.actions,.brand{display:flex;align-items:center;flex-wrap:wrap;gap:1.7rem}
 header,footer{justify-content:space-between;padding:21px 0;font-size:15px;font-weight:700}
-header{border-bottom:2px solid}
-footer{border-top:1px solid var(--line,currentColor);padding:34px 0}
+header{border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding:34px 0;color:#c7b49c;font-weight:500}
 a{color:var(--link);text-underline-offset:.25em}
 nav a,.brand,.cta,.paths a{color:inherit;text-decoration:none}
 a:hover,nav [aria-current]{text-decoration:underline}
-:focus-visible{outline:3px dashed currentColor;outline-offset:5px}
-.brand{gap:10px;font:900 23px Arial,sans-serif;letter-spacing:-1px}
+nav [aria-current]{color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.brand{gap:10px;font:700 19px var(--display);letter-spacing:.02em;color:var(--gold)}
 .brand img{border-radius:50%}
 h1,h2,h3,p,dd,blockquote{margin:0}
-h1,h2{font-weight:1000;line-height:1.15;letter-spacing:-.025em}
+h1,h2{font-weight:750;line-height:1.25;letter-spacing:-.02em}
 h2{font-size:clamp(34px,4.2vw,57px);margin-bottom:32px}
 h3{font-size:23px;margin:30px 0 12px}
 h3:first-child{margin-top:0}
+.document{background:${palette.bg};color:${palette.copy}}
+.document .kicker{color:var(--link);font:700 13px/1.6 Cinzel,sans-serif;letter-spacing:.16em;margin-bottom:10px}
+.document article h1{color:${palette.fg};margin-bottom:20px}
+.document strong{color:${palette.fg}}
+.document code{background:${palette.surface};border:1px solid var(--line);border-radius:4px;color:var(--gold);padding:2px 6px}
+.document footer b{font:700 16px var(--display);color:var(--gold)}
+.document header a:hover,.document footer a:hover{color:var(--link)}
 .home .brand,.home footer b{font:700 19px var(--display);letter-spacing:.01em;color:var(--gold)}
 .home footer b{font-size:16px}
 .home footer{color:#dfc8ab;font-weight:500}
@@ -130,7 +140,7 @@ code{background:#352117;color:#ffe1b9;padding:2px 4px;font-size:.93em;user-selec
 blockquote{padding:18px 22px;background:#21120b;border-left:2px solid var(--link);color:var(--paper);margin-bottom:18px;user-select:all}
 article{margin:60px auto;max-width:780px}
 article h1{font-size:clamp(32px,5vw,48px)}
-article h2{font-size:24px;margin:32px 0 10px;padding-top:24px;border-top:1px solid}
+article h2{font-size:23px;color:var(--gold);margin:36px 0 12px;padding-top:28px;border-top:1px solid var(--line)}
 article p+p,li+li{margin-top:12px}
 ul{padding-left:1.25rem}
 @media(min-width:801px) and (min-height:600px){

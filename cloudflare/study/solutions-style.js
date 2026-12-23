@@ -38,9 +38,9 @@ export const solutionsStyle=`
 .sol-summary[aria-expanded=true]{background:var(--surface);border-color:var(--stroke);border-radius:12px 12px 0 0}
 .sol-summary[aria-expanded=true] svg{transform:rotate(180deg);color:var(--mint)}
 .sol-mode-tag{border-radius:6px;display:inline-grid;place-items:center;font:700 14px/2 var(--code)}
-.sol-chipev{background:#113837;color:var(--call-light)}
+.sol-chipev{background:color-mix(in srgb,var(--call-light) 16%,var(--well));color:var(--call-light)}
 .sol-icm{background:var(--pale);color:var(--mint)}
-.sol-pko{background:#2d2649;color:var(--jam-light)}
+.sol-pko{background:color-mix(in srgb,var(--jam-light) 16%,var(--well));color:var(--jam-light)}
 .sol-title{display:grid;gap:3px}
 .sol-title strong{font-size:17px}
 .sol-title small,.sol-status small{color:var(--dim);font-size:14px;font-weight:400;line-height:1.55}
@@ -57,14 +57,14 @@ export const solutionsStyle=`
 .sol-seats button:disabled{background:var(--well)}
 .sol-seats button:disabled b{color:var(--copy)}
 .sol-seats span{display:flex;align-items:end;width:50%;max-width:34px;height:55px}
-.sol-seats button:enabled i{background:#618ac2}
+.sol-seats button:enabled i{background:color-mix(in srgb,var(--mint) 50%,var(--surface))}
 .sol-seats [aria-pressed=true] i,.sol-seats button:enabled:hover i{background:var(--mint)}
 .sol-seats small{font:700 14px/1.3 var(--code)}
 .sol-path{align-items:end;margin-top:18px}
 .sol-path label{flex:1}
 .sol-jump,.sol-pressure{display:inline-flex;min-height:44px;align-items:center;justify-content:center;font-weight:650}
 .sol-jump{background:var(--mint);color:var(--on-accent);border-radius:8px;padding:6px 16px}
-.sol-jump:hover{background:#c4daff;color:var(--on-accent)}
+.sol-jump:hover{background:var(--gold);color:var(--on-accent)}
 .sol-pressure{color:var(--mint);margin-top:8px}
 .sol-pressure:hover{text-decoration:underline;text-underline-offset:3px}
 .sol-detail p{margin-top:10px}

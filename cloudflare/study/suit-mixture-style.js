@@ -8,7 +8,7 @@ export const suitMixStyle=`
 .sm-area{display:flex;margin-block:6px 10px;text-align:center;font-size:14px}
 .sm-area>span{display:grid;grid-template-rows:26px 112px}
 .sm-area i{display:block}
-.sm-area>span>i{display:flex;flex-direction:column;justify-content:flex-end;background:#364961;box-shadow:inset 1px 0 var(--surface)}
+.sm-area>span>i{display:flex;flex-direction:column;justify-content:flex-end;background:var(--muted);box-shadow:inset 1px 0 var(--surface)}
 .sm-area i i{background:linear-gradient(180deg,#68e7bf,#2e9976);box-shadow:inset 1px 0 var(--surface);transform-origin:bottom}
 .sm-row{display:grid;grid-template-columns:1.08fr 1fr 1fr;text-align:right;font-size:15px;color:var(--copy);align-items:center}
 .sm-row>:first-child{text-align:left}

@@ -7,6 +7,7 @@ import { compassStyles } from "./compass-styles.js";
 import logo from '../chrome-extension/icons/icon128.png';
 import {version} from "../chrome-extension/manifest.json";
 import { styles } from "./site-styles.js";
+import { homeThemeColor } from "./theme.js";
 
 const release = `https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v${version}`;
 const issues = "https://github.com/a00012025/ai-poker-wizard/issues";
@@ -87,7 +88,7 @@ const home = `
     <small>學堂問答示例 · 千人錦標賽</small>
     <blockquote>八人桌，每人 30 個大盲。從剩 180 人打到剩 160 人，按鈕位率先加注的頻率從 43.41% 升到 46.29%。是大盲更常棄牌了嗎？</blockquote>
     <p><b>AI 教練</b>剛好相反。按鈕位加注到 2 個大盲、小盲棄牌後，大盲的棄牌率從 26.21% 降到 19.14%。再看他怎麼繼續打。</p>
-    <img src="/study-example.webp" width="1096" height="706" loading="lazy" alt="剩 180 人到 160 人，大盲平跟率從 59.62% 升到 70.18%，全下率從 3.72% 降到 0.8%。">
+    <img src="/study-example.webp" width="1380" height="738" loading="lazy" alt="剩 180 人到 160 人，大盲平跟率從 59.62% 升到 70.18%，全下率從 3.72% 降到 0.8%。">
     <p>大盲更常平跟，也更少全下。對按鈕位來說，這代表更多機會用原來的價格看翻牌，而且翻牌後還能後手行動。</p>
     <a href="/study/lesson/approach-open-button">依學堂解庫改寫 · 查看完整牌例 ↗</a>
   </div>
@@ -260,7 +261,7 @@ function html(path, title, content) {
   return `<!doctype html><html lang="zh-Hant"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     ${path === "/" ? '<meta name="description" content="從 MTT 課程、Solver 查詢、AI 教練問答到賽後復盤，依你的實戰數據找出漏洞，安排個人化撲克訓練。">' : ""}
-    <link rel="icon" href="/logo.png"><meta name="theme-color" content="#0b090b"><title>${title} · AI Poker Wizard</title>
+    <link rel="icon" href="/logo.png"><meta name="theme-color" content="${homeThemeColor}"><title>${title} · AI Poker Wizard</title>
     <style>${styles}${path === "/" ? arcanaStyles+crystalStyles+orbitStyles+portalStyles+compassStyles : ""}</style></head><body class="${path === "/" ? "home" : "document"}">
     <header><a class="brand" href="/"><img src="/logo.png" alt="" width="42" height="42">AI Poker Wizard</a><nav aria-label="主選單">${path === "/" ? '<a href="#tools">產品功能</a><a href="/study">MTT 學堂</a><a href="#coach">AI 教練</a><a href="#training">訓練系統</a><a href="#mcp">MCP 設定</a><a href="#start">開始使用</a>' : links}</nav></header>
     <main>${content}</main>
@@ -311,7 +312,7 @@ function studyResponse(body,type,status=200,etag,immutable=false){
       ...(etag?{ETag:etag}:{}),
       "Content-Type":type+"; charset=utf-8",
       "Cache-Control":status>=400?"no-store":immutable?"public, max-age=31536000, immutable":"public, max-age=60",
-      "Content-Security-Policy":"default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      "Content-Security-Policy":"default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
       "Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
     },
   });
@@ -394,7 +395,7 @@ async function fetchPage(request,env){
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, max-age=300",
-      "Content-Security-Policy": `default-src 'none'; ${path === "/" ? "script-src 'self'; font-src 'self'; " : ""}img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+      "Content-Security-Policy": `default-src 'none'; ${path === "/" ? "script-src 'self'; " : ""}font-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
     },

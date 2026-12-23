@@ -1,4 +1,5 @@
 import {layout} from './layout.js';
+import {themeColor} from '../theme.js';
 
 export function documentContent(doc){
   const escaped=doc.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -13,7 +14,7 @@ export function documentPage({title,path,page,sheet,reader='',hints=''}){
   if(reader)page=page.replace(/<(button|select|input(?![^>]*\sdata-native\b))\b/g,'<$1 inert data-pending');
   return `<!doctype html><html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b1019"><link rel="icon" href="/logo.png">
+<meta name="theme-color" content="${themeColor}"><link rel="icon" href="/logo.png">
 <title>${title} · AI Poker Wizard</title>
 <link rel="alternate" type="text/markdown" href="${path}.md">
 <link rel="canonical" href="https://ai-poker-wizard.app${path}">

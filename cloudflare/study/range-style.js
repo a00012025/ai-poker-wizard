@@ -23,7 +23,7 @@ export const rangeStyle=`
   color:var(--fg);
   background:color-mix(in srgb,var(--ink) 57%,var(--well));
 }
-.hand-matrix.range-actions>button[data-fold]:enabled{background:#203147;color:#c6d3e6}
+.hand-matrix.range-actions>button[data-fold]:enabled{background:#28211c;color:#bfb2a3}
 .hand-matrix.range-actions>button.ev-missing[data-hand]{
   color:var(--dim);
   background:repeating-linear-gradient(135deg,var(--paper) 0 6px,var(--line) 6px 8px);

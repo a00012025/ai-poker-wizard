@@ -16,7 +16,7 @@ export const css=layout+jamStyle+familyExplorerStyle+solutionsStyle+knockoutStyl
 .atlas summary{color:var(--mint);cursor:pointer;margin-bottom:10px}
 .atlas details p,.atlas>h2{margin-top:18px}
 .mini{display:flex;align-items:center;justify-content:center;gap:6px}
-.mini span{background:var(--card);border:1px solid #c6d2e8;border-radius:6px;box-shadow:0 2px 0 #c7d1e3;font:700 23px/1.3 Georgia,serif;width:55px;height:74px;display:grid;place-items:center}
+.mini span{background:var(--card);border:1px solid #d9cbb4;border-radius:6px;box-shadow:0 2px 0 #cbbfa8;font:700 23px/1.3 Georgia,serif;width:55px;height:74px;display:grid;place-items:center}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;margin-top:28px}
 .tiles a{display:grid;gap:22px;align-content:start;border:1px solid var(--line);border-radius:12px;padding:20px;background:color-mix(in srgb,var(--tint) 12%,var(--well))}
 .tiles a:hover{border-color:var(--tint)}
@@ -33,7 +33,7 @@ export const css=layout+jamStyle+familyExplorerStyle+solutionsStyle+knockoutStyl
 .deal [aria-pressed=true]{outline:2px solid var(--mint);outline-offset:3px;transform:translateY(-3px)}
 .deck{display:grid;gap:4px;grid-template-columns:repeat(13,minmax(0,1fr));margin-top:10px;container-type:inline-size}
 .deck button{min-width:0;background:var(--card);padding:0;font:bold clamp(11px,3.35cqi,18px)/1 Georgia;border-radius:4px;height:clamp(38px,4vw,48px)}
-.deck button:hover{border-color:var(--mint);background:#dbe9fc}
+.deck button:hover{border-color:var(--mint);background:#f0e2c8}
 .deck button:disabled{opacity:.64}
 @container (max-width:490px){.deck button span{display:block;word-break:break-all;max-width:1em;margin:auto;font-size:clamp(13px,4cqi,17px)}}
 .choose,.branches{margin:18px 0;gap:9px}

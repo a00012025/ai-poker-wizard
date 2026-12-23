@@ -9,7 +9,7 @@ export const familyTurnStyle=`
 .ft-link svg{color:var(--mint);margin-left:auto}
 .ft-link:hover,.ft-link:focus-visible{background:var(--pale);color:var(--fg)}
 .ft-path .fx-cards{gap:3px;padding:0}
-.ft-path .fx-cards>span{width:33px;height:46px;box-shadow:0 2px 0 #adbed7;border-radius:5px;transform:none}
+.ft-path .fx-cards>span{width:33px;height:46px;box-shadow:0 2px 0 #cbbfa8;border-radius:5px;transform:none}
 .ft-path .fx-cards b{font-size:20px}
 .ft-path .fx-cards i{font-size:15px}
 .ft-start .fx-cards>span:first-child{transform:rotate(-5deg) translateY(2px)}
