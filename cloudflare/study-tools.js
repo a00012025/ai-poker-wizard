@@ -24,7 +24,7 @@ export function renderStudy(path,head){
     const scripts=preloadCode(STUDY_PROGRAMS,key.split('/')[2]).map(href=>`<link rel="modulepreload" href="${href}">`);
     const data=preload.direct(key).map(href=>`<link rel="preload" as="fetch" href="${href}" crossorigin>`);
     const hints=scripts.join('')+'\n'+data.join('');
-    return {type,body:documentPage({title,path:key,page,hints,description,robots:'noindex,follow'})};
+    return {type,body:documentPage({title,path:key,page,hints,description,robots:'noindex,nofollow'})};
   }finally{
     STUDY_MEMO.clear();
   }
