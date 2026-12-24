@@ -188,11 +188,11 @@ test('non-HTML resources send X-Robots-Tag noindex and Markdown responses send c
   }
 });
 
-test('dynamic tool pages emit noindex,follow and page-specific descriptions', async () => {
+test('dynamic tool pages emit noindex,nofollow and page-specific descriptions', async () => {
   const res = await req('/study/spot/d30-CO-SB-2/66');
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.equal(meta(html, 'robots'), 'noindex,follow');
+  assert.equal(meta(html, 'robots'), 'noindex,nofollow');
   assert.notEqual(
     meta(html, 'description'),
     '依序學習 MTT 等碼開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。',
