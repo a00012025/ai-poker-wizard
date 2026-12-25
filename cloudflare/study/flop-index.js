@@ -1,10 +1,12 @@
+import {rareRaise} from './links.js';
+import matches from './matchups.json' with {type:'json'};
 import {families,firstFlop,flopLink,textures,cuts} from './flops.js';
 import {familyOpenings} from './families.js';
 import {depths,get,positions} from './flop-comparison.js';
 import {fineRate} from './report-warning.js';
 
-// The index uses only the decision's existence and opening price. Read
-// these on demand, never while assembling the general study directory.
+// Raw snapshots do not carry the packed report’s derived opening rate.
+// Resolve it only for the directory, leaving the lesson data untouched.
 function seatLines(pos){
   const rows=[];
   for(const depth of depths){
@@ -15,9 +17,10 @@ function seatLines(pos){
       const state={depth,pos,role,mode:'cuts',texture:'all',metric:'bet'};
       seats.push({entry,link:flopLink(state,role==='bb'?'BB 先行':'IP 續打')});
     }
+    const match=matches.find(m=>m.pot==='SRP'&&m.depth===depth&&m.opener===pos&&m.defender==='BB');
+    const thin=match&&rareRaise(match);
     for(const [size,group] of Object.entries(Object.groupBy(seats,x=>x.entry.size))){
-      const thin=group[0].entry.$thinRaise;
-      const note=thin?'　這個尺寸只占 '+fineRate(thin.rate):'';
+      const note=thin&&+thin.price===+size?'　這個尺寸只占 '+fineRate(thin.rate):'';
       rows.push('- '+depth+'bb 開 '+size+'bb　'+group.map(x=>x.link).join(' · ')+note);
     }
   }

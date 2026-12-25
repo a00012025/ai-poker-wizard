@@ -18,10 +18,7 @@ const ascii=text=>text.replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString
 // The book is built once. Only its public routes and validators enter
 // the Worker. The source compiled here is our bundle, never request input.
 async function renderIndex(source,files,paths,layout,coverage,hash){
-  // The packed report carries the rare opening frequencies derived from
-  // preflop actions. Publish the same warnings as the interactive report.
-  const flops=unpackStudy(layout.data.slice(...layout.index["flops-data"]));
-  const inputs=Object.defineProperties({...files,...flops},{
+  const inputs=Object.defineProperties({...files},{
     $chunks:{value:layout.chunks},$related:{value:layout.related},$spreads:{value:layout.reportSpreads},
   });
   const {toolRoutes,equityIndex,publication,studySources,solutionLinks,turnShapes,bookStyle,readerMenu}=compileFunction(source+'\nreturn studyPages;',
