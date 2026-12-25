@@ -1,3 +1,8 @@
+import {toolRoutes} from './study/tool-documents.js';
+export {toolRoutes};
+import {directoryKeys} from './study/directory.js';
+import {orderedPlayers} from './study/equity-lines.js';
+import {replyLines} from './study/reply-sizes.js';
 import {blindFiles} from './study/blind-trees.js';
 import {initialAssets} from './study/first-assets.js';
 export {solutionLinks} from './study/solution-links.js';
@@ -32,26 +37,26 @@ function summaryFromDoc(doc){
 
 // Each lesson owns one source. Generate its accessible HTML, reader state
 // and Markdown in a single pass over the verified solver snapshot.
-export function* publication(sheet){
+export function* publication(sheet,programs){
   yield* blindFiles();
   yield [sheet,'text/css',bookStyle];
   yield ['/study/topics.json','application/json',JSON.stringify(topicData(STUDY_COVERAGE))];
   yield ['/study/search.json','application/json',JSON.stringify(searchData())];
-  // Finding reachable examples across the full ICM catalogue needs every
-  // participating hand grid. Do that once at build time, outside the Worker.
-  const index='/study/index/approach';
-  const directory=studyText(index);
-  // Web links open the interactive decision. The companion .md page keeps
-  // its plain-text destinations for readers and assistants.
-  const content=documentContent(directory,{htmlLinks:true});
-  const body=frame('', '<article class="document">'+content.html+'</article>');
-  yield [index,'text/html',documentPage({
-    path:index,title:content.title,page:body,
-    description:summaryFromDoc(directory),
-    jsonLd:[breadcrumbLd([['首頁','/'],['MTT 學堂','/study'],[content.title,index]])],
-  })];
-  yield [index+'.md','text/markdown',directory];
-  const sitemapUrls=['/','/study','/support','/privacy',index];
+  // Directory URLs are finite. Build both formats from the same ordered
+  // catalogue, even for the larger preflop and equity listings.
+  const hints=programs.root.map(href=>`<link rel="modulepreload" href="${href}">`).join('');
+  for(const key of directoryKeys){
+    const path='/study/index/'+key;
+    const doc=studyText(path);
+    const {title,html}=documentContent(doc,{htmlLinks:true});
+    const page=frame('', '<article class="document">'+html+'</article>');
+    const seo=key==='approach'
+      ?{jsonLd:[breadcrumbLd([['首頁','/'],['MTT 學堂','/study'],[title,path]])]}
+      :{robots:'noindex,nofollow'};
+    yield [path,'text/html',documentPage({path,title,page,hints,description:summaryFromDoc(doc),...seo})];
+    yield [path+'.md','text/markdown',doc];
+  }
+  const sitemapUrls=['/','/study','/support','/privacy','/study/index/approach'];
   for(const route of routeByKey.values()){
     const seo=TOPIC_SEO[route.key];
     const hubPath='/study/topic/'+route.key;
@@ -138,5 +143,36 @@ export function* publication(sheet){
   const sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
     sitemapUrls.map(p=>`  <url><loc>${escapeHtml(SITE_ORIGIN+p)}</loc></url>`).join('\n')+'\n</urlset>\n';
   yield ['/sitemap.xml','application/xml',sitemap];
-  yield ['/robots.txt','text/plain',`User-agent: *\nAllow: /\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`];
+  const rules=toolRoutes.map(route=>'Disallow: /study/'+route+'/').join('\n');
+  yield ['/robots.txt','text/plain',`User-agent: *\nAllow: /\n${rules}\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`];
+}
+
+// Publish membership only. A direct chart request never needs to unpack
+// strategy rows or calculate a distribution to validate a pinned hand.
+export function equityIndex(programs){
+  const combos={},scenes={},assets=[];
+  let next=0;
+  const lookup=new Map();
+  function assetIndex(url){
+    if(!lookup.has(url))lookup.set(url,assets.push(url)-1);
+    return lookup.get(url);
+  }
+  for(const [id,scene] of Object.entries(STUDY_DATA['equity.json'])){
+    const mask=[];
+    function add(combo){
+      const slot=combos[combo]??=next++;
+      mask[slot>>3]|=1<<(slot&7);
+    }
+    for(const player of Object.values(scene.players))for(const [combo] of player.rows)add(combo);
+    for(const player of Object.values(STUDY_DATA['deals.json'][id]?.players??{})){
+      for(const [combo] of JSON.parse(player.rows))add(combo);
+    }
+    const prices=orderedPlayers(scene).map(([seat])=>replyLines(id,seat).flatMap(line=>[line.id,line.code]));
+    scenes[id]={mask:Buffer.from(mask).toString('base64'),prices,
+      files:preload.direct('/study/equity/'+id).map(assetIndex)};
+  }
+  const page=frame('tools','<p role="status">正在載入勝率圖…</p><a href="EQUITY_PATH.md">閱讀文字版</a>');
+  const hints=['/study.js',...programs.equity].map(href=>`<link rel="modulepreload" href="${href}">`).join('');
+  const html=documentPage({title:'勝率分布',description:'比較兩家手牌的勝率、到達權重和不同門檻下的範圍占比。',path:'EQUITY_PATH',page,hints:hints+'EQUITY_DATA',robots:'noindex,nofollow'});
+  return {html,scenes,combos,assets};
 }

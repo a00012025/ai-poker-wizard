@@ -1,8 +1,6 @@
+import {inDeal} from './equity-route.js';
 import {jointDeal} from './deal-mass.js';
 import {ranks} from './hand-classes.js';
-
-export const dealPhases={deal:'拆開花色',solo:'單看各家',joint:'兩家配牌'};
-export const inDeal=mode=>Object.hasOwn(dealPhases,mode);
 
 // Use a fixed slot for each physical hand, even when its neighbouring suits
 // are blocked. Space the twelve offsuit hands as 4 columns of 3.

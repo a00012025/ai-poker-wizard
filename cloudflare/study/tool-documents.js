@@ -8,7 +8,6 @@ import {familyExplorerText} from './family-explorer.js';
 import {bountyText} from './knockout-lab.js';
 import {solutionsText} from './solutions.js';
 import {historyText,stageText} from './notation.js';
-import {listing} from './directory.js';
 import {flopText} from './flops.js';
 import {ladderText} from './ladder.js';
 import {payoutText} from './payout-lab.js';
@@ -19,10 +18,10 @@ import {strategyText} from './strategy-panel.js';
 import {extraText} from './extra.js';
 import {treeText} from './journey.js';
 import {visualText} from './visual-text.js';
-import {actionLabel,approximate,matrixCells,strategyRows,frequencyText as pct} from './evidence.js';
+import {actionLabel,approximate,strategyRows,frequencyText as pct} from './evidence.js';
 import {opposition,paths,reconstructionWarning} from './opposition.js';
 import {boardText} from './board.js';
-import {initialClass} from './hand-classes.js';
+import {hasGridHand,initialClass} from './hand-classes.js';
 import {potText} from './pot-history.js';
 import nodes from './data.js';
 
@@ -32,7 +31,7 @@ function spot(id,key){
   if(!Object.hasOwn(nodes,id))return null;
   const n=nodes[id];
   const hand=key||initialClass(n);
-  if(!Object.hasOwn(n.hands,hand)&&(!n.grid||!matrixCells(n).some(c=>c.name===hand)))return null;
+  if(!Object.hasOwn(n.hands,hand)&&!hasGridHand(n,hand))return null;
   const rows=strategyRows(n,hand);
   const mix=approximate(n,hand);
   const equity=Object.entries(n.equity);
@@ -74,26 +73,16 @@ function spot(id,key){
   return parts.join('\n\n');
 }
 
+const renderers={
+  turns:turnText,'compare-flops':familyExplorerText,approach:approachText,third:thirdText,
+  jam:jamText,bounty:bountyText,solutions:solutionsText,flop:flopText,board:boardText,
+  ladder:ladderText,pair:pairText,extra:extraText,tree:treeText,strategy:strategyText,
+  payout:payoutText,equity:visualText,report:visualText,pressure:visualText,
+  spot:parts=>[2,3].includes(parts.length)?spot(parts[1],parts[2]):null,
+};
+export const toolRoutes=Object.keys(renderers);
+
 export function toolText(path){
   const parts=path.slice('/study/'.length).split('/');
-  const [kind,key,hand]=parts;
-  if(kind==='index'&&parts.length===2)return listing(key);
-  if(kind==='turns')return turnText(parts);
-  if(kind==='compare-flops')return familyExplorerText(parts);
-  if(kind==='approach')return approachText(parts);
-  if(kind==='third')return thirdText(parts);
-  if(kind==='jam')return jamText(parts);
-  if(kind==='bounty')return bountyText(parts);
-  if(kind==='solutions')return solutionsText(parts);
-  if(kind==='flop')return flopText(parts);
-  if(kind==='board')return boardText(parts);
-  if(kind==='ladder')return ladderText(parts);
-  if(kind==='pair')return pairText(parts);
-  if(kind==='extra')return extraText(parts);
-  if(kind==='tree')return treeText(parts);
-  if(kind==='strategy')return strategyText(parts);
-  if(kind==='payout')return payoutText(parts);
-  if(kind==='spot'&&[2,3].includes(parts.length))return spot(key,hand);
-  if(['equity','report','pressure'].includes(kind))return visualText(parts);
-  return null;
+  return Object.hasOwn(renderers,parts[0])?renderers[parts[0]](parts):null;
 }

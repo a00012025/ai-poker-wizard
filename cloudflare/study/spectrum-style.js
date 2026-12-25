@@ -6,6 +6,7 @@ export const spectrumStyle=`
 ${suitStyle}
 ${replyStyle}
 .spectrum{
+  --mint:#79caff;
   container:equity / inline-size;
   font-variant-numeric:tabular-nums;
   margin:28px auto;

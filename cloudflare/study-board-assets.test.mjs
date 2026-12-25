@@ -1,3 +1,4 @@
+import {jointDeal} from './study/deal-mass.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gzipSync} from 'node:zlib';
@@ -178,4 +179,18 @@ test('preloads, a cold client and the Worker agree on dependencies without publi
   memo.clear();
   assert.notEqual(server['deals.json'][turn],row);
   assert.notEqual(server['reply-equity.json'][large],price);
+});
+
+test('packed charts compute identical legal deals without rebuilding JSON text',async t=>{
+  const {files,decisions}=open();
+  await decisions([bet],[],'curve');
+  const original=deals[bet],chart=charts[bet];
+  const expected=jointDeal(bet);
+  t.after(()=>{deals[bet]=original;charts[bet]=chart;});
+  charts[bet]=files['equity.json'][bet];
+  deals[bet]=files['deals.json'][bet];
+  for(const player of Object.values(deals[bet].players)){
+    Object.defineProperty(player,'rows',{get(){throw Error('recreated deal JSON');}});
+  }
+  assert.deepEqual(jointDeal(bet),expected);
 });

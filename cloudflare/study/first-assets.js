@@ -58,10 +58,11 @@ export function initialAssets(paths,data){
     const required=kind==='spot'?menus([id]):toolAssets(kind);
     return urls([...required,...selection(parts)]);
   }
-  const defaults=Object.fromEntries(tools.map(([name])=>[name,initial([name])]));
+  let defaults;
   return {
     direct:path=>initial(path.split('/').slice(2)),
     reader({lesson,opening}={},report){
+      defaults??=Object.fromEntries(tools.map(([name])=>[name,initial([name])]));
       const panels={};
       if(lesson?.approachStudy)panels.approach=initial(lesson.approachStudy.split('/'));
       if(lesson?.thirdStudy)panels.third=initial(lesson.thirdStudy.split('/'));

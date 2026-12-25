@@ -38,8 +38,8 @@ function paint(t,width,mode,cut=80){
   return {labels,rectangles};
 }
 
-test('the equity tool opens the complete chart and the shareable selection without a quiz',t=>{
-  const {canvas,labels}=surface(t,320);
+function chartSurface(t){
+  const {canvas,labels,rectangles}=surface(t,320);
   canvas.setAttribute=()=>{};
   const elements={canvas};
   const root={
@@ -48,6 +48,11 @@ test('the equity tool opens the complete chart and the shareable selection witho
       return elements[q]??=(q==='#demo'?{...this}:{style:{setProperty(){}}});
     },
   };
+  return {elements,root,labels,rectangles};
+}
+
+test('the equity tool opens the complete chart and the shareable selection without a quiz',t=>{
+  const {elements,root,labels}=chartSurface(t);
   spectrum(root,'c30-BTN-Ks7s2s','QQ','80','bins','1','QsQc');
   assert.ok(labels.some(t=>t.text==='30%'));
   assert.match(elements['.eq-share'].innerHTML,/\/equity\/c30-BTN-Ks7s2s\/QQ\/80\/bins\/1\/QsQc/);
@@ -68,15 +73,7 @@ for(const [id,key,suit,count,tail,equity] of [
   ['c30-LJ-Jh8h8d-vs-R1p9','K4o','Kh4d',440,'21.1%','25.266%'],
 ]){
   test(id+' shows and links every positive BB holding rather than the one retained for EV',t=>{
-    const {canvas,rectangles}=surface(t,320);
-    canvas.setAttribute=()=>{};
-    const elements={canvas};
-    const root={
-      querySelectorAll:()=>[],
-      querySelector(q){
-        return elements[q]??=(q==='#demo'?{...this}:{style:{setProperty(){}}});
-      },
-    };
+    const {elements,root,rectangles}=chartSurface(t);
     const html=q=>elements[q].innerHTML;
     spectrum(root,id,key,'80','curve','1');
     const btn=id.includes('BB3')?245:307;
@@ -272,4 +269,23 @@ test('shared rank labels show both axes on a small screen without covering the p
   assert.equal(vertical[0].text,'A');
   assert.equal(vertical.at(-1).text,'2');
   for(const v of vertical)assert.ok(v.left>=start(0)+span&&v.right<=start(1));
+});
+
+test('curve and histogram share the same range grid and selectors while switching the share URL',t=>{
+  const {elements,root}=chartSurface(t);
+  elements['.eq-history']={querySelectorAll:()=>[],querySelector:()=>({})};
+  elements['[data-deal-play]']={setAttribute(){}};
+  const writes=[];
+  for(const q of ['.eq-cells','.eq-controls','[data-eq=hand]']){
+    elements[q]={set innerHTML(html){writes.push(q);}};
+  }
+  globalThis.document={removeEventListener(){}};
+  t.after(()=>{delete globalThis.document;});
+  spectrum(root,'c30-BTN-Ks7s2s','QQ','80','curve','0','QsQc');
+  assert.equal(writes.length,3);
+  writes.length=0;
+  const button={dataset:{mode:'bins'},closest:q=>q==='.spectrum'};
+  elements['#demo'].onclick({target:{closest:q=>q==='button'?button:null}});
+  assert.match(elements['.eq-share'].innerHTML,/\/QQ\/80\/bins\/0\/QsQc/);
+  assert.deepEqual(writes,[]);
 });

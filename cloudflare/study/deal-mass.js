@@ -15,7 +15,7 @@ function range(id,pos,scene){
   const player=scene.players[pos];
   if(!player||!validEquity(player.equity))throw new Error('Invalid deal seat '+id+' '+pos);
   let raw;
-  try{raw=JSON.parse(player.rows)}
+  try{raw=player.readDeal?.()??JSON.parse(player.rows)}
   catch{throw new Error('Invalid deal data '+id+' '+pos)}
   if(!Array.isArray(raw)||!raw.length)throw new Error('Empty deal range '+id+' '+pos);
   const cards=new Map(),pairs=new Map(),rows=[];

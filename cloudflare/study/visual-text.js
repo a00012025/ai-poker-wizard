@@ -1,3 +1,4 @@
+import {inDeal,dealPhases,equitySegments} from './equity-route.js';
 import tables from './icm.json' with {type:'json'};
 import equity from './equity.json' with {type:'json'};
 import {checkedReport,checkedScope} from './checked-report.js';
@@ -13,7 +14,7 @@ import {rotationText} from './seat-rotation.js';
 import {baseline,selection,strategyLines,finalSeats} from './strategy-panel.js';
 import {equityPath,equityTrail,orderedPlayers,sceneChoices} from './equity-lines.js';
 import {comboMass,curveCaution,curveMethod,weightPercent} from './equity-note.js';
-import {inDeal,dealPhases,pairedView,tailMass} from './deal-projection.js';
+import {pairedView,tailMass} from './deal-projection.js';
 import {dealText,fraction} from './deal-story.js';
 import {replyViewText} from './reply-flow.js';
 import {priorPrice,replySizes,trailPrice} from './reply-sizes.js';
@@ -208,7 +209,7 @@ export function visualText(parts){
   if(!Array.isArray(parts)||!parts.every(s=>typeof s==='string'))return null;
   const [type,...args]=parts;
   if(type==='pressure')return pressureText(parts);
-  if(type==='equity'&&[3,5,6,7].includes(args.length)&&args.every(Boolean))return equityText(...args);
+  if(type==='equity'&&equitySegments(args))return equityText(...args);
   if(type==='report'&&!args.some(s=>s.includes('/')))return reportText(args);
   return null;
 }

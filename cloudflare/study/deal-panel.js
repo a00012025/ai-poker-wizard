@@ -1,4 +1,4 @@
-import {dealPhases} from './deal-projection.js';
+import {dealPhases} from './equity-route.js';
 import {dealStory,fraction} from './deal-story.js';
 import {inlineCards} from './notation.js';
 
