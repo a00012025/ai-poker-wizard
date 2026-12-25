@@ -18,10 +18,13 @@ const ascii=text=>text.replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString
 // The book is built once. Only its public routes and validators enter
 // the Worker. The source compiled here is our bundle, never request input.
 async function renderIndex(source,files,paths,layout,coverage,hash){
-  const inputs=Object.defineProperties({...files},{
+  // The packed report carries the rare opening frequencies derived from
+  // preflop actions. Publish the same warnings as the interactive report.
+  const flops=unpackStudy(layout.data.slice(...layout.index["flops-data"]));
+  const inputs=Object.defineProperties({...files,...flops},{
     $chunks:{value:layout.chunks},$related:{value:layout.related},$spreads:{value:layout.reportSpreads},
   });
-  const {publication,studySources,solutionLinks,turnShapes,bookStyle,readerMenu}=compileFunction(source+'\nreturn studyPages;',
+  const {toolRoutes,equityIndex,publication,studySources,solutionLinks,turnShapes,bookStyle,readerMenu}=compileFunction(source+'\nreturn studyPages;',
     ['STUDY_PATHS','STUDY_COVERAGE','STUDY_DATA'])(paths,coverage,inputs);
   const client=await browserPrograms(files,solutionLinks(),turnShapes());
   const byTable=new Map(Object.entries(files).map(([name,tab])=>[tab,name]));
@@ -29,12 +32,12 @@ async function renderIndex(source,files,paths,layout,coverage,hash){
   if(order.some(name=>!name))throw Error('Missing decision source');
   const assets={},tags={};
   const sheet='/study/styles/book-'+hash(bookStyle).slice(0,24)+'.css';
-  for(const [path,type,body] of publication(sheet)){
+  for(const [path,type,body] of publication(sheet,client.programs)){
     if(!body||Object.hasOwn(tags,path))throw new Error('Duplicate or empty publication '+path);
     assets[path+(type==='text/html'?'.html':'')]=body;
     tags[path]={type,etag:'W/"'+hash(body)+'"'};
   }
-  return {assets,tags,order,client,readerMenu};
+  return {assets,tags,order,client,readerMenu,toolRoutes,equity:equityIndex(client.programs)};
 }
 
 // Public URLs always describe the original text. Keep directories and
@@ -130,7 +133,7 @@ export async function bundleSiteModules() {
   const {text,boards,bounds,registry,staticFiles}=storeSlices(layout);
   const unpack='const unpackStudy='+unpackStudy.toString()+';const applySlice='+applySlice.toString()+';\n';
   const pageSource=pages.outputFiles[0].text;
-  const {assets,tags,order,client,readerMenu}=await renderIndex(pageSource,sorted,paths,layout,report,hash);
+  const {assets,tags,order,client,readerMenu,toolRoutes,equity}=await renderIndex(pageSource,sorted,paths,layout,report,hash);
   const {programs,bodies:modules,shell}=client;
   const etags=Object.fromEntries(Object.entries(modules).map(([path,text])=>[path,'W/"'+hash(text)+'"']));
   const browser='const STUDY_PROGRAMS='+JSON.stringify(programs)+';\n';
@@ -148,7 +151,7 @@ export async function bundleSiteModules() {
   const lessonCount=Object.keys(tags).filter(p=>p.startsWith('/study/lesson/')&&!p.endsWith('.md')).length;
   const cacheVersion=hash(main+JSON.stringify(etags)+lightweight+tools.outputFiles[0].text+JSON.stringify(tags)).slice(0,16);
   return {
-    'site.js':'const CACHE_VERSION='+JSON.stringify(cacheVersion)+';const DEAL_SCRIPT='+JSON.stringify("/*"+license+"*/\n"+film.outputFiles[0].text)+';const STUDY_LESSON_COUNT='+lessonCount+';const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
+    'site.js':'const TOOL_ROUTES='+JSON.stringify(toolRoutes)+';const EQUITY_INDEX='+JSON.stringify(equity)+';const CACHE_VERSION='+JSON.stringify(cacheVersion)+';const DEAL_SCRIPT='+JSON.stringify("/*"+license+"*/\n"+film.outputFiles[0].text)+';const STUDY_LESSON_COUNT='+lessonCount+';const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
       ';const STUDY_ASSETS='+JSON.stringify(registry)+';\n'+entry.outputFiles[0].text,
     assets:{...assets,...staticFiles,...modules},
     'study-pages.js':renderer+tools.outputFiles[0].text+'\nexport const {renderStudy}=toolPages;\n',

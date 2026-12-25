@@ -1,3 +1,4 @@
+import {directoryKeys} from './study/directory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -429,7 +430,7 @@ test('each published lesson keeps one canonical HTML page and its exact source M
   const sliceAssetKeys=Object.keys(parts.assets).filter(k=>k.startsWith('/study/assets/'));
   const codeAssetKeys=Object.keys(parts.assets).filter(k=>k.startsWith('/study/code/'));
   assert.ok(sliceAssetKeys.length>0&&codeAssetKeys.length>0);
-  assert.equal(Object.keys(parts.assets).length,7+2+routeByKey.size+2*library.length+otherDepths.length+sliceAssetKeys.length+codeAssetKeys.length);
+  assert.equal(Object.keys(parts.assets).length,7+2*directoryKeys.length+routeByKey.size+2*library.length+otherDepths.length+sliceAssetKeys.length+codeAssetKeys.length);
   assert.ok(!Object.hasOwn(parts.assets,'/study/blinds/30.json'));
   for(const depth of otherDepths){
     const path='/study/blinds/'+depth+'.json';
@@ -482,4 +483,53 @@ test('individual lessons share a single immutable stylesheet without a copy of e
   assert.equal((await open(path,'GET',{'If-None-Match':r.headers.get('etag')})).status,304);
   assert.equal((await open('/study/styles/absent.css')).status,404);
   assert.deepEqual(loaded,['site.js']);
+});
+
+test('equity deep links load the browser chart without opening the solver renderer',async t=>{
+  const {loaded,open}=await install(t,'study-pages.js');
+  const path='/study/equity/c30-BTN-7d6c5c-X/88/80';
+  for(const suffix of ['', '/joint/1/8s8c']){
+    const response=await open(path+suffix);
+    assert.equal(response.status,200);
+    const html=await response.text();
+    assert.ok(html.includes('href="'+path+suffix+'.md"'));
+    assert.ok(html.includes('noindex,nofollow'));
+    assert.ok(html.includes('src="/study.js"'));
+    const head=await open(path+suffix,'HEAD');
+    assert.equal(head.status,200);
+    assert.equal(head.body,null);
+  }
+  for(const bad of [path+'/curve',path+'/curve/0/8s8s',path+'/joint/1/8s8c/wrong',
+    path.replace('/80','/101'),path.replace('c30-BTN-7d6c5c-X','unknown')]){
+    assert.equal((await open(bad)).status,404,bad);
+  }
+  assert.ok(!loaded.includes('study-pages.js'));
+});
+
+test('published study directories survive an unavailable solver renderer',async t=>{
+  const {open,loaded}=await install(t,'study-pages.js');
+  const path='/study/index/equity';
+  const response=await open(path);
+  assert.equal(response.status,200);
+  const html=await response.text();
+  assert.ok(html.includes('noindex,nofollow'));
+  assert.ok(html.includes('rel="modulepreload"'));
+  assert.ok(html.includes('href="https://ai-poker-wizard.app/study/equity/'));
+  const raw=await open(path+'.md');
+  assert.equal(raw.status,200);
+  assert.ok(await raw.text()===studyText(path));
+  assert.ok(!loaded.includes('study-pages.js'));
+});
+
+test('crawlers can read published lessons and indexes without following unbounded tool combinations',async t=>{
+  const {open,loaded}=await install(t,'study-pages.js');
+  const robots=await (await open('/robots.txt')).text();
+  for(const route of ['equity','spot','report','turns','pressure']){
+    assert.ok(robots.includes('Disallow: /study/'+route+'/'),route);
+  }
+  assert.doesNotMatch(robots,/Disallow: \/study\/(lesson|topic|index|code|assets|styles)\//);
+  for(const path of ['/study/unknown/test','/study/equity/unknown/AA/80.md','/study/spot/d30-CO-SB-2/bad.md']){
+    assert.equal((await open(path)).status,404,path);
+  }
+  assert.ok(!loaded.includes('study-pages.js'));
 });

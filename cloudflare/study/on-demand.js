@@ -62,9 +62,12 @@ function clear(el) {
 
 // Every panel owns its current request. Switching back to a cached hand must
 // invalidate the earlier request even though the new render is synchronous.
-export function withDecisions(el, ids, ready, assets, mode) {
+export function withDecisions(el, ids, ready, assets, mode, prepare) {
   if (!loadDecisions) return ready();
-  return withResource(el, () => loadDecisions(ids, assets, mode), ready);
+  return withResource(el, () => {
+    const loading = loadDecisions(ids, assets, mode);
+    return loading && prepare ? loading.then(prepare) : loading;
+  }, ready);
 }
 
 export function withResource(el, load, ready, retrying=false) {

@@ -1,9 +1,10 @@
-import {classes,handClass} from './hand-classes.js';
+import {validSelection} from './equity-route.js';
+import {handClass} from './hand-classes.js';
 import nodes from './data.js';
 import data from './equity.json' with {type:'json'};
 import priced from './priced-replies.json' with {type:'json'};
 import {jointDeal} from './deal-mass.js';
-import {handEffect,inDeal} from './deal-projection.js';
+import {handEffect} from './deal-projection.js';
 import deals from './deals.json' with {type:'json'};
 import {equityNote} from './equity-note.js';
 import {replyChild} from './reply-sizes.js';
@@ -128,12 +129,10 @@ function holds(player,hand,combo){
 }
 
 export function equityPath(id,key,cut,mode='curve',side='0',combo='',price=''){
-  if(!Object.hasOwn(data,id)||!classes.includes(key)||!/^(0|[1-9][0-9]?|100)$/.test(cut)||
-    (!inDeal(mode)&&!['curve','bins'].includes(mode))||!['0','1',0,1].includes(side))return null;
+  if(!Object.hasOwn(data,id)||!validSelection(key,cut,mode,side,combo))return null;
   const path=['equity',id,key,cut];
   if(mode!=='curve'||+side||combo)path.push(mode,side);
   if(combo){
-    if(typeof combo!=='string'||combo.length!==4||handClass(combo)!==key)return null;
     // Strategy links already have the common hands. Only charts allow a
     // sub-cutoff holding, so other tools do not need to load deal slices.
     const compact=Object.values(data[id].players).some(p=>holds(p,key,combo));
@@ -171,6 +170,20 @@ function streetPath(scene,items,child){
   const branches=street.filter(({n})=>!onPath.has(actions(n))&&onPath.has(parentPath(actions(n))))
     .map(item=>({id:item.id,action:describeScene(item).action}));
   return {line:line.map(describeScene),branches};
+}
+
+// During a cold chart load, yield between deals. The immutable marginals
+// are shared with the chart via jointDeal for this document.
+export async function prepareDeals(id,pause){
+  if(!Object.hasOwn(data,id))return;
+  indexScenes();
+  const scene=data[id];
+  const {line}=streetPath(scene,groups.get(groupKey(scene)).items);
+  for(const step of line){
+    await pause();
+    jointDeal(step.id);
+  }
+  await pause();
 }
 
 const percent=n=>(n*100).toFixed(1)+'%';

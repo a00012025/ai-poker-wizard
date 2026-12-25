@@ -21,7 +21,8 @@ for(const n of Object.values(nodes)){
 }
 const link=(title,url)=>'['+title+']('+base+url+'.md)';
 const line=(title,url)=>'- '+link(title,url);
-export const directory=[...names].sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true})).map(([key,label])=>line(label,'index/'+key)).join('\n');
+export const directoryKeys=[...names.keys()].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+export const directory=directoryKeys.map(key=>line(names.get(key),'index/'+key)).join('\n');
 
 function potIndex(){
   const rows=[

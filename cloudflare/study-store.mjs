@@ -85,6 +85,6 @@ export function studyStore(paths,request,unpack,apply,files={},decisionOrder=[],
   return {files,assets,decisions};
 }
 
-function yieldTask(){
+export function yieldTask(){
   return globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
 }

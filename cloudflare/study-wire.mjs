@@ -625,22 +625,29 @@ export function unpackStudy(text,memo,pause){
     const i=start+pool+width*index;
     return text.slice(i,i+width).trimEnd();
   }
-  function readDealRows(offset){
+  function readDealRows(offset,numeric=false){
     const equities=reader(offset);
     const {next}=reader(equities.next()),count=next(),rows=Array(count);
     let key=0;
     for(let i=0;i<count;i++){
       key+=signed(next());
-      rows[i]='["'+cards[Math.floor(key/cards.length)]+cards[key%cards.length]+'",';
+      const combo=cards[Math.floor(key/cards.length)]+cards[key%cards.length];
+      rows[i]=numeric?[combo]: '["'+combo+'",';
     }
-    for(let i=0;i<count;i++)rows[i]+=decimal(next())+',';
+    for(let i=0;i<count;i++){
+      const reach=decimal(next());
+      if(numeric)rows[i].push(+reach);
+      else rows[i]+=reach+',';
+    }
     let units=0;
     for(let i=0;i<count;i++){
       const code=equities.next();
       if(code)units+=signed(code-1);
-      rows[i]+=(code?units/1e9:decimal(equities.next()))+']';
+      const eq=code?units/1e9:decimal(equities.next());
+      if(numeric)rows[i].push(+eq);
+      else rows[i]+=eq+']';
     }
-    return '['+rows.join(',')+']';
+    return numeric?rows:'['+rows.join(',')+']';
   }
   function readSuitRows(offset,count){
     const {next,card}=reader(offset);
@@ -680,7 +687,11 @@ export function unpackStudy(text,memo,pause){
     for(const scene of Object.values(plain[name]||{})){
       for(const player of Object.values(scene.players)){
         const offset=player.rows;
-        if(typeof offset==='number')lazy(player,'rows',()=>decode(offset));
+        if(typeof offset!=='number')continue;
+        lazy(player,'rows',()=>decode(offset));
+        // Snapshot exports keep their exact decimal spelling. Computation
+        // consumes the packed values without joining and re-parsing JSON.
+        if(name==='deals.json')Object.defineProperty(player,'readDeal',{value:()=>decode(offset,true)});
       }
     }
   }

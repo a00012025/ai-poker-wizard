@@ -1,6 +1,8 @@
+import {yieldTask} from '../study-store.mjs';
+import {inDeal} from './equity-route.js';
 import {firstBoard} from './tool-starts.js';
 import {dealPanel,dealControls,dealPlayback} from './deal-panel.js';
-import {pairedView,inDeal,tailMass} from './deal-projection.js';
+import {pairedView,tailMass} from './deal-projection.js';
 import {fraction,dealMethod} from './deal-story.js';
 import {replyViewHTML,pickReply} from './reply-flow.js';
 import {priorPrice,replyChild,replySizes,trailPrice} from './reply-sizes.js';
@@ -14,7 +16,7 @@ import {chartColors,plot} from './particles.js';
 import {shapes} from './postcombo.js';
 import {boardText as face,inlineCards,optionCards,historyText,replay} from './notation.js';
 import {classes,handClass} from './hand-classes.js';
-import {sceneChoices,sameRoute,equityTrail,equityPath} from './equity-lines.js';
+import {prepareDeals,sceneChoices,sameRoute,equityTrail,equityPath} from './equity-lines.js';
 import {comboMass,curveCaution,curveMethod,weightPercent} from './equity-note.js';
 
 export function points(rows){
@@ -275,7 +277,7 @@ function shell(mode,cut){
 }
 
 function withScene(el,id,mode,ready){
-  return withDecisions(el,Object.hasOwn(data,id)?[id]:[],ready,[],mode);
+  return withDecisions(el,Object.hasOwn(data,id)?[id]:[],ready,[],mode,()=>prepareDeals(id,yieldTask));
 }
 
 export function renderSpectrum(el,start=firstBoard,...selection){
@@ -349,6 +351,9 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     $('[data-eq=hand]').value=focus;
     $('.eq-hands').innerHTML=readout(players,focus,combo);
     $('.eq-decision').innerHTML=suitPanel(id,focus,players[side].pos,combo);
+    drawChart();
+  }
+  function drawChart(){
     if(inDeal(mode)){
       const scene=dealPanel(id,mode,side,focus,combo,theme.sides);
       $('.deal-readout').innerHTML=scene.body;
@@ -360,7 +365,7 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
   function choose(next){
     withScene(el,id,next,()=>{
       mode=next;
-      update();
+      update(undefined,true);
     });
   }
   function changeScene(next,previous,after){
@@ -370,16 +375,27 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
       after?.();
     });
   }
-  function update(previous){
+  // One scene has only three distinct projections. Curve/bins share reach
+  // weights, deal/solo also need grid slots, and joint uses legal pair mass.
+  const views=new Map();
+  function update(previous,modeOnly=false){
     const scene=data[id];
     const paired=inDeal(mode);
-    players=pairedView(id,mode,theme.sides);
+    if(!modeOnly)views.clear();
+    const projection=mode==='joint'?'joint':paired?'solo':'curve';
+    if(!views.has(projection))views.set(projection,pairedView(id,mode,theme.sides));
+    const samePlayers=players===views.get(projection);
+    players=views.get(projection);
     $('.eq-cut-label').textContent=paired?
       (mode==='joint'?'達標手牌占所有合法配牌的比例。':'達標手牌占各自範圍的比例。'):
       '整體勝率考慮兩家的合法配牌。達標占比按各家自己的到達權重計算。';
     $('.deal-steps').hidden=$('.deal-readout').hidden=!paired;
     el.querySelectorAll('[data-mode]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.mode===(paired?'deal':mode))));
     el.querySelectorAll('[data-deal-step]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.dealStep===mode)));
+    if(samePlayers){
+      drawChart();
+      return;
+    }
     const notes=[];
     if(previous&&(previous.depth!==scene.depth||previous.line[0]!==scene.line[0])&&previous.board!==scene.board){
       notes.push('這組對抗沒有 '+face(previous.board)+' 的資料，已換成 '+face(scene.board)+'。');
@@ -402,11 +418,17 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     }
     if(!paired)notes.push(curveCaution(id));
     $('.eq-notice').innerHTML=inlineCards(notes.join(''));
+    if(!paired)$('.eq-legend').innerHTML='<small>整體勝率</small>'+players.map(p=>`<b style="--side:${p.color}">${p.pos} ${pct(p.equity/100)}</b>`).join('');
+    if(modeOnly){
+      picker();
+      $('.eq-hands').innerHTML=readout(players,focus,combo);
+      drawChart();
+      return;
+    }
     $('.eq-method').textContent=curveMethod(id);
     const scenes=sceneChoices(id);
     $('.eq-controls').innerHTML=controls(id,scenes);
     $('.eq-line').innerHTML=boardInfo(id,scenes);
-    $('.eq-legend').innerHTML='<small>整體勝率</small>'+players.map(p=>`<b style="--side:${p.color}">${p.pos} ${pct(p.equity/100)}</b>`).join('');
     $('.eq-origin').innerHTML=`<p>${inlineCards(historyText({...scene,actor:replay(scene).next}))}</p>
       <a href="#family-${scene.family}">${families[scene.family]}教學 →</a>　<a href="${scene.url}" target="_blank" rel="noreferrer">GTO Wizard 原解 ↗</a>`;
     $('[data-eq=hand]').innerHTML=classes.map(key=>

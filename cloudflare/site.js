@@ -1,3 +1,5 @@
+import {classes} from './study/hand-classes.js';
+import {equitySegments,validSelection} from './study/equity-route.js';
 import {arcanaStyles} from "./arcana-styles.js";
 import {crystalStyles} from "./crystal-styles.js";
 import {orbitStyles} from "./orbit-styles.js";
@@ -359,6 +361,30 @@ function canonicalLink(htmlPath){
   return `<${SITE_ORIGIN}${htmlPath}>; rel="canonical"`;
 }
 
+const toolCacheControl="public, max-age=3600, s-maxage=604800";
+
+function equityPage(path,head,markdown){
+  const args=path.split('/').slice(3);
+  const [id,key,cut,mode,side,combo,price]=args;
+  const {scenes,assets,combos,html}=EQUITY_INDEX;
+  const missing=()=>sitePage(path,head);
+  if(!equitySegments(args)||!Object.hasOwn(scenes,id)||!validSelection(key,cut,mode,side,combo))return missing();
+  const scene=scenes[id];
+  if(combo){
+    const slot=combos[combo];
+    if(slot===undefined||!(atob(scene.mask).charCodeAt(slot>>3)&(1<<(slot&7))))return missing();
+  }
+  if(price&&!scene.prices[side].includes(price))return missing();
+  if(markdown){
+    if(!head)return null;
+    return studyResponse(null,'text/markdown',200,undefined,false,
+      {'X-Robots-Tag':'noindex',Link:canonicalLink(path)},toolCacheControl);
+  }
+  if(head)return studyResponse(null,'text/html');
+  const hints=scene.files.map(i=>`<link rel="preload" as="fetch" href="${assets[i]}" crossorigin>`).join('');
+  return studyResponse(html.replaceAll('EQUITY_PATH',path).replace('EQUITY_DATA',hints),'text/html');
+}
+
 async function fetchPage(request,env,ctx){
   if(!["GET","HEAD"].includes(request.method)){
     return new Response(null,{status:405,headers:{Allow:"GET, HEAD"}});
@@ -445,8 +471,17 @@ async function fetchPage(request,env,ctx){
       if(asset.status!==200)throw new Error('Missing publication');
       return studyResponse(asset.body,contentType,200,etag,immutable,extra);
     }
-    if(path.startsWith('/study/lesson/')||path.startsWith('/study/styles/'))return studyResponse(null,'text/plain',404);
     if(path.startsWith('/study/')){
+      const markdown=path.endsWith('.md');
+      const route=markdown?path.slice(0,-3):path;
+      const [kind,id,hand,...extra]=route.slice(7).split('/');
+      if(kind==='lesson'||kind==='styles')return studyResponse(null,'text/plain',404);
+      if(!TOOL_ROUTES.includes(kind)||(kind==='spot'&&(!id||extra.length||hand&&!classes.includes(hand))))
+        return sitePage(path,head);
+      if(kind==='equity'){
+        const response=equityPage(route,head,markdown);
+        if(response)return response;
+      }
       const cacheKey=cache?new Request(`${url.origin}/__apw_cache/${CACHE_VERSION}${path}`):null;
       const hit=cacheKey?await cache.match(cacheKey):null;
       if(hit)return cachedResponse(hit,head);
@@ -457,9 +492,9 @@ async function fetchPage(request,env,ctx){
           ?{"X-Robots-Tag":"noindex","Link":canonicalLink(path.slice(0,-3))}
           :{};
         const extra=cache?{...baseExtra,"X-Cache":"MISS"}:baseExtra;
-        const cc="public, max-age=3600, s-maxage=604800";
+        const cc=toolCacheControl;
         const res=studyResponse(page.body,page.type,200,undefined,false,extra,cc);
-        if(!head)storeInCache(cache,ctx,cacheKey,studyResponse(page.body,page.type,200,undefined,false,baseExtra,cc));
+        if(!head&&cache)storeInCache(cache,ctx,cacheKey,studyResponse(page.body,page.type,200,undefined,false,baseExtra,cc));
         return res;
       }
     }
@@ -471,9 +506,13 @@ async function fetchPage(request,env,ctx){
       headers: {"Content-Type": "image/png", "Cache-Control": "public, max-age=86400, s-maxage=604800", "Strict-Transport-Security": HSTS},
     });
   }
+  return sitePage(path,head);
+}
+
+function sitePage(path,head){
   const page = pages.get(path);
   const [title, description, content] = page || ["找不到頁面", "", '<article><h1>找不到頁面</h1><a href="/">回到首頁</a></article>'];
-  return new Response(request.method === "HEAD" ? null : html(path, title, description, content, !!page), {
+  return new Response(head ? null : html(path, title, description, content, !!page), {
     status: page ? 200 : 404,
     headers: {
       "Content-Type": "text/html; charset=utf-8",

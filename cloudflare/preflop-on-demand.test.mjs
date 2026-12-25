@@ -62,3 +62,14 @@ test('the cross-depth comparison selects its same-price neighbor before loading 
   assert.equal(flow.reversal,true);
   assert.ok([left.key,right.key].includes(14));
 });
+
+test('a direct spot preload reads no unrelated default tool selections',()=>{
+  const paths={'meta':'menu','p-spot':'hand'};
+  const chunks=new Proxy({'c30-BTN':'p-spot'},{
+    get(table,id){
+      assert.equal(id,'c30-BTN');
+      return table[id];
+    },
+  });
+  assert.deepEqual(initialAssets(paths,{$chunks:chunks}).direct('/study/spot/c30-BTN/AA'),['menu','hand']);
+});

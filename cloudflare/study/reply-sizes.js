@@ -34,13 +34,13 @@ function price(id){
 
 // At the response node the bettor is bound to the price already paid.
 // The other seat may be choosing a fresh raise from the very same node.
-function lines(id,seat){
+export function replyLines(id,seat){
   if(nodes[id]?.actor===seat)return prices(id);
   return prices(nodes[id]?.parent).filter(line=>line.id===id&&line.hero===seat);
 }
 const matches=(line,key)=>line.id===key||line.code===key;
 export function replyChild(id,seat,key){
-  return lines(id,seat).find(line=>matches(line,key))?.id;
+  return replyLines(id,seat).find(line=>matches(line,key))?.id;
 }
 
 // A new response to a wager the selected hand never makes should not
@@ -97,7 +97,7 @@ function option(line,row){
 // The first published price remains the default for old links whenever
 // reachable. Sort the menu by the solver's action order, independently.
 export function replySizes(id,seat,combo,requested=''){
-  const list=lines(id,seat);
+  const list=replyLines(id,seat);
   if(!list.length||requested&&!list.some(line=>matches(line,requested)))return null;
   const {from}=list[0];
   if(!combo&&list.length===1)return null;

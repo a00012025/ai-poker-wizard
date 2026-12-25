@@ -267,3 +267,17 @@ def test_blind_depth_files_match_the_opening_seat_and_reader_tree(parts, change)
     else:
         with pytest.raises(ValueError):
             deploy_site._manifest(assets)
+
+
+def test_only_complete_listed_tool_directories_are_published(parts):
+    assets = parts["assets"]
+    path = "/study/index/ChipEV-25"
+    assets[path + ".html"] = "<h1>25bb</h1>"
+    assets[path + ".md"] = "# 25bb"
+    with pytest.raises(ValueError):
+        deploy_site._check_assets(assets)
+    assets["/study.md"] += f"\n[25bb](https://ai-poker-wizard.app{path}.md)"
+    deploy_site._check_assets(assets)
+    del assets[path + ".html"]
+    with pytest.raises(ValueError):
+        deploy_site._check_assets(assets)

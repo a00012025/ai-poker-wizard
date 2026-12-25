@@ -36,3 +36,19 @@ test('a late result cannot repaint a newer selection or stop a different panel',
   assert.deepEqual(painted,[4,3]);
   assert.ok(!other.getAttribute('aria-busy'));
 });
+
+test('switching hands while preparing a cold chart cancels its pending paint',async t=>{
+  const el=target(),painted=[];
+  const started=Promise.withResolvers(),resume=Promise.withResolvers();
+  installDemand(([id])=>id==='cached'?null:Promise.resolve());
+  t.after(()=>installDemand(null));
+  const cold=withDecisions(el,['new'],()=>painted.push('new'),[],'curve',()=>{
+    started.resolve('preparing');
+    return resume.promise;
+  });
+  assert.equal(await Promise.race([started.promise,cold.then(()=>'painted')]),'preparing');
+  withDecisions(el,['cached'],()=>painted.push('cached'),[],'curve',()=>assert.fail('warm data'));
+  resume.resolve();
+  await cold;
+  assert.deepEqual(painted,['cached']);
+});

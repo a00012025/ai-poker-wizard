@@ -117,6 +117,10 @@ def _check_assets(assets):
     if not lessons or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9+-]*\.md", page) for page in lessons):
         raise ValueError("Invalid apw-site lesson index")
     pages = {"/study/lesson/" + page[:-3] + ext for page in lessons for ext in (".html", ".md")}
+    directories = re.findall(r"\]\(https://ai-poker-wizard\.app/study/index/([^)]*)\)", assets["/study.md"])
+    if any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]*\.md", page) for page in directories):
+        raise ValueError("Invalid apw-site tool directory")
+    pages.update("/study/index/" + page[:-3] + ext for page in directories for ext in (".html", ".md"))
     extras = assets.keys() - _INDEX - pages - _blind_assets(assets)
     styles = {
         path for path in extras

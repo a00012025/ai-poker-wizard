@@ -20,7 +20,7 @@ import {lessonStudy} from './lesson-study.js';
 import {foldDetails,foldSource} from './fold-window.js';
 import {boardLessonText} from './board-lesson.js';
 import {readingTracks,chapters,articleById,neighbors,nextLabel,unitPosition,openingTrack} from './catalog.js';
-import {directory} from './directory.js';
+import {directory,listing} from './directory.js';
 import {firstFlop,flopLink,flopText} from './flops.js';
 import {bookDepths,bookTitle,ladderPath,stems} from './opening-book.js';
 import {crossText,openingState} from './opening.js';
@@ -144,5 +144,6 @@ export function studyText(path){
     const entry=articleById.get(key);
     return entry?articleText(entry):null;
   }
+  if(path.startsWith('/study/index/'))return listing(path.slice('/study/index/'.length));
   return toolText(path);
 }
