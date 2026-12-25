@@ -11,6 +11,7 @@ const paths=text=>[...text.matchAll(/\]\(https:\/\/ai-poker-wizard\.app\/study\/
 test('the family directory covers each solved decision, all thirteen articles and the separate feature filters',()=>{
   assert.ok(paths(directory).includes('index/flops'));
   const index=listing('flops'),routes=paths(index);
+  assert.match(index.split('### HJ 開池')[1].trimStart().split('\n')[0],/10bb .*0\.9375%/);
   const questions=[...index.matchAll(/\[([^\]]+)\]\([^)]+\/lesson\/family-[^)]+\)/g)].map(m=>m[1]);
   assert.equal(new Set(questions).size,13);
   assert.equal(new Set(routes).size,routes.length);
