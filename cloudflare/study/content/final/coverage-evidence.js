@@ -23,7 +23,7 @@ export const minraise=a=>a.code==='R2';
 export const premium=(ids,h,v)=>seatPremium(tableId(ids),h,v);
 export const edge=(id,h,code='R2')=>gap(id,h,code,'F');
 export const formats=([regular,prize,chip],action,hand)=>[
-  ['ChipEV',pct(chip,action,hand)],['一般賽',pct(regular,action,hand)],['PKO',pct(prize,action,hand)]
+  ['Chip EV',pct(chip,action,hand)],['一般賽',pct(regular,action,hand)],['PKO',pct(prize,action,hand)]
 ];
 export const duel=(h,v)=>[h+' 對 '+v,+(showdown.matrix[classes.indexOf(h)][classes.indexOf(v)]/100).toFixed(1)];
 

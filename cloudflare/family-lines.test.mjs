@@ -12,7 +12,7 @@ const values=family=>chart(family)?.rows.map(r=>r[1]);
 test('the family comparisons preserve actor, street, size denominator and seat order',()=>{
   const comparisons=[
     ['trips',['UTG','LJ','HJ','CO','BTN'],[93.05,75.38,70.73,60.42,56.85]],
-    ['pairHigh',['高疊對 · SB','高疊對 · BB','低疊對 · SB','低疊對 · BB'],[57.53,90.31,69.31,72.59]],
+    ['pairHigh',['高疊牌面 · SB','高疊牌面 · BB','低疊牌面 · SB','低疊牌面 · BB'],[57.53,90.31,69.31,72.59]],
     ['pairLow',['UTG','LJ','HJ','CO','BTN'],[0.99,2.2,1.8,2.78,5.93]],
     ['gap1',['SB 領打','BB 領打'],[21.81,11.8]],
     ['gap2',['小注 · UTG','小注 · BTN','超過四成 · UTG','超過四成 · BTN'],[31.88,30.98,47.71,37.16]],

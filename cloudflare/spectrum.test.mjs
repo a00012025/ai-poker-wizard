@@ -81,7 +81,7 @@ test('the readout separates range equity from the reach above the cutoff, and re
   // Rounding individual hands to whole percentages used to put 79.x into the 80% band.
   const rainbow=cut=>equityInsight('c30-BTN-Ks7d2h','QQ',cut);
   assert.match(rainbow(79),/14\.0%.*15\.0%/);
-  assert.match(rainbow(80),/不到一個百分點/);
+  assert.match(rainbow(80),/不到 1%/);
 });
 
 test('on a double two-tone turn, diamonds and clubs can both have a flush draw',async()=>{

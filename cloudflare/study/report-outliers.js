@@ -61,7 +61,7 @@ export function distribution(m,role,selected,mark){
 
 function structure(board){
   const cards=board.match(/../g),ranks=cards.map(c=>c[0]);
-  const texture=['','三同花','兩同花','彩虹'][new Set(cards.map(c=>c[1])).size];
+  const texture=['','同花面','聽花面','彩虹'][new Set(cards.map(c=>c[1])).size];
   const paired=ranks.find((r,i)=>ranks.indexOf(r)!==i);
   const rank=!paired?ranks[0]+' 高':new Set(ranks).size===1?'三條 '+paired:'一對 '+paired;
   return rank+'的'+texture+'面';
@@ -90,7 +90,7 @@ function madeText(hand,a,b){
   if(x.straight&&y.next.length)return change+'，'+drawText(y)+'。';
   const removed=a.match(/../g).filter(c=>!b.includes(c));
   if(removed.length===1&&knownWeight(left)<knownWeight(right)-.01&&y.made==='高牌'){
-    return change+`。公牌少了一張 ${removed[0][0]}，原本被擋掉的 ${name} 又能出現，組數反而增加。`;
+    return change+`。公共牌少了一張 ${removed[0][0]}，原本被擋掉的 ${name} 又能出現，組數反而增加。`;
   }
   return change+'。';
 }
@@ -129,21 +129,21 @@ function handChange(d){
     out.push(`${reverse.name} 剛好相反，在 ${boardText(b)} ${x.made==='高牌'?'只剩':'成了'}${x.made}。這個牌面上，${amounts.join('，')}。`);
   }
   const {aggressor,price,caller}=d.arrivals;
-  out.push(`組數依翻前 ${aggressor} 加到 ${price}bb、${caller} 跟注的頻率估算，已扣掉公牌擋住的組合，還沒按 ${d.oopSeat} 的過牌策略篩選。`);
+  out.push(`組數依翻前 ${aggressor} 加到 ${price}bb、${caller} 跟注的頻率估算，已扣掉公共牌擋住的組合，還沒按 ${d.oopSeat} 的過牌策略篩選。`);
   return out;
 }
 
 function change(label,n){
   if(delta(n)<.01)return label+'接近不變';
-  return label+(n>0?'多':'少')+'了 '+delta(n)+' 個百分點';
+  return label+(n>0?'多':'少')+'了 '+delta(n)+'%';
 }
 
 function reading(d){
   const {item:b,peer:a,flat,focus}=d;
-  if(flat)return ['三個例子的下注率在報表精度內相同。這一組看不出明顯的頻率差距，不能據此推斷每張翻牌都用相同的底牌下注。'];
+  if(flat)return ['三個例子的下注頻率在報表精度內相同。這一組看不出明顯的頻率差距，不能據此推斷每張翻牌都用相同的底牌下注。'];
   const bet=b.bet-a.bet,small=b.small-a.small,large=big(b)-big(a),eq=b.eq-a.eq;
   const changeSize=large*small<0&&Math.min(delta(large),delta(small))>=.25;
-  const first=changeSize&&Math.abs(large)>Math.abs(small)?['超過四成池的下注',large,'小注',small]:['小注',small,'超過四成池的下注',large];
+  const first=changeSize&&Math.abs(large)>Math.abs(small)?['超過 40% 底池的下注',large,'小注',small]:['小注',small,'超過 40% 底池的下注',large];
   const sizes=change(first[0],first[1])+'，'+change(first[2]+(changeSize?'反而':''),first[3])+'。';
   const direction=bet*eq<0&&Math.min(delta(eq),delta(bet))>=.25?'勝率較高的牌面，反而下得較少。':'';
   const swapped=(a,b)=>boardText(a.board.match(/../g).find(c=>!b.board.includes(c)));
@@ -152,28 +152,28 @@ function reading(d){
   const narrow=width(d)===1?'全部翻牌都落在同一個區間。':'';
   return [
     narrow+move+'，'+change('下注',bet)+'。',
-    sizes+`這一方的整體勝率從 ${pct(a.eq)} 變成 ${pct(b.eq)}。${direction}`,
+    sizes+`這一方的平均勝率從 ${pct(a.eq)} 變成 ${pct(b.eq)}。${direction}`,
     ...handChange(d)
   ].filter(Boolean);
 }
 
-const method='每張翻牌按等價的實體花色組合數加權。用原始下注率分組，最後一格含 100%。小注不超過四成池。各尺寸都以當下完整範圍為分母，沒有另外按過牌率加權。';
-const caveat='報表的下注率代表整段範圍，無法據此確認單手打法，或只憑這兩張翻牌斷定下注率改變的原因。';
+const method='每張翻牌按等價的實體組合數加權。用原始下注頻率分組，最後一格含 100%。小注不超過 40% 底池。各尺寸都以當下完整範圍為分母，沒有另外按過牌率加權。';
+const caveat='報表的下注頻率代表整段範圍，無法據此確認單手打法，或只憑這兩張翻牌斷定下注頻率改變的原因。';
 const description=d=>`${d.position} · ${families[d.family]} · ${countWords(d.count)} 種實體翻牌`;
 const amount=(d,i)=>pct(100*d.bins[i]/d.count);
-const binLabel=(d,i)=>`下注率 ${edges(i)}，${countWords(d.bins[i])} 種，占 ${amount(d,i)}`;
-const sizeText=x=>`小注 ${pct(x.small)}，超過四成池 ${pct(big(x))}，過牌 ${pct(100-x.bet)}`;
+const binLabel=(d,i)=>`下注頻率 ${edges(i)}，${countWords(d.bins[i])} 種，占 ${amount(d,i)}`;
+const sizeText=x=>`小注 ${pct(x.small)}，超過 40% 底池 ${pct(big(x))}，過牌 ${pct(100-x.bet)}`;
 const title=(d,k)=>d.flat?'同頻例子':spreadNames[k];
-const selection=d=>d.selected==='all'?'先看下注率分布橫跨最多區間的一組。':'';
+const selection=d=>d.selected==='all'?'先看下注頻率分布橫跨最多區間的一組。':'';
 
 export function spreadText(d,linkFor){
   const examples=d.picks.map(k=>{
     const x=d.rows[k];
-    return `- [${title(d,k)} · ${boardText(x.board)}](${linkFor(k)})　下注 ${pct(x.bet)}，${sizeText(x)}，整體勝率 ${pct(x.eq)}。`;
+    return `- [${title(d,k)} · ${boardText(x.board)}](${linkFor(k)})　下注 ${pct(x.bet)}，${sizeText(x)}，平均勝率 ${pct(x.eq)}。`;
   });
   return [
-    '## 同一家族的下注率分布',
-    selection(d)+description(d)+'，平均下注率 '+pct(d.average)+'。',
+    '## 同一家族的下注頻率分布',
+    selection(d)+description(d)+'，平均下注頻率 '+pct(d.average)+'。',
     method,
     d.bins.map((n,i)=>'- '+binLabel(d,i)).join('\n'),
     examples.join('\n'),
@@ -183,7 +183,7 @@ export function spreadText(d,linkFor){
 
 export function spreadPanel(open){
   return `<style>${spreadCss}</style><details data-spread-panel class="rsp"${open?' open':''}>
-    <summary>同一家族裡，下注率能差多少？</summary>
+    <summary>同一家族裡，下注頻率能差多少？</summary>
     <div class="rsp-body"></div>
   </details>`;
 }
@@ -195,9 +195,9 @@ function histogram(d){
     ${n?`<i style="height:${100*n/max}%"></i>`:''}</button>`).join('');
   return `<section class="rsp-plot">
     <div class="rsp-label"><b>翻牌數量</b><span>平均下注 ${pct(d.average)}</span></div>
-    <div class="rsp-bars" role="group" aria-label="依下注率分組，方向鍵可切換區間"
+    <div class="rsp-bars" role="group" aria-label="依下注頻率分組，方向鍵可切換區間"
       style="--mean:${d.average}%">${bars}</div>
-    <div class="rsp-axis"><span>0%</span><span>下注率 50%</span><span>100%</span></div>
+    <div class="rsp-axis"><span>0%</span><span>下注頻率 50%</span><span>100%</span></div>
     <output aria-live="polite">${binLabel(d,d.peak)}</output>
   </section>`;
 }
@@ -228,7 +228,7 @@ function compareExamples(d,expanded=false){
     <div class="rsp-pair" style="--small:${raiseShade(0,2)};--large:${actionColors.raise};--pass:${actionColors.call}">
       ${d.flat?'':sizeBar(d.peer,title(d,anchor))}
       ${sizeBar(d.item,title(d,d.focus))}
-      <div class="rsp-key"><span>小注</span><span>超過四成池</span><span>過牌</span></div>
+      <div class="rsp-key"><span>小注</span><span>超過 40% 底池</span><span>過牌</span></div>
     </div>
   </div>
   <div class="rsp-insight" aria-live="polite">
@@ -246,16 +246,16 @@ function content(d){
   const family=Object.entries(families).map(([f,label])=>
     `<option value="${f}"${d.family===f?' selected':''}>${label}</option>`).join('');
   return `<div class="rsp-header">
-    <select data-spread-family aria-label="比較翻牌家族">${family}</select>
+    <select data-spread-family aria-label="比較翻牌類型">${family}</select>
     <div>${d.context}<small>${d.position} · ${countWords(d.count)} 種實體翻牌</small></div>
     ${d.selected==='all'?`<small>${selection(d)}</small>`:''}
   </div>
   <div class="rsp-grid">${histogram(d)}<div class="rsp-result">${compareExamples(d)}</div></div>
   <small>${caveat}</small>
   <details class="compare-note"><summary>怎麼看這張圖？</summary>
-    高度代表落在這段下注率的翻牌數。點長條或用方向鍵查看占比。${method}
-    「接近平均」選的是最接近家族平均下注率的牌面。
-    ${d.rows.matched?'「只換一張」從最低或最高下注率的例子出發，保留兩張牌與花色關係，換一張點數，挑出下注率相差最大的一組。':''}
+    高度代表落在這段下注頻率的翻牌數。點長條或用方向鍵查看占比。${method}
+    「接近平均」選的是最接近家族平均下注頻率的牌面。
+    ${d.rows.matched?'「只換一張」從最低或最高下注頻率的例子出發，保留兩張牌與花色關係，換一張點數，挑出下注頻率相差最大的一組。':''}
     ${d.flow?flowMethod:''}
   </details>`;
 }

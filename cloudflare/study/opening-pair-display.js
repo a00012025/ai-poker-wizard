@@ -51,7 +51,7 @@ function ladderLinks({seat,depth},hand){
 
 function movement({moves,common,net,reader,change}){
   return `<div class="op-swaps">
-    <b>非全下開池率${change}</b>
+    <b>非全下開池頻率${change}</b>
     <p>從 Multi 換到 Single，重疊 ${common} 組，${net}。點選下方變化最大的手牌看細節。</p>
     ${moves.map(m=>`<div class="op-move"><span>${m.label} <b>${m.count}</b> 組</span>
       ${m.picks.map(p=>`<button type="button" data-pair-hand="${p.hand}" aria-pressed="${p.hand===reader.hand}"
@@ -67,17 +67,17 @@ export function openingPairFigure(model){
   const keys=handLines(books[0],hand).map(r=>
     `<span style="--chip:${r.color}">${r.kind==='open'?'加注':r.label}</span>`);
   return `<figure class="opening-pair" data-view="multi">
-    <figcaption><strong>${seat} 開池 · ${depth}bb</strong><span>八人等碼 · ChipEV</span></figcaption>
+    <figcaption><strong>${seat} 開池 · ${depth}bb</strong><span>8 人桌對稱碼量 · Chip EV</span></figcaption>
     <div class="op-layout">
       <div class="op-choose" role="group" aria-label="切換開池範圍">
-        <span>全範圍的非全下開池率 · 點選切換</span>
+        <span>全範圍的非全下開池頻率 · 點選切換</span>
         ${totals.map((t,i)=>`<button type="button" data-pair-book="${t.book}" aria-pressed="${!i}">
           <b>${bookTitle(t.book)}</b><span>${t.price}bb</span><strong>${t.rate}</strong>
           ${t.others.map(a=>`<small style="--chip:${actionColors[a.kind]}">${a.text}</small>`).join('')}
         </button>`).join('')}
       </div>
       <div class="op-map">
-        <div class="hand-matrix range-actions" role="group" aria-label="Multi Size 起手牌範圍">${openingGrid(books[0],hand)}</div>
+        <div class="hand-matrix range-actions" role="group" aria-label="Multi Size 手牌範圍">${openingGrid(books[0],hand)}</div>
         <div class="op-key">${keys.join('')}</div>
       </div>
       <div class="op-lock">
@@ -119,7 +119,7 @@ function enablePair(root,data){
     cells??=classes.map(h=>books.map(b=>openingCell(b,h)));
     root.dataset.view=name;
     tabs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.pairBook===name));
-    map.setAttribute('aria-label',bookTitle(name)+' 起手牌範圍');
+    map.setAttribute('aria-label',bookTitle(name)+' 手牌範圍');
     cells.forEach(([first,second],i)=>{
       const cell=map.children[i],next=name==='multi'?first:second;
       if(first.label!==second.label)cell.setAttribute('aria-label',next.label);

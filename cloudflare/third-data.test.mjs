@@ -34,7 +34,7 @@ test('the study index exposes the same pair of SB decisions to readers of the co
   for(const [,route] of index.matchAll(/\((?:https:\/\/ai-poker-wizard\.app)(\/study\/third\/[^)]+)\.md\)/g))
     assert.ok(studyText(route),route);
   const text=studyText(path+'/8026');
-  for(const item of ['CO','SB','10bb','ICM','ChipEV','18.9','16.6'])assert.ok(text?.includes(item),item);
+  for(const item of ['CO','SB','10bb','ICM','Chip EV','18.9','16.6'])assert.ok(text?.includes(item),item);
   // Solver permalinks carry the action line in query parameters.
   assert.match(text,/https:\/\/app\.gtowizard\.com\/solutions/);
   assert.doesNotMatch(text.replace(/\]\(https:[^)]+\)/g,']'),/F-F-|cold-11601/);

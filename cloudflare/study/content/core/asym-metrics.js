@@ -2,7 +2,7 @@ import nodes from '../../data.js';
 import {pct,handEV,gap} from '../../frequency.js';
 import {handFrequency} from '../../hand-classes.js';
 
-export const tags=['翻前','ChipEV','非對稱'];
+export const tags=['翻前','Chip EV','非對稱'];
 
 function actionIndex(id,code){
   const i=nodes[id].actions.findIndex(a=>a.code===code);

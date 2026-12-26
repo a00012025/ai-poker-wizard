@@ -36,7 +36,7 @@ test('nonuniform stacks stay in the same scenario across actors',()=>{
 
 test('blind branches isolate limp from open and ignore earlier folds',()=>{
   const group=study.drill('b','bc30-C-R3.5');
-  assert.equal(group.row.first,'SB 補盲');
+  assert.equal(group.row.first,'SB limp');
   assert.ok(group.choices.first.includes('SB 加注'));
   assert.equal(group.change('setup','50bb'),'bc50-C-R3.5');
   assert.equal(study.drill('b','br-c40-SB-C-R6').change('setup','30bb'),'bc30-C-R6');
@@ -85,7 +85,7 @@ test('blind battle share keeps the hand across both adjacent decisions',()=>{
   const parts=['extra','b','bc30-C-R3.5','A5s'];
   assert.deepEqual(study.extraPreset(parts),{kind:'b',id:parts[2],hand:'A5s'});
   const text=study.extraText(parts);
-  assert.match(text,/SB 補盲/);
+  assert.match(text,/SB limp/);
   assert.match(text,/跟注.*100\.00%.*1\.660/);
   assert.ok(text.includes('extra/b/c30-BB-limp/A5s.md'));
   assert.ok(text.includes('extra/b/bc30-C-R3.5-RAI/A5s.md'));

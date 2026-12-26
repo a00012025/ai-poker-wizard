@@ -8,14 +8,14 @@ import {mountRotation} from './seat-rotation.js';
 
 export {pair,rivals};
 
-const shapeName={SYMMETRIC:'等碼',ASYMMETRIC_NEAR:'相近',ASYMMETRIC_FAR:'分散',ASYMMETRIC_BIGSTACK:'大碼領先'};
-const shapes=Object.fromEntries(Object.entries(shapeName).map(([k,v])=>[k,k==='SYMMETRIC'?v:'非等碼 · '+v]));
-const tracks={equal:'八人等碼',near:shapes.ASYMMETRIC_NEAR,far:shapes.ASYMMETRIC_FAR};
+const shapeName={SYMMETRIC:'對稱碼量',ASYMMETRIC_NEAR:'相近',ASYMMETRIC_FAR:'分散',ASYMMETRIC_BIGSTACK:'大碼領先'};
+const shapes=Object.fromEntries(Object.entries(shapeName).map(([k,v])=>[k,k==='SYMMETRIC'?v:'非對稱碼量 · '+v]));
+const tracks={equal:'8 人桌對稱碼量',near:shapes.ASYMMETRIC_NEAR,far:shapes.ASYMMETRIC_FAR};
 const hasLines=t=>!!Object.keys(t.lines||{}).length;
 const comparisons=['open','replies','fields'];
 const mean=t=>+(t.stacks.reduce((a,b)=>a+b,0)/8).toFixed(2);
-const labels={rp:'風險溢價 RP',bf:'泡沫係數 BF'};
-const unit=metric=>metric==='rp'?'百分點':'倍';
+const labels={rp:'風險溢價 RP',bf:'泡泡係數 BF'};
+const unit=metric=>metric==='rp'?'%':'倍';
 const fmt=(x,metric)=>!Number.isFinite(x)?'—':metric==='rp'?(x*100).toFixed(1):x.toFixed(2);
 const unitLabel=metric=>labels[metric]+'（'+unit(metric)+'）';
 const stage=t=>t.stage==='FT'?'決賽桌':t.remaining<32?'最後 '+t.remaining+' 人':'剩 '+t.remaining+' 人 · '+(100*t.remaining/t.field)+'%';
@@ -125,7 +125,7 @@ function duel(t,state){
         <strong>${fmt(p,metric)}</strong><small>${unit(metric)}</small></div></div>`;
   });
   return `<section class="risk-card">
-    <h3>${metric==='rp'?'打光時，比 ChipEV 多需要多少勝率？':'輸掉的獎金期望是贏到的幾倍？'}</h3>
+    <h3>${metric==='rp'?'打光時，比 Chip EV 多需要多少勝率？':'輸掉的獎金期望是贏到的幾倍？'}</h3>
     <div class="risk-both">${sides[0]}<button type="button" data-reverse aria-label="交換視角" title="交換視角">⇄</button>${sides[1]}</div>
     <p>${exposure(t,h,v)}其他六家裡，最短的有 ${short}bb。</p>
     <small>先忽略盲注和死錢。${short<Math.min(a,b)?'若這家短碼先出局，兩人都有機會多拿一階獎金。':''}</small>
@@ -150,7 +150,7 @@ function selector(t,state,final){
     return [x.id,`${i+1} · 均 ${mean(x)}bb · ${Math.min(...x.stacks)}–${Math.max(...x.stacks)}bb${hint}`];
   }));
   const shapeOptions=Object.fromEntries(Object.entries(shapes).filter(([k])=>finalTables(tables,t.field,k,state.coverage).length));
-  const coverage=Object.fromEntries(Object.entries({all:'全部配置',lines:'附翻前策略',open:'開池與 ChipEV',replies:'同價防守',fields:'200 人與千人'})
+  const coverage=Object.fromEntries(Object.entries({all:'全部配置',lines:'附翻前策略',open:'開池與 Chip EV',replies:'同價防守',fields:'200 人與千人'})
     .filter(([k])=>finalTables(tables,t.field,'all',k).length));
   return `${selectControl(t,'field','參賽人數',{1000:'1,000 人',200:'200 人'})}
     ${selectControl(state,'shape','籌碼分布',{all:'全部',...shapeOptions})}
@@ -161,7 +161,7 @@ function selector(t,state,final){
 function shortcut(t){
   if(!hasLines(t))return '';
   const {openings,open,replies,fields}=finalCoverage(t);
-  const entries=open===openings?open+' 席開池對照 ChipEV':openings+' 席開池'+(open?'，其中 '+open+' 席對照 ChipEV':'');
+  const entries=open===openings?open+' 席開池對照 Chip EV':openings+' 席開池'+(open?'，其中 '+open+' 席對照 Chip EV':'');
   const items=[openings&&entries,replies&&replies+' 組同價防守',fields&&'200 人與千人賽'].filter(Boolean);
   return `<button class="ft-shortcut" type="button" data-compare-final>
     ${items.length?items.join(' · '):'查看這桌的翻前策略'} ↓</button>`;
@@ -169,13 +169,13 @@ function shortcut(t){
 
 function lesson(final,t){
   const title=final?'決賽桌的全下壓力':t.track?'從泡沫期到決賽桌':'泡沫期的全下壓力';
-  return `<div class="eyebrow">ICM　／　${final?'八人桌':'千人賽'}</div><h1>${title}</h1>`;
+  return `<div class="eyebrow">ICM　／　${final?'8 人桌':'千人賽'}</div><h1>${title}</h1>`;
 }
 
 function explanation(){
-  return `<details class="risk-extra" data-panel="guide"><summary>怎麼讀風險溢價和泡沫係數？</summary>
-    <p>ICM 用各家籌碼估算獎金期望。泡沫係數（Bubble factor，BF）是打光輸掉的獎金期望除以贏到的獎金期望。風險溢價（Risk premium，RP）是跟 ChipEV 相比，打平所需勝率多出的百分點。</p>
-    <p>假設等額對賭、沒有死錢，輸了損失 2，贏了只多 1，BF 就是 2。打平要贏 2 ÷ 3，約 66.7%，比 50% 多 16.7 個百分點。實際底池有盲注，也可能還有人沒表態，不能直接把 RP 加到每一次跟注的底池賠率上。</p>
+  return `<details class="risk-extra" data-panel="guide"><summary>怎麼讀風險溢價和泡泡係數？</summary>
+    <p>ICM 用各家籌碼估算獎金期望。泡泡係數（Bubble factor，BF）是打光輸掉的獎金期望除以贏到的獎金期望。風險溢價（Risk premium，RP）是跟 Chip EV 相比，打平所需勝率的差額。</p>
+    <p>假設等額對賭、沒有死錢，輸了損失 2，贏了只多 1，BF 就是 2。打平要贏 2 ÷ 3，約 66.7%，比 50% 多 16.7%。實際底池有盲注，也可能還有人沒表態，不能直接把 RP 加到每一次跟注的底池賠率上。</p>
     <a href="#icm-price">看三人算例 →</a></details>`;
 }
 

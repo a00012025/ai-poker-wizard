@@ -40,7 +40,7 @@ import nodes from "./study/nodes.json" with {type:"json"};
 
 test("postflop stories use only ChipEV and distinguish group means from individual leads", () => {
   for (const s of stories.filter(s=>s.tags.some(t=>["Flop","Turn"].includes(t)))) {
-    assert.ok(s.tags.includes("ChipEV"),s.id);
+    assert.ok(s.tags.includes("Chip EV"),s.id);
     assert.doesNotMatch(JSON.stringify(s),/ICM|PKO|決賽桌/i);
   }
   const means={}, peaks={};
@@ -65,7 +65,7 @@ test("two pair compares the same raise and call in the LJ ChipEV tree",()=>{
 test("the two squeeze candidates make second and top pair on 8-5-2",()=>{
   const lesson=stories.find(s=>s.id==='squeeze');
   const board=lesson.sections.at(-1).paragraphs.join(' ');
-  assert.match(board,/K5o[^。]*第二對/);
+  assert.match(board,/K5o[^。]*中對/);
   assert.match(board,/K8o[^。]*頂對/);
   assert.doesNotMatch(board,/底對/);
 });
@@ -88,7 +88,7 @@ test("the opener compares a call to folding while BTN compares getting called to
     [stack+"bb · BTN 想被接",percent((stack+4.5)/pot(stack))],
   ]));
   assert.deepEqual(chartRows("short-ace",2,"bb"),[
-    ["全蓋",2+2.5],...stacks.map(stack=>[stack+"bb 被接",+(.55*pot(stack)-stack).toFixed(3)]),
+    ["全部棄牌",2+2.5],...stacks.map(stack=>[stack+"bb 被接",+(.55*pot(stack)-stack).toFixed(3)]),
   ]);
 });
 

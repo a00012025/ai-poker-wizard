@@ -16,7 +16,7 @@ export function smallLesson(slug,matchup,focus,{depths=[],extra=[],seat='SB',tag
   });
   return {
     id:'small-depth-'+slug,matchup,focus,
-    tags:['ChipEV','SRP','SB','BB',...lines.map(m=>m.depth+'bb'),...tags],
+    tags:['Chip EV','SRP','SB','BB',...lines.map(m=>m.depth+'bb'),...tags],
     nodeIds:[...path,...extra],
     ...(seat==='SB'?{replayFrom:opening(matchup)}:{}),...body
   };

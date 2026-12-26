@@ -40,7 +40,7 @@ function explainMean([first,next],actor){
     const direction=i===0?'拉低':'拉高';
     const points=n=>(Math.abs(n)/10).toFixed(1);
     const label=i===0?'不到 25%':'至少 75%';
-    return '勝率'+label+' 的牌在 A 把平均'+direction+' '+points(first[i])+' 個百分點，在 B '+direction+' '+points(next[i])+' 個百分點。';
+    return '勝率'+label+' 的牌在 A 把平均'+direction+' '+points(first[i])+'%，在 B '+direction+' '+points(next[i])+'%。';
   }
   return '把 '+actor+' 的每手牌跟平分底池相比。'+phrase(0)+phrase(1);
 }
@@ -77,7 +77,7 @@ function observation(side,other,rows,data){
   const bets=data.map(d=>d[3]);
   const covered=bets.every(n=>n!==null);
   if(covered&&Math.abs(difference(bets))>=50&&Math.min(...top)>=10){
-    notes.push(name+' 拿到勝率至少 75% 的牌後，下注率從 '+value(bets[0])+' 變成 '+value(bets[1])+'。');
+    notes.push(name+' 拿到勝率至少 75% 的牌後，下注頻率從 '+value(bets[0])+' 變成 '+value(bets[1])+'。');
   }
   return {title,notes,extra,covered};
 }
@@ -107,11 +107,11 @@ function compare(a,b){
     ...extra,
     '每條路線都從當下兩家的完整範圍出發。兩手底牌的到達權重相乘，排除撞牌，再按合法配牌的總重換算。各自加總為 100%，占比減少不一定代表組數減少。',
     '按每手對上另一家範圍的攤牌勝率分組，平分底池各算一半。剛好 25%、50%、75% 歸到較高那段。各項分開取到小數一位，加總可能有尾差。',
-    '某段對平均勝率的影響，等於該段占比乘上段內平均勝率和 50% 的差。例如勝率 10% 的牌占整體 5%，就把平均拉低 2 個百分點。',
-    '成牌只算兩張底牌和四張公牌裡最好的五張，每手只算一次。葫蘆以上包含四條和同花順。'+
-      (rows.some(r=>paired(r.board))?'公牌成對時，手裡沒配到也可能已經有一對。':''),
-    covered?'分段下注率只看當下行動者，包含全下。按該段有行動明細的合法配牌權重估算，A 和 B 各涵蓋該段至少 99.5%。這和直接看整個範圍的下注率，分母不同。':
-      '至少一邊沒有勝率達 75% 的牌，或該段行動明細的涵蓋率不到 99.5%，因此不比較這段的下注率。',
+    '某段對平均勝率的影響，等於該段占比乘上段內平均勝率和 50% 的差。例如勝率 10% 的牌占整體 5%，就把平均拉低 2%。',
+    '成牌只算兩張底牌和四張公共牌裡最好的五張，每手只算一次。葫蘆以上包含四條和同花順。'+
+      (rows.some(r=>paired(r.board))?'公共牌成對時，手裡沒配到也可能已經有一對。':''),
+    covered?'分段下注頻率只看當下行動者，包含全下。按該段有行動明細的合法配牌權重估算，A 和 B 各涵蓋該段至少 99.5%。這和直接看整個範圍的下注頻率，分母不同。':
+      '至少一邊沒有勝率達 75% 的牌，或該段行動明細的涵蓋率不到 99.5%，因此不比較這段的下注頻率。',
   ];
   return {columns,labels,step,title,notes,guide,axis,actor};
 }

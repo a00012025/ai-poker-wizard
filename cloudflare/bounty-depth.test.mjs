@@ -115,7 +115,7 @@ test('complete PKO responses no longer claim that some frequencies came from a r
     const allowed=classes.filter((h,j)=>n.mass[j]>0);
     assert.ok(allowed.length>0&&allowed.every(h=>Number.isFinite(n.hands[h]?.freq[i])),point);
     const body=lessons.find(l=>l.id===id).sections[section].paragraphs.join(' ');
-    assert.doesNotMatch(body,/取整|約略比例|5 個百分點/,id);
+    assert.doesNotMatch(body,/取整|約略比例|5% 一格/,id);
   }
 });
 

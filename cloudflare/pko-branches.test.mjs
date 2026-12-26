@@ -57,7 +57,7 @@ test('the 44 reshove over CO already exists in both non-bounty counterparts',()=
     return Math.round(100*n.hands['44'].freq[i]);
   });
   assert.deepEqual(rates,[73,100,100]);
-  const comparison=lesson('pko-cover').sections[3].paragraphs.find(p=>p.includes('ChipEV')&&p.includes('44'));
+  const comparison=lesson('pko-cover').sections[3].paragraphs.find(p=>p.includes('Chip EV')&&p.includes('44'));
   assert.ok(comparison?.includes(rates[0]+'%')&&comparison.includes('24bb'));
 });
 

@@ -40,7 +40,7 @@ export function lesson(slug,examples,{tags,extraHands,...body}){
   };
   return {
     id:'opener-btn-'+slug,matchup,focus,focusByNode,nodeIds:Object.keys(focusByNode),
-    tags:[...new Set(['ChipEV','SRP','BTN',...examples.flatMap(([m])=>[m.opener,m.depth+'bb']),...tags])],
+    tags:[...new Set(['Chip EV','SRP','BTN',...examples.flatMap(([m])=>[m.opener,m.depth+'bb']),...tags])],
     ...body
   };
 }

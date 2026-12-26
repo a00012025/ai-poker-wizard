@@ -21,7 +21,7 @@ export const spr=m=>(m.depth-Number(m.line.split('-').filter(c=>c.startsWith('R'
 const display={all:'全部翻牌',...families};
 const reasons={no_solution:'未取得完整解',incomplete:'部分牌面缺解',mismatch:'位置或底池不符'};
 const types=['SRP','3bet','4bet'];
-const potNames={SRP:'單加注底池', '3bet':'3bet pot','4bet':'4bet pot'};
+const potNames={SRP:'單次加注底池', '3bet':'3bet pot','4bet':'4bet pot'};
 const pct=x=>x.toFixed(1)+'%';
 const get=(s,a=s.opener,b=s.defender)=>lookup(matches,s.depth,s.pot,a,b);
 const empty='尚未收錄這條單挑翻後行動線';
@@ -32,7 +32,7 @@ export function reportSample(family){
 }
 
 const palette=metric=>metric==='eq'?'eq':'raise';
-const shift=x=>Math.abs(x)<.05?'幾乎不變':(x>0?'上升':'下降')+' '+Math.abs(x).toFixed(1)+' 個百分點';
+const shift=x=>Math.abs(x)<.05?'幾乎不變':(x>0?'上升':'下降')+' '+Math.abs(x).toFixed(1)+'%';
 
 export function raiseNote(m){
   return rareRaiseNote(rareRaise(m));
@@ -57,9 +57,9 @@ export function reportTrend(m,role,family,metric){
   const a=reversal?rows[rows.indexOf(reversal)-1]:first,b=reversal||last;
   const headline=a.key+' → '+b.key+'，'+metrics[metric]+(reversal?'反而':'')+shift(b.value-a.value);
   const large=x=>x.g.bet-x.g.small;
-  let detail=metric==='eq'?`對照下注率，從 ${pct(a.g.bet)} 變成 ${pct(b.g.bet)}。${(a.g.bet-b.g.bet)*(a.value-b.value)<0?'整體勝率和下注頻率往相反方向移動。':''}`:
-    `小注${shift(b.g.small-a.g.small)}，超過四成池的下注${shift(large(b)-large(a))}。`;
-  if(metric==='small')detail=`總下注率 ${ratePair(a.g.bet,b.g.bet)}。超過四成池的下注${shift(large(b)-large(a))}。`;
+  let detail=metric==='eq'?`對照下注頻率，從 ${pct(a.g.bet)} 變成 ${pct(b.g.bet)}。${(a.g.bet-b.g.bet)*(a.value-b.value)<0?'平均勝率和下注頻率往相反方向移動。':''}`:
+    `小注${shift(b.g.small-a.g.small)}，超過 40% 底池的下注${shift(large(b)-large(a))}。`;
+  if(metric==='small')detail=`總下注頻率 ${ratePair(a.g.bet,b.g.bet)}。超過 40% 底池的下注${shift(large(b)-large(a))}。`;
   const thin=rows.filter(r=>r.rare).sort((x,y)=>x.rare.rate-y.rare.rate)[0];
   const context=thin?`先看翻前。${thin.key} 這一組，${thin.rare.seat} 加到 ${thin.rare.price}bb 的頻率只有 ${fineRate(thin.rare.rate)}。同樣的尺寸，可能只剩極少數組合。`:
     reversal?`從 ${first.key} 到 ${last.key}，整體是 ${ratePair(first.value,last.value)}。中間這兩個位置卻往另一邊走。`:
@@ -83,7 +83,7 @@ function explain(s,m,subset){
   const warning=raiseNote(m);
   const play=initiative(m)===actor?'c-bet':role==='oop'?'donk bet':'面對過牌下注';
   const diff=g[metric]-groups.all[metric];
-  const delta=Math.abs(diff)<.05?'相近':(diff>=0?'高':'低')+' '+Math.abs(diff).toFixed(1)+' 個百分點';
+  const delta=Math.abs(diff)<.05?'相近':(diff>=0?'高':'低')+' '+Math.abs(diff).toFixed(1)+'%';
   const more=family!=='all'?`<a href="#family-${family}">回到${display[family]}的基礎課 →</a>`:'';
   const title=role==='ip'?m.oop.actor+' 過牌後，輪到 '+actor:actor+' 先行';
   return `<div class="eyebrow">${title} · ${play}</div>
@@ -92,11 +92,11 @@ function explain(s,m,subset){
     <h3>${display[family]} · ${actor} 的${metrics[metric]}</h3>
     <strong class="report-figure">${pct(g[metric])}</strong>
     ${family==='all'?'':`<small>${delta==='相近'?'與':'比'}同一位置在所有牌面的平均值${delta}。</small>`}
-    ${facts([['過牌',1-g.bet/100,actionColors.call],['小注',g.small/100,raiseShade(0,2)],['大於四成池',(g.bet-g.small)/100,actionColors.raise]])}
+    ${facts([['過牌',1-g.bet/100,actionColors.call],['小注',g.small/100,raiseShade(0,2)],['大於 40% 底池',(g.bet-g.small)/100,actionColors.raise]])}
     <small>小注指下注不超過四成底池。三項比例都以當下的完整範圍計算。</small>
     ${note('翻前怎麼走到這裡？',`${historyText(m)}。翻牌底池 ${m.potBb}bb，SPR ${spr(m).toFixed(2)}。這組涵蓋 ${sample}。`)}
     <div class="mini">${preview(g.board)}</div>
-    <a target="_blank" rel="noreferrer" href="${url.replace('BOARD',g.board)}">這張牌面的下注率為 ${pct(g.exampleBet)} ↗</a>${more}`;
+    <a target="_blank" rel="noreferrer" href="${url.replace('BOARD',g.board)}">這張牌面的下注頻率為 ${pct(g.exampleBet)} ↗</a>${more}`;
 }
 
 function contrast(s,m){
@@ -130,7 +130,7 @@ export function matchups(el,preset){
     if(!available)s.spread=undefined;
     const link=()=>share(reportHash(m,s.role,s.family,s.metric,s.spread).replace('#matchups/','report/'));
     const grid=matrix(s,value,s.role.toUpperCase()+' 的'+metrics[s.metric],palette(s.metric));
-    el.innerHTML=`<section class="atlas"><div class="eyebrow">單挑翻牌　/　ChipEV</div>
+    el.innerHTML=`<section class="atlas"><div class="eyebrow">單挑翻牌　/　Chip EV</div>
       <h1>單挑翻牌的位置比較</h1>
       <div class="filters controls">${selectControl(s,'pot','底池',potNames)}
       ${selectControl(s,'depth','碼量',Object.fromEntries([...new Set([s.depth,...matches.map(x=>x.depth)])].map(d=>[d,d+'bb'])))}
@@ -141,7 +141,7 @@ export function matchups(el,preset){
       ${chart&&depths?depths:''}
       ${chart||depths?`<details class="spot-grids compare-note" ${showGrid?'open':''}><summary>展開完整位置矩陣 · ${metrics[s.metric]}</summary>${grid}</details>`:''}
       ${checkedLinks(s)}
-      ${note('報表怎麼算？',`完整矩陣已收錄 ${coverage} / ${seats.length*(seats.length-1)/2} 組。每格從 1,755 類翻牌中挑出符合的牌面，按花色組合數加權，未再依手牌移除或過牌率調整。換位置或碼量時，加注尺寸和兩家的範圍都可能改變。OOP 先行與 IP 面對過牌是兩個決策，頻率不能直接相加。`)}</div>
+      ${note('報表怎麼算？',`完整矩陣已收錄 ${coverage} / ${seats.length*(seats.length-1)/2} 組。每格從 1,755 類翻牌中挑出符合的牌面，按組合數加權，未再依手牌移除或過牌率調整。換位置或碼量時，加注尺寸和兩家的範圍都可能改變。OOP 先行與 IP 面對過牌是兩個決策，頻率不能直接相加。`)}</div>
       <aside>${error?nearby(s,error):explain(s,m,subset)}</aside></div>
       ${error?'':link()+(subset?`<a class="back" href="#line/${pathFor(m)}">回到翻前，查看最後跟注的範圍 →</a>`:contrast(s,m))}
       ${available?spreadPanel(s.spread):''}</section>`;

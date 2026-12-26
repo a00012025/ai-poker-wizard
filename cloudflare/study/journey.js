@@ -1,7 +1,7 @@
 import {firstLine} from './tool-starts.js';
 import {boundary,thinRange} from './insights.js';
 import {rankDraws,sharedStraight} from './postcombo.js';
-import {events,boardText,historyText,inlineCards} from './notation.js';
+import {modeLabel,events,boardText,historyText,inlineCards} from './notation.js';
 import {potText} from './pot-history.js';
 import {table} from './table.js';
 import {actionColor} from './action-colors.js';
@@ -54,7 +54,7 @@ function trail(id){
     const [code,...rest]=sequence(child).slice(sequence(parent).length);
     const index=parent.actions.findIndex(a=>a.code===code);
     const board=child.board.slice(parent.board.length);
-    const label=parent.actor+' '+actionLabel(parent.actions[index],parent)+(rest.length?' · 中間全蓋':'')+(board?' · 發出 '+boardText(board):'');
+    const label=parent.actor+' '+actionLabel(parent.actions[index],parent)+(rest.length?' · 中間全部棄牌':'')+(board?' · 發出 '+boardText(board):'');
     links.unshift('- ['+label+']('+base+pathFor(prior,example(parent),index)+'.md)');
     child=parent;
   }
@@ -91,7 +91,7 @@ function context(n,key){
     const flop=n.board.length===6;
     const street=flop?'轉牌':'河牌';
     return {tip:n.line[flop?1:2]==='X'?
-      `對手已經過牌，跟著過牌就能免費看${street}。拿 ${key} 想多收一注，得先找出哪些較差的牌願意跟。`:
+      `對手已經過牌，check back 就能免費看${street}。拿 ${key} 想多拿一些價值，得先找出哪些較差的牌願意跟。`:
       `輪到你先行。想讓 ${key} 免費看${street}，過牌後還得等對手表態。先想好面對哪個尺寸能繼續。`};
   }
   const history=events(n).filter(e=>e.code!=='F');
@@ -154,7 +154,7 @@ export function treeText(parts){
   const pct=x=>+(100*x).toFixed(3)+'%';
   const ev=x=>+x.toFixed(5)+' '+n.unit;
   const moves=steps(id);
-  const text=['# 行動樹 · '+n.mode+' · '+n.actor+' '+n.depth+'bb · '+hand,
+  const text=['# 行動樹 · '+modeLabel(n.mode)+' · '+n.actor+' '+n.depth+'bb · '+hand,
     index.trees[origin.row.key],
     '起點 '+origin.seat+' · 底池 '+n.pot+'bb · '+(boardText(n.board)||'翻前'),
     potText(n),
@@ -172,7 +172,7 @@ export function treeText(parts){
     '[完整策略與 EV]('+base+'spot/'+id+'/'+hand+'.md)',
     '## 接下來的取樣分支','各分支可獨立探索，包含與所選行動不同的路線。');
   if(moves.length)text.push(moves.map(m=>{
-    const label=actionLabel(m,n)+(m.rest.length?' · 中間全蓋':'')+(m.board?' · 發出 '+boardText(m.board):'')+' → '+m.actor;
+    const label=actionLabel(m,n)+(m.rest.length?' · 中間全部棄牌':'')+(m.board?' · 發出 '+boardText(m.board):'')+' → '+m.actor;
     return '- ['+label+']('+base+pathFor(m.id,example(nodes[m.id]))+'.md)';
   }).join('\n'));
   else text.push('這條教學線沒有再收錄下一步。');

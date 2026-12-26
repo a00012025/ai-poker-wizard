@@ -1,5 +1,5 @@
 import {initialClass} from './hand-classes.js';
-import {searchText} from './notation.js';
+import {modeLabel,searchText} from './notation.js';
 import {containsWord,spotMatch,spotQuery} from './spot-search.js';
 
 // The replay starts where the introduction deals the hand. A separate
@@ -44,11 +44,11 @@ export function matching(lesson, nodes, filters, spot=spotQuery(filters)) {
   const copy=[lesson.title,lesson.aim,lesson.intro,lesson.question,lesson.rule,...lesson.tags];
   if(spot)return spotMatch(lesson,examples,spot,copy);
   if (!examples.length && (lesson.matchup || lesson.source || lesson.pressurePreset || lesson.family)) {
-    const tags = new Set([...lesson.tags,lesson.matchup?.opener,lesson.matchup?.defender]);
-    if ((position && !tags.has(position)) || (depth && !tags.has(depth+'bb')) || (mode && !tags.has(mode))) return false;
+    const tags = new Set([...lesson.tags.map(modeLabel),lesson.matchup?.opener,lesson.matchup?.defender]);
+    if ((position && !tags.has(position)) || (depth && !tags.has(depth+'bb')) || (mode && !tags.has(modeLabel(mode)))) return false;
   } else if (position || depth || mode) {
     if (!examples.some(n=>(!position || n.actor===position) && (!depth || n.depth===Number(depth))
-      && (!mode || n.mode===mode)) && (position || depth || !lesson.tags.includes(mode))) return false;
+      && (!mode || n.mode===mode)) && (position || depth || !lesson.tags.map(modeLabel).includes(modeLabel(mode)))) return false;
   }
   if(!query.trim())return true;
   const text = searchText([...copy,lesson.matchup?.opener,lesson.matchup?.defender,

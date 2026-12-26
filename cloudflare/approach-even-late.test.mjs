@@ -123,7 +123,7 @@ test('BTN facing two blinds must invest 2bb while SB pays 1.5bb and faces just B
   const atQuarter=nodes['od-9648-CO-BTN'].hands['22'].ev;
   assert.equal(round(atQuarter[1]-atQuarter[0],5),-.02596);
   const price=lesson('deuces').sections[1].paragraphs.join(' ');
-  assert.ok(price.includes('ChipEV')&&price.includes('0.02596'));
+  assert.ok(price.includes('Chip EV')&&price.includes('0.02596'));
   assert.deepEqual(squeeze,sq.flatMap(n=>n.actions.slice(2).map(a=>round(100*a.freq))));
   assert.deepEqual(series,[99.99,26.63,0,22.72,98]);
   assert.deepEqual(boundary,[0,0,2.69,66.44,99.88]);

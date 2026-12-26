@@ -45,8 +45,8 @@ function cards(board) {
 
 export function actionLabel({code,jam},n){
   if(code==='C'){
-    if(jam)return '跟全下';
-    return n?.actor==='SB'&&!n.board&&!n.line[0].includes('R')?'補盲':'跟注';
+    if(jam)return '跟注全下';
+    return n?.actor==='SB'&&!n.board&&!n.line[0].includes('R')?'limp':'跟注';
   }
   if(code==='F')return '棄牌';
   if(code==='X')return '過牌';
@@ -151,10 +151,10 @@ function matrix(node,key,choice) {
   const evHint=partial?'有圓點的牌另附 EV。':'';
   const hint=costs?'固定選這個行動，比各手最高 EV 少幾個 bb？區間含下界、不含上界。未重算對手的反制。':
     '對角線是口袋對，右上同花，左下不同花。底色代表最常用的行動，色條顯示混合比例。'+evHint;
-  return `<div class="ev-head">翻前手牌表</div>${controls}
+  return `<div class="ev-head">翻前範圍圖</div>${controls}
     <small>${hint}${node.grid.includes('-')?'斜線格沒有資料。':''}</small>
     ${legend.length?`<div class="ev-legend">${legend.join('')}</div>`:''}
-    <div class="ev-hands ev-matrix hand-matrix range-actions" role="group" aria-label="翻前起手牌範圍">${buttons.join('')}</div>`;
+    <div class="ev-hands ev-matrix hand-matrix range-actions" role="group" aria-label="翻前手牌範圍">${buttons.join('')}</div>`;
 }
 
 function handSelect(node,key) {
@@ -166,7 +166,7 @@ function handSelect(node,key) {
 
 function mainAction(node,key) {
   const freq=approximate(node,key);
-  if(freq)return bar(node,freq)+actionMix(node,freq)+'<small>此牌未收錄 EV。頻率以 5 個百分點一格估算，極低頻行動可能顯示為零。</small>';
+  if(freq)return bar(node,freq)+actionMix(node,freq)+'<small>此牌沒有 EV 資料。頻率以 5% 一格估算，極低頻行動可能顯示為零。</small>';
   const action=node.grid&&node.actions[node.grid[cellIndex.get(key)]];
   return action?'最高頻 '+actionLabel(action,node)+'（未收錄明細）':'這個情境沒有 '+key+' 的資料，請換一手牌。';
 }
@@ -203,7 +203,7 @@ function contrast(node,key) {
     <p>${name} 的頻率從 ${pct(freq[0])} 變成 ${pct(freq[1])}。兩手都選${name}，會比各自的最佳行動少賺多少？</p>
     <div class="ev-tabs">${[a,b].map((k,i)=>`<button data-peer="${k}">${k}　${value(loss[i])} ${node.unit} ↗</button>`).join('')}</div>
     <p>${question}</p>
-    <small>限同類相鄰牌型且有完整 EV，包含兩張牌一起平移。優先挑選含 ${key}、行動頻率差至少 20 個百分點的組合，再找 EV 損失差距最大的一組。</small>`;
+    <small>限同類相鄰牌型且有完整 EV，包含兩張牌一起平移。優先挑選含 ${key}、行動頻率差至少 20% 的組合，再找 EV 損失差距最大的一組。</small>`;
 }
 
 function compare(group, current, key) {
@@ -232,7 +232,7 @@ function shell(){
     <details class="ev-more"><summary></summary><div></div></details>
     <details><summary>哪些牌組成這個範圍？</summary><div class="ev-composition"></div></details>
     <details><summary>這手牌會擋到對手哪些組合？</summary><div class="ev-opposition"></div></details>
-    <details><summary>比較花色、聽牌與阻擋效果</summary><div class="ev-post"></div></details>
+    <details><summary>比較花色、聽牌與阻擋效應</summary><div class="ev-post"></div></details>
     <details><summary>頻率和 EV 怎麼看？</summary>
       <p>EV 差距是這手牌最高的平均 EV 減去所選行動的 EV。零表示兩者相同或差距低於顯示精度，破折號表示缺少資料。只在同一個決策點比較。</p>
       <p>等效組數沿用解庫權重，偶爾會略高於實體組數。手牌以可用花色的到達權重加權，只計到達權重至少 0.5% 的組合。不能直接據此判斷特定花色的損失。全範圍的行動頻率取自原解，包含未列出的手牌。</p>

@@ -30,7 +30,7 @@ export function potHistory({steps}){
 
 const blinds='起始底池 2.5bb，包含全桌前注 1bb、小盲 0.5bb 和大盲 1bb。';
 const ratio=s=>+(s.behind/s.pot).toFixed(2);
-const lesson='每一街開始時，把兩家較少的後手除以底池，就是籌碼底池比（SPR）。';
+const lesson='每一街開始時，把兩家較少的後手除以底池，就是SPR。';
 
 function paymentText(row){
   const action=describe(row.action);

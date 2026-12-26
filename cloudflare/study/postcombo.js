@@ -62,12 +62,12 @@ export function rankDraws(board,key){
     straight?'順子':groups[0]===3?pocket?'暗三條':'三條':
     groups[1]===2?'兩對':groups[0]===1?'高牌':
     pocket?ranks.indexOf(key[0])>ranks.indexOf(high)?'超對':'口袋對':
-    key.slice(0,2).includes(high)?'頂對':publicRanks.some(r=>count(publicRanks,r)===2)?'公牌一對':'一對';
+    key.slice(0,2).includes(high)?'頂對':publicRanks.some(r=>count(publicRanks,r)===2)?'公共牌一對':'一對';
   return {straight,next,shared,made,ordered,top:straight?runs[straightAt].at(-1):null};
 }
 
 export function sharedStraight({shared}){
-  return shared.length?'河牌出 '+shared.join(' 或 ')+'，五張公牌就能排成順子。如果最後只能用公牌的順子，最好的結果也只有平分底池。':'';
+  return shared.length?'河牌出 '+shared.join(' 或 ')+'，五張公共牌就能排成順子。如果最後只能用公共牌的順子，最好的結果也只有平分底池。':'';
 }
 
 export function rankStory(board,key,kind=rankDraws(board,key)){
@@ -81,16 +81,16 @@ export function rankStory(board,key,kind=rankDraws(board,key)){
     '一張底牌就能湊成順子，還得比較雙方順子最大的那張牌。':'');
   if(made==='葫蘆')return hand+'做成葫蘆。三張 '+first+' 配一對 '+second+'，比大小時先比三條。';
   if(made==='四條')return hand+'做成四條 '+first+'，踢腳是 '+second+'。';
-  if(same===3)return '公牌已經有三條 '+first+'，兩家都能用。'+key+' 拿 '+second+' 和 '+third+
+  if(same===3)return '公共牌已經有三條 '+first+'，兩家都能用。'+key+' 拿 '+second+' 和 '+third+
     ' 當踢腳。對手只要有口袋對，就已經是葫蘆。';
   if(made==='兩對')return hand+'用 '+first+' 和 '+second+' 組成兩對，踢腳是 '+third+'。'+
     (publicRanks.includes(third)?'這張踢腳在桌上，對手有相同兩對時，先看他能不能換上更大的踢腳。':'')+draw;
-  if(same===2&&made==='公牌一對')return '公牌上這對 '+first+' 兩家都有。'+key+' 的三張踢腳是 '+
+  if(same===2&&made==='公共牌一對')return '公共牌上這對 '+first+' 兩家都有。'+key+' 的三張踢腳是 '+
     kind.ordered.slice(1,4).join('、')+'。'+draw;
   if(made==='頂對')return hand+'中了頂對 '+first+'，最大的踢腳是 '+second+'。'+draw;
   if(made==='一對')return hand+'配成一對 '+first+'，還輸給手裡有 '+high+' 的頂對。'+draw;
-  if(made==='口袋對')return hand+'還是口袋對。公牌的 '+high+' 高於手上的 '+first+'，先看對手有多少 '+high+'x 會走到這一步。'+draw;
-  if(made==='超對')return hand+'是超對，公牌最大的一張 '+high+' 也比手上的 '+first+' 小。'+draw;
+  if(made==='口袋對')return hand+'還是口袋對。公共牌的 '+high+' 高於手上的 '+first+'，先看對手有多少 '+high+'x 會走到這一步。'+draw;
+  if(made==='超對')return hand+'是超對，公共牌最大的一張 '+high+' 也比手上的 '+first+' 小。'+draw;
   if(made==='三條')return hand+'靠手上的一張 '+first+' 湊成三條。對手也有 '+first+' 時，接著比 '+second+' 和 '+third+' 兩張踢腳。'+draw;
   if(made==='暗三條')return hand+'兩張底牌都用上了，配成三條 '+first+'。'+draw;
   return hand+'還沒成對，目前是 '+first+' 高牌。'+draw;
@@ -186,9 +186,9 @@ function texture(node,key,d,rows){
     return link?`<a href="/study/${link}">${name} ${c.equity}%</a>`:'<span>'+name+'</span>';
   }).join('');
   const thin=node.hands[key].reach<.1?`<p class="ev-warning">前面的行動過濾後，${key} 加權只剩約 ${+node.hands[key].reach.toFixed(5)} 組。這些花色的打法對整體影響很小。</p>`:'';
-  const guide=detailed?`卡片標出 ${node.actor} 最常採取的行動，色條顯示各行動比例。只列到達權重至少 0.5% 的花色。勝率以對手當前範圍計算，點選底牌可看雙方的勝率曲線。`:exact?
-    '點一組底牌，看它在雙方勝率曲線上的位置。只列出到達權重至少 0.5% 的花色組合。勝率是對上對手目前的範圍計算，四捨五入到 1%。若下注被跟，還得改用跟注範圍重算。':
-    '這裡只排除與公牌衝突的組合。列出的花色，有些可能在先前的行動中就已經被篩掉。';
+  const guide=detailed?`卡片標出 ${node.actor} 最常採取的行動，色條顯示各行動比例。只列到達權重至少 0.5% 的花色。勝率以對手當前範圍計算，點選底牌可看雙方的權益曲線。`:exact?
+    '點一組底牌，看它在雙方權益曲線上的位置。只列出到達權重至少 0.5% 的組合。勝率是對上對手目前的範圍計算，四捨五入到 1%。若下注被跟，還得改用跟注範圍重算。':
+    '這裡只排除與公共牌衝突的組合。列出的花色，有些可能在先前的行動中就已經被篩掉。';
   const mix=detailed?` data-suit-mix="${combos.some(desc)?'tagged':'plain'}"`:'';
   return `<p>${title}</p>${thin}<div class="variants"${mix}>${variants}</div>
     <small>${guide}${detailed?'':'各動作的 EV 按每種花色實際走到這一步的權重平均。'}</small>`;
@@ -238,7 +238,7 @@ export function removalText(node,combos){
   if(!combos.length)return '';
   const rows=combos.map(c=>removal(node,c.combo));
   const first=rows[0],last=rows.find(g=>g.remaining!==first.remaining||g.after!==first.after);
-  const parts=[`扣掉公牌，對手的 ${first.target} 最多有 ${first.initial} 組。拿 ${boardText(first.combo)} 時剩 ${first.remaining} 組${last?'，換成 '+boardText(last.combo)+' 剩 '+last.remaining+' 組':''}。`];
+  const parts=[`扣掉公共牌，對手的 ${first.target} 最多有 ${first.initial} 組。拿 ${boardText(first.combo)} 時剩 ${first.remaining} 組${last?'，換成 '+boardText(last.combo)+' 剩 '+last.remaining+' 組':''}。`];
   if(first.weight==null)parts.push('這裡只排除已知的牌，尚未計算各組走到這一步的頻率。');
   else if(first.thin){
     const range=first.opponent+' 的範圍包含到達權重低於 0.5% 的所有正權重組合。';
@@ -325,7 +325,7 @@ export function renderPostcombo(el,node,key,onPick){
   el.innerHTML=`<section class="post-combo">
       <h3>拆開 ${key} 看　${display(node.board)}</h3>
       ${texture(node,key,d,rows)}${contrast(node,key,d,rows)}
-      <details><summary>怎麼計算阻擋效果？</summary>${blocker(node,d)}</details>
+      <details><summary>怎麼計算阻擋效應？</summary>${blocker(node,d)}</details>
       ${chart?`<a href="/study/${chart}">在勝率圖上追蹤 ${node.actor} 的 ${key} →</a>`:''}
       ${reaction(node,key)}
     </section>`;

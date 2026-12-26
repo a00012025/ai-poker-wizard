@@ -48,7 +48,7 @@ export function openingPairData(spec){
   const {multi,single,hand}=spec;
   const {actor:seat,depth}=nodes[multi]??{};
   // A suffix such as BTN does not distinguish an opening from a response.
-  // Use the same complete, equal-stack ChipEV tables as the opening ladder.
+  // Use the same complete, equal-stack Chip EV tables as the opening ladder.
   if(!classes.includes(hand)||!openingSeats.includes(seat)||
     !pairSources.every(book=>nodes[spec[book]]&&openingID(book,depth,seat)===spec[book])){
     throw Error('Invalid opening pair '+multi+' / '+single+' / '+hand);
@@ -64,13 +64,13 @@ export function openingPairData(spec){
     if(raises.length!==1)throw Error('Missing or ambiguous opening pair price at '+spec[book]);
     return {
       book,price:Number(raises[0].code.slice(1)),label:openingLabel(raises[0]),rate:precisePct(rates[i].open),
-      others:extras.map(k=>({kind:k==='jam'?'jam':'call',text:(k==='jam'?'全下 ':'補盲 ')+precisePct(rates[i][k])}))
+      others:extras.map(k=>({kind:k==='jam'?'jam':'call',text:(k==='jam'?'全下 ':'limp ')+precisePct(rates[i][k])}))
     };
   });
   const delta=rates[1].open-rates[0].open;
   const model={
     totals,...movement(overlap),
-    change:delta?(delta>0?'增加':'減少')+' '+precisePct(Math.abs(delta)).slice(0,-1)+' 個百分點':'不變',
+    change:delta?(delta>0?'增加':'減少')+' '+precisePct(Math.abs(delta)).slice(0,-1)+'%':'不變',
     note:(totals[0].price===totals[1].price?
       '兩棵行動樹的開池價一樣，後續選項仍可能不同。':
       '兩棵行動樹的後續選項也可能不同，不能把差異全歸給開池價。')+'差距先計算再四捨五入。',
@@ -93,9 +93,9 @@ export function openingPairText(spec,base){
   }
   const overall=totals.map(t=>[bookTitle(t.book)+' '+t.label+' 的總頻率 '+t.rate,...t.others.map(a=>a.text)].join('，'));
   return [
-    '### '+seat+' 開池 · '+depth+'bb · 八人等碼 ChipEV',
+    '### '+seat+' 開池 · '+depth+'bb · 8 人桌對稱碼量 Chip EV',
     overall.join('。')+'。'+note,
-    '從 Multi Size 換到 Single Size，非全下開池率'+change+'。逐格按組合數加權，重疊 '+common+' 組，'+net+'。'+
+    '從 Multi Size 換到 Single Size，非全下開池頻率'+change+'。逐格按組合數加權，重疊 '+common+' 組，'+net+'。'+
       moves.map(m=>m.label+' '+m.count+' 組'+(m.picks.length?'，變動較大的有 '+m.picks.map(p=>p.hand+' '+p.delta+' 組').join('、'):'')+'。').join(''),
     '每一欄列出該手牌的行動頻率 / 相對同一棵樹棄牌的 EV。極小差距可能來自取整或收斂誤差。',
     rows.map(r=>r.join(' | ')).join('\n'),

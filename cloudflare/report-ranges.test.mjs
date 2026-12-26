@@ -32,7 +32,7 @@ test('K93 to Q93 uses AK actually carried through 21.8bb, with board removal and
   assert.match(doc,/HJ.*10\.88.*14\.5.*CO.*0\.95.*1\.27/);
   // Public preflop frequencies cannot reproduce the exact flop snapshot
   // (e.g. HJ 14.5 AK projected on Q87 vs 14.512 in its solved hand rows).
-  assert.match(doc,/翻前.*估算.*公牌.*過牌/);
+  assert.match(doc,/翻前.*估算.*公共牌.*過牌/);
   assert.ok(doc.includes('21.8bb'));
 });
 

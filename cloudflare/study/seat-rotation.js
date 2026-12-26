@@ -48,7 +48,7 @@ const number=(n,metric,precision)=>Number.isFinite(n)?
   (n*(metric==='rp'?100:1)).toFixed(precision):'—';
 
 function coverage({t,h,v,live}){
-  if(t.stacks[h]===t.stacks[v])return '兩人等碼';
+  if(t.stacks[h]===t.stacks[v])return '兩人對稱碼量';
   if(!live)return t.stacks[h]>t.stacks[v]?'你的籌碼較多':'他的籌碼較多';
   return t.stacks[h]>t.stacks[v]?'你能淘汰他':'他能淘汰你';
 }
@@ -59,14 +59,14 @@ function status(o){
 
 function threat(o){
   if(!o.leaders)return '後手資料不足，無法比較壓力';
-  if(!o.leaders.length)return '一路蓋到 BB，直接收盲';
+  if(!o.leaders.length)return '棄牌到 BB，直接收盲';
   return '身後壓力最大的是 '+o.leaders.map(i=>name(o,i)).join('、');
 }
 
 function lesson(a,b,tracking,metric){
   if(!a.leaders?.length||!b.leaders?.length){
     if(!a.leaders||!b.leaders)return '有對位缺少數據，先比較誰在身後、誰能淘汰你。';
-    return '一路蓋到 BB，這手已經結束。要練習大盲防守，得先指定誰開池、開多少。';
+    return '棄牌到 BB，這手已經結束。要練習大盲防守，得先指定誰開池、開多少。';
   }
   const same=tracking&&a[metric]!=null&&a[metric]===b[metric];
   const lead=same?'兩人打光的 '+metric.toUpperCase()+' 不變。':'';
@@ -84,7 +84,7 @@ function lesson(a,b,tracking,metric){
   const count=o=>o.t.stacks.filter((s,i)=>i>o.h&&s>=o.t.stacks[o.h]).length;
   if(count(a)!==count(b))return lead+'身後能淘汰你的對手從 '+count(a)+' 家變成 '+count(b)+' 家。準備開池前，先想好哪些牌能接後手的全下。';
   if(!b.leaders.includes(b.v))return lead+'換座後 '+seats[b.v]+' 還能反擊，打光代價最高的卻是對上 '+seats[i]+'。選擇開池手牌時，兩家都要考慮。';
-  return lead+'換座後，'+seats[b.v]+' 就是身後打光代價最高的對手。拿到邊界牌時，還要看他會用哪些牌繼續，才能判斷開池能不能獲利。';
+  return lead+'換座後，'+seats[b.v]+' 就是身後打光代價最高的對手。拿到邊緣牌時，還要看他會用哪些牌繼續，才能判斷開池能不能獲利。';
 }
 
 function row(o,metric,label){
@@ -100,7 +100,7 @@ export function rotationText(t,h,v,metric='rp'){
   choices.forEach(({position:b,tracked},idx)=>{
     result.push('### 對照桌 '+(idx+1)+' · '+seats[0]+' 到 BB 的籌碼（bb）依序為 '+b.t.stacks.join(' / '));
     if(tracked.length>1)result.push(ambiguity);
-    result.push(['| 觀察方式 | 自己 → 對手 | 翻前順序 | 打光時 | 身後對手 | BF（倍） | RP（百分點） |',
+    result.push(['| 觀察方式 | 自己 → 對手 | 翻前順序 | 打光時 | 後面對手 | BF（倍） | RP（%） |',
       '| --- | --- | --- | --- | --- | --- | --- |',
       row(a,metric,'原桌'),row(b,metric,'固定位置'),...tracked.map(o=>row(o,metric,'跟著籌碼'))
     ].join('\n'));
@@ -124,7 +124,7 @@ function skyline(o){
 
 function panel(o,metric,first){
   const value=number(o[metric],metric,metric==='rp'?2:3);
-  const unit=metric==='rp'?'百分點':'倍';
+  const unit=metric==='rp'?'%':'倍';
   return `<div class="rot-card">
     <div class="rot-top"><strong>${first?'原桌':'換座後'}</strong>
       <span>${o.live?'':'假設打光 '}${metric.toUpperCase()} <b>${value}</b> ${unit}</span>

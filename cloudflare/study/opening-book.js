@@ -24,7 +24,7 @@ function completeSeat(node,depth,stem,i){
 export function indexSingleOpenings(source){
   const index=new Map();
   for(const id of Object.keys(source)){
-    // Exact ChipEV controls for final-table studies are also Single Size openings.
+    // Exact Chip EV controls for final-table studies are also Single Size openings.
     const stem=id.match(/^(f(?:t-)?\d+)-UTG$/)?.[1];
     if(!stem)continue;
     const depth=source[id].depth;

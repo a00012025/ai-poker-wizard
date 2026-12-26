@@ -113,7 +113,7 @@ export function reply(id,combo,code){
 export function lesson(slug,matchup,focus,{tags,extra=[],...body}){
   return {
     id:'short-report-'+slug,matchup,focus,
-    tags:['ChipEV','20bb','SRP',matchup.opener,matchup.defender,...tags],
+    tags:['Chip EV','20bb','SRP',matchup.opener,matchup.defender,...tags],
     nodeIds:[caller(matchup),opening(matchup),...extra],...body
   };
 }

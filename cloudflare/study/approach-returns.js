@@ -36,9 +36,9 @@ function branch(n){
   const limp=first.code==='C';
   if(limp&&seat!=='SB'||!limp&&(!first.code.startsWith('R')||first.jam))return;
   const start=limp?'limp':amount(n,first);
-  return {group:actor==='SB'?'盲位戰回到小盲':actor+' 面對大盲再加注',
+  return {group:actor==='SB'?'BvB 回到小盲':actor+' 面對大盲再加注',
     spot:actor+'-reply-'+start+'-'+price,
-    title:actor+(limp?' 補盲':' 開 '+bb(start))+'，BB '+action};
+    title:actor+(limp?' limp':' 開 '+bb(start))+'，BB '+action};
 }
 
 function connected(node,nodes){
@@ -128,7 +128,7 @@ export function priceReading({price,current}){
   const {behind,refund,cost,final,closed}=price;
   const {opponent,node}=current;
   const setup=behind.length?'假設身後的 '+behind.join('、')+' 都棄牌，':'';
-  const back=refund?opponent+' 超過有效碼量的 '+bb(refund)+' 退回，':'';
+  const back=refund?opponent+' 超過有效籌碼的 '+bb(refund)+' 退回，':'';
   const why=closed?'以籌碼計算，勝率達 '+(100*cost/final).toFixed(2)+'% 就能打平。':
     '雙方還有籌碼，跟注後能實現多少勝率，還要看翻後的行動。';
   return setup+node.actor+' 再補 '+bb(cost)+'，'+back+'底池共 '+bb(final)+'。'+why;

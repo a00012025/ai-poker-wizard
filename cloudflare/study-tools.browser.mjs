@@ -703,7 +703,7 @@ test('following an SB jam keeps the comparison, switches either grid and never s
   await evidence.locator('.ev-matrix').waitFor();
   assert.equal(await evidence.locator('.ev-matrix [data-hand]').count(),169);
   await evidence.locator('[data-ev-node]').selectOption('1');
-  assert.match(await evidence.locator('.ev-top').innerText(),/ChipEV/);
+  assert.match(await evidence.locator('.ev-top').innerText(),/Chip EV/);
   await evidence.locator('[data-ev-hand]').selectOption('99');
   assert.equal(page.url(),base+'11601/CO-back/99/model/8026');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);

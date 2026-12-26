@@ -40,7 +40,7 @@ function controls(v){
 function alternative(v){
   const rows=v.rows.filter(r=>r!==v.current&&r.id);
   if(!v.current.id||rows.length<2&&!v.against)return '';
-  const options=[{value:'',label:'自動選下注率差最多的'}];
+  const options=[{value:'',label:'自動選下注頻率差最多的'}];
   for(const row of rows)options.push({value:row.rootId,label:rowLabel(row,v.axis)});
   return pick('against',options,v.against,v.axis==='line'?'對照路線':'對照轉牌');
 }
@@ -101,10 +101,10 @@ function focus(v){
 
 function markup(v){
   const r=v.current,{title,body,pair}=turnInsight(v);
-  const lock=v.axis==='line'?'固定四張公牌，先看兩條路線留下的牌有何不同。':'固定翻牌行動　'+r.history;
+  const lock=v.axis==='line'?'固定四張公共牌，先看兩條路線留下的牌有何不同。':'固定翻牌行動　'+r.history;
   return `<style>${turnStyle}${turnShapeStyle}${flowStyle}</style>
     <section class="turn-explorer">
-      <div class="turn-heading"><div><span class="eyebrow">ChipEV · 單挑</span><h1>轉牌對照</h1></div>
+      <div class="turn-heading"><div><span class="eyebrow">Chip EV · 單挑</span><h1>轉牌對照</h1></div>
         <div class="turn-board">${faceCards(r.flop)}<span aria-hidden="true">→</span>${faceCards(r.turn)}</div>
       </div>
       ${controls(v)}
@@ -127,7 +127,7 @@ export function turnExplorer(el,parts){
   function load(path,anchor){
     const state=turnView(path);
     if(!state){
-      el.innerHTML='<p>沒有這組轉牌對照。<a href="/study/turns">看單色翻牌的例子</a></p>';
+      el.innerHTML='<p>沒有這組轉牌對照。<a href="/study/turns">看同花面的例子</a></p>';
       return;
     }
     return withDecisions(el,turnIds(path),()=>{

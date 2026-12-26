@@ -23,6 +23,8 @@ test('all public lessons keep their unique URLs, charts and original evidence li
     const path='/study/lesson/'+lesson.id;
     assert.ok(index.includes(path+'.md)'),path);
     const doc=studyText(path);
+    assert.doesNotMatch(doc,/小開|等碼|(?<!直)接推|直跟注全下|卡順順|開池池|開池範圍範圍|泡沫係數|泡沫因子|哪個錯誤比較貴|多付你一兩注|收幾注/,path);
+    if(lesson.id==='core-rfi')assert.match(doc,/反向隱含賠率/);
     assert.ok(doc.includes(lesson.question)&&doc.includes(lesson.rule),path);
     assert.doesNotMatch(doc,/\b(?:NaN|undefined|Infinity|null)\b/,path);
     if(lesson.source)assert.ok(doc.includes(lesson.source),path);
@@ -30,7 +32,7 @@ test('all public lessons keep their unique URLs, charts and original evidence li
       if(!chart)continue;
       assert.ok(doc.includes(chart.label),path);
       for(const [label,x] of chart.rows){
-        assert.ok(doc.includes(label)&&doc.includes(Number(x.toFixed(5))+chart.unit),path);
+        assert.ok(doc.includes(label)&&doc.includes(Number(x.toFixed(5))+(chart.unit===' 個百分點'?'%':chart.unit)),path);
       }
     }
     for(const id of lesson.nodeIds||[])assert.ok(doc.includes('/spot/'+id),path);
@@ -83,7 +85,7 @@ test('spot frequencies preserve rare actions alongside exact zero and pure strat
 
 test('a shared SB decision distinguishes completing the blind from calling a raise',()=>{
   const blind=studyText('/study/spot/c30-SB/22');
-  assert.match(blind,/補盲.*全範圍 52\.8%/);
+  assert.match(blind,/limp.*全範圍 52\.8%/);
   assert.match(blind,/跟注.*移除底牌前 53\.1%/);
   assert.doesNotMatch(blind,/\b(?:Fold|Call|Check|All in)\b/);
 });

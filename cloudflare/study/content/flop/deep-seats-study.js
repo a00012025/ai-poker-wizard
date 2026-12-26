@@ -11,7 +11,7 @@ export function lesson(slug,matchup,focus,{compare,tags,...body}){
   const lines=[matchup,...compare];
   return {
     id:'deep-seats-'+slug,matchup,focus,
-    tags:[...new Set(['ChipEV','SRP','BB',...lines.flatMap(m=>[m.opener,m.depth+'bb']),...tags])],
+    tags:[...new Set(['Chip EV','SRP','BB',...lines.flatMap(m=>[m.opener,m.depth+'bb']),...tags])],
     nodeIds:[...new Set(lines.flatMap(m=>[caller(m),opening(m)]))],...body
   };
 }

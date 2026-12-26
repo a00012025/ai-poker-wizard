@@ -1,3 +1,4 @@
+import {displayUnit} from './lesson-chart.js';
 import {enableFolds,foldWindow} from './fold-window.js';
 import {inlineCards} from './notation.js';
 import {actionColors} from './action-colors.js';
@@ -19,7 +20,7 @@ function timeline(chart){
   const start=values.indexOf(peak);
   const points=rows.map(([name,v],i)=>({
     point:x(i)+' '+level(v),x:x(i),y:level(v),
-    tick:parseInt(name,10),label:(field?name:name+'bb')+'　'+(field?v:signed(v))+unit
+    tick:parseInt(name,10),label:(field?name:name+'bb')+'　'+(field?v:signed(v))+displayUnit(unit)
   }));
   const poly=points.map(p=>p.point).join(' ');
   const zero=level(0);
@@ -68,20 +69,20 @@ function grid(lesson,chart){
     rows.get(name).set(+col,value);
   }
   const ink=chartColor(chart,0)||'var(--mint)';
-  const name=phases?'BB 對誰':'開池者';
+  const name=phases?'BB 對誰':'開池方';
   const cells=Array.from(rows,([group,values])=>{
     const title=phases?group.replace(' ','bb <span>對 ')+'</span>':group;
     return `<tr><th scope="row">${title}</th>${cols.map(col=>{
       const x=values.get(col);
       if(x==null){empty=true;return '<td data-empty>—</td>'}
       const fill=Math.round(100*x/max);
-      return `<td data-value="${x}" style="--weight:${fill}%">${x}${unit}</td>`;
+      return `<td data-value="${x}" style="--weight:${fill}%">${x}${displayUnit(unit)}</td>`;
     }).join('')}</tr>`;
   });
   return `<table class="heat" style="--shade:${ink}">
     <thead><tr><th>${name}</th>${cols.map(c=>`<th scope="col">${c}${phases?' 人':'bb'}</th>`).join('')}</tr></thead>
     <tbody>${cells.join('')}</tbody>
-  </table><small>色條越長，頻率越高。滿格代表本圖最高值 ${max}${unit}。${empty?'橫線表示沒有提供該尺寸。':''}</small>`;
+  </table><small>色條越長，頻率越高。滿格代表本圖最高值 ${max}${displayUnit(unit)}。${empty?'橫線表示沒有提供該尺寸。':''}</small>`;
 }
 
 function blinds({rows}){
@@ -115,7 +116,7 @@ function bars(chart){
   const scale=100/((end||max)-min||1);
   const digits=unit==='%'?2:unit==='bb'?4:5;
   const format=x=>x&&+x.toFixed(digits)===0?(x<0?'−':'')+'<'+10**-digits: +x.toFixed(digits);
-  const width=end?7:1+Math.max(...rows.map(([,x])=>String(format(x)).length))+unit.length;
+  const width=end?7:1+Math.max(...rows.map(([,x])=>String(format(x)).length))+displayUnit(unit).length;
   const ticks=end?ruler(end)+(zoom?ruler(zoom):''):'';
   const toggle=zoom?`<label class="bar-zoom"><input type="checkbox">放大到 0–${zoom}%</label>`:'';
   const factor=zoom?`;--zoom-factor:${100/zoom}`:'';
@@ -125,7 +126,7 @@ function bars(chart){
     const mark=end&&x>0&&x<.5?' class="small-positive"':'';
     return `<div class="bar-row">
       <span>${inlineCards(name)}</span>
-      <strong title="${x}${unit}">${x>0&&min<0?'+':''}${format(x)}${unit}</strong>
+      <strong title="${x}${displayUnit(unit)}">${x>0&&min<0?'+':''}${format(x)}${displayUnit(unit)}</strong>
       <span class="track" aria-hidden="true"><i style="left:${-min*scale}%"></i>
       <b${mark} style="left:${(Math.min(x,0)-min)*scale}%;width:${span};background:${color}"></b>${i===rows.length-1?ticks:''}</span>
     </div>`;

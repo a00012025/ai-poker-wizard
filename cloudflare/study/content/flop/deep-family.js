@@ -63,6 +63,6 @@ export function againstLate(m,board,hero){
 export function deepLesson(slug,matchup,focus,{tags,extra=[],...body}){
   const {pot,opener,defender}=matchup;
   const first=caller(matchup);
-  return {id:'deep-'+slug,matchup,focus,tags:['ChipEV','80bb',pot,opener,defender,...tags],
+  return {id:'deep-'+slug,matchup,focus,tags:['Chip EV','80bb',pot,opener,defender,...tags],
     nodeIds:[first,nodes[first].parent,...extra],...body};
 }

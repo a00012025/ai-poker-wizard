@@ -22,8 +22,8 @@ test('the short stack curve preserves each crossing of break-even and its exact 
 
 test('timeline highlights the actual peak rather than assuming it is the money bubble',()=>{
   const html=article('bubble-blind-switch');
-  assert.match(html,/<output[^>]*>160 人.*?9\.37 個百分點/);
-  assert.match(html,/data-point="152 人.*?6\.54 個百分點/);
+  assert.match(html,/<output[^>]*>160 人.*?9\.37%/);
+  assert.match(html,/data-point="152 人.*?6\.54%/);
 });
 
 test('a depth grid leaves the unavailable CO size blank while showing real zero shoves',()=>{

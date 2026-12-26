@@ -9,7 +9,7 @@ const jamAtBB=d=>thirdSeat(d,'BB',true);
 const jam=(d,h)=>versus(reraiser(d),h,'RAI');
 const aces=['AQo','ATs','A5s','A4s'];
 const byDepth=read=>depths.flatMap(d=>hands.map(h=>[d+'bb '+h,read(jam(d,h))]));
-const tags=['翻前','ChipEV','LJ','CO',...seats];
+const tags=['翻前','Chip EV','LJ','CO',...seats];
 
 const kickers={
   id:'cold-kicker-cross',title:'CO 同樣推進來，25bb 想拿 AQo，30bb 怎麼換成 KQs？',
@@ -26,7 +26,7 @@ const kickers={
     ],chart:chart('只和 CO 攤牌，各有多少權益？',()=>byDepth(g=>percent(g.eq)),
       '每一列都先扣掉大盲自己的兩張牌。這是單挑估算，還沒考慮 LJ 要不要一起跟。')},
     {title:'消失最快的是 AQo',paragraphs:[
-      '25bb，CO 拿 AKo 全推，拿 AQo 也全推。不同花各有十二組，兩手合計二十四組。30bb 的時候，AKo 還有六成多推，AQo 卻只剩一成多。',
+      '25bb，CO 拿 AKo 全部直接推，拿 AQo 也全部直接推。不同花各有十二組，兩手合計二十四組。30bb 的時候，AKo 還有六成多推，AQo 卻只剩一成多。',
       '把它們換成組合數。AKo 約剩 7.54 組，AQo 剩 1.49 組。原本 25bb 還有 ATs、A5s 和 A4s 跟著全下，現在這三手也沒了。',
       '再往下看，CO 拿 QJs 還是九成多全下，兩桌差不到 0.04 組。KJs 也還有 2.62 組。看起來少推了很多牌，這兩手卻留了大半。想一下，面對 KJs 和 QJs，你比較希望拿 AQo 還是 KQs？',
     ],chart:chart('扣大盲的底牌以前，CO 有幾組會推？',()=>
@@ -57,13 +57,13 @@ const kickers={
       '30bb，大盲拿 KQs 的單挑權益有 46.59%，已經超過只跟 CO 打的 45.60% 門檻。可是 LJ 還沒動。原解大盲跟 KQs 比蓋牌少賺 0.155bb，跟 AQo 更少了 1.359bb。兩手的順序是換了，決定卻一樣，兩手都蓋。',
       '換大盲棄牌，把選擇交回 LJ。開池的 2.1bb 已經在底池，現在補 27.9bb，跟完一共 62.5bb，打平要 44.64%。LJ 真的可以跟 CO 單挑。KQs 跟進去多賺 1.089bb，AQo 就在跟棄邊緣。',
       '兩家直接攤牌的估算沒還原先前玩家的棄牌分布，也有勝率估計誤差。像 LJ 的 AQo 只差 0.004bb，還可能受收斂誤差影響。這種地方留給混合策略就好。',
-    ],chart:chart('30bb，接全下相對蓋牌的 EV',()=>
+    ],chart:chart('30bb，跟注全下相對蓋牌的 EV',()=>
       [jamAtBB(30),closer(30)].flatMap((id,i)=>hands.map(h=>[(i?'LJ':'BB')+' '+h,callEV(id,h)])),
       'BB 後面還有 LJ，輪到 LJ 時已經確定只剩 CO。',null,'bb')},
   ],
   rule:'對手少推了，先找少掉的是哪幾手。共用一張點數的牌，踢腳大還是小，會讓同一批組合的消失對兩手牌產生相反的影響。',
   transfer:'如果把 AQo 換成 AQs，30bb 的大盲還要蓋嗎？',
-  resolution:'AQs 接推比蓋多賺 0.642bb。少了弱 A 一樣有影響，但遇到 AKo 時同花能追回一些權益，碰到口袋對也比較有機會。這次已經能跨過跟注門檻。',
+  resolution:'AQs 跟注全下比蓋多賺 0.642bb。少了弱 A 一樣有影響，但遇到 AKo 時同花能追回一些權益，碰到口袋對也比較有機會。這次已經能跨過跟注門檻。',
 };
 
 export const coldFieldComparisons=[kickers];

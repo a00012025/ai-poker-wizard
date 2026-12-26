@@ -104,7 +104,7 @@ test('the open and a low-reach response each explain the relevant baseline',()=>
 
 test('a river eight can give the board a straight without giving A2s an outright winner',()=>{
   const text=treeText(['tree','c30-BTN-7d6c5c9c','A2s']);
-  assert.match(text,/8.*公牌.*順.*平分/);
+  assert.match(text,/8.*公共牌.*順.*平分/);
 });
 
 test('a check on the flop does not give the first turn player a free river',()=>{

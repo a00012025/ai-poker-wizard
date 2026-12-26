@@ -53,13 +53,13 @@ export function decisionNote(id){
 export function curveCaution(id){
   return jointDeal(id).filter(s=>s.shownShare>0&&s.shownShare<.5).map(s=>{
     const count=s.rows.filter(r=>r.reach>=.005).length;
-    return s.pos+' 有 '+s.rows.length+' 種花色組合，加權後合計 '+comboMass(s.mass)+' 組。若只看達到行動表門檻的 '+count+' 種，會漏掉 '+fraction(1-s.shownShare,1)+' 的範圍權重。';
+    return s.pos+' 有 '+s.rows.length+' 種組合，加權後合計 '+comboMass(s.mass)+' 組。若只看達到行動表門檻的 '+count+' 種，會漏掉 '+fraction(1-s.shownShare,1)+' 的範圍權重。';
   }).join('');
 }
 
 export function curveMethod(id){
   const {replay}=equityNote(id);
-  const source=replay?'整體勝率':'原解的整體勝率';
+  const source=replay?'平均勝率':'原解的平均勝率';
   return '曲線、直方圖和手牌格都保留兩家所有到達權重大於零的花色。各家按自己的到達權重計算占比，先分組再四捨五入。'+
     source+'還要考慮每手牌能配到多少對手組合，按兩家合法配牌的機率計算，平手各分一半。所以它可能和曲線的平均值不同。'+
     '個別花色的行動頻率與 EV 只列到達權重至少 0.5% 的組合。沒列出來，不能當作頻率或 EV 為零。';

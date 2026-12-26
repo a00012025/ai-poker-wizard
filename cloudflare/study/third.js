@@ -4,7 +4,7 @@ import {thirdStyle} from './third-style.js';
 import {amount,buttonReturn,coldIndex,connectReplies,openers,replyNote,replySteps,stack} from './third-replies.js';
 import {movesText,showMoves} from './range-moves.js';
 import {blindOptions} from './blind-options.js';
-import {events,historyText,pct,precisePct,seatOrder} from './notation.js';
+import {modeLabel,events,historyText,pct,precisePct,seatOrder} from './notation.js';
 import {actionLabel,bar,renderEvidence} from './evidence.js';
 import {classes,handFrequency} from './hand-classes.js';
 import {actionKind} from './strategy-profile.js';
@@ -19,8 +19,8 @@ const stages={PCT25:'剩 250 人',BUBBLE180PT:'剩 180 人',BUBBLE160PT:'剩 160
 const first=seatOrder.slice(0,-1);
 const openerStep=slot=>openers.includes(slot.split('-')[0])&&/-(SB|BB|back|catch)$/.test(slot);
 const groupKey=n=>[n.positions,n.stacks].join('/');
-const model=n=>[n.mode,stages[n.stage]].filter(Boolean).join(' · ');
-const blinds=n=>new Set(n.stacks).size===1?'等碼 '+n.depth+'bb':n.stacks.slice(-2).join('/')+'bb';
+const model=n=>[modeLabel(n.mode),stages[n.stage]].filter(Boolean).join(' · ');
+const blinds=n=>new Set(n.stacks).size===1?'對稱碼量 '+n.depth+'bb':n.stacks.slice(-2).join('/')+'bb';
 const handName=hand=>hand==='all'?'全範圍':hand;
 const coldFloor=slot=>(slot==='cold-CO'||buttonReturn(slot))&&'到達權重低於 0.5%';
 const known=(n,key)=>Object.hasOwn(n.hands,key)&&n.hands[key].reach>0;
@@ -247,7 +247,7 @@ function scope({row,other,hand,axis}){
   const peers=[row,other].filter(Boolean);
   const tournament=peers.some(r=>r.n.mode!=='ChipEV')?
     'ICM 與 PKO 採 1,000 人賽的解。即使八家籌碼相同，其他桌的籌碼和先前的範圍仍可能不同。':
-    'ChipEV 只比較籌碼期望值。';
+    'Chip EV 只比較籌碼 EV。';
   const locked=hand==='all'?'全範圍只算走到這一步的牌，換到下一家就換了計算對象。':
     '鎖定 '+hand+' 後，每一步都看輪到的那一家拿這手牌怎麼打。';
   const notes=[tournament,locked];
@@ -266,7 +266,7 @@ function reason({row,other,axis,hand}){
   const raise=active.at(-1);
   const opener=active[0]?.seat;
   const different=axis==='opener'&&other&&stack(n,opener)!==stack(n,other.moves.find(e=>e.code!=='F').seat);
-  const note=different?'換開池位置時，開池者的碼量也跟著換，不能把差距全算在位置上。':'';
+  const note=different?'換開池位置時，開池方的碼量也跟著換，不能把差距全算在位置上。':'';
   const options=blindOptions(n,active);
   if(options)return options+note;
   const reply=(openerStep(slot)||buttonReturn(slot))&&replyNote(row);
@@ -283,17 +283,17 @@ function reason({row,other,axis,hand}){
   if(slot.endsWith('-SB')&&opener){
     const covered=stack(n,opener)>=n.depth&&stack(n,'BB')>=n.depth;
     if(row.id==='cold-11601-CO-SB'&&other?.id==='cold-8026-CO-SB'){
-      if(hand==='JTs')return '跟注還要等 BB 表態，直接推則有機會逼兩家棄牌。實戰要特別留意 CO 和 BB 會用哪些牌接推。';
+      if(hand==='JTs')return '跟注還要等 BB 表態，直接推則有機會逼兩家棄牌。實戰要特別留意 CO 和 BB 會用哪些牌跟注全下。';
       if(hand==='AA')return 'AA 只加到 4bb，可能讓一些不想接 10bb 的弱牌跟進。換成 JTs，留住這些牌就未必划算。';
       if(hand==='all')return 'CO 有 40bb，BB 有 15bb，都能淘汰 SB。泡沫期少跟的牌去了哪裡？T9s 直接棄，JTs 卻有約七成推。';
     }
     if(n.mode==='PKO'){
       if(stack(n,opener)>n.depth)return '就算贏下對 '+opener+' 的全下，SB 也拿不到他的賞金。先看誰能淘汰誰，再想 BB 還能不能跟進。';
-      return 'SB 有 '+n.depth+'bb，'+opener+' 有 '+stack(n,opener)+'bb。SB 能淘汰開池者，但 BB 還沒表態，不能先把賞金當成已經贏到的籌碼。';
+      return 'SB 有 '+n.depth+'bb，'+opener+' 有 '+stack(n,opener)+'bb。SB 能淘汰開池方，但 BB 還沒表態，不能先把賞金當成已經贏到的籌碼。';
     }
     return 'SB 跟注只要再補 1.5bb，卻還要過 BB 這一關。'+(covered?'兩家都能打光 SB 的籌碼。':'就算看到翻牌，SB 也得先行動。');
   }
-  if(!active.length)return n.actor==='SB'?'前面都棄牌，SB 還能補盲，翻後由 SB 先說話。':
+  if(!active.length)return n.actor==='SB'?'前面都棄牌，SB 還能 limp，翻後由 SB 先說話。':
     '後面還有 '+(n.positions.length-n.positions.indexOf(n.actor)-1)+' 家能行動。先看誰能讓你打光，再分開看小加注和全下。';
   return '換到下一家時，'+(hand==='all'?'全範圍只算走到這一步的牌。':'同一手牌改拿在新位置，兩家不會同時拿它。');
 }
@@ -320,7 +320,7 @@ function takeaway(state,info){
     if(absent.length){
       const {row:r}=absent[0],previous=r.moves.find(m=>m.seat===r.n.actor);
       const who=absent.length===2?'兩組的':name(r,axis)+' 的';
-      const seat=absent.some(s=>s.row.n.actor!==r.n.actor)?'開池者':r.n.actor;
+      const seat=absent.some(s=>s.row.n.actor!==r.n.actor)?'開池方':r.n.actor;
       const cue=previous?'請先看 '+seat+' 拿這手牌會不會'+previous.verb+'。':'這手牌在前面的行動就已經很少出現。';
       const why=coldFloor(r.slot)||'在這一步的到達組數四捨五入後為 0';
       notes.push(who+' '+hand+' '+why+'。'+cue);
@@ -337,7 +337,7 @@ function takeaway(state,info){
   const biggest=differences[0];
   if(!biggest||Math.abs(biggest.delta)<.0005)return '兩邊相同尺寸的行動比例接近，仍可換一手牌比較。';
   const next=differences[1];
-  const change=a=>a.title+(a.title.endsWith('bb')?' ':'')+(a.delta>0?'增加':'減少')+' '+magnitude(a.delta,hand)+' 個百分點';
+  const change=a=>a.title+(a.title.endsWith('bb')?' ':'')+(a.delta>0?'增加':'減少')+' '+magnitude(a.delta,hand)+'%';
   return change(biggest)+(next&&Math.abs(next.delta)>.005?'，'+change(next):'')+'。';
 }
 
@@ -401,7 +401,7 @@ export function thirdText(parts){
   const info=contrast(state);
   const {both,lines}=info;
   const {route}=state;
-  const head=['行動',...both.map(s=>name(s.row,axis)),...other?['變化（百分點）']:[]];
+  const head=['行動',...both.map(s=>name(s.row,axis)),...other?['變化（%）']:[]];
   const tr=cells=>'| '+cells.join(' | ')+' |';
   const notes=[
     '# 翻前三家攻防 · '+n.actor+' '+n.depth+'bb · '+handName(hand),
@@ -490,7 +490,7 @@ function summary(state){
       `<button data-third-reply="${b.path[2]}">${b.title}</button>`:`<small>${b.title}</small>`).join('')}</div>`:''}
     <div class="third-bars">${both.map(side).join('')}</div>
     <table class="third-values"><thead><tr><th>行動</th>${other?'<th>對照</th>':''}<th>目前</th>
-      ${other?'<th>變化<span>（百分點）</span></th>':''}</tr></thead><tbody>${grid}</tbody></table>
+      ${other?'<th>變化<span>（%）</span></th>':''}</tr></thead><tbody>${grid}</tbody></table>
     ${notes?'<small>'+notes+'</small>':''}
     <div class="third-take"><strong>${takeaway(state,info)}</strong><p>${explanation}</p></div>
     ${samples.length?'<small>比較最常用的行動　對照 → 目前</small>':''}

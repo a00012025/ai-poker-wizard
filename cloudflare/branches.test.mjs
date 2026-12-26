@@ -65,7 +65,7 @@ test('a thin 3bet carries through later replies without turning a conditional ca
   for(const doc of [treeText(['tree',id,'KK']),studyText('/study/spot/'+id+'/KK')]){
     assert.match(doc,/BTN .*5bb.*0\.0027%/);
     assert.match(doc,/BTN，整個範圍.*0\.04 組/);
-    assert.match(doc,/跟全下.*100(?:\.0)?%/);
+    assert.match(doc,/跟注全下.*100(?:\.0)?%/);
   }
   const normal=treeText(['tree','br-c35-BB-BTN-R8.8','QQ']);
   assert.ok(normal&&!normal.includes('0.0027%'));

@@ -55,7 +55,7 @@ test('65s reverses the aggregate fold order. Both the numerator and denominator 
   const [lj,btn]=[ace,ace.replace('LJ','BTN')].map(id=>suitDecision(id,'6d5d').freq);
   const gaps=[btn[1]-lj[1],lj[0]-btn[0]].map(v=>+(v*100).toFixed(1));
   const {feedback}=positionTurnLessons.find(l=>l.spectrum===ace);
-  assert.deepEqual(Array.from(feedback.matchAll(/([\d.]+) 個百分點/g),m=>+m[1]),gaps);
+  assert.deepEqual(Array.from(feedback.matchAll(/([\d.]+)%/g),m=>+m[1]),gaps);
   const groups=[['LJ',ace],['BTN',ace.replace('LJ','BTN')]].map(([pos,id])=>
     JSON.parse(deals[id].players[pos].rows).filter(([c])=>!c.includes('5d')&&!c.includes('6d')));
   assert.deepEqual(composition,[...groups.map(rows=>fraction(rows,c=>c.includes('A'))),

@@ -62,7 +62,7 @@ test('at 152 remaining only a model still missing opening hands needs the 5-poin
     assert.ok(note,id);
     assert.equal(Object.keys(nodes['t11601-'+seat].hands).length,169);
     const partial=Object.keys(nodes['k11969-'+seat].hands).length<169;
-    assert.equal(/PKO.*5 個百分點/.test(note),partial);
+    assert.equal(/PKO.*5% 一格/.test(note),partial);
   }
 });
 

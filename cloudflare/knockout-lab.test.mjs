@@ -35,7 +35,7 @@ test('precision labels follow the selected hand, including a mixed-precision tim
   const current=bountyView(exact).current.knockout;
   assert.equal(current.value,.3825);
   assert.equal(current.approx,false);
-  assert.doesNotMatch(lab.bountyText(exact),/5 個百分點|（近似）/);
+  assert.doesNotMatch(lab.bountyText(exact),/5% 為一格|（近似）/);
   const mixed=['bounty','p25-BB-BTN','K2o','call'];
   const {series,current:pair}=bountyView(mixed);
   assert.equal(pair.knockout.value,.9984);
@@ -44,7 +44,7 @@ test('precision labels follow the selected hand, including a mixed-precision tim
     assert.equal(row.knockout.approx,!nodes[row.id].hands.K2o&&row.knockout.value!==null,row.id);
   }
   const text=lab.bountyText(mixed);
-  assert.equal(text.includes('5 個百分點'),series.some(r=>r.knockout?.approx||r.regular?.approx));
+  assert.equal(text.includes('5% 為一格'),series.some(r=>r.knockout?.approx||r.regular?.approx));
   assert.doesNotMatch(text,/PKO · K2o（近似）/);
 });
 
@@ -89,7 +89,7 @@ test('the forty final tables have unique blind and button labels within eight sh
     assert.equal(new Set(entries.map(e=>e.name)).size,5);
   }
   for(const [i,s] of ft.solutions.entries()){
-    assert.doesNotMatch(tables[i].name,/等碼/);
+    assert.doesNotMatch(tables[i].name,/對稱碼量/);
     assert.ok(tables[i].name.includes(s.stacks.slice(5).join(' / ')));
     if(s.shape==='ASYMMETRIC_BIGSTACK')assert.match(tables[i].name,/大碼/);
   }
@@ -170,9 +170,9 @@ test('being able to knock out both blinds does not predict which tournament open
   assert.match(text,/兩桌.*淘汰雙盲/);
   // 71.5737% − 70.1356% is 1.4381 points, not the difference of rounded labels.
   assert.ok(Math.abs(seat.knockout.value-seat.regular.value-.014381)<1e-9);
-  assert.match(text,/低 21 .*高 1\.4 /);
-  assert.match(text,/有效全下.*6bb/);
-  assert.doesNotMatch(lab.bountyText(['bounty','f17125-BTN','A5s','enter']),/低 21 .*高 1\.4 /);
+  assert.match(text,/低 21%.*高 1\.4%/);
+  assert.match(text,/全下有效籌碼.*6bb/);
+  assert.doesNotMatch(lab.bountyText(['bounty','f17125-BTN','A5s','enter']),/低 21%.*高 1\.4%/);
 });
 
 test('a push-or-fold opening offers no phantom small-raise comparison after changing seats',()=>{
@@ -190,7 +190,7 @@ test('bounty amounts follow the players still in this exact hand and never borro
   assert.deepEqual(v.prizes,[['BTN',2.664],['SB',1.223],['BB',2.402]]);
   const text=lab.bountyText(path);
   assert.match(text,/PKO 賞金.*BTN 2\.664bb.*SB 1\.223bb.*BB 2\.402bb/);
-  assert.doesNotMatch(text,/風險溢價|泡沫因子|0\.917bb/);
+  assert.doesNotMatch(text,/風險溢價|泡泡係數|0\.917bb/);
   const vsJam=bountyView(['bounty','k11969-BB-BTN-jam','A5s','call']);
   assert.deepEqual(vsJam.prizes.map(([seat])=>seat),['BTN','BB']);
 });
@@ -200,5 +200,5 @@ test('equal participation can conceal a complete change of opening size',()=>{
   const {current}=bountyView(path);
   assert.equal(current.regular.parts.jam,1);
   assert.equal(current.knockout.parts.raise,1);
-  assert.match(lab.bountyText(path),/都會進池.*一般賽.*全下.*PKO.*2bb/);
+  assert.match(lab.bountyText(path),/都會入池.*一般賽.*全下.*PKO.*2bb/);
 });

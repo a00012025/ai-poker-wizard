@@ -14,5 +14,5 @@ export const blindLessons=[...blindStarts,...afterLimp,...afterOpen]
   .flatMap(l=>[l,...(after[l.slug]??[])])
   .map(({slug,tags,...lesson})=>({
     id:'core-bvb-'+slug,topic:'bvb_preflop',
-    tags:['翻前','ChipEV','BvB Preflop','盲注戰','SB','BB',...tags],...lesson
+    tags:['翻前','Chip EV','BvB Preflop','BvB','SB','BB',...tags],...lesson
   }));

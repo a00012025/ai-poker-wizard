@@ -7,7 +7,7 @@ import {ladderInsight} from './comparison-insights.js';
 import {openingHands} from './opening-codec.js';
 
 const colors={open:actionColors.raise,jam:actionColors.jam,limp:actionColors.call,fold:actionColors.fold};
-const names={open:'小開',jam:'全下',limp:'補盲',fold:'棄牌'};
+const names={open:'開池',jam:'全下',limp:'limp',fold:'棄牌'};
 const source=({nodes,openingID,book,depth,seat})=>nodes[openingID(book,depth,seat)];
 const breakdown=n=>Object.fromEntries(n.actions.map(a=>[strategy(a),openingLabel(a)]));
 const offered=(n,k)=>n.actions.some(a=>strategy(a)===k);
@@ -116,7 +116,7 @@ export function openingMap(s){
     <div class="opening-tools">${s.control}<button type="button" data-example="UTG,30">回到 Multi · UTG 30bb · ${s.key}</button></div>
     <div class="open-positions" role="group" aria-label="開池位置">${s.seats.map(p=>`<button type="button" data-open="${p}" aria-pressed="${p===s.seat}">${p}</button>`).join('')}</div>
     <div class="open-legend" aria-label="整個範圍的行動分配">${legend(source(s))}</div>
-    <div class="open-range hand-matrix range-actions" role="group" aria-label="選擇起手牌">${openingGrid(source(s),s.key)}</div>
+    <div class="open-range hand-matrix range-actions" role="group" aria-label="選擇手牌">${openingGrid(source(s),s.key)}</div>
     <small>上方是整個範圍的比例。底色代表最常用的行動，色條顯示混合比例。選一格，再換位置或碼量。</small>
     <output aria-live="polite">${detail(s)}</output>
   </div>
@@ -141,7 +141,7 @@ function crossHint(s){
   }));
   const {from,to,k,a,b,gap}=changes.sort((a,b)=>b.gap-a.gap)[0];
   if(gap<.001)return '從 UTG 到 BTN，這手牌的打法幾乎相同。換一個碼量再看。';
-  return '從 '+from+' 往後移到 '+to+'，'+s.key+' 的'+(k==='fold'?'入池':'直接全下')+'率從 '+pct(a)+' 變成 '+pct(b)+'。';
+  return '從 '+from+' 往後移到 '+to+'，'+s.key+' 的'+(k==='fold'?'入池':'直接推')+'率從 '+pct(a)+' 變成 '+pct(b)+'。';
 }
 
 export function crossText(s){
@@ -251,6 +251,8 @@ export function enableOpening(el,lesson,s,show,onChange){
     if(restore)el.querySelector(restore)?.focus({preventScroll:true});
   }
   function set(next,restore){
+    const anchor=next.seat&&root?.querySelector('.open-positions');
+    const top=anchor?.getBoundingClientRect().top;
     if(next.book)s.switchBook(s,next.book);
     Object.assign(s,next);
     if(s.menu){
@@ -258,6 +260,11 @@ export function enableOpening(el,lesson,s,show,onChange){
       show(s.menu.indexOf(s.active));
     }else show(s.seat,s.key);
     draw(restore);
+    // The replay above the controls can reflow when the seat changes.
+    if(anchor){
+      const shift=anchor.getBoundingClientRect().top-top;
+      if(shift)window.scrollBy({top:shift,behavior:'instant'});
+    }
   }
   if(cross)enableCross(cross,s,set);
   switches.forEach(btn=>btn.onclick=()=>{

@@ -1,6 +1,6 @@
 import {blindOptions} from './blind-options.js';
 import {thinRange} from './insights.js';
-import {events,historyText,stageText} from './notation.js';
+import {modeLabel,events,historyText,stageText} from './notation.js';
 import {share} from './share.js';
 import nodes from './data.js';
 import {withDecisions} from './on-demand.js';
@@ -36,7 +36,7 @@ function describe(id,n,kind){
   const actions=history.filter(a=>a.code!=='F');
   const path=history.filter(a=>a.code!=='F'||actions.some(b=>b.seat===a.seat))
     .map(({seat,verb})=>seat+' '+verb);
-  const first=!actions.length?'未入池':actions[0].jam?'SB 全下':actions[0].code==='C'?'SB 補盲':'SB 加注';
+  const first=!actions.length?'未入池':actions[0].jam?'SB 全下':actions[0].code==='C'?'SB limp':'SB 加注';
   const pattern=actions.map(a=>a.seat+' '+(a.jam?'jam':a.code[0])).join(' ');
   return {id,model:n.mode,setup,setupTitle,opener,caller,aggressor,defender:defender||'跟注前',first,actor:n.actor,
     label:[...path,'輪到 '+n.actor].join(' → '),pattern,squeeze:kind==='sq'&&squeezeOpening(n)};
@@ -109,7 +109,7 @@ export function allocationTable(n,hand){
   return table(['行動','全範圍',hand,'EV '+n.unit,'比最佳少 '+n.unit],data);
 }
 
-const names={b:'盲注戰',sq:'多人攻防與 Squeeze',cold:'第三家面對 3bet'};
+const names={b:'BvB',sq:'多人攻防與 Squeeze',cold:'第三家面對 3bet'};
 const base='https://ai-poker-wizard.app/study/';
 const extraPath=(kind,id,hand)=>['extra',kind,id,hand].join('/');
 
@@ -148,21 +148,21 @@ export function branchInsight(n,hand){
 }
 
 function guide(kind,n){
-  if(kind==='b')return '比較小盲補盲後再推，和一開始就加注、再跟對手全下。兩條線都可能打光，最後留下的範圍有什麼不同？';
+  if(kind==='b')return '比較小盲 limp-jam，和一開始就加注、再跟對手全下。兩條線都可能打光，最後留下的範圍有什麼不同？';
   const history=events(n);
   const active=history.filter(e=>e.code!=='F');
   const [open,second,squeeze,reply]=active;
   const options=blindOptions(n,active);
   if(options)return options+(second.jam?second.seat+' 已全下。'+open.seat+' 如果也跟注，就得同時贏過兩家才能獨拿底池。':'');
   if(kind==='cold'){
-    if(second.jam)return `${second.seat} 已全下。${n.actor} 要考慮 ${open.seat} 也跟注的情況。多一家進池，底池會變大，但這手牌得同時贏過兩家才能獨拿底池。`;
-    return `${open.seat} 還能再加注。${n.actor} 跟注前，先想好如果開池者直接推，這手牌還願不願意跟到底。`;
+    if(second.jam)return `${second.seat} 已全下。${n.actor} 要考慮 ${open.seat} 也跟注的情況。多一家入池，底池會變大，但這手牌得同時贏過兩家才能獨拿底池。`;
+    return `${open.seat} 還能再加注。${n.actor} 跟注前，先想好如果開池方直接推，這手牌還願不願意跟到底。`;
   }
   if(!second)return `${n.actor} 平跟後，後面的玩家還能加注。先看哪些牌願意平跟，再接著看碰到 squeeze 時能留下多少。`;
-  if(open.jam)return '前面有人全下又有人跟。先算三人底池需要多少勝率，再看前兩家各自用什麼牌進來。';
+  if(open.jam)return '前面有人全下又有人跟。先算三人池需要多少勝率，再看前兩家各自用什麼牌進來。';
   if(!squeeze)return `${open.seat} 開池，${second.seat} 平跟。${n.actor} 想靠加注直接拿下底池，得讓兩家都棄牌。`+
     (n.actor==='BB'?'大盲跟注就能結束這輪行動，可以拿這個選項和加注比較。':'如果選擇平跟，還得考慮身後有人再加注的風險。');
-  if(!reply&&n.actor===open.seat)return `${open.seat} 跟注後，${second.seat} 還要行動。先分開看單挑和三人底池，再評估這手牌跟注的代價。`;
+  if(!reply&&n.actor===open.seat)return `${open.seat} 跟注後，${second.seat} 還要行動。先分開看單挑和三人池，再評估這手牌跟注的代價。`;
   if(n.actor===second.seat&&history.some(e=>e.seat===open.seat&&e.code==='F'))
     return `${open.seat} 已棄牌。輪到 ${second.seat} 再做決定，先看這手牌對 ${squeeze.seat} 加注範圍的勝率。先前平跟的籌碼已經在底池裡，這次的成本只算還要補多少。`;
   return '沿著行動順序看誰還留在底池。每多一次加注或跟注，都要重新估計這些玩家還有哪些手牌。';
@@ -223,9 +223,9 @@ export function extraText(parts){
   const n=nodes[id];
   const output=[
     `# ${names[kind]} · ${row.label} · ${hand}`,
-    `GTO Wizard 八人桌，${n.mode}，${row.setupTitle}。座位與起始籌碼依序為 ${seats.map((p,i)=>p+' '+n.stacks[i]+'bb').join('、')}。`,
+    `GTO Wizard 8 人桌，${modeLabel(n.mode)}，${row.setupTitle}。座位與起始籌碼依序為 ${seats.map((p,i)=>p+' '+n.stacks[i]+'bb').join('、')}。`,
     '每一節以當前行動者的範圍為分母。鎖定同一手牌是在不同位置分別觀察，每一家各自獨立決策。',
-    'EV 差距取同手牌在該節點的最佳 EV 減去該行動 EV。ICM 與 PKO 使用解庫原單位，不能跨節點直接相減。約值按 5 個百分點分配，— 表示缺資料或到達權重不足。',
+    'EV 差距取同手牌在該節點的最佳 EV 減去該行動 EV。ICM 與 PKO 使用解庫原單位，不能跨節點直接相減。約值按 5% 分配，— 表示缺資料或到達權重不足。',
     branchInsight(n,hand),guide(kind,n),
     branchText(kind,id,hand,'選取節點')
   ];
@@ -261,7 +261,7 @@ export function extra(view,kind,state={}){
   function paint(id){
     const {row,choices,peers,parent,next,change,reply,depths,destination}=drill(kind,id);
     const controls=Object.entries(filters[kind]).map(([k,title])=>
-      selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,k==='setup'?setupNames.get(x):x]))));
+      selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,k==='setup'?setupNames.get(x):modeLabel(x)]))));
     const n=nodes[id];
     const branch=k=>preflopIndex.afterFold.get(id)===k?n.actor+' 棄牌 → 輪到 '+nodes[k].actor:
       all.find(x=>x.id===k).label.split(' → ').slice(-2).join(' → ');

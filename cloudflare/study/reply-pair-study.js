@@ -5,7 +5,7 @@ import {replyFlow,replyFork} from './reply-flow.js';
 import {flopCaption,handChoices} from './hand-compare.js';
 
 const cache=new WeakMap();
-const note='扣掉公牌和手牌後，按 BB 剩餘組數算各行動占比，加注合計所有尺寸。權益假設雙方都不再下注，直接攤牌。BB 棄牌時，開池者直接拿走整池。遇到加注，還得算跟注的價格。';
+const note='扣掉公共牌和手牌後，按 BB 剩餘組數算各行動占比，加注合計所有尺寸。權益假設雙方都不再下注，直接攤牌。BB 棄牌時，開池方直接拿走整池。遇到加注，還得算跟注的價格。';
 
 function invalid(reason){
   throw Error('Invalid reply pair: '+reason);
@@ -26,7 +26,7 @@ function change(seats,format=x=>x){
   if(seats.some(s=>s.delta==null))return '';
   const diffs=seats.map(({hero,delta})=>{
     if(Math.abs(delta)<.05)return hero+' 幾乎相同';
-    return hero+(delta>0?' 多 ':' 少 ')+Math.abs(delta).toFixed(1)+' 個百分點';
+    return hero+(delta>0?' 多 ':' 少 ')+Math.abs(delta).toFixed(1)+'%';
   });
   return 'BB 加注時，'+boardText(seats[0].combo)+' 的攤牌權益跟 BB 跟注時相比，'+diffs.map(format).join('，')+'。';
 }
@@ -85,11 +85,11 @@ export function replyPairFigure(spec,index){
 export function replyPairText(spec){
   const {board,depth,pot,bet,hands}=view(spec);
   const lines=['### '+boardText(board)+' · '+depth+'bb · 底池 '+pot+'bb',
-    'BB 過牌，開池者下注 '+bet+'bb。'+note];
+    'BB 過牌，開池方下注 '+bet+'bb。'+note];
   for(const {name,seats} of hands){
     const insight=change(seats);
     lines.push('**'+name+'** 下注 '+bet+'bb 的頻率是 '+seats.map(s=>s.hero+' '+s.rate).join('、')+'。');
-    lines.push(['開池者 | BB 回應 | BB 組數 | BB 行動占比 | 開池者攤牌權益',
+    lines.push(['開池方 | BB 回應 | BB 組數 | BB 行動占比 | 開池方攤牌權益',
       '--- | --- | --- | --- | ---',
       ...seats.flatMap(s=>s.split.map(x=>[s.hero,x.label,x.mass,x.share,x.equity].join(' | ')))
     ].join('\n'));

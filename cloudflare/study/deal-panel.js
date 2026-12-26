@@ -36,9 +36,9 @@ function readout(story,step){
 
 export function dealPanel(id,mode,side,key,combo,colors){
   const story={...dealStory(id,side,key,combo),pinned:!!combo};
-  const label=mode==='deal'?'花色組合':mode==='solo'?'各家平均':'整體勝率';
+  const label=mode==='deal'?'組合':mode==='solo'?'各家平均':'平均勝率';
   const summary=story.cards.map(s=>legend(s,mode));
-  const caption=mode==='deal'?'按起手牌分格，排除撞牌':mode==='solo'?'只按到達權重排出勝率曲線':'按兩家可同時拿到的組合修正權益曲線';
+  const caption=mode==='deal'?'按手牌分格，排除撞牌':mode==='solo'?'只按到達權重排出權益曲線':'按兩家可同時拿到的組合修正權益曲線';
   return {
     accessible:caption+'。'+summary.join('，'),
     legend:'<small>'+label+'</small>'+summary.map((text,i)=>`<b style="--side:${colors[i].color}">${text}</b>`).join(''),

@@ -2,7 +2,7 @@ const seats=['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'];
 const pc=v=>(100*v).toFixed(3)+'%';
 const payoff=v=>(v>0?'+':'')+v.toFixed(3)+'bb';
 const labels={0:'只看兩家',4:'前四家',6:'全部六家'};
-const uncertainty=x=>x.margin?'抽樣誤差約 ±'+(100*x.margin).toFixed(4)+' 個百分點':'兩家底牌固定後，逐一計算全部公牌';
+const uncertainty=x=>x.margin?'抽樣誤差約 ±'+(100*x.margin).toFixed(4)+'%':'兩家底牌固定後，逐一計算全部公共牌';
 
 export function foldSource(lesson){
   if(lesson.sections.some(s=>s.chart?.folds))

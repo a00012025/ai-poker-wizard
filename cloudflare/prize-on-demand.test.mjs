@@ -29,7 +29,7 @@ test('table inventory and whole-range PKO summaries need no hand frequencies or 
   }
   t.after(()=>Object.assign(nodes,Object.fromEntries(saved)));
   const text=bountyText('bounty/f17125-BTN/all/enter'.split('/'));
-  assert.match(text,/低 21 .*高 1\.4 /);
+  assert.match(text,/低 21%.*高 1\.4%/);
   assert.ok(!text.includes('EV undefined'));
   const list=solutionsText('solutions/icm/200/8/big/single/pressure/1/18703'.split('/'));
   assert.match(list,/pressure\/t18703\/5\/7/);

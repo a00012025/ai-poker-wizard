@@ -66,7 +66,7 @@ export function price(id){
 export function checkDown(ids,combo){
   return ids.flatMap((id,i)=>{
     const {due,final}=price(id);
-    const label=i?'第二槍':'延遲下注';
+    const label=i?'第二槍':'delayed c-bet';
     return [[label+' 攤牌',round(equity(id,combo)*final-due)],
       [label+' 原解',gain(id,combo,'C','F')]];
   });

@@ -49,7 +49,7 @@ export function matrix(s,value,metric,tone='eq'){
       const label=a+' vs '+b+' · '+(unavailable?'未提供':n==null?'未收錄':metric+' '+compact(n)+'%');
       return `<td><button style="${style}" data-pair="${a}:${b}" aria-pressed="${active}" aria-label="${label}" title="${label}"><span class="${visible?'':'pair-muted'}">${unavailable?'無':n==null?'—':compact(n)}</span></button></td>`;
     }).join('')}</tr>`).join('')}</tbody></table>
-    <small>左側是開池者，上方是回應者。點一格，沿著同一列或同一欄比較。${rows.some((row,i)=>row.slice(i).some(n=>n==null))?'「—」表示未收錄。':''}${s.level&&rows.flat().includes(null)?'「無」表示這個解沒有該行動。':''}</small></div>`;
+    <small>左側是開池方，上方是回應者。點一格，沿著同一列或同一欄比較。${rows.some((row,i)=>row.slice(i).some(n=>n==null))?'「—」表示未收錄。':''}${s.level&&rows.flat().includes(null)?'「無」表示這個解沒有該行動。':''}</small></div>`;
 }
 
 export function sweep(rows,selected,compare,title,tone){

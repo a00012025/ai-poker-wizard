@@ -49,11 +49,11 @@ test('K2o keeps the tiny PKO BB raise and the larger bubble raise in the exact p
 
 test('the ladder distinguishes unavailable small opens from hands that never small open',()=>{
   const doc=ladderText('ladder/BTN/5/AA'.split('/'));
-  assert.match(doc,/BTN 5bb[^\n]*小開 無此選項/);
-  assert.match(doc,/BTN 6bb[^\n]*小開 [\d.]+%/);
+  assert.match(doc,/BTN 5bb[^\n]*開池 無此行動/);
+  assert.match(doc,/BTN 6bb[^\n]*開池 [\d.]+%/);
   assert.match(doc.split('\n')[0],/Multi Size/);
   assert.match(ladderText(['ladder','BTN','6','all']),/5bb → 6bb[^\n]+2bb/);
-  assert.match(ladderText(['ladder','SB','8','all']),/7bb → 8bb[^\n]+補盲[^\n]*無此選項 → 18\.7%/);
+  assert.match(ladderText(['ladder','SB','8','all']),/7bb → 8bb[^\n]+limp[^\n]*無此行動 → 18\.7%/);
   assert.equal(ladderText('ladder/BTN/5/AA/single'.split('/')),null);
 });
 

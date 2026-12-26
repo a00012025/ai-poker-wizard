@@ -98,7 +98,7 @@ function play(el,model){
   function show(next){
     cell=next;
     part('.tf-map').innerHTML=diagram(model,cell);
-    details.querySelector('summary').textContent='展開這條線上的 '+cell.hands.length+' 種花色組合';
+    details.querySelector('summary').textContent='展開這條線上的 '+cell.hands.length+' 種組合';
     showHand(example(cell.hands));
   }
   show(highlight(origins.flatMap(o=>o.cells)));

@@ -15,7 +15,7 @@ export function question(s){
 export function setting(s){
   const {depth,opener,seat,open}=s.link;
   const latest=seat==='BTN'?'兩盲都蓋牌，':seat==='SB'?'大盲蓋牌，':seat==='BB'?'':'其餘玩家都蓋牌，';
-  return `八人桌各 ${depth}bb，${opener} 開到 ${open}bb，${seat} 直接全下。${latest}輪回 ${opener}。`;
+  return `8 人桌各 ${depth}bb，${opener} 開到 ${open}bb，${seat} 直接推。${latest}輪回 ${opener}。`;
 }
 export function priceRule(s){
   return `現在底池 ${nodes[s.link.reply].pot}bb。跟注要再補 ${s.call}bb，跟完總共 ${s.pot}bb。分回 ${s.call} ÷ ${s.pot} ≈ ${pct(s.price)} 就打平。`;
@@ -41,8 +41,8 @@ export function reaction(s){
   const gap=(s.after.eq-s.base.eq)*100;
   const side=s.after.eq-s.price;
   if(!s.mode)return tugRead(s);
-  const change=Math.abs(gap)<.005?'幾乎不變':(gap>0?'上升':'下降')+' '+Math.abs(gap).toFixed(2)+' 個百分點';
-  const price=Math.abs(side)<.00005?'剛好打平':(side>0?'高出':'低於')+'門檻 '+Math.abs(100*side).toFixed(2)+' 個百分點';
+  const change=Math.abs(gap)<.005?'幾乎不變':(gap>0?'上升':'下降')+' '+Math.abs(gap).toFixed(2)+'%';
+  const price=Math.abs(side)<.00005?'剛好打平':(side>0?'高出':'低於')+'門檻 '+Math.abs(100*side).toFixed(2)+'%';
   return `將 ${s.remove.join('、')} 的全下組數${moving(s)}，${s.hero} 的估計勝率${change}，${price}。跟注的價格沒變。`;
 }
 export function baselineNote(s){
@@ -63,7 +63,7 @@ export function method(s){
   return [
     '原解這裡跟完就攤牌。跟注金額加上跟注相對棄牌多出的 EV，再除以跟完後的底池，就能反推攤牌權益。試算只改全下的組成。手牌組數依原本的全下頻率加權，扣除你手上兩張牌後，再按剩下的比例分配。沒有重新求解，也沒有計入其他人棄牌透露的資訊。',
     '每兩類手牌用 25 萬次隨機發牌估算攤牌勝率，平手分池。可能受抽樣及組合權重取整影響。試算盈虧等於勝率與門檻的差乘上最終底池。',
-    s.precise?'': '這一條線有些手牌只提供概略頻率，以每 5 個百分點一格重建。請留意少數組合的誤差。',
+    s.precise?'': '這一條線有些手牌只提供概略頻率，以每 5% 一格重建。請留意少數組合的誤差。',
   ].filter(Boolean).join('');
 }
 export function jamText(parts){
@@ -72,7 +72,7 @@ export function jamText(parts){
   const {id,reply,opener,seat}=s.link;
   return [
     '# '+question(s),
-    'MTT · ChipEV · 等碼 · 翻前',
+    'MTT · Chip EV · 對稱碼量 · 翻前',
     setting(s),priceRule(s),
     '## 原解的決定',
     `${seat} 全下 ${pct(s.jam,3)}。${opener} 拿 ${s.hero}，跟注 ${pct(s.hold)}。棄牌 EV ${s.foldEV.toFixed(3)}bb，跟注 EV ${s.callEV.toFixed(3)}bb，差 ${signed(s.delta)}bb。`,

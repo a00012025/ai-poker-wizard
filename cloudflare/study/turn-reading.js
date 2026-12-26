@@ -6,7 +6,7 @@ export const missingTurn={
   conditional:'這條翻牌路線尚未收錄這張轉牌',
   missing:'這個決策尚未收錄',
   'no-check':'前一家沒有過牌，輪不到這一步',
-  blocked:'手牌與公牌撞牌',
+  blocked:'手牌與公共牌撞牌',
   absent:'這手牌沒有走到這裡',
   unavailable:'缺少手牌明細',
   thin:'有勝率，行動權重太低，未收錄明細',
@@ -19,7 +19,7 @@ export const handName=v=>v.combo?boardText(v.combo):v.hand==='all'?'全範圍':v
 export const rowLabel=(row,axis)=>axis==='line'?row.label:boardText(row.turn);
 export const condition=(v,r)=>v.axis==='card'?r.history:boardText(r.flop)+' 轉 '+boardText(r.turn);
 export const scene=v=>v.current.spot.label+' · '+v.current.actor+(v.current.role==='ip'?' 面對過牌':' 先行');
-export const method='勝率包含平分底池，假設不再下注就攤牌。下注率包含全下，分母是這一家走到該決策的範圍。SPR 是雙方較少的剩餘籌碼除以底池。';
+export const method='勝率包含平分底池，假設不再下注就攤牌。下注頻率包含全下，分母是這一家走到該決策的範圍。SPR 是雙方較少的剩餘籌碼除以底池。';
 export const precision='組數按這家走到此處的權重相加。勝率再按對方能持有的組合加權。單一花色不足 0.005 組時，保留勝率，行動與 EV 只算有明細的組合。最高頻行動的 EV 若略低，可能來自收斂或取整誤差。';
 
 function sample(r,hand,combo){
@@ -45,7 +45,7 @@ function interpret(v,a,b){
     if(v.current.role==='ip'){
       return '翻牌的下注和跟注金額固定了。換一張牌，先看 '+a.spot.oop+' 還剩多少牌願意過牌。輪到 '+a.actor+' 時，面對的是這段過牌範圍。';
     }
-    return '兩邊在翻牌做了完全相同的選擇。先把和第四張公牌撞到的組合拿掉，再看誰多了能打大底池的牌，誰只能拿一對接下注。';
+    return '兩邊在翻牌做了完全相同的選擇。先把和第四張公共牌撞到的組合拿掉，再看誰多了能打大底池的牌，誰只能拿一對接下注。';
   }
   const paid=a.kind==='xx'?b:b.kind==='xx'?a:null;
   if(paid){
@@ -64,7 +64,7 @@ function interpret(v,a,b){
 export function turnInsight(v){
   const a=v.current;
   const subject=a.actor+(v.hand==='all'?'':' 拿 '+handName(v));
-  const scope=v.axis==='line'?'四張公牌一樣':'翻牌行動和尺寸一樣';
+  const scope=v.axis==='line'?'四張公共牌一樣':'翻牌行動和尺寸一樣';
   if(a.status!=='ready'){
     const why=missingTurn[a.status];
     const text=a.equity==null?'缺少可比較的行動，不能填成 0%。':
@@ -82,13 +82,13 @@ export function turnInsight(v){
     const canSwitch=(v.axis==='line'?v.byTurn:v.byRoute).some(r=>r.id&&r.id!==a.id);
     const note=canSwitch?(v.axis==='line'?'可以固定翻牌行動，換一張轉牌來看。':'可以固定這張轉牌，換一條翻牌路線來看。'):'可以換一個翻牌面，或沿著這一手看不同下注金額。';
     const message=v.rows.length===1?'目前只收錄這一列。':'其他列缺少可直接比較的策略。';
-    return {title:subject+' 的下注率是 '+pct(a.bet),body:[message+note]};
+    return {title:subject+' 的下注頻率是 '+pct(a.bet),body:[message+note]};
   }
   const gap=Math.abs(a.bet-b.bet)*100;
   const [lo,hi]=a.equity<=b.equity?[a,b]:[b,a];
   const reverse=hi.equity-lo.equity>.01&&lo.bet-hi.bet>.05;
   const title=reverse?subject+' 的權益比較高，反而下注比較少':
-    gap<.1?subject+' 的下注頻率幾乎相同':scope+'，'+subject+' 的下注率差了 '+gap.toFixed(1)+' 個百分點';
+    gap<.1?subject+' 的下注頻率幾乎相同':scope+'，'+subject+' 的下注頻率差了 '+gap.toFixed(1)+'%';
   const [first,next]=reverse?[lo,hi]:[a,b];
   const read=r=>'「'+rowLabel(r,v.axis)+'」時，勝率 '+rate(r.equity)+'，下注 '+rate(r.bet);
   const text=read(first)+'。換成'+read(next)+'。';

@@ -20,12 +20,13 @@ const symbols=Object.fromEntries(Object.entries(suits).map(([id,s])=>[s.replace(
 const inputSuits={...symbols,'\u2666':'d','\u2665':'h','\u2663':'c'};
 export const searchText=text=>text.toLowerCase().replace(/\uFE0F/g,'')
   .replace(/[♠🔷❤☘\u2666\u2665\u2663]/gu,s=>inputSuits[s]);
+export const modeLabel=mode=>mode==='ChipEV'?'Chip EV':mode;
 export function stageText(n){
   const stage=n.stage||'';
-  const labels={START:'開賽',BUBBLEMID:'泡沫期',T2:'剩兩桌',T3:'剩三桌',FT:'決賽桌',BUBBLE152PT:'泡沫期 15.2%',BUBBLE160PT:'剩 16%',BUBBLE180PT:'剩 18%'};
+  const labels={START:'開賽',BUBBLEMID:'泡沫期',T2:'最後兩桌',T3:'剩三桌',FT:'決賽桌',BUBBLE152PT:'泡沫期 15.2%',BUBBLE160PT:'剩 16%',BUBBLE180PT:'剩 18%'};
   const phase=labels[stage]||(/^PCT\d+$/.test(stage)?'剩 '+stage.slice(3)+'%':'');
   const group=n.gametype?.includes('8m200PT')?'200 人賽':'';
-  return [n.mode,group,group&&stage==='BUBBLEMID'?'剩 33 人':phase].filter(Boolean).join(' · ');
+  return [modeLabel(n.mode),group,group&&stage==='BUBBLEMID'?'剩 33 人':phase].filter(Boolean).join(' · ');
 }
 const parts=line=>Array.isArray(line)?line:[line||''];
 const cardsOn=(n,street)=>street? (n.board||'').slice(0,street===1?6:8):'';
@@ -57,7 +58,7 @@ function history(n){
         active.delete(seat);
         actionable.delete(seat);
       }else if(code==='X')verb='過牌';
-      else if(code==='C')verb=!raised&&street===0?'補盲':'跟注';
+      else if(code==='C')verb=!raised&&street===0?'limp':'跟注';
       else{
         if(jam){
           verb=code==='RAI'?'全下':'全下到 '+size+'bb';

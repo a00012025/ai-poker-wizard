@@ -18,14 +18,14 @@ export const experiments={
     explain:'假設被繼續就放棄。先把過牌 EV 拉到零，再慢慢加回來。跟注需要的勝率另外假設這是最後一槍，沒有後續投入或抽水。',
     result:(bet,fold,check)=>{
       const x=price(3,bet,fold/100,check);
-      return `打平所需蓋牌率 ${pct(x.threshold)}　·　對手跟注門檻 ${pct(x.call)}<br>下注 EV − 過牌 EV　${signed(x.net)}`;
+      return `打平所需棄牌率 ${pct(x.threshold)}　·　對手跟注門檻 ${pct(x.call)}<br>下注 EV − 過牌 EV　${signed(x.net)}`;
     }
   },
   'back-jam':{
     title:'假設他少蓋幾組',
     controls:[['BB 會 squeeze 再蓋牌的組合數',0,24,1,12,' 組']],
     explain:'固定會接的 26 組和被接時的勝率。拖動滑桿，看看高估 4 組詐唬要付多少代價。這裡還沒算獎金壓力。',
-    result:n=>`蓋牌率 ${pct(n/(26+n))}　·　推相對於蓋 ${signed(jamEV(n))}`
+    result:n=>`棄牌率 ${pct(n/(26+n))}　·　推相對於蓋 ${signed(jamEV(n))}`
   },
 };
 

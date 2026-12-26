@@ -9,7 +9,7 @@ export function buttonLesson(slug,matchup,focus,{depths=[],extra=[],seat='BB',ta
   const lines=[matchup.depth,...depths].map(depth=>({...matchup,depth}));
   return {
     id:'button-depth-'+slug,matchup,focus,
-    tags:['ChipEV','SRP','BTN','BB',...lines.map(m=>m.depth+'bb'),...tags],
+    tags:['Chip EV','SRP','BTN','BB',...lines.map(m=>m.depth+'bb'),...tags],
     nodeIds:[...lines.flatMap(m=>[caller(m),opening(m)]),...extra],
     ...(seat==='BTN'?{replayFrom:opening(matchup)}:{}),...body,
   };

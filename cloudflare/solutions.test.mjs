@@ -14,7 +14,7 @@ test('the visible catalogue stays pageable, with no omitted or duplicated table'
   const first=doc('');
   const count=trees.flatMap(t=>t.solutions).length;
   assert.ok(first.includes(count.toLocaleString('en-US')));
-  for(const mode of ['ChipEV','ICM','PKO'])assert.ok(first.includes(mode),mode);
+  for(const mode of ['Chip EV','ICM','PKO'])assert.ok(first.includes(mode),mode);
   for(;page<count;++page){
     const text=doc('all/all/all/all/all/all/'+(page+1));
     if(!text)break;

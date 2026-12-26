@@ -45,7 +45,7 @@ test('A3o goes from pure open to pure fold while A6o stays mixed on both final t
     assert.equal(ft.hands.A6o.freq[2],0);
   }
   const {chart,paragraphs}=study('edge').sections[2];
-  assert.ok(paragraphs.slice(0,chart.after+1).some(p=>p.includes('ChipEV')));
+  assert.ok(paragraphs.slice(0,chart.after+1).some(p=>p.includes('Chip EV')));
   assert.deepEqual(values('edge',2),[41.85,30.79,42.67,31.56,32.51]);
   assert.deepEqual(values('edge',3),[-.00539,.00247,-.00011,.00367]);
   assert.deepEqual(values('edge',4),[2.11,34.09,36.3,76.54]);

@@ -10,7 +10,7 @@ export const available=(n,metric)=>n.actions.some(a=>actionKind(a)===metric);
 export const finalLabels=n=>({
   fold:'棄牌',
   call:n.actions.some(a=>a.code==='X')?'過牌':
-    n.actor==='SB'&&!n.line[0].includes('R')?'補盲':'跟注',
+    n.actor==='SB'&&!n.line[0].includes('R')?'limp':'跟注',
   raise:'非全下加注',jam:'全下',
 });
 
@@ -35,7 +35,7 @@ function offer(n,nodes,codes,i){
       if(!Number.isFinite(amount)||(!limp&&(amount<=1||amount>cap||jam!==(amount===cap))))return;
       const primary=p.actions.filter(a=>a.code.startsWith('R')&&!a.jam).sort((a,b)=>b.freq-a.freq)[0];
       const suffix=jam?'-jam':primary?.code!==code?'-size'+amount:'';
-      const title=limp?'補盲':jam?(amount<p.depth?'有效全下 ':'全下到 ')+amount+'bb':'開到 '+amount+'bb';
+      const title=limp?'limp':jam?(amount<p.depth?'全下有效籌碼 ':'全下到 ')+amount+'bb':'開到 '+amount+'bb';
       return {i,amount,jam,freq,limp,title:p.actor+' '+title,key:limp?'limp':p.actor+suffix};
     }
     n=p;
@@ -132,9 +132,9 @@ function riskLine(t,h,v){
   if(!Number.isFinite(forward)||!Number.isFinite(reverse))return '';
   const cover=exposure(t,h,v);
   if(stack===other&&forward===reverse)
-    return cover+'雙方的 RP 都是 '+pct(forward)+' 個百分點。';
+    return cover+'雙方的 RP 都是 '+pct(forward)+'%。';
   return cover+'RP 是 '+directional(seats[h],seats[v])+' '+pct(forward)+'、'+
-    directional(seats[v],seats[h])+' '+pct(reverse)+' 個百分點。';
+    directional(seats[v],seats[h])+' '+pct(reverse)+'%。';
 }
 
 function change(n,chip,hand,metric){
@@ -146,8 +146,8 @@ function change(n,chip,hand,metric){
   if(missing.length)return missing.length===2?'兩邊都沒有'+chosen+'這個選項。':
     missing[0].mode+' 沒有'+chosen+'這個選項，無法直接比較這個行動。';
   const diff=to[metric]-from[metric];
-  return label+'頻率'+(Math.abs(diff)<.0005?'相近，差距不到 0.1 個百分點。':
-    (diff>0?'多 ':'少 ')+pct(Math.abs(diff))+' 個百分點。');
+  return label+'頻率'+(Math.abs(diff)<.0005?'相近，差距不到 0.1%。':
+    (diff>0?'多 ':'少 ')+pct(Math.abs(diff))+'%。');
 }
 
 const rate=p=>p<.0001?'不到 0.01%':p<=.005?(p*100).toFixed(2)+'%':frequencyText(p);
@@ -162,15 +162,15 @@ export function finalReading(t,match,nodes,h,v,{hand,metric}){
     'BB 對 '+n.actor+' 的回應尚未收錄。先看 '+n.actor+' 拿什麼牌開池。':'';
   const risk=missing+riskLine(t,...finalDirection(match,h,v));
   if(!chip)return {title,risk,note:opening?
-    '沒有同桌、同價的 ChipEV 回應，只列這條線的 ICM 策略。':'沒有相同八家籌碼的 ChipEV 單一尺寸開池解。'};
+    '沒有同桌、同價的 Chip EV 回應，只列這條線的 ICM 策略。':'沒有相同八家籌碼的 Chip EV 單一尺寸開池解。'};
   const delta=change(n,chip,hand,metric);
   let note='固定八個座位與籌碼。兩種解可用的加注尺寸可能不同。';
   if(opening){
     const other=match.reference.open;
-    const verb=opening.limp?'補盲':'使用這個尺寸';
-    note=seats[opening.i]+' '+verb+'的頻率，ChipEV 是 '+rate(other.freq)+'，ICM 是 '+rate(opening.freq)+'。';
+    const verb=opening.limp?'limp':'使用這個尺寸';
+    note=seats[opening.i]+' '+verb+'的頻率，Chip EV 是 '+rate(other.freq)+'，ICM 是 '+rate(opening.freq)+'。';
     note+=Math.min(other.freq,opening.freq)<=.005?'至少一邊很少走到這裡，先別把這條線推廣到其他尺寸。':
       '即使價格一樣，對手走到這裡的範圍也可能不同。';
   }
-  return {title,risk,delta:delta&&'ChipEV → ICM　'+delta,note};
+  return {title,risk,delta:delta&&'Chip EV → ICM　'+delta,note};
 }

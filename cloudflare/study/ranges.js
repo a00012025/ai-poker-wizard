@@ -98,7 +98,7 @@ export function pairAnalysis(s,result=neighbors(s)){
   else if(s.axis==='opener'&&s.level==='2'&&a.prior&&b.prior){
     context='同樣開到 '+priceLabel(a)+'，'+names[0]+' 用這個尺寸開 '+percent(100*a.prior.freq)+'，'+names[1]+' 開 '+percent(100*b.prior.freq)+'。';
     if(f.reversal&&f.aggression>0&&b.prior.freq>a.prior.freq)context+=b.rates.shove>a.rates.shove?
-      '對手開得更寬，直接推能逼有勝率的牌棄牌。是否值得多冒風險，還要看被跟時的勝率。':
+      '對手開得更寬，直接推能逼有勝率的牌棄牌。是否值得多冒風險，還要看被跟注時的勝率。':
       '這次增加的是非全下加注。小尺寸能留住一部分面對全下會棄牌的弱牌，還要考慮被反推時怎麼接。';
   }
   if(!context&&s.axis==='defender'&&s.level==='2'&&a.n.actor==='SB'&&b.n.actor==='BB'){
@@ -115,7 +115,7 @@ export function pairAnalysis(s,result=neighbors(s)){
   return {...result,chartTitle,headline,detail,context,combo,example,ev,names};
 }
 
-const axes={opener:'不同開池者',defender:'不同回應者',depth:'不同碼量'};
+const axes={opener:'不同開池方',defender:'不同回應者',depth:'不同碼量'};
 const actorPct=v=>v===null?'未提供':v===undefined?'—':v.toFixed(2)+'%';
 const base='https://ai-poker-wizard.app/study/';
 
@@ -166,14 +166,14 @@ export function pairText(parts){
     `# 翻前攻防 · ${depth}bb ${opener} × ${defender} · ${levels[level]} · ${hand}`,
     ...(sizes?['選定尺寸　'+sizes[id],...Object.keys(sizes).filter(k=>k!==id).map(variant=>
       '[改看 '+sizes[variant]+']('+base+pairPath({...s,variant},hand)+'.md)')]:[]),
-    `GTO Wizard，MTT ChipEV 八人等碼。非盲位未開池不 limp，SB ${nodes['c'+depth+'-SB'].actions.some(a=>a.code==='C')?'可補盲':'只能推或蓋'}。每組位置顯示一條行動線，全下另列。`,
+    `GTO Wizard，MTT Chip EV 8 人桌對稱碼量。非盲位未開池不 limp，SB ${nodes['c'+depth+'-SB'].actions.some(a=>a.code==='C')?'可 limp':'只能推或蓋'}。每組位置顯示一條行動線，全下另列。`,
     ...[insight.caution,sizeText(sizeComparison(pairIds(depth,opener,defender,level),hand),hand)].filter(Boolean),
     `## ${levels[level]} · 全範圍${responses[metric]}頻率`,
-    '列是開池者，欄是第一次回應者。面對 3bet 時輪到開池者，面對 4bet 則換回第一次回應者，繼續加注時兩人輪流決策。百分比以輪到該玩家為條件，跟到全下仍計入跟注。· 表示座次不適用，— 表示未收錄，未提供表示這個解沒有該行動，0.00% 可能源自四捨五入。',
+    '列是開池方，欄是第一次回應者。面對 3bet 時輪到開池方，面對 4bet 則換回第一次回應者，繼續加注時兩人輪流決策。百分比以輪到該玩家為條件，跟到全下仍計入跟注。· 表示座次不適用，— 表示未收錄，未提供表示這個解沒有該行動，0.00% 可能源自四捨五入。',
     table(['開池 ↓',...seats.slice(1)],rows),
     ...[insight.headline,insight.detail,insight.context,insight.example,insight.ev].filter(Boolean),
     `## 鎖定 ${hand} · 比較${axes[axis]}`,
-    '第一組為選取的情境。精確手牌以同節點最高 EV 減該行動 EV，單位 bb。約值按 5 個百分點分配，可能略去低頻行動。— 表示缺資料或未達取樣門檻。切換座位或深度時，尺寸和範圍可能同時改變。',
+    '第一組為選取的情境。精確手牌以同節點最高 EV 減該行動 EV，單位 bb。約值按 5% 分配，可能略去低頻行動。— 表示缺資料或未達取樣門檻。切換座位或深度時，尺寸和範圍可能同時改變。',
     ...[id,...alternatives(s)].map(key=>comparisonText(key,hand)),
     '[開啟互動對照]('+base+pairPath(s,hand)+')'
   ].join('\n\n');
@@ -212,9 +212,9 @@ export function ranges(el,parts){
   let hand=preset?.hand;
   let category=selected?.kind||'pair';
   function render(){
-    el.innerHTML=`<section class="atlas"><div class="eyebrow">翻前　/　八人桌</div>
+    el.innerHTML=`<section class="atlas"><div class="eyebrow">翻前　/　8 人桌</div>
       <h1>不同位置的翻前攻防</h1>
-      <div class="choose">${[['pair','開池與再加注'],['b','盲注戰'],['sq','Squeeze'],['cold','第三家面對 3bet']].map(([k,t])=>`<button class="secondary" data-cat="${k}" aria-pressed="${category===k}">${t}</button>`).join('')}</div>
+      <div class="choose">${[['pair','開池與再加注'],['b','BvB'],['sq','Squeeze'],['cold','第三家面對 3bet']].map(([k,t])=>`<button class="secondary" data-cat="${k}" aria-pressed="${category===k}">${t}</button>`).join('')}</div>
       <div id="range-view"></div></section>`;
     el.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{category=b.dataset.cat;render();});
     const view=el.querySelector('#range-view');
@@ -251,7 +251,7 @@ export function ranges(el,parts){
     const visible=level.endsWith('jam')?{flat:responses.flat,fold:responses.fold}:responses;
     const branches=available.map(k=>`<button class="secondary" aria-pressed="${k===level}" data-level="${k}">${levels[k]}</button>`).join('');
     view.innerHTML=`<div class="filters controls">
-      ${selectControl(s,'depth','等碼',Object.fromEntries(depths.map(d=>[d,d+'bb'])))}
+      ${selectControl(s,'depth','對稱碼量',Object.fromEntries(depths.map(d=>[d,d+'bb'])))}
       ${positionControls(s)}
       ${selectControl(s,'level','決策點',options)}
       ${sizes?selectControl({variant:id},'variant','下注尺寸',sizes):''}
@@ -268,7 +268,7 @@ export function ranges(el,parts){
         :`<p>這組位置尚未收錄此分支。${branches?'可以換個決策點。':'請換個位置或碼量。'}</p><div class="choose">${branches}</div>`}</aside></div>
       <details class="spot-grids compare-note" ${showGrid?'open':''}><summary>展開完整位置矩陣 · ${metricName(level,metric)}</summary>
         ${matrix(s,(a,b)=>share(nodes[versus(depth,a,b,level,s.variant)],metric),'全範圍 · '+metricName(level,metric),tone[metric])}
-        <small>面對開池時，先看後面這家怎麼接。面對 3bet 輪到開池者，面對 4bet 再換回來，之後輪流決策。每格顯示一條行動線。點選有多個尺寸的位置，就能切換下注尺寸。</small></details>
+        <small>面對開池時，先看後面這家怎麼接。面對 3bet 輪到開池方，面對 4bet 再換回來，之後輪流決策。每格顯示一條行動線。點選有多個尺寸的位置，就能切換下注尺寸。</small></details>
       ${sizes?'<div class="size-comparison"></div>':''}
       <div class="pair-share"></div><div class="node-data"></div>`;
     if(id){

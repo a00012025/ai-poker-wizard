@@ -12,19 +12,19 @@ const hands={
   BTN:{
     AhKd:`頂對變成兩張高牌。BB 拿 87 時，轉牌來 ${boardText('Kh')} 還能反超。換成 98，轉牌補到 A 或 K 都不夠。`,
     '9h8s':'原本連一對都沒有，換個翻牌就成了最大順。對手還能補成同花，或拿另一組 98 平分底池。',
-    '8h8d':'兩邊的權益只差一點。在 A 高面，88 已經輸給 Ax。到了三連面，88 雖然是超對，還得面對兩對和順子，好在自己也能聽順。',
+    '8h8d':'兩邊的權益只差一點。在 A high 牌面，88 已經輸給 Ax。到了三連面，88 雖然是超對，還得面對兩對和順子，好在自己也能聽順。',
     AsAh:'最大的暗三條換成超對，權益竟然比 88 低。AA 沒擋住 98，也沒有 88 那樣的雙頭順聽牌。'
   },
   BB:{
-    '9h8s':'在 A 高面換成 BB 拿 98，對面多了 BTN 會開的 AK 和 AA。換到三連面，兩個位置都能拿到這手最大順。',
+    '9h8s':'在 A high 牌面換成 BB 拿 98，對面多了 BTN 會開的 AK 和 AA。換到三連面，兩個位置都能拿到這手最大順。',
     KhQd:`兩個牌面都沒中對。三連面碰上 87，轉牌補到 ${boardText('Ks')} 暫時反超，對方河牌還能靠 4 或 9 成順。`,
     '8h7h':'原本沒中對，換成三連面就有頂對加雙頭順聽牌。對手拿超對時，轉牌來 4 或 9 都可能讓這手牌反超。',
-    '4c3c':'在 A 高面，還得等一張 5 成順。到了三連面，已經有順子，還能補同花。BTN 翻前沒開 43s，大盲卻有。'
+    '4c3c':'在 A high 牌面，還得等一張 5 成順。到了三連面，已經有順子，還能補同花。BTN 翻前沒開 43s，大盲卻有。'
   }
 };
 const title='追蹤同一手牌的權益';
 const stage='翻牌剛發出，BB 還沒行動。';
-const method='先扣掉與公牌衝突的組合，再按每組牌走到翻牌的頻率加權。單手權益與權重取整數百分比，頻率低於 0.5% 的組合未列入。範圍平均取自原解。';
+const method='先扣掉與公共牌衝突的組合，再按每組牌走到翻牌的頻率加權。單手權益與權重取整數百分比，頻率低於 0.5% 的組合未列入。範圍平均取自原解。';
 
 function view(seat){
   const players=boards.map(b=>b.players[seat]);
@@ -34,7 +34,7 @@ function view(seat){
   }));
   const strong=seat==='BTN';
   const [a,b]=bins.map(row=>pct((strong?row.slice(8):row.slice(0,3)).reduce((t,x)=>t+x,0)));
-  const pattern=strong?`BTN 權益至少八成的牌，從 ${a} 減到 ${b}。在 A 高面，AK 就能進這一段。換成三連面，連 AA 都進不去。`:
+  const pattern=strong?`BTN 權益至少八成的牌，從 ${a} 減到 ${b}。在 A high 牌面，AK 就能進這一段。換成三連面，連 AA 都進不去。`:
     `BB 權益不到三成的牌，從 ${a} 減到 ${b}。不少原本沒中對的低張，現在有一對或聽牌。`;
   return {seat,bins,examples,pattern,averages:players.map(p=>p.equity+'%')};
 }
@@ -59,7 +59,7 @@ function pairedView(spec,seat){
   };
 }
 
-const pairMethod='逐一排除和公牌或對手底牌重疊的組合，按雙方能同時拿到的機率加權。每一列左端算在這一格，右端算進下一格，最後一格包含 100%。';
+const pairMethod='逐一排除和公共牌或對手底牌重疊的組合，按雙方能同時拿到的機率加權。每一列左端算在這一格，右端算進下一格，最後一格包含 100%。';
 const settings=spec=>spec===true?{title,stage,seats,method}:{
   title:spec.title,stage:spec.stage,method:pairMethod,
   seats:Object.fromEntries(Object.entries(spec.players).map(([seat,{label}])=>[seat,label]))

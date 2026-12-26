@@ -43,10 +43,10 @@ const mass=x=>x>0&&x<.001?'＜0.001':String(+x.toFixed(3));
 const intro=r=>r.hero+' 拿 '+boardText(r.combo)+'，面對 '+r.actor+' 原本的範圍有 '+pct(r.total.equity)+' 勝率。';
 function sample(r){
   const deals=r.runouts===44?'44 種河牌':'990 種轉牌與河牌的組合';
-  return '扣掉公牌和手上的兩張牌，把對手每一組底牌的到達權重乘上回應頻率。逐組算完 '+deals+'，平分底池各算一半，再按權重平均。';
+  return '扣掉公共牌和手上的兩張牌，把對手每一組底牌的到達權重乘上回應頻率。逐組算完 '+deals+'，平分底池各算一半，再按權重平均。';
 }
-const caveat=r=>r.shove?'面對全下只剩跟注或棄牌。跟注後直接發完公牌，這時的勝率還要配合投入的籌碼和最後的底池，才能換算成 EV。':
-  '這裡假設發完公牌直接攤牌。實戰還有後續下注和棄牌的可能，不能把這個數字直接當成下注的 EV。';
+const caveat=r=>r.shove?'面對全下只剩跟注或棄牌。跟注後直接發完公共牌，這時的勝率還要配合投入的籌碼和最後的底池，才能換算成 EV。':
+  '這裡假設發完公共牌直接攤牌。實戰還有後續下注和棄牌的可能，不能把這個數字直接當成下注的 EV。';
 function cutoff(r){
   if(r.keptShare>=.99||r.keptEquity==null)return '';
   return '如果只納入到達權重至少 0.5% 的組合，扣掉手上的牌後，只會留下 '+r.actor+' 原有權重的 '+
@@ -71,9 +71,9 @@ function note(r,k){
   if(k==='fold')return conclusion(r);
   const tag=k==='call'?'跟注':r.jamOnly?'全下':'加注';
   const diff=100*(x.equity-r.total.equity);
-  const change=Math.abs(diff)<.05?'和原本幾乎一樣':'比原本'+(diff<0?'少 ':'多 ')+Math.abs(diff).toFixed(1)+' 個百分點';
+  const change=Math.abs(diff)<.05?'和原本幾乎一樣':'比原本'+(diff<0?'少 ':'多 ')+Math.abs(diff).toFixed(1)+'%';
   return '只留下 '+r.actor+' 會'+tag+'的牌，'+boardText(r.combo)+' 的勝率變成 '+pct(x.equity)+'，'+change+'。'+
-    (x.mass<.1?'這批'+tag+'牌加權後只有 '+mass(x.mass)+' 組，對整體勝率影響很小。':k==='raise'&&!r.jamOnly?'這裡把各種加注尺寸合在一起看。':'');
+    (x.mass<.1?'這批'+tag+'牌加權後只有 '+mass(x.mass)+' 組，對平均勝率影響很小。':k==='raise'&&!r.jamOnly?'這裡把各種加注尺寸合在一起看。':'');
 }
 
 // The three ribbons begin at their true share of the responding range.

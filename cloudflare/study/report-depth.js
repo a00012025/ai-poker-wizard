@@ -50,12 +50,12 @@ export function depthNote(s){
   if(!adjacent)return {rows,title,headline:'先檢查翻前使用這個尺寸的頻率',detail:limit};
   const [a,b]=adjacent;
   const gap=b.value-a.value;
-  const change=Math.abs(gap)<.05?'相差不到 0.05 個百分點':(gap>0?'增加':'減少')+' '+Math.abs(gap).toFixed(1)+' 個百分點';
+  const change=Math.abs(gap)<.05?'相差不到 0.05%':(gap>0?'增加':'減少')+' '+Math.abs(gap).toFixed(1)+'%';
   const headline=a.label+' → '+b.label+'，'+reportMetrics[metric]+change;
   const lastBet=r=>Number(r.spot.line.split('-').filter(v=>v[0]==='R').at(-1).slice(1));
   const amount=lastBet(a)===lastBet(b)?'翻前最後一次加注都是 '+lastBet(a)+'bb。':
     '翻前最後一次加注也從 '+lastBet(a)+'bb 換到 '+lastBet(b)+'bb。';
-  const other=metric==='eq'||metric==='small'?['總下注率',r=>r.group.bet]:['大於四成池的下注',r=>r.group.bet-r.group.small];
+  const other=metric==='eq'||metric==='small'?['總下注頻率',r=>r.group.bet]:['大於 40% 底池的下注',r=>r.group.bet-r.group.small];
   const detail=other[0]+'從 '+pct(other[1](a))+' 變成 '+pct(other[1](b))+'。'+amount+limit;
   return {rows,title,headline,detail,peer:current===a?b.key:a.key};
 }
@@ -86,7 +86,7 @@ function curve(rows,selected,metric,peer){
     ${r.key===peer?'class="depth-peer"':''}>${r.label}${r.thin?'*':''}</button>`;
   const [x]=points[rows.indexOf(current)];
   return `<div class="depth-chart${metric==='eq'?' depth-eq':''}">
-    <div class="depth-cap"><span>有效碼量</span><b data-current-depth>${current.label} · ${pct(current.value)}</b></div>
+    <div class="depth-cap"><span>有效籌碼</span><b data-current-depth>${current.label} · ${pct(current.value)}</b></div>
     <div class="depth-plot" data-range-axis aria-hidden="true">
       <div class="depth-scale">${axis}</div>
       <div class="depth-line">

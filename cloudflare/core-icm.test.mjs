@@ -95,7 +95,7 @@ test('the same A5s at BB raises a limp but calls a 4bb open',()=>{
   assert.equal(four.hands.A5s.freq[1],1);
   assert.ok(sb.hands.AA.freq[1]>.8&&sb.hands.KK.freq[2]>.8);
   for(const h of ['AA','KK'])assert.ok(Math.abs(sb.hands[h].ev[1]-sb.hands[h].ev[2])<.001);
-  assert.deepEqual(values('bvb_preflop','先補盲的比例'),[76.2,84.7,18.8]);
+  assert.deepEqual(values('bvb_preflop','先 limp 的比例'),[76.2,84.7,18.8]);
 });
 
 test('short RFI distinguishes the two blind stacks, the BB call and the BTN jam frequency',()=>{
@@ -105,7 +105,7 @@ test('short RFI distinguishes the two blind stacks, the BB call and the BTN jam 
   assert.equal(bb.pot,14.5);
   assert.equal(bb.line[0],'F-F-F-F-F-R12-F');
   assert.equal(bb.pot-(btn.depth-bb.depth)+(bb.depth-1),9.5);
-  assert.deepEqual(values('short_rfi','BB 接推'),[80.1,22]);
+  assert.deepEqual(values('short_rfi','BB 跟注全下'),[80.1,22]);
   assert.deepEqual(values('short_rfi','整個起手範圍'),[12.6,18.2,27.1,26.5]);
   assert.equal(bb.hands.JTs.freq[1],0);
   assert.deepEqual(nodes['ai20-SB-jam'].hands.JTs.freq,[1,0]);

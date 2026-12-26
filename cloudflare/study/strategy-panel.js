@@ -15,7 +15,7 @@ import {strategyLegend,strategySegments} from './strategy-bars.js';
 import {events,describe,historyText,stageText} from './notation.js';
 
 const numeric=x=>(x*100).toFixed(1)+'%';
-const labels={fold:'蓋牌',call:'跟注／補盲／過牌',raise:'非全下加注',jam:'全下'};
+const labels={fold:'蓋牌',call:'跟注／limp／過牌',raise:'非全下加注',jam:'全下'};
 // The tool can be imported while the pressure table array is still empty.
 // Join each exact table only after the selected route has supplied the data.
 let exact,singleSize,finals;
@@ -92,14 +92,14 @@ export function finalSeats(t,spot,v){
 function variants(t,final,key){
   const ref=baseline(t,key);
   const original=final&&finalRoute(t,key);
-  const result=ref?[{id:ref,title:'ChipEV',table:null}]:[];
+  const result=ref?[{id:ref,title:'Chip EV',table:null}]:[];
   const matches=tables.filter(x=>x.field===t.field&&x.id!==t.id&&strategyLines(x,final)[key]&&
     (final?original&&x.stage==='FT'&&finalRoute(x,key)?.price===original.price:
       t.track&&x.track===t.track&&String(x.stacks)===String(t.stacks)));
   const others=original?finalAlternatives(matches,t,original.h):
     matches.sort((a,b)=>b.remaining-a.remaining).map(table=>({table}));
   for(const {table:x,group} of [{table:t},...others]){
-    const title=final?(x.stacks.every(s=>s===x.stacks[0])?'等碼 '+x.stacks[0]+'bb':x.stacks.join(' / ')):'剩 '+x.remaining+' 人';
+    const title=final?(x.stacks.every(s=>s===x.stacks[0])?'對稱碼量 '+x.stacks[0]+'bb':x.stacks.join(' / ')):'剩 '+x.remaining+' 人';
     result.push({id:strategyLines(x,final)[key],title,table:x,group});
   }
   return result;
@@ -208,7 +208,7 @@ export function strategyText(parts){
   const reading=finalReading(t,route,nodes,h,v,s);
   const frequencies=x=>(100*x).toFixed(2)+'%';
   const names=final?finalLabels(nodes[strategyLines(t)[spot]]):labels;
-  const header=['情境','UTG 到 BB 籌碼','行動線','行動者','BF','RP 百分點',...Object.values(names),'資料'];
+  const header=['情境','UTG 到 BB 籌碼','行動線','行動者','BF','RP %',...Object.values(names),'資料'];
   const data=variants(t,final,spot);
   const choices=data.filter(d=>d.group);
   const rows=data.map(({id:key,table,group})=>{
@@ -217,7 +217,7 @@ export function strategyText(parts){
     const approx=hand&&!n.hands[hand]?'約 ':'';
     const source=base+'spot/'+key+(hand?'/'+hand:'')+'.md';
     const tag=table===t?'◆ ':group?'對照桌 '+(choices.findIndex(d=>d.id===key)+1)+' · ':'';
-    return [table?tag+stageText(n)+' · 剩 '+table.remaining+' 人':'ChipEV',
+    return [table?tag+stageText(n)+' · 剩 '+table.remaining+' 人':'Chip EV',
       n.stacks.join(' / '),historyText(n),n.actor,bf??'—',rp==null?'—':(100*rp).toFixed(3),
       ...Object.keys(names).map(k=>mix&&(!final||available(n,k))?approx+frequencies(mix[k]):'—'),'[節點]('+source+')'];
   });
@@ -225,13 +225,13 @@ export function strategyText(parts){
   const formats=openingStudies(t,route,opponent,s).map(study=>finalOpeningText(study.read())).filter(Boolean);
   return [
     `# ICM 翻前比較 · ${finalTitle(route,spot)} · ${hand||'全範圍'} · ${names[metric]}`,
-    `GTO Wizard 八人桌，${t.field} 人賽，${stageText(t)}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
-    `表中的壓力方向為 ${seats[actor]} → ${seats[opponent]}。BF 是打光時損失與收益的獎金期望比值。RP 是相對 ChipEV 額外需要的勝率，單位百分點。策略欄是輪到行動者時的分配，會受其餘玩家影響，不能單靠這一對的 RP 推論。`,
+    `GTO Wizard 8 人桌，${t.field} 人賽，${stageText(t)}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
+    `表中的壓力方向為 ${seats[actor]} → ${seats[opponent]}。BF 是打光時損失與收益的獎金期望比值。RP 是相對 Chip EV 額外需要的勝率，以 % 表示。策略欄是輪到行動者時的分配，會受其餘玩家影響，不能單靠這一對的 RP 推論。`,
     ...(reading?[reading.delta,reading.risk,reading.note].filter(Boolean):[]),
-    '## '+(final?'決賽桌籌碼分布':t.track?'固定八家籌碼看不同賽程':'同桌 ICM 與 ChipEV'),
+    '## '+(final?'決賽桌籌碼分布':t.track?'固定八家籌碼看不同賽程':'同桌 ICM 與 Chip EV'),
     [header,header.map(()=>'---'),...rows].map(row=>'| '+row.join(' | ')+' |').join('\n'),
-    '全下包含有效全下。跟到全下仍計入跟注。約值取 5 個百分點一格，— 表示沒有這個選項或缺少資料。'+
-      (final&&reference?'同桌 ChipEV 使用單一尺寸解，EV 只在同一解內比較。':''),
+    '全下包含已投入全部有效籌碼的加注。跟到全下仍計入跟注。約值取 5% 一格，— 表示無此行動或缺少資料。'+
+      (final&&reference?'同桌 Chip EV 使用 Single Size 解，EV 只在同一解內比較。':''),
     (final?'決賽桌只列同一賽事規模、相同行動與價格的比較。保留行動者碼量、同一批籌碼換座位的配置優先，另列有解的基準桌。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
       (reading?'':referenceNote(reference)),
     ...seatingText(data.find(d=>d.table===t),choices,actor,opponent,s),
@@ -241,8 +241,8 @@ export function strategyText(parts){
 }
 
 function referenceNote(id){
-  return id?'ChipEV 對照採用 '+bookTitle(chipBook(nodes[id]))+'，八家籌碼與行動類型相同。可選尺寸和到達範圍可能不同。':
-    '沒有相同籌碼分布和行動類型的 ChipEV 解。';
+  return id?'Chip EV 對照採用 '+bookTitle(chipBook(nodes[id]))+'，八家籌碼與行動類型相同。可選尺寸和到達範圍可能不同。':
+    '沒有相同籌碼分布和行動類型的 Chip EV 解。';
 }
 
 export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
@@ -279,8 +279,8 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
       <div class="icm-rows"></div>
       <details class="risk-extra risk-details"><summary>查看範圍與 EV</summary><div class="node-data"></div></details>
       <details class="risk-extra"><summary>數據怎麼算？</summary>
-        <p>RP 單位是百分點。右側數字是選定行動的頻率，含有效全下的下注都歸在「全下」。例如 BTN 有 20bb，兩盲最多只剩 15bb，推到 15bb 就已經足夠。跟全下仍算跟注。</p>
-        <p>「約」表示沒有該手的個別 EV，策略以 5 個百分點一格近似。長條顏色代表各種行動的比例。— 表示沒有這個選項或缺少資料。${final&&ref?'同桌 ChipEV 使用單一尺寸解，EV 只在同一解內比較。':''}</p>
+        <p>RP 以 % 表示。右側數字是選定行動的頻率，含全下有效籌碼的下注都歸在「全下」。例如 BTN 有 20bb，兩盲最多只剩 15bb，推到 15bb 就已經足夠。跟注全下仍算跟注。</p>
+        <p>「約」表示沒有該手的個別 EV，策略以 5% 一格近似。長條顏色代表各種行動的比例。— 表示無此行動或缺少資料。${final&&ref?'同桌 Chip EV 使用 Single Size 解，EV 只在同一解內比較。':''}</p>
       </details><div class="strategy-share"></div></section>`;
     const details=el.querySelector('.risk-details');
     function refreshComparison(open){

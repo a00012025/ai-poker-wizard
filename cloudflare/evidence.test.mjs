@@ -66,7 +66,7 @@ test("map agrees with action frequencies of every detailed preflop hand", async 
 
 test("a call that commits the stack is still a call",async()=>{
   const {actionLabel}=await import('./study/evidence.js');
-  assert.match(actionLabel({code:'C',jam:true}),/跟全下/);
+  assert.match(actionLabel({code:'C',jam:true}),/跟注全下/);
 });
 
 test("choosing a costly preflop action distinguishes ATo and A9o",()=>{
@@ -122,7 +122,7 @@ test("every reachable ChipEV cell has an action cost, and rounded strategies con
 test('the evidence picker distinguishes the line and seat even on a repeated action or identical board',async()=>{
   const {caption}=await import('./study/evidence.js');
   const blind=caption(nodes['bc30-C-R3.5-RAI']);
-  assert.match(blind,/SB 補盲.*BB 加到 3.5bb.*SB 全下/);
+  assert.match(blind,/SB limp.*BB 加到 3.5bb.*SB 全下/);
   const check=caption(nodes['xx-9c']),raise=caption(nodes['xr-9c']);
   assert.notEqual(check,raise);
   assert.match(check,/BB 過牌.*BTN 過牌/);

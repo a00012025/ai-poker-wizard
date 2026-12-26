@@ -21,6 +21,6 @@ export function fifty(slug,lines,focus,{tags,...body}){
   return {
     id:'fifty-'+slug,matchup,focus,
     nodeIds:lines.flatMap(m=>[caller(m),raiser(m)]),
-    tags:['ChipEV','50bb',matchup.pot,...positions,...tags],...body
+    tags:['Chip EV','50bb',matchup.pot,...positions,...tags],...body
   };
 }

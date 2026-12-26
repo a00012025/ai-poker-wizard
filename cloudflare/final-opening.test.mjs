@@ -13,25 +13,25 @@ test('a 40bb cutoff risking 20bb with deuces goes from shoving to folding and ba
   const html=compare('t17636','CO','22');
   assert.ok(html.includes(panel));
   const md=strategyText(parts('t17636',4,'22'));
-  for(const [title,id] of [['ChipEV','s17636-CO'],['一般賽','t17636-CO'],['PKO','k17128-CO']]){
+  for(const [title,id] of [['Chip EV','s17636-CO'],['一般賽','t17636-CO'],['PKO','k17128-CO']]){
     assert.ok(md.includes('['+title+'](https://ai-poker-wizard.app/study/spot/'+id+'/22.md)'));
     assert.ok(html.includes('href="/study/spot/'+id+'/22"'));
   }
-  assert.match(md,/有效全下 20bb \| 100% \| 0% \| 93\.03%/);
+  assert.match(md,/全下有效籌碼 20bb \| 100% \| 0% \| 93\.03%/);
   assert.match(md,/加到 2bb \| 0% \| 0% \| 6\.97%/);
-  assert.match(md,/ChipEV → 一般賽[^\n]*全下[^\n]*蓋牌/);
+  assert.match(md,/Chip EV → 一般賽[^\n]*全下[^\n]*蓋牌/);
   assert.match(md,/一般賽 → PKO[^\n]*蓋牌[^\n]*全下/);
-  assert.doesNotMatch(md,/PKO[^\n]*\d+\.\d+ 個百分點的 RP/);
+  assert.doesNotMatch(md,/PKO[^\n]*\d+\.\d+%的 RP/);
   assert.ok(html.includes('data-format-hand='));
 });
 
 test('a small blind has a limp and three different raise sizes, absent sizes stay blank',()=>{
   const md=strategyText(parts('t17657',6,'A9o'));
-  assert.match(md,/補盲 \| 33\.65% \| 82\.92% \| 47\.89%/);
+  assert.match(md,/limp \| 33\.65% \| 82\.92% \| 47\.89%/);
   assert.match(md,/加到 3bb \| 66\.3% \| — \| —/);
   assert.match(md,/加到 4bb \| — \| 17\.08% \| —/);
   assert.match(md,/加到 5bb \| — \| — \| 52\.11%/);
-  assert.match(md,/有效全下 34bb \| 0\.05% \| 0% \| 0%/);
+  assert.match(md,/全下有效籌碼 34bb \| 0\.05% \| 0% \| 0%/);
   const visible=md.replace(/\]\([^)]*\)/g,']');
   assert.doesNotMatch(visible,/\b(?:R\d+|RAI|MTTGeneral)\b|F-F/);
 });
@@ -69,7 +69,7 @@ test('a different field, stage, seat order or actor cannot borrow the matching c
 test('source rounding never invents a button limp or a zero-point transfer',()=>{
   const md=strategyText(parts('t17531',5,'97s')).split('## 同桌開池比較')[1];
   assert.match(md,/99\.99% \| 100% \| 100%/);
-  assert.doesNotMatch(md,/補盲|少 0 個|多 0 個/);
+  assert.doesNotMatch(md,/limp|少 0 個|多 0 個/);
   assert.match(md,/四捨五入/);
   const onset=strategyText(parts('t17467',0)).split('## 同桌開池比較')[1];
   assert.doesNotMatch(onset,/前面都蓋牌/);

@@ -161,5 +161,5 @@ test('a zero-weight shove, unknown weight and missing response remain three dist
   assert.match(show(n.actions).title,/24bb.+未收錄/);
   assert.match(show([{...jam,freq:0}]).title,/頻率.+0/);
   assert.match(show([{...jam,freq:undefined}]).title,/頻率未提供/);
-  assert.match(show(n.actions.filter(a=>a!==jam)).title,/沒有 4bet 全下/);
+  assert.match(show(n.actions.filter(a=>a!==jam)).title,/沒有 4bet jam/);
 });

@@ -13,7 +13,7 @@ const peak=r=>r.freq.indexOf(Math.max(...r.freq));
 const value=x=>String(+x.toFixed(5)).replace('-','−');
 const heading=({actor,hand,pinned})=>pinned?actor+' 的 '+hand+' 會怎麼打？':actor+' 的 '+hand+'，拆開花色看';
 const cutoff='行動頻率和 EV 只列到達權重至少 0.5% 的花色。';
-const precision='表內勝率取到 0.1 個百分點，對象是對手目前的整個範圍。圖上的分布先按原始權重與勝率計算，最後才取整。';
+const precision='表內勝率取到 0.1%，對象是對手目前的整個範圍。圖上的分布先按原始權重與勝率計算，最後才取整。';
 const mixNote='兩個行動的 EV 很接近時，頻率仍可能差很大。極小的 EV 差距也可能來自收斂或取整誤差。';
 
 function dominant(n,row){
@@ -35,9 +35,9 @@ function texture(n,{current,peer,hand}){
     const {next}=kind;
     if(kind.shared.length)return sharedStraight(kind)+more+' 還有同花聽牌，成花時就能贏過順子。';
     return next.length?'兩手都等 '+next.join(' 或 ')+' 成順，'+more+' 還多了同花聽牌。能同時補成順子和同花的牌，算勝張時只能算一次。':
-      more+' 多了同花聽牌。考慮把底池打大，除了看能否逼走更好的牌，也得估計被跟後還能靠哪些牌反超。';
+      more+' 多了同花聽牌。考慮把底池造大，除了看能否逼走更好的牌，也得估計被跟後還能靠哪些牌反超。';
   }
-  if(a.back!==b.back)return (a.back?hole:other)+' 有後門同花的機會，轉牌先補到同花聽牌，河牌才可能成花。這個差異會影響哪些轉牌還能繼續。';
+  if(a.back!==b.back)return (a.back?hole:other)+' 有後門花的機會，轉牌先補到同花聽牌，河牌才可能成花。這個差異會影響哪些轉牌還能繼續。';
   return '';
 }
 
@@ -140,7 +140,7 @@ function costChart({n,v,rows,cost}){
   }).join('');
   const near=v.peer&&Math.abs(v.currentGap)>Math.abs(v.peerGap)?v.peer:v.current;
   const far=near===v.current?v.peer:v.current;
-  const insight=max<.02?'這兩個動作的 EV 很接近。實戰拿到這手牌，可以先想想兩種打法各自想從哪些牌賺錢。':
+  const insight=max<.02?'這兩個動作的 EV 很接近。實戰拿到這手牌，可以先想想兩種打法各自想從哪些牌獲利。':
     v.peer&&Math.min(Math.abs(v.currentGap),Math.abs(v.peerGap))<.02&&max>=.2?
       face(near.combo)+' 的兩種打法只差不到 0.02bb。拿 '+face(far.combo)+' 時，這個選擇就重要得多。':'';
   return `<div class="suit-cost">

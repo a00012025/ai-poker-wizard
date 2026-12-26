@@ -7,7 +7,7 @@ export function pair(t,h,v){
 
 export function exposure(t,h,v){
   const a=t.stacks[h],b=t.stacks[v];
-  if(a===b)return seats[h]+' 和 '+seats[v]+' 等碼，單挑打光時輸家出局。';
+  if(a===b)return seats[h]+' 和 '+seats[v]+' 對稱碼量，單挑打光時輸家出局。';
   const [deep,short]=a>b?[h,v]:[v,h];
   return '假設兩家單挑打光，'+seats[deep]+' 輸了還有 '+Math.abs(a-b)+'bb，'+seats[short]+' 輸了就出局。';
 }

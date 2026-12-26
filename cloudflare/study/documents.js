@@ -8,7 +8,7 @@ import {blindText} from './blind-walk.js';
 import {growthText} from './growth-study.js';
 import {potText} from './pot-study.js';
 import {riverText} from './river-study.js';
-import {afterSetup} from './lesson-chart.js';
+import {afterSetup,displayUnit} from './lesson-chart.js';
 import {impactText} from './turn-card-display.js';
 import {suitMixText} from './suit-mixture.js';
 import {denialText} from './denial.js';
@@ -46,7 +46,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
       parts.push(p);
       if(chart&&i===(chart.after??0)){
         const details=chart.folds?foldDetails(chart.folds):[];
-        const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+chart.unit+(details[k]??''));
+        const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+displayUnit(chart.unit)+(details[k]??''));
         parts.push('### '+chart.label,values.join('\n'),chart.insight);
       }
       if(openingPair&&i===afterSetup(paragraphs))parts.push(openingPairText(openingPair,base));
@@ -80,7 +80,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   if(l.thirdStudy)parts.push(thirdText(l.thirdStudy.split('/')).replace(/^#/gm,'##'));
   if(bounty)parts.push('[對照同一決策在 PKO 與一般賽的頻率]('+base+'/'+bounty+'.md)');
   if(l.squeezeStudy)parts.push('[追蹤 '+l.focus+' 的擠壓策略與可比較的碼量]('+base+'/'+l.squeezeStudy+'.md)');
-  if(l.strategyStudy)parts.push('[同桌對照 '+l.focus+' 的 ChipEV 與決賽桌策略]('+base+'/'+l.strategyStudy+'.md)');
+  if(l.strategyStudy)parts.push('[同桌對照 '+l.focus+' 的 Chip EV 與決賽桌策略]('+base+'/'+l.strategyStudy+'.md)');
   if(l.source)parts.push('[實戰復盤原文]('+l.source+')');
   const note=foldSource(l);
   if(note)parts.push(note);
@@ -131,13 +131,13 @@ function unitText(unit){
 export function studyText(path){
   if(path==='/study'){
     return ['# MTT 學堂','依序學習 '+chapters.length+' 章核心課程，再進入進階專題。各課末尾的「進階選讀」可以比較其他手牌或情境。圖表已轉成文字，移除 .md 可開啟互動版。',
-      '想比較翻牌策略，可以從 '+flopLink(firstFlop,'30bb BTN 對 BB 的三同花')+' 開始，固定牌面換碼量或開池位置。',
+      '想比較翻牌策略，可以從 '+flopLink(firstFlop,'30bb BTN 對 BB 的同花面')+' 開始，固定牌面換碼量或開池位置。',
       ...chapters.flatMap((c,i)=>['## 第 '+(i+1)+' 章　'+c.name,c.description,
         ...c.units.flatMap(unitText)]),
       '## 進階專題',
       ...readingTracks.flatMap(t=>['## '+t.name,t.list.map(l=>'- ['+l.title+']('+base+'/lesson/'+l.id+'.md)').join('\n')]),
       '## 依位置、碼量與賽制查資料','[從剩 25% 到泡沫期]('+base+'/approach/near/HJ/250/33/raise/chip.md) · [解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md) · [轉牌對照]('+base+'/turns.md)',directory,
-      '限賽後研究。非盲位開池採 no limp。ICM 和 PKO 只看翻前，翻後限 ChipEV 單挑。'].join('\n\n');
+      '限賽後研究。非盲位開池採 no limp。ICM 和 PKO 只看翻前，翻後限 Chip EV 單挑。'].join('\n\n');
   }
   if(path.startsWith('/study/lesson/')){
     const key=path.slice(14);

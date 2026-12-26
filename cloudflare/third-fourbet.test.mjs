@@ -17,7 +17,7 @@ test('the full hand and both prices belong to this exact CO / BTN / SB / BB / CO
   const path=at(11601,20,'ATo',8026);
   assert.deepEqual(thirdIds(path),['fu-11601-cold-BTN-R20','fu-8026-cold-BTN-R20']);
   const doc=thirdText(path);
-  assert.match(doc,/跟全下 \| 100% \| 60% \| −40/);
+  assert.match(doc,/跟注全下 \| 100% \| 60% \| −40/);
   assert.match(doc,/0\.00485 個獎金 EV 單位/);
   assert.match(doc,/0\.65591bb/);
   assert.ok(doc.includes('/third/8026/cold-BTN-20/ATo/model/11601'));
@@ -83,13 +83,13 @@ test('a 3bet below the class display floor is not a pure fold or an EV of zero',
   const doc=visible(thirdText(at(11601,20,'JTs',8026)));
   assert.ok(doc);
   assert.match(doc,/棄牌 \| — \| 100% \| —/);
-  assert.match(doc,/ChipEV.+JTs.+0\.5%.+BTN.+4\.5bb/);
-  assert.doesNotMatch(doc,/ChipEV 的 JTs　|JTs 的跟注從 0\.00 組/);
+  assert.match(doc,/Chip EV.+JTs.+0\.5%.+BTN.+4\.5bb/);
+  assert.doesNotMatch(doc,/Chip EV 的 JTs　|JTs 的跟注從 0\.00 組/);
   const absent=visible(thirdText(at(11601,20,'32o',8026)));
   assert.match(absent,/兩組.+32o.+0\.5%/);
   assert.doesNotMatch(absent,/32o 的跟注從|32o　棄牌 0/);
   const parent=visible(thirdText(route(11601,'cold-CO','ATo',8026)));
-  assert.match(parent,/ChipEV.+ATo.+0\.5%.+CO.+2bb/);
+  assert.match(parent,/Chip EV.+ATo.+0\.5%.+CO.+2bb/);
   assert.doesNotMatch(parent,/ATo 的.+從 0\.00 組/);
 });
 

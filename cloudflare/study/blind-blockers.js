@@ -40,7 +40,7 @@ export function blindBlockers({actions,hands,complete},hero){
 export const blockerNote='兩邊都依逐手頻率與到達組數重算，只移除與你撞牌的組合，未估前六家棄牌對牌堆的影響。';
 
 export function blockerInfo(model){
-  if(!model)return '<small class="blind-unavailable">逐手資料不足以重算阻擋效果，只列原解。</small>';
+  if(!model)return '<small class="blind-unavailable">逐手資料不足以重算阻擋效應，只列原解。</small>';
   const {summary,line,rows}=model;
   return `<details class="blind-blockers">
     <summary>${summary}</summary>

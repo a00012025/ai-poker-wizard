@@ -167,7 +167,7 @@ test('FT exact price filter, hand and direct link stay synchronized at 320px and
   await panel.locator('[data-filter=spot]').selectOption('SB-UTG');
   await panel.locator('[data-review="cold-7979-UTG-SB"]').waitFor();
   assert.equal(await panel.locator('[data-filter=hand]').inputValue(),'A5s');
-  assert.match(await panel.locator('.ft-contrast').innerText(),/等碼.*13\.1/);
+  assert.match(await panel.locator('.ft-contrast').innerText(),/對稱碼量.*13\.1/);
   assert.ok(page.url().endsWith('/strategy/t17658/6/0/SB-UTG/A5s/call'),page.url());
   assert.equal(await page.locator('.pressure [data-filter=hero]').inputValue(),'6');
   assert.equal(await page.locator('.pressure [data-filter=villain]').inputValue(),'0');

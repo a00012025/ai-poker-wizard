@@ -19,7 +19,7 @@ test("PKO comparisons hold the table constant and preserve the first-in reversal
   assert.deepEqual(pHJ.stacks.slice(3), [38,24,32,36,34]);
   assert.equal(pHJ.hands["33"].freq[1],1);
   assert.equal(pCO.hands["33"].freq[0],1);
-  const [u,p] = cases("pko-target", /A9o.*72\.9%.*PKO.*蓋/);
+  const [u,p] = cases("pko-target", /A9o.*72\.9%.*PKO.*棄牌/);
   assert.equal(p.mode, "PKO");
   assert.equal(u.mode, "ICM");
   assert.equal(p.actor,"UTG");

@@ -178,7 +178,7 @@ test('the article HTML, data and Markdown all preserve the same answers and rout
       assert.ok(chart.rows.length>=2&&chart.rows.length<=5);
       for(const [key,value] of chart.rows){
         assert.ok(Number.isFinite(value));
-        assert.ok(text.includes(key+'　'+value+chart.unit),key);
+        assert.ok(text.includes(key+'　'+value+(chart.unit===' 個百分點'?'%':chart.unit)),key);
       }
     }
   }

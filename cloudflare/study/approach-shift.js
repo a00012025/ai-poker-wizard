@@ -18,13 +18,13 @@ function mixAt(point,hand){
 
 function conditions(a,b){
   const changes=[];
-  if(a.stack!==b.stack)changes.push('開池者從 '+a.stack+'bb 換成 '+b.stack+'bb');
+  if(a.stack!==b.stack)changes.push('開池方從 '+a.stack+'bb 換成 '+b.stack+'bb');
   if(a.raises!==b.raises)changes.push(a.raises&&b.raises?'非全下 3bet 從 '+a.raises+' 變成 '+b.raises:'可用的 3bet 尺寸不同');
   if(a.jam!==b.jam)changes.push('全下金額不同');
   return changes.length?changes.join('，')+'，不能只用位置解釋。':'';
 }
 
-const points=delta=>(Math.abs(delta)*100).toFixed(1)+' 個百分點';
+const points=delta=>(Math.abs(delta)*100).toFixed(1)+'%';
 const nameOf=k=>k==='raise'?'非全下 3bet 頻率':shiftNames[k]+'率';
 // Compare the same action in both ranges, even if some other action
 // accounts for more of the movement. Do not invent a zero for a missing size.
@@ -43,7 +43,7 @@ function insight(rows,d){
   const subject=d.byHand?d.hand:d.current.node.actor;
   const caveat=conditions(a,b);
   if(Math.abs(delta)<.0005){
-    return subject+' 對這些開池者的'+nameOf(k)+'相差不到 0.1 個百分點。'+
+    return subject+' 對這些開池方的'+nameOf(k)+'相差不到 0.1%。'+
       (caveat?'比較 '+a.opener+' 和 '+b.opener+' 時，'+caveat:'可以換一個行動，看其他選擇怎麼分配。');
   }
   const total=row=>kindRate(row.node,row.node.actions.map(x=>x.freq),k);

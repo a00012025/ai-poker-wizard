@@ -116,7 +116,7 @@ test('the two-table 8bb branch offers 16bb, the final 9bb branch has no such 4be
   assert.ok(two.actions.some(a=>a.code==='R16'));
   assert.deepEqual(final.actions.map(a=>a.code),['F','C','R32']);
   const {sections}=stageLessons.find(l=>l.focus==='AKo');
-  assert.deepEqual(sections[1].chart.rows.map(([label])=>label),['ChipEV','100 人','50 人','24 人','16 人']);
+  assert.deepEqual(sections[1].chart.rows.map(([label])=>label),['Chip EV','100 人','50 人','24 人','16 人']);
   assert.deepEqual(sections.at(-1).chart.rows.map(([,x])=>x),[0,100,99.81,93.82,0,0]);
 });
 

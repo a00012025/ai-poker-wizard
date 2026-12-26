@@ -109,7 +109,7 @@ test('both three-way comparisons fit together on narrow screens and switch with 
   assert.ok(await buttons.nth(1).isChecked());
   assert.match(await result.innerText(),/21\.34%[\s\S]*29\.65%/);
   await page.keyboard.press('ArrowRight');
-  assert.match(await result.innerText(),/少 23\.6 個百分點[\s\S]*少 14\.7 個百分點/);
+  assert.match(await result.innerText(),/少 23\.6%[\s\S]*少 14\.7%/);
   assert.deepEqual(requests,[]);
 });
 

@@ -47,7 +47,7 @@ export function lineName(key){
   const [seat,other]=key.split('-');
   if(!other)return seat+' 開池決策';
   if(key==='BTN-BB5-jam')return 'BTN 對 BB 5bet 全下';
-  if(other==='limp')return 'BB 對 SB 補盲';
+  if(other==='limp')return 'BB 對 SB limp';
   const size=key.split('-size')[1];
   if(size)return lineName(key.split('-size')[0])+'到 '+size+'bb';
   const jam=key.endsWith('-jam');

@@ -7,3 +7,6 @@ export function chart(label,build,insight,colors=null,unit='%',after=1){
   let rows;
   return {label,insight,colors,unit,after,get rows(){return rows??=build()}};
 }
+
+// A frequency difference has a different chart scale from an action frequency.
+export const displayUnit=unit=>unit===' 個百分點'?'%':unit;

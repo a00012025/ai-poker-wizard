@@ -25,7 +25,7 @@ test('a one-unit bluff to win three must earn at least the EV of checking',()=>{
 });
 
 test('suited and offsuit queen-jack differ facing one third pot on monotone K72',()=>{
-  compare('post-suits','%',[['彩虹 QJs',0],['單色 QJs',75],['彩虹 QJo',0.6],['單色 QJo',50]]);
+  compare('post-suits','%',[['彩虹 QJs',0],['同花面 QJs',75],['彩虹 QJo',0.6],['同花面 QJo',50]]);
 });
 
 test('QQ compares similar fractions of the current pot at each stack depth',()=>{
@@ -80,13 +80,13 @@ function group(depth,opener,defender,pot,role,family){
 const above40=g=>+(g.bet-g.small).toFixed(2);
 test('UTG c-bet above 40% of the pot keeps checks in the denominator',()=>{
   compare('utg-caller','%',['aceDry','mono'].flatMap(family=>['UTG+1','BTN'].map(seat=>[
-    (family==='aceDry'?'單 A ':'單色 ')+seat,above40(group(30,'UTG',seat,'SRP','oop',family))
+    (family==='aceDry'?'單 A ':'同花面 ')+seat,above40(group(30,'UTG',seat,'SRP','oop',family))
   ])));
 });
 
 test('button after the blind checks faces a filtered range at both seats',()=>{
   compare('blind-leads','%',['jack','aceDry'].flatMap(family=>['SB','BB'].map(seat=>[
-    (family==='jack'?'J、T 高 ':'單 A ')+seat,group(30,'BTN',seat,'SRP','ip',family).bet
+    (family==='jack'?'J、T high ':'單 A ')+seat,group(30,'BTN',seat,'SRP','ip',family).bet
   ])));
 });
 

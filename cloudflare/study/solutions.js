@@ -4,7 +4,7 @@ import {seatOrder as seats} from './notation.js';
 import {share} from './share.js';
 
 const pageSize=8;
-const modes={all:'全部',chipev:'ChipEV',icm:'ICM',pko:'PKO'};
+const modes={all:'全部',chipev:'Chip EV',icm:'ICM',pko:'PKO'};
 const fields={all:'不限場次',1000:'1,000 人賽',200:'200 人賽',events:'特定賽事'};
 const shapes={SYMMETRIC:'equal',ASYMMETRIC_NEAR:'near',ASYMMETRIC_FAR:'far',ASYMMETRIC_BIGSTACK:'big'};
 const shapeLabels={all:'全部分布',equal:'對稱碼量',unequal:'全部非對稱',near:'碼量相近',far:'碼量分散',big:'大碼領先'};
@@ -69,7 +69,7 @@ function choices(key,list){
   if(key==='field')options.sort(([a],[b])=>Number(b==='all')-Number(a==='all'));
   if(key==='shape'){
     const depths=new Set(list.filter(r=>r.shape==='equal').map(r=>r.stacks[0]));
-    for(const d of [...depths].sort((a,b)=>a-b))options.push(['equal-'+d,'等碼 '+d+'bb']);
+    for(const d of [...depths].sort((a,b)=>a-b))options.push(['equal-'+d,'對稱碼量 '+d+'bb']);
   }
   return options;
 }
@@ -126,16 +126,16 @@ function stage(r){
 }
 const tree=r=>r.limps===false?sizes['no-limp']:r.limps===true?sizes.standard:sizes[r.size];
 function distribution(r){
-  if(r.shape==='equal')return '等碼 '+r.stacks[0]+'bb';
+  if(r.shape==='equal')return '對稱碼量 '+r.stacks[0]+'bb';
   const amount=value=>seats[r.stacks.indexOf(value)]+' '+value+'bb';
   return amount(Math.min(...r.stacks))+' 至 '+amount(Math.max(...r.stacks));
 }
 const subtitle=r=>[stage(r),r.shape==='equal'?'':shapeLabels[r.shape],tree(r)].filter(Boolean).join(' · ');
 const stacks=r=>seats.map((seat,i)=>seat+' '+r.stacks[i]+'bb').join(' ／ ');
 const pressureLink=r=>'pressure/'+r.pressure+'/5/7';
-const scope='同一組配置要符合賽制、賽程、解樹和八家起始碼量。非盲位第一家進池只學加注開池，小盲仍可補盲。';
+const scope='同一組配置要符合賽制、賽程、解樹和八家起始碼量。非盲位第一家入池只學加注開池，小盲仍可 limp。';
 const treeHelp='Single 採單一尺寸，Multi 可有多種尺寸。兩種解樹提供的選項不同，即使碼量相同，策略也要分開看。';
-const pressureHelp='泡沫因子（BF）是輸掉一筆籌碼的獎金損失，除以贏得同額籌碼的獎金增益。風險溢價（RP）表示考慮獎金後，打平所需的勝率增加幾個百分點。';
+const pressureHelp='泡泡係數（BF）是輸掉一筆籌碼的獎金損失，除以贏得同額籌碼的獎金增益。風險溢價（RP）表示考慮獎金後，打平所需的勝率增加多少。';
 const status=r=>[r.ids.length?'翻前 '+r.ids.length+' 個決策':'',r.pressure?'BF／RP 壓力表':'']
   .filter(Boolean).join(' · ')||coverage.missing;
 const decisionName=id=>decisions.get(id).label;
@@ -151,7 +151,7 @@ export function solutionsText(parts=['solutions']){
   if(!view)return null;
   const {state,counts,labels,selected,pages,list}=view;
   const names=keys.filter(k=>state[k]!=='all').map(k=>labels[k]);
-  const out=['# 八人桌解庫目錄',names.join(' · ')||'全部賽制',scope,treeHelp,
+  const out=['# 8 人桌解庫目錄',names.join(' · ')||'全部賽制',scope,treeHelp,
     '共 '+count(counts.all)+' 組配置，'+counts.decisions+' 組有翻前決策，'+counts.pressure+' 組有壓力表，'+count(counts.missing)+' 組僅列配置。兩種資料可以同時收錄。'];
   const base={...state,id:undefined,node:undefined};
   if(selected){

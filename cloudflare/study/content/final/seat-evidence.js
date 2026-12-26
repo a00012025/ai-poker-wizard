@@ -8,7 +8,7 @@ export const points=' 個百分點',ev=' GTOW EV',combos=' 組';
 export function opening(table,hero,villain,focus,metric,tags,nodeIds,focusByNode={}){
   const id='t'+table,actor=seatOrder[hero];
   return {
-    focus,nodeIds,focusByNode,tags:['決賽桌','翻前','ICM','ChipEV',actor,focus,...tags],
+    focus,nodeIds,focusByNode,tags:['決賽桌','翻前','ICM','Chip EV',actor,focus,...tags],
     strategyStudy:['strategy',id,hero,villain,actor,focus,metric].join('/'),
     rotation:{id,hero,villain,metric:'rp'},
   };

@@ -82,7 +82,7 @@ export function reconstructionWarning(n,groups){
   const gap=Math.max(...n.actions.map(a=>Math.abs(a.freq-(baseline.get(a.code)??0))));
   if(gap<=.05+Number.EPSILON)return '';
   const mass=groups.reduce((sum,g)=>sum+g.raw,0);
-  return `只用約 ${mass.toFixed(2)} 組重建範圍。移除底牌前，行動頻率和原解最多已差 ${(gap*100).toFixed(2)} 個百分點。這是重建誤差，請勿把它算進阻擋效果。`;
+  return `只用約 ${mass.toFixed(2)} 組重建範圍。移除底牌前，行動頻率和原解最多已差 ${(gap*100).toFixed(2)}%。這是重建誤差，請勿把它算進阻擋效應。`;
 }
 
 const pct=x=>(x*100).toFixed(1)+'%';
@@ -90,12 +90,12 @@ const example=arr=>arr.slice(0,4).map(x=>x.name+' × '+x.w.toFixed(1)).join('、
 function evidence(g,hero,node){
   const change=(g.share-g.baseShare)*100;
   const explanation=g.code==='F'?`這批牌對 ${hero} 還有 ${pct(1-g.eq)} 攤牌勝率。逼它們棄牌，可以讓對手失去反超的機會。如果能免費看到下一張，對手有哪些牌會改善？`:
-    g.code==='C'?'被跟時的攤牌勝率還沒扣掉投入的成本。如果還有籌碼，別忘了看後面有多少人能加注、翻後誰先行動。':
+    g.code==='C'?'被跟注時的攤牌勝率還沒扣掉投入的成本。如果還有籌碼，別忘了看後面有多少人能加注、翻後誰先行動。':
     '對手再加注後，這手牌還能跟或推嗎？如果對方用來再加注的牌大多能壓制這手牌，可以回到上方比較平跟的 EV。';
   return `<div class="op-result" style="--ink:${actionColor(g,node)}">
     <div class="ev-row"><strong><i></i>${actionLabel(g,node)}</strong><b>${pct(g.share)}</b></div>
     <div class="op-rail" aria-hidden="true"><i style="width:${pct(g.share)}"></i></div>
-    <small>原本 ${pct(g.baseShare)}，相差 ${change>0?'+':''}${change.toFixed(2)} 個百分點</small>
+    <small>原本 ${pct(g.baseShare)}，相差 ${change>0?'+':''}${change.toFixed(2)}%</small>
     <p>${hero} 對這段範圍的勝率　<b>${g.eq==null?'—':pct(g.eq)}</b></p>
     <details><summary>擋掉哪些組合？</summary>
       <p>約有 ${g.weight.toFixed(1)} 組可用，較常見的有 ${example(g.kept)}。</p>
@@ -151,8 +151,8 @@ export function renderOpposition(el,node,hero){
       ${warning?`<p class="ev-warning">${warning}</p>`:''}
       <div class="op-groups">${groups.map(g=>evidence(g,hero,n)).join('')}</div>
       <details><summary>勝率、組合數怎麼算？</summary>
-      <p>保留對手在這一步的到達權重與各牌打法，移除跟 ${hero} 衝突的組合，再按餘下組合數重算。例子取各段權重最大的四類。有明細的牌按各手的權重與頻率計算。缺明細時才以 5 個百分點一格估算，組數取到 0.01。計算沒有重建其他玩家蓋掉的暗牌分布。這是單一對手的條件估計，不能當全桌蓋牌率。</p>
-      <p>權益另用 eval7 模擬，每對不同起手牌抽 ${eq.trials.toLocaleString()} 次合法花色與五張公牌，平手分半，單一對局最大標準誤約 0.1 個百分點。只估兩家一路攤牌，沒有計入第三家或翻後下注。這是獨立估計，不能代替上方解庫的 EV。對手仍在對抗整個範圍，並未針對這一手牌重新求解。</p></details>
+      <p>保留對手在這一步的到達權重與各牌打法，移除跟 ${hero} 衝突的組合，再按餘下組合數重算。例子取各段權重最大的四類。有明細的牌按各手的權重與頻率計算。缺明細時才以 5% 一格估算，組數取到 0.01。計算沒有重建其他玩家棄牌的暗牌分布。這是單一對手的條件估計，不能當其他人都棄牌率。</p>
+      <p>權益另用 eval7 模擬，每對不同手牌抽 ${eq.trials.toLocaleString()} 次合法花色與五張公共牌，平手分半，單一對局最大標準誤約 0.1%。只估兩家一路攤牌，沒有計入第三家或翻後下注。這是獨立估計，不能代替上方解庫的 EV。對手仍在對抗整個範圍，並未針對這一手牌重新求解。</p></details>
     `;
   }
   // Keep the chooser active while a reply is in flight. Only the selected
