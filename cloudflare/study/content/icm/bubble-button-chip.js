@@ -34,14 +34,14 @@ const shared=h=>allIn.every(id=>nodes[id].hands[h]);
 const either=h=>!shared(h);
 
 const jack={
-  id:'bubble-button-chip-jack',title:'BTN 剩 12bb，原本會跟全下的 JTs，到了泡沫前要棄牌嗎？',
+  id:'bubble-button-chip-jack',title:'BTN 剩 12bb，原本會跟注全下的 JTs，到了泡沫前要棄牌嗎？',
   tags:[...tags,'JTs','TT','跟注全下'],pressurePreset,
   focus:'JTs',holding:'JsTs',nodeIds:returns,
   focusByNode:{[allIn[1]]:'77',[blind[0]]:'AJo',[blind[1]]:'AJo'},
   intro:'八人桌，從 UTG 到大盲依序有 24、18、22、50、4、12、14、16bb。前面都棄牌，你在 BTN 拿 J♠️T♠️ 開到 2bb。小盲棄牌，大盲推到有效 12bb。只算 Chip EV，這手每次都跟。',
   question:'保留八家的籌碼，換到千人賽剩 152 人。大盲同樣推到 12bb，BTN 整體跟注率從將近 48% 降到 37%。JTs 是少跟的那幾手之一嗎？',
   feedback:'先回到你第一次拿到 JTs。剩 152 人時，你會加到 11.9bb 或直接推 12bb。這手連開到 2bb 的機會都沒有，自然也看不到大盲怎麼對付這個尺寸。',
-  transfer:'朋友說這桌的 77 可以開 2bb 再跟全下，所以 TT 一定更適合這樣打。你會先查哪一個決定？',
+  transfer:'朋友說這桌的 77 可以先開到 2bb 再跟注全下，所以 TT 一定更適合這樣打。你會先查哪一個決定？',
   resolution:'先查 TT 怎麼開池。77 有約 7.8% 開到 2bb，TT 卻把六組全分到兩個大尺寸。要回答 TT 開到 2bb 再遇到全下該怎麼打，光靠這份跟注表還不夠。',
   rule:'比較兩張跟注表，先看自己有多少組牌會走到這裡。只有兩張表都找得到的牌，才能逐手比較面對同一個全下時，你改了多少。',
   sections:[
@@ -263,7 +263,7 @@ const ace={
       '後兩列計入 BTN 兩次行動。條件是小盲棄牌，大盲分別加到 4bb 或 4.5bb，未乘上兩盲這樣打的機會。',['raise','raise','jam','jam'],combos)},
     {title:'你推了，大盲拿 KTo 會怎麼做？',paragraphs:[
       '只算籌碼，大盲拿 KTo 約 5% 會加到 4bb。這部分遇到你推，他每次都跟。對手拿 K❤️T☘️，你的 A♠️8♠️ 目前是 A 高領先。換成 Q♠️Q🔷，你就得靠公共牌反超。',
-      '泡沫前，大盲拿 KTo 根本不加到 4.5bb。反而會拿 AKo、AQo、AJo 加到這個尺寸再跟全下。你雖然擋到一張 A，對方光這三手加起來，仍有約二十七組會跟。',
+      '泡沫前，大盲拿 KTo 根本不加到 4.5bb。反而會拿 AKo、AQo、AJo 加到這個尺寸，再跟注全下。你雖然擋到一張 A，對方光這三手加起來，仍有約二十七組會跟。',
       '遇到這些 Ax，你就算中了一對 A，往往還要擔心踢腳比對手小。光看大盲願意跟注全下的牌，泡沫前確實更難打。回頭看 BTN 的選擇，怎麼這時候反而更常推？'
     ],chart:chart('輪回 BTN，開到 2bb 的 A8s 會跟注還是全下？',()=>[
       ...pairs('平跟',i=>rate(small[i],'C','A8s')),...pairs('推回去',i=>rate(small[i],jam[i],'A8s'))],

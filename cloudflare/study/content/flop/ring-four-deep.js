@@ -118,7 +118,7 @@ export const combo=middle.lesson('combo','87s','TT',{
     {title:'先算這手花順雙抽出現幾次',paragraphs:[
       'CO 的 87s 四種花色都能拿到，面對 UTG 開池只有 0.744 組加到 8bb。遇到 20.9bb，其中約八成跟注。留下 0.592 組，紅心只有四分之一，等於 0.148 組。',
       '同樣是同花連張，76s 遇到 4bet 每次跟，聽起來好像比較多。可是前面只有 0.064 組會加到 8bb，翻牌還用掉 6❤️，真正能到這裡的只有 0.048 組。',
-      'UTG 拿 87s 開池以後，遇到你的 3bet 都只跟。你拿到這手牌，對手不會也拿一手不同花色的 87 跟你搶那八張順子。'
+      'UTG 拿 87s 開池以後，遇到你的 3bet 都只跟。既然他已經 4bet，就不用擔心他也拿另一組 87s，等轉牌發出 5♠️ 或 T♠️，和你補到一樣大的順子。'
     ],chart:mass('CO 從加注到跟注，翻出 964 後還有多少同花連張',()=>[
       ['87s',middle.call.n(openEnded)],['其中紅心 87',middle.call.n(r=>openEnded(r)&&twoHearts(r))],
       ['76s',middle.call.n(has('76s'))],['65s',middle.call.n(has('65s'))]],

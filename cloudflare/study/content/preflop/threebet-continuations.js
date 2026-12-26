@@ -293,7 +293,7 @@ export const threebetContinuations=[
     nodeIds:[hijack[1],hijack[0],hijack[2],...smallBlind,'d50-HJ-SB-2',...hijack.slice(0,2).map(id=>id+'-RAI')],
     intro:'HJ 開池，CO 和 BTN 都棄牌，小盲 3bet，大盲也棄牌。35bb 的小盲加到 8.3bb，40bb 卻只加到 7.8bb。手上多了 5bb，看翻牌還變便宜了。',
     question:'HJ 的整體平跟率從約 38% 升到 51%，多出來的跟注是哪些牌？',
-    feedback:'可以先找原本剛好能跟的牌。35bb 的 T9s 跟注全下和棄牌差不多，40bb 變成全部跟注。ATo 卻往相反方向走，從全部跟注變成一半棄牌。兩手看到的價格一樣，翻後想遇到的對手不同。',
+    feedback:'可以先找原本剛好能跟的牌。35bb 的 T9s 補 6.1bb 平跟和棄牌幾乎各半，40bb 則全部跟注。ATo 卻往相反方向走，從全部跟注變成一半棄牌。兩手看到的價格一樣，翻後想遇到的對手不同。',
     sections:[
       {
         title:'HJ 看翻牌便宜了多少？',

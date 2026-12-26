@@ -7,7 +7,8 @@ import {lessonStudy} from './study/lesson-study.js';
 import {handClass} from './study/hand-classes.js';
 import {classify} from './study/board.js';
 import {boardText,searchText} from './study/notation.js';
-import {equity} from './study/content/flop/short-report-study.js';
+import {equity,range} from './study/content/flop/short-report-study.js';
+import {riverOutcomes} from './study/runout.js';
 import paired from './study/content/flop/blind-check-comparison.json' with {type:'json'};
 import {ringFourGroups as topics} from './study/content/flop/ring-four-groups.js';
 
@@ -82,6 +83,19 @@ test('a king of hearts removes potential callers while leaving every AA availabl
 });
 test('QQ can only beat KK on AAA with both remaining queens, plus two chops',()=>{
   assert.equal(values('queens',2)[0],.20);
+});
+
+test('QTs makes a king-high straight on QJ9-K while LJ can still have AT',()=>{
+  const lesson=articleFor('double');
+  const turn=lesson.flopLead.board+'Kh';
+  const ats=range(lesson.matchup,'LJ',turn,lesson.holding).filter(r=>r.hand==='ATo');
+  assert.equal(ats.length,9);
+  for(const {combo} of ats){
+    const rivers=riverOutcomes(turn,lesson.holding,combo);
+    assert.ok(rivers.every(r=>r.result===(r.card[0]==='A'?0:-1)),combo);
+  }
+  const example=lesson.sections.flatMap(s=>s.paragraphs).find(p=>p.includes(boardText('Kh')));
+  assert.match(example,/K\s*(?:高|high)\s*順/);
 });
 
 test('555 and 765 require different actors to check before IP can make the first bet',()=>{

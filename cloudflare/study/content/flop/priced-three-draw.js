@@ -59,7 +59,7 @@ export const tenEight=example('ten-eight',[jack,ace,nine],hearts,['T8s','同花�
 const jackCheck=bb('Jd5h3h','X-vs-R1p8'),nineCheck=bb('9h7h3d','X-vs-R4p5');
 const outs=['Ts8s',hearts];
 export const checkDraw=example('check-draw',[nineCheck,jackCheck,nine,jack],'AsKs',['T8s','AKs','過牌加注'],{
-  title:'973 的雙頭順敢跟全下嗎？先看推回來的人會不會只有 A 高',
+  title:'973 拿雙頭順能跟注全下嗎？先看對手會不會只拿 A high 就推',
   intro:'30bb，BTN 開到 2.1bb，你在大盲拿 A♠️K♠️ 加到 8.2bb，BTN 跟。翻牌 9❤️7❤️3🔷，你先過牌，BTN 往 17.9bb 打 4.5bb。你手上只有兩張高牌，會考慮把 21.8bb 一次放進去嗎？',
   question:'如果你真的推了，BTN 拿 T♠️8♠️ 得補 17.3bb。假設你能看到他的牌，你會希望他跟，還是希望他棄？',
   feedback:'你現在領先，兩家要是打光卻接近各贏一半。對手棄牌，你直接拿走桌上的 22.4bb。對手跟注，你還要和他分攤翻到河牌的風險。',
@@ -97,7 +97,7 @@ export const checkDraw=example('check-draw',[nineCheck,jackCheck,nine,jack],'AsK
     ()=>duels('9h7h3d','Ts8s','AsKs','AhKh','QsQc'),
     'A❤️K❤️ 在這條路會跟注。不能把它和另外兩手等量混在一起當成大盲的全下範圍。')
   ],
-  rule:'先看大盲有多少牌過牌，再看這批牌怎麼回應你的下注。估算雙頭順能不能跟全下時，別漏掉那些讓你中一對就有機會贏的高牌。',
+  rule:'先看大盲有多少牌過牌，再看這批牌怎麼回應你的下注。估算拿雙頭順能不能跟注全下時，別漏掉那些讓你中一對就有機會贏的高牌。',
   transfer:'回到最初的兩手黑桃。大盲推了，BTN 如果把 T♠️8♠️ 棄掉，比跟注少拿多少？',
   resolution:'知道對手剛好是 A♠️K♠️，BTN 有 49.39%。乘上 61.5bb 再扣掉 17.3bb，跟注比棄牌多約 13.08bb。這筆差額也正是大盲希望 BTN 棄牌的理由。若只知道大盲推，改用 42.65%，跟注仍多約 8.93bb。'
 });

@@ -49,6 +49,11 @@ test('BTN still has 20bb at both tables but the effective shove and hands that p
 test('BB faces a narrower min-raise at BTN than UTG, despite the higher total opening rate',()=>{
   assert.deepEqual(values('chip_bb','開到 2bb 的比例'),[16.4,12.8]);
   assert.deepEqual(values('chip_bb','96o'),[.06,-.13]);
+  const text=course.find(l=>l.topic==='chip_bb').sections.flatMap(s=>s.paragraphs).join(' ');
+  assert.doesNotMatch(text,/BTN\s*(?:limp|補盲)/i);
+  const reply=nodes['s17636-BB-BTN'];
+  const profit=code=>reply.hands['65o'].ev[reply.actions.findIndex(a=>a.code===code)];
+  assert.ok(text.includes((profit('C')-profit('F')).toFixed(3)+'bb'));
   const [utg,btn]=['s17636-BB-UTG','s17636-BB-BTN'].map(k=>nodes[k]);
   assert.equal(utg.pot,btn.pot);
   assert.deepEqual([utg,btn].map(n=>n.hands['96o'].freq[0]),[0,1]);

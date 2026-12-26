@@ -69,7 +69,7 @@ const aces={
       '你如果直接推，大盲拿 QJs 會棄牌。就算你宣布推到 24bb，只有他跟注時也會退回 20bb。改拿 A8o，他面對兩個尺寸都願意放完 4bb。這兩手的差別，才是比較你能多向誰拿價值的起點。'
     ],chart:chart('你拿 AA 對大盲三種回應範圍的估計攤牌勝率',()=>[
       ['大盲跟 2bb',versus(smallUtg,'AA','C','eq')],['大盲再推',versus(smallUtg,'AA','R4','eq')],
-      ['大盲跟全下',versus(jamUtg,'AA','C','eq')]],
+      ['大盲跟注全下',versus(jamUtg,'AA','C','eq')]],
       '三種都只估兩家看到河牌，平手各分一半。大盲平跟以後仍有籌碼，其他六家也未必都棄牌，這裡不能單獨算出 AA 多賺的 0.679。')},
     {title:'能跟你打到 24bb 的那一家，拿 AQo 怎麼辦？',paragraphs:[
       '把行動停在 HJ。你有 50bb，UTG+1 和 LJ 都棄牌。你拿 AA 如果直接推，HJ 的 AQo 每次棄牌。你只開到 2bb，對方卻會拿 AQo 再推約 55%。你拿走兩張 A，對方的 AQo 還有六組，約 3.31 組會主動把 24bb 放進去。',
@@ -384,7 +384,7 @@ const eight={
       '在你有 24bb 的那桌，假設 CO、BTN、小盲都棄牌。大盲拿 44 面對 2bb 會跟注，面對全下也跟注。換成 JTo 或 QJo，這兩手願意跟到 2bb，全下卻都棄牌。',
       '拿 87s 對 JTo 或 QJo，單挑攤牌勝率都只有約 39%。你能打掉兩手比自己更有勝算的牌，原解卻仍選開到 2bb。因為你在 HJ 做決定時，還得算進 16bb 的 CO 和另外兩家，不能只看大盲這幾手。'
     ],chart:chart('HJ 有 24bb，拿 87s 對 4bb 大盲各段範圍的估計攤牌勝率',()=>[
-      ['大盲跟全下',versus(jamHj,'87s','C','eq')],['大盲跟 2bb',versus(smallHj,'87s','C','eq')],
+      ['大盲跟注全下',versus(jamHj,'87s','C','eq')],['大盲跟 2bb',versus(smallHj,'87s','C','eq')],
       ['大盲推 4bb',versus(smallHj,'87s','R4','eq')]],
       '這裡用 HJ 的 87s 對照大盲在兩個尺寸下的回應，沒有重建其他人的棄牌。原解在這桌拿 87s 不推，第一列只供比較。')},
     {title:'換到你有 50bb 那桌，44 能先推，卻不能跟注全下',paragraphs:[
@@ -447,8 +447,8 @@ const queen={
       '換成大盲拿 QJo，面對你的全下，每次都棄牌。假設你開到 2bb，這手卻願意補 1bb 看翻牌。對 KQs 而言，這是原本有機會靠踢腳多拿價值的一手牌。對 Q2s 而言，兩家同時中 Q，反倒是你要擔心踢腳。',
       '再看 KJo。它面對全下願意跟，面對 2bb 乾脆自己推到 4bb。你拿 KQs，兩個尺寸都有機會跟 KJo 打光。即使只看這一家，開到 2bb 和直接推都各有好處，還要把另外三家願意跟你打多大的底池一起算。'
     ],chart:chart('HJ 有 24bb，大盲拿到 QJo 和 KJo，分別多常跟注？',()=>[
-      ['QJo 跟全下',rate(jamHj,'C','QJo')],['QJo 跟 2bb',rate(smallHj,'C','QJo')],
-      ['KJo 跟全下',rate(jamHj,'C','KJo')],['KJo 跟 2bb',rate(smallHj,'C','KJo')]],
+      ['QJo 跟注全下',rate(jamHj,'C','QJo')],['QJo 跟 2bb',rate(smallHj,'C','QJo')],
+      ['KJo 跟注全下',rate(jamHj,'C','KJo')],['KJo 跟 2bb',rate(smallHj,'C','KJo')]],
       '最後一列是零，因為 KJo 每次都推到 4bb。只看平跟比例，很容易把它誤認成棄牌。','call')},
     {title:'只算籌碼，KQs 和 KQo 也分開打嗎？',paragraphs:[
       '看第二桌的 Chip EV。你有 50bb，KQs 每次開到 2bb，比推多約 0.020bb。KQo 每次推，比開到 2bb 多約 0.050bb。同花和不同花剛好各用一個尺寸，光看籌碼就有這個差別。',
@@ -463,7 +463,7 @@ const queen={
       '那為什麼 KQo 還是推？它跟 KQs 一樣也有二十七組想留下來。只看這三手解釋不了這個差異。實戰先分清楚對手哪些牌願意跟，再記得 KQo 在這桌推比開到 2bb 只多約 0.005 的獎金 EV。'
     ],chart:chart('HJ 有 50bb，對 16bb 大盲兩種跟注範圍的估計攤牌勝率',()=>
       ['KQs','KQo','Q2s'].flatMap(h=>[
-        [h+' · BB 平跟',versus(deepHj,h,'C','eq')],[h+' · BB 跟全下',versus(deepJamHj,h,'C','eq')]]),
+        [h+' · BB 平跟',versus(deepHj,h,'C','eq')],[h+' · BB 跟注全下',versus(deepJamHj,h,'C','eq')]]),
       '這次算進大盲所有會跟的牌，扣掉你自己的兩張底牌。兩個尺寸都拿來比較。大盲只跟到 2bb 時，還有 14bb 能打。')},
   ],
 };
