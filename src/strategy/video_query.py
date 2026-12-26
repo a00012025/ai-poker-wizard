@@ -129,7 +129,7 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
     text = _normalize(query)
     if _UNSAFE.search(text):
         return None
-    if re.search(r"(?<!影響)我該|要不要跟|要跟嗎|我下多少|該不該推|should i (call|fold|raise|bet)", text) and not re.search(
+    if re.search(r"(?<!影響)我該(?!(?:怎麼|如何)?(?:練|學|研究))|要不要跟|要跟嗎|我下多少|該不該推|should i (call|fold|raise|bet)", text) and not re.search(
         r"賽後|昨|檢討|打完了|結束了|當時|復盤|複盤|牌後|review|yesterday", text
     ):
         return None
