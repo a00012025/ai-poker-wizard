@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from src.coach import video
 from src.coach.evidence import (
     FINAL_COACH_SYSTEM,
     MCP_STRATEGY_TOOLS,
@@ -201,6 +202,10 @@ async def run_evidence_chat(
     # One coach can answer directly or ask for more evidence. Continue with
     # only the new tool results instead of sending the whole hand again.
     request = {"input": question + bounded_context(hand_context)}
+    lesson = video.lesson_for_turn(user_text, ctx)
+    if lesson:
+        answer_options["instructions"] += video.GUIDANCE
+        request["input"] += video.lesson_evidence(lesson)
     rounds_left = deps.max_evidence_rounds
     while True:
         remaining = deps.max_tool_calls - tools_called
@@ -214,10 +219,11 @@ async def run_evidence_chat(
         ]
         if not calls:
             answer = display_exact_cards(_normalize_terms((response.output_text or "").strip()))
+            answer, reference = video.cited_answer(answer, lesson, video_only=not ctx and not tools_called)
             if not answer:
                 raise RuntimeError("Coach returned an empty answer")
             deps.accept_history(chat_id, user_text, answer)
-            return answer
+            return answer + reference
 
         if "tools" not in request:
             raise RuntimeError("Coach did not finish after the last tool round")

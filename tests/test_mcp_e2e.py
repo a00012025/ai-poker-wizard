@@ -414,4 +414,7 @@ def test_video_lookup_discloses_clip_without_solver_or_credentials(server):
     assert clip["seek_supported"] is False
     assert 0 <= clip["start_sec"] < clip["end_sec"]
     assert clip["verification"] and clip["summary"] and clip["context"]
+    assert "48.6%" in clip["example"] and clip["boundary"]
+    assert clip["takeaway"] and clip["application"] and "terms" not in clip
+    assert clip["at_sec"] == 1222
     fetch.assert_not_called()

@@ -116,7 +116,7 @@
 
 [對應題號](video-pilot-trials.md)　1-02（命中）、2-07（漏搜）、3-03（命中）、4-20（命中）。
 
-- [12:27](https://www.youtube.com/watch?v=5hPtmftNxTg&t=747s)（讀圖 [12:51](https://www.youtube.com/watch?v=5hPtmftNxTg&t=771s)）　UTG+1 開到 2bb，BTN 跟注，輪到 BB。並排看決賽桌和剩三桌的範圍圖，KJo、QJo 在右圖能跟，左圖則棄牌。
+- [12:27](https://www.youtube.com/watch?v=5hPtmftNxTg&t=747s)（讀圖 [12:51](https://www.youtube.com/watch?v=5hPtmftNxTg&t=771s)）　UTG+1 開到 2bb，BTN 跟注，輪到 BB。並排看決賽桌和剩三桌的範圍圖，KJo、QJo 在剩三桌時能跟。到決賽桌 KJo 仍有少量平跟，QJo 則棄牌。
 - [13:10](https://www.youtube.com/watch?v=5hPtmftNxTg&t=790s)（讀圖 [13:20](https://www.youtube.com/watch?v=5hPtmftNxTg&t=800s)）　再看非全下的 3bet。講師比較從剩三桌到決賽桌，QQ、AQs 從小幅 3bet 轉向全下，AJs 轉向跟注。只比整體防守率會漏掉這些行動轉移。
 
 **適用限制**　這是前位開池後 BTN 已跟注的多人池。跟注、加到 8bb、全下要分開讀，不能套到只面對一個開池者的題目。
@@ -236,7 +236,7 @@
 
 [對應題號](video-pilot-trials.md)　1-10（漏搜）、2-20（漏搜）、3-12（漏搜）。
 
-- **05:54**（讀圖 **06:16**）　QT4 翻牌，講師切換兩棵決策樹。只可下 20% 底池或過牌時，BB 的期望值是 11.65bb。只可下 40% 或過牌時是 11.76bb。
+- **05:54**（讀圖 **06:16**）　QT4 翻牌，講師切換兩棵決策樹。只可下 20% 底池或過牌時，BB 的期望值是 11.65bb。以 40% 或過牌為主的解是 11.76bb，畫面另有全下選項但使用率為零。
 - **07:30**（讀圖 **08:02**）　再固定 BB 全範圍下兩成底池，讓 HJ 沿用面對四成底池時 26% 的棄牌率。08:02 可看到 BB 的期望值反而升至 12.1bb。
 
 **適用限制**　第二次實驗同時鎖定兩家的行動，12.1bb 只適用於這組假設，不能推論小注本身比較好。

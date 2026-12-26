@@ -148,9 +148,9 @@ async def _article_embedding(query: str) -> list[float] | None:
 async def search_strategy_videos(
     query: VideoQuery, game_format: VideoFormat = None, limit: VideoLimit = 3,
 ) -> dict[str, Any]:
-    """Find post-session video clips by a short Chinese or English question. Prefer the current
-    game format. Share one relevant link and time range with the context and limitations.
-    No live play, private data or solver conclusions from video summaries.
+    """Retrieve a reviewed poker concept by a short Chinese or English post-session question.
+    Answer with its mechanism, apply it to this situation, explain limits and cite reference_url last.
+    No live play or private data. A source example cannot establish solver facts for this hand.
     """
     _owner()
     return video_results(query, game_format, limit)

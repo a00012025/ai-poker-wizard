@@ -161,6 +161,15 @@ async def _send_status(message, text: str):
 
 async def _send_reply(send, text, log, label, reply_markup=None):
     """Keep actions on the final nonempty chunk even after Markdown fallback."""
+    if "\n\n原片 · " in text:
+        from src.strategy.videos import is_video_reference
+        from src.telegram_bot.markup import inline_keyboard
+
+        body, _, url = text.rpartition("\n")
+        if is_video_reference(url):
+            rows = (reply_markup or {}).get("inline_keyboard", [])
+            reply_markup = inline_keyboard([*rows, [{"text": "原片備查", "url": url}]])
+            text = body
     options = {}
     chunks = [c for c in _split_message(_format_for_telegram(text)) if c.strip()]
     for index, chunk in enumerate(chunks):

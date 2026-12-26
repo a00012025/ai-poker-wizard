@@ -16,9 +16,9 @@
 
 ## 分享與 AI 閱讀
 
-精選課文會在「帶回牌桌」後顯示一段延伸影片，附上時間和比較重點。YouTube 連到片段起點，GTO Wizard 教學頁請手動跳轉，可能需要登入。影片用來比較條件，文中的頻率與 EV 仍以對應解庫為準。
+精選課文在「帶回牌桌」後用另一手牌說明觀念，再回到課文，指出哪些條件改變了、該怎麼比較。網頁與 Markdown 都把原片連結放在解說後。YouTube 直接跳到講師說明這個觀念的時間，GTO Wizard 教學頁請手動跳轉，可能需要登入。課文中的頻率與 EV 仍以對應解庫為準。
 
-課文與片段的配對見 `src/study/videos.py`。修改配對或來源索引後，執行 `uv run python -m scripts.study_videos` 更新 `cloudflare/study-videos.json`。
+課文與例題的配對見 `src/study/videos.py`，共用觀念與例子取自 `src/strategy/video_knowledge.py`。修改配對、觀念或來源索引後，執行 `uv run python -m scripts.study_videos` 更新 `cloudflare/study-videos.json`。
 
 頁首只有一個「複製文章」按鈕。文章頁複製完整推導和圖表的 Markdown，保留作者設定的起點。獨立工具會依網址還原手牌、位置和圖表設定。分享特定一手牌時，可複製獨立工具的網址。網站不呼叫模型或傳送訪客輸入。
 

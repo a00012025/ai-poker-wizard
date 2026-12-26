@@ -68,19 +68,22 @@ RESOURCE_WORKFLOWS = {
     "strategy_videos": [{
         "tool": "search_strategy_videos",
         "when": (
-            "Find a relevant clip for a post-session concept or explicit video request. For hand review "
-            "and practice, first elicit reasoning and check solver evidence. Never use during play."
+            "Look up a teaching concept before answering a post-session question. For hand review "
+            "and practice, elicit reasoning and check solver evidence first. Never use during play."
         ),
         "input": (
             "Use a brief Chinese or English study question, including stage, positions and line when known. "
             "Set game_format to mtt or cash when known. Exclude private data, raw hands and credentials."
         ),
         "cite": (
-            "Compare context with the question. Offer one relevant clip unless more are requested. "
-            "Explain the connection and any differences, include verification and [title · mm:ss–mm:ss](url). "
-            "When seek_supported is false, tell the reader where to seek manually. Keep the returned URL. "
-            "Skip weak matches or empty results, noting gaps if the user requested video. Never use a "
-            "clip as evidence of a specific action, frequency or EV."
+            "Check the actor, line, street, format and context. Skip weak matches. Answer the question "
+            "first using takeaway, connect the mechanism to the user's facts using application, and "
+            "explain the relevant boundary. Use one example, labeling its numbers as the video's "
+            "demonstration only. Never use a video to grade this hand or infer its strategy or EV. "
+            "When the facts differ or evidence is missing, explain what needs checking. End with one "
+            "optional reference [title · mm:ss–mm:ss](reference_url) from at_sec to end_sec. "
+            "Use the exact reference_url, mention manual seeking when seek_supported is false. "
+            "Do not ask the player to watch in order to get the answer."
         ),
     }],
 }

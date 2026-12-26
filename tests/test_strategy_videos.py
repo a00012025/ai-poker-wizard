@@ -132,3 +132,103 @@ def test_clip_contract():
 def test_reject_live_or_conflicting_context(query):
     from src.strategy.videos import search_videos
     assert not search_videos(query)
+
+
+@pytest.mark.parametrize("query,key,anchor", [
+    ("賽後想練 Trainer 兩個選項的 EV 差很小", "trainer", 418),
+    ("如何在 Trainer 專練花聽？", "trainer", 385),
+    ("研究衛星賽快進圈，旁觀者也能受益嗎？", "leakage", 1455),
+    ("回看 cash K95r，BB 拿 QJs 卡順如何過牌加注？", "flop-xr", 494),
+    ("回看 cash K95r，BB 拿兩對 K5 有必要慢打嗎？", "flop-xr", 378),
+    ("我想比較 973 翻牌過過，轉牌來 T 的 probe 尺寸", "probe-high", 2022),
+    ("昨天打 PKO，短碼翻前推了，後面還有人。我該平跟還是再加注把他們趕走？", "isolate", 683),
+    ("錦標賽大盲在 T32 過牌跟注。轉牌 8 我過牌他下注，很少用第二對打價值，頂對加注還有意義嗎？", "turn-xr", 2252),
+])
+def test_find_the_explanation_inside_a_clip(query, key, anchor):
+    from src.strategy.videos import search_videos
+
+    hits = search_videos(query, limit=1)
+    assert [(hit["key"], hit.get("at_sec")) for hit in hits] == [(key, anchor)]
+    lesson = hits[0]
+    for field in ("concept", "takeaway", "example", "application", "boundary"):
+        assert lesson[field].strip()
+    assert lesson["start_sec"] <= anchor < lesson["end_sec"]
+    if lesson["seek_supported"]:
+        assert lesson["reference_url"].endswith(f"&t={anchor}s")
+    else:
+        assert lesson["reference_url"] == lesson["url"]
+
+
+@pytest.mark.parametrize("query", [
+    "現金桌 CO 跟 SB 的 3bet，8628J 河牌小盲推。從阻擋牌看，AKo 和 AQo 哪個適合 SB 全下詐唬？",
+    "回看一手 MTT 100bb BTN 對 BB，K95 彩虹面我過牌，他下注，怎麼用卡順過牌加注？",
+    "錦標賽翻牌 T32 雙方過牌，轉牌 8 我過牌他下注，第二對很少打價值，我還能用頂對加注嗎？",
+    "MTT 翻牌過過，轉牌 BB 再過牌，怎麼面對 BTN 的延遲持續下注？",
+    "正在決策，現金桌河牌抓詐阻擋牌",
+    "還在打這手牌，幫我選 QJs 在 K95r 要不要過牌加注",
+])
+def test_nearby_concept_must_not_answer_the_wrong_decision(query):
+    from src.strategy.videos import search_videos
+
+    assert not search_videos(query)
+
+
+def test_clip_reference_is_secondary_to_a_standalone_explanation():
+    from src.strategy.videos import video_note
+
+    caption, url = video_note("泡沫期怎麼有沒進池的人也會賺獎金 EV？")
+    assert "514" in caption and "698" in caption and "1,212" in caption
+    assert caption.index("514") < caption.index("Stop Ignoring Postflop ICM")
+    assert url.endswith("&t=1368s")
+
+
+def test_teaching_points_are_auditable_against_the_selected_excerpt():
+    from src.strategy.video_index import VIDEOS
+    from src.strategy.video_knowledge import KNOWLEDGE
+
+    assert {clip["key"] for clip in VIDEOS} == KNOWLEDGE.keys()
+    for clip in VIDEOS:
+        points = KNOWLEDGE[clip["key"]]
+        assert points and len({p["concept"] for p in points}) == len(points)
+        for part in points:
+            assert clip["start_sec"] <= part["at_sec"] < clip["end_sec"]
+            assert all(part[field] for field in ("concept", "terms", "takeaway", "example", "application", "boundary"))
+
+
+@pytest.mark.parametrize("query,anchor", [
+    ("錦標賽拿到第二多籌碼，其他短碼先出局我可以跳很多級，為何碰上領先者壓力更高？", 359),
+    ("對手打光出局，旁觀的人獎金期望值反而增加，價值從哪裡來？", 1368),
+    ("現金桌，兩對要怎麼比較能不能慢打？例如 K5 和 K9。", 378),
+    ("我想把情緒觸發點寫下來，下次遇到一樣的事可以提前做什麼準備？", 2758),
+    ("在 Trainer 裡怎麼讓題目變難一點，降低明顯選項的比例？", 418),
+    ("I want to study the difference between AQ and AK as bluff catchers.", 1049),
+    ("現金桌 3bet 池，想學擋住對手詐唬為什麼反而不好抓詐", 1049),
+])
+def test_search_the_teaching_point_without_a_literal_video_title(query, anchor):
+    from src.strategy.videos import search_videos
+
+    assert [v["at_sec"] for v in search_videos(query, limit=1)] == [anchor]
+
+
+@pytest.mark.parametrize("query", [
+    "這手轉牌面對全下，我有第二對。",
+    "我想知道怎麼評估現在學習效果有沒有比較好？",
+    "同一張翻牌，想研究一個完全不同的下注狀況",
+    "K95r 打現金桌，BTN 想決定要不要下持續注，選回哪個尺寸？",
+    "剩最後一桌，我在比賽還沒打完時，想問怎麼研究 ICM",
+])
+def test_similar_language_without_the_teaching_decision_is_not_evidence(query):
+    from src.strategy.videos import search_videos
+
+    assert not search_videos(query)
+
+
+@pytest.mark.parametrize("question,expected_at", [
+    ("昨天打錦標賽，按鈕位開池我守大盲，973 兩家都過。轉牌來 2，想複盤兩邊的強牌分布怎麼影響我先下注的決定？", 1073),
+    ("昨天打錦標賽，按鈕位開池我守大盲，973 兩家都過。轉牌來 K，想複盤兩邊的強牌分布怎麼影響我先下注的決定？", 1942),
+    ("昨晚打漸進賞金賽，短碼翻前推了，我能淘汰他，後面還有人沒動。我想弄懂這顆頭值多少籌碼，該怎麼算進底池賠率？", 549),
+])
+def test_the_right_clip_with_the_wrong_teaching_point_still_fails(question, expected_at):
+    from src.strategy.videos import search_videos
+
+    assert search_videos(question, limit=1)[0]["at_sec"] == expected_at

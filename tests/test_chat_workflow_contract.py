@@ -398,3 +398,101 @@ def test_mcp_followup_masks_unexpected_provider_failure(caplog):
     output = harness.model_calls[1]["input"][0]["output"]
     assert "private-detail" not in output + caplog.text
     assert "retry" in output.lower()
+
+
+@pytest.mark.integration
+def test_coach_receives_the_matching_concept_before_answer_and_cites_after_history():
+    question = "賽後複盤，Trainer 如何多練到兩個選項 EV 很接近的題目？"
+    answer = "把 Hands 的 Close decisions 打開，只會篩第一個決策。"
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+
+    material = harness.model_calls[0]["input"]
+    assert "Close decisions" in material and "Flush draw" not in material
+    assert "https://" not in material
+    assert harness.accepted == [(7, question, answer)]
+    assert reply.startswith(answer) and "[原片]" not in reply
+    assert reply.endswith("https://www.youtube.com/watch?v=dJoqBaRrZxg&t=418s")
+    assert len(harness.model_calls) == 1 and not harness.executed
+
+
+@pytest.mark.parametrize("question,context,answer", [
+    ("賽後想問 Trainer 怎麼練兩個 EV 接近的選項", None, "我們先確認你在用哪個版本。"),
+    ("我還在打，現在輪到我。Trainer 怎麼練兩個 EV 接近的選項", None, "請先完成牌局。\n[原片]"),
+    ("昨天泡沫期 BB 防守", {"validation": {"user_warning": "手牌有誤"}}, "請先確認手牌。\n[原片]"),
+    ("泡沫期 BB 防守", {"hand": {"game_format": "unknown"}}, "賽制未確認。\n[原片]"),
+    ("昨天賽後想問泡沫期 BB 防守", {}, "請先作答。\n[原片]"),
+])
+def test_unusable_or_uncited_material_leaves_no_reference(question, context, answer):
+    harness = Harness([_response(text=answer)], contexts={7: context})
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert reply == answer.splitlines()[0]
+    if context or "還在打" in question:
+        assert "影片教材" not in harness.model_calls[0]["input"]
+
+
+@pytest.mark.integration
+def test_hand_review_provides_both_the_actual_spot_and_the_distinct_example():
+    from src.coach.initial import narrate
+    from src.poker_session import PokerSession
+    from unittest.mock import AsyncMock
+
+    reply = "這手面對 HJ。片中 CO 的防守率不能套到 HJ。"
+    client = SimpleNamespace(responses=SimpleNamespace(
+        create=AsyncMock(return_value=_response(text=reply + "\n[原片]\nFOLLOWUP: 換位置呢？")),
+    ))
+    session = PokerSession(client=client)
+    context = {"hand": {"game_format": "mtt"}, "text": "手牌記錄 HJ 47bb"}
+    result = asyncio.run(narrate(session, 7, "賽後復盤", context, "我認為應該多棄牌，想研究泡沫期 BB 防守。"))
+    prompt = client.responses.create.await_args.kwargs["input"]
+    assert "手牌記錄 HJ 47bb" in prompt and "48.6%" in prompt
+    assert result.startswith(reply) and "手動定位" in result
+    assert context["followup_questions"] == ["換位置呢？"]
+    assert session.histories[7][-1] == ("model", reply)
+
+
+@pytest.mark.parametrize("question,unverified,supported", [
+    ("回看 cash 100bb K95r 大盲哪些卡順過牌加注？", "優先加注 QJs、JTs、87s、86s。", "QJs"),
+    ("賽後研究 Trainer，想多練 EV 接近的題目。", "把 EV 差距固定為 0.05bb。", "Close decisions"),
+])
+def test_unsupported_example_or_threshold_falls_back_to_the_reviewed_material(question, unverified, supported):
+    harness = Harness([_response(text=unverified + "\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert unverified not in reply
+    assert supported in reply and "原片 · " in reply
+    assert len(harness.model_calls) == 1
+
+
+def test_hypothetical_turn_application_uses_locked_example_not_the_equilibrium():
+    question = "錦標賽 T32 我過牌跟注，轉牌 8 他下注。如果他很少用第二對打價值，我用頂對加注還有意義嗎？"
+    harness = Harness([_response(text="這是對第二槍的假設。\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert "5.9%" in harness.model_calls[0]["input"]
+    assert "37:32" in reply
+
+
+@pytest.mark.parametrize("flop,turn,question,expected", [
+    (["X", "R2", "C"], ["X", "R6", "C"], "這手轉牌我怕只有更強的會跟，頂對加注有意義嗎？", "turn-xr"),
+    (["X", "X"], ["X", "R6", "C"], "這手轉牌我怕只有更強的會跟，頂對加注有意義嗎？", None),
+    (["X", "X"], ["R6", "F"], "這手轉牌我覺得能先打，該怎麼想尺寸？", "probe-high"),
+    (["X", "X"], ["R6", "F"], "為什麼？", None),
+    (["X", "X"], ["R6", "F"], "這手轉牌還沒作答，我能先打嗎？", None),
+])
+def test_followup_uses_played_line_only_when_the_question_refers_to_it(flop, turn, question, expected):
+    from src.coach.video import lesson_for_turn
+
+    def actions(codes):
+        return [dict(position=("BB", "BTN")[i % 2], action=code) for i, code in enumerate(codes)]
+
+    hand = {
+        "players_at_table": 8, "effective_bb": 30, "hero_position": "BB",
+        "preflop_actions": "F-F-F-F-F-R2-F-C",
+        "streets": [
+            {"board": "9s7h3c", "actions": actions(flop)},
+            {"card": "Tc", "actions": actions(turn)},
+        ],
+    }
+    lesson = lesson_for_turn(question, {"original_hand": hand})
+    assert (lesson or {}).get("key") == expected
+    if expected == "probe-high":
+        assert lesson["at_sec"] == 2022

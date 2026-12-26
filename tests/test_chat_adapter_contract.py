@@ -29,27 +29,6 @@ def _bot(session_manager):
     return bot
 
 
-@pytest.mark.parametrize("context", [
-    None,
-    {"validation": {"user_warning": "無法核對本手資料"}},
-    {"hand": {"game_format": "unknown"}},
-])
-def test_no_video_on_unanswered_turn_or_unreliable_hand(context):
-    from src.poker_session import PokerSession
-    from src.telegram_bot.hand_buttons import with_study_video
-
-    session = PokerSession(client=object())
-    before = session.history_checkpoint(42)
-    session._append_accepted_history(42, "泡沫期 BB 防守", "已完成分析")
-    if context:
-        session.hand_contexts[42] = context
-    else:
-        # The next request failed before producing an accepted answer.
-        before = session.history_checkpoint(42)
-    reply = ("請先確認資料", None)
-    assert with_study_video(session, 42, before, *reply) == reply
-
-
 def test_reply_timeout_propagates_after_retries(monkeypatch):
     from src.telegram_bot.delivery import _send_reply
 
@@ -462,32 +441,30 @@ def test_response_can_complete_while_profile_write_is_pending(chat, route):
         bot.db.log_message.assert_not_awaited()
 
 
-@pytest.mark.parametrize("question, answer", [
-    ("大盲被 cover 泡沫期這手我該怎麼打？", "請先完成牌局"),
-    ("泡沫期 BB 防守", "我無法提供即時策略。"),
-    ("我在打的這手還有十秒，泡沫期 BB 防守", "這是復盤用的解說"),
-])
-def test_no_automatic_clip_for_action_requests_or_refusals(question, answer):
-    from src.poker_session import PokerSession
-    from src.telegram_bot.hand_buttons import with_study_video
-
-    session = PokerSession(client=object())
-    previous = session.history_checkpoint(42)
-    session._append_accepted_history(42, question, answer)
-    assert with_study_video(session, 42, previous, answer, None) == (answer, None)
-
-
 @pytest.mark.parametrize("query, show", [
     ("泡沫期 BB 防守", False),
     ("有沒有泡沫期 BB 防守的教學？", True),
     ("昨天賽後想研究泡沫期 BB 防守", True),
+    ("我在打的這手還有十秒，泡沫期 BB 防守", False),
+    ("大盲被 cover 泡沫期這手我該怎麼打？", False),
 ])
 def test_no_hand_requires_study_intent(query, show):
-    from src.poker_session import PokerSession
-    from src.telegram_bot.hand_buttons import with_study_video
+    from src.coach.video import lesson_for_turn
 
-    session = PokerSession(client=object())
-    previous = session.history_checkpoint(42)
-    session._append_accepted_history(42, query, "教練說明")
-    _, buttons = with_study_video(session, 42, previous, "教練說明", None)
-    assert bool(buttons) is show
+    assert bool(lesson_for_turn(query, None)) is show
+
+
+@pytest.mark.integration
+def test_verified_video_source_follows_the_answer_and_retains_followup_buttons():
+    from src.telegram_bot.delivery import _send_reply
+
+    send = AsyncMock()
+    url = "https://www.youtube.com/watch?v=dJoqBaRrZxg&t=418s"
+    text = "先選 Close decisions。\n\n原片 · GTO Trainer Secrets · 06:58–07:34\n" + url
+    current = {"inline_keyboard": [[{"text": "追問", "callback_data": "fq:1"}]]}
+    asyncio.run(_send_reply(send, text, logging.getLogger(), "test", current))
+    sent = send.await_args
+    assert url not in sent.args[0] and "06:58" in sent.args[0]
+    buttons = sent.kwargs["reply_markup"]["inline_keyboard"]
+    assert buttons[0] == current["inline_keyboard"][0] and buttons[-1][0]["url"] == url
+    assert len(buttons) == 2
