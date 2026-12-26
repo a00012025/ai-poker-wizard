@@ -5,10 +5,9 @@ from math import fsum, isclose, isfinite
 
 from src.gtow.solution_url import _root_solution_url, build_solution_url
 from src.hands.position_constants import POSITION_ORDER
-from src.hands.preflop import replay_actors
 from src.solver.strategy import _CLASS_INDICES, HAND_TO_169, _player_info
 from src.solver.tree_policy import SINGLE_SIZE_GAMETYPE
-from src.study.branches import EMPTY, SB_FIRST, Branch, _actor, _validate
+from src.study.branches import EMPTY, SB_FIRST, Branch, _actor, _validate, preflop_state
 from src.study.depths import permits_open
 from src.study.expand_tables import (
     Table,
@@ -108,30 +107,11 @@ def _price(source):
     return raise_code(source["actions"]) or jam
 
 
-def _chips(task):
-    """Reconstruct live seats and commitments independently of the provider."""
-    put = dict.fromkeys(POSITION_ORDER, 0)
-    put.update(SB=0.5, BB=1)
-    folded = set()
-    line = task.line.split("-") if task.line else []
-    for seat, code in zip(replay_actors(line, POSITION_ORDER), line, strict=True):
-        depth = task.stacks[POSITION_ORDER.index(seat)]
-        if code == "F":
-            folded.add(seat)
-        elif code == "C":
-            put[seat] = min(max(put.values()), depth)
-        else:
-            value = depth if code == "RAI" else float(code[1:])
-            if not max(put.values()) < value <= depth:
-                raise ValueError(f"Illegal commitment at {task.id}")
-            put[seat] = value
-    return put, folded
-
-
 def _check_game(table, task, raw):
     game = raw["game"]
     players = game["players"]
-    put, folded = _chips(task)
+    state = preflop_state(task.line, task.stacks)
+    put, folded = state.committed, state.folded
     if (
         raw["warning"]
         or game.get("is_hand_spot_substitute") is not False
@@ -225,7 +205,8 @@ def _check_rows(task, raw, *, conditional=False):
 
 
 def _check_menu(task, node):
-    committed, folded = _chips(task)
+    state = preflop_state(task.line, task.stacks)
+    committed, folded = state.committed, state.folded
     effective = min(
         node["depth"],
         max(
@@ -296,7 +277,7 @@ def _check_node(table, task, node, parent, *, full, require_min_open=True):
         or node["mode"] != table.mode
         or node["stage"] != table.stage
         or node["unit"] != ("bb" if table.mode == "ChipEV" else "GTOW EV")
-        or not isclose(node["pot"], 1 + fsum(_chips(task)[0].values()))
+        or not isclose(node["pot"], 1 + fsum(preflop_state(task.line, task.stacks).committed.values()))
     ):
         raise ValueError(f"Wrong origin at {task.id}")
     bounty = node["bounties"]
@@ -371,7 +352,7 @@ class ColdQueue:
             key = self.index.get((table.tree, table.stacks, before))
             if key:
                 node = self.nodes[key]
-                if node["actor"] != _actor(before):
+                if node["actor"] != _actor(before, table.stacks):
                     raise ValueError(f"Wrong intermediate seat {key}")
                 action = next((a for a in node["actions"] if a["code"] == code), None)
                 if not action or not action["freq"] > 0:
@@ -462,7 +443,7 @@ class ColdQueue:
             table.tree,
             table.stacks,
             line,
-            _actor(line),
+            _actor(line, table.stacks),
             key,
             (table.id,),
         )
@@ -583,7 +564,7 @@ class ColdQueue:
         # The solver reports only some opponents. For any included seat with
         # a prior decision, check all published class weights against that edge.
         tokens = task.line.split("-") if task.line else []
-        last = {seat: i for i, seat in enumerate(replay_actors(tokens, POSITION_ORDER))}
+        last = {seat: i for i, seat in enumerate(preflop_state(task.line, task.stacks).actors)}
         seen = set()
         for info in raw["players_info"]:
             pos = info["player"]["position"]

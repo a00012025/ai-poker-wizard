@@ -62,7 +62,7 @@ export function* publication(sheet,programs){
     const hubPath='/study/topic/'+route.key;
     sitemapUrls.push(hubPath);
     const crumbItems=[['首頁','/'],['MTT 學堂','/study'],[route.label,hubPath]];
-    const body=frame('advanced',topicHubPage(route),breadcrumbNav(crumbItems));
+    const body=frame('advanced',topicHubPage(route),breadcrumbNav(crumbItems),{standalone:true});
     const jsonLd=[
       {
         '@context':'https://schema.org',

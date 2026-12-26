@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {collections,familyTrack,topicURL} from './study/catalog.js';
-import {topicData} from './study/browse.js';
+import {collections,familyTrack,routeByKey,topicURL} from './study/catalog.js';
+import {topicData,topicHubPage} from './study/browse.js';
 import {approachState} from './study/approach-model.js';
 
 const {advanced,topics}=topicData();
@@ -9,6 +9,25 @@ const keys=['preflop','flop','turn','icm','final','pko','edges'];
 const links=html=>Array.from(html.matchAll(/href="([^"]+)"/g),m=>m[1]);
 const registered=collections.flatMap(section=>section.topics);
 const course=registered.filter(t=>t.list.some(l=>l.approachStudy)).map(topicURL);
+
+test('the static chapter index jumps to actual sections and keeps one series expanded for reading',()=>{
+  for(const route of routeByKey.values()){
+    const html=topicHubPage(route);
+    const anchors=links(html).filter(link=>link.startsWith('#series-'));
+    if(route.topics.some(t=>t.heading)){
+      const expected=route.topics.filter((t,i)=>i===0||t.heading).map(t=>'#series-'+t.key);
+      assert.deepEqual(anchors,expected);
+      for(const start of anchors)assert.ok(html.includes('id="'+start.slice(1)+'"'),start);
+    }
+    const groups=[...html.matchAll(/<details class="hub-series"([^>]*)>([\s\S]*?)<\/details>/g)];
+    assert.equal(groups.length,route.topics.length);
+    for(const [i,topic] of route.topics.entries()){
+      const [,attrs,group]=groups[i];
+      assert.equal(/\bopen\b/.test(attrs),i===0);
+      assert.deepEqual(links(group),topic.list.map(l=>'/study/lesson/'+l.id));
+    }
+  }
+});
 
 test('changing the first lesson preserves a series bookmark, including the special family destination',()=>{
   for(const t of registered){

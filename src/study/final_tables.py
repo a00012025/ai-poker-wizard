@@ -273,7 +273,7 @@ class FinalQueue(ColdQueue):
             )
         else:
             task = Branch(
-                t.tier, parent, t.tree, t.stacks, line, _actor(line), key, (t.id,)
+                t.tier, parent, t.tree, t.stacks, line, _actor(line, t.stacks), key, (t.id,)
             )
             status = "unreachable" if key in self.rejected else "pending"
             note = self.rejected.get(key, note)

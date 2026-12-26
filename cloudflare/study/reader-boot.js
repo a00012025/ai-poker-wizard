@@ -2,6 +2,8 @@ import {enableGrowth} from './growth-display.js';
 import {enablePots} from './pot-display.js';
 import {enableRivers} from './river-display.js';
 import {enableOpeningPairs} from './opening-pair-display.js';
+import {enableJamShifts} from './jam-shift-display.js';
+import {enableOpeningOverlaps} from './opening-overlap-display.js';
 import {enableBlindWalk} from './blind-walk.js';
 import {table} from './table.js';
 import {preloadCode,currentTool,preloadModules,loadModule} from './tool-assets.js';
@@ -97,11 +99,13 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,boards,blind,pots,rivers,growth,openingPairs},state){
+function attachLesson({lesson,rows,lead,boards,blind,pots,rivers,growth,openingPairs,openingOverlaps,jamShifts},state){
   if(growth)enableGrowth(view,growth);
   if(pots)enablePots(view,pots);
   if(rivers)enableRivers(view,rivers);
   if(openingPairs)enableOpeningPairs(view,openingPairs);
+  if(jamShifts)enableJamShifts(view,jamShifts);
+  if(openingOverlaps)enableOpeningOverlaps(view,openingOverlaps);
   if(blind)enableBlindWalk(view.querySelector('.blind-walk'),blind);
   enableTrends(view);
   if(boards)enableBoardLesson(view,boards);
@@ -110,7 +114,7 @@ function attachLesson({lesson,rows,boards,blind,pots,rivers,growth,openingPairs}
   const example=state?.seats?state:undefined;
   let refreshHands;
   if(rows?.length){
-    const show=table(view.querySelector('.example-table'),exampleRows(rows,state),example);
+    const show=table(view.querySelector('.example-table'),exampleRows(rows,state,lead,lesson.holding),example);
     if(state)enableOpening(view,lesson,state,show,()=>refreshHands?.());
   }
   for(const panel of view.querySelectorAll('[data-material]')){
@@ -203,7 +207,7 @@ function documentLinks(path){
   document.querySelector('link[rel=alternate]').setAttribute('href',path+'.md');
 }
 
-function hub(section,key){
+function hub(section,key,anchor){
   const from=root.querySelector('[data-return-track]')?.dataset.returnTrack;
   if(!home){
     home={title:document.title,content:[...root.childNodes]};
@@ -235,7 +239,13 @@ function hub(section,key){
         el.prepend(style);
         document.title=active.textContent+' · '+document.title;
         const row=from&&key&&el.querySelector('.topic-rows [href="#advanced/'+from+'"]');
-        if(row){
+        const target=anchor&&document.getElementById(anchor);
+        if(target&&el.contains(target)&&target.matches('.hub-heading,.hub-jump')){
+          const menu=target.matches('.hub-jump');
+          if(menu)target.open=true;
+          (menu?target.querySelector('summary'):target).focus({preventScroll:true});
+          target.scrollIntoView({block:'start'});
+        }else if(row){
           row.focus({preventScroll:true});
           row.scrollIntoView({block:'nearest'});
         }

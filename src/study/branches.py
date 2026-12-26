@@ -6,7 +6,6 @@ from itertools import count
 from math import isclose
 
 from src.hands.position_constants import POSITION_ORDER
-from src.hands.preflop import replay_actors
 from src.solver.tree_policy import select_mtt_analysis_gametype
 from src.study.blinds import continuations
 from src.study.continuations import candidates
@@ -19,12 +18,48 @@ EMPTY = {"ZERO_RANGE", "BELOW_REACH"}
 SB_FIRST = "F-F-F-F-F-F"
 
 
-def _actor(line):
-    parts = line.split("-") if line else []
-    seats = replay_actors([*parts, ""], POSITION_ORDER)
-    if len(seats) != len(parts) + 1:
+@dataclass(frozen=True)
+class PreflopState:
+    actors: list[str]
+    committed: dict[str, float]
+    folded: set[str]
+    next_seat: str | None
+
+
+def preflop_state(line, stacks):
+    """A numeric raise or a capped call can put a player all in on a mixed table."""
+    depth = dict(zip(POSITION_ORDER, stacks, strict=True))
+    put = dict.fromkeys(POSITION_ORDER, 0)
+    put.update(SB=0.5, BB=1)
+    pending = list(POSITION_ORDER)
+    actors, folded = [], set()
+    for code in line.split("-") if line else ():
+        if not pending:
+            raise ValueError(f"No live seat at {line}")
+        seat = pending.pop(0)
+        actors.append(seat)
+        if code == "F":
+            folded.add(seat)
+            continue
+        if code == "C":
+            put[seat] = min(max(put.values()), depth[seat])
+        elif code.startswith("R"):
+            value = depth[seat] if code == "RAI" else float(code[1:])
+            if not max(put.values()) < value <= depth[seat]:
+                raise ValueError(f"Illegal commitment at {line}")
+            put[seat] = value
+        elif code != "X" or put[seat] != max(put.values()):
+            raise ValueError(f"Illegal action at {line}")
+        if put[seat] < depth[seat]:
+            pending.append(seat)
+    return PreflopState(actors, put, folded, pending[0] if pending else None)
+
+
+def _actor(line, stacks):
+    seat = preflop_state(line, stacks).next_seat
+    if seat is None:
         raise ValueError(f"No live seat at {line}")
-    return seats[-1]
+    return seat
 
 
 @dataclass(frozen=True)
@@ -132,7 +167,7 @@ def _branches(parent, node):
             node["gametype"],
             tuple(node["stacks"]),
             line,
-            _actor(line),
+            _actor(line, node["stacks"]),
             key,
             (rank, -freq[code], len(line.split("-"))),
         )
@@ -200,7 +235,7 @@ class BranchQueue:
     def _add(self, key, node):
         path = node["gametype"], tuple(node["stacks"]), node["line"][0]
         tree, stacks, line = path
-        if node["actor"] != _actor(line):
+        if node["actor"] != _actor(line, stacks):
             raise ValueError(f"Unexpected preflop actor at {key}")
         if tree in MULTI and (
             len(set(stacks)) != 1

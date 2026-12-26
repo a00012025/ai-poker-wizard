@@ -5,6 +5,10 @@ From the repository root, with a C++20 compiler on PATH:
   uv run python -m scripts.study_bunching --checks --verify
   uv run python -m scripts.study_bunching --button --verify
   uv run python -m scripts.study_bunching --blind --verify
+  uv run python -m scripts.study_bunching --bubble --verify
+  uv run python -m scripts.study_bunching --button-return --verify
+  uv run python -m scripts.study_bunching --button-reshove --verify
+  uv run python -m scripts.study_bunching --blind-reraise --verify
 Use --output to compare another deterministic run without replacing the lesson.
 """
 
@@ -12,7 +16,10 @@ import argparse
 import json
 from pathlib import Path
 
+from src.study.blind_reraise import study as blind_reraise_study
+from src.study.bubble_showdown import bubble_study, button_return_study
 from src.study.bunching import CHECKS, blind_study, button_study, study
+from src.study.button_reshove import study as reshove_study
 
 FOLDER = Path("cloudflare/study")
 
@@ -29,6 +36,10 @@ def main(argv=None):
     parser.add_argument("--output", type=Path)
     variant = parser.add_mutually_exclusive_group()
     variant.add_argument("--blind", action="store_true", help="Study the last 3bb after six folds")
+    variant.add_argument("--blind-reraise", action="store_true", help="Study blind reraises with 152 left")
+    variant.add_argument("--button-return", action="store_true", help="Compare calls of the BB shove at 12bb")
+    variant.add_argument("--button-reshove", action="store_true", help="Who folds to a 12bb BTN shove?")
+    variant.add_argument("--bubble", action="store_true", help="BTN, SB and BB vs CO at 152 left, including splits")
     variant.add_argument(
         "--button",
         action="store_true",
@@ -47,15 +58,37 @@ def main(argv=None):
     names = ("approach-actions", "cold-actions") if args.button else ("nodes", "duels", "branches")
     if args.blind:
         names = ("foundations", "branches")
+    if args.blind_reraise:
+        names = ("lesson-actions", "tournament")
+    if args.bubble:
+        names = ("foundations", "branches", "lesson-actions", "tournament")
+    if args.button_return or args.button_reshove:
+        names = ("field-tables", "final-actions", "tournament", "lesson-actions")
     for path in [FOLDER / f"{k}.json" for k in names] + args.extra:
         for key, node in json.loads(path.read_bytes()).items():
             if key in nodes:
                 raise ValueError(f"Duplicate node ID {key} in {path}")
             nodes[key] = node
-    if args.button or args.blind:
-        data = (blind_study if args.blind else button_study)(nodes, verify=args.verify)
-        name = "blind-folds.json" if args.blind else "button-folds.json"
-        for key in ("hands", "eights") if args.button else ("hands",):
+    if args.blind_reraise:
+        data = blind_reraise_study(nodes, verify=args.verify)
+        name = "content/icm/blind-reraise-folds.json"
+    elif args.button_reshove:
+        data = reshove_study(nodes, verify=args.verify)
+        name = "content/icm/button-reshove-folds.json"
+    elif args.button_return:
+        data = button_return_study(nodes, verify=args.verify)
+        name = "content/icm/button-return-folds.json"
+    elif args.button or args.blind or args.bubble:
+        if args.bubble:
+            study_seat, name = bubble_study, "bubble-folds.json"
+        elif args.blind:
+            study_seat, name = blind_study, "blind-folds.json"
+        else:
+            study_seat, name = button_study, "button-folds.json"
+        data = study_seat(nodes, verify=args.verify)
+        for key in ("hands", "eights", "duel"):
+            if key not in data:
+                continue
             for hero, case in data[key].items():
                 last = case["steps"][-1]
                 print(

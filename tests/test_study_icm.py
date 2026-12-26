@@ -1,4 +1,52 @@
+from copy import deepcopy
+
+import pytest
+
 from src.study.icm import configuration, table_summary
+
+
+def field_example():
+    seats = ['16.125', '24.125', '16.125', '50.125', '12.125', '14.125', '4.125', '4.125']
+    return {
+        "name": "MTTGeneral_ICM8m1000PTBUBBLE152PT",
+        "players": 8,
+        "info": {
+            "tournament_players": 1000, "players_remaining": 12, "ante": .125,
+            "tournament_data": {"tournament_structure": {"id": "regular"}},
+        },
+        "game_modes": [{
+            "id": 11, "is_subscribed": True, "stacks": seats,
+            "info": {"stacks_type": "ASYMMETRIC_FAR",
+                     "all_stacks": seats + ["3.99", "4.125", "2.90", "16.125"]},
+        }],
+    }
+
+
+def test_off_table_comparison_removes_each_seat_once_and_uses_the_prefold_ante():
+    from src.study.icm import bubble_fields
+
+    row = bubble_fields([field_example()], {"t11"})["t11"]
+    assert row["outside"] == 4
+    assert row["shorter"] == [3, 4, 3, 4, 3, 3, 2, 2]
+    assert row["shortest"] == [2.9, 3.99, 4.125, 16.125]
+    assert row["underThree"] == 1
+
+
+def test_reject_unknown_stacks_or_a_different_payout_schedule():
+    from src.study.icm import bubble_fields
+
+    family = field_example()
+    broken = deepcopy(family)
+    broken["game_modes"][0]["info"]["all_stacks"][3] = "5.0"
+    with pytest.raises(ValueError):
+        bubble_fields([broken], {"t11"})
+    other = deepcopy(family)
+    other["game_modes"][0]["id"] = 12
+    other["info"]["tournament_data"]["tournament_structure"]["id"] = "turbo"
+    with pytest.raises(ValueError):
+        bubble_fields([family, other], {"t11", "t12"})
+    with pytest.raises(ValueError):
+        bubble_fields([family], {"t11", "t12"})
 
 
 def test_ordered_pairs_do_not_mirror_or_fill_unknown_risk():

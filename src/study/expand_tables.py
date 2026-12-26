@@ -105,7 +105,7 @@ def published_task(table, key, node, parent):
         table.tree,
         table.stacks,
         line,
-        _actor(line),
+        _actor(line, table.stacks),
         key,
         (table.id,),
     )

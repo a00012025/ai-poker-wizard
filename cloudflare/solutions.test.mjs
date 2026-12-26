@@ -64,7 +64,14 @@ test('pressure and strategy links stay limited to that exact table, including sa
   assert.match(final,/UTG 12bb.*BB 14bb/);
   const early=doc('icm/1000/152/big/single/decisions/1/11600');
   assert.ok(decisions(early).includes('ai20-UTG'));
-  assert.doesNotMatch(early,/\/pressure\//);
+  assert.match(early,/\/pressure\/t11600\/5\/7\.md/);
+  assert.doesNotMatch(early,/\/pressure\/t11618\//);
+  const swapped=doc('icm/1000/152/big/single/pressure/1/11618');
+  assert.match(swapped,/\/pressure\/t11618\/5\/7\.md/);
+  assert.doesNotMatch(swapped,/\/pressure\/t11600\//);
+  const unpaired=doc('icm/1000/152/big/single/missing/1/11545');
+  assert.match(unpaired,/僅列配置/);
+  assert.doesNotMatch(unpaired,/\/pressure\//);
 });
 
 test('the stage filter distinguishes 180 of 200 players from 180 of 1000, even on a named final',()=>{

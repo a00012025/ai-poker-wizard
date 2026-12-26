@@ -127,6 +127,13 @@ test('all 7 topic hubs are static indexable HTML pages covering every lesson in 
   assert.equal((await req('/study/topic/nonexistent')).status, 404);
 });
 
+test('standalone topic pages can reach the course map, search and tools without client routing',async()=>{
+  const html=await (await req('/study/topic/flop')).text();
+  for(const tab of ['map','advanced','tools','search','about'])
+    assert.ok(html.includes('href="/study#'+tab+'"'),tab);
+  assert.doesNotMatch(html,/data-copy-article/);
+});
+
 test('lesson HTML has a single H1, keyword-enriched title/description, topic breadcrumbs, OG tags, Article JSON-LD and no .md body links', async () => {
   const sampleIds = ['core-rfi', 'approach-open-button', 'open-micro'];
   const descriptions = new Set();

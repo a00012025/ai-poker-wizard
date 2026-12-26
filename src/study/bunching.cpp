@@ -3,55 +3,15 @@
 // See bunching.py for the physical holdings, input validation and estimates.
 #include <algorithm>
 #include <array>
-#include <bit>
+#include "poker_deck.hpp"
 #include <cstdint>
 #include <iomanip>
 #include <iostream>
-#include <random>
 #include <stdexcept>
 #include <vector>
 
 using namespace std;
-using Cards = uint64_t;
-using Engine = mt19937_64;
-
-// The four 16-bit lanes are suits. Each stores 13 rank bits. Score compares
-// category, ranks that play, then kickers, as in cloudflare/study/runout.js.
-constexpr int base = 1 << 13, category = base * base;
-int high[base], two[base], three[base], four[base], five[base], straight[base], flush_score[base];
-Cards card[52];
-
-void initialize() {
-    for (int i = 0; i < 52; ++i) card[i] = 1ULL << ((i % 4) * 16 + i / 4);
-    for (int r = 1; r < base; ++r) {
-        int top = high[r] = bit_floor(unsigned(r)), rest = r ^ top;
-        two[r] = top | high[rest];
-        three[r] = top | two[rest];
-        four[r] = top | three[rest];
-        five[r] = top | four[rest];
-        int ends = r & (r << 1) & (r << 2) & (r << 3) & (r << 4);
-        straight[r] = ends ? high[ends] : ((r & 0x100f) == 0x100f ? 8 : 0);
-        if (four[r] != r)
-            flush_score[r] = straight[r] ? 8 * category + straight[r] : 5 * category + five[r];
-    }
-}
-
-inline int score(Cards hand) {
-    int a = hand & 8191, b = (hand >> 16) & 8191;
-    int c = (hand >> 32) & 8191, d = hand >> 48;
-    int suited = flush_score[a] | flush_score[b] | flush_score[c] | flush_score[d];
-    if (suited) return suited;
-    int r = a | b | c | d, q = a & b & c & d;
-    if (q) return 7 * category + q * base + high[r ^ q];
-    int p = (a & b) | (c & d) | ((a | b) & (c | d));
-    int t = high[((a & b) & (c | d)) | ((a | b) & (c & d))];
-    if (t && (p ^ t)) return 6 * category + t * base + high[p ^ t];
-    if (straight[r]) return 4 * category + straight[r];
-    if (t) return 3 * category + t * base + two[r ^ t];
-    if (p && p != high[p]) return 2 * category + two[p] * base + high[r ^ two[p]];
-    if (p) return category + p * base + three[r ^ p];
-    return five[r];
-}
+using namespace poker;
 
 int half_pots(Cards hero, Cards villain, Cards board) {
     int h = score(hero | board), v = score(villain | board);
@@ -62,12 +22,12 @@ struct Holding {
     int a, b, group;
     double weight;
     Cards cards;
-    double equity = 0;
+    double equity = 0, split = 0;
 };
 
 void enumerate(Cards hero, Holding& v) {
     Cards deck[48];
-    int n = 0, wins = 0;
+    int n = 0, wins = 0, splits = 0;
     for (Cards x : card)
         if (!(x & (hero | v.cards))) deck[n++] = x;
     for (int i = 0; i < 44; ++i)
@@ -75,10 +35,14 @@ void enumerate(Cards hero, Holding& v) {
             for (int k = j + 1; k < 46; ++k)
                 for (int l = k + 1; l < 47; ++l) {
                     Cards board = deck[i] | deck[j] | deck[k] | deck[l];
-                    for (int m = l + 1; m < 48; ++m)
-                        wins += half_pots(hero, v.cards, board | deck[m]);
+                    for (int m = l + 1; m < 48; ++m) {
+                        int result = half_pots(hero, v.cards, board | deck[m]);
+                        wins += result;
+                        splits += result == 1;
+                    }
                 }
     v.equity = wins / (2.0 * 1712304); // C(48,5)
+    v.split = splits / 1712304.0;
 }
 
 struct Fold {
@@ -103,9 +67,6 @@ struct Fold {
         return 2 * sum / ((52 - n) * (51 - n));
     }
 };
-
-// mt19937_64 is standardized. Avoid library-specific discrete distributions.
-double uniform(Engine& rng) { return double(rng() >> 11) * 0x1p-53; }
 
 struct Deal {
     Cards mask;
@@ -144,10 +105,11 @@ struct Deal {
 };
 
 struct Batch {
-    double mass = 0, composition = 0, runout = 0, hits = 0;
+    double mass = 0, composition = 0, runout = 0, hits = 0, splits = 0;
+    double before_last = 0;
     double share[2]{}, equity[2]{};
 
-    void record(const Holding& v, double result, double mean, double w, double center) {
+    void record(const Holding& v, double result, double mean, double w, double center, double split) {
         // Under the unconditioned sampling law E[e(v)-mean]=E[Y-e(v)]=0.
         // Subtracting a fixed center reduces variance without altering the
         // population estimand. Use the same denominator for both terms.
@@ -155,6 +117,7 @@ struct Batch {
         double delta = w - center;
         composition += delta * (v.equity - mean);
         runout += delta * (result - v.equity);
+        splits += delta * ((result == 0.5) - split);
         if (v.group >= 0) {
             share[v.group] += delta;
             equity[v.group] += delta * result;
@@ -230,11 +193,12 @@ int main() {
         }
     }
     if (hands.empty()) return 1;
-    double mean = 0, groups[2][2]{};
+    double mean = 0, split = 0, groups[2][2]{};
     for (auto& v : hands) {
         enumerate(hero, v);
         double p = v.weight / total;
         mean += p * v.equity;
+        split += p * v.split;
         if (v.group >= 0) {
             groups[v.group][0] += p;
             groups[v.group][1] += p * v.equity;
@@ -242,7 +206,7 @@ int main() {
     }
     cout << setprecision(17) << mean;
     for (auto& group : groups) cout << ' ' << group[0] << ' ' << group[1];
-    cout << '\n';
+    cout << ' ' << split << '\n';
     vector<double> centers;
     int known[] = {h1, h2};
     double center = direct ? 0 : 1;
@@ -262,8 +226,9 @@ int main() {
             double y = 0.5 * half_pots(hero, v.cards, board), w = 1;
             for (int k = 0; k < num_folds; ++k) {
                 bool last = k + 1 == num_folds;
+                if (last) steps[k != 3].before_last += w;
                 if (w) w *= deal.fold(rng, folds[k], direct, last);
-                if (k == 3 || last) steps[k != 3].record(v, y, mean, w, centers[k]);
+                if (k == 3 || last) steps[k != 3].record(v, y, mean, w, centers[k], split);
                 if (last && (board & targets)) steps[k != 3].hits += w;
             }
         }
@@ -275,7 +240,7 @@ int main() {
                 cout << ' ' << r.share[g] + offset * groups[g][0]
                      << ' ' << r.equity[g] + offset * groups[g][1];
             }
-            cout << ' ' << r.hits << '\n';
+            cout << ' ' << r.before_last << ' ' << r.splits << ' ' << r.hits << '\n';
         }
     }
     if (anchored) {

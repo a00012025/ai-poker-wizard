@@ -26,12 +26,6 @@ function routePage(current){
   const menu=routes.map(r=>
     `<a href="#advanced/${r.key}" ${current===r?'aria-current="page"':''}>${icon(r.art,21)}
       <span><b>${r.label}</b><small>${r.hint}</small></span></a>`).join('');
-  const list=current.topics.map((t,i)=>{
-    const marker=t.heading;
-    return `${marker?'<h3>'+marker+'</h3>':''}
-      <a href="${topicURL(t)}"><span class="lesson-no">${pad(i+1)}</span>
-        <b>${t.name}</b><small>${t.list.length} 篇</small>${icon('next',16)}</a>`;
-  }).join('');
   return `<section class="course-layout study-paths">
     <aside><h1>進階專題</h1>
       <div role="navigation" aria-label="專題分類" class="path-menu">${menu}</div>
@@ -41,7 +35,7 @@ function routePage(current){
         ${current.clock?stageLinks(current.clock):''}
         ${articleLink(first,'<span>第一篇</span><b>'+first.title+'</b>'+icon('forward',20),'path-first')}
       </div>
-      <div class="topic-rows"><h3>${current.label} · ${current.start||'學習順序'}</h3>${list}</div>
+      ${hubSeries(current,false)}
     </div>
   </section>`;
 }
@@ -85,16 +79,41 @@ export function topicLinksStrip(){
   return `<section class="topic-hubs" aria-label="進階專題分類"><h2>進階專題分類</h2><div class="topic-hub-grid">${cards}</div></section>`;
 }
 
+function hubSeries({topics,start,key},standalone){
+  const shortcuts=[];
+  const grouped=topics.some(t=>t.heading);
+  const path=standalone?'#':'#advanced/'+key+'/';
+  const title=standalone?'h2':'h3';
+  const sections=topics.map((t,i)=>{
+    const label=t.heading||(!i&&grouped&&(start||'學習順序'));
+    const id='series-'+t.key;
+    if(label)shortcuts.push(`<a href="${path}${id}">${label}</a>`);
+    const heading=label?`<div class="hub-heading" id="${id}" tabindex="-1">
+      <${title}>${label}</${title}><a href="${path}jump">回目錄 ↑</a>
+    </div>`:'';
+    if(!standalone)return `${heading}
+      <a href="${topicURL(t)}"><span class="lesson-no">${pad(i+1)}</span>
+        <b>${t.name}</b><small>${t.list.length} 篇</small>${icon('next',16)}</a>`;
+    const items=t.list.map((lesson,j)=>articleLink(lesson,
+      `<span class="lesson-no">${pad(j+1)}</span><b>${lesson.title}</b>${icon('next',16)}`)).join('');
+    return `${heading}<details class="hub-series"${i===0?' open':''}>
+      <summary><span>${pad(i+1)}</span><b>${t.name}</b><small>${t.list.length} 篇</small>${icon('next',16)}</summary>
+      ${t.summary?`<p>${t.summary}</p>`:''}<div class="topic-rows">${items}</div>
+    </details>`;
+  }).join('');
+  const nav=grouped?`<details class="hub-jump" id="jump">
+    <summary>${icon('book',18)}<b>依主題找課</b><small>${shortcuts.length} 個主題</small>${icon('next',16)}</summary>
+    <nav aria-label="跳到主題">${shortcuts.join('')}</nav>
+  </details>`:'';
+  const list=standalone?sections:`<div class="topic-rows">${sections}</div>`;
+  return `<div class="hub-index">${nav}${list}</div>`;
+}
+
 export function topicHubPage(current){
   const first=current.topics[0].list[0];
   const menu=routes.map(r=>
     `<a href="/study/topic/${r.key}" ${current===r?'aria-current="page"':''}>${icon(r.art,21)}
       <span><b>${r.label}</b><small>${r.hint}</small></span></a>`).join('');
-  const sections=current.topics.map(t=>{
-    const items=t.list.map((lesson,i)=>articleLink(lesson,
-      `<span class="lesson-no">${pad(i+1)}</span><b>${lesson.title}</b>${icon('next',16)}`)).join('');
-    return `<section class="topic-rows"><h3>${t.name} · ${t.list.length} 篇</h3>${t.summary?`<p>${t.summary}</p>`:''}${items}</section>`;
-  }).join('');
   return `<section class="course-layout study-paths">
     <aside><h2>專題分類</h2>
       <div role="navigation" aria-label="專題分類" class="path-menu">${menu}</div>
@@ -104,7 +123,7 @@ export function topicHubPage(current){
         ${current.clock?stageLinks(current.clock):''}
         ${articleLink(first,'<span>第一篇</span><b>'+first.title+'</b>'+icon('forward',20),'path-first')}
       </div>
-      ${sections}
+      ${hubSeries(current,true)}
     </div>
   </section>`;
 }

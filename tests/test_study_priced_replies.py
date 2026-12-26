@@ -641,3 +641,24 @@ def test_an_explicit_price_can_start_from_a_separate_selected_flop(files, capsys
     nodes.write_text(json.dumps({**base, **named}))
     with pytest.raises(ValueError):
         main(choice, provider=offline)
+
+
+def test_rare_bet_replay_preserves_subthreshold_opponent_without_inventing_reach():
+    from src.study.equity import build_equity
+    from src.study.priced_replies import verify_reply
+
+    base, raw = sample(check=0.999)
+    name = "c30-LJ-Ks7s2s"
+    (quote,), _ = plan(base, raw, prices=[name + "=R1.9"])
+    assert quote.thin == "bettor"
+    after = raw_node("R1.9", check=0.999)
+    node = verify_reply(quote, after, raw[name])
+    assert node["actor"] == "LJ"
+    replay = build_equity({"reader": {quote.key: node}}, lambda **_: after)
+    (row,) = replay["equity"][quote.key]["players"]["BB"]["rows"]
+    assert row[:2] == ["AhQh", 50]
+    assert row[2] == pytest.approx(0.06)
+
+    wrong_size = raw_node("R1.9", check=0.998)
+    with pytest.raises(ValueError):
+        verify_reply(quote, wrong_size, raw[name])

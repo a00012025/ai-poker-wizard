@@ -30,6 +30,42 @@ const scrub=(page,value)=>page.locator('.playback input').evaluate((el,v)=>{
   el.dispatchEvent(new Event('input'));
 },value);
 
+test('the illustrated hand stays at hero during replay and clears on a different example',async t=>{
+  const page=await openTable(t,320,'reduce','lesson/ring-four-both-check');
+  const root=page.locator('.example-table'),cards=root.locator('.hero-holding');
+  assert.equal(await cards.isVisible(),true);
+  const hero=await root.locator('.place.p5').boundingBox();
+  const pocket=await cards.boundingBox();
+  const buttons=await root.locator('.playback').boundingBox();
+  assert.ok(Math.abs(hero.x+hero.width/2-pocket.x-pocket.width/2)<1);
+  assert.ok(pocket.y>=hero.y+hero.height&&pocket.y+pocket.height<buttons.y);
+  await scrub(page,0);
+  assert.equal(await cards.textContent(),'T♠️T🔷');
+  assert.equal(await root.locator('.community b:visible').count(),0);
+  await root.locator('select').selectOption('1');
+  assert.equal(await cards.isVisible(),false);
+  await root.locator('select').selectOption('0');
+  assert.equal(await cards.isVisible(),true);
+  assert.deepEqual(await cards.boundingBox(),pocket);
+});
+
+test('the button to act can move independently of hero after switching to a full flop replay',async t=>{
+  const page=await openTable(t,320,'reduce','lesson/ring-three-gaps');
+  const root=page.locator('.example-table');
+  const select=root.locator('.replay-head select');
+  await select.selectOption('2');
+  assert.equal(await root.locator('.place.p5 b').textContent(),'SB');
+  await select.selectOption('0');
+  assert.equal(await root.locator('.place.p5 b').textContent(),'BB');
+  await scrub(page,0);
+  assert.equal(await root.locator('.place.p5 b').textContent(),'BB');
+  await scrub(page,Number(await root.locator('.playback input').getAttribute('max')));
+  assert.equal(await root.locator('.place.p5 b').textContent(),'BB');
+  assert.equal(await root.locator('.place.acting b').textContent(),'SB');
+  assert.match(await root.locator('.pot-size').textContent(),/19bb/);
+  assert.match(await root.locator('.table-line').textContent(),/輪到 SB/);
+});
+
 test('speed changes affect the next tick without a jump and stay on this table across scenarios',async t=>{
   const page=await openTable(t,320);
   const speed=page.locator('.playback [data-speed]');

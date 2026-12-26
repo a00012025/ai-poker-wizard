@@ -69,3 +69,23 @@ export function potLayers(contributions, ante = 1) {
   if (!Number.isSafeInteger(total)) throw new RangeError('Pot exceeds chip precision');
   return {pots, refund, total:total / SCALE};
 }
+
+// A player's pot contributions exclude any unmatched raise. Subtract only
+// those chips from the starting stack, so a refund stays in the stack once.
+export function settlePots({variants,showdown},mask,index){
+  const {pots}=variants[mask];
+  const {board,hands}=showdown.boards[index];
+  const live=pots[0].eligible;
+  const layers=pots.map(({eligible,amount})=>{
+    if(eligible.length===1)return {winners:eligible,share:amount};
+    const value=Math.max(...eligible.map(s=>hands[s].value));
+    const winners=eligible.filter(s=>hands[s].value===value);
+    return {winners,share:amount/winners.length,hand:hands[winners[0]].hand};
+  });
+  const players=showdown.players.map(({seat,stack,hole})=>{
+    const paid=pots.reduce((n,p)=>n+units(p.paid[seat]??0),0);
+    const won=layers.reduce((n,p)=>p.winners.includes(seat)?n+p.share:n,0);
+    return {seat,stack,hole,won,folded:!live.includes(seat),final:(units(stack)-paid)/SCALE+won};
+  });
+  return {board:live.length>1?board:null,layers,players};
+}

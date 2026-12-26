@@ -54,7 +54,14 @@ def family(board: str) -> str:
     return "jack" if max(ranks) >= 10 else "small"
 
 
-def paired_frequencies(oop_checks, ip_checks):
+def index_checks(checks):
+    out = {_flop_key(board): rate for board, rate in checks.items()}
+    if len(out) != len(checks):
+        raise ValueError("duplicate suit-equivalent boards")
+    return out
+
+
+def paired_frequencies(oop_checks, ip_checks, *, include_all=False):
     """Per 100 uniformly dealt flops, with each seat playing its own node.
 
     The IP report averages every flop, even where OOP checks very rarely.
@@ -62,21 +69,16 @@ def paired_frequencies(oop_checks, ip_checks):
     not card-removal-weighted for a player's particular starting hand.
     """
 
-    def index(checks):
-        out = {_flop_key(board): rate for board, rate in checks.items()}
-        if len(out) != len(checks):
-            raise ValueError("duplicate suit-equivalent boards")
-        return out
-
-    ip = index(ip_checks)
-    if ip.keys() != index(oop_checks).keys():
+    ip = index_checks(ip_checks)
+    if ip.keys() != index_checks(oop_checks).keys():
         raise ValueError("different flop sets")
     groups = defaultdict(list)
     for board, check in oop_checks.items():
         ip_bet = 1 - ip[_flop_key(board)]
-        groups[family(board)].append(
-            (multiplicity(board), 1 - check, ip_bet, check * ip_bet)
-        )
+        row = (multiplicity(board), 1 - check, ip_bet, check * ip_bet)
+        groups[family(board)].append(row)
+        if include_all:
+            groups["all"].append(row)
 
     out = {}
     for name, rows in groups.items():

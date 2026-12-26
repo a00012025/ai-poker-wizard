@@ -347,10 +347,11 @@ def _number(value):
     return value
 
 
-def verified_rows(raw, seats, codes):
-    """Check every returned orbit and reproduce its footer using its own denominator."""
+def verified_rows(raw, seats, codes, *, empty_metrics=frozenset()):
+    """Use all supplied actions for their footer, and only priced boards for metrics."""
     seen, board_weights = set(), Counter()
     actions, metrics = Counter(), Counter()
+    missing, absent_weight = set(), 0
     for row in raw["solutions"]:
         board = row["name"]
         _require(valid_selection("", [board]) and row["ratio"] is None, "invalid flop")
@@ -376,11 +377,21 @@ def verified_rows(raw, seats, codes):
             len(players) == 2 and {p["position"] for p in players} == set(seats),
             "board seats",
         )
+        if board in empty_metrics:
+            _require(
+                all(p[k] is None for p in players for k in ("ev", "eq", "eqr")),
+                "partial board metrics",
+            )
+            missing.add(key)
+            absent_weight += weight
+            continue
         for p in players:
             for field in ("ev", "eq", "eqr"):
                 metrics[p["position"], field] += weight * _number(p[field])
             _require(-1e-6 <= p["eq"] <= 1 + 1e-6, "invalid equity")
     n, count = len(seen), board_weights.total()
+    priced = count - absent_weight
+    _require(len(missing) == len(empty_metrics) and priced > 0, "invalid unpriced set")
     _require(
         raw.get("solved_board_count") in (None, n)
         and raw.get("total_board_count") in (None, n)
@@ -407,9 +418,9 @@ def verified_rows(raw, seats, codes):
         )
     for p in raw["player_totals"]:
         for field in ("ev", "eq", "eqr"):
-            actual = metrics[p["position"], field] / count
+            actual = metrics[p["position"], field] / priced
             _require(abs(_number(p[field]) - actual) < 1e-8, "weighted player totals")
-    return seen, count
+    return seen - missing, priced
 
 
 class _Recording:

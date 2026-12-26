@@ -1,7 +1,7 @@
 import {suits,boardText,inlineCards,faceCards} from './notation.js';
 
 const deck=Object.keys(suits).flatMap(s=>[...'AKQJT98765432'].map(r=>r+s));
-const categories=['高牌','一對','兩對','三條','順子','同花','葫蘆','四條','同花順'];
+export const categories=['高牌','一對','兩對','三條','順子','同花','葫蘆','四條','同花順'];
 const tones=['rv-lost','rv-tied','rv-won'];
 const shown=c=>inlineCards(boardText(c));
 const outcome=(seats,value)=>value===0?'平分底池':seats[value>0?0:1]+' 贏';

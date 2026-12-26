@@ -1,3 +1,5 @@
+import {sevenPathGroups} from './seven-path-groups.js';
+import {streetLineGroups} from './street-line-groups.js';
 import {aceFourButton} from './ace-four-button.js';
 import {aceFourDelayed} from './ace-four-delayed.js';
 import {aceFourRaised} from './ace-four-checkraise.js';
@@ -37,7 +39,7 @@ import {turnPriceDepth} from './turn-price-depth.js';
 import {turnPriceReraised} from './turn-price-reraised.js';
 import {turnPriceSeats} from './turn-price-seats.js';
 
-export const route={key:'turn',label:'轉牌',hint:'前一街留下了哪些牌',art:'layers',
+export const route={key:'turn',start:'轉牌的選擇',label:'轉牌',hint:'前一街留下了哪些牌',art:'layers',
   title:'換一張轉牌，還能打第二槍嗎？',intro:'從翻牌的過牌、下注和跟注回推兩家的牌，再看哪些轉牌讓原本的強弱對調。'};
 
 export const topics=[
@@ -117,4 +119,6 @@ export const topics=[
     name:'30bb，BTN 跟完加注，哪些牌還願意再跟一街？',summary:'9☘️ 上拿 JT、QT 和 86 分別面對兩種尺寸。7☘️ 上用 AQ 試一筆小注，再到 A☘️ 看大盲的 KQ 怎麼抓詐。'},
   {key:'raised-turn-depth',list:raisedDepth,
     name:'20bb 和 50bb，換邊算同一張 9☘️',summary:'先用 AA、AK 和 K8 比較平跟、加注和全下。再坐回大盲，用 A7、Q7 和 87 看第三對還能拿幾張牌反超。'},
+  ...sevenPathGroups,
+  ...streetLineGroups,
 ];

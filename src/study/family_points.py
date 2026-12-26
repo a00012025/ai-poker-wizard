@@ -32,8 +32,9 @@ def _line(root, base):
         "MTTGeneral", root["depth"], preflop_actions=pre
     )
     suffix = "C" if "R" in pre else "X"
-    if parent["actor"] == "BTN" and pre.count("R") == 1:
-        suffix = "C-F-F"
+    # A player who limped and now closes the action has already passed the blinds.
+    if pre.count("R") == 1 and "C" not in parent["line"][0]:
+        suffix = "C" + "-F" * (len(POSITION_ORDER) - 1 - POSITION_ORDER.index(parent["actor"]))
     if (
         len(seats) != 2
         or root["actor"] != seats[0]

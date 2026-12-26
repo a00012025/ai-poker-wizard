@@ -16,6 +16,7 @@ test('a hand comparison moves the opener to BTN and keeps all six fold seats dis
   assert.match(view,/fc-hero[^>]*><b>BTN<\/b><i><\/i><small>44<\/small>/);
   assert.match(view,/fc-jam[^>]*><b>BB<\/b>/);
   assert.equal(view.match(/data-known="true"/g).length,6);
+  assert.doesNotMatch(view,/前面六家/);
   assert.equal(view.match(/data-holding=/g).length,2);
   assert.ok(view.includes('42.000%'));
 });

@@ -15,6 +15,20 @@ export const spot=(opener,defender,family,role='oop',spread='matched')=>({
 export const opening=({opener,depth})=>'c'+depth+'-'+opener;
 const report=(m,depth=m.depth)=>lookup(reports,depth,m.pot,m.opener,m.defender);
 export const caller=m=>pathFor(report(m));
+
+// The report gives the full preflop line. Deal the example without adding
+// an OOP check, even when the lesson is written for the IP player. This is
+// only an illustration. It supplies no decision, range or invented action.
+export function flopLead(m,{board,hero}={}){
+  const table=report(m),source=nodes[pathFor(table)];
+  const side=table[m.role];
+  return {
+    positions:source.positions,stacks:source.stacks,mode:source.mode,stage:source.stage,
+    gametype:table.gametype,depth:table.depth,line:[table.line,'',''],
+    actor:table.oop.actor,hero:hero??side.actor,board:board??side.groups[m.family].board,
+  };
+}
+
 export const group=(m,depth,role=m.role)=>report(m,depth)[role].groups[m.family];
 export const sample=m=>distribution(report(m),m.role,m.family,m.spread);
 export const round=(n,places=2)=>+n.toFixed(places);

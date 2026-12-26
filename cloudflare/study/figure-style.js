@@ -1,4 +1,23 @@
 export const figureStyle=`
+.split-window{font-size:15px;font-variant-numeric:tabular-nums}
+.split-window .fold-controls>div{width:100%}
+.split-window .fold-controls button{flex:auto;padding-inline:4px}
+.split-window small{display:block;margin:10px 0;color:var(--dim);font-size:14px;line-height:1.7}
+.split-line{margin:24px 0}
+.split-line>div,.split-ends{display:flex;justify-content:space-between;align-items:center}
+.split-line strong{font:700 21px var(--text)}
+.split-line>div>b,.split-window output{color:var(--mint);font-weight:700}
+.split-line .split-bar{height:13px;overflow:hidden;border-radius:4px;margin:8px 0}
+.split-bar i{height:100%}
+.chance-win{background:#61bcb1}
+.chance-split{background:#f4c47b}
+.chance-loss{background:#ae818e}
+.split-odds>span{font-size:14px;color:var(--dim)}
+.split-odds b{display:block;color:var(--copy);font-size:15px}
+.split-odds i{display:inline-block;border-radius:2px;width:9px;height:9px;margin-right:5px}
+.split-window label{display:grid;grid-template-columns:1fr auto;align-items:center}
+.split-window input{grid-column:1/-1;width:100%;height:36px;margin:0;accent-color:var(--mint);cursor:pointer}
+.split-ends{color:var(--dim);font-size:13px}
 .percent-bars{padding-bottom:26px}
 .percent-bars .track{background:var(--line)}
 .percent-bars .track::before,.percent-bars .track::after{

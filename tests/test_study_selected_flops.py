@@ -38,6 +38,9 @@ def base():
         ("c80-BB-UTG", 80, "R2.3-F-F-F-F-F-F-C", "BB", "UTG", 6.1),
         ("d50-UTG-BTN-2", 50, "R2.3-F-F-F-F-C-F-F", "UTG", "BTN", 7.1),
         ("d80-UTG-BTN-2", 80, "R2.3-F-F-F-F-C-F-F", "UTG", "BTN", 7.1),
+        ("d35-HJ-BTN-2", 35, "F-F-F-R2.2-F-C-F-F", "HJ", "BTN", 6.9),
+        ("d35-HJ-SB-2", 35, "F-F-F-R2.2-F-F-C-F", "SB", "HJ", 6.4),
+        ("d60-CO-SB-2", 60, "F-F-F-F-R2.3-F-C-F", "SB", "CO", 6.6),
     ],
 )
 def test_deep_turn_practice_starts_after_the_real_open_and_all_folds(
@@ -94,6 +97,19 @@ def test_an_open_flat_needs_two_reachable_blind_folds_in_the_same_tree(
         next(a for a in node["actions"] if a["code"] == "C")["jam"] = True
     with pytest.raises(ValueError):
         selected_plan({**base, key: node}, ["d50-UTG-BTN-2=Ks7d2h"])
+
+
+@pytest.mark.parametrize("calling_seat,closing", [
+    ("BTN", "x-MTTGeneral-35.0-F-F-F-R2.2-F-C-F"),
+    ("SB", "br-d35-HJ-SB-2-C"),
+])
+def test_no_heads_up_flop_when_the_last_blind_cannot_fold(base, calling_seat, closing):
+    from src.study.selected_flops import selected_plan
+
+    node = deepcopy(base[closing])
+    next(a for a in node["actions"] if a["code"] == "F")["freq"] = 0
+    with pytest.raises(ValueError, match="Unverified BB fold"):
+        selected_plan({**base, closing: node}, [f"d35-HJ-{calling_seat}-2=QhTd4h"])
 
 
 @pytest.mark.parametrize(

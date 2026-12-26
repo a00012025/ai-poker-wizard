@@ -1,3 +1,7 @@
+import {prizeOpenings} from './prize-openings.js';
+import {prizeLimp} from './prize-limp.js';
+import {movedBlinds} from './moved-blinds.js';
+import {lastChip} from './last-chip.js';
 import {prizeDuels} from './prize-duels.js';
 import {fieldLessons} from './field-lessons.js';
 import {earlyFields} from './field-early.js';
@@ -21,7 +25,7 @@ import {thirdFinalEven} from './third-final-even.js';
 import {thirdFinalLessons} from './third-final-lessons.js';
 import {thirdFinalShort} from './third-final-short.js';
 
-export const route={key:'final',label:'決賽桌',hint:'座位與淘汰風險',art:'chips',
+export const route={key:'final',start:'決賽桌的風險',label:'決賽桌',hint:'座位與淘汰風險',art:'chips',
   title:'誰能讓誰冒出局風險？',intro:'從全桌對稱碼量開始，再移動大碼與短碼，找出哪些加注能讓對手放棄原本會跟的牌。'};
 
 export const firstTable=[
@@ -48,10 +52,16 @@ export const seats=[
     name:'決賽桌，換回 Chip EV 會怎麼打？',summary:'跟著 BTN 手上的 22 看留下最後 1bb 有什麼用。再換到兩個大碼、能 cover 全桌的 BB 和對稱碼量盲位，對照同一桌、同一個價錢下的選擇。'},
   {key:'seat-wheel',list:[...equalSeats,...shortSeats,...middleSeats,...cutoffSeats,...blindSeats],
     name:'換了座位，原本會推的牌去哪了？',summary:'從對稱碼量的 A2s 和 A9s 出發，追蹤最大碼與短碼換座後，哪些牌改開池、哪些直接棄牌。最後固定小盲 10bb，換兩個大盲，拆開看 87o、AQs 和 88。'},
+  ...movedBlinds,
   {key:'rotation-lojack',list:rotationLessons,
     name:'決賽桌換座位',summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
   {key:'ft-prize-ten',list:prizeDuels,
     name:'有賞金的決賽桌，誰想打光？',summary:'小盲推 10bb，大盲拿 T9s 為什麼願意跟注全下？換小盲有 36bb，看兩種 3bet 分別找誰。再回到 BTN，把第一次推和被加注以後才推的範圍拆開來看。'},
+  {key:'ft-prize-queen-two',list:prizeLimp,
+    name:'PKO 盲戰，補盲後怎麼打？',summary:'小盲 10bb 對大盲 45bb，再換成小盲 26bb 對大盲 17bb。固定每桌的八個座位，看看普通賽換成 PKO 之後，哪些牌願意補盲。'},
+  {key:'ft-last-chip',list:lastChip,
+    name:'PKO，32bb 對 34bb',summary:'BTN 放了一半籌碼還能棄掉 ATo 嗎？再坐到大盲，拿 54s、K5o 和 A5o 看 16bb 跟 32bb 留下的不同選擇。'},
   {key:'ft-size',list:shortFinal,
     name:'決賽桌短碼',summary:'只剩 10、15 或 20bb，從直接推、跟注全下到非全下 3bet 的分界，回頭看誰能淘汰誰。'},
+  ...prizeOpenings,
 ];

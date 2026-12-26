@@ -539,7 +539,10 @@ def reply_plan(
 def verify_reply(quote, raw, previous):
     """No substitutions. Challenge both the preceding price and the actual raw response."""
     try:
-        if quote.thin:
+        # A low-mass bettor is the non-acting seat. The equity reader can
+        # retain that seat's unrounded reaches, but the responding seat
+        # needs at least one visible decision to teach.
+        if quote.thin and quote.thin != "bettor":
             raise ValueError(f"No visible {quote.thin} combinations")
         _solution(quote.parent, lambda **_: previous)
         _verify_menu(quote.parent, previous)

@@ -1,15 +1,18 @@
-"""Rebuild the separate 50bb check-reach supplement offline.
+"""Rebuild conditional IP reports offline.
 
 Use the original fixed --base and --replay-dir used by study_matchup_replay.
 --points-dir contains OOP flop solutions keyed by the exact request. Write a
 separate preview, then repeat with --verify before publishing it.
+For the coverage batch, pass --coverage-ip once per incomplete IP file number.
+The preview then contains the paired matchup and a separate conditional scope.
+Add --compare to compare only shared IP boards across two stack depths.
 """
 
 import argparse
 from pathlib import Path
 
 from scripts.study_equity import _cache_path
-from src.study.check_reach import supplement
+from src.study.check_reach import coverage_comparison, coverage_supplement, supplement
 from src.study.matchup_replay import InvalidReport
 from src.study.report_files import STUDY, check_target, load_report, stage_reports
 
@@ -22,6 +25,8 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--require-complete", action="store_true")
+    parser.add_argument("--coverage-ip", type=int, action="append")
+    parser.add_argument("--compare", action="store_true")
     args = parser.parse_args(argv)
     target = args.output
     try:
@@ -34,7 +39,8 @@ def main(argv=None):
         jobs = load_report(args.replay_dir / "worklist.json")
         base = load_report(args.base)
         nodes = {}
-        for name in ("nodes", "depths", "blinds", "duels"):
+        extra = ("branches", "continuations") if args.coverage_ip else ("duels",)
+        for name in ("nodes", "depths", "blinds", *extra):
             table = load_report(STUDY / f"{name}.json")
             if not nodes.keys().isdisjoint(table):
                 parser.error("duplicate preflop node identifier")
@@ -45,11 +51,23 @@ def main(argv=None):
 
         def load(**params):
             entry = load_report(_cache_path(args.points_dir, params))
-            if entry["is_null"] is not False:
+            if entry["is_null"] is not False or (
+                args.coverage_ip and entry.get("params") != params
+            ):
                 raise InvalidReport("unverified cache record")
             return entry["response"]
 
-        result, pending = supplement(jobs, base, nodes, read, load)
+        if args.compare:
+            result = coverage_comparison(
+                jobs, base, nodes, args.coverage_ip or [], read, load
+            )
+            pending = {}
+        elif args.coverage_ip:
+            result, pending = coverage_supplement(
+                jobs, base, nodes, args.coverage_ip, read, load
+            )
+        else:
+            result, pending = supplement(jobs, base, nodes, read, load)
         print(f"verified {len(result)}/{len(result) + len(pending)} IP paths")
         for reason in sorted(set(pending.values())):
             print(

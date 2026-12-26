@@ -6,6 +6,13 @@ import {classes,classSize,handFrequency} from './study/hand-classes.js';
 import {replay} from './study/notation.js';
 import {strategyTables} from './study/strategy-panel.js';
 
+test('skip a short all-in caller when a side pot is still contested',()=>{
+  const next=chips=>replay({line:['F-F-F-R5-C-R15-F-R24-F'],stacks:[24,18,22,50,chips,26,14,24]}).next;
+  assert.equal(next(4),'BTN');
+  assert.equal(next(5),'BTN');
+  assert.equal(next(6),'CO');
+});
+
 function checkRange(id,n){
   const {events,next}=replay(n);
   assert.equal(next,n.actor,id);

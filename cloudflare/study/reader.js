@@ -12,6 +12,12 @@ import {replyPairFigure} from './reply-pair-study.js';
 import {rangeSwapFigure} from './range-swap-study.js';
 import {openingPairData} from './opening-pair-study.js';
 import {openingPairFigure} from './opening-pair-display.js';
+import {jamShiftData} from './jam-shift-study.js';
+import {jamShiftFigure} from './jam-shift-display.js';
+import {threeWayFigure} from './three-way.js';
+import {buttonPrizeFigure} from './button-prize.js';
+import {openingOverlapData} from './opening-overlap-study.js';
+import {openingOverlapFigure} from './opening-overlap-display.js';
 import {familyTurnGuide} from './family-turn-guide.js';
 import {inlineCards,boardText} from './notation.js';
 import {boardLesson,boardViews} from './board-lesson.js';
@@ -37,11 +43,15 @@ function support(id,name){
 }
 
 function passage(l,opening){
-  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,openingPair,rangeSwap,replyPair,denial,suitMix,impact,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
+  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>`+
         (chart&&j===(chart.after??0)?figure(l,chart):'')+
         (openingPair&&j===afterSetup(paragraphs)?openingPairFigure(openingPairData(openingPair)):'')+
+        (openingOverlap&&j===afterSetup(paragraphs)?openingOverlapFigure(openingOverlapData(openingOverlap)):'')+
+        (jamShift&&j===afterSetup(paragraphs)?jamShiftFigure(jamShiftData(jamShift)):'')+
+        (threeWay&&j===afterSetup(paragraphs)?threeWayFigure(threeWay,i):'')+
+        (buttonPrize&&j===afterSetup(paragraphs)?buttonPrizeFigure(buttonPrize,i):'')+
         (rangeSwap&&j===afterSetup(paragraphs)?rangeSwapFigure(rangeSwap,i):'')+
         (impact&&j===afterSetup(paragraphs)?impactFigure(impact,i):'')+
         (suitMix&&j===afterSetup(paragraphs)?suitMixFigure(suitMix,i):'')+
@@ -119,7 +129,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>
-      ${order?.length?'<div class="example-table">'+tableMarkup(exampleRows(order.map(id=>nodes[id]),opening),opening?.seats?opening:undefined)+'</div>':''}
+      ${order?.length?'<div class="example-table">'+tableMarkup(exampleRows(order.map(id=>nodes[id]),opening,l.flopLead,l.holding),opening?.seats?opening:undefined)+'</div>':''}
       <section class="lead-in"><h2>${inlineCards(l.question)}</h2><p>${inlineCards(l.feedback)}</p></section>
       ${passage(l,opening)}
       <section class="transfer"><h2>${inlineCards(l.transfer)}</h2><p>${inlineCards(l.resolution)}</p></section>
@@ -166,9 +176,12 @@ export function readerData(lesson,{controls}=lessonStudy(lesson)){
   const pots=lesson.sections.filter(s=>s.potStudy).map(s=>potData(s.potStudy));
   const rivers=lesson.sections.filter(s=>s.riverStudy).map(s=>riverData(s.riverStudy));
   const openingPairs=lesson.sections.filter(s=>s.openingPair&&s.paragraphs.length).map(s=>openingPairData(s.openingPair).reader);
+  const jamShifts=lesson.sections.filter(s=>s.jamShift&&s.paragraphs.length).map(s=>jamShiftData(s.jamShift).reader);
+  const openingOverlaps=lesson.sections.filter(s=>s.openingOverlap&&s.paragraphs.length).map(s=>openingOverlapData(s.openingOverlap).reader);
   const comparison=lesson.sections.find(s=>s.boardLesson)?.boardLesson;
   return {
     lesson:controls,
+    lead:lesson.flopLead,
     rows:controls.nodeIds?.map(id=>replayNode(nodes[id])),
     opening:openingData(lesson),
     blind:lesson.id==='core-bvb-preflop'?blindTree():undefined,
@@ -176,6 +189,8 @@ export function readerData(lesson,{controls}=lessonStudy(lesson)){
     pots:pots.length?pots:undefined,
     rivers:rivers.length?rivers:undefined,
     openingPairs:openingPairs.length?openingPairs:undefined,
+    jamShifts:jamShifts.length?jamShifts:undefined,
+    openingOverlaps:openingOverlaps.length?openingOverlaps:undefined,
     boards:comparison?boardViews(comparison):undefined,
   };
 }

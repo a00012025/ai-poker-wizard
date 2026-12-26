@@ -1,3 +1,23 @@
+import {bubbleBlindReturn} from './bubble-blind-return.js';
+import {bubbleEarly} from './bubble-early.js';
+import {bubbleShortCo} from './bubble-short-co.js';
+import {bubbleIsolation} from './bubble-isolation.js';
+import {bubbleIsolationReturns} from './bubble-isolation-returns.js';
+import {shortCutoff} from './bubble-covered.js';
+import {bubbleButton} from './bubble-button.js';
+import {bubbleButtonChip} from './bubble-button-chip.js';
+import {bubbleButtonReplies} from './bubble-button-replies.js';
+import {bubbleButtonSide} from './bubble-button-side.js';
+import {bubbleButtonPrize} from './bubble-button-prize.js';
+import {bubbleButtonCold} from './bubble-button-cold.js';
+import {bubbleButtonMulti} from './bubble-button-multi.js';
+import {bubbleBlindSwap} from './bubble-blind-swap.js';
+import {blindReplies} from './bubble-blind-replies.js';
+import {bubbleFourBlinds} from './bubble-four-blinds.js';
+import {bubbleHidden} from './bubble-hidden.js';
+import {bubbleCallers} from './bubble-callers.js';
+import {bubbleAces} from './bubble-aces.js';
+import {bubbleResteal} from './bubble-resteal.js';
 import {approachBack} from './approach-back.js';
 import {approachBlindReturn} from './approach-blind-return.js';
 import {approachBlind} from './approach-blind.js';
@@ -75,6 +95,40 @@ export const approach=[
     name:'小盲只差 0.1bb，誰還能再動？',summary:'10bb 小盲加到 9.9bb。從大盲的 AQo 開始，看到開池方要不要再放 7.9bb，把價格、位置和獎金壓力分開。'},
   {key:'approach-blind-return-tens',list:approachBlindReturn,
     name:'小盲 limp 或加注後，怎麼應付大盲反擊？',summary:'從 TT limp-jam，到 10bb 的 Q8s 跟注全下。先看大盲會把哪些牌拿去加注，再判斷小盲跟注能留住誰。'},
+  {key:'bubble-blind-return',list:bubbleBlindReturn,
+    name:'大盲加到 5bb，還剩 10bb',summary:'先從大盲的 AJs 與 ATo 算跟注全下的價格。再換到 HJ，看遇到同樣的 3bet，為什麼 T9s 推，KK 卻只跟。'},
+  {key:'bubble-early-aces',list:bubbleEarly,
+    name:'50bb 在 UTG，還是坐在 HJ？',summary:'兩桌都剩 152 人，最大的 50bb 和最短的 4bb 一起換了位置。從 AA 開到 2bb 的理由開始，看看誰能更常偷盲。'},
+  {key:'bubble-cutoff-four',list:bubbleFourBlinds,
+    name:'泡沫前，大盲只剩 4bb',summary:'先坐在 CO，比較 66 和 J9o 要花多少籌碼偷盲。再到大盲拿 Q9s，分清楚跟 1bb 看翻牌和跟 3bb 打光的差別。'},
+  {key:'bubble-hidden-fours',list:bubbleHidden,
+    name:'棄掉的牌，怎麼影響大盲跟注全下？',summary:'固定 44 對 KQo，試算前面六家棄牌以後，公共牌發出一張 4 的機會。再比較 A2o 跟 44 各有多容易出局。'},
+  {key:'bubble-call-eights',list:[...bubbleCallers,...bubbleAces],
+    name:'CO 推 14bb，身後三家怎麼跟？',summary:'從 BTN 的 88 和 ATo 開始，把前面四家已經棄掉的牌算進來。再換到兩個盲位，看多一個人跟注，會怎麼改變能贏的底池。'},
+  {key:'bubble-two-nineteens',list:bubbleShortCo,
+    name:'4bb 換到 CO，還有幾手能推？',summary:'用兩個同樣開 19% 的例子練習看範圍。再把 4bb 的座位固定，從 Chip EV 換到泡沫前，檢查最容易多推的幾手牌。'},
+  {key:'bubble-isolation-kqs',list:[...bubbleIsolation,...bubbleIsolationReturns],
+    name:'CO 推 4bb，平跟還是隔離？',summary:'BTN 拿 KQs 每次都棄牌，小盲卻推 14bb。換成 JJ、QQ 和 AJo，算算大盲跟進來以後，哪幾家能爭邊池。'},
+  {key:'bubble-covered-six',list:shortCutoff,
+    name:'大盲還有 16bb，補 3bb 跟 CO',summary:'65s 的單挑勝率明明比 K9o 高，為什麼反而要棄牌？把六家棄牌的影響拆開，再把底池賠率和獎金 EV 放在一起看。'},
+  {key:'bubble-button-swap',list:bubbleButton,
+    name:'BTN 12bb，身後一個短碼都沒有',summary:'大盲從 4bb 換成 16bb，先拿 98s 比較兩桌全下的代價，再算 K5s 擋掉大盲哪些會再加注的牌。'},
+  {key:'bubble-button-chip-jack',list:bubbleButtonChip,
+    name:'大盲反擊，從 Chip EV 到剩 152 人',summary:'同樣補 10bb 跟大盲全下，JTs 怎麼消失了？拿 K9s、88 和 AKo 看六家棄牌的影響，再看大盲加到 4bb 或 4.5bb 時，A8s 能打掉哪些牌。'},
+  {key:'bubble-button-four-bet',list:bubbleButtonReplies,
+    name:'BTN 開到 2bb，大盲再加注',summary:'面對 4.5bb 和直接全下，沿著 A9o 的兩個選擇算下去。大盲拿哪些牌再加注，決定了你想打掉哪些牌，又想把哪些牌留下來。'},
+  {key:'bubble-button-king-five',list:bubbleButtonSide,
+    name:'同樣是 BTN 開到 2bb，換成小盲再加注',summary:'從 A9o 和 K5s 擋掉哪些牌，看到 ATs 跟注全下的邊界。把兩家的底池賠率和範圍分開看，會發現比較便宜的那次，反而該棄牌。'},
+  {key:'bubble-button-risk',list:bubbleButtonPrize,
+    name:'K5s 平均多賺 3bb，值得冒險嗎？',summary:'把這手全下拆成四種結果，先算會有多常出局。再改變獎金分配，看多贏的籌碼對爭冠、進決賽桌和拿到門票各有多少幫助。'},
+  {key:'bubble-button-sixes',list:bubbleButtonCold,
+    name:'BTN 開到 2bb，兩盲都再加注',summary:'從大盲拿 66 比 99 更常推開始。換成 KQo 和 AJo，分清楚要讓兩家都棄牌，跟已經有人全下，差別在哪裡。'},
+  {key:'bubble-button-kings',list:bubbleButtonMulti,
+    name:'BTN 推 12bb，小盲要不要再推 2bb？',summary:'從小盲的 AA 和 KK 換到大盲的 AQs。先找出誰會因為這 2bb 改變決定，再看大盲輸掉主池時，有幾次能把邊池贏回來。'},
+  {key:'bubble-blind-swap',list:[...bubbleBlindSwap,...blindReplies],
+    name:'泡沫前，小盲 14bb 對大盲 16bb',summary:'剩 4bb 的 CO 已經棄牌，輪到小盲拿 T4s。從補盲、開到 2.5bb 和直接推，一路看到最後誰能跟注全下。大盲拿 A8o，怎麼要跟 13bb 就跟，只要跟 11bb 卻棄牌？'},
+  {key:'bubble-resteal-kqs',list:bubbleResteal,
+    name:'大盲剩 4bb，BTN 和小盲還能怎麼再加注？',summary:'輪到 BTN 拿 KQs，先看 CO 開到 2bb 和直接推，分別能做什麼。再換成 A7o，算算 3bet 到 5bb 以後，留下來的 7bb 有什麼用。'},
   {key:'approach-back-connectors',heading:'從 3bet 追到 5bet',list:approachBack,
     name:'開池遇到大盲 3bet · 怎麼一路調整？',summary:'從 30bb 對稱碼量換到非對稱碼量。先固定 3bet 尺寸，再比較平跟、小 4bet 和全下。'},
   {key:'bubble-utg-small',list:[...bubbleUtg,...bubbleMiddle,...bubbleSmall],

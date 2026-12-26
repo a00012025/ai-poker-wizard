@@ -90,11 +90,21 @@ def test_exact_all_ins_and_known_depletion_with_constant_and_selective_folds(nod
     uniform = dict.fromkeys(hands, 0.5)
     shoves = {h: float(h in ("AQo", "22")) for h in hands}
     aces = {h: float(h == "AA") for h in hands}
-    out = simulate(shoves, [uniform] * 4 + [aces], batches=24, per_batch=2500, seed=715)
+    out = simulate(
+        shoves, [uniform] * 4 + [aces], batches=24, per_batch=2500, seed=715,
+        track_splits=True,
+    )
     plain, known = out["steps"]
     # Independent eval7 enumeration of all 15 legal 22/AQo combinations
     # against Ac Jd, each with C(48,5) boards. Half the pot on ties.
     assert out["base"] == pytest.approx((8482062 + 952355 / 2) / (15 * 1712304))
+    assert out["baseSplit"] == pytest.approx(952355 / (15 * 1712304))
+    assert plain["split"] == pytest.approx(out["baseSplit"])
+    assert plain["win"] == pytest.approx(8482062 / (15 * 1712304))
+    assert plain["splitMargin"] == pytest.approx(0)
+    assert known["split"] < plain["split"]
+    assert known["win"] + known["split"] + known["loss"] == pytest.approx(1)
+    assert known["win"] + 0.5 * known["split"] == pytest.approx(known["equity"])
     assert [plain["folds"], known["folds"]] == [4, 5]
     assert plain["equity"] == pytest.approx(out["base"])
     assert plain["margin"] == pytest.approx(0)
@@ -196,6 +206,22 @@ def test_anchored_ratio_corrects_finite_sample_bias_without_assuming_equal_mass(
             estimate, _ = anchored(values, [a, b] * 2, [result, result])
             mean += estimate * prob / 4
     assert mean == pytest.approx(0.8)
+
+
+@pytest.mark.integration
+def test_overcall_probability_conditions_on_all_folds_before_the_caller(nodes):
+    from src.study.bunching import compiled, simulate
+
+    hands = nodes["c30-UTG"]["hands"]
+    shoves = {h: float(h == "55") for h in hands}
+    folds = [dict.fromkeys(hands, p) for p in [.5, .5, .5, .5, .8, .6]]
+    with compiled() as exe:
+        for behind, expected in [(1, .4), (2, .52)]:
+            result = simulate(
+                shoves, folds, hero="ATo", batches=4, per_batch=50, seed=4,
+                exe=exe, callers_behind=behind,
+            )
+            assert result["overcall"]["rate"] == pytest.approx(expected, abs=1e-10)
 
 
 @pytest.mark.integration
@@ -380,6 +406,130 @@ def blind_decisions():
     for name in ("foundations", "branches"):
         raw.update(json.loads((FOLDER / f"{name}.json").read_bytes()))
     return {k: v for k, v in raw.items() if k.startswith(("as20-", "br-as20-"))}
+
+
+@pytest.fixture(scope="module")
+def bubble_decisions():
+    raw = {}
+    for name in ("foundations", "branches", "lesson-actions", "tournament"):
+        raw.update(json.loads((FOLDER / f"{name}.json").read_bytes()))
+    return {k: v for k, v in raw.items() if k.startswith((
+        "ai20-", "br-ai20-", "t11618-", "br-t11618-", "bub-11618-",
+    ))}
+
+
+def test_reversing_the_four_blind_duel_changes_both_the_other_folds_and_the_jam_range(bubble_decisions):
+    from src.study.bubble_showdown import covered_profile
+
+    case = covered_profile(bubble_decisions)
+    assert case.decision == "bub-11618-CO-BB-R4"
+    assert case.pot == 9.5
+    assert len(case.folds) == 6
+    assert case.shoves["A9o"] == 1 and case.shoves["98s"] == 0
+    assert case.shoves["55"] == pytest.approx(.0008)
+    assert case.folds[4]["KQs"] == 1 and case.folds[5]["KQs"] == 0
+    for seat in ("t11618-HJ", "br-t11618-CO-R4-F", case.decision):
+        other = {**bubble_decisions, seat: {**bubble_decisions[seat], "parent": "ai20-CO"}}
+        with pytest.raises(ValueError, match="Wrong fold or open"):
+            covered_profile(other)
+
+
+def test_bubble_jam_weights_retain_the_rounded_four_decimal_reach(bubble_decisions):
+    from src.study.bubble_showdown import bubble_profile
+
+    shoves = bubble_profile(bubble_decisions).shoves
+    assert shoves["87s"] == pytest.approx(.0052, abs=1e-12)
+    assert shoves["A2o"] == 0
+    assert shoves["33"] == 1
+    bad = deepcopy(bubble_decisions)
+    bad["ai20-CO"]["hands"]["87s"]["reach"] = 4
+    with pytest.raises(ValueError):
+        bubble_profile(bad)
+
+
+@pytest.mark.parametrize(("seat", "suffixes", "pot"), [
+    ("BTN", ["-C", "-C-F"], 26.5),
+    ("SB", ["", "-F-C"], 30.0),
+])
+def test_bubble_call_selects_the_folds_after_this_seat_called(bubble_decisions, seat, suffixes, pot):
+    from src.study.bubble_showdown import caller_profile
+
+    spot = caller_profile(bubble_decisions, seat)
+    assert spot.pot == pot
+    assert spot.late == ["br-ai20-CO-R14" + x for x in suffixes]
+    assert bubble_decisions[spot.decision]["actor"] == seat
+    assert spot.shoves["A9s"] > 0
+    for key, fold in zip(spot.late, spot.folds[4:], strict=True):
+        row = bubble_decisions[key]["hands"]["AJo"]
+        assert fold["AJo"] == pytest.approx(row["freq"][0] / sum(row["freq"]))
+    other = "br-ai20-CO-R14-F-F"
+    wrong = {**bubble_decisions, spot.late[-1]: bubble_decisions[other]}
+    with pytest.raises(ValueError):
+        caller_profile(wrong, seat)
+
+
+@pytest.mark.integration
+def test_same_bubble_duel_counts_both_overcards_and_the_two_remaining_fours(bubble_decisions):
+    from math import comb
+
+    from src.study.bubble_showdown import bubble_study
+
+    data = bubble_study(bubble_decisions, batches=4, per_batch=80)
+    left, right = (data["duel"][k] for k in ("44", "KQo"))
+    assert left["base"] + right["base"] == pytest.approx(1)
+    assert .52 < left["base"] < .53
+    for result, remaining in ((left, 46), (right, 42)):
+        assert result["hits"]["base"] == pytest.approx(1 - comb(remaining, 5) / comb(48, 5))
+        assert [row["folds"] for row in result["steps"]] == [4, 6]
+    short = data["shortCutoff"]
+    assert short["fixedOpponent"] == "AJo"
+    assert set(short["duel"]) == {"65s", "K9o"}
+    for hero, sample in short["duel"].items():
+        assert sample["hits"]["base"] == pytest.approx(1 - comb(42, 5) / comb(48, 5))
+        assert sample["base"] != short["hands"][hero]["base"]
+
+
+def test_bubble_replay_charges_bb_only_the_callable_four_blinds(bubble_decisions):
+    from src.study.bubble_showdown import bubble_profile
+
+    spot = bubble_profile(bubble_decisions)
+    assert spot.pot == 9.5
+    assert spot.decision == "br-ai20-CO-R14-F-F"
+    assert len(spot.folds) == 6
+    assert spot.late == ["br-ai20-CO-R14", "br-ai20-CO-R14-F"]
+    for key, fold, ten in zip(spot.late, spot.folds[-2:], (.7866, 0), strict=True):
+        assert fold["AA"] == fold["AJo"] == fold["99"] == 0
+        assert fold["88"] == fold["KQs"] == 1
+        assert fold["ATo"] == pytest.approx(ten)
+        assert fold["ATo"] == pytest.approx(bubble_decisions[key]["hands"]["ATo"]["freq"][0])
+    bad = deepcopy(bubble_decisions)
+    bad[spot.late[1]]["line"][0] = "F-F-F-F-R2-F"
+    with pytest.raises(ValueError):
+        bubble_profile(bad)
+
+
+def test_big_blind_can_reuse_terminal_stacks_only_after_the_cutoff_calls_every_shove(
+    bubble_decisions,
+):
+    from src.study.bubble_showdown import bubble_open_profile
+
+    r = bubble_open_profile(bubble_decisions)
+    assert r.pot == 9.5
+    assert r.jam == 'br-ai20-CO-R2-F-F'
+    assert r.decision == 'br-ai20-CO-R2-F-F-R4'
+    assert r.shoves['88'] == pytest.approx(.0634)
+    assert r.shoves['J9o'] == 1
+    assert r.shoves['98s'] == pytest.approx(.0002)
+    assert r.shoves['KQo'] == 0
+    assert r.folds[4]['88'] == r.folds[5]['88'] == 0
+    for field in ('actions', 'hands'):
+        bad = deepcopy(bubble_decisions)
+        if field == 'actions':
+            bad[r.decision]['actions'][1]['freq'] = .999
+        else:
+            bad[r.decision]['hands']['J9o']['freq'] = [.05, .95]
+        with pytest.raises(ValueError):
+            bubble_open_profile(bad)
 
 
 def test_only_the_four_blind_call_is_at_risk_after_six_folds(blind_decisions):

@@ -5,6 +5,9 @@ import {turnView} from './study/turn-study.js';
 import {turnContext} from './study/turn-context.js';
 import {lessonEquity} from './study/equity-lines.js';
 import {branchTurnMovement} from './study/content/turn/branch-turn-movement.js';
+import {jointDeal} from './study/deal-mass.js';
+import {boardText} from './study/notation.js';
+import {showdownRates} from './study/runout.js';
 
 const samples=[
   ['flush','c30-BTN-7d6c5c-vs-R1p9-C-2h-X','c30-BTN-7d6c5c-vs-R1p9-C-9c-X','8s5s','85s','card',
@@ -16,6 +19,23 @@ const samples=[
   ['limp','limp-Ad6s2h-X-X-9c','limp-Ad6s2h-vs-R1-C-9c','AsQh','AQo','line',
    [34.89,35.11],[5.04,-11.02,-5.98,6.2],[93.76,90.44,0.3,99.9],[59.75,40.25,0]]
 ];
+
+test('the overcards against 85 are present on both routes and only win by pairing on the deuce',()=>{
+  const l=branchTurnMovement.find(l=>l.id==='branch-turn-movement-flush');
+  const section=l.sections.find(s=>s.followCombo==='8s5s');
+  const both=l.nodeIds.slice(0,2),villain='KdQd';
+  const shares=both.map(id=>{
+    const bb=jointDeal(id).find(p=>p.pos==='BB');
+    assert.ok(bb.rows.some(r=>r.combo===villain));
+    assert.ok(!bb.rows.some(r=>r.combo==='KsQd'));
+    return showdownRates(nodes[id].board,villain,[section.followCombo])[0]*44;
+  });
+  // The eight of spades is held by BTN. Only three shared straights remain.
+  assert.deepEqual(shares,[6,1.5]);
+  const text=section.paragraphs.join('');
+  assert.ok(text.includes(boardText(villain)));
+  assert.doesNotMatch(text,/底對/);
+});
 
 for(const [slug,id,peer,combo,hand,axis,whole,contribution,holding,reply]of samples){
   test('turn movement opens the two exact ranges behind '+slug+' and separates the betting and reply denominators',()=>{
