@@ -4,20 +4,23 @@ from typing import Annotated, Literal
 from pydantic import Field, validate_call
 
 from src.post_session.argument_errors import ToolHint
+from src.strategy.videos import concept_catalog, search_videos
 
 
 VideoQuery = Annotated[str, Field(min_length=1, max_length=160)]
+VideoConcept = Annotated[str, Field(min_length=1, max_length=80)] | None
 VideoLimit = Annotated[int, Field(strict=True, ge=1, le=3)]
 VideoFormat = Literal["cash", "mtt"] | None
 
 
 @validate_call
-def video_results(query: VideoQuery, game_format: VideoFormat = None, limit: VideoLimit = 3) -> dict:
-    from src.strategy.videos import search_videos
-
+def video_results(
+    query: VideoQuery, game_format: VideoFormat = None, limit: VideoLimit = 3,
+    concept: VideoConcept = None,
+) -> dict:
     if not query.strip():
         raise ToolHint("Provide a short study topic or question.")
-    matches = search_videos(query.strip(), game_format or "", limit)
+    matches = search_videos(query.strip(), game_format or "", limit, concept=concept)
     return {"status": "ok" if matches else "no_results", "results": matches}
 
 
@@ -67,12 +70,15 @@ RESOURCE_WORKFLOWS = {
     "strategy_articles": ARTICLE_WORKFLOW,
     "strategy_videos": [{
         "tool": "search_strategy_videos",
+        "catalog": concept_catalog(),
         "when": (
             "Look up a teaching concept before answering a post-session question. For hand review "
             "and practice, elicit reasoning and check solver evidence first. Never use during play."
         ),
         "input": (
-            "Use a brief Chinese or English study question, including stage, positions and line when known. "
+            "First choose one applicable concept from catalog. Skip if the actor, format or line contradicts "
+            "the example. Use its exact name as concept when known, otherwise omit concept for ranked search. "
+            "Send query as a short Chinese or English study question with position, street and action line. "
             "Set game_format to mtt or cash when known. Exclude private data, raw hands and credentials."
         ),
         "cite": (

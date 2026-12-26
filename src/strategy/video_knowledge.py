@@ -232,7 +232,7 @@ KNOWLEDGE = {
     "probe-high": [
         dict(
             concept="高牌改變試探下注",
-            terms=["轉牌高牌", "轉牌發 K", "轉牌來 K", "轉牌是 K", "轉牌 K", "高張轉牌", "試探下注頻率", "973K", "overcard turn", "probe frequency"],
+            terms=["轉牌高牌", "下一張 K", "下一張是 K", "轉牌發 K", "轉牌來 K", "轉牌是 K", "轉牌 K", "高張轉牌", "試探下注頻率", "973K", "overcard turn", "probe frequency"],
             at_sec=1942,
             takeaway="翻牌過牌的 AK、KQ 在 K 轉牌補成頂對，BTN 的強牌區重新佔優。這讓 BB 更常過牌，下注也偏向小尺寸。",
             example="973 翻牌過過後轉牌發 K，BB 過牌 72.4%，下四分之一底池 25.7%，下約半池只有 1.9%。",
@@ -241,7 +241,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="高牌與順子連接性",
-            terms=["轉牌發 T", "973T", "973K 和 973T", "轉牌連接性", "順子聽牌", "connected overcard", "probe sizing", "轉牌來 T", "轉牌是 T", "轉牌 T", "turn T", "跟 K 比", "轉牌落 T", "轉 T", "8x", "聽順"],
+            terms=["轉牌發 T", "973T", "973K 和 973T", "轉牌連接性", "順子聽牌", "connected overcard", "probe sizing", "轉牌來 T", "轉牌是 T", "轉牌 T", "turn T", "跟 K 比", "轉牌落 T", "轉 T", "下一張 T", "下一張是 T", "K 和 T", "Kc 和 Tc", "K 跟 T", "8x", "聽順"],
             at_sec=2022,
             takeaway="K♣ 讓 BTN 翻牌過牌的 AK、KQ 補到頂對，T♣ 則讓更多 8x 有順子聽牌。兩張都高過 9，新增的強牌與聽牌卻不同。",
             example="973 翻牌雙方過牌。BB 下 51% 底池的頻率，在 K 轉牌為 1.9%，換成 T 則為 18.4%。",
@@ -346,7 +346,7 @@ KNOWLEDGE = {
             takeaway="若只在某類手牌卡住，限定手牌類別能讓練習集中在那類決策。成手和聽牌分開篩選，才能準確指定空氣牌。",
             example="講師用同花聽牌和完全沒中的手牌對照，後者同時要求沒有成手，也沒有聽牌。",
             application="在 Hand class 練花聽選 Flush draw，練空氣牌同選 No made hand 和 No draw。",
-            boundary="若還要限定同一張翻牌，須另設 Board，手牌分類不會固定公共牌。",
+            boundary="若還要限定同一張翻牌，須另在 Board 選 Flop 並指定三張牌，手牌分類不會固定公共牌。",
         ),
         dict(
             concept="練習期望值接近的決策",
@@ -423,14 +423,14 @@ KNOWLEDGE = {
             at_sec=420,
             takeaway="BB 若連最弱的牌都下小注，HJ 有理由再放寬跟注。沿用面對較大尺寸的棄牌率，反而可能讓 BB 的期望值超過原解。",
             example="QT4 上 BB 以四成池為主時 EV 11.76bb，改兩成並讓雙方調整為 11.65bb。若 BB 全範圍下兩成，HJ 仍棄 26%，BB 反升至 12.1bb。",
-            application="先確認對手是否也用弱牌下小注，再比較固定自己原有棄牌率和允許重新調整兩種解，找出過度棄牌的代價。",
+            application="固定兩家翻前範圍與 BB 全範圍小注，只改 HJ 防守。比較沿用原棄牌率和允許 HJ 重新調整兩種解，找出過度棄牌的代價。",
             boundary="這次同時鎖定兩家行動，不能推論全範圍小注本身比原策略好。",
         ),
     ],
     "geometry": [
         dict(
             concept="反推幾何下注尺寸",
-            terms=["底池幾何", "幾何下注尺寸", "三街打光", "每街等比例下注", "河牌剛好全下", "pot geometry", "geometric bet sizing"],
+            terms=["底池幾何", "幾何下注尺寸", "三街打光", "每街等比例下注", "河牌剛好全下", "比例下注", "每街下", "同一比例", "下幾成", "pot geometry", "geometric bet sizing"],
             at_sec=203,
             takeaway="每街下注當下底池的固定比例 b，對手跟注後底池就變成原來的 1+2b 倍。用這個倍數反推河牌剛好打光的尺寸。",
             example="BTN 對 BB，底池 5.5bb、有效後手 97.5bb，分三街打光，試算表算出每街約下注當下底池的 115.8%。",
@@ -439,7 +439,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="估算多街累積防守率",
-            terms=["多街最低防守頻率", "累積防守率", "防守", "跟到底", "mdf", "跟到底的範圍", "碼池比與防守", "stack off range", "minimum defense frequency"],
+            terms=["多街最低防守頻率", "累積防守率", "防守", "跟到底的比例", "mdf", "跟到底的範圍", "碼池比與防守", "stack off range", "minimum defense frequency"],
             at_sec=237,
             takeaway="每街都只剩前一街繼續的牌，因此要把各街最低防守頻率相乘。碼池比越低，等比例打光所需的下注越小，估計能跟到底的牌越多。",
             example="底池 5.5bb、後手 97.5bb 時，每街防守 46.3%，三街剩約 10%。換成底池 23bb、後手 89bb 則剩 27.9%。",

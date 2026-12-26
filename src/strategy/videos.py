@@ -63,12 +63,40 @@ def video_lesson(clip: dict, point: dict | None = None) -> dict:
     }
 
 
+def concept_catalog() -> list[dict]:
+    """Let an MCP client reason about the scopes before sending a minimal query."""
+    return [
+        {
+            "game_format": clip["game_format"], "context": clip["context"],
+            "concepts": [p["concept"] for p in KNOWLEDGE[clip["key"]]],
+        }
+        for clip in VIDEOS
+    ]
+
+
+def _compatible(clip, study):
+    if study.game_format and clip["game_format"] and clip["game_format"] != study.game_format:
+        return False
+    available, tags = set(clip["tags"]), study.tags
+    if (tags & {"satellite", "pko", "chip-ev"}) - available:
+        return False
+    if "monotone" in available and "check-raise" in tags:
+        return False
+    if "probe-bet" in available and re.search(
+        r"翻牌.*(?:跟注|跟了|我跟|call).*轉牌|(?:轉牌|turn).*(?:再過|我過|過牌後|面對|對手先|他先|他下注|被下注|check.*bet)", study.text
+    ):
+        return False
+    if "blind-defense" in available and not (tags & {"hj", "co"}) <= available:
+        return False
+    return True
+
+
 def _rank(study: StudyQuery):
     text, tags = study.text, study.tags
     topic = study.focus
     compact, words = re.sub(r"\s+", "", text), _words(text)
     for clip in VIDEOS:
-        if study.game_format and clip["game_format"] and clip["game_format"] != study.game_format:
+        if not _compatible(clip, study):
             continue
         available = set(clip["tags"])
         if topic or "pot-geometry" in available or ("pot-odds" in available and "pko" not in available):
@@ -78,12 +106,6 @@ def _rank(study: StudyQuery):
             continue
         if available & {"trainer", "tilt"}:
             # General phrases like "next time" and "close" only rank inside a chosen topic.
-            continue
-        if "probe-bet" in available and re.search(
-            r"(?:轉牌|turn).*(?:再過|我過|過牌後|面對|面對他|對手先|他先|他下注|被下注|check.*bet)", text
-        ):
-            continue
-        if "blind-defense" in available and not (tags & {"hj", "co"}) <= available:
             continue
         if not study.required <= available or ("pko" in available and "pko" not in tags):
             continue
@@ -101,12 +123,20 @@ def _rank(study: StudyQuery):
         yield score, clip, point
 
 
-def search_videos(query: str, game_format: str = "", limit: int = 3) -> list[dict]:
+def search_videos(
+    query: str, game_format: str = "", limit: int = 3, *, concept: str | None = None,
+) -> list[dict]:
     if not 1 <= len(query.strip()) <= 160 or game_format not in ("", "cash", "mtt") or not 1 <= limit <= 3:
         raise ValueError("Invalid study video search")
     study = parse_query(query, game_format)
     if not study:
         return []
+    if concept is not None:
+        return [
+            video_lesson(clip, point)
+            for clip in VIDEOS for point in KNOWLEDGE[clip["key"]]
+            if point["concept"] == concept and _compatible(clip, study)
+        ]
     ranked = sorted(_rank(study), key=lambda pair: -pair[0])
     return [video_lesson(clip, point) for _, clip, point in ranked[:limit]]
 

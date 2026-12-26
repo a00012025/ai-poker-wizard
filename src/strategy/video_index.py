@@ -116,7 +116,7 @@ VIDEOS = [
     _clip(
         "2024-02-01", "bluff-blockers", 900, 1159, "cash",
         "river bluff-catching blockers 3bet-pot co sb paired-board",
-        "現金桌 CO 跟注 SB 的 3bet，牌面 8628J，河牌面對全下。比較前先確認 SB 走到河牌的範圍。",
+        "現金桌 CO 跟注 SB 的 3bet。862 翻牌雙方過牌，轉牌 8 由 SB 下注、CO 跟注，河牌 J 由 SB 全下，研究 CO 抓詐。",
     ),
     _clip(
         "2024-02-28", "bubble-cover", 1207, 1494, "mtt",
@@ -156,7 +156,7 @@ VIDEOS = [
     _clip(
         "2024-09-24", "leakage", 1329, 1507, "mtt",
         "icm bubble ev leakage 40bb satellite calculation",
-        "MTT 泡沫期，剩 33 人、30 人有獎，全桌 40bb。後段換成衛星賽簡化模型。",
+        "MTT 泡沫期，剩 33 人、30 人有獎，全桌 40bb。後段衛星賽只示範旁觀者拿票，沒有計算全下門檻。",
     ),
     _clip(
         "2024-10-09", "turn-xr", 2037, 2352, "mtt",
@@ -171,7 +171,7 @@ VIDEOS = [
     _clip(
         "2025-09-17", "monotone", 457, 678, "cash",
         "flop monotone board-texture study-methods bet-sizing aggregate-reports",
-        "現金桌翻牌研究，先看 3bet 池，再用 UTG 對 BB 示範篩選。不同底池的數值要分開讀。",
+        "現金桌單色翻牌報表，單次加注池，BB 過牌後 UTG 首次決定是否下注。限開池者的決策。",
     ),
     _clip(
         "2025-09-25", "river-lock", 700, 978, "cash",

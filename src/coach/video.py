@@ -22,7 +22,7 @@ GUIDANCE = """
 收到影片教材時，先核對賽制、角色、街道與行動線。題目不同就略過。遇局中求助或等候學員作答時，勿使用教材或給策略。
 若採用，寫成不用看片也能照做的短答。先下結論，再把教材的機制套回使用者的條件，最後交代一個會改變答案的限制。這三點比篇幅更重要。
 比較題要說出雙方各有哪些牌或選項、誘因為何不同，接著指出條件改變會怎樣。用一個具體對照支持推論，說清楚實驗固定與變動的條件，多項一起變動不可推斷單一原因。
-數學題按使用者的數字算到結果，標明分母、單位和適用假設。操作題給選單及操作效果。心態題把他描述的每個誘因配上可執行的下次反應。
+只要使用者給了可計算的數字，先用他的數字算到結果，標明分母、單位和假設。不要把影片的數字拿來替代。操作題給選單及操作效果。心態題把他描述的每個誘因配上可執行的下次反應。
 舉例只用教材、用戶或求解器明列的資料，不補造牌型、選單或門檻。片中數字要標為示範，不可當成本手的答案。只有本手 solver 證據能判定本手策略、頻率與 EV，若缺資料說明還需核對什麼。
 實際使用教材時文末獨立一行寫 [原片]，交由系統附來源。略過時不要標記。勿自行加入影片網址、片名或時間碼。
 """
@@ -93,13 +93,16 @@ def lesson_evidence(lesson: dict) -> str:
     )
 
 
-def _unverified_details(answer: str, material: str) -> bool:
+def _unverified_details(answer: str, material: str, *, allow_calculation: bool) -> bool:
     """Catch invented hand examples and numeric settings in a video-only explanation."""
     def claims(text):
         text = re.sub(r"(?<=[一-鿿])(?=[a-zA-Z0-9])|(?<=[a-zA-Z0-9])(?=[一-鿿])", " ", text)
         text = normalize_emoji_cards(text).replace(",", "").replace("％", "%")
         text = re.sub(r"(\d+)\s*美元", r"$\1", text)
         tokens = extract_combo_tokens(text)
+        if allow_calculation:
+            # Counts in formulas such as 7 + 8 + 9 + 8 = 32 can look like card ranks.
+            return {t for t in tokens if not t.isdigit()}
         tokens.update(re.findall(r"\d+(?:\.\d+)?(?:%|bb)|\$\d+(?:\.\d+)?", text.lower().replace(" ", "")))
         return tokens
     return bool(claims(answer) - claims(material))
@@ -112,8 +115,11 @@ def cited_answer(text: str, lesson: dict | None, *, video_only: bool, question: 
         return answer, ""
     if not answer:
         return answer, ""
-    if video_only and "calculation" not in lesson["tags"] and _unverified_details(
+    if video_only and _unverified_details(
         answer, lesson_evidence(lesson) + "\n" + question,
+        allow_calculation="trainer" not in lesson["tags"] and (
+            "calculation" in lesson["tags"] or len(re.findall(r"\d[\d,.]*\s*(?:bb|%|％|美元|筆|人|組)|\$\d+", question, re.I)) >= 2
+        ),
     ):
         answer = lesson_text(lesson)
     return answer, f"\n\n{video_reference(lesson)}\n{lesson['reference_url']}"

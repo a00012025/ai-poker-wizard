@@ -413,8 +413,23 @@ def test_video_lookup_discloses_clip_without_solver_or_credentials(server):
     assert clip["url"].startswith("https://app.gtowizard.com/coaching/")
     assert clip["seek_supported"] is False
     assert 0 <= clip["start_sec"] < clip["end_sec"]
-    assert clip["verification"] and clip["summary"] and clip["context"]
+    assert clip["verification"] and clip["concept"] and clip["context"]
+    assert "question" not in clip and "summary" not in clip
     assert "48.6%" in clip["example"] and clip["boundary"]
     assert clip["takeaway"] and clip["application"] and "terms" not in clip
     assert clip["at_sec"] == 1222
+    fetch.assert_not_called()
+
+
+def test_client_can_resolve_a_concept_from_the_guide_despite_a_vague_query(server):
+    rpc, fetch = server
+    guide = rpc("tools/call", name="get_coaching_guide", arguments={})["structuredContent"]
+    entry, = guide["workflows"]["strategy_videos"]
+    (concept,) = [name for section in entry["catalog"] for name in section["concepts"]
+                  if "接近的決策" in name]
+    hit, = rpc("tools/call", name=entry["tool"], arguments={
+        "query": "怎麼把一看就知道答案的題目篩掉？", "concept": concept,
+    })["structuredContent"]["results"]
+    assert "Close decisions" in hit["application"]
+    assert hit["reference_url"].endswith("&t=418s")
     fetch.assert_not_called()

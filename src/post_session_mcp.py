@@ -26,7 +26,7 @@ from src.post_session.live_gtow import LiveGTOW, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.worker_nodes import NodeTools, TOOLS
 from src.post_session.study_tools import (
-    RESOURCE_WORKFLOWS, STUDY_WORKFLOWS, VideoFormat, VideoLimit, VideoQuery, video_results,
+    RESOURCE_WORKFLOWS, STUDY_WORKFLOWS, VideoConcept, VideoFormat, VideoLimit, VideoQuery, video_results,
 )
 from src.post_session.range_ui import RANGE_UI_HTML, RANGE_UI_URI
 from src.strategy.embeddings import embed_texts
@@ -147,13 +147,15 @@ async def _article_embedding(query: str) -> list[float] | None:
 
 async def search_strategy_videos(
     query: VideoQuery, game_format: VideoFormat = None, limit: VideoLimit = 3,
+    concept: VideoConcept = None,
 ) -> dict[str, Any]:
     """Retrieve a reviewed poker concept by a short Chinese or English post-session question.
+    Optionally pass the exact concept from get_coaching_guide's strategy_videos catalog.
     Answer with its mechanism, apply it to this situation, explain limits and cite reference_url last.
     No live play or private data. A source example cannot establish solver facts for this hand.
     """
     _owner()
-    return video_results(query, game_format, limit)
+    return video_results(query, game_format, limit, concept)
 
 
 async def search_strategy_articles(

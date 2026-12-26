@@ -343,3 +343,56 @@ def test_generic_phrases_do_not_trigger_trainer_or_mindset_lessons(question):
     from src.strategy.videos import search_videos
 
     assert search_videos(question) == []
+
+
+@pytest.mark.parametrize("question,anchor", [
+    ("MTT 30bb UTG+1 對大盲。要寫筆記前，怎麼從聚合報表找出 Q 高翻牌全下小注的反例？", 1995),
+    ("兩人單挑，轉牌有 16bb、後手 42bb，他願意跟到底。按同一比例兩街打完要下多少？", 203),
+    ("100bb 現金桌 K♥9♣5♦ 翻牌，要選 QJs 過牌加注詐唬。下一張是 8♣ 會有差嗎？", 494),
+    ("河牌底池 13bb，我下 5bb 被推到 21bb，有 28% 勝率能補嗎？", 270),
+    ("PKO，前位 4bet 隔離，CO 不平跟卻更常再推。我要怎樣驗證隔離效果？", 760),
+    ("錦標賽 9♦7♣3♥ 翻牌過過，我在大盲轉牌先打，想比較 K♣ 和 T♣ 的尺寸。", 2022),
+    ("ICM 報表，打光輸家少的獎金 EV 比贏家增加的多，差額去哪？", 1368),
+    ("GTO Wizard 練 100bb 現金桌盲位 3bet 池，No made hand 還是抽到卡順，要怎麼固定沒聽牌？", 385),
+])
+def test_distinguish_the_decision_from_details_used_to_explain_it(question, anchor):
+    from src.strategy.videos import search_videos
+
+    assert [r["at_sec"] for r in search_videos(question, limit=1)] == [anchor]
+
+
+@pytest.mark.parametrize("query", [
+    "泡沫期 CO 開池，我在小盲蓋得住他，大盲比我深。我的防守範圍怎麼變？",
+    "MTT 973 大盲過牌，按鈕打半池我跟。轉牌 K 我能領打四分之一池嗎？",
+    "現金桌 UTG 對 BTN 的 3bet 池，單色面按鈕在 9 高以下比 A 高更常下小注嗎？",
+])
+def test_change_of_actor_line_or_pot_cannot_inherit_the_reference(query):
+    from src.strategy.videos import search_videos
+
+    assert search_videos(query) == []
+
+
+@pytest.mark.parametrize("question,game,chosen", [
+    ("正在打，輪到我了，該怎麼接？", "", "抓詐的雙向阻擋效應"),
+    ("回看 K95 彩虹翻牌該拿哪種卡順過牌加注？", "mtt", "卡順搭配後門同花"),
+    ("我在研究賞金換算", "", "不存在的概念"),
+    ("我在研究現金桌，對方連打三槍，河牌抓詐該比較哪些阻擋牌？", "cash", "抓詐的雙向阻擋效應"),
+    ("研究 973 翻牌我過牌跟注後轉牌 K 主動下注的誘因", "mtt", "高牌改變試探下注"),
+    ("單挑 PKO 要把賞金換成幾個 BB", "mtt", "底池賠率換算跟注門檻"),
+    ("現金桌 UTG 打小注，單色翻牌上大盲過牌加注頻率怎麼分組？", "cash", "按最高牌合併統計"),
+])
+def test_a_chosen_concept_cannot_override_hard_exclusions(question, game, chosen):
+    from src.strategy.videos import search_videos
+
+    assert search_videos(question, game, concept=chosen) == []
+
+
+def test_a_catalog_name_resolves_to_one_and_only_one_correct_time():
+    from src.strategy.video_index import VIDEOS
+    from src.strategy.video_knowledge import KNOWLEDGE
+    from src.strategy.videos import search_videos
+
+    for clip in VIDEOS:
+        for point in KNOWLEDGE[clip["key"]]:
+            result, = search_videos("想釐清這個觀念", clip["game_format"], concept=point["concept"])
+            assert result["key"] == clip["key"] and result["at_sec"] == point["at_sec"]

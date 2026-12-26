@@ -550,3 +550,17 @@ def test_unpunctuated_study_request_can_use_reviewed_evidence(question, at):
     from src.coach.video import lesson_for_turn
 
     assert (lesson_for_turn(question, None) or {}).get("at_sec") == at
+
+
+@pytest.mark.parametrize("question,answer", [
+    ("我在研究盲戰 ICM，SB 18bb 對 BB 27bb，跟 SB 60bb 對 BB 18bb，哪邊風險高？",
+     "大碼輸了分別剩 9bb、42bb。盲位換了，不能把差距全算到籌碼。"),
+    ("決賽桌籌碼第二名，第三名 $3200，第五名 $1500，輸掉可能放掉幾級獎金？",
+     "兩級差 $1,700，這是機會，不是保證。"),
+    ("單色面按最高牌分組，10 筆下 70%、20 筆下 40%，能直接平均嗎？",
+     "共下了 15 次，按樣本量加權是 15/30 = 50%。"),
+])
+def test_do_not_replace_a_calculation_with_the_videos_unrelated_amounts(question, answer):
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    result = asyncio.run(run_evidence_chat(harness.deps, 1, question))
+    assert result.startswith(answer) and "原片 · " in result

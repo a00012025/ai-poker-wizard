@@ -22,7 +22,7 @@ _TERMS = {
     "isolation": r"隔離|isolat|\biso\b|平跟.{0,12}(?:再加注|再推|全下)|(?:搶|爭|獨拿).{0,5}(?:頭|賞金)",
     "preflop": r"翻前|翻牌前|pre.?flop",
     "flop": r"(?<!看)翻牌(?!前|過過|雙方過牌)|翻後|post.?flop|\bflop\b",
-    "turn": r"轉牌|下一張(?:牌)?(?:是|發|來)|\bturn\b",
+    "turn": r"轉牌|\bturn\b",
     "river": r"河牌|\briver\b",
     "probe-bet": r"試探下注|兩邊過|都沒打|兩人過牌|換我先打|主動領打|兩家都過|轉牌領打|過過|過牌後領打|check.{0,10}check|翻牌沒人打|雙方過牌|都過|過回來|過了回來|對手過回|沒打.*轉牌|check.?through|check.?back|\bx.?x\b",
     "overcard": r"高張|高牌|超牌|over.?card|973[kt]|973.{0,25}(?:轉牌|下一張).{0,5}[kt]",
@@ -34,7 +34,7 @@ _TERMS = {
     "off-tree": r"非標|沒對上.*siz|(?:軟體|solver|解裡|解中|解樹).{0,8}只(?:給|提供)|解樹.*沒|樹[上裡中].*沒|樹[上裡中].*找不到|solver.*沒.*尺|不常見.*尺|怪尺寸|錯誤尺寸|奇怪.*尺寸|不在樹|樹外|沒[有這].*尺寸|off.?tree|wrong bet",
     "monotone": r"單色|(?:三張|全是|全都|全|3張)(?:黑桃|紅[心桃]|梅花|方[塊片]|同一.*花色)|同花面|三張同花|三同花|全同花|monotone",
     "tilt": r"tilt|上頭|暴怒|心態崩|衝動|冷靜|打回來|追回來|追輸|失去理智|情緒|心態|失控|暴躁|很火|惱火|急躁|很急|會急|按得.{0,3}快|想打回去|爆氣|生氣|怒氣|亂按|不服氣|想翻本|煩躁",
-    "trainer": r"trainer|close decisions|hand class|no draw|指定翻牌|專練|練.{0,6}題|刷題|出題|訓練器|練習器|設[定置]?.{0,6}(?:練習|訓練)|練習.{0,6}(?:設定|篩選|條件)|固定翻牌|挑題|只出.{0,12}題目|練.{0,14}題目|刷.{0,6}題",
+    "trainer": r"trainer|close decisions|hand class|no (?:made hand|draw)|wizard.*練|指定翻牌|專練|練.{0,6}題|刷題|出題|訓練器|練習器|設[定置]?.{0,6}(?:練習|訓練)|練習.{0,6}(?:設定|篩選|條件)|固定翻牌|挑題|只出.{0,12}題目|練.{0,14}題目|刷.{0,6}題",
     "aggregate-reports": r"aggregate reports?|[彙匯聚綜]合?總?報[表告]|聚合|彙整報表|彙總|匯總|統計.*筆記|報表|報告.*篩選",
     "heuristics": r"筆記|簡化規則|heuristic",
     "leakage": r"外溢|溢出|別人打光|獎金.{0,6}跑去哪|籌碼翻倍.*獎金|獎金.*(?:差額|差距)|(?:贏家|輸家|出局者).{0,36}(?:期望獎金|獎金期望|獎金 ev)|(?:得獎|獎金|獎勵).*(?:贏家|輸家|其他玩家)|等人出局|沒有入池|沒打這手|沒下場|別人互撞|對手互撞|(?:棄牌|棄掉|沒進池).{0,10}(?:獎金|ev|受益)|沒參與|旁觀|leakage",
@@ -45,8 +45,8 @@ _TERMS = {
     "chip-ev": r"chip.?ev|純籌碼|純算籌碼|只算籌碼|不算獎金|不考慮獎金|\bcev\b",
     "limped-pot": r"limp|跛入",
     "srp": r"單次加注池|單加注池",
-    "geometry": r"幾何|等比例|固定(?:底池)?比例|相同(?:比例|百分比)|同樣比例|每街.*(?:比例|打光|防守)|跟到底|(?:打|分)兩街.*(?:河牌|倍池)|(?:兩|三|2|3|多)街.*(?:打光|打完|推光|全下|防守)|碼池比|spr|geometric|pot geometry|j66|q44",
-    "pot-odds": r"底池賠率|賠率門檻|(?:被推|全下|jam).{0,8}(?:差額|補多少|賠率)|幾趴能跟|pot odds|required equity|打平|回本|(?:所需|需要|夠不夠|多少|最低|至少|幾趴|幾成).{0,8}(?:勝率|權益|equity)|(?:勝率|權益).{0,6}(?:門檻|幾成|多少)|(?:跟注|跟了).{0,8}(?:划算|幾成|比例|賠率|夠不夠)",
+    "geometry": r"幾何|等比例|同一比例|固定(?:底池)?比例|相同(?:比例|百分比)|同樣比例|每街.*(?:比例|打光|防守)|跟到底|(?:打|分)兩街.*(?:河牌|倍池)|(?:兩|三|2|3|多)街.*(?:打光|打完|推光|全下|防守)|碼池比|spr|geometric|pot geometry|j66|q44",
+    "pot-odds": r"底池賠率|賠率門檻|(?:被推|全下|jam).{0,8}(?:差額|補多少|賠率)|幾趴能跟|被推到|全下加到|(?:補|跟).{0,8}(?:夠|值得|勝率)|pot odds|required equity|打平|回本|(?:所需|需要|夠不夠|多少|最低|至少|幾趴|幾成).{0,8}(?:勝率|權益|equity)|(?:勝率|權益).{0,6}(?:門檻|幾成|多少)|(?:跟注|跟了).{0,8}(?:划算|幾成|比例|賠率|夠不夠)",
     "equity-realization": r"權益實現|勝率實現|賠率夠.*棄|有勝率.*實現|實現.*(?:權益|勝率)|隱含賠率|隱含勝率|反向隱含|(?:超過|過了|過得了).{0,5}(?:跟注|賠率)門檻|(?:權益|勝率).{0,8}(?:夠|高|卻).{0,10}(?:棄|丟)|k96",
     "bluff-ratio": r"(?:詐唬|bluff).{0,6}(?:比例|占比|比率|平衡|幾組)|(?:價值牌?|value).{0,6}(?:詐唬|bluff)|幾組詐唬|詐唬.*抓詐牌.*打平|bluff frequency|value to bluff",
 }
@@ -97,7 +97,11 @@ def _focus(tags, text):
         return "trainer"
     if "tilt" in tags:
         return "tilt"
+    if "leakage" in tags and not tags & {"chip-ev", "pko", "flop", "turn", "river"}:
+        return "leakage"
     if "aggregate-reports" in tags and not tags & {"monotone", "check-raise", "turn", "river"}:
+        if "flop" in tags and re.search(r"反例|例外|規則.*錯|少打|過牌最多|成對面|全範圍.*(?:cbet|下注)", text):
+            return "reports-flop"
         if re.search(r"筆記|記錄|抄|記下|試算表|存下|重練", text):
             return "reports"
     # A chip-price example cannot settle payout pressure, bounties or multiway side pots.
@@ -151,6 +155,8 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         tags.add("icm")
     if "q95" in text and "mtt" in formats and "chip-ev" not in tags:
         tags.add("icm")
+    if "probe-bet" in tags and "973" in text and re.search(r"\b[kt][cdhs]?\b", text):
+        tags.add("overcard")
     if "probe-bet" in tags and tags & {"blank", "overcard"}:
         tags.add("turn")
     # Same positions and board can describe opposite decisions. Infer the action
@@ -173,20 +179,10 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         # A currency conversion can compare several stages, not one FT action.
         tags.difference_update({"bubble", "final-table", "short-stack"})
     if "pko" in tags and "isolation" in tags:
-        tags.discard("bounty-power")
+        # The learner is comparing a flat with a 4-bet, not playing a 4-bet pot.
+        tags.difference_update({"bounty-power", "4bet-pot"})
     if re.search(r"只剩我|全棄到我|身後沒人", text) and "isolation" in tags:
         return None
-    street = next((s for s in ("river", "turn", "flop", "preflop") if s in tags), None)
-    required = tags & (STRONG | {"4bet-pot", "3bet-pot", "srp", "isolation", "satellite", "chip-ev", "limped-pot"})
-    if tags & {"blind-defense", "bb"} and not tags & (STRONG | {"short-stack", "bounty-power", "isolation"}):
-        required.add("bb")
-    if tags & {"bounty-power", "isolation"}:
-        # Short can refer to the opponent who went all-in.
-        tags.discard("short-stack")
-    if "probe-bet" in tags:
-        required.update(tags & {"overcard", "blank"})
-    if street and not tags & {"trainer", "heuristics"}:
-        required.add(street)
     if "satellite" in tags and "leakage" not in tags:
         return None
     if "blockers" in tags and "bluff-catching" not in tags and re.search(
@@ -198,4 +194,28 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
     if "preflop" in tags or "blind-defense" in tags:
         if re.search(r"(?:我|大盲|bb).{0,3}(?:再加注|3.?bet).{0,12}(?:推回|反推|4.?bet|他推|他全下)", text):
             return None
-    return StudyQuery(text, next(iter(formats), ""), tags, required, _focus(tags, text))
+    if "probe-bet" not in tags and "turn" in tags and re.search(
+        r"(?:翻牌|過牌).*(?:打|下注|下了).{0,12}(?:我跟|跟注|我付|call).*轉牌.*(?:領打|先打|主動下)", text
+    ):
+        return None
+    if "monotone" in tags and tags & {"3bet", "3bet-pot", "4bet-pot"}:
+        # The report's worked example is the opener's decision after BB checks in a SRP.
+        return None
+    if re.search(r"我(?:是|坐|在|站)?(?:小盲| *sb\b)", text) and tags & {"co", "hj"}:
+        return None
+    return StudyQuery(text, next(iter(formats), ""), tags, _required(tags), _focus(tags, text))
+
+
+def _required(tags):
+    street = next((s for s in ("river", "turn", "flop", "preflop") if s in tags), None)
+    required = tags & (STRONG | {"4bet-pot", "3bet-pot", "srp", "isolation", "satellite", "chip-ev", "limped-pot"})
+    if tags & {"blind-defense", "bb"} and not tags & (STRONG | {"short-stack", "bounty-power", "isolation"}):
+        required.add("bb")
+    if tags & {"bounty-power", "isolation"}:
+        # Short can refer to the opponent who went all-in.
+        tags.discard("short-stack")
+    if "probe-bet" in tags:
+        required.update(tags & {"overcard", "blank"})
+    if street and not tags & {"trainer", "heuristics"}:
+        required.add(street)
+    return required
