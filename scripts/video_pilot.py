@@ -1,4 +1,4 @@
-"""Inspect pilot sources or replay the same recommendation as the coach."""
+"""Audit pilot sources or preview local search without the coach model."""
 
 import argparse
 import json

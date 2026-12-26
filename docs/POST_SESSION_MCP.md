@@ -40,15 +40,19 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 
 `search_strategy_articles`、`search_strategy_videos`、`normalize_preflop_node`、`parse_hand_text`、`evaluate_hand`、`validate_hand` 與 `resolve_icm_spot` 無需 GTOW 授權；其餘 solver 工具需本人尚未過期的 access，到期由 Chrome Extension 重新同步。Python Worker 依賴鎖定在 `cloudflare/pylock.toml`，升級相容日期時以 `pywrangler sync` 更新並重播案例。保留 `mcp.ai-poker-wizard.app` 的代理 DNS 與 zone route，不將 Bearer token 轉送外部來源；回退依[故障與回退](PRODUCTION.md#故障與回退)還原相容 Worker 版本。
 
-## 影片片段試點
+## 影片教學
 
-`search_strategy_videos` 供已驗證的 MCP 使用者賽後研究。本機 FastMCP 和正式入口的私有 Python Worker `apw-hands` 共用 [片段搜尋](../src/strategy/videos.py)，查詢無須 solver、資料庫或外部模型。MCP 客戶端依 `get_coaching_guide` 的 `strategy_videos` 流程自行決定是否呼叫。
+已驗證的使用者可透過 `search_strategy_videos` 研究賽後問題，無須 GTOW 登入。本機 FastMCP 與私有 Python Worker `apw-hands` 共用[概念搜尋](../src/strategy/videos.py)。這個工具本身只查本機索引，不讀取牌譜、資料庫或外部模型。
+
+先看 `get_coaching_guide.workflows.strategy_videos[0].catalog` 中的賽制、情境和概念。若有明確對應，客戶端將完整概念名放入 `concept`。省略時由本機按問句排序。`query` 限 1 至 160 字的非空白問題，只寫必要的情境，勿傳原始手牌、個資或憑證。可另填 `game_format`（`cash` 或 `mtt`）和 `limit`（整數 1 至 3，預設 3）。情境衝突或無適用素材就略過，收到 `no_results` 時不要猜來源。
 
 ```json
-{"name":"search_strategy_videos","arguments":{"query":"泡沫期 BB 防守","game_format":"mtt","limit":1}}
+{"name":"search_strategy_videos","arguments":{"query":"怎麼只練兩個選項 EV 接近的題目？","concept":"練習期望值接近的決策","limit":1}}
 ```
 
-`query` 為 1 至 160 字的非空白問題，盡量包含賽段、位置與行動線，勿傳原始手牌或個資。可選填 `game_format`（`mtt` 或 `cash`）與 `limit`（整數 1 至 3，預設 3）。回覆從 `results` 挑一段切題的影片，標出 `start_sec` 到 `end_sec`，附原始 `url`、推薦理由、情境差異和 `verification`。`seek_supported=false` 時提醒使用者手動跳轉。復盤與訓練先取得玩家思路並核對 solver 證據。影片只供延伸學習，不能據此推斷單手策略或 EV。
+先按 `context` 確認條件。用 `takeaway` 解釋機制，依 `application` 套到使用者的條件與數字，以 `boundary` 說明限制。`example` 是片中實例。實際復盤與訓練須先取得玩家思路並核對求解器，不能用教材推斷本手的行動、頻率或 EV。
+
+只在真正用到教材時，於回答末尾附一段可選原片，使用 `title`、`at_sec` 至 `end_sec` 和 `reference_url`。上述例子跳到[06:58–07:34](https://www.youtube.com/watch?v=dJoqBaRrZxg&t=418s)。`start_sec` 與 `url` 指較長段落的起點，這題會提早到 04:04。`seek_supported=false` 時標記手動跳轉，原站可能需要登入。[20 支影片實驗與限制](evals/video-answers.md)
 
 ## 策略文章索引
 
