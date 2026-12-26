@@ -194,3 +194,13 @@ test('on Q96 JJ faces twice as many top pairs as on K96, and the same BB lead re
   assert.deepEqual(read('lead',5),[70.19,0,15.96,99.86]);
   assert.deepEqual(read('lead',6),[11.52,76.31,12.18]);
 });
+
+test('BB versus BTN distinguishes the 4bet call price from the 54s combos that reach the flop',()=>{
+  const prose=byKey('middle').sections[0].paragraphs.join(' ');
+  const [,raise54,,call54]=read('middle',0);
+  const combos=4*raise54/100*call54/100;
+  const price=24-11.5;
+  const pot=24*2+0.5+1;
+  assert.ok(prose.includes((100*price/pot).toFixed(2)+'%'));
+  assert.ok(prose.includes(combos.toFixed(2)+' 組'));
+});
