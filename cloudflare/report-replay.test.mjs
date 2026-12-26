@@ -65,12 +65,25 @@ test('the first hand is legal and reaches the position named in the introduction
   }
 });
 
-test('the first scene in every ring article follows its exact two-player report',()=>{
+test('the opening scene uses the actual decision street and matches the two-player report when present',()=>{
   for(const [id,{lesson:l}] of articleById){
     if(!id.startsWith('ring-'))continue;
+    const {lead,lesson,rows}=readerData(l);
+    if(!l.matchup){
+      // KTT and QTT are showdown experiments. The solver decision shown
+      // first is the BB response to a 4bet, before the board is dealt.
+      assert.equal(id,'ring-four-trapped-ten');
+      assert.equal(lead,undefined);
+      assert.equal(lesson.nodeIds[0],'br-c40-BB-HJ-R9.3-R17');
+      const [scene]=exampleRows(rows,null,lead,lesson.holding);
+      assert.equal(scene.hero??scene.actor,'BB');
+      assert.equal(scene.holding,'KsTc');
+      assert.equal(scene.board,'');
+      assert.equal(replay(rows[0]).next,'BB');
+      continue;
+    }
     const {depth,pot,opener,defender}=l.matchup;
     const report=lookup(matches,depth,pot,opener,defender);
-    const {lead,lesson,rows}=readerData(l);
     if(l.dealStudy){
       const exact=rows[0];
       assert.equal(lead,undefined,id);
