@@ -2,8 +2,10 @@
 
 import re
 from collections import Counter
+from typing import TYPE_CHECKING
 
-from src.strategy.sources import Article
+if TYPE_CHECKING:
+    from src.strategy.sources import Article
 
 # A phrase can identify a topic in both source labels and prose. Keep the two
 # vocabularies aligned so e.g. a native "C-Bet" does not get a second label.
@@ -72,7 +74,7 @@ def _topics(text: str) -> list[str]:
     return [name for name, pattern in _PATTERNS.items() if pattern.search(text)]
 
 
-def derived_tags(article: Article) -> list[str]:
+def derived_tags(article: "Article") -> list[str]:
     """Prioritize the title, then concepts in at least three separate paragraphs."""
     native = {topic for tag in article.tags for topic in _topics(tag)}
     topics = [topic for topic in _topics(article.title) if topic not in native]

@@ -398,3 +398,212 @@ def test_mcp_followup_masks_unexpected_provider_failure(caplog):
     output = harness.model_calls[1]["input"][0]["output"]
     assert "private-detail" not in output + caplog.text
     assert "retry" in output.lower()
+
+
+@pytest.mark.integration
+def test_coach_receives_the_matching_concept_before_answer_and_cites_after_history():
+    question = "賽後複盤，Trainer 如何多練到兩個選項 EV 很接近的題目？"
+    answer = "把 Hands 的 Close decisions 打開，只會篩第一個決策。"
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+
+    material = harness.model_calls[0]["input"]
+    assert "Close decisions" in material and "Flush draw" not in material
+    assert "https://" not in material
+    assert harness.accepted == [(7, question, answer)]
+    assert reply.startswith(answer) and "[原片]" not in reply
+    assert reply.endswith("https://www.youtube.com/watch?v=dJoqBaRrZxg&t=418s")
+    assert len(harness.model_calls) == 1 and not harness.executed
+
+
+@pytest.mark.parametrize("question,context,answer", [
+    ("賽後想問 Trainer 怎麼練兩個 EV 接近的選項", None, "我們先確認你在用哪個版本。"),
+    ("我還在打，現在輪到我。Trainer 怎麼練兩個 EV 接近的選項", None, "請先完成牌局。\n[原片]"),
+    ("昨天泡沫期 BB 防守", {"validation": {"user_warning": "手牌有誤"}}, "請先確認手牌。\n[原片]"),
+    ("牌局還沒完，BB 泡沫期如何防守？", {"hand": {"game_format": "mtt"}}, "先收桌。\n[原片]"),
+    ("泡沫期 BB 防守", {"hand": {"game_format": "unknown"}}, "賽制未確認。\n[原片]"),
+    ("昨天賽後想問泡沫期 BB 防守", {}, "請先作答。\n[原片]"),
+])
+def test_unusable_or_uncited_material_leaves_no_reference(question, context, answer):
+    harness = Harness([_response(text=answer)], contexts={7: context})
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert reply == answer.splitlines()[0]
+    if context or "還在打" in question:
+        assert "影片教材" not in harness.model_calls[0]["input"]
+
+
+@pytest.mark.integration
+def test_hand_review_provides_both_the_actual_spot_and_the_distinct_example():
+    from src.coach.initial import narrate
+    from src.poker_session import PokerSession
+    from unittest.mock import AsyncMock
+
+    reply = "這手面對 HJ。片中 CO 的防守率不能套到 HJ。"
+    client = SimpleNamespace(responses=SimpleNamespace(
+        create=AsyncMock(return_value=_response(text=reply + "\n[原片]\nFOLLOWUP: 換位置呢？")),
+    ))
+    session = PokerSession(client=client)
+    context = {"hand": {"game_format": "mtt"}, "text": "手牌記錄 HJ 47bb"}
+    result = asyncio.run(narrate(session, 7, "賽後復盤", context, "我認為應該多棄牌，想研究泡沫期 BB 防守。"))
+    prompt = client.responses.create.await_args.kwargs["input"]
+    assert "手牌記錄 HJ 47bb" in prompt and "48.6%" in prompt
+    assert result.startswith(reply) and "手動定位" in result
+    assert context["followup_questions"] == ["換位置呢？"]
+    assert session.histories[7][-1] == ("model", reply)
+
+
+@pytest.mark.parametrize("question,unverified,supported", [
+    ("回看 cash 100bb K95r 大盲哪些卡順過牌加注？", "優先加注 QJs、JTs、87s、86s。", "QJs"),
+    ("賽後研究 Trainer，想多練 EV 接近的題目。", "把 EV 差距固定為 0.05bb。", "Close decisions"),
+])
+def test_unsupported_example_or_threshold_falls_back_to_the_reviewed_material(question, unverified, supported):
+    harness = Harness([_response(text=unverified + "\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert unverified not in reply
+    assert supported in reply and "原片 · " in reply
+    assert len(harness.model_calls) == 1
+
+
+def test_hypothetical_turn_application_uses_locked_example_not_the_equilibrium():
+    question = "錦標賽 T32 我過牌跟注，轉牌 8 他下注。如果他很少用第二對打價值，我用頂對加注還有意義嗎？"
+    harness = Harness([_response(text="這是對第二槍的假設。\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert "5.9%" in harness.model_calls[0]["input"]
+    assert "37:32" in reply
+
+
+@pytest.mark.parametrize("flop,turn,question,expected", [
+    (["X", "R2", "C"], ["X", "R6", "C"], "這手轉牌我怕只有更強的會跟，頂對加注有意義嗎？", "turn-xr"),
+    (["X", "X"], ["X", "R6", "C"], "這手轉牌我怕只有更強的會跟，頂對加注有意義嗎？", None),
+    (["X", "X"], ["R6", "F"], "這手轉牌我覺得能先打，該怎麼想尺寸？", "probe-high"),
+    (["X", "X"], ["R6", "F"], "為什麼？", None),
+    (["X", "X"], ["R6", "F"], "這手轉牌還沒作答，我能先打嗎？", None),
+])
+def test_followup_uses_played_line_only_when_the_question_refers_to_it(flop, turn, question, expected):
+    from src.coach.video import lesson_for_turn
+
+    def actions(codes):
+        return [dict(position=("BB", "BTN")[i % 2], action=code) for i, code in enumerate(codes)]
+
+    hand = {
+        "players_at_table": 8, "effective_bb": 30, "hero_position": "BB",
+        "preflop_actions": "F-F-F-F-F-R2-F-C",
+        "streets": [
+            {"board": "9s7h3c", "actions": actions(flop)},
+            {"card": "Tc", "actions": actions(turn)},
+        ],
+    }
+    lesson = lesson_for_turn(question, {"original_hand": hand})
+    assert (lesson or {}).get("key") == expected
+    if expected == "probe-high":
+        assert lesson["at_sec"] == 2022
+
+
+@pytest.mark.parametrize("question,at", [
+    ("973 兩邊過，轉牌是 T。我覺得這和 K 一樣，兩張都比 9 大，這樣會漏掉什麼？", 2022),
+    ("現金桌 100bb，按鈕開池我守大盲，K95 三個花色，我拿 K5 兩對有什麼理由只跟？", 378),
+    ("棄掉大牌被亮詐唬最容易失控。收桌後還可以做什麼準備？", 2758),
+    ("錦標賽快進圈，兩個人打光，一個出局，獎金 EV 差額跑去哪了？", 1368),
+])
+def test_explanatory_questions_need_no_request_to_watch_a_video(question, at):
+    from src.coach.video import lesson_for_turn
+
+    assert (lesson_for_turn(question, None) or {}).get("at_sec") == at
+
+
+def test_legitimate_pot_math_must_not_be_replaced_by_source_example_amounts():
+    question = "複盤河牌，底池 20bb，他打 15bb，我跟注需要的底池賠率怎麼算？"
+    answer = "跟注後是 50bb，所需勝率為 15 ÷ 50 = 30%。此處假設無抽水。"
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    result = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert result.startswith(answer) and "原片 · " in result
+
+
+@pytest.mark.parametrize("hand", [
+    {"streets": [None, {}]},
+    {"streets": [{}, {}], "preflop_actions": ["F", "C"]},
+    {"streets": [{}, {}], "effective_bb": "?"},
+])
+def test_incomplete_action_history_does_not_block_review_or_guess_a_lesson(hand):
+    hand["hero_position"] = "BB"
+    harness = Harness([_response(text="先核對行動順序。")], contexts={7: {"hand": hand}})
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, "這手轉牌面對第二槍可以怎麼看？"))
+    assert reply == "先核對行動順序。"
+    assert "影片教材" not in harness.model_calls[0]["input"]
+
+
+@pytest.mark.parametrize("question,answer", [
+    ("複盤 PKO，如果即領 40 美元賞金，要怎麼折成籌碼？", "把 $40 乘上當下每美元折合的大盲數。"),
+    ("泡沫期輸家少了 960 美元期望獎金，贏家多了 570 美元，獎金 EV 差額呢？", "其他玩家合計增加 $390。"),
+])
+def test_grounding_allows_user_inputs_and_their_computed_difference(question, answer):
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert reply.startswith(answer) and "原片 · " in reply
+
+
+@pytest.mark.parametrize("question,at", [
+    ("請問下注之後被加注全下的底池賠率要補多少才打平", 270),
+    ("不懂翻牌三張同花，報表的母體該看哪裡", 515),
+    ("想釐清泡沫期 BB 被 CO cover 的壓力", 1222),
+])
+def test_unpunctuated_study_request_can_use_reviewed_evidence(question, at):
+    from src.coach.video import lesson_for_turn
+
+    assert (lesson_for_turn(question, None) or {}).get("at_sec") == at
+
+
+@pytest.mark.parametrize("question,answer", [
+    ("我在研究盲戰 ICM，SB 18bb 對 BB 27bb，跟 SB 60bb 對 BB 18bb，哪邊風險高？",
+     "大碼輸了分別剩 9bb、42bb。盲位換了，不能把差距全算到籌碼。"),
+    ("決賽桌籌碼第二名，第三名 $3200，第五名 $1500，輸掉可能放掉幾級獎金？",
+     "兩級差 $1,700，這是機會，不是保證。"),
+    ("單色面按最高牌分組，10 筆下 70%、20 筆下 40%，能直接平均嗎？",
+     "共下了 15 次，按樣本量加權是 15/30 = 50%。"),
+])
+def test_do_not_replace_a_calculation_with_the_videos_unrelated_amounts(question, answer):
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    result = asyncio.run(run_evidence_chat(harness.deps, 1, question))
+    assert result.startswith(answer) and "原片 · " in result
+
+
+@pytest.mark.parametrize("board,turn", [("9s7s3s", "2s"), ("9s7s3c", "Ts")])
+def test_turn_with_flushes_cannot_use_a_rainbow_probe_example(board, turn):
+    from src.coach.video import lesson_for_turn
+
+    hand = {
+        "players_at_table": 8, "effective_bb": 30, "hero_position": "BB",
+        "preflop_actions": "F-F-F-F-F-R2-F-C",
+        "streets": [
+            {"board": board, "actions": [{"position": p, "action": "X"} for p in ("BB", "BTN")]},
+            {"card": turn, "actions": [{"position": "BB", "action": "R6"}, {"position": "BTN", "action": "F"}]},
+        ],
+    }
+    assert lesson_for_turn("這手轉牌我能先打嗎？", {"original_hand": hand}) is None
+
+
+@pytest.mark.parametrize("query,answer", [
+    ("K♠9♥5♦，拿紅心 QJ 和梅花 QJ 做過牌加注，哪手卡順較合適？",
+     "Q♥️J♥️ 有後門同花，Q☘️J☘️ 沒有。"),
+    ("K♠9♥5♦，Q♥J♥ 和 Q♣J♣ 兩手卡順哪手比較適合過牌加注？",
+     "兩手 QJ 都有卡順，優先考慮 Q♥️J♥️，轉牌紅心還能新增同花聽牌。"),
+])
+def test_keep_the_applied_suits_when_the_source_used_other_suits(query, answer):
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, "現金桌 " + query))
+    assert reply.startswith(answer) and "08:14" in reply
+
+
+def test_inline_invented_reference_is_neither_advertised_nor_saved():
+    question = "想練 Trainer 的 Close decisions，要怎麼做？"
+    harness = Harness([_response(text="選 Hands。\n[原片](https://example.invalid/forged)")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert reply == "選 Hands。"
+    assert harness.accepted == [(7, question, reply)]
+
+
+def test_calculated_card_class_cannot_authorize_an_unrelated_currency_amount():
+    question = "複盤 PKO，我能領 40 美元賞金，要怎麼換成籌碼？"
+    harness = Harness([_response(text="你領 $4。\n[原片]")])
+    result = asyncio.run(run_evidence_chat(harness.deps, 1, question))
+    assert "$4" not in result and "原片 · " in result

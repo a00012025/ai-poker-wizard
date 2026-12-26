@@ -2,7 +2,7 @@
 
 import json
 
-from src.coach import context as coach_context
+from src.coach import context as coach_context, video
 from src.coach.followups import extract_followups
 from src.coach.evidence import display_exact_cards
 from src.coach.prompts import _normalize_terms, COACH_SYSTEM, INITIAL_COACH_SYSTEM, FOLLOWUP_REQUEST
@@ -81,13 +81,18 @@ async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user
         if note := context.get(key):
             coaching_prompt += "\n" + note
 
+    lesson = video.lesson_for_turn(user_text, context)
+    if lesson:
+        narrator_system += video.GUIDANCE
+        coaching_prompt += video.lesson_evidence(lesson)
     raw = await _generate_answer(
         session, coaching_prompt, narrator_system, usage_acc,
         user_id=user_id, hand_context=context,
     )
     answer, questions = extract_followups(display_exact_cards(_normalize_terms(raw)))
+    answer, reference = video.cited_answer(answer, lesson)
     if not answer.strip():
         raise RuntimeError("Coach returned an empty answer")
     context["followup_questions"] = questions
     session._append_accepted_history(chat_id, user_text, answer)
-    return answer
+    return answer + reference

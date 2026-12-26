@@ -8,6 +8,7 @@ from functools import partial
 from .markup import inline_keyboard
 from src.coach.followups import extract_followups, suggested_questions
 from src.solver.tree_policy import supports_single_size
+from src.strategy.videos import is_video_reference
 from .delivery import _alongside_reply, _ResilientStatus, _send_reply
 
 
@@ -126,7 +127,13 @@ async def handle_followup_button(
     status_msg = None
     try:
         send = partial(context.bot.send_message, chat_id)
-        async with _alongside_reply(query.edit_message_reply_markup(reply_markup=None)):
+        markup = getattr(getattr(query, "message", None), "reply_markup", None)
+        keyboard = markup.get("inline_keyboard") if isinstance(markup, dict) else None
+        sources = [
+            [button] for row in keyboard or [] for button in row
+            if button.get("url") and is_video_reference(button["url"])
+        ]
+        async with _alongside_reply(query.edit_message_reply_markup(reply_markup=inline_keyboard(sources))):
             await send(f"💬 {question}")
         raw_status = await send("⏳ 查詢中...")
         status_msg = _ResilientStatus(raw_status, log=bot.log, label=label)
