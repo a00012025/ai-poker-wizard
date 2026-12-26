@@ -245,9 +245,9 @@ function coverage({n,folded}){
   const threat=live.filter(s=>depth(s)>=n.depth);
   const names=list=>list.map(s=>s+' '+depth(s)+'bb').join('、');
   const others=live.length>2?'其餘 '+live.length+' 家':names(live);
-  if(live.every(s=>depth(s)===n.depth))return '每位對手都跟 '+n.actor+' 對稱碼量。打光時，雙方都有機會淘汰對方。';
+  if(live.every(s=>depth(s)===n.depth))return '每位對手都跟 '+n.actor+' 的碼量相同。單挑全下時，雙方都有機會淘汰對方。';
   if(!threat.length)return '若打光，'+n.actor+' 能淘汰 '+others+'，輸了仍有籌碼。';
-  if(!covered.length)return n.actor+' 無法淘汰 '+others+'。打光時，只有對方有機會拿到賞金。';
+  if(!covered.length)return n.actor+' 無法淘汰 '+others+'。雙方全下時，只有對手有機會拿到賞金。';
   if(live.length>2)return '還有 '+live.length+' 家對手。若打光，'+n.actor+' 有機會淘汰其中 '+covered.length+' 家，有 '+threat.length+' 家能淘汰 '+n.actor+'。';
   return '若打光，'+n.actor+' 能淘汰 '+names(covered)+'。能淘汰 '+n.actor+' 的對手是 '+names(threat)+'。';
 }

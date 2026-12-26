@@ -35,7 +35,7 @@ export function potData(spec){
 
 export function potText(spec){
   const {actor,price,seats,variants,initial}=potData(spec);
-  const line=mask=>seats.map(({seat},i)=>seat+(mask&(1<<i)?' 跟':' 蓋')).join('、');
+  const line=mask=>seats.map(({seat},i)=>seat+(mask&(1<<i)?' 跟注':' 棄牌')).join('、');
   return [
     '#### '+actor+' 推到 '+price+'bb，誰能贏哪一池？',
     '正文假設'+line(initial)+'。下表逐一改變跟注方，包含 1bb 前注。列出的金額不含退回的籌碼，沒有按實際跟注率加權。',

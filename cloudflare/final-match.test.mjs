@@ -84,7 +84,7 @@ test('FT compare and Markdown explain the defending player’s actual risk and p
   }
   assert.ok(md.includes('/spot/ft-17636-HJ-CO-R2/A5s.md')&&md.includes('/spot/od-8026-HJ-CO/A5s.md'));
   const equal=strategyText(path(17658,6,0,'SB-UTG'));
-  assert.match(equal,/對稱碼量.*13\.1/);
+  assert.match(equal,/碼量相同.*13\.1/);
   const rare=strategyText(path(17636,7,6,'BB-limp'));
   assert.match(rare,/SB.*limp.*0\.10/);
 });

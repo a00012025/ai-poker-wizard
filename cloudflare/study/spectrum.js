@@ -95,9 +95,9 @@ function suitEffect(scene,key,a,b){
   const variants=shapes(scene,key);
   const [x,y]=[a,b].map(combo=>variants.find(v=>v.combo===combo||v.combo===combo.slice(2)+combo.slice(0,2)));
   if(x.draw&&y.draw)return '兩組都能聽花，決定要不要半詐唬時，還要比較擋掉了哪些跟注牌。';
-  if(x.flush!==y.flush)return (x.flush?'前者':'後者')+'已經成花，想取價還要看對手剩下哪些小同花。';
+  if(x.flush!==y.flush)return (x.flush?'前者':'後者')+'已經成花，要拿價值，還得看對手有多少更小的同花願意跟注。';
   if(x.draw!==y.draw)return (x.draw?'前者':'後者')+'還能聽花，面對加注時多了反超的機會。';
-  return '就算底點數數一樣，評估對手還能拿哪些牌繼續時也要區分花色。';
+  return '就算底牌點數一樣，評估對手還能拿哪些牌繼續時也要區分花色。';
 }
 
 function examples(rows){
@@ -115,7 +115,7 @@ function splitTail(players,cut,hero,holding,active){
   const name=hero.pos+' 的 '+holding;
   if(active.every(p=>p.eq<cut)){
     const strong=examples(a.list.filter(p=>p.eq>=cut));
-    return first+`${name} 沒進這一段。考慮打大底池時，先比較它和 ${a.pos} 的 ${strong} 能向哪些牌取價。`;
+    return first+`${name} 沒進這一段。考慮打大底池時，先比較它和 ${a.pos} 的 ${strong} 能向哪些牌拿價值。`;
   }
   return first+name+(active.every(p=>p.eq>=cut)?
     ' 也在這一段，想打大底池得先找到願意跟注的次強牌。':
@@ -124,7 +124,7 @@ function splitTail(players,cut,hero,holding,active){
 
 function actionHint(active){
   const {equity}=aggregate(active);
-  if(equity>=65)return '想下注取價，先看更差的牌願意跟多大的注。';
+  if(equity>=65)return '想做價值下注，先看較弱的牌願意跟注到多大的尺寸。';
   if(equity<=35)return '想拿這手牌詐唬，還得看擋到的是跟注牌還是棄牌。';
   return '考慮下注前，先看哪些更差的牌會跟，哪些更好的牌會棄。';
 }

@@ -15,7 +15,7 @@ const kickers={
   id:'cold-kicker-cross',title:'CO 同樣推進來，25bb 想拿 AQo，30bb 怎麼換成 KQs？',
   tags:[...tags,'25bb','30bb','KQs','AQo','3bet 全下'],focus:'KQs',
   nodeIds:[...depths.map(jamAtBB),...depths.map(closer),...depths.map(reraiser)],
-  intro:'LJ 開到 2.1bb，CO 全下，BTN 和 SB 都棄牌。大盲如果能在 AQo 和 KQs 之間選，哪手牌比較想拿來接？',
+  intro:'LJ 開到 2.1bb，CO 全下，BTN 和 SB 都棄牌。大盲如果能在 AQo 和 KQs 之間選，哪手牌比較想拿來跟注全下？',
   question:'25bb，AQo 跟注可以多賺 0.416bb，KQs 跟注卻要少賺 1.238bb。加深到 30bb，兩手的順序有沒有可能反過來？',
   feedback:'先把還能跟進來的 LJ 暫時放到一旁。看看這兩手對 CO 的全下範圍，哪一手的單挑權益變化比較大。',
   sections:[
@@ -53,17 +53,17 @@ const kickers={
       const g=jam(25,h);
       return [[h+' 原本',percent(g.eq)],[h+' 拿走四手',equityWithout(g,aces)]];
     }),'拿掉的是對方四種牌型，兩邊都照剩下的合法組合重新加權。')},
-    {title:'輪到真的要付錢，先看還有誰沒表態',paragraphs:[
-      '30bb，大盲拿 KQs 的單挑權益有 46.59%，已經超過只跟 CO 打的 45.60% 門檻。可是 LJ 還沒動。原解大盲跟 KQs 比蓋牌少賺 0.155bb，跟 AQo 更少了 1.359bb。兩手的順序是換了，決定卻一樣，兩手都蓋。',
+    {title:'輪到真的要跟注，先看還有誰沒表態',paragraphs:[
+      '30bb，大盲拿 KQs 的單挑權益有 46.59%，已經超過只跟 CO 打的 45.60% 門檻。可是 LJ 還沒動。原解大盲跟 KQs 比棄牌少賺 0.155bb，跟 AQo 更少了 1.359bb。兩手的順序是換了，決定卻一樣，兩手都棄牌。',
       '換大盲棄牌，把選擇交回 LJ。開池的 2.1bb 已經在底池，現在補 27.9bb，跟完一共 62.5bb，打平要 44.64%。LJ 真的可以跟 CO 單挑。KQs 跟進去多賺 1.089bb，AQo 就在跟棄邊緣。',
       '兩家直接攤牌的估算沒還原先前玩家的棄牌分布，也有勝率估計誤差。像 LJ 的 AQo 只差 0.004bb，還可能受收斂誤差影響。這種地方留給混合策略就好。',
-    ],chart:chart('30bb，跟注全下相對蓋牌的 EV',()=>
+    ],chart:chart('30bb，跟注全下相對棄牌的 EV',()=>
       [jamAtBB(30),closer(30)].flatMap((id,i)=>hands.map(h=>[(i?'LJ':'BB')+' '+h,callEV(id,h)])),
       'BB 後面還有 LJ，輪到 LJ 時已經確定只剩 CO。',null,'bb')},
   ],
   rule:'對手少推了，先找少掉的是哪幾手。共用一張點數的牌，踢腳大還是小，會讓同一批組合的消失對兩手牌產生相反的影響。',
-  transfer:'如果把 AQo 換成 AQs，30bb 的大盲還要蓋嗎？',
-  resolution:'AQs 跟注全下比蓋多賺 0.642bb。少了弱 A 一樣有影響，但遇到 AKo 時同花能追回一些權益，碰到口袋對也比較有機會。這次已經能跨過跟注門檻。',
+  transfer:'如果把 AQo 換成 AQs，30bb 的大盲還要棄牌嗎？',
+  resolution:'AQs 跟注全下比棄牌多賺 0.642bb。少了弱 A 一樣有影響，但遇到 AKo 時同花能追回一些權益，碰到口袋對也比較有機會。這次已經能跨過跟注門檻。',
 };
 
 export const coldFieldComparisons=[kickers];

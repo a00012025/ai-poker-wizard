@@ -172,7 +172,7 @@ export function replyNote(row){
   if(!price)return '';
   const {paid,cost,refund,final}=price;
   const back=refund?'退回 '+active.at(-1).seat+' 沒人能跟的 '+bb(refund)+'，':'';
-  const cover=!button?'BB 已棄牌。':co===n.depth?'雙方對稱碼量，跟注後輸的一方會被淘汰。':
+  const cover=!button?'BB 已棄牌。':co===n.depth?'雙方的碼量相同，跟注後輸的一方會被淘汰。':
     co<n.depth?'BTN 跟完還剩 '+bb(n.depth-co)+'，有機會淘汰 CO。':
       'CO 有 '+co+'bb，推到 '+n.depth+'bb 就足以讓 BTN 打光。只有 BTN 可能被淘汰。';
   const baseline=n.mode==='ChipEV'?'':n.mode==='PKO'?'賞金與名次獎金還會改變跟注的價值。':'ICM 下仍要比較跟注和棄牌的獎金 EV。';

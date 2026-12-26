@@ -21,7 +21,7 @@ const hearts=lesson('hearts',[[mono,'KJo','KJo'],[high,'JTo','JTo']],{
     {title:'少掉的 40% 以上，主要是小注',paragraphs:[
       'Q❤️J❤️T❤️，HJ 打約一半。A❤️Q❤️T❤️，整個範圍只打約 6%。同樣已經能做成順子和同花，差別在哪裡？',
       '把不超過 40% 底池的下注單獨挑出來。前一張約 46%，後一張約 6%。就算把所有超過四成的下注都先放一邊，差距依然很大。',
-      '所以要找的這批牌，得有理由花一筆不大的錢，讓對手許多比自己差的牌還願意跟。先從同花開始數。'
+      '所以要找的這批牌，得有理由用小注向許多較弱牌拿價值。先從同花開始數。'
     ],chart:chart('兩張同花面翻牌，HJ 先下注的頻率',()=>[
       ...frequencies(mono),...boards(mono).map(r=>[r.label+' 小注',r.small])
     ],'小注從整個範圍計算，已經包括在前面兩列。','raise')},
@@ -34,7 +34,7 @@ const hearts=lesson('hearts',[[mono,'KJo','KJo'],[high,'JTo','JTo']],{
     {title:'QJT 上是 AK，AQT 上是 KJ',paragraphs:[
       'QJT 拿 AK，十六組全部能從 HJ 開進來。扣掉 A❤️K❤️ 已經是同花順，剩十五組 A high 順。BTN 的 AKo 都去加注，AKs 只有 17.5% 平跟。扣掉紅心後，三組乘 17.5%，只剩 0.525 組。',
       '再加上 K9 和 98，HJ 的順子約占 8.4%，BTN 不到 3%。換成 AQT，能做成順子的只剩 KJ。HJ 還有十五組，BTN 卻也有三組同花色的 KJ 加上十二組 KJo 的九成，合計 13.8 組。',
-      'BTN 的平跟範圍更窄。到了 AQT，順子的比例變成 HJ 約 4.8%，BTN 約 7.1%。拿著兩對或暗三條想要一手頂對付錢，除了同花，還要多面對一批已經做成的順子。'
+      'BTN 的平跟範圍更窄。到了 AQT，順子的比例變成 HJ 約 4.8%，BTN 約 7.1%。拿著兩對或暗三條想要一手頂對跟注，除了同花，還要多面對一批已經做成的順子。'
     ],chart:chart('只算順子，剛才算進同花的牌不再重複',()=>straightMass(mono),
       '這裡數加權組合。QJT 上 HJ 有許多跟注方很少帶進來的 AK，AQT 上的 KJ 則兩家都有。',null,' 組')},
     {title:'同樣拿 KJ，哪一張 K 能擋掉對方的同花？',paragraphs:[
@@ -129,7 +129,7 @@ const aceNine=lesson('ace-nine',[ace,...aceDepths.filter(m=>m.depth!==60)].map(m
     {title:'既然 HJ 在 A96 更常下注，AK 也更強了嗎？',paragraphs:[
       '固定開頭的 A♠️9🔷。對 BTN 翻前平跟的牌，假設轉河牌都發完，這手從約 79% 權益進步到 90%。原本被 AJ、AT 壓著打，現在反過來領先。',
       '再拿 A♠️K♠️ 比一次。在兩張翻牌都還是頂對頂踢腳，自己的攤牌權益幾乎一樣。到了 A96，對手的 A9 升成兩對，但原本在 A65 可贏 AK 的 A5、65 又落回後面。',
-      '兩手牌都可以向較弱的 A 收錢，只是範圍裡多了一批在 A96 能贏過對手大踢腳的 A9，AK 自己未必改善。'
+      '兩手牌都可以向較弱的 A 拿價值，只是範圍裡多了一批在 A96 能贏過對手大踢腳的 A9，AK 自己未必改善。'
     ],chart:chart('HJ 固定一手牌，對上 BTN 平跟範圍的攤牌權益',()=>versus(ace,'BTN',[['A9','As9d'],['AK','AsKs']]),
       '每次先扣掉 HJ 手裡兩張牌，再發完合法轉河牌。報表沒有逐手下注解，約九成權益不等於約九成下注。')},
     {title:'四十到八十個大盲，同樣三張牌都能比',paragraphs:[
@@ -138,7 +138,7 @@ const aceNine=lesson('ace-nine',[ace,...aceDepths.filter(m=>m.depth!==60)].map(m
       '回頭看第二張圖。80bb BTN 已經沒有 A9o 平跟，但 HJ 也只用約三分之一的 65s 開池。A65 上 HJ 少掉一些兩對，兩張牌面都得重新看。'
     ],chart:chart('40bb 和 80bb，HJ 在同一組翻牌的下注頻率',()=>[aceDepths[0],aceDepths[2]].flatMap(m=>
       boards(m).map(r=>[m.depth+'bb · '+r.label,r.bet])),
-      '60bb 的兩個數字在第一張圖。碼量改變時，翻前走進來的組合也跟著改變。','raise')},
+      '60bb 的兩個數字在第一張圖。碼量改變時，翻前走進來的組合也隨之改變。','raise')},
     {title:'換到 100bb，拿掉 A9o 就一定會落後嗎？',paragraphs:[
       '這次換一對接近的翻牌。A❤️9🔷7☘️ 和 A❤️7☘️5🔷，HJ 分別打 50% 和約 24%。還是一張多了 9，還是能留下七組不同花 A9。',
       '但 A97 上 HJ 有兩組同花 97 也能做成兩對，原來的 A96 卻沒有 96s。這次即使拿掉 A9o，HJ 還有約 4.84% 的兩對以上，比 BTN 的 4.72% 稍多。',
@@ -147,7 +147,7 @@ const aceNine=lesson('ace-nine',[ace,...aceDepths.filter(m=>m.depth!==60)].map(m
       ...frequencies(deep),...noNine(deep)
     ],'上面兩列是原解的下注頻率。下面兩列只比較假設少開 A9o 的強牌比例，兩者分開看。')}
   ],
-  rule:'在 A high 牌面想找能繼續收錢的兩對，先看第二張牌配不配得到不同花 Ax。再數同花小牌有幾組，最後除以兩家各自的範圍。',
+  rule:'在 A high 牌面想找能繼續向較弱牌拿價值的兩對，先看第二張牌配不配得到不同花 Ax。再數同花小牌有幾組，最後除以兩家各自的範圍。',
   transfer:'如果對手拿 A9o 很少平跟，在 A96 上是不是就不用擔心頂兩對？',
   resolution:'60bb 的 BTN 還有兩組同花 A9。再加上 A6s、99、66，兩對以上本來就有好幾種來源。A9o 的缺口會改變比例，不能把所有強牌一起刪掉。'
 });
@@ -207,7 +207,7 @@ const twoPair=lesson('two-pair',[[connected,'KQo','JTs'],[middle,'KQo','JTs'],[l
     ],'自己拿頂兩對的權益比較高，整體下注頻率比較低，這兩件事在 60bb 仍然同時成立。')},
     {title:'換到 40bb，三連張越低，開池方就越要少打嗎？',paragraphs:[
       '如果只比較 QJT 和 JT9，很容易記成牌面越高越能打。這次從 9❤️8🔷7☘️ 往上挪一格，變成 T☘️9❤️8🔷。HJ 的下注頻率反而從接近七成降到四成多。',
-      '先找最大順。987 要 JT，T98 要 QJ。40bb 時 BTN 面對 HJ，JTo 只有約 18% 平跟，QJo 卻跟到 63% 左右。翻前看起來很像的兩手 offsuit broadway，現在差了五組以上。',
+      '先找最大順。987 要 JT，T98 要 QJ。40bb 時 BTN 面對 HJ，JTo 只有約 18% 平跟，QJo 卻有約 63% 會跟注。翻前看起來很像的兩手 offsuit broadway，現在差了五組以上。',
       '實戰可以直接問，今天對手願意平跟到哪一手不同花連張？如果他 JTo 幾乎全棄，QJo 卻常常留著，兩張看起來差不多的牌面，對手能拿來打大底池的牌就差很多。'
     ],chart:chart('40bb，HJ 的下注頻率和 BTN 範圍裡的順子比例',()=>[
       ...frequencies(low),...boards(low).map(r=>[r.label+' BTN 順子',portion(range(low,'BTN',r.board),t=>t.category===4)])

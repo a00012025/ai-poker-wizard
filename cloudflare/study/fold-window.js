@@ -18,7 +18,7 @@ function lineup(opener,seat,count,hero){
   return seats.map((p,i)=>{
     const role=p===opener?'hero':p===seat?'jam':'out';
     const known=role==='out'&&(count===6||count===4&&i<4);
-    const name=role==='hero'?hero:role==='jam'?'推':known?'已蓋':'未知';
+    const name=role==='hero'?hero:role==='jam'?'推':known?'已棄牌':'未知';
     return `<span class="fc-${role}" data-known="${known}"><b>${p}</b><i></i><small>${name}</small></span>`;
   }).join('');
 }
@@ -43,7 +43,7 @@ export function foldWindow(models,hand='AJo',seat='BTN',opener='CO'){
     </div>
     <div class="fold-field">${lineup(opener,seat,first.count,hand)}</div>
     <output aria-live="polite">${result(first)}</output>
-    <small>六家始終都蓋了。「未知」表示試算時把他們的底牌當成隨機兩張，忽略蓋牌透露的資訊。</small>
+    <small>兩種情況下，前面六家都已經棄牌。「未知」表示試算時把他們的底牌當成隨機兩張，忽略蓋牌透露的資訊。</small>
   </div>`;
 }
 

@@ -39,7 +39,7 @@ export function seatRotations(rows,t,h,v,metric='rp'){
     }));
 }
 
-const situation='假設翻前一路蓋到你。先找身後還能反擊的人，再看兩人打光的代價。';
+const situation='假設翻前輪到你時，前面的人都已經棄牌。先找身後還能反擊的人，再看兩人打光的代價。';
 const ambiguity='有多家籌碼相同，無法辨認原來的玩家。以下按座位分開比較。';
 const name=(o,i)=>seats[i]+' '+o.t.stacks[i]+'bb';
 const duel=o=>name(o,o.h)+' → '+name(o,o.v);
@@ -48,7 +48,7 @@ const number=(n,metric,precision)=>Number.isFinite(n)?
   (n*(metric==='rp'?100:1)).toFixed(precision):'—';
 
 function coverage({t,h,v,live}){
-  if(t.stacks[h]===t.stacks[v])return '兩人對稱碼量';
+  if(t.stacks[h]===t.stacks[v])return '兩人的碼量相同';
   if(!live)return t.stacks[h]>t.stacks[v]?'你的籌碼較多':'他的籌碼較多';
   return t.stacks[h]>t.stacks[v]?'你能淘汰他':'他能淘汰你';
 }
@@ -82,7 +82,7 @@ function lesson(a,b,tracking,metric){
     return lead+name(a,from[0])+' 在原桌已蓋牌，'+(from[0]===i?'現在排在你身後，':'換到 '+seats[i]+' 後')+'還能反擊。'+pressure;
   }
   const count=o=>o.t.stacks.filter((s,i)=>i>o.h&&s>=o.t.stacks[o.h]).length;
-  if(count(a)!==count(b))return lead+'身後能淘汰你的對手從 '+count(a)+' 家變成 '+count(b)+' 家。準備開池前，先想好哪些牌能接後手的全下。';
+  if(count(a)!==count(b))return lead+'身後能淘汰你的對手從 '+count(a)+' 家變成 '+count(b)+' 家。準備開池前，先想好後面有人全下時，哪些牌能跟注。';
   if(!b.leaders.includes(b.v))return lead+'換座後 '+seats[b.v]+' 還能反擊，打光代價最高的卻是對上 '+seats[i]+'。選擇開池手牌時，兩家都要考慮。';
   return lead+'換座後，'+seats[b.v]+' 就是身後打光代價最高的對手。拿到邊緣牌時，還要看他會用哪些牌繼續，才能判斷開池能不能獲利。';
 }
@@ -151,7 +151,7 @@ export function mountRotation(el,t,h,v,metric='rp',state={}){
   el.innerHTML=`<style>${rotationStyle}</style>
     <section class="seat-rotation" aria-label="決賽桌換座比較">
       <h3>換個座位，誰還能反擊？</h3>
-      <p>假設翻前一路蓋到你。劃斜線的位置已經蓋牌，先找出身後還能反擊的人。</p>
+      <p>假設翻前輪到你時，前面的人都已經棄牌。劃斜線的位置已經蓋牌，先找出身後還能反擊的人。</p>
       <div class="rot-tools">
         <div role="group" aria-label="換座比較方式">
           <button type="button" data-mode="position">固定位置</button>

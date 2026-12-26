@@ -126,7 +126,7 @@ export function explainHand({rows,axis},hand,[left,right]){
     if(Math.abs(b-a)>=.025){
       const other=rows[0].role==='oop'?rows[0].spot.ip:rows[0].spot.oop;
       const read=(b-a)*shift>0?'對方的強牌'+(b>a?'變多，你的勝率卻提高了':'變少，你的勝率卻降低了')+'。再看同牌型比大小，以及河牌反超的機會。':
-        Math.max(left.bet??1,right.bet??1)<.05?'即使在勝率比較高的那邊，這手牌也很少下注。有哪些較差的牌願意付錢？':
+        Math.max(left.bet??1,right.bet??1)<.05?'即使在勝率比較高的那邊，這手牌也很少下注。有哪些較弱的牌願意跟注？':
         '再往下看，對手也拿'+left.category+'時，哪些牌還能贏你？';
       return '固定這兩張底牌，'+other+' 拿到'+made[level+1]+'以上的比例從 A 的 '+frequencyText(a)+' 變成 B 的 '+frequencyText(b)+'。'+read;
     }
@@ -136,7 +136,7 @@ export function explainHand({rows,axis},hand,[left,right]){
       return '勝率較高的那邊反而更常過牌。試著分開想，現在領先哪些牌，下注又能讓哪些落後的牌跟進？';
     }
     if(Math.max(left.bet,right.bet)<.05){
-      return '這手牌的勝率變了，兩邊卻都幾乎只過牌。假設一路攤牌能贏多少，和下注能不能多收一條街，是兩個問題。';
+      return '這手牌的勝率變了，兩邊卻都幾乎只過牌。假設一路攤牌能贏多少，和下注時有多少弱牌願意跟注，是兩個問題。';
     }
   }
   if(axis==='line')return '底牌和公共牌都相同。回頭看對方在翻牌做了什麼，哪些比這手牌強或弱的組合還留得下來？';

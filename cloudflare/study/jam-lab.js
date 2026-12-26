@@ -103,9 +103,9 @@ function quick(s){
 function border(s){
   const close=jamEdges(s.link).slice(0,6);
   return `<section class="jam-border"><h3>哪幾手牌最難選？</h3>
-    <p>以原解的跟棄 EV 差距排序。點手牌回到原範圍，看哪一邊的影響最大。</p>
+    <p>以原解的跟注和棄牌的 EV 差距排序。點手牌回到原範圍，看哪一邊的影響最大。</p>
     <div>${close.map(r=>`<button data-jam-edge="${r.name}" aria-pressed="${r.name===s.hero}" class="jam-edge">
-      <b>${r.name}</b><span>接 ${pct(r.hold,1)}</span><strong>${signed(r.delta)}bb</strong></button>`).join('')}</div>
+      <b>${r.name}</b><span>跟注 ${pct(r.hold,1)}</span><strong>${signed(r.delta)}bb</strong></button>`).join('')}</div>
     </section>`;
 }
 function numbers(s){

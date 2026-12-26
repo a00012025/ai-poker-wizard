@@ -284,17 +284,17 @@ function reason({row,other,axis,hand}){
     const covered=stack(n,opener)>=n.depth&&stack(n,'BB')>=n.depth;
     if(row.id==='cold-11601-CO-SB'&&other?.id==='cold-8026-CO-SB'){
       if(hand==='JTs')return '跟注還要等 BB 表態，直接推則有機會逼兩家棄牌。實戰要特別留意 CO 和 BB 會用哪些牌跟注全下。';
-      if(hand==='AA')return 'AA 只加到 4bb，可能讓一些不想接 10bb 的弱牌跟進。換成 JTs，留住這些牌就未必划算。';
+      if(hand==='AA')return 'AA 只加到 4bb，可能讓一些不願意跟注 10bb 全下的弱牌跟進。換成 JTs，留住這些牌就未必划算。';
       if(hand==='all')return 'CO 有 40bb，BB 有 15bb，都能淘汰 SB。泡沫期少跟的牌去了哪裡？T9s 直接棄，JTs 卻有約七成推。';
     }
     if(n.mode==='PKO'){
       if(stack(n,opener)>n.depth)return '就算贏下對 '+opener+' 的全下，SB 也拿不到他的賞金。先看誰能淘汰誰，再想 BB 還能不能跟進。';
       return 'SB 有 '+n.depth+'bb，'+opener+' 有 '+stack(n,opener)+'bb。SB 能淘汰開池方，但 BB 還沒表態，不能先把賞金當成已經贏到的籌碼。';
     }
-    return 'SB 跟注只要再補 1.5bb，卻還要過 BB 這一關。'+(covered?'兩家都能打光 SB 的籌碼。':'就算看到翻牌，SB 也得先行動。');
+    return 'SB 跟注只要再補 1.5bb，卻還要過 BB 這一關。'+(covered?'這兩家都能淘汰 SB。':'就算看到翻牌，SB 也得先行動。');
   }
   if(!active.length)return n.actor==='SB'?'前面都棄牌，SB 還能 limp，翻後由 SB 先說話。':
-    '後面還有 '+(n.positions.length-n.positions.indexOf(n.actor)-1)+' 家能行動。先看誰能讓你打光，再分開看小加注和全下。';
+    '後面還有 '+(n.positions.length-n.positions.indexOf(n.actor)-1)+' 家能行動。先看誰有機會淘汰你，再分別考慮小尺寸加注和全下。';
   return '換到下一家時，'+(hand==='all'?'全範圍只算走到這一步的牌。':'同一手牌改拿在新位置，兩家不會同時拿它。');
 }
 

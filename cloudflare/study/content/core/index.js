@@ -58,7 +58,7 @@ import {bbThreeRanges} from './bb-three-ranges.js';
 import {threeAceKing} from './three-ace-king.js';
 const unitNames={
   rfi:'開池 RFI',short_rfi:'短碼開池',open:'面對開池',bb:'大盲防守',
-  threebet:'面對 3bet',squeeze:'擠壓與反擊',bvb_preflop:'BvB BvB',
+  threebet:'面對 3bet',squeeze:'擠壓與反擊',bvb_preflop:'盲注戰 BvB',
   ip_blinds:'進攻盲位',blinds_ip:'盲位反擊',oop_field:'前位開池',ip_field:'後位平跟',
   bvb:'BvB 翻牌',three_ip:'3bet 有位置',three_oop:'3bet 沒位置',fourbet:'4bet 底池',
   turn_xx:'雙方過牌',turn_bc:'下注被跟',turn_xrc:'過牌加注被跟',mixed_flop:'綜合推演'

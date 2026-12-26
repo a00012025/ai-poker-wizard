@@ -14,7 +14,7 @@ function bars(id,index=0){
 
 test('a row comparing actions keeps its action color even when the units are EV or combos',()=>{
   assert.deepEqual(bars('core-squeeze','加到 8.8'),{'跟進':call,'加到 8.8':raise,'全下':jam});
-  assert.deepEqual(bars('raise-call'),{'蓋':fold,'跟':call,'推':jam});
+  assert.deepEqual(bars('raise-call'),{'棄牌':fold,'跟':call,'推':jam});
   assert.deepEqual(bars('core-icm-bvb-preflop','先 limp'),{'先 limp':call,'先加注':raise});
   assert.deepEqual(bars('cold-tens'),{'BB 反推':jam,'BB 跟注全下':call});
   assert.deepEqual(bars('cold-cutoff',2),{'跟注':call,'直接推':jam});
@@ -33,8 +33,8 @@ test('color tracks the decision under study, even when the caption describes ear
 });
 
 test('separates folds and calls from showdown equity within one figure',()=>{
-  assert.deepEqual(bars('sb-six'),{'UTG 蓋':fold,'CO 蓋':fold,'對 UTG 接':null,'對 CO 接':null});
-  assert.deepEqual(bars('sb-ace-five',1),{'A5s 被接':call,'ATo 被接':call,'A5s 勝率':null,'ATo 勝率':null});
+  assert.deepEqual(bars('sb-six'),{'UTG 棄牌':fold,'CO 棄牌':fold,'對 UTG 跟注全下':null,'對 CO 跟注全下':null});
+  assert.deepEqual(bars('sb-ace-five',1),{'A5s 被跟注':call,'ATo 被跟注':call,'A5s 勝率':null,'ATo 勝率':null});
 });
 
 test('equity, risk, EV spreads and combined defense rates remain neutral even with action words',()=>{

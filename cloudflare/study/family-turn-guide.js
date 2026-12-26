@@ -10,7 +10,7 @@ const paths={
     ['Ah','kings-pairs','BTN 的 6🔷6☘️ 比 Q🔷Q☘️ 小，權益卻更高。']]],
   pairHigh:['BTN',1.15,[
     ['6d','paired-six','BB 拿 7☘️6☘️ 中葫蘆，為什麼多半只打 20% 底池？'],
-    ['Ah','paired-kicker','BTN 拿 A☘️6♠️，6 用不上，還擋到可能付錢的牌。']]],
+    ['Ah','paired-kicker','BTN 拿 A☘️6♠️，6 用不上，還擋到原本可能跟注的牌。']]],
   pairLow:['BTN',1.15,[
     ['Jc','paired-jack','BB 拿 T☘️9🔷 常打半池，J8 成了葫蘆反而打小。'],
     ['Ah','paired-heart','BTN 拿 K❤️Q🔷，把 K❤️ 換成 T❤️ 能擋掉更多同花。']]],

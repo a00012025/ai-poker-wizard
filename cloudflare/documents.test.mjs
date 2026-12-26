@@ -23,7 +23,7 @@ test('all public lessons keep their unique URLs, charts and original evidence li
     const path='/study/lesson/'+lesson.id;
     assert.ok(index.includes(path+'.md)'),path);
     const doc=studyText(path);
-    assert.doesNotMatch(doc,/小開|等碼|(?<!直)接推|直跟注全下|卡順順|開池池|開池範圍範圍|泡沫係數|泡沫因子|哪個錯誤比較貴|多付你一兩注|收幾注/,path);
+    assert.doesNotMatch(doc,/BvB BvB|EV EV|BTN BTN|CO CO|接不跟注|都每次都跟注|小開|等碼|(?<!直)接推|直跟注全下|卡順順|開池池|開池範圍範圍|泡沫係數|泡沫因子|哪[個種]錯誤比較貴|打蓋|收價值|平跟注|高賺|跟注給|跟注全下下|跟注全下不起|全下全下|全全下|全下時時|只只占|還還有|平跟跟|跟跟棄|全下注全下|另外另外|兩個兩個盲位|每次每次|的牌的牌|跟注全下不跟注|下注下注|拿來拿價值|點數數|聽牌牌|棄牌牌|跟注注|跟注跟注|跟注著過|被跟注全下|願意願意|想願意跟注|可以願意跟注|付錢|收錢|取價|全接|全蓋|接幾成|多付一兩條街|多付你一兩注|收幾注/,path);
     if(lesson.id==='core-rfi')assert.match(doc,/反向隱含賠率/);
     assert.ok(doc.includes(lesson.question)&&doc.includes(lesson.rule),path);
     assert.doesNotMatch(doc,/\b(?:NaN|undefined|Infinity|null)\b/,path);

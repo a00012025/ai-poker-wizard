@@ -252,15 +252,15 @@ export function removalText(node,combos){
 }
 
 function blocker(node,d){
-  const reason=d.combos.every(c=>c.flush)?"這些組合都已成花。對手若拿較小的花，願意跟到多大？手上的兩張牌又擋掉哪些原本會跟的同花聽牌？":d.kind.straight?'順子要向哪些更差的牌收錢？如果手上的牌正好擋住對方的跟注組合，下注能拿到的價值就會變少。':
+  const reason=d.combos.every(c=>c.flush)?"這些組合都已成花。對手若拿較小的花，願意跟到多大？手上的兩張牌又擋掉哪些原本會跟的同花聽牌？":d.kind.straight?'拿順子下注，哪些較弱的牌願意跟注？如果手上的牌正好擋住對方的跟注組合，下注能拿到的價值就會變少。':
     ['兩對','三條','暗三條','葫蘆','四條','超對','頂對'].includes(d.kind.made)?
       '先找出哪些更差的牌願意跟注。若手上兩張牌剛好擋住一批跟注，就要比較慢打能不能留下更多詐唬。':
     d.kind.next.length?'拿聽牌下注，有機會逼走目前領先的牌，被跟還能靠下一張反超。但若被加注就得棄牌，原本過牌可能看到下一張的機會也要算進成本。':
-      '如果少掉的是對手本來要蓋的牌，詐唬反而吃虧。少掉原本會繼續的牌，其他條件不變時才更容易直接收池。';
+      '如果擋到對手原本會棄牌的組合，詐唬反而更難成功。其他條件相同時，擋到對手願意跟注或加注的牌，才更容易讓他棄牌。';
   const facing=node.actions.some(a=>a.code==='F');
   const canRaise=node.actions.some(a=>a.code.startsWith('R'));
   const check=!facing?reason:canRaise?
-    '面對下注，跟注能留下哪些詐唬？改成加注，哪些更差的牌會跟，又有哪些更好的牌會蓋？':
+    '面對下注，跟注能留下哪些詐唬？改成加注，哪些較弱的牌願意跟注，又能打掉哪些更強的牌？':
     '現在只能跟到全下或棄牌。把對手拿來全下的價值牌和詐唬分開，再看手上的牌各自擋住了多少。';
   return removalText(node,d.combos).split('\n\n').map(p=>'<p>'+inlineCards(p)+'</p>').join('')+`<p>${check}</p>`;
 }

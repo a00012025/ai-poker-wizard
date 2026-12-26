@@ -45,13 +45,13 @@ function interpret(v,a,b){
     if(v.current.role==='ip'){
       return '翻牌的下注和跟注金額固定了。換一張牌，先看 '+a.spot.oop+' 還剩多少牌願意過牌。輪到 '+a.actor+' 時，面對的是這段過牌範圍。';
     }
-    return '兩邊在翻牌做了完全相同的選擇。先把和第四張公共牌撞到的組合拿掉，再看誰多了能打大底池的牌，誰只能拿一對接下注。';
+    return '兩邊在翻牌做了完全相同的選擇。先把和第四張公共牌撞到的組合拿掉，再看誰多了能打大底池的牌，誰面對下注時只能拿一對跟注。';
   }
   const paid=a.kind==='xx'?b:b.kind==='xx'?a:null;
   if(paid){
     const {actor,freq}=lastWager(paid);
     const opener=paid.kind==='xr'?'過牌加注':'下注';
-    return actor+' 在翻牌用 '+pct(freq)+' 的範圍做這個'+opener+'。跟注方又篩掉一部分牌。即使轉牌相同，也要重新問，哪些更弱的牌還會付錢，哪些有機會反超的牌會被打走？';
+    return actor+' 在翻牌有 '+pct(freq)+' 的手牌會'+opener+'。對手也只用部分手牌跟注。即使轉牌相同，兩邊的範圍都變了。現在有哪些較弱的牌願意跟注？又能打掉哪些有機會反超的牌？';
   }
   if(a.kind===b.kind&&a.pot!==b.pot){
     return '翻牌下注越大，跟注要付的錢越多。跟得下來的牌可能改變，剩餘籌碼相對底池也變少。先把兩邊都會跟的牌找出來，再查只有小注才留得住哪些牌。';

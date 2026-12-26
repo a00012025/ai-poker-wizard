@@ -28,7 +28,7 @@ function texture(n,{current,peer,hand}){
   const a=variant(current),b=peer&&variant(peer);
   if(!a||!b)return '';
   const hole=face(current.combo),other=face(peer.combo);
-  if(a.flush!==b.flush)return (a.flush?hole:other)+' 已經成花，'+(a.flush?other:hole)+' 還沒有。先分清楚哪一手已經能取價，再看對方有多少更小的同花或聽牌能付錢。';
+  if(a.flush!==b.flush)return (a.flush?hole:other)+' 已經成花，'+(a.flush?other:hole)+' 還沒有。拿到同花時，對手還有多少更小的同花或聽牌願意跟注。';
   if(a.draw!==b.draw){
     const more=a.draw?hole:other;
     const kind=rankDraws(n.board,hand);

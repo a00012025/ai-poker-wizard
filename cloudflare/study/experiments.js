@@ -9,23 +9,23 @@ export const experiments={
     explain:'假設開池投入 2bb，各家獨立決策，只要有人跟注或再加注就損失 2bb。剩一家也維持相同成本，刻意排除小盲已投入的半個 bb。試著從七家一路減到兩家，在哪裡開始有賺？',
     result:(behind,defend)=>{
       const {folds,ev}=steal(behind,defend/100);
-      return `大家都蓋 ${pct(folds)}　·　偷盲 EV ${signed(ev)}`;
+      return `所有人都棄牌的機率 ${pct(folds)}　·　偷盲 EV ${signed(ev)}`;
     }
   },
   'post-price':{
-    title:'多打一槍，跟 check 差多少？',
+    title:'下注和過牌的 EV 差多少？',
     controls:[['底池 3bb，下注',.25,6,.25,1,'bb'],['對方蓋牌',0,100,1,30,'%'],['假設過牌 EV',0,3,.1,.4,'bb']],
-    explain:'假設被繼續就放棄。先把過牌 EV 拉到零，再慢慢加回來。跟注需要的勝率另外假設這是最後一槍，沒有後續投入或抽水。',
+    explain:'先假設對手只要繼續，我們就輸掉這筆下注。把過牌的 EV 從零慢慢調高，看看對手要多常棄牌，下注才比過牌好。計算對手的跟注門檻時，假設跟注後直接攤牌，不計抽水。',
     result:(bet,fold,check)=>{
       const x=price(3,bet,fold/100,check);
       return `打平所需棄牌率 ${pct(x.threshold)}　·　對手跟注門檻 ${pct(x.call)}<br>下注 EV − 過牌 EV　${signed(x.net)}`;
     }
   },
   'back-jam':{
-    title:'假設他少蓋幾組',
+    title:'如果 BB 少棄幾組牌，全下還能獲利嗎？',
     controls:[['BB 會 squeeze 再蓋牌的組合數',0,24,1,12,' 組']],
-    explain:'固定會接的 26 組和被接時的勝率。拖動滑桿，看看高估 4 組詐唬要付多少代價。這裡還沒算獎金壓力。',
-    result:n=>`棄牌率 ${pct(n/(26+n))}　·　推相對於蓋 ${signed(jamEV(n))}`
+    explain:'假設 BB 會用同樣的 26 組牌跟注全下，我們被跟注時的勝率也不變。把滑桿往左移 4 組。如果我們高估了 BB 的詐唬組合數，全下的 EV 會少多少？這裡只算 Chip EV。',
+    result:n=>`棄牌率 ${pct(n/(26+n))}　·　全下 EV − 棄牌 EV　${signed(jamEV(n))}`
   },
 };
 
