@@ -46,6 +46,8 @@ def test_icm_only_matches_after_stage_supplied(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("name,args,hint", [
+    ("search_strategy_videos", {"query": "private-token", "limit": True}, "limit"),
+    ("search_strategy_videos", {"query": "BB", "game_format": "private-token"}, "game_format"),
     ("validate_hand", {"hand": []}, "hand"),
     ("evaluate_hand", {"hand": "AsQs", "board": "JsTs2c"*5}, "board"),
     ("resolve_icm_spot", {"player_stacks": [5, 7], "pko": "false"}, "pko"),
@@ -57,3 +59,10 @@ def test_invalid_mcp_arguments_are_client_errors(name, args, hint):
     status, body = invoke(name, **args)
     assert status == 400
     assert hint in body["error"].lower() and "private-token" not in str(body)
+
+
+@pytest.mark.integration
+def test_video_worker_retrieves_local_clips_with_no_provider():
+    status, reply = invoke("search_strategy_videos", query="泡沫期 BB 防守", limit=1)
+    assert status == 200
+    assert len(reply["result"]["results"]) == 1

@@ -108,6 +108,17 @@ async def replay():
         names = {t["name"] for t in calls[0]["tools"]}
         assert "lookup_hand" in names and "query_ledger_summary" in names and "get_progress" in names
 
+    # A matching post-session question should get one playable recommendation,
+    # without feeding the resource back to the model on the next turn.
+    clip = "https://app.gtowizard.com/coaching/previous?video_id=1e9a562b-7981-4fb0-93c9-735328cc0607"
+    reviewed = (await turn({"text": "泡沫期 BB 防守"}, after))["state"]
+    card = messages[-1]
+    assert "BB Defense Near the Bubble" in card["text"]
+    assert [b.get("url") for row in card["reply_markup"]["inline_keyboard"] for b in row].count(clip) == 1
+    await turn({"text": "為什麼？"}, reviewed)
+    assert "BB Defense Near the Bubble" not in calls[-1]["input"]
+    assert clip not in json.dumps(messages[-1])
+
     calls.clear()
     database.clear()
     messages.clear()

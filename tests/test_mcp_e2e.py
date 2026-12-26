@@ -60,7 +60,7 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
         "query_aggregate_report", "normalize_preflop_node", "get_coaching_guide", "parse_hand_text",
         "search_solver_solutions", "query_icm_pressure", "query_range_breakdown",
         "compare_action_ev", "compare_solver_spots",
-        "search_strategy_articles",
+        "search_strategy_articles", "search_strategy_videos",
     }
     assert all("GTOW" not in str(t) and "GTO Wizard" not in str(t) for t in tools)
     assert all("thought_process" not in t["inputSchema"]["properties"] for t in tools)
@@ -68,7 +68,7 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     assert published["protocolVersions"][0] == init["protocolVersion"]
     assert published["serverInfo"] == init["serverInfo"]
     assert published["instructions"] == init["instructions"]
-    assert published["tools"] + [published["strategy"]["tool"]] == tools
+    assert published["tools"] + [published["strategy"]["tool"], published["strategy"]["video"]] == tools
     search_schema = published["strategy"]["tool"]["inputSchema"]
     assert "query" not in search_schema.get("required", [])
     props = search_schema["properties"]
@@ -77,7 +77,7 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     assert {"3bet-pot", "multiway", "probe-bet", "bubble", "icm"} <= set(tag_choices)
     assert {"gtowizard", "bbz", "hand2note"} <= set(sites)
     assert published["guide"] | {"workflows": {
-        **published["guide"]["workflows"], "strategy_articles": published["strategy"]["workflow"],
+        **published["guide"]["workflows"], **published["strategy"]["workflows"],
     }} == guide
     resources = rpc("resources/list")["resources"]
     assert published["resources"] == resources
@@ -86,6 +86,7 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     }
     flows = guide["workflows"]
     assert [step["tool"] for step in flows["strategy_articles"]] == ["search_strategy_articles"]
+    assert [step["tool"] for step in flows["strategy_videos"]] == ["search_strategy_videos"]
     assert flows["board_comparison"][0]["tool"] == "query_aggregate_report"
     assert flows["completed_hand"][0]["tool"] == "analyze_text_hand"
     assert any(step["tool"] == "advance_solver_node" for step in flows["followup_bet_size"])
@@ -178,9 +179,9 @@ def test_non_owner_mcp_user_can_discover_and_call_article_search_without_solver_
     monkeypatch.setenv("SUPABASE_CONN", "postgresql://fixture")
     monkeypatch.setattr("requests.post", embed)
     monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=db))
-    assert rpc("tools/list")["tools"] == published["tools"] + [published["strategy"]["tool"]]
+    assert rpc("tools/list")["tools"] == published["tools"] + [published["strategy"]["tool"], published["strategy"]["video"]]
     assert rpc("tools/call", name="get_coaching_guide")["structuredContent"] == published["guide"] | {
-        "workflows": {**published["guide"]["workflows"], "strategy_articles": published["strategy"]["workflow"]},
+        "workflows": {**published["guide"]["workflows"], **published["strategy"]["workflows"]},
     }
     result = rpc("tools/call", name="search_strategy_articles", arguments={"query": "ICM"})
     assert result["isError"] is False
@@ -400,3 +401,17 @@ def test_tool_errors_keep_recovery_steps_and_hide_private_data(server):
     assert failed["isError"]
     hint = failed["content"][0]["text"]
     assert "private-provider-details" not in hint and "retry" in hint.lower()
+
+
+def test_video_lookup_discloses_clip_without_solver_or_credentials(server):
+    rpc, fetch = server
+    answer = rpc("tools/call", name="search_strategy_videos", arguments={
+        "query": "泡沫期 BB 防守", "game_format": "mtt", "limit": 1,
+    })
+    clip, = answer["structuredContent"]["results"]
+    assert clip["title"] == "BB Defense Near the Bubble"
+    assert clip["url"].startswith("https://app.gtowizard.com/coaching/")
+    assert clip["seek_supported"] is False
+    assert 0 <= clip["start_sec"] < clip["end_sec"]
+    assert clip["verification"] and clip["summary"] and clip["context"]
+    fetch.assert_not_called()

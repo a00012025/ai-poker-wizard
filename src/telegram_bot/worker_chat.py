@@ -46,12 +46,14 @@ class _Replies:
         self.sent_summary = True
         await self.status()
 
-    async def final(self, response, photo):
+    async def final(self, response, photo, checkpoint):
         if photo:
             markup = self._build_followup_markup(self.uid, include_gto_link=not self.sent_summary)
         else:
             response, markup = hand_buttons._finalize_followups(
                 self, self.uid, response, include_gto_link=not self.sent_summary)
+        response, markup = hand_buttons.with_study_video(
+            self.session_manager, self.uid, checkpoint, response, markup)
         await _send_reply(self.send, response, self.log, "coach", markup)
         await self.status()
 
@@ -93,7 +95,7 @@ async def chat(uid, body, client, tg, *, pool, coach=None):
                 answer = await session.send_message(uid, text, on_status=replies.status, **common)
             if not answer or not answer.strip():
                 raise ValueError("No reply")
-            await replies.final(answer, bool(photo))
+            await replies.final(answer, bool(photo), checkpoint)
     except Exception as exc:
         session.restore_history(uid, checkpoint)
         await replies.status()

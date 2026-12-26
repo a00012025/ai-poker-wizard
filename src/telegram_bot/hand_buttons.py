@@ -35,6 +35,37 @@ def _finalize_followups(
     return clean, markup
 
 
+def with_study_video(session, chat_id, checkpoint, response, markup):
+    """Only accepted coach turns qualify. Keep links out of Markdown and session history."""
+    history = session.history_checkpoint(chat_id)
+    if history == checkpoint or len(history) < 2 or history[-2][0] != "user":
+        return response, markup
+    context = session.hand_contexts.get(chat_id) or {}
+    if (context.get("validation") or {}).get("user_warning"):
+        return response, markup
+    if re.search("即時策略|即時協助|對局中|牌局進行中|請先完成牌局|請先作答|先說說你的思路", response):
+        return response, markup
+    from src.strategy.videos import video_note
+
+    hand = context.get("original_hand") or context.get("hand") or {}
+    game = hand.get("game_format", "mtt") if hand else ""
+    if game not in ("", "mtt", "cash"):
+        return response, markup
+    question = history[-2][1]
+    if not hand and not re.search(
+        "賽後|牌後|[復複]盤|已結束|打完|研究|教學|練習|影片|課程|想學|想看|review|study|video|tutorial",
+        question, re.I,
+    ):
+        return response, markup
+    note = video_note(question, game)
+    if not note:
+        return response, markup
+    caption, url = note
+    rows = (markup or {}).get("inline_keyboard", [])
+    button = {"text": "▶ 開啟教學影片", "url": url}
+    return f"{response}\n\n{caption}", inline_keyboard([[button], *rows])
+
+
 def _build_followup_markup(
     bot, chat_id: int, include_gto_link: bool = False,
     include_drill: bool = False,

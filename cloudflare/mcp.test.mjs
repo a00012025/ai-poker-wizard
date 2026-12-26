@@ -95,7 +95,8 @@ const strategy={
     tags:{anyOf:[{type:'array',items:{enum:['icm','bubble','oop']},minItems:1,maxItems:6},{type:'null'}]},
     source:{anyOf:[{type:'string',enum:['gtowizard','pokercoaching','bbz']},{type:'null'}]},
   }}},
-  workflow:[{tool:'search_strategy_articles'}],
+  video:{name:'search_strategy_videos'},
+  workflows:{strategy_articles:[{tool:'search_strategy_articles'}],strategy_videos:[{tool:'search_strategy_videos'}]},
 };
 
 test('owner searches article metadata without a solver account or outbound user credentials',async t=>{
@@ -126,9 +127,9 @@ test('owner searches article metadata without a solver account or outbound user 
     if(payload.body.query==='ICM') throw new DOMException('timeout','TimeoutError');
     return Response.json({result:{embedding:[0.4,-0.1]}});
   }};
-  assert.deepEqual((await rpc('tools/list')).tools,[...baseCatalog.tools,strategy.tool]);
+  assert.deepEqual((await rpc('tools/list')).tools,[...baseCatalog.tools,strategy.tool,strategy.video]);
   const guide=(await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent;
-  assert.deepEqual(guide.workflows.strategy_articles,strategy.workflow);
+  assert.deepEqual(guide.workflows.strategy_articles,strategy.workflows.strategy_articles);
   const search={name:'search_strategy_articles',arguments:{
     query:'ICM bubble',game_format:'mtt',source:'gtowizard',tags:['icm','bubble'],
     access:'do not send',embedding:[89],
@@ -200,9 +201,9 @@ test('verified Telegram users can discover and search articles without solver ac
     hands.push(JSON.parse(init.body));
     return Response.json({result:{embedding:[0.2,-0.3]}});
   }};
-  assert.deepEqual((await rpc('tools/list')).tools,[...baseCatalog.tools,strategy.tool]);
+  assert.deepEqual((await rpc('tools/list')).tools,[...baseCatalog.tools,strategy.tool,strategy.video]);
   const guide=(await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent;
-  assert.deepEqual(guide.workflows.strategy_articles,strategy.workflow);
+  assert.deepEqual(guide.workflows.strategy_articles,strategy.workflows.strategy_articles);
   const result=await rpc('tools/call',{name:'search_strategy_articles',arguments:{query:'ICM',game_format:'mtt'}});
   assert.equal(result.isError,false);
   assert.deepEqual(result.structuredContent.results,[hit]);
@@ -357,4 +358,15 @@ test('solver exceptions distinguish timeout and authorization without reflecting
     assert.match(error.message,hint);
     assert.doesNotMatch(error.message,/private detail/);
   }
+});
+
+test('authenticated video search reaches the private index without solver access',async t=>{
+  const {rpc,hands,origin}=await fixture(t,undefined,{...baseCatalog,strategy});
+  const guide=(await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent;
+  assert.deepEqual(guide.workflows.strategy_videos,strategy.workflows.strategy_videos);
+  const body={query:'泡沫期 BB 防守',game_format:'mtt',limit:1};
+  const answer=await rpc('tools/call',{name:strategy.video.name,arguments:body});
+  assert.equal(answer.isError,false);
+  assert.deepEqual(hands,[{path:'mcp/search_strategy_videos',uid:42,body,access:''}]);
+  assert.equal(origin.length,0);
 });

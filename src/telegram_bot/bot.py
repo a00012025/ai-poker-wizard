@@ -210,6 +210,8 @@ class PokerWizardBot:
                 markup = self._build_followup_markup(chat_id, include_gto_link=not gto_sent)
             else:
                 response, markup = self._finalize_followups(chat_id, response, include_gto_link=not gto_sent)
+            response, markup = hand_buttons.with_study_video(
+                self.session_manager, chat_id, checkpoint, response, markup)
             await _send_reply(update.message.reply_text, response, self.log, label, reply_markup=markup)
             delivered = True
             if not gto_sent:
@@ -259,6 +261,8 @@ class PokerWizardBot:
                 )
                 if response and response.strip():
                     markup = self._build_followup_markup(chat_id, include_drill=True)
+                    response, markup = hand_buttons.with_study_video(
+                        session, chat_id, checkpoint, response, markup)
                     await _send_reply(update.message.reply_text, response, self.log, label, reply_markup=markup)
                     delivered = True
                 await self._send_pending_range_images(update, chat_id, label)

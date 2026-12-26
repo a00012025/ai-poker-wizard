@@ -25,7 +25,9 @@ from src.post_session.access import is_telegram_id
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.worker_nodes import NodeTools, TOOLS
-from src.post_session.study_tools import ARTICLE_WORKFLOW, STUDY_WORKFLOWS
+from src.post_session.study_tools import (
+    RESOURCE_WORKFLOWS, STUDY_WORKFLOWS, VideoFormat, VideoLimit, VideoQuery, video_results,
+)
 from src.post_session.range_ui import RANGE_UI_HTML, RANGE_UI_URI
 from src.strategy.embeddings import embed_texts
 from src.strategy.taxonomy import SITES, STUDY_TAGS
@@ -141,6 +143,17 @@ async def _article_embedding(query: str) -> list[float] | None:
     except Exception as exc:
         logger.warning("Using keyword-only article search (%s)", type(exc).__name__)
         return None
+
+
+async def search_strategy_videos(
+    query: VideoQuery, game_format: VideoFormat = None, limit: VideoLimit = 3,
+) -> dict[str, Any]:
+    """Find post-session video clips by a short Chinese or English question. Prefer the current
+    game format. Share one relevant link and time range with the context and limitations.
+    No live play, private data or solver conclusions from video summaries.
+    """
+    _owner()
+    return video_results(query, game_format, limit)
 
 
 async def search_strategy_articles(
@@ -304,8 +317,8 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         "Poker Solver Review",
         instructions=("Before any other tool in each new conversation, call get_coaching_guide "
                       "once and follow its workflow for hands, ranges, ICM spots, and followup nodes. "
-                      "Use the strategy_articles workflow for relevant post-session questions. "
-                      "Open the original URLs with your browser, inspect relevant "
+                      "Use the strategy_articles and strategy_videos workflows for relevant post-session questions. "
+                      "For articles, open the original URLs with your browser, inspect relevant "
                       "charts and cite your sources. Disclose when only excerpts are available. "
                       "For native HU and 3–9 seat study, use search_solver_solutions and preserve mode_id without seat padding. "
                       "For decision research use compare_action_ev, query_range_breakdown, query_icm_pressure and compare_solver_spots. "
@@ -347,12 +360,12 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
             allowed_hosts=[parsed.netloc], allowed_origins=[f"https://{parsed.netloc}"],
         ),
     )
-    return register_tools(server, source, _owner, hand_service, include_articles=True)
+    return register_tools(server, source, _owner, hand_service, include_resources=True)
 
 
 def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
                    hand_service: HandAnalysisService | None = None,
-                   include_articles: bool = False) -> FastMCP:
+                   include_resources: bool = False) -> FastMCP:
     """Register the shared tools with a transport-specific identity resolver."""
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                 idempotentHint=True, openWorldHint=False)
@@ -381,8 +394,8 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
         """Call this first in each new conversation. Routes played hands, native HU to 9-handed study, ICM pressure, range breakdowns, EV comparisons, reports and followups. Check evidence rules before explaining results."""
         owner()
         result = _coaching_guide()
-        if include_articles:
-            result["workflows"]["strategy_articles"] = ARTICLE_WORKFLOW
+        if include_resources:
+            result["workflows"].update(RESOURCE_WORKFLOWS)
         logger.warning("mcp_tool_result tool=get_coaching_guide status=%s", result["status"])
         return result
 
@@ -432,8 +445,9 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
                 players_at_table=players_at_table, preflop_actions=preflop_actions,
                 average_stack_bb=average_stack_bb))
 
-    if include_articles:
+    if include_resources:
         server.tool(annotations=read_only, structured_output=True)(search_strategy_articles)
+        server.tool(annotations=read_only, structured_output=True)(search_strategy_videos)
 
     return server
 

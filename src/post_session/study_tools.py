@@ -1,4 +1,25 @@
-"""Study workflows advertised by the post-session guide."""
+"""Read-only video lookup and study workflows advertised by the post-session guide."""
+from typing import Annotated, Literal
+
+from pydantic import Field, validate_call
+
+from src.post_session.argument_errors import ToolHint
+
+
+VideoQuery = Annotated[str, Field(min_length=1, max_length=160)]
+VideoLimit = Annotated[int, Field(strict=True, ge=1, le=3)]
+VideoFormat = Literal["cash", "mtt"] | None
+
+
+@validate_call
+def video_results(query: VideoQuery, game_format: VideoFormat = None, limit: VideoLimit = 3) -> dict:
+    from src.strategy.videos import search_videos
+
+    if not query.strip():
+        raise ToolHint("Provide a short study topic or question.")
+    matches = search_videos(query.strip(), game_format or "", limit)
+    return {"status": "ok" if matches else "no_results", "results": matches}
+
 
 ARTICLE_WORKFLOW = [
     {
@@ -41,6 +62,28 @@ ARTICLE_WORKFLOW = [
         ),
     },
 ]
+
+RESOURCE_WORKFLOWS = {
+    "strategy_articles": ARTICLE_WORKFLOW,
+    "strategy_videos": [{
+        "tool": "search_strategy_videos",
+        "when": (
+            "Find a relevant clip for a post-session concept or explicit video request. For hand review "
+            "and practice, first elicit reasoning and check solver evidence. Never use during play."
+        ),
+        "input": (
+            "Use a brief Chinese or English study question, including stage, positions and line when known. "
+            "Set game_format to mtt or cash when known. Exclude private data, raw hands and credentials."
+        ),
+        "cite": (
+            "Compare context with the question. Offer one relevant clip unless more are requested. "
+            "Explain the connection and any differences, include verification and [title · mm:ss–mm:ss](url). "
+            "When seek_supported is false, tell the reader where to seek manually. Keep the returned URL. "
+            "Skip weak matches or empty results, noting gaps if the user requested video. Never use a "
+            "clip as evidence of a specific action, frequency or EV."
+        ),
+    }],
+}
 
 STUDY_WORKFLOWS = {
     "native_table_and_tournament": [

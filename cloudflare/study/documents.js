@@ -1,3 +1,4 @@
+import {lessonVideo} from './video-lesson.js';
 import {toolText,source,base} from './tool-documents.js';
 import {familyTurnGuideText} from './family-turn-guide.js';
 import {approachText} from './approach-text.js';
@@ -74,6 +75,8 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     if(boardLesson)parts.push(boardLessonText(boardLesson));
   }
   parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
+  const video=lessonVideo(l.id);
+  if(video)parts.push(video.text);
   if(l.id==='core-bvb-preflop')parts.push(blindText(blindTree(),base));
   if(l.family)parts.push(familyTurnGuideText(l,base));
   if(turn)parts.push('['+turn.label+']('+base+'/'+turn.path+'.md)');

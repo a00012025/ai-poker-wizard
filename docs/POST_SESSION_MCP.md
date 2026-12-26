@@ -1,6 +1,6 @@
 # 賽後複盤 MCP
 
-Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，僅供賽後研究，禁止對局中使用。已驗證的 Telegram 使用者可使用 MCP 工具（含 `search_strategy_articles`）。每次 solver 查詢都綁定該使用者的 `users.gto_*` 未過期 access，不得借用 owner 憑證、跨使用者快取或回傳權杖。
+Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，僅供賽後研究，禁止對局中使用。已驗證的 Telegram 使用者可使用 MCP 工具（含 `search_strategy_articles` 和 `search_strategy_videos`）。每次 solver 查詢都綁定該使用者的 `users.gto_*` 未過期 access，不得借用 owner 憑證、跨使用者快取或回傳權杖。
 
 ## MCP 使用統計
 
@@ -10,7 +10,7 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 
 ## 錯誤判讀與工具入口
 
-正式 HTTP 與本機 FastMCP 提供以下 20 個工具。Telegram 教練的初次分析與追問共用其中 19 個，沒有文章搜尋。登入、探索與讀取資源在工具呼叫前處理。
+正式 HTTP 與本機 FastMCP 提供以下 21 個工具。Telegram 教練的初次分析與追問共用其中 19 個，未開放文章和影片搜尋工具。登入、探索與讀取資源在工具呼叫前處理。
 
 - **連線與授權**　正式入口的 HTTP 401 請重新連接 MCP 並用 Telegram 登入。若已能呼叫工具，卻收到 GTO Wizard 同步提示，請確認本人已登入、Extension 已配對並完成同步。指定解樹的 `access_denied` 還需核對訂閱涵蓋範圍。
 - **協定**　呼叫 `initialize` 取得支援版本，使用 `tools/list` 的工具名稱與輸入規格、`resources/list` 的 URI。正式入口只接受 POST，`Content-Type` 與 `Accept` 應含 `application/json`，JSON 本文上限 32 KiB。
@@ -21,6 +21,7 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 |---|---|
 | `get_coaching_guide` | 不需 GTOW，先確認 MCP 授權及工具清單。 |
 | `search_strategy_articles` | 提供關鍵字或標準標籤，核對賽制、來源和筆數。若 `semantic_available=false`，說明只做關鍵字或條件搜尋。 |
+| `search_strategy_videos` | 用中英文提問，搭配 `game_format` 限定賽制。核對片段的情境、時間與驗證範圍。`no_results` 表示試點索引沒有合適片段。 |
 | `parse_hand_text`、`validate_hand` | 每次提交一手，核對 `refusal`、`validation_hard` 或 `validation.hard`，修正行動與籌碼矛盾。 |
 | `evaluate_hand` | 翻牌後提供兩張有花色的底牌及完整牌面。分類結果不代表勝率。 |
 | `analyze_text_hand`、`analyze_structured_hand` | 檢查文字分析的 `grading_status` 與 `solver_coverage`，結構化分析若為 `ungraded`，先核對籌碼和解樹。 |
@@ -37,7 +38,17 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 
 `apw-mcp` 透過 Cloudflare Workers Route `mcp.ai-poker-wizard.app/*` 驗證 Auth0 簽章、身分與 `review:read` scope（固定 audience `https://mcp.ai-poker-wizard.app/mcp`），依 FastMCP 註冊表產生工具與資源目錄。教練指南由入口回傳；`search_strategy_articles` 直接呼叫 Supabase RPC，有搜尋詞時請 `apw-hands` 產生查詢向量；手牌工具（`src/post_session/hand_tools.py`）與節點查詢（`src/post_session/worker_nodes.py`）經私有服務綁定執行。
 
-`search_strategy_articles`、`normalize_preflop_node`、`parse_hand_text`、`evaluate_hand`、`validate_hand` 與 `resolve_icm_spot` 無需 GTOW 授權；其餘 solver 工具需本人尚未過期的 access，到期由 Chrome Extension 重新同步。Python Worker 依賴鎖定在 `cloudflare/pylock.toml`，升級相容日期時以 `pywrangler sync` 更新並重播案例。保留 `mcp.ai-poker-wizard.app` 的代理 DNS 與 zone route，不將 Bearer token 轉送外部來源；回退依[故障與回退](PRODUCTION.md#故障與回退)還原相容 Worker 版本。
+`search_strategy_articles`、`search_strategy_videos`、`normalize_preflop_node`、`parse_hand_text`、`evaluate_hand`、`validate_hand` 與 `resolve_icm_spot` 無需 GTOW 授權；其餘 solver 工具需本人尚未過期的 access，到期由 Chrome Extension 重新同步。Python Worker 依賴鎖定在 `cloudflare/pylock.toml`，升級相容日期時以 `pywrangler sync` 更新並重播案例。保留 `mcp.ai-poker-wizard.app` 的代理 DNS 與 zone route，不將 Bearer token 轉送外部來源；回退依[故障與回退](PRODUCTION.md#故障與回退)還原相容 Worker 版本。
+
+## 影片片段試點
+
+`search_strategy_videos` 供已驗證的 MCP 使用者賽後研究。本機 FastMCP 和正式入口的私有 Python Worker `apw-hands` 共用 [片段搜尋](../src/strategy/videos.py)，查詢無須 solver、資料庫或外部模型。MCP 客戶端依 `get_coaching_guide` 的 `strategy_videos` 流程自行決定是否呼叫。
+
+```json
+{"name":"search_strategy_videos","arguments":{"query":"泡沫期 BB 防守","game_format":"mtt","limit":1}}
+```
+
+`query` 為 1 至 160 字的非空白問題，盡量包含賽段、位置與行動線，勿傳原始手牌或個資。可選填 `game_format`（`mtt` 或 `cash`）與 `limit`（整數 1 至 3，預設 3）。回覆從 `results` 挑一段切題的影片，標出 `start_sec` 到 `end_sec`，附原始 `url`、推薦理由、情境差異和 `verification`。`seek_supported=false` 時提醒使用者手動跳轉。復盤與訓練先取得玩家思路並核對 solver 證據。影片只供延伸學習，不能據此推斷單手策略或 EV。
 
 ## 策略文章索引
 

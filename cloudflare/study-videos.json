@@ -1,0 +1,34 @@
+{
+  "core-bubble-one-blind": {
+    "title": "BB Defense Near the Bubble",
+    "url": "https://app.gtowizard.com/coaching/previous?video_id=1e9a562b-7981-4fb0-93c9-735328cc0607",
+    "start_sec": 1207,
+    "end_sec": 1494,
+    "seek_supported": false,
+    "note": "課文是 HJ 開池，影片換成 CO。先看大盲能不能淘汰開池方，再比較兩桌的防守範圍。"
+  },
+  "bubble-blind-switch": {
+    "title": "5 ICM Tips to Crush Poker Tournaments",
+    "url": "https://www.youtube.com/watch?v=5hPtmftNxTg&t=186s",
+    "start_sec": 186,
+    "end_sec": 401,
+    "seek_supported": true,
+    "note": "課文固定大盲的 15bb，換了全下的對手。影片換成短碼面對籌碼領先者。沿著藍線看，進錢圈前後的風險溢價差多少？"
+  },
+  "core-pko": {
+    "title": "5 Tips to Crush PKO Tournaments",
+    "url": "https://www.youtube.com/watch?v=fvngjiZgZxY&t=534s",
+    "start_sec": 534,
+    "end_sec": 652,
+    "seek_supported": true,
+    "note": "課文用 54s 面對小盲全下，試算跟注門檻。影片換成大盲有機會一次拿兩份賞金。先看比賽還剩多少人，再比較賞金能換算成多少籌碼。"
+  },
+  "core-bubble-short-blind": {
+    "title": "BvB preflop play ICM vs cEV",
+    "url": "https://app.gtowizard.com/coaching/previous?video_id=d8304b4f-d8a0-41d6-9372-0189af480354",
+    "start_sec": 1957,
+    "end_sec": 2069,
+    "seek_supported": false,
+    "note": "課文的小盲有 10bb，大盲有 15bb。影片把有效籌碼固定在 20bb。你坐大盲面對 30bb 的小盲，或坐小盲面對 75bb 的大盲，哪一桌打光的壓力較大？"
+  }
+}

@@ -7,8 +7,8 @@ from mcp.shared.version import SUPPORTED_PROTOCOL_VERSIONS
 
 from src.post_session.live_gtow import LiveGTOW
 from src.post_session.worker_nodes import TOOLS
-from src.post_session.study_tools import ARTICLE_WORKFLOW
-from src.post_session_mcp import _coaching_guide, build_server, search_strategy_articles
+from src.post_session.study_tools import RESOURCE_WORKFLOWS
+from src.post_session_mcp import _coaching_guide, build_server, search_strategy_articles, search_strategy_videos
 
 
 class _OfflineVerifier(TokenVerifier):
@@ -37,12 +37,13 @@ async def _metadata():
 
     tools = {tool["name"]: tool for tool in serialize(await server.list_tools())}
     article_search = tools.pop(search_strategy_articles.__name__)
+    video_search = tools.pop(search_strategy_videos.__name__)
     return {
         "instructions": options.instructions,
         "serverInfo": {"name": options.server_name, "version": options.server_version},
         "protocolVersions": sorted(SUPPORTED_PROTOCOL_VERSIONS, reverse=True),
         "tools": list(tools.values()),
-        "strategy": {"tool": article_search, "workflow": ARTICLE_WORKFLOW},
+        "strategy": {"tool": article_search, "video": video_search, "workflows": RESOURCE_WORKFLOWS},
         "nodeTools": sorted(TOOLS),
         "resources": serialize(resources),
         "contents": contents,
