@@ -44,7 +44,7 @@ class WorkflowDeps:
     mcp_tools: Callable[..., Any] | None = None
     mcp_call: Callable[..., Any] | None = None
     record_tool_call: Callable[..., Any] | None = None
-    choose_study_concept: Callable[..., Any] | None = None
+    study_response: Callable[..., Any] | None = None
 
 
 async def _record_tool_call(deps: WorkflowDeps, **payload) -> None:
@@ -203,7 +203,7 @@ async def run_evidence_chat(
     # One coach can answer directly or ask for more evidence. Continue with
     # only the new tool results instead of sending the whole hand again.
     request = {"input": question + bounded_context(hand_context)}
-    lesson = await video.select_lesson(user_text, ctx, deps.choose_study_concept, usage_acc)
+    lesson = await video.select_lesson(user_text, ctx, deps.study_response, usage_acc)
     if lesson:
         answer_options["instructions"] += video.GUIDANCE
         request["input"] += video.lesson_evidence(lesson)
@@ -220,9 +220,11 @@ async def run_evidence_chat(
         ]
         if not calls:
             answer = display_exact_cards(_normalize_terms((response.output_text or "").strip()))
-            answer, reference = video.cited_answer(
-                answer, lesson, video_only=not ctx and not tools_called, question=user_text,
-            )
+            answer, reference = video.cited_answer(answer, lesson)
+            if reference and not ctx and not tools_called:
+                answer = await video.check_application(
+                    answer, lesson, user_text, deps.study_response, usage_acc,
+                )
             if not answer:
                 raise RuntimeError("Coach returned an empty answer")
             deps.accept_history(chat_id, user_text, answer)

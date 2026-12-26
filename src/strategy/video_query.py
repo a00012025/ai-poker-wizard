@@ -14,18 +14,18 @@ _TERMS = {
     "risk-premium": r"風險溢[價酬]|額外勝率|獎金壓力|泡沫係數|bubble factor",
     "covered": r"被.{0,8}(?:蓋|cover)|covered|對手.*比我多|(?:大盲|bb|對手).{0,4}多我|比我多|被[小微]幅|多我.{1,4}盲|(?:碼|籌碼)比我(?:深|多)",
     "covering": r"我(?:能|有)?(?:蓋住|cover)|covering",
-    "short-stack": r"只剩.{0,4}(?:大盲|bb)|幾個大盲|短[碼籌]|小[碼籌]|短[棧疊]|小碼量|最短",
+    "short-stack": r"(?<!他)只剩.{0,4}(?:大盲|bb)|幾個大盲|短[碼籌]|小[碼籌]|短[棧疊]|小碼量|最短",
     "multiway": r"多人|多家|一開一跟|擠壓|(?<!差)(?<!剩)三人|multi.?way|(?:btn|按鈕) *(?:平|只|冷)?(?:跟(?! *(?:bb|大盲|我))|flat)",
     "final-table": r"決賽桌|最終桌|最後一桌|\bft\b",
     "pko": r"賞金|獵人賽|人頭|兩(?:顆|個)頭|獵人頭|bount(?:y|ies)",
-    "bounty-power": r"bounty power|(?:賞金|獎金|人頭|bounty|pko).*(?:換算|換成|折成|折算|值多少|底池|換.*籌碼|美元.*(?:大盲|bb)|折.*大盲|值幾|換幾|(?:多少|幾個).{0,2}大盲)|美元賞金|兩(?:顆|個|份)(?:人?頭|賞金)",
+    "bounty-power": r"bounty power|(?:賞金|人頭|bounty|pko).*(?:換算|換成|折成|折算|值多少|底池|換.*籌碼|美元.*(?:大盲|bb)|折.*大盲|值幾|換幾|(?:多少|幾個).{0,2}大盲)|美元賞金|兩(?:顆|個|份)(?:人?頭|賞金)",
     "isolation": r"隔離|isolat|\biso\b|平跟.{0,12}(?:再加注|再推|全下)|(?:搶|爭|獨拿).{0,5}(?:頭|賞金)",
     "preflop": r"翻前|翻牌前|pre.?flop",
     "flop": r"(?<!進去看)翻牌(?!前|過過|雙方過牌)|翻後|post.?flop|\bflop\b",
     "turn": r"轉牌|轉\s*[2-9tjqka]\b|\bturn\b",
     "river": r"河牌|河\s*[2-9tjqka]\b|\briver\b",
-    "probe-bet": r"試探下注|兩邊過|都沒打|兩人過牌|換我先打|主動領打|兩家都過|轉牌領打|過過|過牌後領打|check.{0,10}check|翻牌沒人打|雙方過牌|都過|過回來|過了回來|對手過回|沒打.*轉牌|check.?through|check.?back|\bx.?x\b",
-    "overcard": r"高張|高牌|超牌|over.?card|973[kt]|973.{0,25}(?:轉牌|下一張).{0,5}[kt]",
+    "probe-bet": r"試探下注|兩邊過|都沒打|兩人過牌|換我先打|主動領打|兩家都過|轉牌領打|過過|過牌後領打|check.{0,10}check|翻牌沒人打|雙方過牌|都過(?!了?.{0,5}(?:門檻|賠率))|過回來|過了回來|對手過回|沒打.*轉牌|check.?through|check.?back|\bx.?x\b",
+    "overcard": r"高張|高牌|超牌|都比.{1,6}(?:大|高)|over.?card|973[kt]|973.{0,25}(?:轉牌|下一張).{0,5}[kt]",
     "blank": r"空白|白板|blank|磚頭|9732|973.{0,25}(?:轉牌|下一張).{0,5}2",
     "double-barrel": r"第二[槍發砲炮]|兩槍|二槍|轉牌.*(?:又打|再打|繼續下注|再開)|double.?barrel|turn c.?bet",
     "check-raise": r"過牌.{0,18}加注|過加|反加|\bx/?r\b|check.?raise",
@@ -47,7 +47,7 @@ _TERMS = {
     "srp": r"單次加注池|單加注池",
     "geometry": r"幾何|等比例|同一比例|固定(?:底池)?比例|相同(?:比例|百分比)|同樣比例|每街.*(?:比例|打光|防守)|跟到底|(?:打|分)兩街.*(?:河牌|倍池)|(?:兩|三|2|3|多)街.*(?:打光|打完|推光|推完|幾成池|全下|防守)|碼池比|spr|geometric|pot geometry|j66|q44",
     "pot-odds": r"底池賠率|賠率門檻|(?:被推|全下|jam).{0,8}(?:差額|補多少|賠率)|幾趴能跟|被推到|全下加到|(?:補|跟).{0,8}(?:夠|值得|勝率)|pot odds|required equity|打平|回本|(?:所需|需要|夠不夠|多少|最低|至少|幾趴|幾成).{0,8}(?:勝率|權益|equity)|(?:勝率|權益).{0,6}(?:門檻|幾成|多少)|(?:跟注|跟了).{0,8}(?:划算|幾成|比例|賠率|夠不夠)",
-    "equity-realization": r"權益實現|勝率實現|賠率夠.*棄|有勝率.*實現|實現.*(?:權益|勝率)|隱含賠率|隱含勝率|反向隱含|(?:超過|過了|過得了).{0,5}(?:跟注|賠率)門檻|(?:權益|勝率).{0,8}(?:夠|高|卻).{0,10}(?:棄|丟)|k96",
+    "equity-realization": r"權益實現|勝率實現|都過了?.{0,6}(?:門檻|賠率)|賠率夠.*棄|有勝率.*實現|實現.*(?:權益|勝率)|隱含賠率|隱含勝率|反向隱含|(?:超過|過了|過得了).{0,5}(?:跟注|賠率)門檻|(?:權益|勝率).{0,8}(?:夠|高|卻).{0,10}(?:棄|丟)|k96",
     "bluff-ratio": r"(?:詐唬|bluff).{0,6}(?:比例|占比|比率|平衡|幾組)|(?:價值牌?|value).{0,6}(?:詐唬|bluff)|幾組(?:詐唬|純?空氣)|跟棄.*一樣|詐唬.*抓詐牌.*打平|bluff frequency|value to bluff",
 }
 STRONG = set("blind-vs-blind probe-bet tilt trainer aggregate-reports off-tree monotone "
@@ -114,7 +114,7 @@ def _focus(tags, text):
     if tags & {"geometry", "mdf"}:
         if re.search(r"j66|成對面|公對|堅果優勢|nut advantage", text):
             return "geometry-small"
-        if "probe-bet" in tags or "q44" in text:
+        if "q44" in text or ("probe-bet" in tags and re.search(r"超池|領打|試探下注|probe", text)):
             return "geometry-probe"
         return "geometry"
     if "equity-realization" in tags:
@@ -147,7 +147,7 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         return None
     if re.search(r"勝率調整|調整線|亮牌勝率|all.?in adj|歷史手牌|信賴區間|標準差|回撤|檔案格式|匯出|損失最多|損失最大|錯最多", text):
         return None
-    if re.search(r"按籌碼比例分|談.{0,6}(?:deal|分獎)|chip chop|(?:有機會|有加注機會).{0,16}(?:加|手|次).*?(?:分母|幾[%成趴])", text):
+    if re.search(r"團體錦標賽|團隊積分|隊伍積分|對照組|成效研究|按籌碼比例分|談.{0,6}(?:deal|分獎)|chip chop|(?:有機會|有加注機會).{0,16}(?:加|手|次).*?(?:分母|幾[%成趴])", text):
         return None
     if "monotone" in tags and re.search(r"(?:發|拿|翻|中|出).*?(?:花色|同花|單色|黑桃|紅心|梅花|方塊).{0,6}(?:機率|概率)", text):
         return None
@@ -155,13 +155,15 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         tags.add("leakage")
     if "satellite" in tags and re.search(r"蓋牌|棄牌|旁觀|沒參與", text) and re.search(r"打光|出局|撞|全下", text):
         tags.add("leakage")
+    if "flop" in tags and "hj" in tags and "3bet" in tags and re.search(r"整個範圍|全範圍|偏小", text):
+        tags.add("off-tree")
     if "pko" in tags and "bounty-power" not in tags and re.search(
         r"(?:推|全下|all.in).*(?:平跟|只跟|跟住|flat)|(?:平跟|只跟).*(?:再推|全下|推回)", text
     ):
         tags.add("isolation")
     if re.search("錦標賽獎金|獎金期望值|獎金 ev|期望獎金", text) and "chip-ev" not in tags:
         tags.add("icm")
-    if "q95" in text and "mtt" in formats and "chip-ev" not in tags:
+    if ("q95" in text or re.search(r"固定翻前範圍.*(?:大注|小注|下注|尺寸)", text)) and "mtt" in formats and "chip-ev" not in tags:
         tags.update(("flop", "icm"))
     if "river" in tags and re.search(r"(?:詐唬|bluff).*適合抓|只贏(?:詐唬|bluff).*哪手", text):
         tags.add("bluff-catching")

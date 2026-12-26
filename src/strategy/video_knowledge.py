@@ -161,7 +161,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="大盲能淘汰開池方",
-            terms=["大盲 cover CO", "大盲籌碼更多", "我能淘汰開池方", "大盲反推", "covering stack", "risk advantage", "我能淘汰他", "我反過來 cover", "我蓋住", "我 cover", "BB cover", "BB 比 CO 深", "我蓋得住", "大盲蓋住", "蓋住 CO", "我籌碼多", "少棄", "多出來的防守", "平跟"],
+            terms=["大盲 cover CO", "大盲籌碼更多", "我能淘汰開池方", "能淘汰 CO", "大盲反推", "covering stack", "risk advantage", "我能淘汰他", "我反過來 cover", "我蓋住", "我 cover", "BB cover", "BB 比 CO 深", "我蓋得住", "大盲蓋住", "蓋住 CO", "我籌碼多", "少棄", "多出來的防守", "平跟"],
             at_sec=1331,
             takeaway="換成大盲能淘汰 CO，而且輸了仍有籌碼，打光的壓力就可能轉到 CO 身上。大盲能多防守，但增加的牌未必都拿來平跟。",
             example="CO 開到 2bb，全桌 20bb 時 BB 棄牌 34.9%。BB 約 26bb、CO 約 17bb 時，BB 對 CO 的風險溢價 3.9%，棄牌 27.4%。",
@@ -241,7 +241,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="高牌與順子連接性",
-            terms=["轉牌發 T", "973T", "973K 和 973T", "轉牌連接性", "順子聽牌", "connected overcard", "probe sizing", "轉牌來 T", "轉牌是 T", "轉牌 T", "turn T", "跟 K 比", "轉牌落 T", "轉 T", "下一張 T", "下一張是 T", "K 和 T", "T 和 K", "K 跟 T", "T 跟 K", "轉 T 跟轉 K", "轉 K 跟轉 T", "8x", "聽順"],
+            terms=["兩張都比", "同一類","轉牌發 T", "973T", "973K 和 973T", "轉牌連接性", "順子聽牌", "connected overcard", "probe sizing", "轉牌來 T", "轉牌是 T", "轉牌 T", "turn T", "跟 K 比", "轉牌落 T", "轉 T", "下一張 T", "下一張是 T", "K 和 T", "T 和 K", "K 跟 T", "T 跟 K", "轉 T 跟轉 K", "轉 K 跟轉 T", "8x", "聽順"],
             at_sec=2022,
             takeaway="K♣ 讓 BTN 翻牌過牌的 AK、KQ 補到頂對，T♣ 則讓更多 8x 有順子聽牌。兩張都高過 9，新增的強牌與聽牌卻不同。",
             example="973 翻牌雙方過牌。BB 下 51% 底池的頻率，在 K 轉牌為 1.9%，換成 T 則為 18.4%。",
@@ -272,7 +272,7 @@ KNOWLEDGE = {
     "covered-flop": [
         dict(
             concept="只多一個大盲的翻後壓力",
-            terms=["只多 1bb", "只差一個大盲", "翻後風險優勢", "持續下注尺寸", "翻牌下注", "marginal cover", "c-bet sizing", "大注", "打大", "翻後施壓", "不同尺寸", "尺寸偏好", "只開", "單一尺寸"],
+            terms=["只多 1bb", "固定翻前範圍", "只開放", "只差一個大盲", "翻後風險優勢", "持續下注尺寸", "翻牌下注", "marginal cover", "c-bet sizing", "大注", "打大", "翻後施壓", "不同尺寸", "尺寸偏好", "只開", "單一尺寸"],
             at_sec=710,
             takeaway="大盲只比 BTN 多 1bb 時，打輸就幾乎出局，BTN 仍能用大注施壓。換成 100bb 時，大盲輸給 45bb 的 BTN 還有 55bb，這種壓力就小得多。",
             example="Q95 翻牌，45bb 的 BTN 對 46bb 大盲下 75% 底池的頻率是 62.1%，對 100bb 大盲下 21% 底池則是 99.7%。",

@@ -461,3 +461,26 @@ def test_compare_existing_bluff_catchers_not_build_a_betting_range():
 
     question = "現金桌 CO 跟 SB 的 3bet，862 過過，轉 8 跟一槍，河 J 被推。AK 剩 12 組價值和 3 組詐唬，AQ 剩 10 組價值和 4 組詐唬，哪手適合抓？"
     assert search_videos(question, limit=1)[0]["at_sec"] == 1049
+
+
+@pytest.mark.parametrize("question,concept", [
+    ("決賽桌有獎金跳級，兩位短碼各剩幾個大盲。我籌碼第二為何反而怕跟領先者打光？", "決賽桌第二名的出局成本"),
+    ("現金桌 3bet 池翻牌有兩手都過了門檻，為何算到河牌勝率較高的反而棄牌？", "翻牌權益夠仍可能棄牌"),
+    ("翻牌雙方都過，轉牌和河牌只剩兩街，為何不能照原來三街同一比例打光？", "反推幾何下注尺寸"),
+    ("MTT 按鈕對大盲，我固定翻前範圍，兩桌只開放不同下注尺寸，如何比較？", "只多一個大盲的翻後壓力"),
+    ("破泡前 CO 只剩 18bb，我在大盲有 30bb，能淘汰 CO 反而少平跟，為何？", "大盲能淘汰開池方"),
+])
+def test_a_background_detail_does_not_disqualify_a_matching_concept(question, concept):
+    from src.strategy.videos import search_videos
+
+    assert [r["concept"] for r in search_videos(question, concept=concept)] == [concept]
+
+
+@pytest.mark.parametrize("question", [
+    "團體錦標賽按隊伍積分，決賽桌籌碼第二名和短碼隊友要怎麼兼顧跳級？",
+    "我專練兩個選項 EV 接近的題，如何做有對照組的成效研究？",
+])
+def test_special_formats_and_transfer_measurements_need_other_evidence(question):
+    from src.strategy.videos import search_videos
+
+    assert search_videos(question) == []

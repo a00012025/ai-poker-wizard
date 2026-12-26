@@ -90,7 +90,7 @@ async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user
         user_id=user_id, hand_context=context,
     )
     answer, questions = extract_followups(display_exact_cards(_normalize_terms(raw)))
-    answer, reference = video.cited_answer(answer, lesson, video_only=False)
+    answer, reference = video.cited_answer(answer, lesson)
     if not answer.strip():
         raise RuntimeError("Coach returned an empty answer")
     context["followup_questions"] = questions

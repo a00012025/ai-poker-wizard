@@ -90,11 +90,13 @@ def _compatible(clip, study):
         return False
     if "probe-bet" in available and re.search(r"單色|三同花|雙同花|四同花", study.text):
         return False
-    if study.focus != clip["key"]:
-        # A chosen name must respect the pot, street and decision just as a local hit does.
-        # Generic study methods and calculations use the subject detected in _focus.
-        if not study.required <= available or (tags & CONTEXT) - available:
-            return False
+    # Explicit choices may clarify which street or stack is the subject.
+    # Never let them change a stated pot type or turn texture.
+    pots = {"srp", "3bet-pot", "4bet-pot", "limped-pot"}
+    if available & pots and (tags & pots) - available:
+        return False
+    if "probe-bet" in available and (tags & {"blank", "overcard"}) - available:
+        return False
     return True
 
 
@@ -113,6 +115,8 @@ def _rank(study: StudyQuery):
             continue
         if available & {"trainer", "tilt"}:
             # General phrases like "next time" and "close" only rank inside a chosen topic.
+            continue
+        if not study.required <= available or (tags & CONTEXT) - available:
             continue
         if "pko" in available and "pko" not in tags:
             continue

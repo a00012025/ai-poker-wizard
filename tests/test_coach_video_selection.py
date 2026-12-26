@@ -59,3 +59,28 @@ def test_live_or_non_study_questions_never_send_a_routing_request(q):
     asyncio.run(run_evidence_chat(workflow_deps(session), 4, q))
     assert len(client.responses.create.await_args_list) == 1
     assert "影片教材" not in client.responses.create.await_args.kwargs["input"]
+
+
+@pytest.mark.parametrize("replacement", [
+    "Q 會讓 Qx 補到頂對，9 會讓 7x 多出順子聽牌。\n[原片]",
+    "影片建議 87 一律下注。\n[原片]",
+    TimeoutError(),
+])
+def test_unsupported_detail_gets_one_bounded_chance_to_apply_the_explanation(replacement):
+    from src.strategy.videos import concept_catalog
+
+    q = "MTT 按鈕開大盲跟，862 翻牌雙方過牌，轉牌 Q 和 9 都很高，怎麼分開看？"
+    names = [name for row in concept_catalog() for name in row["concepts"]]
+    client = _client(str(names.index("高牌與順子連接性") + 1), "影片建議 87 一律下注。\n[原片]", replacement)
+    session = PokerSession(client=client)
+    session.histories[4] = [("user", "舊的私人記錄")]
+    reply = asyncio.run(run_evidence_chat(workflow_deps(session), 4, q))
+    assert "87 一律" not in reply and reply.endswith("&t=2022s")
+    assert len(client.responses.create.await_args_list) == 3
+    repair = client.responses.create.await_args.kwargs
+    assert repair["input"] == q and "舊的私人記錄" not in repair["instructions"]
+    assert "tools" not in repair and repair["store"] is False
+    if isinstance(replacement, str) and "Qx" in replacement:
+        assert reply.startswith("Q 會讓 Qx")
+    else:
+        assert "AK、KQ" in reply

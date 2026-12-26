@@ -134,8 +134,8 @@ def workflow_deps(session) -> WorkflowDeps:
                 chat_id=chat_id, hand_id=getattr(session, "last_hand_ids", {}).get(chat_id), **payload,
             )
 
-    async def choose_study_concept(instructions, question, usage_acc):
-        # A failed optional lookup should never enter the narrator's retry loop.
+    async def study_response(instructions, question, usage_acc):
+        # The selector and a possible grounded rewrite have their own short deadline.
         response = await session._openai_coach_client.responses.create(
             model=session.coach_narrator_model, instructions=instructions, input=question,
             reasoning={"effort": "low"}, text={"verbosity": "low"},
@@ -147,7 +147,7 @@ def workflow_deps(session) -> WorkflowDeps:
 
     mcp = coach_mcp(session)
     return WorkflowDeps(
-        choose_study_concept=choose_study_concept,
+        study_response=study_response,
         get_hand_context=session.hand_contexts.get,
         build_evidence_context=lambda chat_id: coach_context.compact_evidence(
             session.hand_contexts.get(chat_id), getattr(session, "last_hand_ids", {}).get(chat_id, "unknown"),
