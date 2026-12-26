@@ -1,10 +1,20 @@
-import {classes,handFrequency} from './hand-classes.js';
+import {classes,classSize,handFrequency} from './hand-classes.js';
 import {actionKind} from './strategy-profile.js';
+
+// Only compare the first voluntary action outside the blinds. A 3bet or
+// a limp followed by a raise must never be reported as an opening range.
+function unopened(node){
+  const seat=node.positions?.indexOf(node.actor);
+  return seat>=0&&seat<node.positions.length-2&&node.street==='preflop'&&!node.board&&
+    node.line?.[0]===Array(seat).fill('F').join('-')&&
+    node.actions.every(a=>a.code==='F'||a.code.startsWith('R'));
+}
 
 function actionWeights(node,kind){
   const {mass,hands,actions}=node??{};
   if(!Array.isArray(mass)||mass.length!==classes.length||!hands||!Array.isArray(actions))return null;
-  const selected=actions.map(a=>actionKind(a)===kind);
+  if(kind==='open'&&!unopened(node))return null;
+  const selected=actions.map(a=>kind==='open'?a.code.startsWith('R'):actionKind(a)===kind);
   if(!selected.includes(true))return null;
 
   return (hand,i)=>{
@@ -13,16 +23,33 @@ function actionWeights(node,kind){
     const detail=hands[hand],reach=detail?detail.reach:0;
     if(!Number.isSafeInteger(mass[i])||mass[i]<0||!Number.isFinite(reach)||reach<0||
        Math.abs(mass[i]-reach*100)>.500001)return null;
-    if(!reach)return {reach:0,count:0};
+    if(!reach)return kind==='open'?null:{reach:0,count:0};
     const freq=handFrequency(hand,detail);
     if(!Array.isArray(freq)||freq.length!==actions.length)return null;
-    let rate=0;
+    let rate=0,total=0,jam=0;
     for(let j=0;j<freq.length;j++){
       if(!Number.isFinite(freq[j])||freq[j]<0||freq[j]>1)return null;
       if(selected[j])rate+=freq[j];
+      total+=freq[j];
+      if(actions[j].jam)jam+=freq[j];
+    }
+    if(kind==='open'){
+      // Every class is intact before its own first action. Independent
+      // rounding of raise and shove cannot make 12 combos into 12.0012.
+      if(Math.abs(total-1)>.00005)return null;
+      const size=classSize(hand);
+      return {reach:size,count:size*(rate/total),jam:jam/total};
     }
     return {reach,count:reach*rate};
   };
+}
+
+export function overlapParts(a,b){
+  const common=Math.min(a,b);
+  // Adding individual sizes can be a few floating-point units off the
+  // same total in a single action. Keep even the smallest real excess.
+  if(Math.abs(a-b)<=4*Number.EPSILON*Math.max(a,b))return {common,lost:0,added:0};
+  return {common,lost:a-common,added:b-common};
 }
 
 // Compare absolute action mass within each class. Both the starting ranges
@@ -34,12 +61,18 @@ export function actionOverlap(before,after,kind){
   for(const [i,hand] of classes.entries()){
     const a=left(hand,i),b=right(hand,i);
     if(!a||!b)return null;
-    result.common+=Math.min(a.count,b.count);
-    result.lost+=Math.max(a.count-b.count,0);
-    result.added+=Math.max(b.count-a.count,0);
+    const {common,lost,added}=overlapParts(a.count,b.count);
+    result.common+=common;
+    result.lost+=lost;
+    result.added+=added;
     result.before+=a.count;
     result.after+=b.count;
-    result.rows.push({hand,before:a.count,after:b.count,beforeReach:a.reach,afterReach:b.reach});
+    const row={hand,before:a.count,after:b.count,beforeReach:a.reach,afterReach:b.reach};
+    if(kind==='open'){
+      row.beforeJam=a.jam;
+      row.afterJam=b.jam;
+    }
+    result.rows.push(row);
   }
   return result;
 }

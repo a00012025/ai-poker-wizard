@@ -66,6 +66,14 @@ def collect(source, owner, line, checked, actor):
         or abs(float(game["pot"]) - line["potBb"]) > 0.001
     ):
         return {"status": "mismatch"}
+    # A zero-reach check can still have a full action menu but no player values.
+    if any(
+        player[field] is None
+        for row in raw["solutions"]
+        for player in row["player_solutions"]
+        for field in ("ev", "eq", "eqr")
+    ):
+        return {"status": "incomplete"}
     data = report_view(raw, "", None, None, {}, None, None, True, 0, 1755)
     rows = data["rows"]
     if len({r["board"] for r in rows}) != 1755 or any(

@@ -76,9 +76,43 @@ export function eitherPlayerHas(responseId,knownCards,matches,action='C'){
 
 // Marginal chances conditional on both actions. Count the overlap once.
 export function holdingShares(responseId,knownCards,matches,action='C'){
-  const {a,b,cards,total}=dealsAfterOpen(responseId,knownCards,action);
+  return shares(dealsAfterOpen(responseId,knownCards,action),matches);
+}
+
+function shares({a,b,cards,total},matches){
   const hit=h=>h.mass>0&&matches(h.name,cards[h.i]+cards[h.j]);
   const x=a.filter(hit),y=b.filter(hit);
   const opener=joint(x,b,'mass')/total,response=joint(a,y,'mass')/total,both=joint(x,y,'mass')/total;
   return {opener,response,both,either:opener+response-both};
+}
+
+// The known hand opened. The other two players have now 3bet and cold
+// called. Their action weights must be conditioned on legal joint deals.
+function dealsAfterColdCall(raiseId,callId,hero){
+  const raise=nodes[raiseId],call=nodes[callId];
+  const code=call.line[0].slice(raise.line[0].length+1);
+  const cards=deck.filter(c=>!hero.includes(c));
+  if(!call.line[0].startsWith(raise.line[0]+'-')||!/^R\d+(\.\d+)?$/.test(code)||
+    hero.length!==4||cards.length!==deck.length-2)throw Error('Invalid cold call '+callId);
+  const a=holdings(raiseId,cards,code).filter(h=>h.mass>0);
+  const b=holdings(callId,cards,'C').filter(h=>h.mass>0);
+  const total=joint(a,b,'mass');
+  if(!total)throw Error('No legal cold call '+callId);
+  return {a,b,cards,total};
+}
+
+export function eitherAfterColdCall(raiseId,callId,hero,matches){
+  return shares(dealsAfterColdCall(raiseId,callId,hero),matches).either;
+}
+
+// Index by the number of cards of the opener's pocket pair rank left in
+// the deck. The two opponents hold four cards between them.
+export function livePairCards(raiseId,callId,hero){
+  if(hero[0]!==hero[2])throw Error('Expected a pocket pair '+hero);
+  const {a,b,total}=dealsAfterColdCall(raiseId,callId,hero);
+  const count=h=>Number(h.name[0]===hero[0])+Number(h.name[1]===hero[0]);
+  const a0=a.filter(h=>!count(h)),b0=b.filter(h=>!count(h));
+  const two=joint(a0,b0,'mass');
+  const one=joint(a0,b.filter(h=>count(h)===1),'mass')+joint(a.filter(h=>count(h)===1),b0,'mass');
+  return [Math.max(0,total-two-one)/total,one/total,two/total];
 }

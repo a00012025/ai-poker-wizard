@@ -1,6 +1,24 @@
 import {classes,classSize,handClass,ranks} from '../../hand-classes.js';
+import nodes from '../../data.js';
+import {comboWeight} from '../../third-weights.js';
 
 const deck=[...ranks].flatMap(rank=>[...'shdc'].map(suit=>rank+suit));
+
+// The earlier action selects the first player's range. A subset instead asks
+// what fraction of the specified response comes from the named hand classes.
+export function afterAction(first,action){
+  const opener=nodes[first],index=opener.actions.findIndex(a=>a.code===action);
+  const previous=h=>comboWeight(h,opener.hands[h],index);
+  return (hole,id,code,subset)=>{
+    const n=nodes[id],i=n.actions.findIndex(a=>a.code===code);
+    const mass=right=>pairedMass(hole,previous,right);
+    const play=h=>comboWeight(h,n.hands[h],i);
+    const part=subset?mass(h=>subset.includes(h)?play(h):0):mass(play);
+    const total=subset?mass(play):mass(h=>n.hands[h].reach);
+    if(!(total>0&&Number.isFinite(part)))throw Error('No response after '+first+' / '+id);
+    return +(100*part/total).toFixed(2);
+  };
+}
 
 // Number of legal ordered deals to two seats once hero's cards are fixed.
 // Each callback gives counts for an entire hand class before card removal.

@@ -1,5 +1,7 @@
 """Final table configurations and matched pressure paths through a regular MTT."""
 
+from math import isfinite
+
 from src.hands.position_constants import POSITION_ORDER
 from src.post_session.pressure import icm_pressure
 from src.post_session.solution_search import mode_stacks_bb
@@ -49,6 +51,54 @@ def configurations(catalog, *, include_ids=()):
         chosen,
         key=lambda row: (not row[0]["track"], row[0]["remaining"], -row[0]["field"]),
     )
+
+
+def outside_stacks(table, mode):
+    """Remove each seated player once from the pre-ante field."""
+    seats = list(map(float, mode["stacks"]))
+    outside = list(map(float, mode["info"]["all_stacks"]))
+    if (
+        len(outside) != table["remaining"] or len(outside) <= len(seats)
+        or not all(isfinite(s) and s > 0 for s in outside)
+    ):
+        raise ValueError(f"Missing field count or stacks at {table['id']}")
+    for stack in seats:
+        if stack not in outside:
+            raise ValueError(f"Seat missing from field at {table['id']}")
+        outside.remove(stack)
+    return outside
+
+
+def bubble_fields(catalog, ids):
+    """Compare the other tables without silently treating tied stacks as shorter.
+
+    all_stacks includes our eight seats before antes. A 4bb stack on our
+    diagrams starts with 4.125bb and folds its big blind with 3bb remaining.
+    """
+    result = {}
+    schedules = set()
+    for table, family, mode in configurations(catalog, include_ids=ids):
+        key = table["id"]
+        if key not in ids:
+            continue
+        info = family["info"]
+        schedule = info["tournament_data"]["tournament_structure"]["id"]
+        ante = float(info["ante"])
+        if not schedule or key in result or table["field"] != 1000 or ante != .125:
+            raise ValueError(f"Unexpected tournament structure at {key}")
+        schedules.add(schedule)
+        seats = list(map(float, mode["stacks"]))
+        outside = outside_stacks(table, mode)
+        result[key] = {
+            "stacks": table["stacks"],
+            "outside": len(outside),
+            "shortest": sorted(outside)[:5],
+            "shorter": [sum(s < stack for s in outside) for stack in seats],
+            "underThree": sum(s < 3 for s in outside),
+        }
+    if len(schedules) != 1 or result.keys() != set(ids):
+        raise ValueError("Missing table or mixed payout schedules")
+    return result
 
 
 def table_summary(table, data, family, mode):

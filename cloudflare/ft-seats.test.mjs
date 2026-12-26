@@ -116,6 +116,24 @@ test('2bb and 2.1bb responses match the two ChipEV baselines before comparing pa
   charts('leader',[[11.32,13.53,13.53,11.32],[37.17,43.39,35.07,41.2],[99.83,0,100,31.23],[2.49,12.08,10.97,4.6],[.00129,-.00109,.00901,.00571],[52.41,56.17,3.33,16.18],[0,100,78.82,37.06],[41.11,41.49,42.64,43.23]]);
 });
 
+test('calling a small open leaves chips for the flop in the blind rotation examples',()=>{
+  const six=article('six'),leader=article('leader'),ace=article('ace-queen');
+  for(const [l,id,hand,text] of [
+    [six,'br-as20-LJ-R2-F-F-F-F','77',six.sections[3].paragraphs.join('')],
+    [six,'ft-7965-LJ-BB-R2','A2o',six.sections[3].paragraphs.join('')],
+    [six,'ft-17530-LJ-BB-R2','A2o',six.sections[5].paragraphs.join('')],
+    [leader,'ft-17532-CO-BB-R2p1','22',leader.feedback+leader.sections[5].paragraphs.join('')],
+    [ace,'ft-17638-SB-BB-R2','K8o',ace.sections[5].paragraphs[0]],
+  ]){
+    const reply=nodes[id],open=nodes[reply.parent],size=reply.line[0].split('-').find(a=>a.startsWith('R'));
+    assert.ok(l.nodeIds.includes(id));
+    assert.equal(open.actions.find(a=>a.code===size).jam,false,id);
+    assert.ok(reply.depth>Number(size.slice(1)));
+    assert.equal(reply.hands[hand].freq[reply.actions.findIndex(a=>a.code==='C')],1,id);
+    assert.doesNotMatch(text,/跟注全下/,id);
+  }
+});
+
 test('CO can commit just 20bb when covering all remaining players and must risk 40bb after the rotation',()=>{
   charts('cover',[[4.63,17.77,10.85,15.12],[29.55,34.34,32.04,29.82],[100,1.91,.04,100],[100,0,100,100],[.00713,-.4335,-.00045,.00847],[23.81,65.77,16.25,2.34],[-.03935,-.01578,-.00035,.00026,.01557],[37.96,30.92,24.92],[-.18193,.05384,.07155,.08519]]);
   assert.deepEqual(article('cover').nodeIds.slice(0,4).filter((_,i)=>i%2===0).map(id=>nodes[id].actions.find(a=>a.jam).code),['R20','R40']);

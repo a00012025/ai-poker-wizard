@@ -15,9 +15,14 @@ import {denialText} from './denial.js';
 import {replyPairText} from './reply-pair-study.js';
 import {rangeSwapText} from './range-swap-study.js';
 import {openingPairText} from './opening-pair-study.js';
+import {jamShiftText} from './jam-shift-study.js';
+import {threeWayText} from './three-way.js';
+import {buttonPrizeText} from './button-prize.js';
+import {openingOverlapText} from './opening-overlap-study.js';
 import {sectionsOf,unitSection} from './lesson-sections.js';
 import {lessonStudy} from './lesson-study.js';
 import {foldDetails,foldSource} from './fold-window.js';
+import {splitDetails} from './split-window.js';
 import {boardLessonText} from './board-lesson.js';
 import {readingTracks,chapters,articleById,neighbors,nextLabel,unitPosition,openingTrack} from './catalog.js';
 import {directory,listing} from './directory.js';
@@ -30,6 +35,7 @@ import {experiments} from './experiments.js';
 import {visualText} from './visual-text.js';
 import {actionLabel,frequencyText as pct} from './evidence.js';
 import {handFrequency} from './hand-classes.js';
+import {historyText,boardText} from './notation.js';
 import nodes from './data.js';
 
 export function articleText(entry,study=lessonStudy(entry.lesson)){
@@ -39,17 +45,23 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   const link=a=>'['+a.title+']('+base+'/lesson/'+a.id+'.md)';
   const parts=['# '+l.title,
     ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+(section?' ／ '+section.title:'')+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
-    l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
-  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy,openingPair,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
+    l.tags.join(' · '),l.intro,
+    ...(l.flopLead?[l.flopLead.hero+' 視角 · '+(l.holding?boardText(l.holding)+' · ':'')+historyText(l.flopLead)]:[]),
+    '## '+l.question,l.feedback];
+  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
       if(chart&&i===(chart.after??0)){
         const details=chart.folds?foldDetails(chart.folds):[];
         const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+displayUnit(chart.unit)+(details[k]??''));
-        parts.push('### '+chart.label,values.join('\n'),chart.insight);
+        parts.push('### '+chart.label,chart.splits?splitDetails(chart.splits):values.join('\n'),chart.insight);
       }
       if(openingPair&&i===afterSetup(paragraphs))parts.push(openingPairText(openingPair,base));
+      if(openingOverlap&&i===afterSetup(paragraphs))parts.push(openingOverlapText(openingOverlap));
+      if(jamShift&&i===afterSetup(paragraphs))parts.push(jamShiftText(jamShift));
+      if(threeWay&&i===afterSetup(paragraphs))parts.push(threeWayText(threeWay));
+      if(buttonPrize&&i===afterSetup(paragraphs))parts.push(buttonPrizeText(buttonPrize));
       if(rangeSwap&&i===afterSetup(paragraphs))parts.push(rangeSwapText(rangeSwap));
       if(impact&&i===afterSetup(paragraphs))parts.push(impactText(impact));
       if(suitMix&&i===afterSetup(paragraphs))parts.push(suitMixText(suitMix));

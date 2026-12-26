@@ -505,7 +505,7 @@ test('a sparse all-in can be reduced but never rendered as a zero-probability co
   assert.equal(await page.locator('[data-jam-mode]').count(),0);
 });
 
-test('the fold simulation changes one conditioning assumption at a time without re-solving the original decision',async t=>{
+async function showFoldLesson(t,id){
   const page=await browser.newPage({viewport:{width:320,height:810},reducedMotion:'reduce'});
   t.after(()=>page.close());
   await page.route('**/*',async route=>{
@@ -513,8 +513,26 @@ test('the fold simulation changes one conditioning assumption at a time without 
     await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
   });
   const root='https://ai-poker-wizard.app/study/';
-  const response=await page.goto(root+'lesson/jam-bunching');
+  const response=await page.goto(root+'lesson/'+id);
   assert.equal(response.status(),200);
+  return {page,root};
+}
+
+test('the outcome slider reprices ties and preserves that choice when fold information changes',async t=>{
+  const {page}=await showFoldLesson(t,'bubble-split-pair');
+  const tool=page.locator('.split-window');
+  const scores=()=>tool.locator('.split-line > div > b').allTextContents();
+  assert.deepEqual(await scores(),['48.27 分','50.76 分','48.95 分']);
+  await tool.getByRole('slider').press('End');
+  assert.equal(await tool.locator('output').textContent(),'100 分');
+  assert.deepEqual(await scores(),['48.95 分','51.39 分','52.24 分']);
+  await tool.getByRole('button',{name:'只看兩家'}).click();
+  assert.deepEqual(await scores(),['51.01 分','53.71 分','50.59 分']);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+test('the fold simulation changes one conditioning assumption at a time without re-solving the original decision',async t=>{
+  const {page,root}=await showFoldLesson(t,'jam-bunching');
   const tool=page.locator('.fold-window');
   const field=tool.locator('.fold-field');
   assert.equal(await field.locator('span').count(),8);

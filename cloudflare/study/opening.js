@@ -218,9 +218,13 @@ export function depthFigure(s){
   </figure>`;
 }
 
-export function exampleRows(rows,state){
-  if(!state?.menu)return rows;
-  return rows.concat(state.menu.slice(rows.length).map(id=>state.nodes[id]));
+export function exampleRows(rows,state,lead,holding){
+  const scenes=lead?[lead,...rows]:state?.menu?
+    rows.concat(state.menu.slice(rows.length).map(id=>state.nodes[id])):rows;
+  // Only the opening example is written for this particular hand. Other
+  // choices can reverse the seats or deal cards already in this holding.
+  if(!holding)return scenes;
+  return [{...scenes[0],holding},...scenes.slice(1)];
 }
 
 export function enableOpening(el,lesson,s,show,onChange){

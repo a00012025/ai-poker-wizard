@@ -3,9 +3,8 @@
 from math import isfinite
 
 from src.hands.position_constants import POSITION_ORDER
-from src.hands.preflop import replay_actors
 from src.solver.strategy import _player_info
-from src.study.branches import MULTI, BranchQueue
+from src.study.branches import MULTI, BranchQueue, preflop_state
 from src.study.cold_actions import ColdQueue, _check_details, _check_game, _check_node
 from src.study.expand_tables import Table, merge_details, prior_numbers, published_task
 from src.study.final_tables import _conditional
@@ -69,7 +68,7 @@ def _multi(task, table, old, raw):
     # Multi reports rounded class weights (e.g. 1.005) and conditional
     # strategies, even after SB completes. Never apply a Single Size BB
     # convention or normalize those weights to fit the previous action.
-    prior = replay_actors(task.line.split("-") if task.line else [], POSITION_ORDER)
+    prior = preflop_state(task.line, task.stacks).actors
     minimum = 0 if task.actor in prior else 0.99
     if not all(minimum <= x <= 1.01 for x in _player_info(raw, task.actor)["range"]):
         raise ValueError(f"Invalid Multi reach at {task.id}")

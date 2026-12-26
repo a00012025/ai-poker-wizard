@@ -36,6 +36,15 @@ export const tableStyle=`
 .pocket b:first-child{transform:rotate(-6deg)}
 .pocket b:last-child{transform:rotate(5deg)}
 .pocket{gap:5px}
+.snapshot:has(.hero-holding){padding-bottom:clamp(46px,10cqi,54px)}
+.hero-holding{position:absolute;top:100%;left:50%;translate:-50%;pointer-events:none}
+.hero-holding .fx-cards{gap:3px;padding:0}
+.hero-holding .fx-cards>span{width:clamp(31px,8cqi,39px);height:clamp(43px,10cqi,51px);border-radius:4px}
+.hero-holding .fx-cards>span:first-child{transform:rotate(-6deg)}
+.hero-holding .fx-cards>span:last-child{transform:rotate(6deg)}
+.hero-holding .fx-cards b{font-size:clamp(18px,4cqi,21px)}
+.hero-holding .fx-cards i{font-size:15px}
+.hero-holding:not([hidden])~.seat-hands .p5{visibility:hidden}
 .place,.card-pair,.turn-light{position:absolute;translate:-50% -50%;width:var(--seat-w);height:var(--seat-h)}
 .p0,.p1,.p2{top:var(--row)}
 .p4,.p5,.p6{top:calc(100% - var(--row))}

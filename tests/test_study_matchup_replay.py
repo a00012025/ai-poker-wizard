@@ -47,6 +47,19 @@ def boards():
     return list(catalog.values())
 
 
+@pytest.mark.parametrize("seat",["CO","BTN"])
+def test_complete_action_grid_without_player_values_is_not_a_full_report(boards,seat):
+    from src.study.matchup_replay import verified_side
+
+    sample = proof(boards, 1)
+    row = sample["response"]["solutions"][0]
+    next(p for p in row["player_solutions"] if p["position"] == seat).update(
+        ev=None, eq=None, eqr=None
+    )
+    sample["result"] = {"status": "incomplete"}
+    assert verified_side(LINE, 1, sample) == {"actor": "BTN", "status": "incomplete"}
+
+
 def game_point(checked, line):
     seats = ("BB", "BTN") if line["defender"] == "BB" else ("CO", "BTN")
     actor, other = seats[checked], seats[1 - checked]

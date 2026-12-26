@@ -5,6 +5,8 @@ const labels={0:'只看兩家',4:'前四家',6:'全部六家'};
 const uncertainty=x=>x.margin?'抽樣誤差約 ±'+(100*x.margin).toFixed(4)+'%':'兩家底牌固定後，逐一計算全部公共牌';
 
 export function foldSource(lesson){
+  if(lesson.foldedCards)
+    return '各位置的行動與獎金 EV 來自 GTO Wizard。考慮其他人棄牌後的攤牌勝率、平分與出局機率，以及身後有人跟注的機會，由本站獨立試算。無法據此確認解庫怎麼處理其他玩家的底牌。';
   if(lesson.sections.some(s=>s.chart?.folds))
     return '各位置的行動頻率與原解 EV 來自 GTO Wizard。棄牌對勝率和跟注盈虧的影響由本站獨立試算，無法據此確認解庫如何處理暗牌。';
 }
@@ -43,7 +45,7 @@ export function foldWindow(models,hand='AJo',seat='BTN',opener='CO'){
     </div>
     <div class="fold-field">${lineup(opener,seat,first.count,hand)}</div>
     <output aria-live="polite">${result(first)}</output>
-    <small>兩種情況下，前面六家都已經棄牌。「未知」表示試算時把他們的底牌當成隨機兩張，忽略蓋牌透露的資訊。</small>
+    <small>這手牌另外六家都已經棄牌。選「未知」時，試算把他們各自的底牌當成隨機兩張，忽略棄牌透露的資訊。</small>
   </div>`;
 }
 

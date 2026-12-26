@@ -46,6 +46,21 @@ test('every pinned equity example opens the named holding for the acting side',a
   assert.deepEqual(invalid,[]);
 });
 
+test('every lesson matchup shares a report that opens on the same decision and board family',async()=>{
+  const {lessonStudy}=await import('./study/lesson-study.js');
+  const {reportPreset}=await import('./study/links.js');
+  const {matchups}=await import('./study/matchups.js');
+  for(const {lesson} of articleById.values()){
+    if(!lesson.matchup)continue;
+    const {controls,report}=lessonStudy(lesson);
+    const state=reportPreset(report.replace('report/','matchups/'));
+    assert.deepEqual(state,{metric:'bet',...lesson.matchup},lesson.id+' '+report);
+    const panel={};
+    matchups(panel,controls.matchup);
+    assert.ok(panel.innerHTML.includes('data-link="/study/'+report+'"'),lesson.id);
+  }
+});
+
 test('Instructional passages explain the decision directly, outside quoted thoughts and first-person hand histories',()=>{
   const asides=[];
   for(const {lesson:l,kind} of articleById.values()){

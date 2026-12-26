@@ -10,11 +10,13 @@ import pytest
 from scripts.study_equity import _cache_path
 from src.post_session.aggregate_report import _flop_key
 from src.solver.strategy import combo_index_for_hand
-from src.study.matchup_replay import InvalidReport, replay
+from src.study.matchup_replay import InvalidReport, depth_worklist, replay
 from tests import test_study_matchup_replay as aggregate
+from tests import test_study_matchups as matchups
 from tests.test_study_priced_replies import raw_node
 
 boards = aggregate.boards
+depth_tables = matchups.depth_tables
 
 LINE = {
     "depth": 50,
@@ -104,6 +106,145 @@ def run(sample, nodes):
         )
 
     return supplement(jobs, base, nodes, {1: packet}.get, load)
+
+
+def test_unreached_boards_can_have_actions_but_no_player_values(sample, nodes, boards):
+    # 17bb UTG vs BB, IP after check. Both action fields are present even when
+    # player totals omit boards on which the opponent never checks.
+    expected, gaps = run(sample, nodes)
+    assert expected and not gaps
+    packet = aggregate.proof(boards, 1, LINE)
+    packet["result"] = {"status": "incomplete"}
+    raw = packet["response"]
+    for row in raw["solutions"]:
+        if _flop_key(row["name"]) in {_flop_key(b) for b in MISSING}:
+            for player in row["player_solutions"]:
+                player.update(ev=None, eq=None, eqr=None)
+    sample[2].update(packet)
+    assert run(sample, nodes) == (expected, {})
+
+    # The action footer uses all 22,100 flops, even the two excluded orbits.
+    for field in ("action_totals", "filtered_action_totals"):
+        raw[field][0]["frequency"] = round(1140 / 22084, 6)
+    assert run(sample, nodes) == ({}, {1: "unverified"})
+
+
+def test_one_seat_missing_one_metric_does_not_prove_a_zero_check(sample, nodes, boards):
+    sample[2].update(aggregate.proof(boards, 1, LINE))
+    sample[2]["result"] = {"status": "incomplete"}
+    for row in sample[2]["response"]["solutions"]:
+        if _flop_key(row["name"]) in {_flop_key(b) for b in MISSING}:
+            row["player_solutions"][0]["eq"] = None
+    assert run(sample, nodes) == ({}, {1: "unverified"})
+
+
+@pytest.mark.parametrize("i", [0, -2, 201, 332])
+def test_coverage_supplement_rejects_non_ip_job_numbers(depth_tables, i):
+    from src.study.check_reach import coverage_supplement
+
+    jobs = depth_worklist([], depth_tables, batch="coverage")
+    with pytest.raises(InvalidReport):
+        coverage_supplement(jobs, [], depth_tables, [i], None, None)
+
+
+def test_shared_board_export_rechecks_both_sides_and_uses_requested_order(
+    depth_tables, boards
+):
+    from src.study.check_reach import coverage_comparison
+
+    jobs = depth_worklist([], depth_tables, batch="coverage")
+    proofs, points = {}, {}
+    for number, board in [(202, "KhJh8h"), (192, "Th9h3h")]:
+        line, _ = jobs[number - 1]
+        proofs[number - 1] = aggregate.proof(boards, 0, line)
+        proofs[number] = _minus_mono(boards, line, board)
+        points[board] = _point_on(line, board)
+
+    def load(board, **_):
+        return points[board]
+
+    comparison = coverage_comparison(jobs, [], depth_tables, [202, 192], proofs.get, load)
+    assert comparison["routes"] == ["40/3bet/BTN/BB", "35/3bet/BTN/BB"]
+    assert comparison["groups"]["all"]["count"] == 22092
+    assert comparison["groups"]["mono"]["count"] == 1136
+    proofs[191]["actor"] = "BTN"
+    with pytest.raises(InvalidReport):
+        coverage_comparison(jobs, [], depth_tables, [202, 192], proofs.get, load)
+
+
+def _minus_mono(boards, line, board):
+    included = [b for b in boards if _flop_key(b) != _flop_key(board)]
+    ip = aggregate.proof(included, 1, line)
+    ip["result"] = {"status": "incomplete"}
+    for field in ("action_totals", "filtered_action_totals"):
+        for row, n in zip(ip["response"][field], (1140, 20956), strict=True):
+            row.update(frequency=round(n / 22096, 6), solved_action_count=1754)
+    return ip
+
+
+def _point_on(line, board):
+    point = spot(board)
+    point["game"] = dict(
+        aggregate.game_point(0, line)[0]["game"], board=board,
+        is_hand_spot_substitute=False,
+    )
+    return point
+
+
+def test_coverage_checkpoint_needs_both_reports_and_an_exact_zero_check(
+    boards, depth_tables, tmp_path
+):
+    from scripts.study_check_reach import main
+
+    jobs = depth_worklist([], depth_tables, batch="coverage")
+    line, side = jobs[201]
+    assert (line["depth"], line["opener"], line["defender"], side) == (
+        40, "BTN", "BB", 1
+    )
+    source = tmp_path / "reports"
+    points = tmp_path / "points"
+    for folder in (source, points):
+        folder.mkdir()
+    baseline, preview = tmp_path / "base.json", tmp_path / "result.json"
+    baseline.write_text("[]")
+    (source / "worklist.json").write_text(json.dumps(jobs))
+    oop = aggregate.proof(boards, 0, line)
+    (source / "201.json").write_text(json.dumps(oop))
+    board = "KhJh8h"
+    ip = _minus_mono(boards, line, board)
+    (source / "202.json").write_text(json.dumps(ip))
+    args = [
+        "--coverage-ip", "202", "--require-complete",
+        "--replay-dir", str(source), "--points-dir", str(points),
+        "--base", str(baseline), "--output", str(preview),
+    ]
+    with pytest.raises(SystemExit):
+        main(args)
+    assert not preview.exists()
+
+    params = dict(request(board), depth=40.125, preflop_actions=line["line"])
+    point = _point_on(line, board)
+    data = {"params": params, "is_null": False, "response": point}
+    path = _cache_path(points, params)
+    path.write_text(json.dumps(data))
+    main(args)
+    main([*args, "--verify"])
+    finished = preview.read_bytes()
+    pair = json.loads(finished)["40/3bet/BTN/BB"]
+    assert pair["matchup"]["oop"]["groups"]["all"]["bet"] == 5.18
+    assert pair["matchup"]["ip"] == {"status": "incomplete", "actor": "BTN"}
+    assert pair["scope"]["groups"]["all"]["count"] == 22096
+    assert pair["scope"]["excluded"][0]["board"] == board
+    data["params"]["depth"] = 50.125
+    path.write_text(json.dumps(data))
+    with pytest.raises(SystemExit):
+        main([*args, "--verify"])
+    data["params"]["depth"] = 40.125
+    path.write_text(json.dumps(data))
+    (source / "201.json").unlink()
+    with pytest.raises(SystemExit):
+        main(args)
+    assert preview.read_bytes() == finished
 
 
 def test_certified_scope_is_not_a_repaired_report(sample, nodes):

@@ -1,3 +1,4 @@
+import lessonActions from './lesson-actions.json' with {type:'json'};
 import turnFollowups from './turn-followups.json' with {type:'json'};
 import prices from './priced-replies.json' with {type:'json'};
 import approach from './approach-actions.json' with {type:'json'};
@@ -21,5 +22,5 @@ import fourbet from './fourbet.json' with {type:'json'};
 import blinds from './blinds.json' with {type:'json'};
 import squeeze from './squeeze.json' with {type:'json'};
 
-export const studySources=[base,duels,fourbet,blinds,squeeze,depths,continuations,tournament,benchmarks,foundations,knockouts,branches,fields,cold,approach,defences,further,finalActions,familyPoints,selectedFlops,prices,turnFollowups];
+export const studySources=[base,duels,fourbet,blinds,squeeze,depths,continuations,tournament,benchmarks,foundations,knockouts,branches,fields,cold,approach,defences,further,finalActions,lessonActions,familyPoints,selectedFlops,prices,turnFollowups];
 export default Object.assign({},...studySources);

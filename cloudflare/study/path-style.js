@@ -27,6 +27,31 @@ export const pathStyle=`
 .topic-rows b{font-weight:600;text-wrap:pretty}
 .topic-rows small{white-space:nowrap;margin-top:0}
 .topic-rows .lesson-no{font-size:15px}
+.hub-index{margin-top:18px}
+.hub-jump,.hub-heading{scroll-margin-top:132px}
+.hub-index summary{display:grid;align-items:center;grid-template-columns:3.2ch minmax(0,1fr) auto 16px;gap:13px;
+  padding:17px 8px;line-height:1.55;list-style:none}
+.hub-index summary::-webkit-details-marker{display:none}
+.hub-index summary small,.hub-index summary span,.hub-heading a{font-size:14px;white-space:nowrap;color:var(--dim)}
+.hub-index summary span{font-variant-numeric:tabular-nums}
+.hub-index summary b{font-weight:600;text-wrap:pretty}
+.hub-index summary svg:last-child{color:var(--dim)}
+.hub-index details[open]>summary svg:last-child{transform:rotate(90deg)}
+.hub-index details[open]>summary,.hub-index summary:hover,.hub-heading a:hover{color:var(--mint)}
+.hub-index details[open]>summary span,.hub-heading:target h2,.hub-heading:focus h3{color:var(--mint)}
+.hub-jump{background:var(--paper);border-radius:12px;padding-inline:10px}
+.hub-jump summary{padding-block:12px}
+.hub-jump nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:4px 12px;padding:0 6px 12px}
+.hub-jump nav a{border-top:1px solid var(--line);padding:10px 2px;line-height:1.55;font-size:15px}
+.hub-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:32px 0 6px}
+.hub-heading h2,.hub-heading h3{font-size:20px;line-height:1.45;margin:0}
+.hub-index .hub-heading a{min-height:40px;display:inline-flex;align-items:center;border:0;padding:6px 0}
+.hub-series{border-bottom:1px solid var(--line)}
+.hub-series p{color:var(--dim);margin:0 8px 16px;line-height:1.8;font-size:16px}
+.hub-series .topic-rows{padding-left:8px;margin-bottom:14px;border-left:2px solid var(--line)}
+.hub-series .topic-rows a{font-size:16px;min-height:46px;padding:12px;border:0;gap:10px}
+.hub-series .topic-rows b{font-weight:500}
+.hub-series .topic-rows svg{margin-left:auto;flex-shrink:0}
 @media(max-width:980px){.path-menu a{gap:10px;padding-inline:10px}}
 @media(max-width:760px){
   .study-paths{margin-top:18px}
@@ -42,6 +67,11 @@ export const pathStyle=`
   .path-clock{margin-inline:-10px;font-size:clamp(13px,3.9vw,16px)}
   .path-first{line-height:1.55;gap:10px;padding-block:12px}
   .topic-rows a{gap:10px;padding-inline:2px}
-  .topic-rows h3{font-size:17px;margin:22px 0 8px}
+  .hub-heading h3{font-size:17px}
+  .hub-index summary{gap:8px;padding-inline:0;font-size:16px}
+  .hub-index summary small,.hub-index summary span{font-size:13px}
+  .hub-heading h2{font-size:18px}
+  .hub-series p{margin-inline:0}
+  .hub-series .topic-rows a{padding-inline:4px;font-size:15px}
 }
 `;

@@ -52,10 +52,10 @@ function score(c, d, h, s) {
   return five[ranks];
 }
 
-function parse(text, label, blocked) {
+function parse(text, label, blocked, length = 4) {
   const isBoard = label === 'board';
   if (typeof text !== 'string') throw new TypeError(`Expected card string for ${label}`);
-  if (isBoard ? text.length !== 6 && text.length !== 8 : text.length !== 4) {
+  if (isBoard ? text.length !== 6 && text.length !== 8 : text.length !== length) {
     throw new RangeError(`Wrong number of cards for ${label}`);
   }
   const suits = [0, 0, 0, 0];
@@ -179,6 +179,18 @@ function replayHand(shared, holding) {
   cards.sort((a, b) => counts[b.rank] - counts[a.rank] || order(b) - order(a)
     || REPLAY_SUITS.indexOf(a.code[1]) - REPLAY_SUITS.indexOf(b.code[1]));
   return {value, hand: {category, best: cards.map(c => c.code).join('')}};
+}
+
+/** Rank a single complete deal. Unlike alternative opponents in showdownRates,
+ * all of these hands are dealt together and must be mutually disjoint. */
+export function showdownHands(board, holdings) {
+  const shared = parse(board, 'final board', [0, 0, 0, 0], 10);
+  const used = shared.slice();
+  return Object.fromEntries(Object.entries(holdings).map(([seat, cards]) => {
+    const hand = parse(cards, seat, used);
+    for (let i = 0; i < used.length; i++) used[i] |= hand[i];
+    return [seat, replayHand(shared, hand)];
+  }));
 }
 
 /** All 44 legal rivers with both hands exposed. Result is +1 for a hero win,

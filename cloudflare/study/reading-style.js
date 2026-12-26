@@ -11,6 +11,10 @@ import {denialStyle} from './denial-style.js';
 import {replyPairStyle} from './reply-pair-style.js';
 import {rangeSwapStyle} from './range-swap-style.js';
 import {openingPairStyle} from './opening-pair-style.js';
+import {jamShiftStyle} from './jam-shift-style.js';
+import {threeWayStyle} from './three-way-style.js';
+import {buttonPrizeStyle} from './button-prize-style.js';
+import {openingOverlapStyle} from './opening-overlap-style.js';
 import {openingStyle} from './opening-style.js';
 export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+familyTurnStyle+`
 .reader{
@@ -68,7 +72,11 @@ export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+famil
 }
 ${openingStyle}
 ${openingPairStyle}
+${openingOverlapStyle}
+${jamShiftStyle}
 ${handCompareStyle}
+${threeWayStyle}
+${buttonPrizeStyle}
 ${rangeSwapStyle}
 ${replyPairStyle}
 ${denialStyle}

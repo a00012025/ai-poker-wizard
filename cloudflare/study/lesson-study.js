@@ -27,7 +27,7 @@ export function lessonStudy(l){
   return {
     controls:{
       id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,approachStudy,examples,
-      spectrum,pressure,final:!!rotation,matchup:m,family,
+      spectrum,pressure,final:!!rotation,matchup:m,family,holding:l.holding,
     },
     turn:turnContext(l),
     compare:family||l.flopStudy?compareLesson(l):undefined,

@@ -8,7 +8,8 @@ from pathlib import Path
 from src.gtow.owner_token import bootstrap_owner_db_token
 from src.post_session.live_gtow import LiveGTOW
 from src.solver.icm_modes import _load_game_modes
-from src.study.icm import configurations, table_summary
+from src.study.icm import bubble_fields, configurations, table_summary
+from src.study.report_files import stage_reports
 from src.study.report_pacing import paced
 
 
@@ -16,9 +17,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog-only", action="store_true")
     parser.add_argument("--limit", type=int)
+    parser.add_argument(
+        "--bubble-fields", type=Path, metavar="MODES",
+        help="Only extract off-table stack counts from a local game-mode catalog",
+    )
     args = parser.parse_args()
     path = Path("cloudflare/study/icm.json")
     known = {r["id"]: r for r in json.loads(path.read_text())} if path.exists() else {}
+    if args.bubble_fields:
+        ids = {
+            key for key, t in known.items()
+            if (t["track"] and t["remaining"] in (152, 160, 180, 250))
+            or key in {"t11600", "t11618"}
+        }
+        summary = bubble_fields(json.loads(args.bubble_fields.read_bytes()), ids)
+        stage_reports([(path.with_name("bubble-fields.json"), summary)])
+        print(len(summary), "tables under the same tournament payout schedule")
+        return
     jobs = configurations(_load_game_modes(), include_ids=known)
     tables = {}
     for t, _, _ in jobs:

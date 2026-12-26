@@ -22,14 +22,18 @@ from src.study.priced_replies import _verify_menu, _weights
 
 
 def _closing_folds(base, key, parent, pot):
-    """After BTN calls, both blinds must still have the option to fold."""
-    for seat, suffix in (("SB", "C"), ("BB", "C-F")):
-        node = base.get(f"br-{key}-{suffix}")
+    """Find every seat still to act after a flat, regardless of the file that owns the decision."""
+    line = parent["line"][0] + "-C"
+    for seat in POSITION_ORDER[POSITION_ORDER.index(parent["actor"]) + 1:]:
+        candidates = [
+            node for node in base.values()
+            if node.get("parent") == key and node["line"] == [line, "", ""]
+        ]
+        if len(candidates) != 1:
+            raise ValueError(f"Unverified {seat} fold after {key}")
+        node = candidates[0]
         if (
-            not node
-            or node["actor"] != seat
-            or node["parent"] != key
-            or node["line"] != [parent["line"][0] + "-" + suffix, "", ""]
+            node["actor"] != seat
             or node["pot"] != pot
             or any(
                 node[k] != parent[k]
@@ -38,6 +42,7 @@ def _closing_folds(base, key, parent, pot):
             or not any(a["code"] == "F" and a["freq"] > 0 for a in node["actions"])
         ):
             raise ValueError(f"Unverified {seat} fold after {key}")
+        line += "-F"
 
 
 def _source(base, key):
@@ -53,8 +58,8 @@ def _source(base, key):
         raise ValueError(f"Expected one to three live raises at {key}")
     op = POSITION_ORDER[indices[0]]
     df = POSITION_ORDER[indices[1]] if n > 1 else parent["actor"]
-    if n == 1 and (op not in POSITION_ORDER[:-2] or df not in ("BTN", "BB")):
-        raise ValueError(f"Expected a single raise to BTN or BB at {key}")
+    if n == 1 and (op not in POSITION_ORDER[:-2] or df not in ("BTN", "SB", "BB")):
+        raise ValueError(f"Expected a single raise to BTN, SB or BB at {key}")
     depth = parent["depth"]
     if POSITION_ORDER.index(op) >= POSITION_ORDER.index(df):
         raise ValueError("Invalid opening seats")
@@ -99,7 +104,7 @@ def _source(base, key):
             raises.append(code)
     seats = (op, df)
     pot = flop_pot(*seats, raises[-1])
-    if n == 1 and df == "BTN":
+    if n == 1:
         _closing_folds(base, key, parent, pot)
     return {
         "mode": "ChipEV",

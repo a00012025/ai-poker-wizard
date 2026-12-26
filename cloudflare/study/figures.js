@@ -1,5 +1,6 @@
 import {displayUnit} from './lesson-chart.js';
 import {enableFolds,foldWindow} from './fold-window.js';
+import {enableSplits,splitWindow} from './split-window.js';
 import {inlineCards} from './notation.js';
 import {actionColors} from './action-colors.js';
 import {chartColor} from './chart-color.js';
@@ -42,6 +43,7 @@ function timeline(chart){
 
 export function enableTrends(el){
   enableFolds(el);
+  enableSplits(el);
   el.querySelectorAll('.trend').forEach(trend=>{
     function show(button){
       if(!button)return;
@@ -137,7 +139,8 @@ function bars(chart){
 export function figure(lesson,chart){
   const long=chart.rows.length>7;
   let visual;
-  if(chart.folds)visual=foldWindow(chart.folds,chart.foldHand,chart.foldSeat,chart.foldOpener);
+  if(chart.splits)visual=splitWindow(chart.splits);
+  else if(chart.folds)visual=foldWindow(chart.folds,chart.foldHand,chart.foldSeat,chart.foldOpener);
   else if(long&&lesson.id==='sb-ace-five')visual=blinds(chart);
   else if(long&&['position-depth','bubble-defend'].includes(lesson.id))visual=grid(lesson,chart);
   else if(long&&chart.rows.every(([x])=>/^\d+( 人)?$/.test(x)))visual=timeline(chart);

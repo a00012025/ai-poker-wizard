@@ -43,6 +43,7 @@ function history(n){
   }
   for(street=0;street<=last;street++){
     let raised=false;
+    let facing=1;
     i=street?seats.indexOf('SB'):0;
     skip();
     for(const code of line[street]?.split('-').filter(Boolean)||[]){
@@ -58,8 +59,12 @@ function history(n){
         active.delete(seat);
         actionable.delete(seat);
       }else if(code==='X')verb='過牌';
-      else if(code==='C')verb=!raised&&street===0?'limp':'跟注';
+      else if(code==='C'){
+        verb=!raised&&street===0?'limp':'跟注';
+        if(street===0&&facing>=stack)actionable.delete(seat);
+      }
       else{
+        if(street===0)facing=code==='RAI'?stack:size;
         if(jam){
           verb=code==='RAI'?'全下':'全下到 '+size+'bb';
           actionable.delete(seat);

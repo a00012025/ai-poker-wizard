@@ -11,11 +11,13 @@ which is the original OOP frequency in [0, 1]. EV and wagers use bb.
 """
 
 from decimal import Decimal
+from functools import cache
 from itertools import combinations_with_replacement
 from math import fsum, isclose
 
 from src.post_session.aggregate_report import _flop_key, report_view
 from src.solver.strategy import _player_info
+from src.study.check_comparison import common_flows
 from src.study.course import postflop_params
 from src.study.deals import _point as verify_deal
 from src.study.equity import _legal_combos
@@ -26,6 +28,7 @@ from src.study.matchup_replay import (
     _require,
     verified_rows,
     verified_schedule,
+    verified_side,
     verify_header,
     verify_seats,
 )
@@ -156,6 +159,19 @@ def _diagnostics(rows, seats):
     return {"overOne": over, "maxOther": worst}
 
 
+def _priced_rows(raw, seats, codes):
+    # After a zero check, some trees omit the orbit and some keep an action row
+    # with null metrics on both sides. Neither may enter the teaching sample.
+    absent = {
+        row["name"]
+        for row in raw["solutions"]
+        if any(p["ev"] is None for p in row["player_solutions"])
+    }
+    seen, count = verified_rows(raw, seats, codes, empty_metrics=absent)
+    priced = [r for r in raw["solutions"] if r["name"] not in absent]
+    return seen, count, dict(raw, solutions=priced)
+
+
 def _scope(line, proof, load, catalog):
     side, seats, codes = verify_header(line, 1, proof)
     raw = proof["response"]
@@ -163,10 +179,10 @@ def _scope(line, proof, load, catalog):
         side.get("status") == "incomplete"
         and raw["status"] == "done"
         and raw.get("warning") is None
-        and 0 < len(raw["solutions"]) < 1755,
+        and 0 < len(raw["solutions"]) <= 1755,
         "not a completed partial report",
     )
-    seen, count = verified_rows(raw, seats, codes)
+    seen, count, raw = _priced_rows(raw, seats, codes)
     _require(seen < catalog.keys(), "unknown flop orbit")
     missing = sorted(catalog[key] for key in catalog.keys() - seen)
     omitted = [_excluded(line, seats, board, load) for board in missing]
@@ -202,22 +218,49 @@ def _scope(line, proof, load, catalog):
     }
 
 
-def supplement(worklist, base, nodes, read, load):
-    """Keep original job numbers. Only incomplete 50bb IP repairs are eligible."""
-    schedule = verified_schedule(worklist, base, nodes)
+def _checks(proof):
+    return {
+        row["name"]: action["frequency"]
+        for row in proof["response"]["solutions"]
+        for action in row["action_solutions"]
+        if action["action_code"] == "X"
+    }
+
+
+def _paired_scope(line, oop_proof, ip_proof, load, catalog):
+    """Do not publish a partial IP side as a full report or without its OOP side."""
+    oop = verified_side(line, 0, oop_proof)
+    _require("groups" in oop, "incomplete OOP report")
+    scope = _scope(line, ip_proof, load, catalog)
+    checks = {_flop_key(b): rate for b, rate in _checks(oop_proof).items()}
+    _require(
+        all(checks.get(_flop_key(e["board"])) == 0 for e in scope["excluded"]),
+        "OOP report disagrees with excluded check",
+    )
+    return {
+        "matchup": dict(
+            line, oop=oop, ip={"actor": scope["actor"], "status": "incomplete"}
+        ),
+        "scope": scope,
+    }
+
+
+def _collect(lines, read, load, *, paired):
     catalog = _orbits()
     rows, pending = {}, {}
-    number = 0
-    for line, index in schedule:
-        number += 2 if index is None else 1
-        if index is None or line["depth"] != 50:
-            continue
-        key = "/".join(("50", line["pot"], line["opener"], line["defender"]))
+    for number, line in lines:
+        key = "/".join((str(int(line["depth"])), line["pot"], line["opener"], line["defender"]))
         try:
             proof = read(number)
             if proof is None:
                 raise FileNotFoundError
-            rows[key] = _scope(line, proof, load, catalog)
+            if paired:
+                oop = read(number - 1)
+                if oop is None:
+                    raise FileNotFoundError
+                rows[key] = _paired_scope(line, oop, proof, load, catalog)
+            else:
+                rows[key] = _scope(line, proof, load, catalog)
         except FileNotFoundError:
             pending[number] = "missing"
         except (
@@ -231,3 +274,43 @@ def supplement(worklist, base, nodes, read, load):
             pending[number] = "unverified"
     _require(rows or pending, "no eligible IP repairs")
     return rows, pending
+
+
+def supplement(worklist, base, nodes, read, load):
+    """Keep original job numbers. Only incomplete 50bb IP repairs are eligible."""
+    schedule = verified_schedule(worklist, base, nodes)
+    lines = []
+    number = 0
+    for line, index in schedule:
+        number += 2 if index is None else 1
+        if index is not None and line["depth"] == 50:
+            lines.append((number, line))
+    return _collect(lines, read, load, paired=False)
+
+
+def coverage_supplement(worklist, base, nodes, numbers, read, load):
+    """Replay only the requested pairs, preserving the full coverage worklist."""
+    verified_schedule(worklist, base, nodes, batch="coverage")
+    _require(
+        len(set(numbers)) == len(numbers)
+        and all(type(n) is int and 0 < n <= len(worklist) and n % 2 == 0 for n in numbers),
+        "invalid coverage IP report number",
+    )
+    lines = [(n, worklist[n - 1][0]) for n in numbers]
+    return _collect(lines, read, load, paired=True)
+
+
+def coverage_comparison(worklist, base, nodes, numbers, read, load):
+    """Use the exact payloads that passed the OOP and IP scope checks."""
+    _require(len(numbers) == 2, "expected two IP reports")
+    original = cache(read)
+    rows, pending = coverage_supplement(worklist, base, nodes, numbers, original, load)
+    _require(not pending, "unverified comparison inputs")
+    lines = [r["matchup"] for r in rows.values()]
+    _require(
+        all(lines[0][k] == lines[1][k] for k in ("pot", "opener", "defender")),
+        "different preflop seats or pot types",
+    )
+
+    groups = common_flows(*[(_checks(original(n - 1)), _checks(original(n))) for n in numbers])
+    return {"routes": list(rows), "groups": groups}

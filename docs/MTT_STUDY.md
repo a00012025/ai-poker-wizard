@@ -8,9 +8,11 @@
 
 翻後限定 ChipEV 單挑。ICM 與 PKO 的教學和解庫只到翻前。討論翻前行動的可玩性時，可以推論哪些情況較難實現權益，但不能把 ChipEV 數字標成獎金賽翻後解。
 
-[12 月 20 日的審閱紀錄](handoffs/2026-12-20-mtt-review.md) 對應第一版。[12 月 23 日的基礎課改版](handoffs/2026-12-23-mtt-course.md)涵蓋等碼翻前、非對稱碼量、賽程中的 ICM、決賽桌、PKO、翻牌與轉牌。[位置與碼量比較](handoffs/2026-12-23-mtt-matchups.md)整理開池、面對開池、決賽桌與翻牌家族的對照案例。非盲位學習不開放先入池 limp 的翻前樹。盲戰保留補盲、再加注與全下等實際分支。
+[12 月 20 日的審閱紀錄](handoffs/2026-12-20-mtt-review.md) 對應第一版。[12 月 23 日的基礎課改版](handoffs/2026-12-23-mtt-course.md)涵蓋對稱碼量翻前、非對稱碼量、賽程中的 ICM、決賽桌、PKO、翻牌與轉牌。[位置與碼量比較](handoffs/2026-12-23-mtt-matchups.md)整理開池、面對開池、決賽桌與翻牌家族的對照案例。非盲位學習不開放先入池 limp 的翻前樹。盲戰保留補盲、再加注與全下等實際分支。
 
 [12 月 23 日的學習路徑與交接](handoffs/2026-12-23-mtt-range-path.md)整理 274 篇基礎課的分段、進階範例、報表涵蓋範圍和暫停進度。
+
+專題較長時可以直接分享某一段。以[翻牌的 3bet 盲戰](https://ai-poker-wizard.app/study#advanced/flop/series-reraise-depth-blind-jack)為例，點「依主題找課」會列出每段的起點。從搜尋引擎進入[翻牌專題](https://ai-poker-wizard.app/study/topic/flop)也能在不執行 JavaScript 的情況下選段、展開系列和直接閱讀。
 
 ## 分享與 AI 閱讀
 
@@ -32,10 +34,12 @@
 | `preflop/` 翻前、`flop/` 翻牌、`turn/` 轉牌、`edges/` 反例 | 各自的 `topics` |
 | `icm/` | `approach` 接近泡沫、`bubblePlay` 泡沫前後與三家攻防、`lateRounds` 泡沫之後 |
 | `final/` 決賽桌 | `firstTable` 入門、`seats` 座位與碼量 |
-| `pko/` 賞金賽 | `formats` 賽制、`multiway` 多家攻防、`responses` 接推、`shortStacks` 短碼 |
+| `pko/` 賞金賽 | `formats` 賽制、`multiway` 多家攻防、`responses` 跟注全下、`shortStacks` 短碼 |
 | `archive/` 歷史復盤 | `archive.list` 保留文章網址與文字目錄，隱藏於進階選單和搜尋 |
 
 每篇文章給一個固定的 `id`，指定完整決策和讀者要帶走的判斷。從主題目錄用 `../../data.js` 讀取決策，從 `../../lesson-chart.js` 匯入 `chart`。每節推進一個概念，圖表帶入資料計算、圖說和單位。`lesson-study.js` 依 `nodeIds`、`focus`、`matchup`、`approachStudy` 等欄位準備牌桌和研究入口，讓 HTML、讀者操作和 Markdown 共用同一個起點。
+
+翻牌報表課文若從單一牌面開始講，請用 `content/flop/short-report-study.js` 的 `flopLead`。它依報表重播實際的翻前尺寸和行動順序，自動發出該家族的代表翻牌。開場改用另一個牌面或視角時，在該系列的課文內容傳入 `lead: {board: 'AhTh5d', hero: 'BB'}`。主角固定在畫面下方，先行者仍照位置決定。回放停在翻牌發出時。即使是從有位置的一方講解，也不能預先替對手過牌。報表能說明整體頻率，個別手牌的策略要另外核對該牌面、尺寸與花色。假設對手用特定牌跟注的練習，請明寫假設。
 
 ### 新增進階系列
 
@@ -55,6 +59,19 @@ import {cutoffReturn} from './cutoff-return.js';
 - `key` 固定[系列網址](https://ai-poker-wizard.app/study#advanced/cutoff-return-ten)，文章 `id` 固定各自的 `/study/lesson/<id>` 和 `.md`。換標題、調整首篇或在前面插入新課時保留原值。翻牌家族保留 `#families` 入口。
 - 同一主題的路線由該目錄的 `route` 統一指定。想在選單另起一段，就在該段第一個系列填 `heading`，例如 `heading:'從 3bet 追到 5bet'`。下一篇只在系列內接續。要把幾個檔案合編成一組，可以像 `preflop/index.js` 一樣在 `list` 依序展開陣列。
 - `study/series.js` 決定主題順序，保留文字目錄中 ICM、決賽桌與 PKO 各段的交錯次序。新增系列沿用上表的一段即可。只有調整跨主題編排或新增整個主題時才需要改這個檔案。
+
+同一組 `heading` 會產生兩個入口。閱讀器使用 `/study#advanced/<route>/series-<key>`，直接打開的專題目錄使用 `/study/topic/<route>#series-<key>`。兩邊要指到同一個系列。章節名稱可以改，已分享的 `key` 要保留。新增課文時只匯出一次，放進兩個系列或從兩個檔案匯出同一篇都會被 `content.test.mjs` 攔下。
+
+### 在正文裡放入試算
+
+每節先交代手牌與要比較的行動，再把試算掛到對應的 `sections` 項目。介紹整手牌的 `nodeIds`、`focusByNode` 和 `holding` 要能重播開頭的行動與底牌。除了操作版，也要檢查直接讀取的 HTML 和複製文章裡的數值。
+
+| 想解釋的問題 | 欄位與用法 | 可核對的課文 |
+| --- | --- | --- |
+| 同樣的開池率，兩張桌各自多開哪些牌？ | `openingOverlap` 在 13×13 表內區分重疊的組數和換進換出的組數。 | [CO 4bb 開池](https://ai-poker-wizard.app/study/lesson/bubble-two-nineteens) |
+| 怎麼知道 A8o 和 A9o 的差距是不是來自對手也推 A9o？ | `jamShift` 一次只調對手一種牌的全下頻率，扣掉撞牌的組合。只能說明單挑勝率。 | [大盲全下](https://ai-poker-wizard.app/study/lesson/bubble-button-nine) |
+| 同一副牌能不能輸主池、贏邊池？ | `potStudy` 用實際的翻前投入建立各層底池。要比較結算結果，再給一致的 `holdings` 和兩至三副 `boards`。先核對跟注者、退回的籌碼和每個池有資格獲勝的人。 | [四家全下](https://ai-poker-wizard.app/study/lesson/bubble-four-way) |
+| 兩次主池權益接近，打輸的代價一樣嗎？ | `threeWay` 限指定桌型與已算完的四手牌。所有假設跟注與沒分到主池的子集合要分開標出。 | [大盲的 AQs](https://ai-poker-wizard.app/study/lesson/bubble-button-queen) |
 
 ### 新增基礎章節
 
@@ -79,16 +96,16 @@ import {cutoffReturn} from './cutoff-return.js';
 
 ## 如何核對內容
 
-- [碼量比較](https://ai-poker-wizard.app/study#depth) 固定位置或底牌，沿八人桌 ChipEV 等碼解逐一比較。非盲位 first-in 採 no limp，8 至 25bb 使用 MTTMRonlyGeneral。前面有人開池時仍可平跟。SB 另從允許補盲的一般解開始。不同樹之間不接續動作。
-- [賽制比較](https://ai-poker-wizard.app/study#payout) 並列 ChipEV、ICM 剩 25%、泡沫、決賽桌及同一非等碼配置的 ICM 與 PKO。獎金解的 EV 保留解庫單位，僅在同節點比較。
-- [從 25% 到泡沫期](https://ai-poker-wizard.app/study/approach/near/HJ/250/33/raise/chip) 固定八家的籌碼、位置、行動線和手牌，對照 ChipEV、剩 250、180、160、152 人。千人賽另可展開較早的階段與錢圈內的解。30bb 優先使用開到 2bb 的 Single Size。後續價格不一定相同，先看兩邊的行動與尺寸。例子可從 [HJ 的 33](https://ai-poker-wizard.app/study/lesson/approach-cover-hijack) 讀到 [BB 接推的 JJ](https://ai-poker-wizard.app/study/approach/equal/BB-BTN4-jam/160/JJ/call/180)。同一手的頻率高，不代表有很多組走到這裡。看「頻率變化」時，綠色代表增加，橘色代表減少。沒有該尺寸或缺少一側的牌，均不以零補值。
+- [碼量比較](https://ai-poker-wizard.app/study#depth) 固定位置或底牌，沿八人桌 ChipEV 對稱碼量解逐一比較。非盲位 first-in 採 no limp，8 至 25bb 使用 MTTMRonlyGeneral。前面有人開池時仍可平跟。SB 另從允許補盲的一般解開始。不同樹之間不接續動作。
+- [賽制比較](https://ai-poker-wizard.app/study#payout) 並列 ChipEV、ICM 剩 25%、泡沫、決賽桌及同一非對稱碼量配置的 ICM 與 PKO。獎金解的 EV 保留解庫單位，僅在同節點比較。
+- [從 25% 到泡沫期](https://ai-poker-wizard.app/study/approach/near/HJ/250/33/raise/chip) 固定八家的籌碼、位置、行動線和手牌，對照 ChipEV、剩 250、180、160、152 人。千人賽另可展開較早的階段與錢圈內的解。30bb 優先使用開到 2bb 的 Single Size。後續價格不一定相同，先看兩邊的行動與尺寸。例子可從 [HJ 的 33](https://ai-poker-wizard.app/study/lesson/approach-cover-hijack) 讀到 [BB 跟注全下的 JJ](https://ai-poker-wizard.app/study/approach/equal/BB-BTN4-jam/160/JJ/call/180)。同一手的頻率高，不代表有很多組走到這裡。看「頻率變化」時，綠色代表增加，橘色代表減少。沒有該尺寸或缺少一側的牌，均不以零補值。
 - [換開池位置](https://ai-poker-wizard.app/study/approach/near/SB-CO/250/T9s/call/chip/hand) 對照同一座位拿到同一手牌的第一次回應。UTG 到 BTN 開 2bb，中間全棄，輪到下一席至小盲之一。這 21 個位置配對各有全桌 30bb、籌碼相近和盲位短碼三種分布，分別核對 ChipEV、25%、18%、16%、15.2%，合計 315 個決策。大盲另列。預設用整體頻率，選單手才載入其他開池者的範圍。非全下 3bet 包含所有保留後手的尺寸，[小盲剩 0.1bb](https://ai-poker-wizard.app/study/approach/far/SB-CO/160/KJo/raise/250/hand) 的情況另列各尺寸與接近打光的合計。
-- [5bet 接推](https://ai-poker-wizard.app/study/approach/near/BTN-BB5-jam/180/ATo/call/250) 示範籌碼相近的 BTN 與 BB。大盲遇到 16bb 小 4bet 的權益，跟大盲推完、按鈕位接推後的權益，分母不同。ATo 在這條 ChipEV 線沒有逐手解，開池後第一個可比決策可回到 [面對 8bb](https://ai-poker-wizard.app/study/approach/near/BTN-BB3/250/ATo/raise/chip)。
-- [翻前三家攻防](https://ai-poker-wizard.app/study/third/11564/BTN-catch/AJo/model/9648) 可在有資料的座位上依序看 SB 直接推、BB 決定、BB 蓋後開池者決定。SB 小 3bet 則沿著大盲棄牌、開池者 4bet 全下，追到小盲接不接。核對退回的超額籌碼與身後仍可行動的玩家。缺少逐手策略時不推算接推比例。千人賽剩 180 人也收錄等碼、籌碼相近與盲位短碼三種分布。工具只配對相同行動和金額，例如[大盲面對小盲加到 6bb](https://ai-poker-wizard.app/study/third/10237/CO-BB/AJo/model/9648) 可對照 CO 開池後剩 250 與 180 人的解。若改成 UTG 開池，前一時點小盲加到 6.5bb，便不能做相同的配對。
+- [5bet 跟注全下](https://ai-poker-wizard.app/study/approach/near/BTN-BB5-jam/180/ATo/call/250) 示範籌碼相近的 BTN 與 BB。大盲遇到 16bb 小 4bet 的權益，跟大盲推完、按鈕位跟注全下後的權益，分母不同。ATo 在這條 ChipEV 線沒有逐手解，開池後第一個可比決策可回到 [面對 8bb](https://ai-poker-wizard.app/study/approach/near/BTN-BB3/250/ATo/raise/chip)。
+- [翻前三家攻防](https://ai-poker-wizard.app/study/third/11564/BTN-catch/AJo/model/9648) 可在有資料的座位上依序看 SB 直跟注全下、BB 決定、BB 蓋後開池者決定。SB 小 3bet 則沿著大盲棄牌、開池者 4bet 全下，追到小盲接不接。核對退回的超額籌碼與身後仍可行動的玩家。缺少逐手策略時不推算跟注全下比例。千人賽剩 180 人也收錄對稱碼量、籌碼相近與盲位短碼三種分布。工具只配對相同行動和金額，例如[大盲面對小盲加到 6bb](https://ai-poker-wizard.app/study/third/10237/CO-BB/AJo/model/9648) 可對照 CO 開池後剩 250 與 180 人的解。若改成 UTG 開池，前一時點小盲加到 6.5bb，便不能做相同的配對。
 - [泡沫前後](https://ai-poker-wizard.app/study#icm) 固定八個位置，對照千人賽三種籌碼配置、各 11 個階段。[決賽桌](https://ai-poker-wizard.app/study#final) 包含 200 人與 1,000 人賽的雙向 bubble factor 和 risk premium。前者衡量輸掉的獎金期望與贏得的獎金期望之比，後者是相對 ChipEV 額外需要的勝率。標 ◆ 的桌別另有策略。比較基準須匹配八家籌碼，仍須核對可用尺寸及先前的入池範圍。
 - 移除英雄底牌前後的範圍用各牌型到達組數與混合策略重建。有逐手明細時直接使用原始到達權重，缺明細才用精度到 0.01 組的索引。若行動加總等於當手到達權重除以實體組數，先還原條件頻率，再乘一次權重。重建頻率在扣牌前與解庫偏差超過 5 個百分點會標記。單挑攤牌勝率用 eval7 依各起手牌組合模擬，對手範圍依剩餘組合數加權。未計其他人的蓋牌資訊或後續行動。翻前 ChipEV 最高頻行動與最高 EV 相差至少 0.05bb 時附上可能的收斂誤差備註。
 - [翻前攻防](https://ai-poker-wizard.app/study#ranges) 與[行動樹](https://ai-poker-wizard.app/study#line) 顯示課程已取樣的分支。雙人攻防表以主要非全下尺寸及另列的全下為主。盲注戰、squeeze、第三家面對 3bet 分別展開。灰格與缺線不代表棄牌。
-- [同一手牌在不同碼量怎麼 squeeze](https://ai-poker-wizard.app/study/extra/sq/sq30-CO-BTN-BB/A7o)固定開池者、平跟者與行動者，只對照已有資料的等碼 ChipEV 分支。點選碼量可查看該局的開池價、加注尺寸和 169 種手牌的頻率與 EV。
+- [同一手牌在不同碼量怎麼 squeeze](https://ai-poker-wizard.app/study/extra/sq/sq30-CO-BTN-BB/A7o)固定開池者、平跟者與行動者，只對照已有資料的對稱碼量 ChipEV 分支。點選碼量可查看該局的開池價、加注尺寸和 169 種手牌的頻率與 EV。
 - 翻前底色取最高頻行動。逐手明細不齊時，有圓點的牌型使用個別策略及 EV，其他牌型按最大餘數法把策略分到 20 份。ChipEV 熱圖每格取該手最佳行動 EV 減指定行動 EV，分界為 0.005、0.025、0.1、0.5、1bb。省略到達權重低於 0.5% 的牌。比較結果假設後續策略固定，未重新求解簡化策略。
 - [依位置、深度比較翻牌](https://ai-poker-wizard.app/study/flop/10/HJ/bb/families/aceDry/bet)可在同一個家族或牌面特徵下切換對手。10bb HJ 很少用非全下尺寸，讀這條線要先確認翻前哪些牌會開小。
 - [翻牌家族](https://ai-poker-wizard.app/study#families) 將所有實體翻牌分成 13 組。[翻牌報表](https://ai-poker-wizard.app/study#flops) 展開非盲位開池對 BB 的 SRP。[位置對抗](https://ai-poker-wizard.app/study#matchups) 包括 SRP、3bet 和 4bet pot，限翻後單挑。每份完整報表檢查 1,755 類翻牌，按等價花色組合還原 22,100 種。沒有額外按手牌移除或先手過牌率加權。兩個頁面有重疊資料，勿相加。缺解、回傳不全或位置與底池不符時，不推算缺格。
@@ -117,25 +134,31 @@ uv run python scripts/agent_change_guard.py --base origin/main
 
 上方只重建牌面分類。需要更新解庫時，依序選用下列模組。涉及網路的工作逐批執行，避免和其他抓取同時進行。
 
-1. `scripts.study_nodes` 建立各模式基礎行動線。`scripts.study_duels --lines /tmp/study-lines.json` 匯出等碼攻防與可進翻牌的單挑路徑。
+1. `scripts.study_nodes` 建立各模式基礎行動線。`scripts.study_duels --lines /tmp/study-lines.json` 匯出對稱碼量攻防與可進翻牌的單挑路徑。
 2. `scripts.study_depths` 從目前進度繼續，可用 `--roots-only` 或 `--limit`。`scripts.study_blinds`、`scripts.study_squeeze`、`scripts.study_fourbet` 分別補足特定分支。`scripts.study_equity --cache-dir <本人快取目錄> --check` 離線核對基礎、進階和 4bet 節點。若只缺特定牌面，先核對列出的缺口，保留未能重播的舊摘要。
-   - `scripts.study_squeeze --depth 30 --all-depths --output-dir <本人暫存目錄> --verify` 純離線重播已暫存的 30 至 100bb 等碼首輪 squeeze。改用 `--merge` 會先核對全部所選碼量的私有重播與匯出，再依原 ID 擴充 `squeeze.json` 和 `continuations.json`，新增行動線寫入 `branches.json`。重複執行保留每一手的原值。`--depth` 可重複指定，`--all-depths` 單獨使用選取 35 至 100bb。
+   - `scripts.study_squeeze --depth 30 --all-depths --output-dir <本人暫存目錄> --verify` 純離線重播已暫存的 30 至 100bb 對稱碼量首輪 squeeze。改用 `--merge` 會先核對全部所選碼量的私有重播與匯出，再依原 ID 擴充 `squeeze.json` 和 `continuations.json`，新增行動線寫入 `branches.json`。重複執行保留每一手的原值。`--depth` 可重複指定，`--all-depths` 單獨使用選取 35 至 100bb。
 3. `scripts.study_continuations` 僅查本機 GTOW 快取。可用 `GTO_CACHE_DIR` 指向本人解庫。這一步會重建快取延伸線，先確認有完整來源，避免覆蓋已核對的案例。
 4. `scripts.study_flops` 重建 BB 基準報表。`scripts.study_matchups /tmp/study-lines.json --pending` 離線列出尚未查詢的路徑。過去只取得部分翻牌的回應需要另外核對。已存下原解的批次按[離線重播流程](handoffs/2026-12-20-mtt-flop-reports.md#從本機原解重建)一次比對兩邊的摘要和分布。
    - `scripts.study_matchup_replay` 使用同一份原始基準和工作清單離線重播。比較更多碼量、位置時，先封存上一批已核對的結果，再以新基準排列這批的請求。已儲存的請求序號只能搭配產生當時的參數、工作清單和基準。
    - `scripts.study_matchup_replay` 可選 `--depth-examples`、`--position-comparisons` 或 `--coverage`，分別有 66、52、330 份，互相獨立。每批的 `--plan`、離線重播與 `--verify` 須用相同的選項。`--coverage --through 108` 要求前 54 組的兩個角色都取得回應，允許經確認的空回應。之後的檔案如已存在也會核驗。`--require-complete` 則要求整批都有完整報表。不得重新編號或將上一批的空回應排入新批。
    - `scripts.study_check_reach` 對原清單中部分缺牌的 IP 報表，逐一比對同局、同翻牌的先行者原解。只有每張缺牌都確定沒有過牌組合，才將其餘牌面另列。先在公開資料夾外產出，再以同樣參數加 `--verify` 比對，最後檢查公開欄位並放進 `report-checks.json`。`--require-complete` 要求每條候選路徑都有證據。`matchups.json` 保留原始缺漏狀態。位置矩陣和跨深度折線僅使用完整報表。個別摘要依實際涵蓋的牌面及其花色組合數計算，保留權益合計異常的提示。
-5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非等碼 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。
-   - `scripts.study_final_tables` 以 `--field 200 --matched --mode both --scope open` 核對同座位、相同碼量的決賽桌開池。`--bubble --pressure --modes <本人賽事目錄>` 另查非等碼泡沫桌的泡沫係數與雙向風險溢價，`--bubble` 核對開池。三個任務分開指定 `--output`，以 `--dry-run` 先盤點，再以 `--cache-only` 讀本機，授權時才用 `--fill --limit N`。保存每批對應的證據檔，重播同一批 `--verify` 成功後才 `--publish`。只發布已驗證的完整桌型，沒有接推資料的座位不借用別桌。
+5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非對稱碼量 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。
+   - `scripts.study_final_tables` 以 `--field 200 --matched --mode both --scope open` 核對同座位、相同碼量的決賽桌開池。`--bubble --pressure --modes <本人賽事目錄>` 另查非對稱碼量泡沫桌的泡沫係數與雙向風險溢價，`--bubble` 核對開池。三個任務分開指定 `--output`，以 `--dry-run` 先盤點，再以 `--cache-only` 讀本機，授權時才用 `--fill --limit N`。保存每批對應的證據檔，重播同一批 `--verify` 成功後才 `--publish`。只發布已驗證的完整桌型，沒有跟注全下資料的座位不借用別桌。
    - `scripts.study_final_tables --scope return --mode chip --table 17257 --opener CO --details --dry-run --output /tmp/ft-co-return.json` 列出 CO 開池、其餘玩家棄牌、BB 再加注後輪回 CO 的決策。`--table` 一律填 ICM 桌號，這裡配對到 20bb 的 ChipEV 桌 7927。`--opener` 和 `--actor` 都指開池者。僅列開池與 BB 原生回應均有完整逐手資料的路徑，沿用既有 ID，不補查上游或延伸 limp。`--scope all` 仍停在首輪防守，`--same-price` 限 `key`、`defend`。
    - 依 `--details` 的 ID 重複指定 `--decision ft-7927-CO-BB-R2-R6 --decision ft-7927-CO-BB-R2-RAI`，可只取 BB 加到 6bb 與全下的兩條回應。任一 ID 不符就整批停止。開池至 BB 再加注之間的任一已知行動頻率在 0.5% 以下（含）會標成 `rare`，僅在指定該 ID 時讀快取或排入查詢。重播和合併沿用同一 `--output`，`--publish` 須移除篩選參數。
-   - `scripts.study_expand_tables --approach` 檢查上述五個階段三組碼量的翻前逐手資料。`scripts.study_approach_actions` 核對等碼 2bb 的大盲回應、BTN 再行動及每桌 BB 面對 BTN 4bet 的原生分支。兩者預設離線，按需指定 `--cache-dir`。只在完整核對後以 `--write` 匯出。`--live` 會對缺少的翻前決策發出請求，間隔至少 20 秒。不要和其他取解程序並行。
-   - `scripts.study_approach_actions --scope five` 只核對 BB 5bet 全下後的 BTN。等碼 30bb 的 ChipEV 小 4bet 太稀，低於權重門檻的分支不當成棄牌。
+   - `scripts.study_expand_tables --approach` 檢查上述五個階段三組碼量的翻前逐手資料。`scripts.study_approach_actions` 核對對稱碼量 2bb 的大盲回應、BTN 再行動及每桌 BB 面對 BTN 4bet 的原生分支。兩者預設離線，按需指定 `--cache-dir`。只在完整核對後以 `--write` 匯出。`--live` 會對缺少的翻前決策發出請求，間隔至少 20 秒。不要和其他取解程序並行。
+   - `scripts.study_approach_actions --scope five` 只核對 BB 5bet 全下後的 BTN。對稱碼量 30bb 的 ChipEV 小 4bet 太稀，低於權重門檻的分支不當成棄牌。
    - `scripts.study_open_defences` 重播 315 個首輪決策，其中 42 個沿用已收錄的節點。先用 `--order position --details` 檢查，指定 `--opener`、`--actor` 或 `--stage` 可縮小範圍。`--cache-only` 只接受完全相符的解，`--fill` 需設定 `--limit`，中斷後用相同的 `--output` 續跑。
+   - 單篇需要的翻前回應由 `scripts.study_lesson_actions --cache-dir <本人快取目錄>` 離線核對。加 `--append` 時，傳入一份按牌局先後排列的 JSON 陣列，每筆依序是父決策代號、行動和新代號。只能追加合法、確實有走到而且和原桌完全吻合的行動。低於範圍圖精度的跟注與棄牌明細用 `--rare` 另外核對，避免補成完整範圍。
    - `scripts.study_cold_actions --tier 180` 核對剩 180 人的三張桌。先建主要決策，再加 `--replies` 建回應。最後以完整資料執行 `scripts.study_cold_actions --panels cloudflare/study/third.json` 匯出全站索引，省略限定桌型與回應的參數。
-   - `scripts.study_cold_actions --replies` 沿既有 SB、BB 與開池者的實際順序重播接推。預設離線，`--cache-only` 僅寫入已驗證的快取，`--fill` 按需補單點。若原表沒有這個行動、幾乎沒有手牌會走到此處，或解庫回傳空範圍，保留空白。公開工具從已發布決策連接後續回應，`--panels` 只輸出索引。
+   - `scripts.study_cold_actions --replies` 沿既有 SB、BB 與開池者的實際順序重播跟注全下。預設離線，`--cache-only` 僅寫入已驗證的快取，`--fill` 按需補單點。若原表沒有這個行動、幾乎沒有手牌會走到此處，或解庫回傳空範圍，保留空白。公開工具從已發布決策連接後續回應，`--panels` 只輸出索引。
    - `scripts.study_family_points --point <跟注決策 ID>=<翻牌>` 會從實際接下最後一次加注的位置往前核對。指定單加注、3bet 或 4bet 底池時，逐步檢查尺寸、兩位存活玩家和中間棄牌，再核對單一牌面的 OOP 決策與過牌後的 IP 決策。若過牌不可達，僅在取得先行者證據後使用 `--oop-only`。重建 `selected-flops.json` 時保留所有舊的指定牌面。
    - `scripts.study_turn_followups` 沿實際走到轉牌的路徑列出待補單挑解。`scripts.study_priced_replies` 查核每個下注尺寸對應的跟棄與加注。兩者預設只讀快取。補齊單一牌面後，用同一份快取依序重建 `scripts.study_equity`、`scripts.study_deals` 和 `node cloudflare/build-reply-equity.mjs`，比對下注前後的實體花色、權重、底池和行動者。
    - `scripts.study_turn_followups --cache-dir <本人快取目錄> --tier check-raise --details` 固定 `Ks7d2h9c`，核對六條翻牌過牌加注被跟的路徑。`--turn` 可重複指定其他轉牌。若顯示 `needs-price`，先將該列的 `PARENT=CODE` 交給 `scripts.study_priced_replies --street flop --price PARENT=CODE`，以同一快取離線匯出 `--output cloudflare/study/priced-replies.json` 再重播轉牌。兩個命令都只在另加 `--fill --limit N` 時補查，匯出轉牌用 `--output cloudflare/study/turn-followups.json`。比例以翻牌時兩家不撞牌的組合加權，`flop-wager` 算到待查的下注或加注，`flop-complete` 算到翻牌行動結束，兩者都未計入轉牌發牌率。
+   - 泡沫前的桌外籌碼用 `scripts.study_icm --bubble-fields <本人賽事目錄>` 單獨匯出。先核對獎金表、總人數和本桌八人的順序。比較開打前的籌碼時，替各座位加回已繳的 ante。比較大盲棄牌時，須扣掉已下的盲注，並說明別桌的籌碼暫時視為不變。
+   - 兩份缺牌的 IP 報表要比較時，對同一批來源執行 `scripts.study_check_reach --coverage-ip 112 --coverage-ip 116 --compare`，另給上述來源與輸出參數。順序決定第一桌和第二桌。只保留兩桌都能過牌到 IP 的翻牌，逐一乘上雙方各自的過牌率，再按實體花色組合數加權。兩邊各算一次總平均再相乘，會失去同一張翻牌上兩個行動的關係。
 6. 單挑勝率表由 `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt --with eval7==0.1.11 python -m scripts.study_showdown` 離線產生。有固定種子，每對不同牌型取 25 萬次，不必隨報表更新重跑。
+   - 六家棄牌後大盲面對 CO 全下的試算，用 `scripts.study_bunching --bubble --verify` 離線重建。原解提供各座位的翻前策略與行動 EV。試算先枚舉單挑的公共牌，再估計依各家棄牌範圍扣牌後的贏、平分及輸牌機率。試算的誤差和原解的收斂誤差要分開說明。勝率能用來估計底池份額，不能代替獎金 EV。
+   - `scripts.study_bunching --button-return --verify` 在相同籌碼下核對 BTN 對大盲全下的兩組估計。保留 Chip EV 和獎金 EV 原本的單位。
+   - `scripts.study_button_three --verify` 用四手 BB 底牌重播 BTN 開到 11.9bb 或推 12bb、小盲只跟或推 14bb。每個比較各有忽略與計入前五家棄牌的版本。假設 BTN 補到 12bb，盲位依指定金額跟到 12bb 或 14bb，再發完五張公共牌。小盲只跟時沒有邊池，不能把兩個盲位的單獨比牌結果當成實際籌碼。抽樣用固定種子，檔案只保留各結果的機率與估計誤差。
 7. 更新後核對文章的參考數字、親子節點、報表涵蓋率和公開連結。執行離線驗證，透過既有 Cloudflare site Worker 部署。打包入口為 `cloudflare/bundle-site.mjs`，瀏覽器和伺服器共用同一份資料。

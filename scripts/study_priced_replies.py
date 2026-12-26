@@ -92,7 +92,11 @@ def _preview(args, read):
     counts = defaultdict(Counter)
     for quote in entries:
         released = quote.published or quote.key in published
-        if quote.thin:
+        # Keep marginal branches out of automatic fetches. A reviewed,
+        # cached bet can still be replayed with fractional opponent rows.
+        if quote.thin and not (
+            quote.thin == "bettor" and (released or cached(quote.node))
+        ):
             status = "thin-" + quote.thin
         else:
             try:

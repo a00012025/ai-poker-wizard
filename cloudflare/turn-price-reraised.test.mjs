@@ -6,6 +6,8 @@ import {jointDeal} from './study/deal-mass.js';
 import {equityPath,lessonEquity} from './study/equity-lines.js';
 import {replyEquity} from './study/reply-equity.js';
 import {replySizes} from './study/reply-sizes.js';
+import {answers} from './study/content/turn/turn-responses.js';
+import {handClass} from './study/hand-classes.js';
 import {showdownRates} from './study/runout.js';
 import {suitDecision,suitDecisions} from './study/suit-decisions.js';
 import thin from './study/thin-replies.json' with {type:'json'};
@@ -119,6 +121,21 @@ test('a HJ raise to 13.45 leaves chips behind and must not be pooled with a 22.2
   assert.deepEqual(values('small-raise',3),[95.4,71.6,54,29.4]);
   assert.deepEqual(values('small-raise',4),[.05,.018,-1.269]);
   near(nodes[small].depth-6.3-1.5-Number(r.actions[2].code.slice(1)),8.75);
+});
+
+test('HJ check-raises three ranks of sets against JJ, pocket deuces never reach the turn',()=>{
+  const total=replyEquity(small,'JsJh').actions.find(a=>a.code==='R13.45').mass;
+  const i=nodes[small].actions.findIndex(a=>a.code==='R13.45');
+  const rows=answers(small,'JsJh');
+  const sets=['AA','99','66','22'].map(key=>rows.filter(r=>handClass(r.combo)===key)
+    .reduce((t,r)=>t+r.reach*r.freq[i],0));
+  assert.deepEqual(sets.map(m=>+m.toFixed(2)),[1.97,.56,1.8,0]);
+  assert.equal(+(sets.reduce((a,b)=>a+b)/total*100).toFixed(1),42.1);
+  assert.ok(!rows.some(r=>handClass(r.combo)==='22'));
+  const section=lesson('small-raise').sections[3];
+  const share=section.paragraphs.find(t=>t.includes('42.1%'));
+  assert.match(share,/AA、99、66/);
+  assert.doesNotMatch(share,/、22\b/);
 });
 
 test('a club changes both the live rivers against T8 and the price-adjusted decision against all HJ jams',()=>{

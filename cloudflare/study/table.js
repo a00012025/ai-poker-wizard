@@ -1,4 +1,4 @@
-import {modeLabel,describe,historyText,replay,events,stageText,boardText,inlineCards,optionCards,suits} from './notation.js';
+import {modeLabel,describe,historyText,replay,events,stageText,boardText,inlineCards,optionCards,suits,faceCards} from './notation.js';
 import {bookTitle,chipBook} from './opening-strategy.js';
 import {actionColor} from './action-colors.js';
 import {icon} from './navigation.js';
@@ -40,10 +40,10 @@ function seatSlots(seats,hero){
   return seats.map((_,i)=>(offset+i)%seats.length);
 }
 
-function tableScene(scene,opening){
+function tableScene(scene,opening,hero,holding){
   const {board,actor,seats}=scene;
   // The initial HTML depicts the final decision, before playback starts.
-  const slots=seatSlots(seats,actor);
+  const slots=seatSlots(seats,hero);
   const cards=handOrBoard(board,opening?.key);
   const seatHTML=seats.map((s,i)=>{
     const current=s.name===actor;
@@ -53,8 +53,9 @@ function tableScene(scene,opening){
       <b>${s.name}</b><span>${label(s)}</span>
     </li>`;
   }).join('');
-  return `<div class="table-scene" data-hero="${actor}">
+  return `<div class="table-scene" data-hero="${hero}">
     <div class="cloth"></div>
+    ${holding?`<div class="hero-holding" aria-label="${hero} 底牌 ${boardText(holding)}">${faceCards(holding)}</div>`:''}
     <div class="pot-size${board||opening?' spread':''}">底池 ${scene.pot}bb</div>
     <div class="${opening?'pocket':'community'}"${opening?' aria-label="底牌範例 '+boardText(hand(opening.key).join(''))+'"':''}>${cards}</div>
     <div class="seat-hands" aria-hidden="true">${seats.map((s,i)=>`<i class="card-pair p${slots[i]}${s.out?' folded':''}"></i>`).join('')}</div>
@@ -120,6 +121,7 @@ export function tableChoices(nodes){
   });
   const mixed=rows.some(r=>r.mode!==rows[0].mode);
   return rows.map(r=>{
+    if(r.n.hero)return r.n.hero+' 視角 · 翻牌 '+r.board;
     const sameSeat=rows.filter(o=>o.actor===r.actor&&o.mode===r.mode);
     const showPhase=rows.some(o=>o.mode===r.mode&&o.phase!==r.phase);
     const context=[showPhase&&r.phase,r.board].filter(Boolean).join(' ');
@@ -151,7 +153,7 @@ export function tableMarkup(nodes,opening){
   return `<div class="replay">
     <div class="replay-head${opening?' first-in-head':''}">${choice}
       ${opening?.control||''}<span class="table-note">${note(n,opening)}</span></div>
-    <div class="snapshot">${tableScene(scene,opening)}</div>
+    <div class="snapshot">${tableScene(scene,opening,n.hero??n.actor,n.holding)}</div>
     <div class="playback" ${scene.count?'':'hidden'}>
       <button type="button" data-step="play">重播行動</button>
       <div class="scrub">
@@ -180,6 +182,7 @@ function tableView(el,opening){
   const pot=root.querySelector('.pot-size');
   const preview=el.querySelector('.preview-action');
   const caption=el.querySelector('.table-line');
+  const holding=root.querySelector('.hero-holding');
   const slider=el.querySelector('.scrub input');
   let prior;
   function orient(seats,hero){
@@ -198,7 +201,8 @@ function tableView(el,opening){
     if(prior===scene&&!force)return;
     const end=scene.step===scene.count;
     if(scene!==prior){
-      orient(scene.seats,node.actor);
+      orient(scene.seats,node.hero??node.actor);
+      if(holding)holding.hidden=!node.holding;
       scene.seats.forEach((s,i)=>{
         const place=places[i],current=s.name===scene.actor;
         place.classList.toggle('acting',current);

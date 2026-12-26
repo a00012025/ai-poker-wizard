@@ -1074,3 +1074,33 @@ test('a shared course section focuses its first decision and leaves every blind 
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
   assert.deepEqual(await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.endsWith('/study.js'))),[]);
 });
+
+test('jumping through the long flop curriculum keeps a shareable location and an accessible return link',async t=>{
+  const p=await article(t,'',320);
+  p.setDefaultTimeout(6500);
+  await p.goto('https://ai-poker-wizard.app/study#advanced/flop');
+  await p.locator('.topic-rows').first().waitFor();
+  const menu=p.locator('.hub-jump');
+  assert.equal(await menu.count(),1);
+  await menu.locator('summary').click();
+  const item=menu.locator('nav a').last();
+  const section=await item.innerText();
+  const url=await item.getAttribute('href');
+  await item.click();
+  const heading=p.locator('.hub-heading:focus');
+  await heading.waitFor();
+  assert.equal(await heading.locator('h3').innerText(),section);
+  const box=await heading.boundingBox();
+  assert.ok(box.y>=0&&box.y<200);
+  assert.equal(new URL(p.url()).hash,url);
+  await p.reload();
+  await heading.waitFor();
+  assert.equal(await heading.locator('h3').innerText(),section);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+  await heading.locator('a').click();
+  await p.locator('.hub-jump[open] summary:focus').waitFor();
+  assert.ok((await menu.locator('summary').boundingBox()).y<200);
+  await menu.locator('nav a').first().click();
+  await heading.waitFor();
+  assert.ok((await heading.boundingBox()).y<200);
+});
