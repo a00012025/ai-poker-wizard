@@ -155,7 +155,7 @@ VIDEOS = [
     ),
     _clip(
         "2024-09-24", "leakage", 1329, 1507, "mtt",
-        "icm bubble ev leakage 40bb satellite",
+        "icm bubble ev leakage 40bb satellite calculation",
         "MTT 泡沫期，剩 33 人、30 人有獎，全桌 40bb。後段換成衛星賽簡化模型。",
     ),
     _clip(

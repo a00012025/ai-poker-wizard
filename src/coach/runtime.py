@@ -219,7 +219,9 @@ async def run_evidence_chat(
         ]
         if not calls:
             answer = display_exact_cards(_normalize_terms((response.output_text or "").strip()))
-            answer, reference = video.cited_answer(answer, lesson, video_only=not ctx and not tools_called)
+            answer, reference = video.cited_answer(
+                answer, lesson, video_only=not ctx and not tools_called, question=user_text,
+            )
             if not answer:
                 raise RuntimeError("Coach returned an empty answer")
             deps.accept_history(chat_id, user_text, answer)

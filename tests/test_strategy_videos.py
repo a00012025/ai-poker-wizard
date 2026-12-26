@@ -281,3 +281,65 @@ def test_concept_result_does_not_ask_an_unrelated_question_from_the_same_chapter
     result, = search_videos("Trainer 怎麼練 EV 接近的兩個選項？", limit=1)
     assert "Close decisions" in result["example"] + result["application"] + result["takeaway"]
     assert "同花聽牌" not in " ".join(str(v) for v in result.values())
+
+
+@pytest.mark.parametrize("query,at", [
+    ("大盲跟 BTN 開池，9♣7♦3♠ 兩邊都過，下一張 K♣ 怎麼影響大注？", 1942),
+    ("BB 跟 BTN 開池，9s7h3c 翻牌過過，下一張 2s，為什麼平均勝率低還有兩倍池？", 1040),
+    ("現金桌，K♣9♠5♥ 面對小注，Q♣J♣ 和 Q♦J♦ 反加的誘因差在哪？", 494),
+    ("現金桌 Kc9s5h 的 QcJc 和 QdJd 在加注時有何不同？", 494),
+    ("漸進賞金賽，前面推 5bb，CO 有 15bb，為什麼 88 和 KK 都能只跟？", 683),
+    ("PKO 我在大盲有機會拿兩顆頭，為何前面再推反而少跟？", 603),
+    ("離錢圈剩幾人，輸家少的獎金期望比贏家多拿的高，剩下的歸誰？", 1368),
+    ("我發現被河殺就很火，後面開始亂打，怎麼用記錄找出最早警訊？", 2729),
+    ("現金桌 3bet 池盲戰練熟了，如何只出那種會糾結的題目？", 418),
+    ("翻牌三張同花，報表按最高牌分組後是用算術平均還是加權？", 560),
+    ("MTT Q95 翻牌，45bb 按鈕對 100bb 和 46bb 的大盲都用一樣的翻前範圍，打大注的動機如何改變？", 710),
+    ("現金桌翻牌有公對，我的範圍佔優，大盲有更多三條，為什麼從小注開始？", 1320),
+])
+def test_match_study_intent_despite_incidental_stack_sizes_suits_and_other_streets(query, at):
+    from src.strategy.videos import search_videos
+
+    assert [hit["at_sec"] for hit in search_videos(query, limit=1)] == [at]
+
+
+@pytest.mark.parametrize("query", [
+    "現金桌 K♣9♠5♣ 面對小注，Q♣J♣ 和 Q♦J♦ 反加的誘因差在哪？",
+    "現金桌 K95 雙同花面，兩張梅花，如何拿 QJs 過牌加注？",
+    "純算籌碼，不考慮獎金，BTN 和 BB 在 Q95 翻牌改變碼量差距。",
+    "我的 PKO 賞金現金入帳 20 美元，能算出原來對手頭頂掛多少嗎？",
+    "我想重練上個月的現金桌 3bet 盲戰，如何篩選自己翻牌 EV 損失最大的題目？",
+    "泡沫期贏家和輸家的全下勝率調整線，照亮牌權益調整的籌碼收益怎麼算？",
+])
+def test_context_or_metric_mismatch_prevents_a_false_hit(query):
+    from src.strategy.videos import search_videos
+
+    assert search_videos(query) == []
+
+
+@pytest.mark.parametrize("question,anchor", [
+    ("如果每街都按 MDF 防守，第一街的牌有幾成可以跟到底？", 237),
+    ("河牌遇到半池注，跟注需要幾趴勝率，分母算不算自己的跟注？", 88),
+    ("衛星賽剩三個人搶兩張票。我蓋牌看兩盲打光，能確定拿票嗎？", 1455),
+    ("泡沫期換大盲蓋住 CO 了，多出來的牌主要反推還是平跟？", 1331),
+    ("HJ 開池比我多兩個盲。我在 BB，等碼跟被蓋一點差很多嗎？", 543),
+    ("如果每次只鎖他面對加注的反應，重算後就跑去下別的尺寸怎麼辦？", 830),
+    ("我想下週重練報表裡那批翻牌，除了打法還要把哪些篩選條件抄下來？", 1670),
+    ("只有開池跟平跟的兩家先行動，決賽桌面對一開一跟，為什麼選 A5s 擠壓？", 879),
+])
+def test_prioritize_what_the_learner_wants_to_do(question, anchor):
+    from src.strategy.videos import search_videos
+
+    assert [r["at_sec"] for r in search_videos(question, limit=1)] == [anchor]
+
+
+@pytest.mark.parametrize("question", [
+    "開池方跟我碼量差不多",
+    "我和朋友聊到下次去打現金桌",
+    "有沒有讓自己選擇變接近的方法",
+    "跟上一題差不多",
+])
+def test_generic_phrases_do_not_trigger_trainer_or_mindset_lessons(question):
+    from src.strategy.videos import search_videos
+
+    assert search_videos(question) == []

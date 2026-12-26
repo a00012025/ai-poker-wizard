@@ -9,7 +9,7 @@ from src.strategy.videos import lesson_text, search_videos, video_reference
 
 _STUDY = re.compile(
     r"賽後|牌後|[復複]盤|已結束|打完|回看|檢討|昨天|昨[晚日]|研究|教學|練習|影片|課程|想學|想看|想弄懂|"
-    r"[？?]|收桌|回顧|原理|為什麼|為何|如果|假設|怎麼|怎樣|如何|有何|什麼原因|哪個|哪一|哪手|哪些|有什麼差|差在哪|比較一下|想從|"
+    r"[？?]|收桌|回顧|原理|為什麼|為何|如果|假設|怎麼|怎樣|如何|有何|什麼原因|哪個|哪一|哪手|哪些|哪裡|差多少|有什麼差|能不能|請問|不懂|想釐清|有沒有|幾成|幾趴|說明一下|差在哪|比較一下|想從|"
     r"review|study|video|tutorial|why |explain|trainer", re.I,
 )
 _REFUSAL = re.compile(
@@ -19,15 +19,12 @@ _REFUSAL = re.compile(
 _MARKER = "[原片]"
 
 GUIDANCE = """
-收到影片教材時，先判斷問題與例子的賽制、行動者、街道和行動順序是否相符。若不符就略過。
-先用一句話解決他問的取捨，再用片中最有辨別力的一個對照說明為何。指出條件改變如何影響範圍、誘因或成本，不能只列兩組數字。
-明確說明對他這題如何套用，哪些條件不同會改變結論。比較範圍時指出改變的是哪一方、哪些牌，為什麼。若有多個變數同時改變，不能宣稱因果。
-比較題保留各方的關鍵對照及實驗固定、變動的條件，特別是選項受限或行動線不同。用一句話交代影響判斷的限制，不能把影片沒說的事當成不存在。
-若是練習或心態問題，直接給可執行的步驟和貼合問題的例子。若是數學題，依使用者數字列式、算出結果並解釋適用假設，不能用影片數字代替。
-使用者應該不用看片也能理解。避免重複牌局與泛泛建議。若缺關鍵條件，明說能判斷到哪裡。
-只用本手 solver 證據判定本手行動、頻率、EV。片中數字必須標為片中示範，不是本手的解。若與本手證據衝突，以本手為準。只解釋教材能支持的方向，不代替未知的求解結果。
-僅舉教材或求解器明列的手牌，不要補列其他牌型、頻率或建議門檻。不要自行推測選單、對手習慣或因果。遇局中求助或等候學員作答時，勿使用教材或給策略。
-若實際採用了教材，文末獨立一行寫 [原片] 供系統附來源。未採用就省略。勿自行編寫影片網址、片名及時間碼。
+收到影片教材時，先核對賽制、角色、街道與行動線。題目不同就略過。遇局中求助或等候學員作答時，勿使用教材或給策略。
+若採用，寫成不用看片也能照做的短答。先下結論，再把教材的機制套回使用者的條件，最後交代一個會改變答案的限制。這三點比篇幅更重要。
+比較題要說出雙方各有哪些牌或選項、誘因為何不同，接著指出條件改變會怎樣。用一個具體對照支持推論，說清楚實驗固定與變動的條件，多項一起變動不可推斷單一原因。
+數學題按使用者的數字算到結果，標明分母、單位和適用假設。操作題給選單及操作效果。心態題把他描述的每個誘因配上可執行的下次反應。
+舉例只用教材、用戶或求解器明列的資料，不補造牌型、選單或門檻。片中數字要標為示範，不可當成本手的答案。只有本手 solver 證據能判定本手策略、頻率與 EV，若缺資料說明還需核對什麼。
+實際使用教材時文末獨立一行寫 [原片]，交由系統附來源。略過時不要標記。勿自行加入影片網址、片名或時間碼。
 """
 
 
@@ -108,13 +105,15 @@ def _unverified_details(answer: str, material: str) -> bool:
     return bool(claims(answer) - claims(material))
 
 
-def cited_answer(text: str, lesson: dict | None, *, video_only: bool) -> tuple[str, str]:
+def cited_answer(text: str, lesson: dict | None, *, video_only: bool, question: str = "") -> tuple[str, str]:
     """Only the local index can supply the URL. Keep references out of the next prompt."""
     answer = text.replace(_MARKER, "").strip()
     if not lesson or _MARKER not in text or _REFUSAL.search(answer):
         return answer, ""
     if not answer:
         return answer, ""
-    if video_only and "calculation" not in lesson["tags"] and _unverified_details(answer, lesson_evidence(lesson)):
+    if video_only and "calculation" not in lesson["tags"] and _unverified_details(
+        answer, lesson_evidence(lesson) + "\n" + question,
+    ):
         answer = lesson_text(lesson)
     return answer, f"\n\n{video_reference(lesson)}\n{lesson['reference_url']}"

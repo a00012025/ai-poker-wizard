@@ -19,7 +19,7 @@ KNOWLEDGE = {
     "reports": [
         dict(
             concept="可重做的報表筆記",
-            terms=["聚合報表筆記", "整理篩選條件", "翻牌研究表格", "記錄打法規則", "aggregate reports", "flop heuristics"],
+            terms=["聚合報表筆記", "整理篩選條件", "翻牌研究表格", "記錄打法規則", "aggregate reports", "flop heuristics", "抄下來", "試算表", "重做研究", "篩選條件"],
             at_sec=1670,
             takeaway="把規則和能重建樣本的條件記在一起，才知道規則適用多少翻牌，也能用同一組牌面重練。",
             example="講師在 BTN 對 BB、100bb 單次加注池的試算表裡，把 8.7% 放在牌面占比欄，另欄才記 BTN 超池下注。",
@@ -50,7 +50,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="卡順搭配後門同花",
-            terms=["QJs", "卡順後門", "後門同花", "卡順加注", "過牌加注詐唬", "gutshot", "backdoor flush draw", "卡順", "後門花", "backdoor", "QJ 同花"],
+            terms=["QJs", "卡順後門", "後門同花", "卡順加注", "過牌加注詐唬", "gutshot", "backdoor flush draw", "卡順", "後門花", "backdoor", "QJ 同花", "BDFD", "後門聽花", "彩虹面選花色"],
             at_sec=494,
             takeaway="K95 彩虹面沒有直接同花聽牌。卡順兼後門同花的組合除了補順，還能在部分轉牌多出同花聽牌，適合優先拿來過牌加注詐唬。",
             example="同樣是 QJs，翻牌有一張同花色時較常加注。方塊 QJ 在梅花 K、黑桃 9、紅心 5 上沒有後門同花，畫面中更常跟注。",
@@ -70,7 +70,7 @@ KNOWLEDGE = {
     "hj-covered": [
         dict(
             concept="大盲只比開池方少一點籌碼",
-            terms=["只多一點籌碼", "只差兩個大盲", "HJ 開池", "對稱碼量", "symmetric stacks", "covered stack"],
+            terms=["只多一點籌碼", "只差兩個大盲", "HJ 開池", "對稱碼量", "symmetric stacks", "covered stack", "多兩個盲", "微幅 cover", "只多兩個", "被蓋一點"],
             at_sec=543,
             takeaway="HJ 只比大盲多一點籌碼時，大盲未必需要明顯收緊。雙方原本碼量相同就都可能出局，現在 HJ 打輸也只剩很少籌碼。",
             example="剩一半玩家時，HJ 有 27bb，大盲有 25bb，雙向風險溢價都是 3.8%。大盲棄牌率從對稱碼量的 30.6% 升到 32.3%。",
@@ -104,18 +104,18 @@ KNOWLEDGE = {
             terms=["兩份賞金", "一次收兩顆頭", "短碼全下跟注", "賞金底池賠率", "multiple bounties", "再推之後", "兩個賞金", "兩顆頭", "兩個人頭", "兩家全下"],
             at_sec=603,
             takeaway="能淘汰兩家也要看為此得冒多少風險。前面有人再推時，爭取短碼賞金的代價可能變成接近半副籌碼。",
-            example="UTG 推 5bb，CO 再推 15bb，BB 有 34bb 卻只跟 5.8%，若 CO 平跟，BB 跟注 1.3%、全下 6.8%。",
-            application="先按 CO 的行動重算 BB 要補多少。比較兩條路線時，把跟注與再推都計入繼續範圍，另列單純跟注率。",
+            example="UTG 推 5bb，CO 再推 15bb，BB 有 34bb 卻只跟 5.8%，若 CO 平跟，BB 跟注 1.3%、全下 6.8%，合計繼續 8.1%。",
+            application="BB 已下 1bb，CO 平跟時 BB 再補 4bb 就能跟，CO 再推時要補 14bb。比較兩條路線時，把跟注與再推都計入繼續範圍，另列單純跟注率。",
             boundary="CO 平跟時仍有籌碼，BB 補到 5bb 並不保證當下就能拿兩份賞金。",
         ),
     ],
     "isolate": [
         dict(
             concept="短碼全下後平跟或隔離",
-            terms=["隔離短碼", "平跟全下", "平跟還是", "隔離加注", "賞金賽再推", "isolation raise", "flat vs shove"],
+            terms=["隔離短碼", "平跟全下", "平跟還是", "隔離加注", "賞金賽再推", "isolation raise", "flat vs shove", "先平跟", "平跟還是推", "只跟", "先跟再棄", "iso jam"],
             at_sec=683,
             takeaway="身後還有人時，平跟能讓邊緣牌在遭遇再推時保留棄牌空間，也能讓強牌等身後玩家多投入籌碼。",
-            example="UTG 推 5bb，CO 有 15bb，平跟 4.1%、全下 3.5%，平跟牌裡同時有 77、88 和 AA、KK。",
+            example="UTG 推 5bb，CO 有 15bb，平跟 4.1%、全下 3.5%。CO 平跟後還有 10bb，77、88 可以保留棄牌空間，AA、KK 可以誘使後手再推。",
             application="復盤時分別列出平跟後遇到再推會放掉的牌、願意繼續的強牌，再比較直接推會讓哪些對手退出。",
             boundary="若輪到你已是最後一個行動，身後有人再推這項考量就消失了。",
         ),
@@ -132,7 +132,7 @@ KNOWLEDGE = {
     "bluff-blockers": [
         dict(
             concept="抓詐的雙向阻擋效應",
-            terms=["AQo 抓詐", "AKo 抓詐", "AQ 跟 AK", "抓詐阻擋牌", "阻擋詐唬", "擋住對手詐唬", "bluff catcher", "blocking bluffs", "AQo", "AKo"],
+            terms=["AQo 抓詐", "AKo 抓詐", "AQ 跟 AK", "抓詐阻擋牌", "阻擋詐唬", "擋住對手詐唬", "bluff catcher", "blocking bluffs", "AQo", "AKo", "擋詐唬", "擋到 bluff"],
             at_sec=1049,
             takeaway="兩手都只能贏詐唬時，攤牌牌力較高的未必更適合跟注。AKo 擋住較多 Kx 詐唬，AQo 對價值牌的阻擋相對更有利。",
             example="CO 對 SB 的 3bet 池，8628J 面對 SB 全下。CO 的 Q 擋住 QQ、QJs 等價值牌，AQo 部分跟注，AKo 全部棄牌。",
@@ -161,7 +161,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="大盲能淘汰開池方",
-            terms=["大盲 cover CO", "大盲籌碼更多", "我能淘汰開池方", "大盲反推", "covering stack", "risk advantage", "我能淘汰他", "我反過來 cover", "我蓋住", "我 cover", "BB cover", "BB 比 CO 深"],
+            terms=["大盲 cover CO", "大盲籌碼更多", "我能淘汰開池方", "大盲反推", "covering stack", "risk advantage", "我能淘汰他", "我反過來 cover", "我蓋住", "我 cover", "BB cover", "BB 比 CO 深", "我蓋得住", "大盲蓋住", "蓋住 CO", "我籌碼多"],
             at_sec=1331,
             takeaway="換成大盲能淘汰 CO，而且輸了仍有籌碼，打光的壓力就可能轉到 CO 身上。大盲能多防守，但增加的牌未必都拿來平跟。",
             example="CO 開到 2bb，全桌 20bb 時 BB 棄牌 34.9%。BB 約 26bb、CO 約 17bb 時，BB 對 CO 的風險溢價 3.9%，棄牌 27.4%。",
@@ -181,7 +181,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="決賽桌第二名的出局成本",
-            terms=["籌碼第二名", "第二大碼", "決賽桌跳級", "大碼對大碼", "second in chips", "pay jump", "第二名", "次大碼", "第二籌碼", "第二多", "第二多籌碼"],
+            terms=["籌碼第二名", "第二大碼", "決賽桌跳級", "大碼對大碼", "second in chips", "pay jump", "第二名", "次大碼", "第二籌碼", "第二多", "第二多籌碼", "FT 二碼", "跳獎", "二碼"],
             at_sec=359,
             takeaway="決賽桌籌碼第二名面對領先者，可能比短碼更怕打光。他有機會等到別人先出局，一旦自己先出局，就放棄了這些獎金跳級。",
             example="同一場賽事的風險溢價曲線中，泡沫即將破裂時最高的是短碼，接近決賽桌時換成籌碼第二名，中碼居中，短碼最低。",
@@ -221,9 +221,9 @@ KNOWLEDGE = {
         ),
         dict(
             concept="大盲範圍的兩端",
-            terms=["範圍底端", "最弱的牌", "平均勝率", "勝率分布", "range equity", "weakest hands"],
+            terms=["範圍底端", "最弱的牌", "平均勝率", "勝率分布", "range equity", "weakest hands", "整體勝率", "範圍勝率", "勝率不到", "平均 equity"],
             at_sec=1040,
-            takeaway="BB 的強牌區佔優仍可能整體勝率落後。翻前跟注範圍寬，留下大量沒碰到牌面的組合，BTN 過牌的高牌卻常有攤牌價值。",
+            takeaway="BTN 翻牌過牌後強牌變少，BB 仍有兩對與暗三條可以打大注。BB 翻前跟得寬，沒碰到牌面的組合也多，讓整體勝率落後。",
             example="9732 上，BB 的整體勝率約 48%，仍低於 BTN。BB 過牌 55.6%，同時保留兩倍底池的下注。",
             application="把能打大底池的強牌和完全沒中的牌分開看。估算下注頻率前，先檢查自己的弱牌有多少能繼續。",
             boundary="若 BB 翻前跟注更緊，這組弱牌比例就不適用。",
@@ -241,7 +241,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="高牌與順子連接性",
-            terms=["轉牌發 T", "973T", "973K 和 973T", "轉牌連接性", "順子聽牌", "connected overcard", "probe sizing", "轉牌來 T", "轉牌是 T", "轉牌 T", "turn T", "跟 K 比", "轉牌落 T"],
+            terms=["轉牌發 T", "973T", "973K 和 973T", "轉牌連接性", "順子聽牌", "connected overcard", "probe sizing", "轉牌來 T", "轉牌是 T", "轉牌 T", "turn T", "跟 K 比", "轉牌落 T", "轉 T", "8x", "聽順"],
             at_sec=2022,
             takeaway="K♣ 讓 BTN 翻牌過牌的 AK、KQ 補到頂對，T♣ 則讓更多 8x 有順子聽牌。兩張都高過 9，新增的強牌與聽牌卻不同。",
             example="973 翻牌雙方過牌。BB 下 51% 底池的頻率，在 K 轉牌為 1.9%，換成 T 則為 18.4%。",
@@ -252,7 +252,7 @@ KNOWLEDGE = {
     "tilt": [
         dict(
             concept="上頭後的賽後復盤",
-            terms=["打牌上頭", "情緒失控", "心態崩掉", "找出情緒觸發點", "tilt triggers", "tilt journal"],
+            terms=["打牌上頭", "情緒失控", "心態崩掉", "找出情緒觸發點", "tilt triggers", "tilt journal", "復盤上頭", "導火線", "警訊", "日記", "記錄", "紀錄", "最早"],
             at_sec=2729,
             takeaway="把引發上頭的事件和自己接下來做的事分開記，才找得到下一次可以改變的具體反應。",
             example="Maria 原先覺得懂心理學就夠了，後來仍按教練要求，用試算表逐次寫下觸發事件、實際反應和下次做法。",
@@ -272,9 +272,9 @@ KNOWLEDGE = {
     "covered-flop": [
         dict(
             concept="只多一個大盲的翻後壓力",
-            terms=["只多 1bb", "只差一個大盲", "翻後風險優勢", "持續下注尺寸", "翻牌下注", "marginal cover", "c-bet sizing"],
+            terms=["只多 1bb", "只差一個大盲", "翻後風險優勢", "持續下注尺寸", "翻牌下注", "marginal cover", "c-bet sizing", "大注", "打大", "翻後施壓"],
             at_sec=710,
-            takeaway="大盲只比 BTN 多 1bb 時，打輸也幾乎出局。兩家承受的壓力接近，BTN 仍可能用大注向大盲施壓。",
+            takeaway="大盲只比 BTN 多 1bb 時，打輸就幾乎出局，BTN 仍能用大注施壓。換成 100bb 時，大盲輸給 45bb 的 BTN 還有 55bb，這種壓力就小得多。",
             example="Q95 翻牌，45bb 的 BTN 對 46bb 大盲下 75% 底池的頻率是 62.1%，對 100bb 大盲下 21% 底池則是 99.7%。",
             application="先比較兩家打光後的後手和雙向風險溢價，再確認各解允許的尺寸。要判斷大注是否更好，得在相同條件下比較下注方案的 EV。",
             boundary="講師固定翻前範圍，兩個畫面各只給一種下注尺寸，無法從頻率判定多尺寸解會選哪種。",
@@ -292,7 +292,7 @@ KNOWLEDGE = {
     "leakage": [
         dict(
             concept="打光時獎金期望值外溢",
-            terms=["獎金期望值外溢", "贏的比輸的少", "翻倍價值", "旁觀者獲利", "ev leakage", "tournament equity"],
+            terms=["獎金期望值外溢", "贏的比輸的少", "翻倍價值", "旁觀者獲利", "ev leakage", "tournament equity", "輸家", "贏家", "期望獎金", "輸家少"],
             at_sec=1368,
             takeaway="兩人打光時，贏家拿走對手的籌碼，其他玩家卻也更接近領獎。出局者損失的獎金 EV 有一部分分給了沒進底池的人。",
             example="剩 33 人、30 人有獎，全桌 40bb。出局者損失 1,212 美元的獎金 EV，贏家增加 698 美元，其餘人共增 514 美元。",
@@ -312,7 +312,7 @@ KNOWLEDGE = {
     "turn-xr": [
         dict(
             concept="過牌加注對付薄價值",
-            terms=["轉牌過牌加注", "第二槍", "薄價值下注", "頂對加注", "T328", "turn check raise", "thin value"],
+            terms=["轉牌過牌加注", "第二槍", "薄價值下注", "頂對加注", "T328", "turn check raise", "thin value", "check jam", "拿薄價值", "薄價值第二槍"],
             at_sec=2042,
             takeaway="BTN 若能用中小對向弱牌收費再過牌看攤牌，BB 只跟注就讓他便宜實現勝率。較強頂對加注能向部分較弱的牌再拿價值。",
             example="T32 翻牌 BB 跟注，轉牌 8 面對整池下注。講師找出 BTN 的 A3 和 44 等薄價值牌，原解中 BB 過牌全下 5.9%。",
@@ -321,7 +321,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="第二槍極化實驗",
-            terms=["移除薄價值", "極化第二槍", "過牌加注消失", "鎖定下注範圍", "polarized barrel", "node lock", "不打薄", "沒有薄", "不打第二對", "第二對", "很少用第二對", "很少拿第二對", "打得很極化", "擔心太強", "很少薄價值", "no thin value", "rarely bets"],
+            terms=["移除薄價值", "極化第二槍", "過牌加注消失", "鎖定下注範圍", "polarized barrel", "node lock", "不打薄", "沒有薄", "不打第二對", "第二對", "很少用第二對", "很少拿第二對", "打得很極化", "擔心太強", "很少薄價值", "no thin value", "rarely bets", "中對以下", "中對都過", "弱對都過", "不打中對", "鎖成過牌"],
             at_sec=2252,
             takeaway="拿掉薄價值下注後，對手的第二槍更極化，頂對加注難再被弱對跟注。這個實驗中，BB 改以跟注保留對手的詐唬。",
             example="T328 上鎖定 BTN 不用第二對及更弱成手牌下注後，BB 全範圍過牌全下從 5.9% 降至 0%，跟注從 38.3% 升至 47.2%。",
@@ -341,7 +341,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="按成手與聽牌類型出題",
-            terms=["只練同花聽牌", "只練花聽", "只練空氣牌", "篩選手牌類型", "hand class", "flush draw", "花聽", "同花聽牌", "空氣牌", "flush draws", "no draw"],
+            terms=["只練同花聽牌", "只練花聽", "只練空氣牌", "篩選手牌類型", "hand class", "flush draw", "花聽", "同花聽牌", "空氣牌", "flush draws", "no draw", "沒成牌", "聽牌類型", "完全沒中"],
             at_sec=385,
             takeaway="若只在某類手牌卡住，限定手牌類別能讓練習集中在那類決策。成手和聽牌分開篩選，才能準確指定空氣牌。",
             example="講師用同花聽牌和完全沒中的手牌對照，後者同時要求沒有成手，也沒有聽牌。",
@@ -350,7 +350,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="練習期望值接近的決策",
-            terms=["兩個行動 EV 很接近", "練邊界決策", "提高練習難度", "close decisions", "similar EV", "邊緣題", "接近", "差很小", "很難選", "差不多", "難分", "難題", "ev gap", "close spots", "marginal decisions"],
+            terms=["兩個行動 EV 很接近", "練邊界決策", "提高練習難度", "close decisions", "similar EV", "邊緣題", "接近", "差很小", "很難選", "差不多", "簡單題", "難分", "難題", "ev gap", "close spots", "marginal decisions", "糾結", "明顯", "難選", "有難度", "容易的題", "兩難"],
             at_sec=418,
             takeaway="熟悉某個情境後，可專練首次行動中兩種選擇期望值接近的手牌，讓明顯好選的題目少佔練習時間。",
             example="示範介面以持續下注為例，挑出過牌和下注 EV 接近的手牌，面對下注時則可練棄牌與繼續的邊界。",
@@ -370,7 +370,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="按最高牌合併統計",
-            terms=["單色面分組", "最高牌篩選", "高牌分組", "低單色面", "單色面平均", "high card filter", "broadway boards", "最高那張", "最高牌", "K 高", "高低牌", "低張", "高低", "九高", "9 高", "high card"],
+            terms=["單色面分組", "最高牌篩選", "高牌分組", "低單色面", "單色面平均", "high card filter", "broadway boards", "最高那張", "最高牌", "K 高", "高低牌", "低張", "高低", "九高", "9 高", "high card", "加權", "合併", "平均", "最高", "一起勾", "高單色", "高的單色", "分組平均", "各列", "合起來"],
             at_sec=560,
             takeaway="把單色面分成 A 高、K 到 T 高、9 高以下三組。各最高牌涵蓋的翻牌數量不同，同組應一起篩選，不能直接平均各列頻率。",
             example="UTG 對 BB 的單色面中，9 高以下合併後下約四分之一底池的頻率為 64.5%，高於所有單色面的 47%。",
@@ -390,7 +390,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="鎖定上游避免改線",
-            terms=["鎖定上游", "鎖定下注範圍", "節點鎖定", "固定下注策略", "node locking", "bet size substitution"],
+            terms=["鎖定上游", "鎖定下注範圍", "節點鎖定", "固定下注策略", "node locking", "bet size substitution", "下別的尺寸", "固定河牌", "鎖前一個", "固定下注範圍", "改線", "換線", "移到別的"],
             at_sec=830,
             takeaway="只鎖定某個尺寸被加注後的棄牌，求解器可能讓同一手牌改選其他尺寸。這會連帶改變面對加注前的範圍，混淆比較。",
             example="講師移除 BB 的其他河牌尺寸，固定包括 QQ 在內的下注策略，再移除 CO 的小加注，最後改 BB 跟全下的範圍。",
@@ -399,7 +399,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="過度棄牌改變全下組成",
-            terms=["全下詐唬", "過度棄牌", "順子也棄", "詐唬加注", "overfold to jam", "bluff shove"],
+            terms=["全下詐唬", "過度棄牌", "順子也棄", "詐唬加注", "overfold to jam", "bluff shove", "轉成詐唬", "轉成 bluff", "棄順子", "順子都能棄", "順子也會棄"],
             at_sec=888,
             takeaway="對手棄掉順子時，最小葫蘆少了跟注對象，原本攤牌較弱的手牌反而能靠全下逼走更好的牌。兩種手牌的加注意願方向相反。",
             example="固定 BB 棄掉葫蘆以下的牌後，Q3244 上 CO 的 22 改跟注，卻出現 J9s、KK 等全下詐唬。",
@@ -410,7 +410,7 @@ KNOWLEDGE = {
     "wrong-size": [
         dict(
             concept="面對非標準小注",
-            terms=["尺寸用錯", "非標準下注", "小注防守", "縮小尺寸", "QT4", "wrong bet size", "small cbet"],
+            terms=["尺寸用錯", "非標準下注", "小注防守", "縮小尺寸", "QT4", "wrong bet size", "small cbet", "小口袋對", "小對要不要跟", "非標尺寸", "解裡只有"],
             at_sec=354,
             takeaway="對手改用小注，跟注的價格也變便宜。若仍照大注的門檻棄牌，對手可能靠你多棄的牌獲利。",
             example="QT4 的 3bet 池中，BB 原解以四成底池或過牌為主，期望值是 11.76bb。改成兩成或過牌後仍有 11.65bb。",
@@ -481,7 +481,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="面對全下只算補差額",
-            terms=["被加注全下", "被加注", "加到", "再補", "推到", "跟注全下", "補多少", "已經下注", "之前的下注", "補差額", "面對加注", "facing a raise", "call a shove"],
+            terms=["被加注全下", "被加注", "加到", "再補", "推到", "跟注全下", "補多少", "已經下注", "之前的下注", "補差額", "面對加注", "facing a raise", "call a shove", "check jam", "被對手推", "先打", "下注後被推", "已下的錢"],
             at_sec=270,
             takeaway="被加注全下時，先前的下注已在底池裡，這一刻冒的風險只有補到對方全下額的差額。",
             example="底池 5.5bb，BTN 下 3bb，BB 推到 18bb。BTN 再補 15bb，總池 41.5bb，打平約需 36% 權益。",
@@ -505,7 +505,7 @@ KNOWLEDGE = {
             concept="翻牌權益夠仍可能棄牌",
             terms=["權益實現", "勝率夠為什麼棄牌", "隱含賠率", "反向隱含賠率", "權益高卻棄牌", "raw equity", "equity realization", "implied odds"],
             at_sec=909,
-            takeaway="翻牌跟注後還會面對下注，過牌到攤牌的權益可能拿不到。能補成堅果的聽牌，有時比容易被迫棄牌的現成對子更值得繼續。",
+            takeaway="翻牌跟注後還會面對下注，過牌到攤牌的權益可能拿不到。順子聽牌補成最大順子後有機會再贏對手的下注，現成對子卻可能在攤牌前被迫棄牌。",
             example="K🔷9❤️6❤️ 面對三分之一底池，門檻約 20%。8🔷8☘️ 有 38.9% 權益卻棄牌，J♠️T♠️ 僅 25% 卻跟注或加注。",
             application="列出改善牌力的轉牌，再標出可能同時幫對手成花的牌。這裡 8❤️ 讓 88 成暗三條也可能讓對手成花，JT 則有機會補成最大順子。",
             boundary="限這個現金桌 3bet 底池的指定花色。若翻牌已全下，就沒有後續下注迫使你棄牌的問題。",

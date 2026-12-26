@@ -529,3 +529,24 @@ def test_incomplete_action_history_does_not_block_review_or_guess_a_lesson(hand)
     reply = asyncio.run(run_evidence_chat(harness.deps, 7, "這手轉牌面對第二槍可以怎麼看？"))
     assert reply == "先核對行動順序。"
     assert "影片教材" not in harness.model_calls[0]["input"]
+
+
+@pytest.mark.parametrize("question,answer", [
+    ("複盤 PKO，如果即領 40 美元賞金，要怎麼折成籌碼？", "把 $40 乘上當下每美元折合的大盲數。"),
+    ("泡沫期輸家少了 960 美元期望獎金，贏家多了 570 美元，獎金 EV 差額呢？", "其他玩家合計增加 $390。"),
+])
+def test_grounding_allows_user_inputs_and_their_computed_difference(question, answer):
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert reply.startswith(answer) and "原片 · " in reply
+
+
+@pytest.mark.parametrize("question,at", [
+    ("請問下注之後被加注全下的底池賠率要補多少才打平", 270),
+    ("不懂翻牌三張同花，報表的母體該看哪裡", 515),
+    ("想釐清泡沫期 BB 被 CO cover 的壓力", 1222),
+])
+def test_unpunctuated_study_request_can_use_reviewed_evidence(question, at):
+    from src.coach.video import lesson_for_turn
+
+    assert (lesson_for_turn(question, None) or {}).get("at_sec") == at
