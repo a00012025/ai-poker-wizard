@@ -91,7 +91,7 @@ export const drawingTurns=[
     rule:'兩組聽牌到了轉牌很相似，先回去檢查翻牌當時各缺幾個點數，再確認哪些牌已有大部分拿去過牌加注。',
   }),
   trace('ace-second','8h7h',[ace.btn[1],ace.bb[1],ace.bet],{
-    title:'換到 BTN 拿 8❤️7❤️，9☘️ 多給四張順子，為什麼還常過牌？',
+    title:'BTN 拿 8❤️7❤️，轉牌 9☘️ 讓你多了四張能成順的 T，為什麼還常過牌？',
     tags:['BTN','BB','組合聽牌','第二槍'],
     holding:'8h7h',
     intro:'30bb，你在 BTN 拿 8❤️7❤️ 開到 2.1bb，大盲跟。翻牌 A❤️6🔷4❤️，他過牌，你打 3.15bb 被跟。轉牌 9☘️，底池 12bb，大盲再過。',

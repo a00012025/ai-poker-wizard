@@ -311,11 +311,11 @@ export const topics=[
     summary:'轉牌同樣發 9❤️，先拿 TT 追同花順，再看 AQ 追得過哪些牌。換到 J97，哪些牌只要再一張就能贏 AA？'},
   {key:pricedFourConnected[0].id,list:pricedFourConnected,
     name:'80bb，從三條 Q 玩到超對',
-    summary:'三條等哪張葫蘆才會贏？再看一張 6 如何讓 TT 反超 AA，最後回到小牌面，拿兩張高牌能不能跟全下？'},
+    summary:'拿三條時，要補到哪種葫蘆才會贏？再看一張 6 如何讓 TT 反超 AA，最後回到小牌面，拿兩張高牌能不能跟注全下？'},
   {key:pricedFourKings[0].id,list:pricedFourKings,
     name:'80bb，翻出 K 以後怎麼挑花色？',
     summary:'從桌上三張 K 開始，算出哪個位置更常遇到四條。接著追 K72 上的同花，最後拿 AQ 在 KT5 看紅心該放在哪一張。'},
   {key:pricedFourAces[0].id,list:pricedFourAces,
     name:'80bb，4bet 底池翻出 A',
-    summary:'一成底池就讓小盲棄掉八成 JJ，換到 BTN 卻一組都不棄。接著用 A62 和 A64 比較頂對及暗三條，最後拿 TT 和 JJ 在 AKQ 上各追一張順子。'},
+    summary:'一成底池就讓小盲棄掉八成 JJ，換到 BTN 卻一組都不棄。接著用 A62 和 A64 比較頂對及暗三條，最後看 TT 和 JJ 在 AKQ 上各缺哪個點數才能成順。'},
 ];

@@ -45,7 +45,7 @@ export const rareKings=short.lesson('rare-kings','AA','AKs',{
     ],chart:mass('K🔷6❤️4❤️，扣掉小盲黑桃 AK 後，大盲多出哪些強牌',()=>['AA','K6o'].flatMap(h=>
       lines.map(l=>[l.depth+'bb '+h,l.call.n(has(h),short.board,'AsKs')])),
       '大盲拿 A6、A4 都還落後頂對。K6 和 K4 才有兩對。')},
-    {title:'如果對方只肯拿贏你的牌跟全下呢？',paragraphs:[
+    {title:'如果對方只拿比你強的牌跟注全下呢？',paragraphs:[
       '先假設你直接推，大盲只用 AA、K6o、K4o、66 跟注。35bb，你的黑桃 AK 被跟注後只剩約 8% 權益。換成紅心 AK，頂對多了堅果同花聽牌，被同樣幾類牌跟注還能分到約 42%。',
       '再換一個假設。大盲也願意拿 TT 跟。35bb，有 3.28 組這樣的牌，比剛才所有贏你的牌加起來還多。你拿黑桃 AK 對 TT 有約 89%，被跟注時的權益一下升到 67.48%。40bb 加進 TT，黑桃 AK 只回到 49.31%。',
       '這兩種跟注方式都是練習。想知道推和小注的 EV，還得知道各自能讓哪些更弱的牌跟注，有多少牌會棄牌。'
