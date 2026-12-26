@@ -43,7 +43,10 @@ function potIndex(){
             choices.push(link(m[r].actor+' '+r.toUpperCase(),['report',depth,pot,m.opener,m.defender,r,'all'].join('/')));
           }
         }
-        if(choices.length)lines.push('- '+m.opener+'×'+m.defender+' '+choices.join(' · '));
+        if(choices.length){
+          if(!m.ip.groups&&!subset)choices.push('IP 報表尚未齊全');
+          lines.push('- '+m.opener+'×'+m.defender+' '+choices.join(' · '));
+        }
         if(subset)lines.push('  IP 只統計 '+m.oop.actor+' 有過牌的 '+subset.groups.all.n+' 類翻牌。');
       }
       if(lines.length)rows.push('### '+depth+'bb',lines.join('\n'));

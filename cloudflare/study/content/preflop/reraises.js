@@ -496,7 +496,7 @@ export const reraises = [
     tags: ["翻前","Chip EV","20bb","30bb","50bb","BTN"],
     nodeIds: [...buttonSpots.map(buttonNode),'d30-CO-BTN-3','d30-CO-BTN-3jam'],
     focusByNode:{'d30-CO-BTN-3':'KQo','d30-CO-BTN-3jam':'KQo'},
-    intro: "UTG 到 CO 共五個位置，各自開池、其他人棄牌到 BTN。每個位置再比較 20、30、50bb，合計十五種情況。把 BTN 的 3bet 分成全下和非全下，就能看見總頻率掩棄牌的變化。",
+    intro: "從 UTG 到 CO，輪流讓這五個位置開池，中間的人都棄牌，輪到 BTN。每個位置再比較 20、30、50bb，合計十五種情況。即使 BTN 的 3bet 頻率差不多，也可能有些牌原本會直接全下，現在改用非全下 3bet。把兩種行動拆開看，就知道差在哪裡。",
     question: "對 CO，20bb 和 50bb 都有一成多的牌再加注。兩次加注會是同一批牌嗎？",
     feedback: "差別在於 20bb 全是推，50bb 幾乎全是小加注。讀這兩張表之前，先留意一個限制。20bb 面對 CO 時，這組解只提供全下一種加注尺寸，無法從結果判斷小加注值不值得用。",
     sections: [

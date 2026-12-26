@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import {library} from './study/catalog.js';
 import {studyText} from './study/documents.js';
 import {readerData} from './study/reader.js';
+import {topics} from './study/content/preflop/index.js';
+
+test('editorial fold wording does not replace the last character of unrelated verbs',()=>{
+  for(const {summary,list} of topics){
+    for(const text of [summary,...list.map(l=>l.intro)])if(text)assert.doesNotMatch(text,/掩棄牌|涵棄牌|覆棄牌/);
+  }
+});
 
 test('an embedded matchup and the report copied from the lesson show the same non-default metric',t=>{
   const l=library.find(l=>l.id==='bvb-trips'),initial=l.matchup;

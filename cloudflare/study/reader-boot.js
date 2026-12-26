@@ -1,4 +1,5 @@
 import {enableGrowth} from './growth-display.js';
+import {decodeAliases} from './lesson-aliases.js';
 import {enablePots} from './pot-display.js';
 import {enableRivers} from './river-display.js';
 import {enableOpeningPairs} from './opening-pair-display.js';
@@ -255,13 +256,15 @@ function hub(section,key,anchor){
   },section==='search'?'search':'topics');
 }
 
+const aliases=decodeAliases(STUDY_MENU.aliases);
+
 function navigate(){
   if(lastURL===location.href)return;
   lastURL=location.href;
   document.getElementById('reader-wait')?.remove();
   const hash=location.hash.slice(1);
   const path=location.pathname.replace(/\/$/,'');
-  if(STUDY_MENU.aliases.includes(hash)){
+  if(aliases.includes(hash)){
     location.replace('/study/lesson/'+hash);
     return;
   }
@@ -291,7 +294,7 @@ function navigate(){
   document.getElementById('view').prepend(status);
   load(status,app=>{
     session.abort();
-    app.start(STUDY_MENU.aliases);
+    app.start(aliases);
   });
 }
 

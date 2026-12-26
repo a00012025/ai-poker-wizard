@@ -93,7 +93,7 @@ test('PKO rotates a hand with its exact control and ignores the late response of
   const hand=page.locator('.ko-filters [data-filter=hand]');
   const note=page.locator('.ko-rotation p');
   await note.waitFor();
-  assert.match(await note.innerText(),/低 21 .*高 1\.4 /);
+  assert.match(await note.innerText(),/低 21%.*高 1\.4%/);
   assert.deepEqual(chunks,[]);
   const started=Promise.withResolvers(),release=Promise.withResolvers();
   await page.route('**/study/assets/p-pko-*/**',async route=>{
@@ -110,7 +110,7 @@ test('PKO rotates a hand with its exact control and ignores the late response of
     release.resolve();
     await (await req.response()).finished();
     assert.ok(page.url().endsWith('/f17125-BTN/all/enter'));
-    assert.match(await note.innerText(),/低 21 .*高 1\.4 /);
+    assert.match(await note.innerText(),/低 21%.*高 1\.4%/);
   }finally{release.resolve();}
   await hand.selectOption('A5s');
   await page.locator('[data-ko-rotate="f17129-LJ"]').click();
@@ -167,7 +167,7 @@ test('FT exact price filter, hand and direct link stay synchronized at 320px and
   await panel.locator('[data-filter=spot]').selectOption('SB-UTG');
   await panel.locator('[data-review="cold-7979-UTG-SB"]').waitFor();
   assert.equal(await panel.locator('[data-filter=hand]').inputValue(),'A5s');
-  assert.match(await panel.locator('.ft-contrast').innerText(),/對稱碼量.*13\.1/);
+  assert.match(await panel.locator('.ft-contrast').innerText(),/SB 和 UTG 的碼量相同。.*雙方的 RP 都是 13\.1%/);
   assert.ok(page.url().endsWith('/strategy/t17658/6/0/SB-UTG/A5s/call'),page.url());
   assert.equal(await page.locator('.pressure [data-filter=hero]').inputValue(),'6');
   assert.equal(await page.locator('.pressure [data-filter=villain]').inputValue(),'0');

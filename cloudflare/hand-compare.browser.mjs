@@ -32,7 +32,7 @@ function intactUnits(el){
   const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
   let node,count=0;
   while((node=walker.nextNode())){
-    for(const found of node.textContent.matchAll(/\d+(?:\.\d+)? (?:格|個百分點)/g)){
+    for(const found of node.textContent.matchAll(/\d+(?:\.\d+)?(?: 格|%)/g)){
       const range=new Range();
       range.setStart(node,found.index);
       range.setEnd(node,found.index+found[0].length);
@@ -95,7 +95,7 @@ test('both three-way comparisons fit together on narrow screens and switch with 
       assert.ok(await buttons.nth(index).isChecked());
       assert.equal(await result.locator('.reply-fan').count(),2);
       assert.match(await result.innerText(),index?/67\.67%[\s\S]*75\.98%/:/80\.64%[\s\S]*80\.82%/);
-      assert.ok(await result.locator('.rp-insight').evaluate(intactUnits),'split percentage points at '+width);
+      assert.ok(await result.locator('.rp-insight').evaluate(intactUnits),'split percentage at '+width);
       assert.ok(await fig.evaluate(el=>[el,...el.querySelectorAll('*')].every(x=>
         x.scrollWidth<=x.clientWidth+1)),'overflow at '+width);
       assert.ok(await fig.evaluate(el=>{

@@ -16,6 +16,7 @@ import {courseMap,syllabus} from './study/course-map.js';
 import {documentContent,documentPage} from './study/document-page.js';
 import {readingPage,readerData} from './study/reader.js';
 import {articleById,chapters,routeByKey} from './study/catalog.js';
+import {encodeAliases} from './study/lesson-aliases.js';
 import {tableStyle} from './study/table-style.js';
 import {readingStyle} from './study/reading-style.js';
 import {figureStyle} from './study/figure-style.js';
@@ -29,7 +30,7 @@ import {
 const preload=initialAssets(STUDY_PATHS,STUDY_DATA);
 
 export const bookStyle=layout+tableStyle+readingStyle+figureStyle;
-export const readerMenu={aliases:[...articleById.keys()],defaults:preload.reader().defaults};
+export const readerMenu={aliases:encodeAliases(articleById.keys()),defaults:preload.reader().defaults};
 
 function summaryFromDoc(doc){
   return summarize(doc.split('\n').slice(1).find(line=>line.trim()&&!line.startsWith('#'))??'');
