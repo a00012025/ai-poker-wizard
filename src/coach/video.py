@@ -4,7 +4,7 @@ import asyncio
 import logging
 import re
 
-from src.coach.claims import extract_combo_tokens
+from src.coach.claims import CLASS_PATTERN, COMBO_PATTERN, extract_combo_tokens
 from src.coach.evidence import normalize_emoji_cards
 from src.strategy.video_query import parse_query
 from src.strategy.videos import concept_catalog, lesson_text, search_videos, video_reference
@@ -23,7 +23,7 @@ _MARKER = "[原片]"
 
 GUIDANCE = """
 收到影片教材時，先核對賽制、角色、街道與行動線。題目不同就略過。遇局中求助或等候學員作答時，勿使用教材或給策略。
-若採用，寫成不用看片也能照做的短答。先下結論，再把教材的機制套回使用者的條件，最後交代一個會改變答案的限制。這三點比篇幅更重要。
+若採用，寫成不用看片也能照做的短答。先下結論，再把教材的機制套回使用者的條件，最後交代一個會改變答案的限制。題目換了花色就依題目選牌。涉及籌碼覆蓋就逐方算出打輸後會剩多少。這三點比篇幅更重要。
 比較題要說出雙方各有哪些牌或選項、誘因為何不同，接著指出條件改變會怎樣。用一個具體對照支持推論，說清楚實驗固定與變動的條件，多項一起變動不可推斷單一原因。
 只要使用者給了可計算的數字，先用他的數字算到結果，標明分母、單位和假設。不要把影片的數字拿來替代。操作題給選單及操作效果。心態題把他描述的每個誘因配上可執行的下次反應。
 舉例只用教材、用戶或求解器明列的資料，不補造牌型、選單或門檻。片中數字要標為示範，不可當成本手的答案。只有本手 solver 證據能判定本手策略、頻率與 EV，若缺資料說明還需核對什麼。
@@ -53,7 +53,10 @@ def _played_turn(hand: dict, question: str) -> str | None:
         return "BB BTN SRP 第二槍"
     if first["flop_seq"] != "x-x" or (facing and not re.search("先打|領打|先下注|probe", question, re.I)):
         return None
-    flop = (streets[0].get("board") or streets[0].get("cards") or "")[::2].upper()
+    board = streets[0].get("board") or streets[0].get("cards") or ""
+    if not re.fullmatch(r"(?:[2-9TJQKA][cdhs]){3}", board, re.I) or len(set(board[1::2].lower())) != 3:
+        return None
+    flop = board[::2].upper()
     turn = (streets[1].get("card") or streets[1].get("cards") or "")[:1].upper()
     if set(flop) == set("973") and turn in {"2", "T", "K"}:
         return f"BB BTN SRP probe 973{turn}"
@@ -148,8 +151,9 @@ def lesson_evidence(lesson: dict) -> str:
 def _unverified_details(answer: str, material: str, *, allow_calculation: bool) -> bool:
     """Catch invented hand examples and numeric settings in a video-only explanation."""
     def claims(text):
+        text = normalize_emoji_cards(text)
         text = re.sub(r"(?<=[一-鿿])(?=[a-zA-Z0-9])|(?<=[a-zA-Z0-9])(?=[一-鿿])", " ", text)
-        text = normalize_emoji_cards(text).replace(",", "").replace("％", "%")
+        text = text.replace(",", "").replace("％", "%")
         text = re.sub(r"(\d+)\s*美元", r"$\1", text)
         tokens = extract_combo_tokens(text)
         if allow_calculation:
@@ -157,13 +161,31 @@ def _unverified_details(answer: str, material: str, *, allow_calculation: bool) 
             return {t for t in tokens if not t.isdigit()}
         tokens.update(re.findall(r"\d+(?:\.\d+)?(?:%|bb)|\$\d+(?:\.\d+)?", text.lower().replace(" ", "")))
         return tokens
-    return bool(claims(answer) - claims(material))
+    supplied = claims(material)
+    # 「紅心 QJ」 and QhJh refer to the same cards. An exact combo also
+    # licenses its general class, never the reverse or a different suit.
+    colors = {"紅心": "h", "紅桃": "h", "梅花": "c", "方塊": "d", "方片": "d", "黑桃": "s"}
+    for color, a, b in re.findall(r"(紅心|紅桃|梅花|方塊|方片|黑桃)\s*([2-9TJQKA])([2-9TJQKA])", material, re.I):
+        suit = colors[color]
+        supplied.add(f"{a.upper()}{suit}{b.upper()}{suit}")
+    for token in supplied.copy():
+        if COMBO_PATTERN.fullmatch(token):
+            ranks = token[::2]
+            supplied.add(ranks)
+            if ranks[0] != ranks[1]:
+                supplied.add(ranks + ("s" if token[1] == token[3] else "o"))
+        elif CLASS_PATTERN.fullmatch(token):
+            supplied.add(token[:2])
+    return bool(claims(answer) - supplied)
 
 
 def cited_answer(text: str, lesson: dict | None, *, video_only: bool, question: str = "") -> tuple[str, str]:
     """Only the local index can supply the URL. Keep references out of the next prompt."""
+    cited = text.rstrip().rpartition("\n")[2].strip() == _MARKER
+    # A model-written link is never evidence, even when it uses our placeholder.
+    text = re.sub(r"\[原片\]\s*\(https?://[^)\n]*\)", "", text)
     answer = text.replace(_MARKER, "").strip()
-    if not lesson or _MARKER not in text or _REFUSAL.search(answer):
+    if not lesson or not cited or _REFUSAL.search(answer):
         return answer, ""
     if not answer:
         return answer, ""

@@ -373,6 +373,8 @@ def test_change_of_actor_line_or_pot_cannot_inherit_the_reference(query):
 
 
 @pytest.mark.parametrize("question,game,chosen", [
+    ("turn probe 4bet pot", "", "高牌改變試探下注"),
+    ("MTT 973翻牌過過，轉牌發 K， BB 怎麼打 probe？", "", "空白轉牌的大注來源"),
     ("正在打，輪到我了，該怎麼接？", "", "抓詐的雙向阻擋效應"),
     ("回看 K95 彩虹翻牌該拿哪種卡順過牌加注？", "mtt", "卡順搭配後門同花"),
     ("我在研究賞金換算", "", "不存在的概念"),
@@ -407,6 +409,12 @@ def test_first_person_plural_is_not_a_call_after_a_flop_bet():
 
 
 @pytest.mark.parametrize("question,at", [
+    ("現金桌單色面報表，兩組不同樣本權重的下注率該怎麼合併？", 560),
+    ("我被秀 bluff 就想贏回來。怎麼寫個下次的提醒？", 2758),
+    ("MTT 用同一組翻前範圍比 Q95，BTN 對 BB 只差 1bb，兩棵樹只開不同尺寸，可以直接比下注率？", 710),
+    ("MTT 我 BB 對 BTN，T32 過牌跟注，轉 8 對手把中小對全都過回，只打強牌和空氣，頂對還能過牌推？", 2252),
+    ("現金桌 CO 跟 SB 的 3bet，862 過過，轉 8 跟一槍，河 J 被推，AQ 和 AK 都只贏詐唬，哪手適合抓？", 1049),
+    ("兩家打光，一人出局，其他人合計多多少獎金 EV？", 1368),
     ("單挑河牌打六成池，有 22 組價值牌，想混幾組純空氣讓他跟棄都一樣？", 374),
     ("轉牌開始兩街各打幾成池，對方只跟，最後剛好推完？", 203),
     ("PKO 短碼先全下，後面有人會再推，為什麼連大口袋對也先只跟？", 683),
@@ -432,3 +440,24 @@ def test_evidence_cannot_substitute_a_tactic_for_sampling_rules_or_file_support(
 
     assert search_videos(question) == []
     assert search_videos(question, concept=chosen) == []
+
+
+@pytest.mark.parametrize("question,concept", [
+    ("我在小盲，泡沫期面對 BTN 開池怎麼防守？", "泡沫期被開池方淘汰的風險"),
+    ("比賽還在進行，我在大盲位，泡沫期對 CO 如何防守？", "泡沫期被開池方淘汰的風險"),
+    ("計算 BB 翻牌 check-raise 率，40 手過牌，只有 24 次有機會加注，我加 6 次，分母是多少？", "兩對慢打的取捨"),
+    ("決賽桌最後三人要按籌碼比例分獎，我確定能分到多少？", "決賽桌多人池的大盲防守"),
+    ("MTT 9s7s3s 翻牌雙方過牌，轉牌 2s 怎麼打 probe？", "空白轉牌的大注來源"),
+])
+def test_explicit_and_automatic_search_reject_the_same_conflicts(question, concept):
+    from src.strategy.videos import search_videos
+
+    assert not search_videos(question)
+    assert not search_videos(question, concept=concept)
+
+
+def test_compare_existing_bluff_catchers_not_build_a_betting_range():
+    from src.strategy.videos import search_videos
+
+    question = "現金桌 CO 跟 SB 的 3bet，862 過過，轉 8 跟一槍，河 J 被推。AK 剩 12 組價值和 3 組詐唬，AQ 剩 10 組價值和 4 組詐唬，哪手適合抓？"
+    assert search_videos(question, limit=1)[0]["at_sec"] == 1049

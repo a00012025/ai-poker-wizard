@@ -39,7 +39,7 @@ def test_reply_timeout_propagates_after_retries(monkeypatch):
     assert send.await_count == 4
 
 
-def _followup(send, deliver=None, remove=None):
+def _followup(send, deliver=None, remove=None, markup=None):
     from src.poker_session import PokerSession
 
     session = object.__new__(PokerSession)
@@ -50,7 +50,8 @@ def _followup(send, deliver=None, remove=None):
     bot._get_user_refresh_token = AsyncMock(return_value="r")
     bot._send_pending_range_images = AsyncMock()
     query = SimpleNamespace(
-        data="fq:0", answer=AsyncMock(), edit_message_reply_markup=remove or AsyncMock()
+        data="fq:0", answer=AsyncMock(), edit_message_reply_markup=remove or AsyncMock(),
+        message=SimpleNamespace(reply_markup=markup),
     )
     update = SimpleNamespace(
         callback_query=query,
@@ -468,3 +469,13 @@ def test_verified_video_source_follows_the_answer_and_retains_followup_buttons()
     buttons = sent.kwargs["reply_markup"]["inline_keyboard"]
     assert buttons[0] == current["inline_keyboard"][0] and buttons[-1][0]["url"] == url
     assert len(buttons) == 2
+
+
+@pytest.mark.integration
+def test_using_a_followup_only_removes_actions_and_keeps_the_reference():
+    button = {"text": "原片備查", "url": "https://www.youtube.com/watch?v=dJoqBaRrZxg&t=418s"}
+    markup = {"inline_keyboard": [[{"text": "追問", "callback_data": "fq:0"}], [button]]}
+    remove = AsyncMock()
+    _, click = _followup(AsyncMock(return_value="回答"), remove=remove, markup=markup)
+    asyncio.run(click())
+    assert remove.await_args.kwargs["reply_markup"] == {"inline_keyboard": [[button]]}

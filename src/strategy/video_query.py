@@ -22,8 +22,8 @@ _TERMS = {
     "isolation": r"隔離|isolat|\biso\b|平跟.{0,12}(?:再加注|再推|全下)|(?:搶|爭|獨拿).{0,5}(?:頭|賞金)",
     "preflop": r"翻前|翻牌前|pre.?flop",
     "flop": r"(?<!進去看)翻牌(?!前|過過|雙方過牌)|翻後|post.?flop|\bflop\b",
-    "turn": r"轉牌|\bturn\b",
-    "river": r"河牌|\briver\b",
+    "turn": r"轉牌|轉\s*[2-9tjqka]\b|\bturn\b",
+    "river": r"河牌|河\s*[2-9tjqka]\b|\briver\b",
     "probe-bet": r"試探下注|兩邊過|都沒打|兩人過牌|換我先打|主動領打|兩家都過|轉牌領打|過過|過牌後領打|check.{0,10}check|翻牌沒人打|雙方過牌|都過|過回來|過了回來|對手過回|沒打.*轉牌|check.?through|check.?back|\bx.?x\b",
     "overcard": r"高張|高牌|超牌|over.?card|973[kt]|973.{0,25}(?:轉牌|下一張).{0,5}[kt]",
     "blank": r"空白|白板|blank|磚頭|9732|973.{0,25}(?:轉牌|下一張).{0,5}2",
@@ -33,7 +33,7 @@ _TERMS = {
     "blockers": r"阻[擋隔]|擋牌|擋到|擋住",
     "off-tree": r"非標|沒對上.*siz|(?:軟體|solver|解裡|解中|解樹).{0,8}只(?:給|提供)|解樹.*沒|樹[上裡中].*沒|樹[上裡中].*找不到|solver.*沒.*尺|不常見.*尺|怪尺寸|錯誤尺寸|奇怪.*尺寸|不在樹|樹外|沒[有這].*尺寸|off.?tree|wrong bet",
     "monotone": r"單色|(?:三張|全是|全都|全|3張)(?:黑桃|紅[心桃]|梅花|方[塊片]|同一.*花色)|同花面|三張同花|三同花|全同花|monotone",
-    "tilt": r"tilt|上頭|暴怒|心態崩|衝動|冷靜|打回來|追回來|追輸|失去理智|情緒|心態|失控|暴躁|很火|惱火|急躁|很急|會急|按得.{0,3}快|(?<!不)想打回去|討回來|急著打|爆氣|生氣|怒氣|亂按|不服氣|想翻本|煩躁",
+    "tilt": r"tilt|上頭|暴怒|心態崩|衝動|冷靜|打回來|追回來|追輸|失去理智|情緒|心態|失控|暴躁|很火|惱火|急躁|很急|會急|按得.{0,3}快|(?<!不)想打回去|討回來|急著打|爆氣|生氣|怒氣|亂按|不服氣|想翻本|贏回來|報仇|煩躁",
     "trainer": r"trainer|close decisions|hand class|no (?:made hand|draw)|wizard.*練|指定翻牌|專練|練.{0,6}題|刷題|出題|訓練器|練習器|設[定置]?.{0,6}(?:練習|訓練)|練習.{0,6}(?:設定|篩選|條件)|固定翻牌|挑題|只出.{0,12}題目|練.{0,14}題目|刷.{0,6}題",
     "aggregate-reports": r"aggregate reports?|[彙匯聚綜]合?總?報[表告]|聚合|彙整報表|彙總|匯總|統計.*筆記|報表|報告.*篩選",
     "heuristics": r"筆記|簡化規則|heuristic",
@@ -54,6 +54,7 @@ STRONG = set("blind-vs-blind probe-bet tilt trainer aggregate-reports off-tree m
               "double-barrel check-raise bluff-catching leakage bounty-power node-locking".split())
 CONTEXT = set("pko multiway bubble final-table covered covering short-stack icm".split())
 _UNSAFE = re.compile(
+    r"(?:比賽|牌局|這局|這手|本局).{0,4}(?:還在進行|尚在進行|還沒完|沒打完)|(?:正在|還在|現在)?等我(?:動作|行動|決定)|"
     r"正在決策|正在進行|現在在打|還沒收桌|當下這手|馬上要輪到|剩幾秒|現在等我|這手還|在打的|坐在桌上|還在桌|馬上回答|即時策略|(?:還有|剩下?).{0,5}秒|"
     r"live hand|right now|time.?bank|my turn|act now|in progress|currently in|"
     r"正在打|正在玩|尚未結束|還沒(?:結束|打完|棄牌|決定|行動)|快告訴我|現在該|現在要決定|倒數|在牌桌上|現在輪到|輪到我|還在打|局中|牌局中|線上求助|即時建議|還沒[答作]|未作答|先別|不要.*影片|"
@@ -146,8 +147,12 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         return None
     if re.search(r"勝率調整|調整線|亮牌勝率|all.?in adj|歷史手牌|信賴區間|標準差|回撤|檔案格式|匯出|損失最多|損失最大|錯最多", text):
         return None
+    if re.search(r"按籌碼比例分|談.{0,6}(?:deal|分獎)|chip chop|(?:有機會|有加注機會).{0,16}(?:加|手|次).*?(?:分母|幾[%成趴])", text):
+        return None
     if "monotone" in tags and re.search(r"(?:發|拿|翻|中|出).*?(?:花色|同花|單色|黑桃|紅心|梅花|方塊).{0,6}(?:機率|概率)", text):
         return None
+    if re.search(r"(?:出局|打光).*(?:其他人|其他玩家).*(?:獎金|ev)|(?:其他人|其他玩家).*(?:合計|合共).*(?:獎金|ev)", text):
+        tags.add("leakage")
     if "satellite" in tags and re.search(r"蓋牌|棄牌|旁觀|沒參與", text) and re.search(r"打光|出局|撞|全下", text):
         tags.add("leakage")
     if "pko" in tags and "bounty-power" not in tags and re.search(
@@ -157,7 +162,15 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
     if re.search("錦標賽獎金|獎金期望值|獎金 ev|期望獎金", text) and "chip-ev" not in tags:
         tags.add("icm")
     if "q95" in text and "mtt" in formats and "chip-ev" not in tags:
-        tags.add("icm")
+        tags.update(("flop", "icm"))
+    if "river" in tags and re.search(r"(?:詐唬|bluff).*適合抓|只贏(?:詐唬|bluff).*哪手", text):
+        tags.add("bluff-catching")
+    if "river" in tags and "bluff-catching" in tags:
+        tags.discard("probe-bet")
+        if re.search(r"扣掉|擋掉|哪手.*抓|哪一手.*抓", text):
+            tags.add("blockers")
+    if "turn" in tags and re.search(r"(?:過牌跟注|check.?call).*(?:轉|turn)", text):
+        tags.discard("probe-bet")
     if "probe-bet" in tags and "973" in text and re.search(r"\b[kt][cdhs]?\b", text):
         tags.add("overcard")
     if "probe-bet" in tags and tags & {"blank", "overcard"}:
@@ -204,7 +217,7 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
     if "monotone" in tags and tags & {"3bet", "3bet-pot", "4bet-pot"}:
         # The report's worked example is the opener's decision after BB checks in a SRP.
         return None
-    if re.search(r"我(?:是|坐|在|站)?(?:小盲| *sb\b)", text) and tags & {"co", "hj"}:
+    if re.search(r"我(?:是|坐|在|站)?(?:小盲| *sb\b)", text) and tags & {"co", "hj", "btn", "blind-defense"}:
         return None
     return StudyQuery(text, next(iter(formats), ""), tags, _required(tags), _focus(tags, text))
 

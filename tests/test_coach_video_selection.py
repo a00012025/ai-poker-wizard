@@ -46,7 +46,13 @@ def test_no_match_or_failed_selection_never_turns_into_a_keyword_citation(choice
     assert "影片教材" not in client.responses.create.await_args_list[-1].kwargs["input"]
 
 
-@pytest.mark.parametrize("q", ["我還在打，轉牌剩三秒就要決定。這個底池有多少勝率才能跟？", "今天過得怎樣？", "轉牌問題請看 https://example.invalid 是怎麼打的？"])
+@pytest.mark.parametrize("q", [
+    "我還在打，轉牌剩三秒就要決定。這個底池有多少勝率才能跟？",
+    "泡沫期，牌局還在進行，CO 開到 2BB，現在 BB 怎麼防守？",
+    "剛好打到泡沫了，正在等我動作，BB 防守怎麼想？",
+    "今天過得怎樣？",
+    "轉牌問題請看 https://example.invalid 是怎麼打的？",
+])
 def test_live_or_non_study_questions_never_send_a_routing_request(q):
     client = _client("先收桌。")
     session = PokerSession(client=client)

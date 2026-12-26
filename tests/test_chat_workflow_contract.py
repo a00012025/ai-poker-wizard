@@ -420,6 +420,7 @@ def test_coach_receives_the_matching_concept_before_answer_and_cites_after_histo
     ("賽後想問 Trainer 怎麼練兩個 EV 接近的選項", None, "我們先確認你在用哪個版本。"),
     ("我還在打，現在輪到我。Trainer 怎麼練兩個 EV 接近的選項", None, "請先完成牌局。\n[原片]"),
     ("昨天泡沫期 BB 防守", {"validation": {"user_warning": "手牌有誤"}}, "請先確認手牌。\n[原片]"),
+    ("牌局還沒完，BB 泡沫期如何防守？", {"hand": {"game_format": "mtt"}}, "先收桌。\n[原片]"),
     ("泡沫期 BB 防守", {"hand": {"game_format": "unknown"}}, "賽制未確認。\n[原片]"),
     ("昨天賽後想問泡沫期 BB 防守", {}, "請先作答。\n[原片]"),
 ])
@@ -564,3 +565,45 @@ def test_do_not_replace_a_calculation_with_the_videos_unrelated_amounts(question
     harness = Harness([_response(text=answer + "\n[原片]")])
     result = asyncio.run(run_evidence_chat(harness.deps, 1, question))
     assert result.startswith(answer) and "原片 · " in result
+
+
+@pytest.mark.parametrize("board,turn", [("9s7s3s", "2s"), ("9s7s3c", "Ts")])
+def test_turn_with_flushes_cannot_use_a_rainbow_probe_example(board, turn):
+    from src.coach.video import lesson_for_turn
+
+    hand = {
+        "players_at_table": 8, "effective_bb": 30, "hero_position": "BB",
+        "preflop_actions": "F-F-F-F-F-R2-F-C",
+        "streets": [
+            {"board": board, "actions": [{"position": p, "action": "X"} for p in ("BB", "BTN")]},
+            {"card": turn, "actions": [{"position": "BB", "action": "R6"}, {"position": "BTN", "action": "F"}]},
+        ],
+    }
+    assert lesson_for_turn("這手轉牌我能先打嗎？", {"original_hand": hand}) is None
+
+
+@pytest.mark.parametrize("query,answer", [
+    ("K♠9♥5♦，拿紅心 QJ 和梅花 QJ 做過牌加注，哪手卡順較合適？",
+     "Q♥️J♥️ 有後門同花，Q☘️J☘️ 沒有。"),
+    ("K♠9♥5♦，Q♥J♥ 和 Q♣J♣ 兩手卡順哪手比較適合過牌加注？",
+     "兩手 QJ 都有卡順，優先考慮 Q♥️J♥️，轉牌紅心還能新增同花聽牌。"),
+])
+def test_keep_the_applied_suits_when_the_source_used_other_suits(query, answer):
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, "現金桌 " + query))
+    assert reply.startswith(answer) and "08:14" in reply
+
+
+def test_inline_invented_reference_is_neither_advertised_nor_saved():
+    question = "想練 Trainer 的 Close decisions，要怎麼做？"
+    harness = Harness([_response(text="選 Hands。\n[原片](https://example.invalid/forged)")])
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert reply == "選 Hands。"
+    assert harness.accepted == [(7, question, reply)]
+
+
+def test_calculated_card_class_cannot_authorize_an_unrelated_currency_amount():
+    question = "複盤 PKO，我能領 40 美元賞金，要怎麼換成籌碼？"
+    harness = Harness([_response(text="你領 $4。\n[原片]")])
+    result = asyncio.run(run_evidence_chat(harness.deps, 1, question))
+    assert "$4" not in result and "原片 · " in result
