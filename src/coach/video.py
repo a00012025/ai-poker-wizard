@@ -25,7 +25,7 @@ _MARKER = "[原片]"
 GUIDANCE = """
 收到影片教材時，先核對賽制、角色、街道與行動線。題目不同就略過。遇局中求助或等候學員作答時，勿使用教材或給策略。
 若採用，寫成不用看片也能照做的短答。先下結論，再把教材的機制套回使用者的條件，最後交代一個會改變答案的限制。題目換了牌面或花色就依題目選牌，先用單一點數加 x 表示受影響的牌類。題目有碼量才按題目算打輸後各剩多少。這三點比篇幅更重要。
-比較題要說出雙方各有哪些牌或選項、誘因為何不同，接著指出條件改變會怎樣。用一個具體對照支持推論，說清楚實驗固定與變動的條件，多項一起變動不可推斷單一原因。
+題目沒要求數量時，不用另算組合數和補牌張數。價值加注要說出哪些更差的牌會繼續。比較題要說出雙方各有哪些牌或選項、誘因為何不同，接著指出條件改變會怎樣。用一個具體對照支持推論，說清楚實驗固定與變動的條件，多項一起變動不可推斷單一原因。
 只要使用者給了可計算的數字，先用他的數字算到結果，標明分母、單位和假設。不要把影片的數字拿來替代。操作題給選單及操作效果。心態題把他描述的每個誘因配上可執行的下次反應。
 舉例只用教材、用戶或求解器明列的資料，不補造牌型、選單或門檻。片中數字要標為示範，不可當成本手的答案。只有本手 solver 證據能判定本手策略、頻率與 EV，若缺資料說明還需核對什麼。
 實際使用教材時文末獨立一行寫 [原片]，交由系統附來源。略過時不要標記。勿自行加入影片網址、片名或時間碼。
@@ -117,9 +117,9 @@ _SELECT = """為賽後教練選出能直接解釋問題的一個概念。每行�
 """ + _MENU
 
 
-async def _ask(provider, instructions, question, usage):
+async def _ask(provider, instructions, question, usage, *, timeout=4):
     try:
-        return await asyncio.wait_for(provider(instructions, question, usage), timeout=4)
+        return await asyncio.wait_for(provider(instructions, question, usage), timeout=timeout)
     except Exception as exc:
         logging.getLogger(__name__).warning("Study response unavailable (%s)", type(exc).__name__)
         return None
@@ -220,7 +220,7 @@ async def check_application(answer, lesson, question, provider, usage):
     if not unsupported(answer):
         return answer
     if provider:
-        raw = await _ask(provider, _REWRITE + evidence, question, usage)
+        raw = await _ask(provider, _REWRITE + evidence, question, usage, timeout=8)
         if raw:
             revision, reference = cited_answer(display_exact_cards(_normalize_terms(raw)), lesson)
             if reference and not unsupported(revision):

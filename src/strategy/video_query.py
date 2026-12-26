@@ -9,7 +9,7 @@ from src.strategy.topics import mentioned_tags
 _TERMS = {
     "bb": r"大盲|big blind|\bbb\b",
     "blind-defense": r"防守|防禦|defen[cs]e",
-    "blind-vs-blind": r"盲位互打|盲戰|大小盲|盲對盲|盲打盲|小盲.{0,4}大盲",
+    "blind-vs-blind": r"盲位互打|盲戰|大小盲|盲對盲|盲打盲|小盲.{0,4}大盲|(?:我在|我是|我坐)小盲.{0,12}大盲",
     "bubble": r"泡[沫泡]|(?:快進|接近|離)錢?圈|錢圈(?:邊緣|前|附近)|破泡|進圈邊緣|進圈前",
     "risk-premium": r"風險溢[價酬]|額外勝率|獎金壓力|泡沫係數|bubble factor",
     "covered": r"被.{0,8}(?:蓋|cover)|covered|對手.*比我多|(?:大盲|bb|對手).{0,4}多我|比我多|被[小微]幅|多我.{1,4}盲|(?:碼|籌碼)比我(?:深|多)",
@@ -147,12 +147,18 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         return None
     if re.search(r"勝率調整|調整線|亮牌勝率|all.?in adj|歷史手牌|信賴區間|標準差|回撤|檔案格式|匯出|損失最多|損失最大|錯最多", text):
         return None
-    if re.search(r"團體錦標賽|團隊積分|隊伍積分|對照組|成效研究|按籌碼比例分|談.{0,6}(?:deal|分獎)|chip chop|(?:有機會|有加注機會).{0,16}(?:加|手|次).*?(?:分母|幾[%成趴])", text):
+    if re.search(r"同步發牌|手對手發牌|hand.for.hand|攤牌.*(?:怎麼排|比大小|平分|誰贏)|團體錦標賽|團隊積分|隊伍積分|對照組|成效研究|按籌碼比例分|談.{0,6}(?:deal|分獎)|chip chop|(?:有機會|有加注機會).{0,16}(?:加|手|次).*?(?:分母|幾[%成趴])", text):
+        return None
+    if "trainer" in tags and re.search(r"犯錯|打錯|算錯|評分|怎麼判分", text):
         return None
     if "monotone" in tags and re.search(r"(?:發|拿|翻|中|出).*?(?:花色|同花|單色|黑桃|紅心|梅花|方塊).{0,6}(?:機率|概率)", text):
         return None
     if re.search(r"(?:出局|打光).*(?:其他人|其他玩家).*(?:獎金|ev)|(?:其他人|其他玩家).*(?:合計|合共).*(?:獎金|ev)", text):
         tags.add("leakage")
+    if "blind-vs-blind" in tags and "icm" in tags and not tags & {"pko", "flop", "turn", "river", "trainer"}:
+        tags.discard("bubble")
+    if "cash" in formats and "pot-odds" in tags:
+        tags.discard("short-stack")
     if "satellite" in tags and re.search(r"蓋牌|棄牌|旁觀|沒參與", text) and re.search(r"打光|出局|撞|全下", text):
         tags.add("leakage")
     if "flop" in tags and "hj" in tags and "3bet" in tags and re.search(r"整個範圍|全範圍|偏小", text):

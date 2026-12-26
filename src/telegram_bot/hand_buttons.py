@@ -127,9 +127,10 @@ async def handle_followup_button(
     status_msg = None
     try:
         send = partial(context.bot.send_message, chat_id)
-        markup = getattr(getattr(query, "message", None), "reply_markup", None) or {}
+        markup = getattr(getattr(query, "message", None), "reply_markup", None)
+        keyboard = markup.get("inline_keyboard") if isinstance(markup, dict) else None
         sources = [
-            [button] for row in markup.get("inline_keyboard", []) for button in row
+            [button] for row in keyboard or [] for button in row
             if button.get("url") and is_video_reference(button["url"])
         ]
         async with _alongside_reply(query.edit_message_reply_markup(reply_markup=inline_keyboard(sources))):

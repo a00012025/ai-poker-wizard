@@ -116,7 +116,7 @@ VIDEOS = [
     _clip(
         "2024-02-01", "bluff-blockers", 900, 1159, "cash",
         "river bluff-catching blockers 3bet-pot co sb paired-board",
-        "現金桌 CO 跟注 SB 的 3bet。862 翻牌雙方過牌，轉牌 8 由 SB 下注、CO 跟注，河牌 J 由 SB 全下，研究 CO 抓詐。",
+        "現金桌 CO 跟注 SB 的 3bet。862 翻牌雙方過牌，轉牌 8 由 SB 下注、CO 跟注，河牌 J 由 SB 全下。AQo 和 AKo 比較雙向阻擋，65s 示範保留詐唬。",
     ),
     _clip(
         "2024-02-28", "bubble-cover", 1207, 1494, "mtt",

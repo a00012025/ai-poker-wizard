@@ -484,3 +484,38 @@ def test_special_formats_and_transfer_measurements_need_other_evidence(question)
     from src.strategy.videos import search_videos
 
     assert search_videos(question) == []
+
+
+@pytest.mark.parametrize("query,anchor", [
+    ("現金桌河牌 18bb，手上只剩 30bb，先打 6bb 他直接推 42bb，要幾成勝率打平？", 270),
+    ("泡沫期我在小盲 18bb，大盲有 24bb 或 90bb，兩個盲位 ICM 壓力一樣嗎？", 1971),
+    ("MTT 大盲跟 BTN，9♦7♣3♥ 過過。Q♣ 和 T♣ 轉牌都高過 9，領打尺寸要分開研究嗎？", 2022),
+    ("決賽桌我籌碼第二，還有幾個快沒籌碼的。為什麼比他們更怕跟第一名打光？", 359),
+    ("Q3244 河牌，若 BB 面對加注連順子都會丟，為何 CO 拿 22 會跟、KK 卻可以推？", 888),
+    ("單色面報表，9 高、8 高翻牌數不同，如何合併這兩列的小注率？", 560),
+    ("八人桌每人付 0.1bb 前注，小盲 0.5bb、大盲 1bb，開池前底池是多少？", None),
+    ("練習器裡下注和過牌 EV 相同，選了一成頻率的動作算犯錯嗎？", None),
+    ("河牌 8♣6♦2♠8♥J♦，AKo 和 AQo 都是 A 高，攤牌怎麼排？", None),
+    ("錢圈泡沫兩桌同步發牌，各淘汰一人，能依轉播順序判定誰出局嗎？", None),
+])
+def test_tell_the_learning_objective_from_a_shared_board_tool_or_stage(query, anchor):
+    from src.strategy.videos import search_videos
+
+    matches = search_videos(query, limit=1)
+    assert [hit["at_sec"] for hit in matches] == ([] if anchor is None else [anchor])
+
+
+def test_catalog_distinguishes_the_two_catchers_in_the_same_river_spot():
+    from src.strategy.videos import concept_catalog
+
+    entry, = [row for row in concept_catalog() if "抓詐的雙向阻擋效應" in row["concepts"]]
+    assert all(hand in entry["context"] for hand in ("AQo", "AKo", "65s"))
+
+
+def test_value_raise_material_covers_opponents_continuation_after_a_loose_open():
+    from src.strategy.videos import search_videos
+
+    hit, = search_videos("PKO 決賽桌泡沫 BTN 做價值 3bet 的誘因", limit=1)
+    assert hit["key"] == "pko-ft"
+    assert "跟注" in hit["application"] and "弱牌" in hit["application"]
+    assert "99" in hit["example"]
