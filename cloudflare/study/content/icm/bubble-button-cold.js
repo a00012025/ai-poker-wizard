@@ -76,7 +76,7 @@ const kingQueen={
   focus:'KQo',holding:'KsQd',tags:[...tags,'KQo','AJo','KQs','AJs','阻擋效應','3bet jam'],
   pressurePreset,nodeIds:[four,jam,open,sb,decide,last],
   focusByNode:{[jam]:'AJo',[open]:'JJ',[sb]:'AJo',[decide]:'QQ',[last]:'KJo'},
-  intro:'千人賽剩 152 人，4bb 的 CO 棄牌，BTN 有 12bb，開到 2bb。你在大盲有 16bb。小盲如果加到 4bb，你可以推到有效 14bb。他如果直接推 14bb，你可以跟。',
+  intro:'千人賽剩 152 人，4bb 的 CO 棄牌，BTN 有 12bb，開到 2bb。你在大盲有 16bb，拿 K♠️Q🔷。小盲如果加到 4bb，你可以推到有效 14bb。他如果直接推 14bb，你可以跟。',
   question:'兩次都得再放 13bb。如果一次給你 K♠️Q🔷，另一次給你 A♠️J🔷，你會希望哪一手拿來推、哪一手拿來跟？',
   feedback:'小盲加到 4bb，大盲拿 KQo 約有八成會推，AJo 幾乎都棄。小盲直接推，情況剛好倒過來。拿 AJo 比較常在前面，卻也比較常擋到兩家準備棄掉的牌。',
   transfer:'如果小盲拿 A9o、A8o、A5o 都直接棄牌，只把原本那些強牌加到 4bb，KQo 還有沒有一樣好的機會推？',

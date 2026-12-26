@@ -91,7 +91,7 @@ const steal={
   tags:[...tags,'棄牌率','阻擋效應','98s','A9o','55','66','BTN','SB','BB'],
   nodeIds:[short,...behind,chip,...chipBehind],focus:'A9o',holding:deal.A9o,
   focusByNode:{[btn]:'AJo',[sb]:'A9o',[bb]:'A2o'},pressurePreset:pressure(),
-  intro:'千人賽剩 152 人，你在 CO 有 4bb，BTN 12bb、小盲 14bb、大盲 16bb。前面都棄牌，輪到你。上篇看到 A9o 每次都推，98s 每次都棄牌。我們來看你推了以後會發生什麼事。',
+  intro:'千人賽剩 152 人，你在 CO 有 4bb，BTN 12bb、小盲 14bb、大盲 16bb。前面都棄牌，輪到你，你拿 A♠️9🔷。上篇看到 A9o 每次都推，98s 每次都棄牌。這次來看你推了以後，後面三家各會拿什麼跟注。',
   question:'假如你擔心被比較大的 A 跟注，拿 98s 去推，至少兩張牌都有機會反超。這樣想有什麼問題？',
   feedback:'遇到 BTN 的平跟範圍，你想得沒錯。問題是整桌有三個人可以跟。你有多常遇到 BTN？又有多常只剩你跟大盲單挑？',
   transfer:'如果實戰中 BTN 很緊，連 AJo 都不想跟，是否就可以放心用 98s 推？',

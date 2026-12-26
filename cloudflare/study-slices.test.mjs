@@ -342,7 +342,12 @@ test('every published decision and all exact rows survive the independent slices
   for(const [name,src] of Object.entries(files)){
     assert.deepEqual(Object.keys(decoded[name]),Object.keys(src));
     for(const [id,row] of Object.entries(src)){
-      if(row.hands)assert.ok(index[groups[id]],name+' / '+id);
+      // The bubble experiments also have a hands dictionary, but have no
+      // action menu. They stay intact in the lesson data, outside solver chunks.
+      if(row.hands){
+        if(Array.isArray(row.actions))assert.ok(index[groups[id]],name+' / '+id);
+        else assert.equal(Object.hasOwn(groups,id),false,name+' / '+id);
+      }
       const stored=decoded[name][id];
       assert.deepEqual(stored,row,name+' / '+id);
       assert.deepEqual(Object.keys(stored),Object.keys(row),name+' / '+id);
