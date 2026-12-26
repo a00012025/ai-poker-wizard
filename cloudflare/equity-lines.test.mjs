@@ -40,8 +40,12 @@ test('selecting a position with a different flop discloses the actual board befo
 test('limped, isolated and open-raised pots stay separate despite identical active positions and depth',()=>{
   const choices=sceneChoices('limp-7d6c5c');
   const blinds=choices.matches.filter(m=>m.label.includes('SB')&&m.label.includes('BB'));
-  assert.equal(blinds.length,3);
-  assert.equal(new Set(blinds.map(m=>m.id.split('-')[0])).size,3);
+  const lines=blinds.map(({id})=>[data[id].depth,data[id].line[0].split('-').slice(6).join('-')]);
+  assert.deepEqual(lines.toSorted(),[
+    [30,'C-X'],[30,'C-R3.5-C'],[30,'R3.5-C'],
+    [35,'R3.5-R9-R15-C'],[40,'R3.5-R9-R17-C'],
+  ].sort());
+  for(const {id,label} of blinds)assert.ok(label.startsWith(data[id].depth+'bb '),label);
   assert.ok(choices.cards.every(b=>b.id.startsWith('limp-')));
 });
 
