@@ -442,6 +442,7 @@ for(const [name,role] of [['flops','bb/cuts/all/bet'],['reports','oop/all']]){
     await leads.first().waitFor();
     const split=await leads.evaluateAll(rows=>rows.flatMap(a=>{
       const b=a.nextElementSibling;
+      if(/^ · IP 報表尚未齊全(?:\n|$)/.test(a.nextSibling?.textContent)&&a.getClientRects().length===1)return [];
       if(!b?.href?.includes('/ip/'))return [a.href];
       return a.offsetTop===b.offsetTop&&a.getClientRects().length===1&&b.getClientRects().length===1?[]:[a.href];
     }));

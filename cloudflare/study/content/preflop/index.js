@@ -98,7 +98,7 @@ export const topics=[
   {key:'squeeze-thirty-ak',list:squeezeThirty,
     name:'30bb 的 56 組擠壓對局',summary:'先找 AKs 跟 AKo 會分開打的原因。再固定同一手牌，輪流換開池、跟注和擠壓的位置，看哪些組合從跟注變成小加或全下。'},
   {key:'squeeze-thirty-five-ten',list:squeezeThirtyFive,
-    name:'從 30bb 到 35bb，哪些牌反而更想推？',summary:'56 組位置裡，有 51 組 squeeze jam 減少。先找 T9s 逆著走的條件，再從 KQs 和 55 看整體頻率掩棄牌了哪些換牌。'},
+    name:'從 30bb 到 35bb，哪些牌反而更想推？',summary:'56 組位置裡，有 51 組的 squeeze jam 頻率下降。哪些情況下 T9s 反而更常推？再比較 KQs 和 55，看整體頻率相近時，哪些牌改變了打法。'},
   {key:'field-squeeze-ato',list:[...squeezePositions,...squeezeReplies,...squeezeDepths],
     name:'進階擠壓｜40 到 50bb，換位讀範圍',summary:'從 BTN 的 ATo 開始，固定兩個位置、換一個人，逐手比較平跟、小加和直接推。走到 50bb，換到對手的位置，看看你想趕走的牌真的會不會棄牌。'},
   {key:'deep-squeeze-exceptions',list:squeezeSixty,

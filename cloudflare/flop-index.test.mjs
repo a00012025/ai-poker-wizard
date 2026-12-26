@@ -64,6 +64,9 @@ test('the broader pot directory groups exact pre-existing decisions without addi
     }
   }
   assert.deepEqual(actual.sort(),expected.sort());
+  const onlyOOP=expected.filter(p=>p.endsWith('/oop/all')&&!expected.includes(p.replace('/oop/','/ip/')));
+  const pending=listing('reports').split('\n').filter(s=>s.includes('IP 報表尚未齊全'));
+  assert.deepEqual(pending.flatMap(paths).sort(),onlyOOP.sort());
   const partial=sections.find(s=>s.includes('/report/50/3bet/LJ/SB/ip/all.md'));
   assert.match(partial,/LJ\/SB\/ip\/all\.md\)\n +IP [^。]*SB[^。]*1744/);
 });
