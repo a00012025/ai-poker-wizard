@@ -232,6 +232,7 @@ def test_explicit_command_registration_limits_owner_menu():
     ("彩池 12bb", "底池 12bb"),
     ("池底 12bb", "底池 12bb"),
     ("這是純唬牌", "這是純詐唬"),
+    ("哪些詐唬牌被擋住？", "哪些詐唬牌被擋住？"),
     ("用 c-bet 施壓", "用 cbet 施壓"),
     ("C-Bet 30%", "cbet 30%"),
     ("牌面 Ad♠️8h♥️2c☘️，手牌 Jh♥️Ts♠️", "牌面 A🔷8♥️2☘️，手牌 J♥️T♠️"),

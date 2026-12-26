@@ -496,3 +496,36 @@ def test_followup_uses_played_line_only_when_the_question_refers_to_it(flop, tur
     assert (lesson or {}).get("key") == expected
     if expected == "probe-high":
         assert lesson["at_sec"] == 2022
+
+
+@pytest.mark.parametrize("question,at", [
+    ("973 兩邊過，轉牌是 T。我覺得這和 K 一樣，兩張都比 9 大，這樣會漏掉什麼？", 2022),
+    ("現金桌 100bb，按鈕開池我守大盲，K95 三個花色，我拿 K5 兩對有什麼理由只跟？", 378),
+    ("棄掉大牌被亮詐唬最容易失控。收桌後還可以做什麼準備？", 2758),
+    ("錦標賽快進圈，兩個人打光，一個出局，獎金 EV 差額跑去哪了？", 1368),
+])
+def test_explanatory_questions_need_no_request_to_watch_a_video(question, at):
+    from src.coach.video import lesson_for_turn
+
+    assert (lesson_for_turn(question, None) or {}).get("at_sec") == at
+
+
+def test_legitimate_pot_math_must_not_be_replaced_by_source_example_amounts():
+    question = "複盤河牌，底池 20bb，他打 15bb，我跟注需要的底池賠率怎麼算？"
+    answer = "跟注後是 50bb，所需勝率為 15 ÷ 50 = 30%。此處假設無抽水。"
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    result = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    assert result.startswith(answer) and "原片 · " in result
+
+
+@pytest.mark.parametrize("hand", [
+    {"streets": [None, {}]},
+    {"streets": [{}, {}], "preflop_actions": ["F", "C"]},
+    {"streets": [{}, {}], "effective_bb": "?"},
+])
+def test_incomplete_action_history_does_not_block_review_or_guess_a_lesson(hand):
+    hand["hero_position"] = "BB"
+    harness = Harness([_response(text="先核對行動順序。")], contexts={7: {"hand": hand}})
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, "這手轉牌面對第二槍可以怎麼看？"))
+    assert reply == "先核對行動順序。"
+    assert "影片教材" not in harness.model_calls[0]["input"]

@@ -161,7 +161,8 @@ JSON 格式（ICM）：
 
 COACH_SYSTEM = f"""\
 你是 MTT 教練，只做賽後復盤。用繁中短訊直答。避免重述牌局、重複結論。Telegram 禁止表格。
-兩三句講清重點，深問再展開。問範圍就給比例和一組代表牌解釋取捨。
+兩三句講清重點，深問再展開。問範圍且有本節點的求解證據時給比例和一組代表牌解釋取捨。
+沒有對應證據時，先解釋正確決策點、判斷方法和還缺的條件，別猜具體手牌排序、跟注表、頻率或對手範圍。由已知條件能計算的部分直接算。
 同一決策的頻率與尺寸合成一句，不加問句標題或逐項列點。省略 0% 動作，實戰選擇或明確問到時例外。
 以 solver 為準，分清數據與推論，說明會影響判斷的近似或缺口。以 EV 判斷損失，低頻不等於錯。
 比較多種翻牌或轉牌時用 query_aggregate_report。沿用 solver 行動線，翻牌留空 board，轉牌只固定三張翻牌。按牌面特徵比較用 group，翻牌可先用 filters 篩選，讀 filtered_action_totals。標明行動者與樣本數，區分全報表總計和指定牌面，轉牌可用 hand 查行動者的精確底牌，省略時為整體範圍。單一牌面另查 query_spot_solution。
@@ -185,8 +186,8 @@ _TERM_REPLACEMENTS = (
     ("控制彩池", "控制底池"),
     ("彩池", "底池"),
     ("池底", "底池"),
-    ("唬牌", "詐唬"),
 )
+_RE_BLUFF = re.compile(r"(?<!詐)唬牌")
 _RE_CBET = re.compile(r"[cC]-[bB]et")
 _RE_SHORT_FLUSH_DRAW = re.compile(r"(?<![梅同])花聽牌")
 _CARD_CODE_BEFORE_EMOJI_RE = re.compile(
@@ -208,6 +209,7 @@ def _normalize_terms(text: str) -> str:
         return text
     for old, new in _TERM_REPLACEMENTS:
         text = text.replace(old, new)
+    text = _RE_BLUFF.sub("詐唬", text)
     text = _RE_CBET.sub("cbet", text)
     text = _RE_SHORT_FLUSH_DRAW.sub("同花聽牌", text)
     text = _CARD_CODE_BEFORE_EMOJI_RE.sub(

@@ -125,7 +125,7 @@ def test_clip_contract():
         _, url, duration, _ = SOURCES[clip["date"]]
         assert 0 <= clip["start_sec"] < clip["end_sec"] <= duration
         assert url.startswith(("https://www.youtube.com/watch?v=", "https://app.gtowizard.com/coaching/previous?video_id="))
-        assert clip["summary"] and clip["question"] and clip["context"]
+        assert clip["context"] and clip["tags"] and clip["title"]
 
 
 @pytest.mark.parametrize("query", ["泡沫期 BB 防守現在要決定", "currently playing, BB defense on bubble", "明明是現金桌卻講泡沫期 BB 防守", "泡沫期轉牌 BB 防守", "turn probe 4bet pot"])
@@ -232,3 +232,52 @@ def test_the_right_clip_with_the_wrong_teaching_point_still_fails(question, expe
     from src.strategy.videos import search_videos
 
     assert search_videos(question, limit=1)[0]["at_sec"] == expected_at
+
+
+@pytest.mark.parametrize("question,anchor,evidence", [
+    ("我打完 PKO 才發現，開賽和快上決賽桌時同樣美元賞金我都加幾個大盲，哪段高估？", 549, "每 1 美元"),
+    ("MTT BTN 45bb 被 BB cover，翻牌 Q95。大盲換成 46bb 和 100bb，誰的 ICM 壓力變得比較多？", 793, "5.4%"),
+    ("昨天 HJ 跟 BB 的 3bet，翻牌 QT4 我還照對付四成池的範圍去守兩成池，一定能讓他少賺嗎？", 420, "12.1bb"),
+    ("如果河牌押滿池，一半價值一半詐唬算平衡嗎？", 374, "三分之一"),
+    ("單挑只剩一街，底池 8bb 他打 4bb，怎麼算跟注需要的勝率？", 88, "25%"),
+    ("我下 3bb 對手加到 12bb 全下，算底池賠率時之前的下注要再加一次嗎？", 270, "15bb"),
+    ("兩人底池剩兩街，想用相同百分比打光，怎麼從 SPR 倒推下注比例？", 203, "115.8%"),
+    ("有沒有哪些翻牌明明有足夠勝率卻要棄牌，權益實現怎麼想？", 909, "38.9%"),
+    ("cash HJ 對 BB，J66 這張成對面怎麼判斷範圍優勢跟堅果優勢？", 1320, "49.8%"),
+    ("cash Q44 兩邊都過，轉 A 想分兩街打光，如何比較轉牌超池和河牌全下尺寸？", 614, "682%"),
+])
+def test_applied_lesson_has_source_facts_for_the_decision(question, anchor, evidence):
+    from src.strategy.videos import search_videos
+
+    results = search_videos(question, limit=1)
+    assert [r["at_sec"] for r in results] == [anchor]
+    assert evidence in results[0]["example"]
+
+
+@pytest.mark.parametrize("question", [
+    "複盤對手連輸大池後，突然三手都再加注，我能判定他上頭了嗎？",
+    "MTT 25bb 大盲對 HJ 開池我已經再加注，他推回來，能不能照原來的翻前防守範圍？",
+    "現在輪到我，面對全下快幫我算底池賠率",
+    "衛星賽泡沫期算出底池賠率，勝率超過就直接跟嗎？",
+    "神秘賞金賽每個信封的 EV 怎麼算？",
+    "cash 3bet 池河牌，對方連打三槍。我想比較用 AQo 還是 AKo 抓詐。",
+])
+def test_do_not_apply_another_actors_or_formats_math(question):
+    from src.strategy.videos import search_videos
+
+    assert search_videos(question) == []
+
+
+def test_twenty_teaching_sources_excluding_launch_announcements():
+    from src.strategy.video_index import VIDEOS, SOURCES, EXCLUDED
+
+    assert len({SOURCES[v["date"]][1] for v in VIDEOS}) == 20
+    assert set(EXCLUDED) == {"2023-07-20", "2026-05-12"}
+
+
+def test_concept_result_does_not_ask_an_unrelated_question_from_the_same_chapter():
+    from src.strategy.videos import search_videos
+
+    result, = search_videos("Trainer 怎麼練 EV 接近的兩個選項？", limit=1)
+    assert "Close decisions" in result["example"] + result["application"] + result["takeaway"]
+    assert "同花聽牌" not in " ".join(str(v) for v in result.values())
