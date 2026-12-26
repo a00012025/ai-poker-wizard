@@ -125,7 +125,7 @@ test('a paired turn reclassifies hands including the board, while a tiny straigh
     const card=render(nine,paired);
     assert.match(card,/9☘️/);
     assert.match(card,/6☘️/);
-    assert.match(card,/公牌.*[對成]|牌面.*[對成]/);
+    assert.match(card,/公共牌.*[對成]|牌面.*[對成]/);
     assert.match(card,/23\.8%/);
     assert.match(card,/1\.8%/);
     assert.match(card,/0\.0%/);

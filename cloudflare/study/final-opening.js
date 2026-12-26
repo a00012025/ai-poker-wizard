@@ -8,8 +8,8 @@ import {actionLabel} from './evidence.js';
 import {actionKind,actionShares,decisionKey} from './strategy-profile.js';
 import {finalOpeningStyle} from './final-opening-style.js';
 
-const formats=['ChipEV','一般賽','PKO'];
-const labels={fold:'蓋牌',call:'補盲',raise:'非全下加注',jam:'全下'};
+const formats=['Chip EV','一般賽','PKO'];
+const labels={fold:'蓋牌',call:'limp',raise:'非全下加注',jam:'全下'};
 const regularFT='MTTGeneral_ICM8m1000PTFT';
 const pkoFT='MTTGeneral_ICMPKO8m1000PTFT';
 const single='MTTGeneral_8m';
@@ -44,7 +44,7 @@ function sizeRows(entries,hand,cap){
   for(const [col,n] of entries.entries()){
     n.actions.forEach((a,j)=>{
       const kind=actionKind(a);
-      const label=a.jam?(cap<n.depth?'有效全下 ':'全下 ')+cap+'bb':
+      const label=a.jam?(cap<n.depth?'全下有效籌碼 ':'全下 ')+cap+'bb':
         kind==='raise'?actionLabel(a,n):labels[kind];
       const order=kind==='fold'?-2:kind==='call'?-1:a.jam?Infinity:Number(a.code.slice(1));
       if(!choices.has(label))choices.set(label,{kind,label,order,values:entries.map(()=>null)});
@@ -63,7 +63,7 @@ function insight(a,b){
   // 0.01% as a move out of an action the player could not have taken.
   if(!delta(drop)||!delta(gain)||Math.max(-drop.diff,gain.diff)<=.0001+Number.EPSILON)
     return '各類行動的占比幾乎相同，微小差距可能來自四捨五入。';
-  return labels[drop.k]+'少 '+delta(drop)+' 個百分點，'+labels[gain.k]+'多 '+delta(gain)+' 個百分點。';
+  return labels[drop.k]+'少 '+delta(drop)+'%，'+labels[gain.k]+'多 '+delta(gain)+'%。';
 }
 
 // Rank by the largest change in action mix between adjacent formats. Two
@@ -107,7 +107,7 @@ function openingModel(ids,formats,hand){
   const notes=[
     '固定八家籌碼，'+(seat?'前面都蓋牌。':'由 UTG 先行動。'),
     ...(cap<regular.depth?['身後最深只有 '+cap+'bb，推到這裡就足以讓每一家面對全下。']:[]),
-    ...(rows.some(r=>r.values.includes(null))?['「—」代表沒有這個選項，0% 代表有但沒用到。各解提供的尺寸也會影響策略。']:[]),
+    ...(rows.some(r=>r.values.includes(null))?['「—」代表無此行動，0% 代表有但沒用到。各解提供的尺寸也會影響策略。']:[]),
   ];
   return {heading,formats,entries,paths,rows,notes,hand};
 }
@@ -120,7 +120,7 @@ export function finalOpening(t,spot,hand,reference){
   // Keep the precision of the actual size rows for the rounding note.
   const shares=entries.map(n=>actionShares(n,hand,true));
   const moves=shares.slice(1).map((s,i)=>[formats[i]+' → '+formats[i+1],insight(shares[i],s)]);
-  notes.push('ChipEV 採 Single Size。一般賽與 PKO 都是千人賽最後八人，RP 只描述一般賽。EV 限同一解內比較。');
+  notes.push('Chip EV 採 Single Size。一般賽與 PKO 都是千人賽最後八人，RP 只描述一般賽。EV 限同一解內比較。');
   return {...model,title:'同桌開池比較',prompt:'各類行動中，增加與減少最多的是哪一項？',
     hands:examples(entries),moves};
 }
@@ -135,8 +135,8 @@ function fieldMove(entries,hand,metric){
   const note=points===null?'沒有'+action+'這個共同選項':
     from===0&&to===0?'兩場都沒有'+action:
     points===0?'兩場頻率相同':
-    points<=.01?'差距在 0.01 個百分點內':
-    (to>from?'多 ':'少 ')+(+points.toFixed(2))+' 個百分點';
+    points<=.01?'差距在 0.01% 內':
+    (to>from?'多 ':'少 ')+(+points.toFixed(2))+'%';
   const text=from==null&&to==null?'兩場都沒有'+action+'這個選項。':value+'，'+note+'。';
   const bars=rows.map((shares,i)=>{
     const field=i?'200 人賽':'千人賽';
@@ -163,7 +163,7 @@ function handContrast(entries,hand){
 
 function fieldOpening(ids,tables,h,v,{hand,metric}){
   const chip=ids.length===3;
-  const formats=chip?['ChipEV','千人賽','200 人賽']:['千人賽','200 人賽'];
+  const formats=chip?['Chip EV','千人賽','200 人賽']:['千人賽','200 人賽'];
   const model=openingModel(ids,formats,hand);
   if(!model)return null;
   // Rank suggestions by changes between the two ordinary FTs only. The
@@ -175,10 +175,10 @@ function fieldOpening(ids,tables,h,v,{hand,metric}){
   if(focus)moves.push(fieldMove(entries,focus,metric));
   const rp=tables.map(t=>pair(t,h,v).rp);
   const pressure=rp.every(Number.isFinite)?seats[h]+' 對 '+seats[v]+' 的風險溢價從 '+
-    (rp[0]*100).toFixed(2)+' 變成 '+(rp[1]*100).toFixed(2)+' 個百分點。':'';
+    (rp[0]*100).toFixed(2)+' 變成 '+(rp[1]*100).toFixed(2)+'%。':'';
   const prompt='從千人賽換成 200 人賽'+(pressure?'，'+pressure:'。');
   const explain=handContrast(entries,focus);
-  model.notes.push((chip?'ChipEV 取單一尺寸解。':'')+
+  model.notes.push((chip?'Chip EV 取 Single Size 解。':'')+
     '兩場都剩八人，獎金結構也會影響策略。EV 限同一解內比較。');
   return {...model,title:'比較兩場決賽桌的開池',prompt:prompt+explain,moves,hands};
 }
@@ -197,7 +197,7 @@ export function openingStudies(t,match,v,state){
       read:()=>fieldOpening(ids,fields.map(p=>p.table),match.h,v,state)});
   }
   const ids=finalOpeningIds(t,state.spot,reference);
-  if(ids)studies.push({key:'opening-formats',label:'同桌開池比較 · ChipEV、一般賽、PKO',ids,
+  if(ids)studies.push({key:'opening-formats',label:'同桌開池比較 · Chip EV、一般賽、PKO',ids,
     read:()=>finalOpening(t,state.spot,state.hand,reference)});
   return studies;
 }

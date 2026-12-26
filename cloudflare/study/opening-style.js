@@ -34,7 +34,7 @@ export const openingStyle=`
 }
 .opening-map{container:opening/inline-size;margin-block:26px 20px;font-size:16px;max-width:572px;margin-inline:auto}
 .opening-tools{justify-content:space-between;margin-bottom:14px;font-size:15px;font-weight:600}
-.opening-tools select{min-height:40px;color:var(--fg);padding:6px;font-size:16px;font-weight:600;background:var(--surface)}
+.opening-tools select{min-height:40px;color:var(--fg);padding:6px 36px 6px 12px;font-size:16px;font-weight:600;appearance:none;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23efe5d8' stroke-width='1.5' d='M1 1l5 5 5-5'/%3E%3C/svg%3E") right 12px center no-repeat}
 .opening-tools button,.ribbon-presets button{background:none;color:var(--mint);min-height:38px;font-weight:600;font-size:14px;padding:6px 10px}
 .open-positions{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .open-positions button{min-height:42px;font-size:clamp(12px,3.45cqi,16px);font-weight:600;padding:0}

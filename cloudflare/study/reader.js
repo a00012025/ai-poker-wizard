@@ -131,7 +131,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
       ${familyTurnGuide(l)}
       ${l.family?`<a class="back" href="/study/${compare}">${icon('layers')} <span>換位置看 ${inlineCards(boardText(l.sections[0].followCombo))} 的打法</span> ${icon('next',16)}</a>`:''}
       ${bounty?`<a class="back" href="/study/${bounty}">${icon('wave')} 對照各階段的 PKO 與一般賽範圍 ${icon('next',16)}</a>`:''}
-      ${l.strategyStudy?`<a class="back" href="/study/${l.strategyStudy}">${icon('layers')} <span>同桌對照 ${l.focus} 的 ChipEV 與決賽桌策略</span> ${icon('next',16)}</a>`:''}
+      ${l.strategyStudy?`<a class="back" href="/study/${l.strategyStudy}">${icon('layers')} <span>同桌對照 ${l.focus} 的 Chip EV 與決賽桌策略</span> ${icon('next',16)}</a>`:''}
       ${turn?`<a class="back" href="/study/${turn.path}">${icon('layers')} <span>${inlineCards(turn.label)}</span> ${icon('next',16)}</a>`:''}
       ${turn?.rangePath?`<a class="back" href="/study/${turn.rangePath}">${icon('layers')} <span>${turn.rangeLabel}</span> ${icon('next',16)}</a>`:''}<div class="lesson-origin">
         ${l.source?`<a href="${l.source}" target="_blank" rel="noreferrer">查看 Threads 原文</a>`:

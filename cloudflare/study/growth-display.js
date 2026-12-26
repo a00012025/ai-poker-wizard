@@ -13,7 +13,7 @@ function nextStreet(o){
 
 const seats=g=>g.actor+' 和 '+g.other+' · '+inlineCards(g.board)+' · '+g.depth+'bb';
 const start=g=>'底池 '+g.pot+'bb，兩人各剩 '+g.stack+'bb';
-const compare=(g,o)=>o.bet?g.actor+' 打 '+o.bet+'bb，'+g.other+' 跟注':'兩家都過牌';
+const compare=(g,o)=>o.bet?g.actor+' 打 '+o.bet+'bb，'+g.other+' 跟注':'雙方過牌';
 const outcome=o=>['後手 '+o.stack+'bb','底池 '+o.pot+'bb','後手 '+o.stack+'bb'];
 const size=(g,o)=>100*o.stack/(g.pot+2*g.stack)+'%';
 

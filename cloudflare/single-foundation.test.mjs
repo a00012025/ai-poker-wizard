@@ -10,7 +10,7 @@ const lesson=slug=>singleOpenings.find(l=>l.id==='core-single-'+slug);
 const values=(slug,i)=>lesson(slug).sections[i].chart.rows.map(([,v])=>v);
 
 test('Single Size lessons use the same deal for the replay, stack selector and Markdown',()=>{
-  const chapter={name:'等碼翻前',list:singleOpenings};
+  const chapter={name:'對稱碼量翻前',list:singleOpenings};
   const depths=new Set();
   for(const l of singleOpenings){
     const {book,seat,depth,hand}=l.openingStudy;

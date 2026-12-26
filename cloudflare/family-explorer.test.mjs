@@ -37,8 +37,8 @@ test('the same table can compare all board examples using a hand class or a sing
 
 test('a card collision and a very rare preceding check must not become ordinary bets',()=>{
   const blocked=read(root+'/AKo/AdKs');
-  assert.match(first(blocked),/公牌.*重複|重複.*公牌/);
-  assert.doesNotMatch(first(blocked),/下注率.*0%/);
+  assert.match(first(blocked),/公共牌.*重複|重複.*公共牌/);
+  assert.doesNotMatch(first(blocked),/下注頻率.*0%/);
   const rare=read(familyExplorerPath({spot:'c30-SB',hand:'QQ'}));
   assert.match(first(rare),/SB.*過牌.*0\.32%/);
   assert.match(first(rare),/BB/);
@@ -50,7 +50,7 @@ test('a monotone board never grants a private backdoor flush to a hand with no s
   const none=mono('QdQc');
   assert.doesNotMatch(none,/後門同花/);
   assert.match(none,/沒有黑桃/);
-  assert.match(none,/59\.2 個百分點/);
+  assert.match(none,/59\.2%/);
   assert.match(mono('QsQc'),/同花聽牌/);
   assert.match(mono('QsJs'),/已經成花/);
 });

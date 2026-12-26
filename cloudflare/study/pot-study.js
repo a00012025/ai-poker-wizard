@@ -38,7 +38,7 @@ export function potText(spec){
   const line=mask=>seats.map(({seat},i)=>seat+(mask&(1<<i)?' 跟':' 蓋')).join('、');
   return [
     '#### '+actor+' 推到 '+price+'bb，誰能贏哪一池？',
-    '正文假設'+line(initial)+'。下表逐一改變跟注者，包含 1bb 前注。列出的金額不含退回的籌碼，沒有按實際跟注率加權。',
+    '正文假設'+line(initial)+'。下表逐一改變跟注方，包含 1bb 前注。列出的金額不含退回的籌碼，沒有按實際跟注率加權。',
     '回應 | 底池 | 主池與邊池（有資格贏的玩家） | 未跟注的部分\n--- | ---: | --- | ---\n'+
     variants.map(({total,pots,refund},mask)=>[line(mask),total+'bb',
       pots.map(p=>p.amount+'bb（'+p.eligible.join('、')+'）').join('＋'),

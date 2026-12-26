@@ -73,7 +73,7 @@ test('position trend excludes BB vs SB when the IP player stops being the preflo
   matchups(el,reportPreset('matchups/30/SRP/UTG+1/BB/ip/all'));
   assert.ok(el.innerHTML.includes('data-sweep="BTN"'));
   assert.ok(!el.innerHTML.includes('data-sweep="SB"'));
-  assert.ok(el.innerHTML.includes('13.0 個百分點'));
+  assert.ok(el.innerHTML.includes('13.0%'));
   matchups(el,reportPreset('matchups/30/SRP/UTG+1/BB/ip/aceDry/small'));
-  assert.ok(!el.innerHTML.includes('13.0 個百分點'));
+  assert.ok(!el.innerHTML.includes('13.0%'));
 });

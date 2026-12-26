@@ -15,8 +15,8 @@ function bars(id,index=0){
 test('a row comparing actions keeps its action color even when the units are EV or combos',()=>{
   assert.deepEqual(bars('core-squeeze','加到 8.8'),{'跟進':call,'加到 8.8':raise,'全下':jam});
   assert.deepEqual(bars('raise-call'),{'蓋':fold,'跟':call,'推':jam});
-  assert.deepEqual(bars('core-icm-bvb-preflop','先補盲'),{'先補盲':call,'先加注':raise});
-  assert.deepEqual(bars('cold-tens'),{'BB 反推':jam,'BB 接全下':call});
+  assert.deepEqual(bars('core-icm-bvb-preflop','先 limp'),{'先 limp':call,'先加注':raise});
+  assert.deepEqual(bars('cold-tens'),{'BB 反推':jam,'BB 跟注全下':call});
   assert.deepEqual(bars('cold-cutoff',2),{'跟注':call,'直接推':jam});
 });
 

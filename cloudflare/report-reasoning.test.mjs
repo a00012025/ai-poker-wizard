@@ -60,7 +60,7 @@ test('on 995 the big blind has more trips but fewer full houses and quads per fl
   example('low-pair','三條',...rates(trips));
   example('low-pair','葫蘆','四條',...rates(made));
   example('low-pair','三條',...trips.map(v=>v.toFixed(2)+' 組'));
-  example('low-pair',...ranges.map(r=>Math.round(r())+' 組'),/扣.*公牌/);
+  example('low-pair',...ranges.map(r=>Math.round(r())+' 組'),/扣.*公共牌/);
 });
 
 test('after removing AsKc on KhQd3c the larger BTN value count makes up a smaller share',()=>{

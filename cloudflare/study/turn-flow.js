@@ -118,7 +118,7 @@ function betterCategory(row,h,level){
 export function explainHand({rows,axis},hand,[left,right]){
   if(!right)return hand.a.combo.includes(rows[1].turn)?
     '手上已經有 '+boardText(rows[1].turn)+'，B 不可能再發這張牌。':
-    '這兩張牌和公牌相容，但沒有走到 B 的決策點。';
+    '這兩張牌和公共牌相容，但沒有走到 B 的決策點。';
   const shift=hand.b.equity-hand.a.equity;
   if(left.category===right.category&&Math.abs(shift)>.02){
     const level=made.indexOf(left.category);
@@ -139,7 +139,7 @@ export function explainHand({rows,axis},hand,[left,right]){
       return '這手牌的勝率變了，兩邊卻都幾乎只過牌。假設一路攤牌能贏多少，和下注能不能多收一條街，是兩個問題。';
     }
   }
-  if(axis==='line')return '底牌和公牌都相同。回頭看對方在翻牌做了什麼，哪些比這手牌強或弱的組合還留得下來？';
+  if(axis==='line')return '底牌和公共牌都相同。回頭看對方在翻牌做了什麼，哪些比這手牌強或弱的組合還留得下來？';
   if(left.category===right.category)return '兩邊都拿到'+left.category+'。換張牌，再看對手新成了哪些牌，還有哪些河牌能讓落後的一方反超。';
   return '這手牌從'+left.category+'變成'+right.category+'。先找出自己多贏或少贏哪些牌，再想對方碰到下注會用哪一段繼續。';
 }

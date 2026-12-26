@@ -27,7 +27,7 @@ test('the same two physical cards and 2bb wager condition all six branches in th
     // decimal via binary toFixed would incorrectly print 67.66%.
     for(const text of ['A❤️6🔷3☘️','80bb','6.1bb','2bb','BB','K🔷Q🔷','22.8%','96.7%','權益','攤牌',
       '43.03%','80.64%','44.76%','28.84%','12.22%','36.65%','48.74%','40.06%',
-      '80.8%','26.1%','43.07%','67.67%','36.04%','75.98%','21.34%','29.65%','33.91%','38.72%','多 7.8 個百分點','多 0.8 個百分點','多 12.6 個百分點','多 9.1 個百分點']){
+      '80.8%','26.1%','43.07%','67.67%','36.04%','75.98%','21.34%','29.65%','33.91%','38.72%','多 7.8%','多 0.8%','多 12.6%','多 9.1%']){
       assert.ok(part.includes(text),text);
     }
     assert.doesNotMatch(part,/srp80-|RAI|F-F-|R2\.3|NaN|undefined/);
@@ -45,7 +45,7 @@ test('a smaller wager follows its own conditional branches even with reversed ca
   const copy=articleText(entry);
   const start=copy.indexOf('比較這個尺寸');
   assert.ok(start>0&&copy.indexOf('1.2bb')>start);
-  for(const text of ['50bb','K🔷Q🔷','76.8%','44.8%','48.53%','35.37%','51.23%','45.86%','多 5.0 個百分點','少 2.6 個百分點']){
+  for(const text of ['50bb','K🔷Q🔷','76.8%','44.8%','48.53%','35.37%','51.23%','45.86%','多 5.0%','少 2.6%']){
     assert.ok(copy.includes(text),text);
   }
 });

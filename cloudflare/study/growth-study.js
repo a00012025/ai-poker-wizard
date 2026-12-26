@@ -40,7 +40,7 @@ export function growthData(spec){
 export function growthText(spec){
   return growthData(spec).map(({depth,pot,stack,actor,other,board,options})=>[
     '### '+depth+'bb，'+board+'，底池 '+pot+'bb，兩人各剩 '+stack+'bb',
-    '假設 '+actor+' 下注後 '+other+' 跟注，或兩家都過牌。最後兩欄是轉牌一次推完，或轉河各打當街相同比例並被跟，剛好用完後手的尺寸。這是底池試算，沒有預測後續策略。',
+    '假設 '+actor+' 下注後 '+other+' 跟注，或雙方過牌。最後兩欄是轉牌一次推完，或轉河各打當街相同比例並被跟，剛好用完後手的尺寸。這是底池試算，沒有預測後續策略。',
     '翻牌下注 | 轉牌底池 | 各自後手 | 轉牌全下占底池 | 分兩街各占底池',
     '--- | --- | --- | --- | ---',
     ...options.map(o=>[o.bet?o.bet+'bb':'雙方過牌',o.pot+'bb',o.stack+'bb',

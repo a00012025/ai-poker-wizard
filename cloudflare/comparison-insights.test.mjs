@@ -51,7 +51,7 @@ test('an unavailable action has no measured EV gap, and an unobserved combo is n
 test('the 12-to-14bb A5s transition and payout effect are drawn from the selected series',async()=>{
   const {ladderText}=await import('./study/ladder.js');
   const {payoutText}=await import('./study/payout-lab.js');
-  assert.match(ladderText('ladder/UTG+1/12/A5s'.split('/')),/12bb → 14bb.*直接推.*小開/);
+  assert.match(ladderText('ladder/UTG+1/12/A5s'.split('/')),/12bb → 14bb.*直接推.*開池/);
   assert.match(payoutText('payout/first/SB/A5s/raise/p25'.split('/')),/整個範圍.*21\.1.*A5s.*75\.4/);
 });
 

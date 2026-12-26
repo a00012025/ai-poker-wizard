@@ -44,7 +44,7 @@ function labelFor({current,axis,hand,combo},prior){
   if(prior){
     const context=axis==='card'?'不同轉牌上':'不同翻牌路線下';
     const subject=hand==='all'?name:' '+name+' ';
-    return '回到 '+current.actor+' '+prior+'前，比較'+context+subject+'的下注率';
+    return '回到 '+current.actor+' '+prior+'前，比較'+context+subject+'的下注頻率';
   }
   const seat=current.actor+(hand==='all'?'':' 拿 '+name);
   return axis==='card'?seat+'，換張轉牌怎麼打？':'換條翻牌路線，'+seat+' 怎麼打轉牌？';

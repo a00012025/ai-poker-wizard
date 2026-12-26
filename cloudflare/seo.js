@@ -20,7 +20,7 @@ export const TOPIC_SEO = {
   icm: {
     label: 'MTT ICM',
     title: 'MTT ICM 策略與泡沫期風險溢價',
-    description: '德州撲克錦標賽 ICM 專題：從 ChipEV 過渡到剩 25%、泡沫期與錢圈邊緣，對照風險溢價、開池與偷盲變化。',
+    description: '德州撲克錦標賽 ICM 專題：從 Chip EV 過渡到剩 25%、泡沫期與錢圈邊緣，對照風險溢價、開池與偷盲變化。',
   },
   final: {
     label: '決賽桌 ICM',
@@ -29,8 +29,8 @@ export const TOPIC_SEO = {
   },
   pko: {
     label: 'PKO 賞金賽',
-    title: 'PKO 賞金賽策略與接推門檻',
-    description: '德州撲克 PKO 漸進賞金賽專題：對照一般錦標賽與賞金賽的開池、反推、多人底池與接推（call-off）範圍差異。',
+    title: 'PKO 賞金賽策略與跟注全下門檻',
+    description: '德州撲克 PKO 累進賞金賽專題：對照一般錦標賽與賞金賽的開池、反推、多人池與跟注全下（call-off）範圍差異。',
   },
   edges: {
     label: 'MTT GTO',
@@ -67,7 +67,7 @@ export function lessonSeoDescription(lesson, {kind, route, fallback = ''} = {}) 
   const body = summarize(rawBody, 155);
   const label = topicLabel({kind, route, tags, rawTitle: lesson?.title});
   const extraTags = tags
-    .filter(t => t && t !== 'ChipEV' && !label.includes(t) && !body.includes(t) && [...t].length <= 8)
+    .filter(t => t && t !== 'Chip EV' && !label.includes(t) && !body.includes(t) && [...t].length <= 8)
     .slice(0, 3);
   if (TITLE_KEYWORD_RE.test(body)) return body;
   const prefixTags = extraTags.length ? `（${extraTags.join('・')}）` : '';

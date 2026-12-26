@@ -6,7 +6,7 @@ function series(topic,tag,lessons){
     ...lesson,
     id:'core-'+topic.replaceAll('_','-')+'-'+slug,
     topic,
-    tags:['翻前','ChipEV',tag,...lesson.tags]
+    tags:['翻前','Chip EV',tag,...lesson.tags]
   }));
 }
 

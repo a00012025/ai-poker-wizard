@@ -93,7 +93,7 @@ function route(){
   else if (id==='depth'||id==='payout') {
     el.innerHTML=`<div class="choose">
       <a class="secondary" aria-pressed="${id==='depth'}" href="#depth">碼量變化</a>
-      <a class="secondary" aria-pressed="${id==='payout'}" href="#payout">ChipEV ／ ICM ／ PKO</a>
+      <a class="secondary" aria-pressed="${id==='payout'}" href="#payout">Chip EV ／ ICM ／ PKO</a>
     </div><div id="depth-lab"></div>`;
     if(id==='payout')document.title='獎金與賞金 · MTT 學堂';
     (id==='depth'?ladder:payoutLab)(el.querySelector('#depth-lab'),kind?parts:undefined);

@@ -82,7 +82,7 @@ test('same-depth ChipEV books, ordinary ICM and bounty decisions have readable n
   const {tableChoices}=await import('./study/table.js');
   const rows=['c20-BTN','s17636-BTN','t17636-BTN','k17128-BTN'].map(k=>nodes[k]);
   const names=tableChoices(rows);
-  for(const [i,mode] of [/ChipEV.*Multi Size/,/ChipEV.*Single Size/,/ICM/,/PKO/].entries()){
+  for(const [i,mode] of [/Chip EV.*Multi Size/,/Chip EV.*Single Size/,/ICM/,/PKO/].entries()){
     assert.match(names[i],mode);
     assert.ok(names[i].includes(rows[i].actor+' '+rows[i].depth+'bb'));
   }

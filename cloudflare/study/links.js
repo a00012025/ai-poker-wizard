@@ -29,7 +29,7 @@ export function reportFor(id){
   return byCaller.get(id);
 }
 
-export const reportMetrics={bet:'下注率',small:'小注率',eq:'Equity'};
+export const reportMetrics={bet:'下注頻率',small:'小注率',eq:'Equity'};
 export const spreadNames={low:'最低',mean:'接近平均',high:'最高',matched:'只換一張'};
 export function hasSpread(m,role){
   const key=spreadId(m,role);

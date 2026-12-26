@@ -12,6 +12,8 @@ Codex 與 Claude Code 共用此檔。`CLAUDE.md` 指向本檔，`.codex/skills` 
 
 ## 依任務找入口
 
+- 新增或修改 MTT 學堂文章、圖表與互動工具前，先讀[寫作與共用用語表](docs/MTT_STYLE.md)。
+
 - [技術總覽](docs/TECHNICAL_OVERVIEW.md) 收錄模組、資料流與操作文件。Telegram 由 `cloudflare/worker.js` 分派，快速回覆見 `cloudflare/telegram.ts`，佇列處理見 `src/worker_telegram.py` 和 `src/telegram_webhook.py`。
 - [手牌分析](.claude/skills/analyze-poker-hand/SKILL.md) 涵蓋輸入與 E2E。[賽後 MCP](docs/POST_SESSION_MCP.md) 說明獨立的授權與查詢邊界。
 - 查資料用[唯讀查詢](.claude/skills/query-supabase-readonly/SKILL.md)。Schema 變更寫入 `supabase/migrations/`，只用 `supabase db push` 套用，禁止直接用 psql 改 schema。[部署](.claude/skills/deploy-production/SKILL.md) 入口為 `bash scripts/deploy.sh`。

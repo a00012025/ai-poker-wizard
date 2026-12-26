@@ -14,7 +14,7 @@ import {preview} from './families.js';
 import {families} from './flops.js';
 import {chartColors,plot} from './particles.js';
 import {shapes} from './postcombo.js';
-import {boardText as face,inlineCards,optionCards,historyText,replay} from './notation.js';
+import {modeLabel,boardText as face,inlineCards,optionCards,historyText,replay} from './notation.js';
 import {classes,handClass} from './hand-classes.js';
 import {prepareDeals,sceneChoices,sameRoute,equityTrail,equityPath} from './equity-lines.js';
 import {comboMass,curveCaution,curveMethod,weightPercent} from './equity-note.js';
@@ -97,7 +97,7 @@ function suitEffect(scene,key,a,b){
   if(x.draw&&y.draw)return '兩組都能聽花，決定要不要半詐唬時，還要比較擋掉了哪些跟注牌。';
   if(x.flush!==y.flush)return (x.flush?'前者':'後者')+'已經成花，想取價還要看對手剩下哪些小同花。';
   if(x.draw!==y.draw)return (x.draw?'前者':'後者')+'還能聽花，面對加注時多了反超的機會。';
-  return '就算底牌點數一樣，評估對手還能拿哪些牌繼續時也要區分花色。';
+  return '就算底點數數一樣，評估對手還能拿哪些牌繼續時也要區分花色。';
 }
 
 function examples(rows){
@@ -136,7 +136,7 @@ export function equityInsight(id,key,cut,side='0',combo='',players=pairedView(id
   const matches=row=>!combo||row.combo===combo;
   const active=hero.byClass[key]?.filter(matches);
   if(!active?.length){
-    if(!opponent.byClass[key]?.some(matches))return `兩家都沒有 ${holding} 的樣本，無法估算勝率。先確認公牌有沒有用掉底牌，再看前面的行動會不會把這手牌篩掉。`;
+    if(!opponent.byClass[key]?.some(matches))return `兩家都沒有 ${holding} 的樣本，無法估算勝率。先確認公共牌有沒有用掉底牌，再看前面的行動會不會把這手牌篩掉。`;
     const next=combo&&hero.byClass[key]?.length?
       `想看 ${hero.pos} 的 ${key}，可以改選其他花色。`:`切換到 ${opponent.pos}，可以看這手牌在對手範圍裡的表現。`;
     return `這裡沒有收錄 ${hero.pos} 拿 ${holding} 的到達權重，無法估算勝率。${next}`;
@@ -172,7 +172,7 @@ export function equityInsight(id,key,cut,side='0',combo='',players=pairedView(id
   const remaining=rest.reduce((s,p)=>s+p.w,0);
   const removed=active.reduce((s,p)=>s+p.w*blocked(p.combo,rest),0)/weight;
   const before=total/(total+remaining),after=total*(1-part)/(total*(1-part)+remaining-removed);
-  if(Math.abs(after-before)<.01)return result+'扣掉所有衝突組合，這段牌的占比變化不到一個百分點。'+actionHint(active);
+  if(Math.abs(after-before)<.01)return result+'扣掉所有衝突組合，這段牌的占比變化不到 1%。'+actionHint(active);
   const reason=after>before?'其他牌被擋掉的比例更高':'這一段被擋掉的比例比其他牌高';
   return result+`${reason}，所以這段牌在 ${opponent.pos} 範圍裡的占比從 ${pct(before)} ${after>before?'升':'降'}到 ${pct(after)}。`;
 }
@@ -182,7 +182,7 @@ function controls(id,{matches,cards,lanes}){
   const select=(name,label,options)=>`<label>${label}<select data-eq="${name}" aria-label="${label}">
     ${options.map(o=>`<option value="${o.id}" ${id===o.id?'selected':''}>${optionCards(o.label)}</option>`).join('')}
     </select></label>`;
-  return select('match','位置與底池',matches)+select('board','公牌',cards)
+  return select('match','位置與底池',matches)+select('board','公共牌',cards)
     +(lanes.length>1?select('lane','翻牌怎麼打',lanes):'');
 }
 
@@ -195,7 +195,7 @@ function boardInfo(id,{cards}){
     return `<button data-scene="${c.id}">${inlineCards(text)}</button>`;
   });
   return `<div class="mini">${preview(scene.board)}</div>
-    <div class="eq-alternates"><span>${families[scene.family]} · ${scene.mode}</span>${choices.join('')}</div>`;
+    <div class="eq-alternates"><span>${families[scene.family]} · ${modeLabel(scene.mode)}</span>${choices.join('')}</div>`;
 }
 
 function rail(el,id,focus,side,combo,price){
@@ -265,7 +265,7 @@ function shell(mode,cut){
     </div>
     <details><summary>怎麼讀這張圖？</summary>
       <p>每一個點是一組實際花色。橫軸把各家從最低到最高 equity 排列，每組占的寬度按到達這個決策的權重計算。縱軸是它對另一家當前範圍的 equity，含平分底池。兩條曲線在同一個百分位上的組合不一定會互相對打。</p>
-      <p>直方圖把 equity 每 10 個百分點分一組，比較兩邊有多少範圍落在裡面。最後一組含 100%。調整門檻只改變你觀察的區段，不會改變對手範圍或重新求解。80% 是方便比較的門檻，不能直接當作 nuts。</p>
+      <p>直方圖把 equity 每 10% 分一組，比較兩邊有多少範圍落在裡面。最後一組含 100%。調整門檻只改變你觀察的區段，不會改變對手範圍或重新求解。80% 是方便比較的門檻，不能直接當作 nuts。</p>
       <p>行動比較裡的 70% 是方便觀察的分界。先依行動前的勝率圈出這批牌，接著用行動前後的到達權重比較它們占該家範圍的比例。</p>
       <p>門檻下方的分析固定每組牌原本的勝率，再看對手落在指定區間的牌裡，有多少組和你手上的牌衝突。門檻設在 50% 以上時看達標的牌，低於 50% 時改看門檻下方。比較花色時會挑出阻擋比例差距大的兩組，其餘情況按到達權重平均。這些牌面對下注會不會繼續，還要另外查行動策略。</p>
       <p class="eq-method"></p>
@@ -359,7 +359,7 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
       $('.deal-readout').innerHTML=scene.body;
       $('.eq-legend').innerHTML=scene.legend;
       $('canvas').setAttribute('aria-label',scene.accessible);
-    }else $('canvas').setAttribute('aria-label',mode==='bins'?'每 10 個百分點勝率區間的範圍占比':'兩家按到達權重排序的手牌勝率');
+    }else $('canvas').setAttribute('aria-label',mode==='bins'?'每 10% 勝率區間的範圍占比':'兩家按到達權重排序的手牌勝率');
     threshold();
   }
   function choose(next){
@@ -388,7 +388,7 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     players=views.get(projection);
     $('.eq-cut-label').textContent=paired?
       (mode==='joint'?'達標手牌占所有合法配牌的比例。':'達標手牌占各自範圍的比例。'):
-      '整體勝率考慮兩家的合法配牌。達標占比按各家自己的到達權重計算。';
+      '平均勝率考慮兩家的合法配牌。達標占比按各家自己的到達權重計算。';
     $('.deal-steps').hidden=$('.deal-readout').hidden=!paired;
     el.querySelectorAll('[data-mode]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.mode===(paired?'deal':mode))));
     el.querySelectorAll('[data-deal-step]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.dealStep===mode)));
@@ -418,7 +418,7 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     }
     if(!paired)notes.push(curveCaution(id));
     $('.eq-notice').innerHTML=inlineCards(notes.join(''));
-    if(!paired)$('.eq-legend').innerHTML='<small>整體勝率</small>'+players.map(p=>`<b style="--side:${p.color}">${p.pos} ${pct(p.equity/100)}</b>`).join('');
+    if(!paired)$('.eq-legend').innerHTML='<small>平均勝率</small>'+players.map(p=>`<b style="--side:${p.color}">${p.pos} ${pct(p.equity/100)}</b>`).join('');
     if(modeOnly){
       picker();
       $('.eq-hands').innerHTML=readout(players,focus,combo);

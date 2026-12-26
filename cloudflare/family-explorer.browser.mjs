@@ -88,7 +88,7 @@ test('a selected hand and its marker survive switching axes, choosing a differen
   await page.locator('[data-fx-select="hand"]').selectOption('AKo');
   await page.locator('[data-fx-select="combo"]').selectOption('AdKs');
   assert.equal(await selected.locator('.fx-rate').count(),0);
-  assert.match(await page.locator('.fx-read').innerText(),/公牌.*重複|重複.*公牌/);
+  assert.match(await page.locator('.fx-read').innerText(),/公共牌.*重複|重複.*公共牌/);
   await fit();
   await path();
   assert.deepEqual(errors,[]);

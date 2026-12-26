@@ -51,13 +51,13 @@ test('deep link shares state after a switch to big blind leads',()=>{
 
 test('family export shows chart, counts, range mix and examples for a selected cell',()=>{
   const doc=flopText(mono);
-  assert.match(doc,/^# .*三同花/);
+  assert.match(doc,/^# .*同花面/);
   assert.match(doc,/286.*1,144/);
   assert.match(doc,/30bb.*81\.81%.*60\.61%.*57\.02%.*3\.739/);
   assert.match(doc,/7❤️6❤️4❤️.*46\.73%/);
   assert.match(doc,/A❤️J❤️T❤️.*99\.97%/);
   assert.match(doc,/K❤️7❤️3❤️.*81\.83%/);
-  assert.match(doc,/三同花.*60\.61%/);
+  assert.match(doc,/同花面.*60\.61%/);
   assert.match(doc,/https:\/\/app\.gtowizard\.com\/solutions/);
 });
 
@@ -148,7 +148,7 @@ test('a representative flop far from the mean calls out the distance instead of 
   renderFlops(el,null,path);
   for(const text of [flopText(path),el.innerHTML.replace(/<[^>]*>/g,'')]){
     assert.match(text,/三連[^。]*48 類[^。]*可成順[^。]*320 類/);
-    assert.match(text,/72\.53%[^。]*60\.18%[^。]*12\.35 個百分點/);
+    assert.match(text,/72\.53%[^。]*60\.18%[^。]*12\.35%/);
     assert.doesNotMatch(text,/近平均[^。]*60\.18%/);
   }
 });

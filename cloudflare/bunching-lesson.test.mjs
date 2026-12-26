@@ -55,7 +55,7 @@ test('the lesson keeps the composition and board effects separate from the EV of
 test('the full fold experiment is linked only for the three unmodified AJo decisions',()=>{
   const text=studyText(root);
   for(const {chart} of lesson.sections)for(const [label,v] of chart.rows){
-    assert.ok(text.includes(label+'　'+v+chart.unit),label);
+    assert.ok(text.includes(label+'　'+v+(chart.unit===' 個百分點'?'%':chart.unit)),label);
   }
   for(const who of ['BTN','SB','BB'])assert.ok(studyText('/study/jam/30/CO/'+who+'/AJo').includes(root+'.md'));
   for(const p of ['30/CO/BTN/AJs','25/CO/BTN/AJo','30/CO/BTN/AJo/omit/JTs'])assert.ok(!studyText('/study/jam/'+p).includes(root+'.md'));

@@ -31,7 +31,7 @@ const roleText=r=>r.role==='oop'?r.actor+' 先行':r.status==='no-check'?r.spot.
   (r.status==='conditional'?'若 ':'')+r.spot.oop+' 過牌後，輪到 '+r.actor;
 const statusText={
   missing:'尚無這個決策的資料',conditional:'尚無先行資料，過牌後的策略待確認',
-  'no-check':'前手沒有過牌，走不到這裡',blocked:'底牌與公牌重複',
+  'no-check':'前手沒有過牌，走不到這裡',blocked:'底牌與公共牌重複',
   absent:'這手牌未達收錄門檻',unavailable:'尚無這手牌的資料',
 };
 
@@ -120,14 +120,14 @@ function counterpart({r,ready,mix},rows,s){
 function explain(current,peer,s){
   const {r,data,ready,reason,mix,notice}=current;
   if(!ready)return reason+'。'+(r.pick?.status==='blocked'?
-    '換一張翻牌或換底牌的花色，再看同一條行動線。':'空白不代表下注率為零，也不能當成全部過牌。');
+    '換一張翻牌或換底牌的花色，再看同一條行動線。':'空白不代表下注頻率為零，也不能當成全部過牌。');
   if(notice.thin)return notice.thin;
   if(rare(r))return r.spot.oop+' 在這張翻牌極少過牌。'+r.actor+
-    ' 面對的是極少走到這裡的範圍，不能把這個下注率當成平常的打法。';
+    ' 面對的是極少走到這裡的範圍，不能把這個下注頻率當成平常的打法。';
   if(!peer){
     const group=bands.reduce((a,b)=>mix[a[0]]>=mix[b[0]]?a:b);
     return roleText(r)+'。'+name(s)+' 最常選'+group[1]+'。'+
-      (s.hand==='all'?'先找一手會留在過牌範圍的牌，再對照它和整體的分配。':'白線標示整體下注率，色條標示這手牌的打法。');
+      (s.hand==='all'?'先找一手會留在過牌範圍的牌，再對照它和整體的分配。':'白線標示整體下注頻率，色條標示這手牌的打法。');
   }
   const other=peer.r,all=s.hand==='all';
   const label=x=>byBoard(s)?(r.spot.ip===other.spot.ip&&r.spot.oop===other.spot.oop&&r.spot.kind===other.spot.kind?
@@ -142,18 +142,18 @@ function explain(current,peer,s){
   if(Math.abs(gap)<.04&&delta>.08){
     const [big,small]=change(size[0])>0?[current,peer]:[peer,current];
     const less=bands.slice(0,3).sort(([x],[y])=>(big.mix[x]-small.mix[x])-(big.mix[y]-small.mix[y]))[0];
-    return a+' 和 '+b+' 的下注率接近。'+label(big.r)+' 的'+size[1]+'占 '+pct(big.mix[size[0]])+
+    return a+' 和 '+b+' 的下注頻率接近。'+label(big.r)+' 的'+size[1]+'占 '+pct(big.mix[size[0]])+
       '，'+label(small.r)+' 只有 '+pct(small.mix[size[0]])+'。後者反而更常選'+less[1]+'，兩邊的過牌率變化很小。';
   }
   if(Number.isFinite(dEq)&&Math.abs(dEq)>.03&&Math.abs(gap)>.05&&gap*dEq<0)
-    return (gap>0?a:b)+' 的下注率較高，攤牌權益反而較低。打開兩張勝率圖，比較最強的那一段有多少牌，別只用平均權益決定下注。';
+    return (gap>0?a:b)+' 的下注頻率較高，攤牌權益反而較低。打開兩張勝率圖，比較最強的那一段有多少牌，別只用平均權益決定下注。';
   if(data.bet<.01&&peer.data.bet<.01)return a+' 和 '+b+' 都幾乎全過牌。比較兩邊的勝率圖，找出隨著過牌留下來的強牌。';
-  if(Math.abs(gap)<.04)return a+' 和 '+b+' 的下注率相差不到四個百分點。'+
+  if(Math.abs(gap)<.04)return a+' 和 '+b+' 的下注頻率相差不到 4%。'+
     (all?'選一手牌追蹤，確認哪些手牌也接近。':'下注頻率相近，還要比較過牌的價值和可用的下注尺寸。');
   const high=gap>0?a:b,low=gap>0?b:a;
   const direction=change(size[0])*gap>0;
   return high+' 比 '+low+' 更常下注。'+(direction?'差距最大的是'+size[1]+'，這一段多了 ':'先看'+size[1]+'，這一段反而少了 ')+
-    (delta*100).toFixed(1)+' 個百分點。'+(byBoard(s)?'翻前留下的範圍與可用尺寸也可能不同。':'先用同一手底牌檢查，換了牌面後它能向哪些較弱的牌收錢。');
+    (delta*100).toFixed(1)+'%。'+(byBoard(s)?'翻前留下的範圍與可用尺寸也可能不同。':'先用同一手底牌檢查，換了牌面後它能向哪些較弱的牌收錢。');
 }
 
 // One concrete card can make a flush draw private. Three cards on a
@@ -168,11 +168,11 @@ function suitNote({r,data},s){
   if(!suit)return '手上的牌即使連補兩張同花色，也還湊不滿五張。';
   const what={s:'黑桃',h:'紅心',d:'方塊',c:'梅花'}[suit];
   const amount=['零','一','兩','三'];
-  const total='公牌'+amount[counts(board,suit)]+'張'+what+'加上手裡'+amount[counts(hole,suit)]+'張'+what;
+  const total='公共牌'+amount[counts(board,suit)]+'張'+what+'加上手裡'+amount[counts(hole,suit)]+'張'+what;
   if(exact.flush)return total+'，湊齊五張，已經成花。';
   if(exact.draw)return total+'，已有四張，是同花聽牌。再一張'+what+'就成花。';
-  if(exact.back)return total+'，只有三張。轉牌和河牌都要發'+what+'，才能補成後門同花。';
-  return '手裡沒有'+what+'。即使接下來連發兩張'+what+'，也只能用五張公牌組成同花。';
+  if(exact.back)return total+'，只有三張。轉牌和河牌都要發'+what+'，才能補成後門花。';
+  return '手裡沒有'+what+'。即使接下來連發兩張'+what+'，也只能用五張公共牌組成同花。';
 }
 
 function handNote(row,s){
@@ -182,8 +182,8 @@ function handNote(row,s){
   const diff=data.bet-r.bet;
   const chance=next.length?'。下一張 '+next.join(' 或 ')+' 能補順':'';
   const rank=name(s)+' 只看點數是'+made+chance+'。';
-  const change=Math.abs(diff)<.01?'下注率跟整體範圍很接近。':
-    '下注率比整體範圍'+(diff>0?'高':'低')+' '+Math.abs(100*diff).toFixed(1)+' 個百分點。';
+  const change=Math.abs(diff)<.01?'下注頻率跟整體範圍很接近。':
+    '下注頻率比整體範圍'+(diff>0?'高':'低')+' '+Math.abs(100*diff).toFixed(1)+'%。';
   return rank+suitNote(row,s)+change;
 }
 
@@ -219,8 +219,8 @@ const detailLinks=({r,ready},s)=>[
 function decisionText(row,s){
   const {r,data,ready,reason}=row;
   if(!ready)return reason+'。空白不代表過牌率為 100%。';
-  return subjectName(s)+'　下注率 '+pct(data.bet)+(data.equity==null?'':'　攤牌權益 '+pct(data.equity))+
-    (s.hand==='all'?'':'　整體下注率 '+pct(r.bet)+'　到達權重 '+Number(data.reach.toFixed(5))+' 組');
+  return subjectName(s)+'　下注頻率 '+pct(data.bet)+(data.equity==null?'':'　攤牌權益 '+pct(data.equity))+
+    (s.hand==='all'?'':'　整體下注頻率 '+pct(r.bet)+'　到達權重 '+Number(data.reach.toFixed(5))+' 組');
 }
 
 function rowText(row,s,alreadyShown){
@@ -242,12 +242,12 @@ export function familyExplorerText(parts){
   if(!selected)return null;
   const {current,s,rows,insight,alternate}=view(selected),{r}=current;
   return ['# 翻牌實例對照 · '+r.family.face+' · '+r.spot.label,
-    '單挑 ChipEV。'+scope,prior(current)+decisionText(current,s),handNote(current,s)+insight,
+    '單挑 Chip EV。'+scope,prior(current)+decisionText(current,s),handNote(current,s)+insight,
     ...(current.ready&&current.notice.replay?[current.notice.replay]:[]),
     ...(alternate?[link(alternate.caption,familyExplorerPath({...s,combo:alternate.combo}))]:[]),
     '## '+(byBoard(s)?'固定 '+r.family.face+'，換對局':'固定 '+r.spot.label+'，換翻牌'),
     reportLine+(s.role==='ip'?'後行玩家的策略只適用於前手已過牌時。':'只看先行玩家剛拿到翻牌的決策。'),
-    ...(s.hand==='all'?[]:['選手牌時按已收錄花色組合的到達權重計算。單一組合到達權重低於 0.5% 時不顯示。EV 只比較同一決策內的選項，細微差距可能來自收斂或取整。']),
+    ...(s.hand==='all'?[]:['選手牌時按已收錄組合的到達權重計算。單一組合到達權重低於 0.5% 時不顯示。EV 只比較同一決策內的選項，細微差距可能來自收斂或取整。']),
     ...rows.map(row=>rowText(row,s,row===current&&row.ready)),
     '[重開這組比較]('+base+familyExplorerPath(s)+')'].join('\n\n');
 }
@@ -302,7 +302,7 @@ const dot=color=>`<i aria-hidden="true" style="background:${color}"></i>`;
 const color=a=>a.jam?actionColors.jam:a.code==='X'?actionColors.call:a.ratio<=.4?'var(--raise-light)':actionColors.raise;
 function legend(s){
   return `<div class="fx-legend">${bands.map(([,label,shade])=>`<span>${dot(shade)}${label}</span>`).join('')}
-    ${s.hand==='all'?'':'<span class="fx-key">整體下注率</span>'}</div>`;
+    ${s.hand==='all'?'':'<span class="fx-key">整體下注頻率</span>'}</div>`;
 }
 
 // All bars start at zero on the left. Folding the layers over one another
@@ -321,9 +321,9 @@ function line(x,output){
     `<strong>${a.depth}bb · ${a.ip} × ${a.oop}</strong><small>${a.kind} · ${r.actor} 行動${note(x)}</small>`:
     `<strong>${inlineCards(r.family.face)}</strong><small>${r.family.label}${note(x)}</small>`;
   const hint=ready?bands.map(([k,v])=>v+' '+pct(mix[k])).join('、'):reason;
-  const labelled=caption(r,s)+'，'+roleText(r)+'，'+name(s)+'，'+(ready?'下注率 '+pct(data.bet)+'，':'')+hint;
+  const labelled=caption(r,s)+'，'+roleText(r)+'，'+name(s)+'，'+(ready?'下注頻率 '+pct(data.bet)+'，':'')+hint;
   const unavailable=r.status!=='ready'?{missing:'待收錄',conditional:'待確認','no-check':'無過牌'}[r.status]:
-    r.pick?.status==='blocked'?'公牌阻擋':'未收錄';
+    r.pick?.status==='blocked'?'公共牌阻擋':'未收錄';
   return `<button class="fx-row" type="button" data-fx-row="${key(r,s)}" aria-pressed="${x===current}" aria-label="${labelled}">
     <span class="fx-cell">${content}</span>
     ${ready?track(x,s)+`<span class="fx-rate">${pct(data.bet)}</span>`:`<span class="fx-empty">${unavailable}</span>`}
@@ -334,9 +334,9 @@ function line(x,output){
 function list(output,compact){
   const {s,rows}=output;
   return `<section class="fx-list" aria-label="逐列比較">
-    <div class="fx-guide"><div><b>${byBoard(s)?'對局':'翻牌'}</b><button type="button" data-fx-compact aria-pressed="${compact}">${compact?'展開解說':'只看色條'}</button><span>${inlineCards(name(s))} 下注率</span></div>${legend(s)}</div>
+    <div class="fx-guide"><div><b>${byBoard(s)?'對局':'翻牌'}</b><button type="button" data-fx-compact aria-pressed="${compact}">${compact?'展開解說':'只看色條'}</button><span>${inlineCards(name(s))} 下注頻率</span></div>${legend(s)}</div>
     ${rows.map(x=>line(x,output)).join('')}
-    <p class="fx-foot">${scope}小注不超過四成池，大注超過四成池，全下另列。</p>
+    <p class="fx-foot">${scope}小注不超過 40% 底池，大注超過 40% 底池，全下另列。</p>
   </section>`;
 }
 
@@ -354,7 +354,7 @@ function details({r,data,ready},s){
     <div class="fx-basis">${r.spot.history}。翻牌底池 ${r.spot.pot}bb，雙方各剩 ${r.spot.behind}bb。</div>
     <table><thead><tr><th>行動</th><th>頻率</th>${picked?'<th>比過牌</th>':''}</tr></thead>
     <tbody>${sizes.join('')}</tbody></table>
-    <p>${note}小注不超過四成池，全下單獨計算。</p>
+    <p>${note}小注不超過 40% 底池，全下單獨計算。</p>
   </details>`;
 }
 
@@ -396,7 +396,7 @@ function paint(el,output,compact=false){
     }
   }
   el.innerHTML=`<section class="fx">
-    <header class="fx-title"><h1>翻牌實例對照</h1><span>單挑 · ChipEV</span></header>
+    <header class="fx-title"><h1>翻牌實例對照</h1><span>單挑 · Chip EV</span></header>
     <p class="fx-intro">每組一張翻牌，點一列看下注尺寸。</p>
     ${tools(s)}
     <div class="fx-body" data-dense="${compact}">${guide(output)}${list(output,compact)}</div>

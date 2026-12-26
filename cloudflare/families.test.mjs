@@ -21,10 +21,10 @@ test('each family compares the correct betting frequencies and explains the gap'
     }
     const [[first,a],[second,b]]=rows;
     const gap=Math.abs(a-b);
-    if(gap<1)assert.match(lesson.feedback,/不到 1 個百分點/);
+    if(gap<1)assert.match(lesson.feedback,/不到 1%/);
     else{
       assert.ok(lesson.feedback.startsWith(a>b?first:second),lesson.family);
-      assert.ok(lesson.feedback.includes(gap.toFixed(1)+' 個百分點'),lesson.family);
+      assert.ok(lesson.feedback.includes(gap.toFixed(1)+'%'),lesson.family);
     }
     assert.ok(lesson.sections.length>=2);
   }
@@ -58,7 +58,7 @@ test('single A lesson compares the 3bettor on both sides of the table and keeps 
   const section=familyLessons.find(l=>l.family==='aceWet').sections[2];
   assert.ok(section?.chart);
   assert.deepEqual(section.chart.rows,[
-    ['CO 彩虹',84.09],['CO 兩同花',67.36],['BB 彩虹',74.95],['BB 兩同花',81.46]
+    ['CO 彩虹',84.09],['CO 聽花面',67.36],['BB 彩虹',74.95],['BB 聽花面',81.46]
   ]);
   const text=section.paragraphs.join(' ');
   for(const rate of ['86.51%','71.15%','98.72%','97.70%']) assert.ok(text.includes(rate),rate);

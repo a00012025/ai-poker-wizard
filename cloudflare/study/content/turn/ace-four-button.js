@@ -10,11 +10,11 @@ const [short,deep]=barrels,aces=['AhJd','AhQd','AdKs'];
 const withAce=read=>faces(aces,c=>read(replyEquity(secondPrice,c)));
 const barrel=dealLesson(deep,aces[0],[secondPrice,short,...buttonFlops,...buttonPrices],{
   id:'ace-four-barrel',title:'都拿頂對，AJ、AQ、AK 打小注，差別藏在哪一段？',
-  tags:['ChipEV','SRP','50bb','80bb','UTG','BTN','轉牌','第二槍','頂對','踢腳'],
+  tags:['Chip EV','SRP','50bb','80bb','UTG','BTN','轉牌','第二槍','頂對','踢腳'],
   replyStudy:{id:secondPrice,combo:aces[0]},
   intro:'80bb，UTG 拿 A❤️J🔷 開到 2.3bb，BTN 跟。翻牌 A♠️7🔷2☘️，UTG 打 2.35bb，BTN 跟。轉牌 4❤️，底池 11.8bb。',
   question:'如果打 3.9bb，手上的 J 換成 Q 或 K，碰到跟注和加注時的差別一樣大嗎？',
-  feedback:'三手頂對打這一注，遇到加注都有約 54% 的攤牌權益。碰到跟注卻差了將近十四個百分點。把這兩批對手拆開，就能看出這張踢腳到底在贏誰。',
+  feedback:'三手頂對打這一注，遇到加注都有約 54% 的攤牌權益。碰到跟注卻差了將近 14%。把這兩批對手拆開，就能看出這張踢腳到底在贏誰。',
   sections:[
     {title:'先把 50bb 和 80bb 的 AK 放在一起',paragraphs:[
       '同樣翻牌打 2.35bb 被跟，兩桌轉牌都還能在 11.8bb 裡打 14.75bb。50bb 時，UTG 拿 AKo 超過一半會用這筆超池下注。換成 80bb，降到約 14%。',
@@ -25,8 +25,8 @@ const barrel=dealLesson(deep,aces[0],[secondPrice,short,...buttonFlops,...button
       [nodes[id].depth+'bb 打 6.5 或 9.8',frequency(id,a=>['R6.5','R9.8'].includes(a.code),'AKo')]
     ]),'兩桌都能選圖上的三個價格。翻牌 BTN 跟注的牌和兩家剩下的錢也跟著變了。','raise')},
     {title:'回到 80bb，先固定 3.9bb',paragraphs:[
-      'UTG 這次拿 A❤️J🔷。先把 BTN 所有會拿這兩張牌的組合排除，再看他的選擇。大約 28% 棄牌、59% 跟注、13% 加注。換成 A❤️Q🔷 和 A🔷K♠️，每一項都只差不到一個百分點。',
-      '想一下如果自己在 BTN，拿 A☘️T☘️ 呢？面對這個大小約 96% 會跟。拿 A☘️Q☘️ 更接近全跟。UTG 的三手頂對都在向 AT 收錢，輪到 AQ，情況就不同了。',
+      'UTG 這次拿 A❤️J🔷。先把 BTN 所有會拿這兩張牌的組合排除，再看他的選擇。大約 28% 棄牌、59% 跟注、13% 加注。換成 A❤️Q🔷 和 A🔷K♠️，每一項都只差不到 1%。',
+      '想一下如果自己在 BTN，拿 A☘️T☘️ 呢？面對這個大小約 96% 會跟。拿 A☘️Q☘️ 更接近全部跟注。UTG 的三手頂對都在向 AT 收錢，輪到 AQ，情況就不同了。',
       '底下先選 A☘️Q☘️，讓河牌發一張 9。AJ 輸，AQ 平分，AK 贏。試著再發一張 J，看看原本落後的那手怎麼變。'
     ],chart:chart('先只看頻率，打 3.9bb 後 BTN 跟注的比例',()=>withAce(r=>pct(r.call.share)),
       '換踢腳會移除不同花色和點數，這三次被跟的機會卻都在 59% 附近。','call'),
@@ -45,7 +45,7 @@ const barrel=dealLesson(deep,aces[0],[secondPrice,short,...buttonFlops,...button
       '含各種加注尺寸。對上其中一個大小需要付多少，以及河牌能不能實現權益，還要分開算。')},
     {title:'小注收錢，還是乾脆過牌？',paragraphs:[
       '回頭看剛才的 1.07bb。那只是假設雙方過到攤牌時，對方跟了這筆錢，兩人追加投入的那一段。實際打牌，UTG 過牌後 BTN 還能自己下注。現在打 3.9bb，也有可能被抬到 27.4bb。',
-      '所以最後要把各個選擇的完整 EV 放在一起。這組 AJ 約六成先過，四分之一打 3.9bb。若一律拿去打 14.75bb，期望值比過牌少約 0.09bb。換成 AK，兩個行動就很接近。',
+      '所以最後要把各個選擇的完整 EV 放在一起。這組 AJ 約六成先過，四分之一打 3.9bb。若一律拿去打 14.75bb，EV 比過牌少約 0.09bb。換成 AK，兩個行動就很接近。',
       '這裡實際查到的是 BTN 面對 3.9bb 的回應。AK 多贏了哪些跟注，可以逐手看。若把價格改成 14.75bb，對方還願不願意拿 AT 跟，不能把小注的跟注率直接套過去。'
     ],chart:chart('UTG 打 14.75bb 的 EV 減掉過牌 EV',()=>faces(aces,c=>gain(deep,c,'R14.75','X',3)),
       'AQ 落在兩者之間。兩個行動只差幾個千分之一個大盲時，留意求解精度。','raise','bb')}
@@ -60,7 +60,7 @@ const seven='8s7s',eights='8h8d',set='4d4c',top='AcKs';
 const big=(id,c)=>rate(id,c,'R23.6');
 const afterCheck=dealLesson(checked80,seven,[checked50,...barrels,...buttonPrices],{
   id:'ace-four-check',title:'UTG 過牌，BTN 的 87 為什麼會打兩倍池？',
-  tags:['ChipEV','50bb','80bb','UTG','BTN','SRP','轉牌','超池下注','87s','88','阻擋'],
+  tags:['Chip EV','50bb','80bb','UTG','BTN','SRP','轉牌','超池下注','87s','88','阻擋'],
   focusByNode:{[short]:'AKo',[deep]:'AKo'},
   intro:'BTN 拿 8♠️7♠️，跟 UTG 開到 2.3bb。翻牌 A♠️7🔷2☘️，跟了 2.35bb。轉牌 4❤️，這次 UTG 過牌。底池 11.8bb。',
   question:'你現在有一對 7。打 23.6bb 想拿哪手牌的錢？換成一對 8，還要不要用同樣的大小？',
@@ -69,7 +69,7 @@ const afterCheck=dealLesson(checked80,seven,[checked50,...barrels,...buttonPrice
     {title:'先把手上換成 4🔷4☘️',paragraphs:[
       '拿口袋 4，翻牌只有一對，還得擔心兩張高牌。面對 UTG 的 2.35bb，這組牌在 50bb 和 80bb 都有八成以上選擇跟。轉牌剛好中三條，還看到 UTG 過牌。',
       '這時兩桌的暗三條 4 對上對手都約有 95% 的攤牌權益。50bb 有九成打 14.75bb，80bb 則有一半左右打到 23.6bb。先算同一筆 14.75bb，下一街還要放多少錢進去。',
-      '如果從 50bb 開始，跟完 14.75bb，河牌推剩下的 30.6bb，只要打約四分之三池就能收完。從 80bb 開始，同樣打完還能推將近一倍半池。想把收錢的壓力分一部分到轉牌，就有理由提早打大。'
+      '如果從 50bb 開始，跟完 14.75bb，河牌推剩下的 30.6bb，只要打約 75% 底池就能收完。從 80bb 開始，同樣打完還能推將近一倍半池。想把收錢的壓力分一部分到轉牌，就有理由提早打大。'
     ],chart:chart('BTN 拿 4🔷4☘️ 中暗三條，各打多大？',()=>stabs.flatMap(id=>[
       [nodes[id].depth+'bb 打 14.75',rate(id,set,'R14.75')],[nodes[id].depth+'bb 打 23.6',big(id,set)]
     ]),'兩桌都能選 23.6bb。80bb 這兩個大小的 EV 只差約 0.01bb，混合比例不需要硬背。','raise')},
@@ -87,7 +87,7 @@ const afterCheck=dealLesson(checked80,seven,[checked50,...barrels,...buttonPrice
     {title:'自己拿走一張 7，對面少了多少暗三條？',paragraphs:[
       '牌面有 7🔷。你拿 88，對方還能拿黑桃、紅心、梅花，兩兩搭配共三組 77。換成 8♠️7♠️，就只剩紅心搭梅花。',
       '真的打到這裡，UTG 不會拿每一組 77 都先打翻牌再過轉牌。把這兩個選擇乘回去，原本約 0.555 組，拿著這張 7 時只剩約 0.223 組。',
-      '這就是這張 7 的阻擋效果。給對手的暗三條變少，自己落後 AJ 時還能追五張。拿 88，兩個條件都不一樣。還要留意，87 和 88 都會擋到對方的一部分 88。拿兩張 8 時，對面更只剩一種 88 的花色搭配。'
+      '這就是這張 7 的阻擋效應。給對手的暗三條變少，自己落後 AJ 時還能追五張。拿 88，兩個條件都不一樣。還要留意，87 和 88 都會擋到對方的一部分 88。拿兩張 8 時，對面更只剩一種 88 的花色搭配。'
     ],chart:chart('80bb，排除 BTN 的兩張牌，UTG 過牌的 77 還有幾組？',()=>faces([eights,seven],c=>
       round(mass(range(checked80,c).filter(r=>r.key==='77')),3)),
       '這裡保留了各種花色走到轉牌的機率。所以 77 從三種花色搭配剩一種，加權後未必剛好剩三分之一。',null,' 組')},

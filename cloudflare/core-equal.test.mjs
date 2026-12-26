@@ -104,8 +104,13 @@ test('the two 66 branches use conditional frequencies and do not double count th
 });
 
 test('changing the stack changes how A9o opens before it changes whether it plays on the button',()=>{
-  assert.deepEqual(values('rfi','全下比小開'),[.092,0,-.081,-.322]);
+  assert.deepEqual(values('rfi','全下比開池'),[.092,0,-.081,-.322]);
   assert.deepEqual(values('rfi','UTG 拿 A9o 入池'),[100,43.5,59,3,0,0,30.5]);
   const levels=chapter('rfi').sections.filter(s=>s.depthTrack);
   assert.equal(levels.length,1);
+});
+
+test('opening boundaries distinguish a mixed UTG open from the profitable button',()=>{
+  assert.deepEqual(values('rfi','比棄牌多賺多少 bb？'),[-.05,.087,.257,0,.28,-.029,0,.059]);
+  assert.deepEqual(values('rfi','同一手牌往後移一個位置'),[0,.002,0,.053,-.034,.04,-.009]);
 });

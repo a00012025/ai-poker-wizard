@@ -24,7 +24,7 @@ function decisions(d){
   for(const {spot,title,defence,extra} of d.lines.values()){
     const [actor,other]=spot.split('-');
     const name=extra?extra.group:!other?'無人入池':defence?actor+' 面對 2bb 開池':
-      ['BTN4','BB3','BB5'].includes(other)?'BTN 和 BB 再加注':'BB 面對開池或補盲';
+      ['BTN4','BB3','BB5'].includes(other)?'BTN 和 BB 再加注':'BB 面對開池或 limp';
     if(!groups.has(name))groups.set(name,[]);
     groups.get(name).push(option(spot,defence?actor+' 對 '+other+' 2bb':title,d.spot));
   }
@@ -32,10 +32,10 @@ function decisions(d){
     ${[...groups].map(([name,rows])=>`<optgroup label="${name}">${rows.join('')}</optgroup>`).join('')}
   </select></label>`;
 }
-const abbrev=s=>s==='chip'?'ChipEV':'剩 '+stepName(s);
+const abbrev=s=>s==='chip'?'Chip EV':'剩 '+stepName(s);
 const typeColor=dir=>dir>=0?'var(--call-light)':'var(--coral)';
-const diffText=delta=>delta==null?'無法對照':Math.abs(delta)<.0005?'變化不到 0.1 個百分點':
-  (delta>0?'增加 ':'減少 ')+(100*Math.abs(delta)).toFixed(1)+' 個百分點';
+const diffText=delta=>delta==null?'無法對照':Math.abs(delta)<.0005?'變化不到 0.1%':
+  (delta>0?'增加 ':'減少 ')+(100*Math.abs(delta)).toFixed(1)+'%';
 
 function seatStrip({current:{node:n,hero,villain},exposure,extra}){
   const largest=Math.max(...n.stacks);
@@ -84,7 +84,7 @@ function weights(d){
   if(!d.points.some(p=>p.ev))return '';
   const row=p=>`<section>
     <strong>${stageLabel(p.step)}</strong>
-    ${p.ev?`<p>${p.count==null?'無此選項':counts(p)}。</p>
+    ${p.ev?`<p>${p.count==null?'無此行動':counts(p)}。</p>
       <small>${historyText(p.node)} · EV（${p.node.unit}）</small>
       ${evChoices(p).map(([label,v])=>`<div><span>${label}</span><b>${v}</b></div>`).join('')}`:
       '<small>這手沒有逐手明細。</small>'}
@@ -158,7 +158,7 @@ function chart(d){
   return `<section class="phase-cards">
     <div class="phase-tabs">${switcher}</div>
     <div class="phase-legend-key">${legend(view)}</div>
-    <div class="hand-matrix range-actions" role="group" aria-label="${heroName(c)} ${view.changes?metric+'頻率變化':'起手牌範圍'}">${handGrid(view)}</div>
+    <div class="hand-matrix range-actions" role="group" aria-label="${heroName(c)} ${view.changes?metric+'頻率變化':'手牌範圍'}">${handGrid(view)}</div>
     <small>${math}斜線格缺少可比資料。</small>
   </section>`;
 }
@@ -200,7 +200,7 @@ function openerPanel(d){
   };
   return `<section class="phase-openers" aria-label="換開池位置">
     <div class="opener-heading"><h3>換開池位置</h3><div class="phase-tabs">${tabs}</div></div>
-    <small>${abbrev(d.step)} · ${heroName(d.current)} 對 2bb · 點選開池者</small>
+    <small>${abbrev(d.step)} · ${heroName(d.current)} 對 2bb · 點選開池方</small>
     <div class="phase-legend-key" role="group" aria-label="切換右欄的追蹤頻率">
       ${Object.entries(shiftNames).map(([k,title])=>`<button data-opener-metric="${k}" aria-pressed="${d.metric===k}"${d.actions.includes(k)?'':' disabled'}>
         <span style="--tone:${actionColors[k]}">${title}</span></button>`).join('')}
@@ -218,7 +218,7 @@ function openingPrice(d){
   const bar=v=>`<span class="phase-tube">${v==null?'':`<i style="width:${100*v}%"></i>`}</span>`;
   return `<section class="phase-matched">
     <h3>${peer.title}</h3>
-    <small>${stageLabel(d.step)} · 點選開池者，切換上方的範圍圖</small>
+    <small>${stageLabel(d.step)} · 點選開池方，切換上方的範圍圖</small>
     ${peer.rows.map(p=>`<button data-source="${p.spot}" aria-pressed="${p.spot===d.spot}">
       <strong>${p.label}</strong><small>跟注減棄牌　${p.ev} ${peer.unit}</small>
       <span>全範圍</span>${bar(p.total)}<b>${p.range}</b>
@@ -249,7 +249,7 @@ function render(d,embedded){
   const title=embedded?'h3':'h1',path=approachPath(d);
   const strip=d.primary.map(p=>`<button data-at="${p.step}" aria-pressed="${p.step===d.step}" title="${stageLabel(p.step)}">${stepName(p.step)}</button>`).join('');
   return `<style>${approachStyle}</style><div class="approach"><div class="phase-inner">
-    <${title}>從 ChipEV 走到泡沫期</${title}>
+    <${title}>從 Chip EV 走到泡沫期</${title}>
     <p class="phase-lead"><strong>${d.reference?abbrev(d.ref)+' → ':''}${abbrev(d.step)}</strong>　${changeLine(d)}</p>
     ${config(d)}
     <div class="phase-message"><strong>${stageLabel(d.step)}</strong>${historyText(d.current.node)}

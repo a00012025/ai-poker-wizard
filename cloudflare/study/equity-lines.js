@@ -23,7 +23,7 @@ export const sameRoute=(x,y)=>lane(x)===lane(y)&&actions(x)===actions(y);
 export function groupFor(n){
   const seats=headsUpSeats(n);
   const codes=n.line[0].split('-').filter(a=>a!=='F');
-  const kind=codes[0]==='C'?(codes[1]==='X'?'補盲底池':'補盲後加注'):
+  const kind=codes[0]==='C'?(codes[1]==='X'?'limp pot':'limp 後加注'):
     ['','SRP','3bet','4bet'][codes.filter(c=>c.startsWith('R')).length];
   return {seats,kind,label:n.depth+'bb · '+seats.join(' × ')+' · '+kind,items:[]};
 }
@@ -193,7 +193,7 @@ function effectText({action,freq,actor,before,after}){
   if(freq>=.99)return intro+'幾乎整個範圍都走這條線，光看這個動作，還很難排除哪些牌。';
   if(freq<.01)return intro+'總頻率很低，也可能是很多手牌都偶爾這樣打。看下方的牌格，分開比較每組牌有多常走到這裡。';
   const lead=`把 ${actor} 原本勝率達 70% 的牌放在一起看，`;
-  if(Math.abs(after-before)<.01)return intro+lead+'做完這個動作，這些牌在範圍裡的占比變化不到一個百分點。';
+  if(Math.abs(after-before)<.01)return intro+lead+'做完這個動作，這些牌在範圍裡的占比變化不到 1%。';
   return intro+lead+`這些牌在範圍裡的占比從約 ${percent(before)} ${after>before?'升':'降'}到 ${percent(after)}。`;
 }
 

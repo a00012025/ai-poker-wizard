@@ -33,7 +33,7 @@ function explain(pressure,hero){
   const fixed=pressure.find(r=>r.selected&&delta(r)===0);
   const unchanged=fixed?' 對 '+fixed.seat+' 的 RP 不變，':'';
   return hero+unchanged+(fixed?'對 ':' 對 ')+largest.seat+' 的 RP '+
-    (delta(largest)>0?'增加':'減少')+'約 '+amount(Math.abs(delta(largest)))+' 個百分點。';
+    (delta(largest)>0?'增加':'減少')+'約 '+amount(Math.abs(delta(largest)))+'%。';
 }
 
 function coverage(hero,before,after){
@@ -112,7 +112,7 @@ function seatingView(current,choice,h,v,state){
   const bars=mixes.map(({shares,value},i)=>
     `<div class="ft-mix">${i?'對照桌':'原桌'}<span class="icm-bar">${shares?strategySegments(shares):''}</span><strong>${value}</strong></div>`).join('');
   return `<div class="ft-order">${order}</div><p>${exposure}</p>
-    <div class="ft-sides"><div><strong>風險溢價 RP · 百分點</strong><small>底色越亮，打光需要的額外勝率越高。</small>
+    <div class="ft-sides"><div><strong>風險溢價 RP · %</strong><small>底色越亮，打光需要的額外勝率越高。</small>
       <table><thead><tr><th>對手</th><th>${hero} → 對手</th><th>對手 → ${hero}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div><strong>${state.hand||'全範圍'} · ${caption}</strong>${bars}<small>${wider}${note}</small>
       <button type="button" data-review="${choice.id}">查看對照桌的範圍與 EV ↓</button></div></div>`;
@@ -140,7 +140,7 @@ export function seatingText(current,choices,h,v,state){
     return [
       '### 對照桌 '+(i+1)+' · '+choice.group,
       '原桌 → 對照桌，變動的籌碼（bb）有 '+changes.join('、')+'。'+exposure,
-      ['| 對手 | '+hero+' → 對手 RP（百分點） | 對手 → '+hero+' RP（百分點） |',
+      ['| 對手 | '+hero+' → 對手 RP（%） | 對手 → '+hero+' RP（%） |',
         '| --- | --- | --- |',...pressure.map(p=>'| '+p.seat+' | '+movement(p.forward)+' | '+movement(p.reverse)+' |')].join('\n'),
       (state.hand||'全範圍')+' · '+caption+'頻率為 '+move(...mixes.map(m=>m.value))+'。'+wider+note
     ].join('\n\n');

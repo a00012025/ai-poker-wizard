@@ -111,7 +111,7 @@ test('2bb and 2.1bb responses match the two ChipEV baselines before comparing pa
       assert.equal(n.parent,l.nodeIds[2*i+1]);
       assert.deepEqual(n.line[0].split('-').filter(a=>a!=='F'),[price]);
     }
-    assert.match(l.sections[3].chart.label,/ChipEV/);
+    assert.match(l.sections[3].chart.label,/Chip EV/);
   }
   charts('leader',[[11.32,13.53,13.53,11.32],[37.17,43.39,35.07,41.2],[99.83,0,100,31.23],[2.49,12.08,10.97,4.6],[.00129,-.00109,.00901,.00571],[52.41,56.17,3.33,16.18],[0,100,78.82,37.06],[41.11,41.49,42.64,43.23]]);
 });

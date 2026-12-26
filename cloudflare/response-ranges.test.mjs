@@ -88,7 +88,7 @@ test('each range comparison opens on the specified holding and exports every cha
     const study=lessonStudy(l);
     const {examples,nodeIds}=study.controls;
     assert.equal(examples[0],l.focus,l.id);
-    const chapter={name:'等碼翻前',list:[l]};
+    const chapter={name:'對稱碼量翻前',list:[l]};
     const context={lesson:l,kind:'core',chapter,unit:chapter,chapterNumber:1,number:1,related:[]};
     const html=readingPage(l,context,study),md=articleText(context,study);
     for(const [i,key] of nodeIds.entries()){

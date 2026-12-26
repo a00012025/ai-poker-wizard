@@ -77,7 +77,7 @@ test('all four seats open the right pressure direction and hand at the selected 
       assert.ok(c.rows.every(([,v])=>Number.isFinite(v)));
     }
     const md=studyText('/study/'+path);
-    for(const word of [path,who,h,'ChipEV','25%','18%','16%','15.2%'])assert.ok(md.includes(word),word);
+    for(const word of [path,who,h,'Chip EV','25%','18%','16%','15.2%'])assert.ok(md.includes(word),word);
     assert.doesNotMatch(md,/undefined|NaN|R2-F/);
   }
 });

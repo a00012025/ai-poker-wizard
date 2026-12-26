@@ -10,7 +10,7 @@ export function middleLesson(slug,matchup,focus,{also=[],extra=[],tags,topic,ser
   const paths=lines.flatMap(m=>[caller(m),opening(m)]);
   return {
     id:(topic?'core-':'')+series+'-'+slug,...basics,matchup,focus,
-    tags:[...new Set(['翻牌','ChipEV','SRP','BB',...lines.flatMap(m=>[m.depth+'bb',m.opener]),...tags])],
+    tags:[...new Set(['翻牌','Chip EV','SRP','BB',...lines.flatMap(m=>[m.depth+'bb',m.opener]),...tags])],
     nodeIds:[...new Set([...paths,...extra])],...article
   };
 }

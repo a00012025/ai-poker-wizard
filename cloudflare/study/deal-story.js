@@ -38,7 +38,7 @@ function greatestDifference(cards,index){
   const biggest=[...groups.values()].sort((a,b)=>Math.abs(b.p-b.weight)-Math.abs(a.p-a.weight))[0];
   const {key,p,weight}=biggest;
   const delta=100*Math.abs(p-weight);
-  if(delta<.05)return '這個範圍裡，沒有一種牌型的占比改變超過 0.05 個百分點。';
+  if(delta<.05)return '這個範圍裡，沒有一種牌型的占比改變超過 0.05%。';
   return '在 '+cards[index].pos+' 的範圍裡，占比變動最大的是 '+key+'，從 '+fraction(weight)+' '+(p>weight?'升到 ':'降到 ')+fraction(p)+'。';
 }
 
@@ -50,8 +50,8 @@ export function dealStory(id,side,key,combo){
     '加總剛好接近 100%，也可能只是幾類牌的偏差互相抵消。下一步看看哪些牌的占比改變最多。':
     '各自算平均，等於假設每手牌都能配到一樣多的對手組合。拿到對方也常有的牌，這個假設就容易失準。';
   const price=100*(seat.equity-seat.plainEquity);
-  const change=Math.abs(price)<.005?seat.pos+' 的整體勝率幾乎沒變。':
-    seat.pos+' 的整體勝率'+(price>0?'增加 ':'減少 ')+Math.abs(price).toFixed(2)+' 個百分點。';
+  const change=Math.abs(price)<.005?seat.pos+' 的平均勝率幾乎沒變。':
+    seat.pos+' 的平均勝率'+(price>0?'增加 ':'減少 ')+Math.abs(price).toFixed(2)+'%。';
   const thin=cards.filter(s=>s.shownShare<.99).map(s=>s.pos+' 只保留到達權重至少 0.5% 的組合，會留下原範圍的 '+fraction(s.shownShare)+'。').join('');
   return {cards,total,takeaway,change,thin,...effect(cards,+side,key,combo),shift:greatestDifference(cards,+side)};
 }

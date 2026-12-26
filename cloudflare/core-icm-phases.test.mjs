@@ -53,7 +53,7 @@ test('fewer AJs combos can make up a larger fraction of the flatting range after
   }
   assert.deepEqual(calls,[18.8,5.3,1.6,2.5,2.4]);
   assert.deepEqual(shares,[1.6,5.7,14,12.1,12.7]);
-  assert.deepEqual(values('open',/所有起手牌.*平跟/),calls);
+  assert.deepEqual(values('open',/所有手牌.*平跟/),calls);
   assert.deepEqual(values('open',/平跟.*AJs/),shares);
   assert.deepEqual(ids.slice(0,2).map(id=>nodes[id].hands['87s'].freq[1]),[1,0]);
 });
@@ -108,7 +108,7 @@ test('the JTs squeeze comparison includes the BTN call on both trees and contras
 });
 
 test('A5s starts with nearly equal limp frequencies but faces a different raise on the second decision',()=>{
-  assert.deepEqual(values('bvb-preflop',/A5s.*補盲.*頻率/),[19.53,76.15,100,100,75.11]);
+  assert.deepEqual(values('bvb-preflop',/A5s.*limp.*頻率/),[19.53,76.15,100,100,75.11]);
   for(const [id,path,mass,jam] of [
     ['bi25a-R3-R7.5','R3-R7.5',.954,.0002],['ai30-raise-3bet','R4-R9',.9956,.9999],
   ]){

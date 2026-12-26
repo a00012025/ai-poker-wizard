@@ -15,7 +15,7 @@ export function lesson(slug,matchup,focus,{also=[],extra=[],tags,series='sb25',.
   return {
     id:series+'-'+slug,matchup,focus,replayFrom:paths[1],
     nodeIds:[...new Set([...paths,...extra])],
-    tags:[...new Set(['ChipEV','SB',...lines.flatMap(m=>[m.pot,m.opener,m.depth+'bb']),...tags])],
+    tags:[...new Set(['Chip EV','SB',...lines.flatMap(m=>[m.pot,m.opener,m.depth+'bb']),...tags])],
     ...body
   };
 }

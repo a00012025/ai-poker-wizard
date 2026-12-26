@@ -141,11 +141,11 @@ test('choosing a first response preserves the actor, opponent and hand in both d
   await p.locator('[data-weights] summary').click();
   assert.match(await p.locator('[data-weights]').innerText(),/-0\.54063/);
   const risk=p.locator('.phase-risk');
-  assert.match(await risk.innerText(),/4\.09 個百分點/);
-  assert.match(await risk.innerText(),/15\.36 個百分點/);
+  assert.match(await risk.innerText(),/4\.09%/);
+  assert.match(await risk.innerText(),/15\.36%/);
   const directions=risk.locator('section:last-child tbody tr');
   assert.deepEqual(await directions.evaluateAll(rows=>rows.map(r=>[...r.cells].map(c=>c.textContent))),
-    [['BTN 對 UTG','1.178','4.09 個百分點'],['UTG 對 BTN','1.887','15.36 個百分點']]);
+    [['BTN 對 UTG','1.178','4.09%'],['UTG 對 BTN','1.887','15.36%']]);
   assert.ok(await directions.evaluateAll(rows=>rows.every(r=>r.clientHeight<=parseFloat(getComputedStyle(r).lineHeight)+8)));
   for(const hand of ['5/0','0/5'])assert.equal(await risk.locator('a[href="/study/pressure/t11617/'+hand+'"]').count(),1);
   const tracks=p.locator('.phase-config [data-switch=track]');

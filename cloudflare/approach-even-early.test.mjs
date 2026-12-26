@@ -68,7 +68,7 @@ test('five lesson links resolve to the intended 2bb open, offered prices and fiv
       assert.ok(s.chart.rows.every(([,v])=>Number.isFinite(v)));
     }
     const md=studyText('/study/'+path);
-    for(const word of [path,who,h,'ChipEV','25%','18%','16%','15.2%'])assert.ok(md.includes(word),word);
+    for(const word of [path,who,h,'Chip EV','25%','18%','16%','15.2%'])assert.ok(md.includes(word),word);
     assert.doesNotMatch(md,/undefined|NaN|R2-F/);
   }
 });

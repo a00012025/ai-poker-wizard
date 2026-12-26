@@ -12,7 +12,7 @@ import {share} from './share.js';
 const base='https://ai-poker-wizard.app/study/';
 const defaultSpot={id:'k11969-BTN',metric:'enter'};
 export const bountyPath=({id,hand,metric})=>['bounty',id,hand||'all',metric].join('/');
-const labels={enter:'進池',raise:'非全下加注',jam:'全下',call:'跟注',fold:'棄牌'};
+const labels={enter:'入池',raise:'非全下加注',jam:'全下',call:'跟注',fold:'棄牌'};
 const formats={regular:'一般賽',knockout:'PKO'};
 const types={ASYMMETRIC_NEAR:'碼量相近',ASYMMETRIC_FAR:'碼量分散',ASYMMETRIC_BIGSTACK:'大碼集中'};
 const unit=n=>n.field+' 人賽 · '+(n.left===n.field?'開賽':n.left===8?'決賽桌 8 人':'剩 '+n.left+' 人');
@@ -21,7 +21,7 @@ export function bountyTable(field,{stacks,shape}){
   const average=stacks.reduce((sum,x)=>sum+x,0)/stacks.length;
   const even=stacks.every(s=>s===stacks[0]);
   const band=field+' 人 · '+average+'bb';
-  const name=even?'全桌 '+average+'bb':(types[shape]||'非等碼')+' · '+stacks.slice(5).join(' / ');
+  const name=even?'全桌 '+average+'bb':(types[shape]||'非對稱碼量')+' · '+stacks.slice(5).join(' / ');
   // Sorting is only for finding a rotation. Pairing a control uses seat order.
   const distribution=field+'/'+[...stacks].sort((a,b)=>a-b).join('/');
   return {name,band,average,distribution,field,stacks,shape};
@@ -83,7 +83,7 @@ const index=()=>cache??=catalogueIndex();
 function metrics(line){
   if(line.endsWith('-jam'))return {call:labels.call,fold:labels.fold};
   const opening=!line.includes('-');
-  const call=line==='SB'?'補盲':line==='BB-limp'?'過牌':'跟注';
+  const call=line==='SB'?'limp':line==='BB-limp'?'過牌':'跟注';
   const result={...labels,call};
   if(!opening)delete result.enter;
   if(opening&&line!=='SB')delete result.call;
@@ -187,8 +187,8 @@ const reminder=v=>!v.current.regular?
 function notes({current,timeline,series,rotations}){
   const shown=(timeline?series:[current]).concat(rotations);
   const rounded=shown.some(r=>r.knockout?.approx||r.regular?.approx);
-  const hint=rounded?'手牌頻率前標有「約」時，該格缺少逐手明細，以 5 個百分點為一格估算。':'';
-  return '跟全下歸入跟注。差距先計算再四捨五入。'+hint+'EV 只在各自的決策內比較。';
+  const hint=rounded?'手牌頻率前標有「約」時，該格缺少逐手明細，以 5% 為一格估算。':'';
+  return '跟注全下歸入跟注。差距先計算再四捨五入。'+hint+'EV 只在各自的決策內比較。';
 }
 const diff=(a,b)=>Math.abs(a-b)*100;
 const pushFold=row=>[row.regular,row.knockout].every(s=>s&&
@@ -198,22 +198,22 @@ function observation({current,hand,action,metric,n,line}){
   const who=n.actor+(hand?' 拿 '+hand:'');
   if(!r)return '一般賽未收錄相同尺寸的行動線，這裡只列出 PKO 的策略。';
   if(!k.parts||!r.parts)return '這手牌在其中一邊沒有到達這裡的樣本。先回到前一步，看看它是否已經換了打法。';
-  if(k.value==null&&r.value==null&&pushFold(current))return '兩邊的解都只有棄牌或全下。想比較進池的範圍，直接看全下頻率即可。';
+  if(k.value==null&&r.value==null&&pushFold(current))return '兩邊的解都只有棄牌或全下。想比較入池的範圍，直接看全下頻率即可。';
   if(k.value==null||r.value==null)return '至少一邊沒有提供這個行動。可以從下方的尺寸分配，查看這個解允許哪些選擇。';
   const gap=diff(k.value,r.value);
   if(hand&&!k.approx&&!r.approx&&metric==='enter'&&k.value===1&&r.value===1){
     const pure=s=>amounts(s,hand).find(a=>a.mix===1)?.name;
     const before=pure(r),after=pure(k);
-    if(before&&after&&before!==after)return who+'，兩邊都會進池，差在怎麼進。一般賽'+before+'，PKO 則'+after+'。';
+    if(before&&after&&before!==after)return who+'，兩邊都會入池，差在怎麼進。一般賽'+before+'，PKO 則'+after+'。';
   }
   if(gap===100&&hand&&!k.approx&&!r.approx){
-    const usual=s=>s.parts.fold===1?'蓋牌':s.parts.call===1?(n.actor==='SB'&&!n.line[0].includes('R')?'補盲':n.line[0].includes('R')?'跟注':'過牌'):s.parts.jam===1?'全下':s.parts.raise===1?'加注':'混合多種打法';
+    const usual=s=>s.parts.fold===1?'蓋牌':s.parts.call===1?(n.actor==='SB'&&!n.line[0].includes('R')?'limp':n.line[0].includes('R')?'跟注':'過牌'):s.parts.jam===1?'全下':s.parts.raise===1?'加注':'混合多種打法';
     const last=events(n).filter(e=>e.jam).at(-1);
     const note=last&&n.stacks[seats.indexOf(last.seat)]>n.depth&&metric==='call'?
       '先往前看，'+last.seat+' 的全下範圍換了哪些牌？':'';
     return who+'，在一般賽會'+usual(r)+'，換成 PKO 就會'+usual(k)+'。'+note;
   }
-  const delta=!gap?'兩邊都是 '+k.label:gap<.05?'兩者相差不到 0.05 個百分點':'PKO 比一般賽'+(k.value>r.value?'高':'低')+'約 '+Number(gap.toFixed(1))+' 個百分點';
+  const delta=!gap?'兩邊都是 '+k.label:gap<.05?'兩者相差不到 0.05%':'PKO 比一般賽'+(k.value>r.value?'高':'低')+'約 '+Number(gap.toFixed(1))+'%';
   const main=who+' 的'+action+'頻率，'+delta+'。';
   const shifts=Object.keys(k.parts).filter(key=>key!==metric&&!(metric==='enter'&&key==='fold'))
     .map(key=>[key,k.parts[key]-r.parts[key]]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
@@ -245,7 +245,7 @@ function coverage({n,folded}){
   const threat=live.filter(s=>depth(s)>=n.depth);
   const names=list=>list.map(s=>s+' '+depth(s)+'bb').join('、');
   const others=live.length>2?'其餘 '+live.length+' 家':names(live);
-  if(live.every(s=>depth(s)===n.depth))return '每位對手都跟 '+n.actor+' 等碼。打光時，雙方都有機會淘汰對方。';
+  if(live.every(s=>depth(s)===n.depth))return '每位對手都跟 '+n.actor+' 對稱碼量。打光時，雙方都有機會淘汰對方。';
   if(!threat.length)return '若打光，'+n.actor+' 能淘汰 '+others+'，輸了仍有籌碼。';
   if(!covered.length)return n.actor+' 無法淘汰 '+others+'。打光時，只有對方有機會拿到賞金。';
   if(live.length>2)return '還有 '+live.length+' 家對手。若打光，'+n.actor+' 有機會淘汰其中 '+covered.length+' 家，有 '+threat.length+' 家能淘汰 '+n.actor+'。';
@@ -267,12 +267,12 @@ function rotationNote(v){
   if(peer&&v.line==='BTN'&&!v.hand&&v.metric==='enter'&&
     [v.n,peer.n].every(n=>n.depth>deep(n))&&diff(v.current)*diff(peer)<0&&
     [v.current,peer].every(r=>Math.abs(diff(r))>=.005)){
-    const gap=r=>(diff(r)>0?'高 ':'低 ')+Number((100*Math.abs(diff(r))).toFixed(1))+' 個百分點';
-    const main='兩桌的 BTN 都能淘汰雙盲。相較一般賽，PKO 進池率卻從'+gap(v.current)+'變成'+gap(peer)+'。';
+    const gap=r=>(diff(r)>0?'高 ':'低 ')+Number((100*Math.abs(diff(r))).toFixed(1))+'%';
+    const main='兩桌的 BTN 都能淘汰雙盲。相較一般賽，PKO 入池率卻從'+gap(v.current)+'變成'+gap(peer)+'。';
     const forced=[v.current,peer].filter(pushFold);
     if(forced.length===1){
       const n=forced[0].knockout.n;
-      return main+'雙盲只剩 '+n.stacks[6]+'bb 和 '+n.stacks[7]+'bb 的那桌，兩個解都只提供棄牌或有效全下到 '+deep(n)+'bb。';
+      return main+'雙盲只剩 '+n.stacks[6]+'bb 和 '+n.stacks[7]+'bb 的那桌，兩個解都只提供棄牌或全下有效籌碼到 '+deep(n)+'bb。';
     }
     return main+'比較兩邊全下與小加注的分配，再看對手各有多少籌碼。';
   }
@@ -354,7 +354,7 @@ function settings(v){
   const phases=Object.fromEntries(v.group.slots.map(t=>['left'+t.left,
     t.left===8?'決賽桌 8 人':t.left===t.field?'開賽':'剩 '+t.left+' 人']));
   return `<div class="ko-filters filters controls">
-    ${selectControl(state,'band','賽事與平均碼量',bands)}
+    ${selectControl(state,'band','賽事與均碼',bands)}
     ${selectControl(state,'group','籌碼分布 · BTN / SB / BB（bb）',tables)}
     ${selectControl(state,'phase','賽事階段',phases)}
     ${selectControl(state,'line','當前階段的決策',v.lines)}

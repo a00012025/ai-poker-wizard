@@ -19,10 +19,10 @@ test('the tree can list available openers before any hand weights have arrived',
 });
 
 test('table labels follow the actual solution and seat order, including reference and field keys',()=>{
-  assert.match(trees.f8024,/ChipEV.*Single Size.*11bb/);
+  assert.match(trees.f8024,/Chip EV.*Single Size.*11bb/);
   assert.equal(trees.f8024.match(/11/g).length,1);
-  assert.match(trees.c20,/ChipEV.*Multi Size.*20bb/);
-  assert.match(trees.s17636,/ChipEV.*Single Size.*對照.*BTN 20.*SB 10.*BB 15/);
+  assert.match(trees.c20,/Chip EV.*Multi Size.*20bb/);
+  assert.match(trees.s17636,/Chip EV.*Single Size.*對照.*BTN 20.*SB 10.*BB 15/);
   assert.doesNotMatch(trees.s17636,/ICM|決賽桌/);
   assert.match(trees.t3316,/ICM.*200 人賽.*33 人/);
   assert.match(trees.k3254,/PKO.*200 人賽.*開賽/);
@@ -30,7 +30,7 @@ test('table labels follow the actual solution and seat order, including referenc
   assert.match(trees.i25,/剩 250 人.*25%/);
   for(const id of starts.filter(id=>/^f\d+-UTG$/.test(id))){
     const n=nodes[id],text=trees[id.split('-')[0]];
-    assert.ok(text.startsWith(n.mode)&&text.includes('Single Size'),id);
+    assert.ok(text.startsWith(n.mode==='ChipEV'?'Chip EV':n.mode)&&text.includes('Single Size'),id);
     if(n.stage==='FT')assert.match(text,/1,000 人賽.*決賽桌.*8 人/,id);
   }
 });

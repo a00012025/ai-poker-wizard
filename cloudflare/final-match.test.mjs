@@ -79,14 +79,14 @@ test('FT compare and Markdown explain the defending player’s actual risk and p
     assert.match(text,/HJ.*2bb/);
     assert.match(text,/CO.*15bb/);
     assert.match(text,/8\.6(?:0)?\D.*14\.3/);
-    assert.match(text,/A5s.*跟注.*12\.6.*百分點/);
+    assert.match(text,/A5s.*跟注.*12\.6%/);
     assert.doesNotMatch(text.replace(/https?:\S+/g,''),/\bRAI\b|F-F-|\bR2\b|undefined|NaN/);
   }
   assert.ok(md.includes('/spot/ft-17636-HJ-CO-R2/A5s.md')&&md.includes('/spot/od-8026-HJ-CO/A5s.md'));
   const equal=strategyText(path(17658,6,0,'SB-UTG'));
-  assert.match(equal,/等碼.*13\.1/);
+  assert.match(equal,/對稱碼量.*13\.1/);
   const rare=strategyText(path(17636,7,6,'BB-limp'));
-  assert.match(rare,/SB.*補盲.*0\.10/);
+  assert.match(rare,/SB.*limp.*0\.10/);
 });
 
 test('a missing control never displays a different SB price as the ChipEV response',()=>{

@@ -47,7 +47,7 @@ test('the reusable blind line preserves depth, actors and both sides of a 3bb co
 test('the reader and exported article walk a 30bb limp through the 3.18 combos left',()=>{
   const page=readingPage(primer);
   const doc=studyText('/study/lesson/'+primer.id);
-  assert.equal(doc.match(/## 盲戰行動樹/g)?.length,1);
+  assert.equal(doc.match(/## BvB 行動樹/g)?.length,1);
   for(const text of [doc,page]){
     assert.ok(text.includes('/study/tree/bc30-C-R3.5/66'));
     assert.ok(text.includes('3.18 組'));

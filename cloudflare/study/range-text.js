@@ -33,12 +33,12 @@ function nearby(node,key){
     if(!freq)return tag+' 未收錄';
     return tag+(node.hands[name]?' ':'~')+freq.map(x=>pct(x).padStart(8)).join(' ');
   });
-  const parts=['## '+key+' 和相鄰手牌','~ 代表每 5 個百分點一格的近似值。未收錄的格子不能當成棄牌。',
+  const parts=['## '+key+' 和相鄰手牌','~ 代表每 5% 一格的近似值。未收錄的格子不能當成棄牌。',
     block(['     '+node.actions.map(a=>actionLabel(a,node).padStart(8)).join(' '),...rows])];
   const pair=boundary(node,key);
   if(pair){
     const {keys,freq,action,local}=pair;
-    parts.push((local?'看這兩格，':'另外看這組相鄰牌，')+actionLabel(action,node)+' 從 '+keys[0]+' 的 '+pct(freq[0])+' 變成 '+keys[1]+' 的 '+pct(freq[1])+'，相差 '+(Math.abs(freq[0]-freq[1])*100).toFixed(1)+' 個百分點。頻率跳得很遠，選錯行動的代價也一定很大嗎？');
+    parts.push((local?'看這兩格，':'另外看這組相鄰牌，')+actionLabel(action,node)+' 從 '+keys[0]+' 的 '+pct(freq[0])+' 變成 '+keys[1]+' 的 '+pct(freq[1])+'，相差 '+(Math.abs(freq[0]-freq[1])*100).toFixed(1)+'%。頻率跳得很遠，選錯行動的代價也一定很大嗎？');
   }
   return parts;
 }
@@ -50,7 +50,7 @@ function composition(node,key){
   const parts=['## 從手牌看行動，再從行動看手牌','全範圍約 '+count(d.total)+' 個有效組合，已按先前行動的到達機率加權。部分策略經過取整，加總會和原解略有出入。'];
   const selected=g?.hands.find(h=>h.name===key);
   if(g){
-    parts.push('把相似起手牌分組，這一類共 '+count(g.mass)+' 組，包含 '+g.hands.map(h=>h.name).join('、')+'。'+
+    parts.push('把相似手牌分組，這一類共 '+count(g.mass)+' 組，包含 '+g.hands.map(h=>h.name).join('、')+'。'+
       (selected?'其中 '+key+' 占 '+count(selected.mass)+' 組。'+(selected.mass<.1?'到達權重很低，這一格對整體策略的影響有限。':''):'這組統計沒有納入 '+key+'。'),
       '數字先列有效組合數。左圖看同類牌有多少走這條線。右圖換個分母，已經看到這個行動，同類牌又占了多少？',
       block(node.actions.map((action,i)=>{
@@ -78,7 +78,7 @@ function decisions(node,key,rows){
   const body=rows.map(r=>row([boardText(r.cards),exact(r.reach),pct(r.equity),
     ...r.freq.map((f,i)=>exact(f)+' / '+r.ev[i].toFixed(5))]));
   return ['### '+node.actor+' 拿 '+key+' 的逐花色策略',
-    '行動欄依序列出頻率 / EV（bb）。勝率保留到 0.1 個百分點。即使解庫顯示某個行動的頻率為 0%，仍可比較它的 EV。',
+    '行動欄依序列出頻率 / EV（bb）。勝率保留到 0.1%。即使解庫顯示某個行動的頻率為 0%，仍可比較它的 EV。',
     [row(titles),row(titles.map(()=>'---')),...body].join('\n')];
 }
 
@@ -89,9 +89,9 @@ function post(node,key){
     rankStory(node.board,key)];
   const group=rankText(node,key);
   if(group)parts.push(group);
-  if(!combos.length)return [...parts,'沒有可列出的花色組合。'];
+  if(!combos.length)return [...parts,'沒有可列出的組合。'];
   parts.push(measured?'各列依序列出底牌、到達權重和對當下對手範圍的攤牌勝率。只列到達權重至少 0.5% 的組合，長條圖中的百分比取整至 1%，對手繼續後得再重算。':
-    '只排除與公牌衝突的組合。前面幾輪可能已經篩掉部分花色，無法由合併頻率回推各花色的策略。',
+    '只排除與公共牌衝突的組合。前面幾輪可能已經篩掉部分花色，無法由合併頻率回推各花色的策略。',
     block(combos.map(c=>boardText(c.combo)+'  '+(measured?(c.weight+'%').padStart(5)+'  '+bar(c.equity/100)+' '+(c.equity+'%').padStart(4)+'  ':'')+
       (c.sf?'同花順':c.flush?'同花':c.draw?'聽花':c.back?'後門花':'無花可追'))));
   const rows=measured?suitRows(node,key,combos):[];
@@ -99,7 +99,7 @@ function post(node,key){
   const note=node.hands[key]&&suitGap(node,key,rows);
   if(note)parts.push(note);
   else if(rows.length)parts.push('比較 EV 時，先固定同一列底牌。每個花色走到這一步的機率可能不同，合併策略要按到達權重取平均。若最高頻行動與最高 EV 不同，微小的 EV 差距可能來自解算收斂或取整誤差。');
-  if(measured)parts.push('依花色看勝率曲線',combos.map(c=>
+  if(measured)parts.push('依花色看權益曲線',combos.map(c=>
     '['+boardText(c.combo)+'](https://ai-poker-wizard.app/study/'+suitChart(node,key,c)+'.md)').join(' · '));
   parts.push('## 扣掉手上的兩張牌',removalText(node,combos));
   return parts;

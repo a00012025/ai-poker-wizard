@@ -57,7 +57,7 @@ function movement(a,b){
   });
   return ['## 追蹤 '+actor+' 的同一手底牌','A '+labels[0]+' → B '+labels[1]+'。'+baseNote,
     [table(keys),table(keys.map(()=>'---')),...summary].join('\n'),
-    '勝率用原始數值分段，表格各欄獨立四捨五入。撞牌或未到達的牌不計入 B 的勝率區間。以下優先看各列占比最大的跨段流向，另列出不能沿用的底牌。下注率包含全下。',
+    '勝率用原始數值分段，表格各欄獨立四捨五入。撞牌或未到達的牌不計入 B 的勝率區間。以下優先看各列占比最大的跨段流向，另列出不能沿用的底牌。下注頻率包含全下。',
     examples.join('\n')].join('\n\n');
 }
 
@@ -73,10 +73,10 @@ export function turnText(parts){
   if(v.hand!=='all')heading.push('組數','有行動明細');
   heading.push('勝率','下注','過牌','說明');
   const against=v.rows.find(row=>row.rootId===v.against);
-  const body=['# 轉牌對照 · '+scene(v),'ChipEV 單挑 · '+boardText(r.flop)+' 轉 '+boardText(r.turn)+' · '+r.history+' · '+handName(v),
+  const body=['# 轉牌對照 · '+scene(v),'Chip EV 單挑 · '+boardText(r.flop)+' 轉 '+boardText(r.turn)+' · '+r.history+' · '+handName(v),
     ...(against?['指定對照　'+rowLabel(against,v.axis)]:[]),
     '## '+title,...reading,...(shapes?[shapes,movement(...pair)]:[]),
-    '## 固定'+(v.axis==='line'?'公牌':'翻牌行動')+'　'+condition(v,r),
+    '## 固定'+(v.axis==='line'?'公共牌':'翻牌行動')+'　'+condition(v,r),
     [table(heading),table(heading.map(()=> '---')),...v.rows.map(row=>report(v,row))].join('\n'),method];
   if(v.hand!=='all')body.push(precision);
   body.push('## 逐步看翻牌怎麼走',

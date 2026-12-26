@@ -47,7 +47,7 @@ function spot(id,key){
       return '- '+actionLabel(a,n)+'　全範圍 '+pct(a.freq)+'　'+hand+' '+
         (r?pct(r.freq)+'　EV '+r.ev+'　比最佳少 '+(r.loss==null?'—':r.loss.toFixed(4))+' '+n.unit:mix?'約 '+pct(mix[i]):'未收錄');
     }).join('\n'),
-    '僅限同節點比較 EV。翻後按實際到達的花色組合加權。未附 EV 的翻前牌按 5 個百分點一格近似。'];
+    '僅限同節點比較 EV。翻後按實際到達的組合加權。未附 EV 的翻前牌按 5% 一格近似。'];
   const history=potText(n);
   if(history)parts.push(history);
   if(n.mode==='PKO')parts.push('起始賞金（解庫 bb）　'+n.positions.map((s,i)=>s+' '+(n.bounties[i]??'—')).join(' / '));
@@ -63,7 +63,7 @@ function spot(id,key){
         groups.map(g=>'- '+actionLabel(g,target.n)+'　移除底牌前 '+pct(g.baseShare)+'，移除後 '+pct(g.share)+'。'+hand+' 對這段攤牌勝率 '+(g.eq==null?'—':pct(g.eq))+'。較多的牌有 '+g.kept.slice(0,4).map(h=>h.name+' × '+h.w.toFixed(1)).join('、')).join('\n'),
         warning,'[查看回應]('+base+'/spot/'+target.id+'.md)');
     }
-    if(modeled)parts.push('組合數含到達權重，未模擬其他人的棄牌效應。攤牌勝率為獨立 eval7 估算，每對不同起手牌取 25 萬次單挑模擬，未計第三家和後續下注。');
+    if(modeled)parts.push('組合數含到達權重，未模擬其他人的 bunching effect。攤牌勝率為獨立 eval7 估算，每對不同手牌取 25 萬次單挑模擬，未計第三家和後續下注。');
   }
   parts.push(rangeText(n,hand));
   const chart=actorChart(id,hand);

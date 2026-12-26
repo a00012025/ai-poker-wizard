@@ -164,7 +164,7 @@ test('lesson HTML has a single H1, keyword-enriched title/description, topic bre
   // Lessons without aim should use rule/takeaway instead of the raw story intro.
   const approachHtml = await (await req('/study/lesson/approach-open-button')).text();
   const approachDesc = meta(approachHtml, 'description') ?? '';
-  assert.doesNotMatch(approachDesc, /^千人賽，八人桌每家 30bb。剩 160 人到剩 152 人/);
+  assert.doesNotMatch(approachDesc, /^千人賽，8 人桌每家 30bb。剩 160 人到剩 152 人/);
 });
 
 test('non-HTML resources send X-Robots-Tag noindex and Markdown responses send canonical Link headers', async () => {
@@ -195,7 +195,7 @@ test('dynamic tool pages emit noindex,nofollow and page-specific descriptions', 
   assert.equal(meta(html, 'robots'), 'noindex,nofollow');
   assert.notEqual(
     meta(html, 'description'),
-    '依序學習 MTT 等碼開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。',
+    '依序學習 MTT 對稱碼量開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。',
   );
   assert.ok(meta(html, 'description')?.includes('66'));
 });

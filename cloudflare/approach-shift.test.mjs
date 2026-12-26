@@ -53,10 +53,10 @@ test('explain T9s relative to the same action in the whole range even when both 
   const openers=d.openers.filter(p=>['LJ','CO'].includes(p.opener));
   const comparison=openerComparison({...d,openers});
   assert.deepEqual(comparison.rows.map(r=>r.rates.call),[.9756,.0003]);
-  for(const value of ['整體平跟','10.2%','4.5%','97.5 個百分點'])assert.ok(comparison.insight.includes(value),value);
+  for(const value of ['整體平跟','10.2%','4.5%','97.5%'])assert.ok(comparison.insight.includes(value),value);
   const fold=openerComparison({...d,openers,metric:'fold'});
   assert.ok(fold.insight.includes('整體棄牌'));
-  assert.ok(fold.insight.includes('T9s')&&fold.insight.includes('97.5 個百分點'));
+  assert.ok(fold.insight.includes('T9s')&&fold.insight.includes('97.5%'));
 });
 
 test('a few rounded frequencies above one do not imply a previous hand selection',()=>{
@@ -77,7 +77,7 @@ test('metadata alone draws range bars while a missing hand cannot display a zero
   const limited=[s.openers[0],{...s.openers[1],node:{...s.openers[1].node,hands:{}}}];
   const hand=openerComparison({...s,byHand:true,openers:limited});
   assert.equal(hand.rows[1].rates.call,null);
-  assert.doesNotMatch(hand.insight,/\d+ 個百分點/);
+  assert.doesNotMatch(hand.insight,/\d+%/);
 });
 
 test('leaving one tenth behind is a raise, with a separate comparison of how often the short blind commits at least 9.9bb',()=>{

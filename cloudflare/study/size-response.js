@@ -28,8 +28,8 @@ export function sizeComparison(ids,hand){
   const first=rows[0],last=rows.at(-1),jam=paths[0].at(-1).jam;
   const cost=rows.map(r=>r.label+'，'+actor+' 還要補 '+r.call+'bb').join('。')+'。';
   const effect=jam?
-    '面對同樣的全下，前面投入越多，這次跟注要補的錢就越少。兩條線拿來接全下的起始範圍也不同。':
-    '比較同一手牌時，跟注價格和對手拿來加注的牌都會變。';
+    '面對同樣的全下，前面投入越多，這次跟注要補的錢就越少。兩條線拿來跟注全下的起始範圍也不同。':
+    '比較同一手牌時，跟注成本和對手拿來加注的牌都會變。';
   const change='整體跟注從 '+percent(first.range.flat)+' 變成 '+percent(last.range.flat)+'。';
   const gaps=rows.map(row=>{
     const {actions,hands}=nodes[row.id];

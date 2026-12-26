@@ -140,7 +140,7 @@ test('pocket pairs link by canonical suit order and every suit link focuses the 
       assert.ok(el.innerHTML.includes('href="'+path+'"'),path);
       assert.ok(markdown.includes(path+'.md'),path);
     }
-    assert.match(markdown,/扣掉公牌/);
+    assert.match(markdown,/扣掉公共牌/);
   }
 });
 
@@ -177,13 +177,13 @@ test('bare links still lead to familiar examples when integer pair keys precede 
 
 test('shared trips and counterfeit two pair name the kickers that actually play in the best five',async()=>{
   const {rankStory}=await import('./study/postcombo.js');
-  assert.match(rankStory('KhKdKc','A2o'),/公牌.*三條.*A.*2.*踢腳/);
+  assert.match(rankStory('KhKdKc','A2o'),/公共牌.*三條.*A.*2.*踢腳/);
   assert.match(rankStory('KhKdKc','22'),/葫蘆/);
   assert.match(rankStory('KhKdKc','K2s'),/四條/);
   assert.match(rankStory('Ad6s2h6c','A2o'),/A.*6.*兩對.*踢腳.*2/);
   assert.match(rankStory('Ad6s2h6c','AKo'),/A.*6.*兩對.*踢腳.*K/);
   assert.match(rankStory('Ad6s2h6c','99'),/9.*6.*兩對.*踢腳.*A/);
-  assert.match(rankStory('QhQd6h','AKo'),/公牌.*Q.*踢腳/);
+  assert.match(rankStory('QhQd6h','AKo'),/公共牌.*Q.*踢腳/);
   assert.match(rankStory('Ad6s2h','AJo'),/頂對.*踢腳.*J/);
   assert.match(rankStory('7d6c5c9c','T8s'),/T 高順/);
   assert.match(rankStory('7d6c5c9c','84o'),/9 高順/);
@@ -216,7 +216,7 @@ test('a rank playing the board is not a private straight out, unless the hole ca
   const tens=rankDraws(board,'TT');
   assert.deepEqual(tens.next,['8']);
   assert.deepEqual(tens.shared,[]);
-  assert.match(rankStory(board,'KK'),/8.*公牌.*平分/);
+  assert.match(rankStory(board,'KK'),/8.*公共牌.*平分/);
   assert.doesNotMatch(rankStory(board,'TT'),/平分/);
   assert.deepEqual(rankDraws('2h3s4c5h','KQs').shared,['A','6']);
   assert.deepEqual(rankDraws('2h3s4c5h','77').shared,['A']);
@@ -227,7 +227,7 @@ test('the turn suit comparison separates the shared straight from an actual club
   const {suitPanel}=await import('./study/suit-action.js');
   const id='f80-co-btn-7d6c5c-9c';
   const html=suitPanel(id,'KK','CO','KdKc');
-  assert.match(html,/8.*公牌.*平分/);
+  assert.match(html,/8.*公共牌.*平分/);
   assert.match(html,/同花聽牌/);
   assert.doesNotMatch(html,/兩手都等 8/);
   assert.match(suitPanel(id,'TT','CO','TdTc'),/等 8 成順/);

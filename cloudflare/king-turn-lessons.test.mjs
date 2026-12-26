@@ -40,7 +40,7 @@ test('board search distinguishes the probe, stack geometry and flush draw lesson
   for(const [key,query,position] of [
     ['value','K72 SPR 暗三條','BTN'],
     ['eight','K72 彩虹面 超池 T8','BB'],
-    ['spade','K72 單色面 聽花 TT','BTN']
+    ['spade','K72 同花面 同花聽牌 TT','BTN']
   ]){
     assert.ok(matching(await lesson(key),nodes,{position,depth:'30',mode:'ChipEV',query}),query);
   }

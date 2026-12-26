@@ -50,9 +50,9 @@ function solution(s){
 }
 
 const lanes=[
-  ['勝率不夠','讓跟注虧錢的牌',r=>r.edge<-.01],
-  ['接近打平','距門檻一個百分點內',r=>Math.abs(r.edge)<=.01],
-  ['勝率足夠','讓跟注賺錢的牌',r=>r.edge>.01],
+  ['勝率不夠','讓跟注虧損的牌',r=>r.edge<-.01],
+  ['接近打平','距門檻 1% 內',r=>Math.abs(r.edge)<=.01],
+  ['勝率足夠','讓跟注獲利的牌',r=>r.edge>.01],
 ];
 function band(s,index){
   const [name,description,filter]=lanes[index];
@@ -117,7 +117,7 @@ function numbers(s){
     ${s.rows.map(r=>`<tr><th>${r.name}</th><td>${combosText(r.w)}</td><td>${pct(r.eq)}</td><td>${signed(r.impact)}</td></tr>`).join('')}
     </tbody></table></details>
     <div class="jam-links"><a href="/study/${link}/2/opener/shove/${s.hero}">看 ${s.link.seat} 的防守範圍 →</a>
-    <a href="/study/${link}/3jam/defender/flat/${s.hero}">看 ${s.link.opener} 的接推範圍 →</a></div>`;
+    <a href="/study/${link}/3jam/defender/flat/${s.hero}">看 ${s.link.opener} 的跟注全下的範圍 →</a></div>`;
 }
 
 function stage(s,embedded){
@@ -152,7 +152,7 @@ function mountJam(el,parts,embedded){
     const old=el.querySelector('.jam-scale b');
     const x=old?.style.left;
     if(!small)el.innerHTML=`<div class="jam-lab">
-      <div class="jam-overline">ChipEV　／　3bet 全下</div>
+      <div class="jam-overline">Chip EV　／　3bet 全下</div>
       <${title}>${question(s)}</${title}>${controls(s)}
       ${message?`<p class="jam-change" role="status">${message}</p>`:''}
       <p class="jam-setting">${setting(s)}${priceRule(s)}</p>

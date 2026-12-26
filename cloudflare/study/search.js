@@ -1,3 +1,4 @@
+import {modeLabel} from './notation.js';
 import {matching} from './learning.js';
 import {articleLink,icon} from './navigation.js';
 import {spotPriority,spotQuery} from './spot-search.js';
@@ -12,7 +13,7 @@ function lessonRows(list){
 let filters={};
 function select(key,title,values){
   return `<select aria-label="${title}" name="${key}" data-key="${key}"><option value="">${title}</option>
-    ${values.map(v=>`<option value="${v}" ${String(v)===filters[key]?'selected':''}>${v}${key==='depth'?'bb':''}</option>`).join('')}</select>`;
+    ${values.map(v=>`<option value="${v}" ${String(v)===filters[key]?'selected':''}>${modeLabel(v)}${key==='depth'?'bb':''}</option>`).join('')}</select>`;
 }
 export function search(el,index){
   const {lessons,nodes,positions,depths}=index;

@@ -1,5 +1,7 @@
 # 公開 MTT 學堂
 
+新增或修改 MTT 學堂文章、圖表與互動工具前，先讀[寫作與共用用語表](MTT_STYLE.md)。
+
 [課程地圖](https://ai-poker-wizard.app/study) 用於賽後研究。先讀七章主線，再按行動線選擇延伸文章。每個單元從一個決策開始，在單元裡逐步換位置、碼量、行動或牌面。每篇都有推導和圖表，讀者能直接閱讀，也能播放牌局、切換手牌和對照情境。網站公開，無須登入，不保存個人紀錄。只提供已發佈的情境。
 
 [進階專題](https://ai-poker-wizard.app/study#advanced) 分成翻前、翻牌、轉牌、ICM、決賽桌、PKO 與反例。[ICM 路徑](https://ai-poker-wizard.app/study#advanced/icm) 從全桌 30bb 的 UTG 開池開始，五個賽程入口固定 A9o，接著按順序讀盲位、面對開池、反加注與其他賽制比較。

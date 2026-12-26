@@ -159,7 +159,7 @@ test('identical A7o turn ranks preserve different reach after each flop branch',
   assert.deepEqual(evidence('core-turn-xrc',2).rows,[['雙方過牌',2.99],['過牌跟注',1.45],['過牌加注',.12]]);
 });
 test('a turn deuce retains all still-live suited 98s combinations in both pots',()=>{
-  assert.deepEqual(evidence('core-mixed-flop',2).rows,[['單加注池',.12],['3bet 池',3.26]]);
+  assert.deepEqual(evidence('core-mixed-flop',2).rows,[['單次加注底池',.12],['3bet pot',3.26]]);
 });
 test('river shove percentages after calling or raising count both players’ contributions',()=>{
   assert.deepEqual(evidence('turn-trap').rows.map(([,v])=>v),[76.8,26.4]);
@@ -169,7 +169,7 @@ test('conditional on both hands being known, 87s has seven clean cards versus A5
   const rows=Object.fromEntries(evidence('turn-pair-draw').rows);
   assert.equal(rows['對 A5'],+(700/44).toFixed(1));
   assert.equal(rows['對 AK'],+(800/44).toFixed(1));
-  assert.equal(rows['接推門檻'],+(1060/61.5).toFixed(1));
+  assert.equal(rows['跟注全下門檻'],+(1060/61.5).toFixed(1));
 });
 
 for(const [id,seat,samples] of [

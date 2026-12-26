@@ -14,7 +14,7 @@ test('a 10bb raise stays distinct when Q5s swaps a small raise for a 15bb shove'
   assert.match(md,/加到 10bb \| — \| — \| 0\.94%/);
   assert.match(md,/全下 15bb \| [^|]+ \| 0\.01% \| 93\.67%/);
   assert.match(md,/全範圍[^\n]*24\.27%[^\n]*25\.3%/);
-  assert.match(md,/Q5s[^\n]*93\.66 個百分點/);
+  assert.match(md,/Q5s[^\n]*93\.66%/);
   assert.match(md,/Q5s[^\n]*2bb[^\n]*全下/);
   assert.match(md,/200 人賽，Q5s[^\n]*非全下加注 6\.33%[^\n]*全下 93\.67%/);
   assert.match(md,/千人賽，全範圍[^\n]*蓋牌 59\.85%[^\n]*全下 24\.27%/);
@@ -59,7 +59,7 @@ test('where no BB reply is present, keep the selected opener and warn that only 
 test('a full range and hand that never jam must not imply a rounding change or a legal UTG limp',()=>{
   const text=metric=>strategyText(('strategy/t17658/0/7/UTG/A4s/'+metric).split('/')).split('## 比較兩場')[1];
   assert.match(text('jam'),/A4s[^\n]*兩場都沒有全下/);
-  assert.doesNotMatch(text('call'),/補盲|多 0 個|少 0 個/);
+  assert.doesNotMatch(text('call'),/limp|多 0 個|少 0 個/);
   assert.match(text('call'),/沒有跟注這個選項/);
 });
 

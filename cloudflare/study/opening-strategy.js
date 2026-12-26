@@ -1,4 +1,4 @@
-export const options = {fold:'棄牌',limp:'補盲',open:'小開',jam:'直接推'};
+export const options = {fold:'棄牌',limp:'limp',open:'開池',jam:'直接推'};
 export const strategy=a=>a.code==='F'?'fold':a.code==='C'?'limp':a.jam?'jam':'open';
 export const openingLabel=a=>strategy(a)==='open'?'開到 '+Number(a.code.slice(1))+'bb':options[strategy(a)];
 
@@ -17,7 +17,7 @@ export function parts(n,hand){
 export const bookTitle=book=>book==='single'?'Single Size':'Multi Size';
 export const ladderPath=(book,seat,depth,hand)=>['ladder',seat,depth,hand||'all'].join('/')+(book==='single'?'/single':'');
 
-// Only ChipEV has separate opening books in the lesson directory. The
+// Only Chip EV has separate opening books in the lesson directory. The
 // complete catalogue is checked in tests and never imported by the replay.
 export function chipBook({mode,gametype}){
   if(mode!=='ChipEV')return;

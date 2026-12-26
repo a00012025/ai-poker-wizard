@@ -56,7 +56,7 @@ test('a thin actor hand still has equity, with no made-up action EV or zero freq
 
 test('report export separates the selected group mean, representative board and depth comparisons',()=>{
   const text=visualText(['report','30','SRP','BTN','BB','ip','mono']);
-  assert.match(text,/^# .*三同花/);
+  assert.match(text,/^# .*同花面/);
   assert.match(text,/286.*1,144/);
   assert.match(text,/30bb.*81\.81%.*60\.61%/);
   assert.match(text,/K❤️ *7❤️ *3❤️.*81\.83%/);

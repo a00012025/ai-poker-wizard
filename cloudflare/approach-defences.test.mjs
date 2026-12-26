@@ -27,7 +27,7 @@ test('a 32bb button facing UTG keeps actual actions, zero jam frequency and both
   assert.equal(d.priceChange,true);
   assert.deepEqual(approachIds(path.split('/')),d.points.map(p=>p.id));
   const md=approachText(path.split('/'));
-  for(const text of ['BTN 對 UTG','開到 2bb','-0.54063','4.09 個百分點','UTG 對 BTN','15.36 個百分點',path])assert.ok(md.includes(text),text);
+  for(const text of ['BTN 對 UTG','開到 2bb','-0.54063','4.09%','UTG 對 BTN','15.36%',path])assert.ok(md.includes(text),text);
   assert.doesNotMatch(md,/undefined|NaN|R2-F/);
 });
 

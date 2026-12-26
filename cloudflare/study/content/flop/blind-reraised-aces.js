@@ -14,7 +14,7 @@ const topTwo=[['A9','Ac9h'],['AK','AcKs']];
 const versusBig=(label,keep)=>topTwo.map(([name,h])=>[name+label,equity(four[1],'BB',board,h,keep)]);
 
 export const blindAceNine=reraiseLesson('blind-ace-nine',four[1],'A9o',{
-  seat:'SB',also:[four[0]],extra:pushes,tags:['單 A 彩虹','頂兩對','踢腳','4bet 全下'],
+  seat:'SB',also:[four[0]],extra:pushes,tags:['單 A 彩虹','頂兩對','踢腳','4bet jam'],
   focusByNode:{'d80-SB-BB-4':'AQs','d50-SB-BB-4':'AQs'},
   title:'翻到頂兩對，怎麼反而比 AK 更怕對手拿 AQ？',
   intro:'80bb，小盲開到 4bb，被大盲加到 12bb。小盲拿 A☘️9❤️ 再加到 26bb，大盲跟。底池 53bb。翻牌 A❤️9🔷7☘️，中了頂兩對，手裡還有 54bb。假如可以先知道大盲有一張 A，你會更想拿 A☘️9❤️，還是 A☘️K♠️？',
@@ -23,13 +23,13 @@ export const blindAceNine=reraiseLesson('blind-ace-nine',four[1],'A9o',{
   sections:[
     {title:'先回到小盲真正要做的決定',paragraphs:[
       '這一張 A97，小盲有 98.73% 先打。再往外看整組單 A 彩虹面，50bb 和 80bb 的小盲都打約 99%。只練要不要下注，兩桌很快就練完了。',
-      '再看錢放多少。50bb 開到 3.5bb，大盲加到 9bb，小盲 4bet 到 17bb，被跟。翻牌底池 35bb，後手 33bb。這一桌幾乎全部都用小注。到了 80bb，超過四成池的下注，平均每一百次就有將近二十二次。',
+      '再看錢放多少。50bb 開到 3.5bb，大盲加到 9bb，小盲 4bet 到 17bb，被跟。翻牌底池 35bb，後手 33bb。這一桌幾乎全部都用小注。到了 80bb，超過 40% 底池的下注，平均每一百次就有將近二十二次。',
       '想知道哪一手比較值得收一筆大的，可以先想想，價格提高以後，希望大盲拿哪些牌跟？如果留下來的多是頂對，剛才的踢腳就有影響。'
     ],chart:chart('小盲 4bet 被跟，單 A 彩虹面各種下注占幾成？',()=>[false,true].flatMap(big=>four.map(m=>
       [m.depth+'bb '+(big?'超過四成':'四成以內'),big?larger(group(m)):group(m).small])),
       '分母是發到這一組翻牌的次數。這裡只能讀出整個範圍的下注大小，還不知道哪一手會打大。','raise')},
     {title:'A9o 是怎麼走到這裡的？',paragraphs:[
-      '80bb 小盲拿 A9o，第一次行動約八成補盲，其餘開到 4bb。輪到他面對 12bb，剩下約 2.47 組，全都加到 26bb。這一手自己推 80bb 會虧約 0.56bb，只加到 26bb 則比棄牌多約 0.02bb。',
+      '80bb 小盲拿 A9o，第一次行動約八成 limp，其餘開到 4bb。輪到他面對 12bb，剩下約 2.47 組，全都加到 26bb。這一手自己推 80bb 會虧約 0.56bb，只加到 26bb 則比棄牌多約 0.02bb。',
       '為什麼要保留後面的 54bb？要是大盲現在直接推，拿 A9o 跟會再虧 4.93bb，小盲可以棄牌。拿 AKo 跟卻賺 30.66bb。兩手牌都能加到 26bb，對大盲的反擊卻有完全不同的打算。',
       '現在回到大盲只跟的分支。這才是剛才那張 A97 有機會發出來的地方。80bb 大盲的 AKo 面對 26bb 會直接推，AQs 則有約 2.86 組跟進來。看到頂對，踢腳是哪一張已經被翻前篩過一輪。'
     ],chart:chart('小盲 4bet 後被推，跟比棄多賺多少？',()=>['A9o','AKo'].flatMap(h=>pushes.map((id,i)=>
@@ -58,9 +58,9 @@ export const blindAceNine=reraiseLesson('blind-ace-nine',four[1],'A9o',{
     ],chart:chart('對上大盲全部跟注牌，A9 和 AK 的攤牌權益',()=>versusBig(''),
       '只算翻前跟到 26bb 的組合。剛才分組比較是為了找出哪些對手會改變排名，沒有假設大盲一定會用哪幾手跟大注。')}
   ],
-  transfer:'再把轉牌發成 J☘️，大盲換成 A🔷Q🔷。河牌 7♠️ 也讓公牌成對，A9 會像碰上第二張 J 一樣輸掉嗎？',
-  resolution:'這一次 A9 仍然用 A 和 9 兩對。對方只能用 A 和 7，Q 踢腳再大也沒用。把 7♠️ 換成 J♠️，公牌上這一對比 9 大，才會把原本的一對 9 擠掉。',
-  rule:'碰到更差的頂對，先看他的踢腳配對時能不能追上，再看公牌配對會不會讓自己的一對失去作用。換到聽牌多的範圍，再把兩對補葫蘆的機會算回去。'
+  transfer:'再把轉牌發成 J☘️，大盲換成 A🔷Q🔷。河牌 7♠️ 也讓公共牌成對，A9 會像碰上第二張 J 一樣輸掉嗎？',
+  resolution:'這一次 A9 仍然用 A 和 9 兩對。對方只能用 A 和 7，Q 踢腳再大也沒用。把 7♠️ 換成 J♠️，公共牌上這一對比 9 大，才會把原本的一對 9 擠掉。',
+  rule:'碰到更差的頂對，先看他的踢腳配對時能不能追上，再看公共牌配對會不會讓自己的一對失去作用。換到聽牌多的範圍，再把兩對補葫蘆的機會算回去。'
 });
 
 const flat=[20,50].map(d=>ace(d,'3bet','ip'));
@@ -68,7 +68,7 @@ const depth=(label,read)=>flat.map(m=>[m.depth+'bb '+label,read(m)]);
 const bottom=[['AK','AdKd'],['97','9h7d']];
 
 export const blindAceFlat=reraiseLesson('blind-ace-flat',flat[0],'AKs',{
-  seat:'BB',also:[flat[1]],tags:['單 A 彩虹','底兩對','持續下注','後門同花'],
+  seat:'BB',also:[flat[1]],tags:['單 A 彩虹','底兩對','延續下注','後門花'],
   focusByNode:{'d20-SB-BB-3':'ATs','d50-SB-BB-3':'ATs'},
   title:'A97 大盲幾乎都打，20bb 和 50bb 要練一樣多嗎？',
   intro:'20bb，小盲開到 3bb，大盲加到 6.5bb，小盲跟。底池 14bb，後手 13.5bb。翻牌 A❤️9🔷7☘️，小盲過牌。你在大盲拿 A🔷K🔷。假如能把手牌換成 9❤️7🔷，你想換嗎？',
@@ -90,8 +90,8 @@ export const blindAceFlat=reraiseLesson('blind-ace-flat',flat[0],'AKs',{
       '按兩家最後一次翻前行動的組數加權，先前的開池和再加注都已經算過。這是忽略前面六家棄了哪些牌的試算，尚未指定翻牌。',null,' 次')},
     {title:'大盲都打得很勤，小盲的頂對占比卻相差近三倍',paragraphs:[
       '兩桌都發 A❤️9🔷7☘️。大盲看到過牌，20bb 打 99.71%，50bb 打 97.59%。看起來幾乎沒有落差。',
-      '現在退回小盲還沒過牌的時候。20bb，小盲的 ATs 約四分之一跟進來，AJs 和 AQo 面對 6.5bb 都直接推。50bb 的 ATs 全跟，AJo 和 ATo 合計又多了約七組跟注。',
-      '扣掉三張公牌，20bb 小盲只剩約 7.22 組單對 A，50bb 卻有約 17.57 組。除以各自的全部跟注牌，占比從 5.66% 上升到 16.32%。兩桌都想打小注，遇到一對 A 的機會卻不同。'
+      '現在退回小盲還沒過牌的時候。20bb，小盲的 ATs 約四分之一跟進來，AJs 和 AQo 面對 6.5bb 都直接推。50bb 的 ATs 全部跟注，AJo 和 ATo 合計又多了約七組跟注。',
+      '扣掉三張公共牌，20bb 小盲只剩約 7.22 組單對 A，50bb 卻有約 17.57 組。除以各自的全部跟注牌，占比從 5.66% 上升到 16.32%。兩桌都想打小注，遇到一對 A 的機會卻不同。'
     ],chart:chart('固定 A97，先看大盲下注，再看小盲跟進來的牌',()=>[
       ...depth('BB 下注',m=>group(m).exampleBet),
       ...depth('SB 頂對',m=>portion(range(m,'SB',board),t=>t.category===1&&t.hand.includes('A')))
@@ -106,13 +106,13 @@ export const blindAceFlat=reraiseLesson('blind-ace-flat',flat[0],'AKs',{
       riverStudy:{board:board+'3d',seats:['BB','SB'],hands:[bottom.map(x=>x[1]),['AsTs','AsAc']],initial:'Td'}},
     {title:'放回所有跟注牌，還願意把 AK 換成兩對嗎？',paragraphs:[
       '20bb 對小盲全部翻前跟注牌，這組 AK 有 85.83% 攤牌權益，97 是 82.90%。50bb 各自降到 81.93% 和 79.28%，排序一樣。',
-      '試著把大盲換成 J🔷J♠️。兩桌權益差了八個多百分點。前面多出來的單對 A，對 AK 是原本就贏的對手，對 JJ 卻是得追上去的牌。',
+      '試著把大盲換成 J🔷J♠️。兩桌權益差了 8% 以上。前面多出來的單對 A，對 AK 是原本就贏的對手，對 JJ 卻是得追上去的牌。',
       '所以即使兩桌幾乎都會下注，碰到跟注以後，JJ 想再打一次就要問清楚。對手還留了幾手比自己小的對子？轉牌再打，這些牌還肯不肯付第二筆錢？'
     ],chart:chart('對小盲翻前跟注的全部手牌，大盲各能拿回幾成？',()=>[...bottom,['JJ','JdJs']].flatMap(([name,h])=>
       depth(name,m=>equity(m,'SB',board,h))),
       '每一手都重算和小盲撞牌的部分。沒有假定小盲會拿這整批牌跟注翻牌，更沒有用這個數字決定轉牌是否續打。')}
   ],
   transfer:'小盲拿 A♠️A☘️，轉牌發 3🔷，河牌又來 7🔷。大盲拿 A🔷K🔷 湊成最大的同花，可以收下底池嗎？',
-  resolution:'7🔷 配對公牌的 7☘️，讓小盲湊成 A 帶 7 的葫蘆。這就是剛才九張方塊裡，唯一不能算成勝張的那一張。',
+  resolution:'7🔷 配對公共牌的 7☘️，讓小盲湊成 A 帶 7 的葫蘆。這就是剛才九張方塊裡，唯一不能算成勝張的那一張。',
   rule:'先確認這個 3bet 尺寸有多常出現。到了翻牌，再拆開哪些頂對會跟進來，哪些在翻前就已經推掉。最後才評估自己這一對或兩對能收誰的錢。'
 });

@@ -79,7 +79,7 @@ test('the corrected BB check still shows its own rarity and only one audit on th
 test('a corrected comparison step remains labelled even while a different step is active',t=>{
   set(t,charts[id],'reportedEquity',{BB:.37896,BTN:.621027733});
   const before=studyText('/study/equity/'+root+'/QQ/80');
-  assert.ok(before.split('## 固定公牌')[1].includes('99.99877'));
+  assert.ok(before.split('## 固定公共牌')[1].includes('99.99877'));
   const rows=studyText(compare.replace('c30-BTN','c30-SB')+'all').split('### ');
   assert.equal(rows.filter(s=>s.includes('99.99877')).length,1);
   assert.ok(rows.find(s=>s.includes('99.99877')).includes('/spot/'+id+'.md'));

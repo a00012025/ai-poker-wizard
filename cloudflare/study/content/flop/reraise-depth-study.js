@@ -9,7 +9,7 @@ export function reraiseLesson(slug,matchup,focus,{seat,also=[],extra=[],tags,...
   if(nodes[call].actor!==seat&&nodes[parent].actor!==seat)throw Error('Unseated player in '+slug);
   return {
     id:'reraise-depth-'+slug,matchup,focus,nodeIds:path,
-    tags:['ChipEV',matchup.pot,matchup.opener,matchup.defender,
+    tags:['Chip EV',matchup.pot,matchup.opener,matchup.defender,
       ...[matchup,...also].map(m=>m.depth+'bb'),...tags],
     ...(seat===nodes[call].actor?{}:{replayFrom:parent}),...body
   };

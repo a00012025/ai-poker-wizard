@@ -17,7 +17,7 @@ export function topMoves(rows,dir,limit=3){
 function series({row,other}){
   if(!other)return [];
   const n=row.n,blind=n.actor==='SB'&&!n.line[0].includes('R');
-  const labels={jam:'全下',raise:'非全下加注',call:blind?'補盲':'跟注'};
+  const labels={jam:'全下',raise:'非全下加注',call:blind?'limp':'跟注'};
   const groups=[];
   for(const [kind,label] of Object.entries(labels)){
     const values=actionOverlap(other.n,n,kind);

@@ -88,7 +88,7 @@ test('each chart and its source hands are available in both formats from the ope
     const study=lessonStudy(lesson);
     const {examples,nodeIds}=study.controls;
     assert.equal(examples[0],lesson.focus,lesson.id);
-    const chapter={name:'等碼翻前',list:[lesson]};
+    const chapter={name:'對稱碼量翻前',list:[lesson]};
     const context={lesson,kind:'core',chapter,unit:chapter,chapterNumber:1,number:1,related:[]};
     const html=readingPage(lesson,context,study),markdown=articleText(context,study);
     const visible=html.replace(/<[^>]+>/g,'')+markdown.replace(/\]\([^)]+\)/g,']');

@@ -1,7 +1,7 @@
 import catalogue from './solutions.json' with {type:'json'};
 import {bookTitle} from './opening-book.js';
 import {seats} from './pair-grid.js';
-import {stageText} from './notation.js';
+import {modeLabel,stageText} from './notation.js';
 import {hasGridAction} from './hand-classes.js';
 import nodes from './data.js';
 import {preflopIndex,buildPreflopIndex,preflopEdge} from './preflop-index.js';
@@ -22,7 +22,7 @@ function isOpener(n){
     hasGridAction(n)&&(n.hasMass??n.mass?.some(m=>m>0));
 }
 
-// The id of a ChipEV reference can refer to the ICM table it was compared to.
+// The id of a Chip EV reference can refer to the ICM table it was compared to.
 // Identify the solution by its actual game and ordered stacks, never by suffix.
 function describe(n,key){
   const {mode,stage,stacks,gametype}=n;
@@ -42,11 +42,11 @@ function describe(n,key){
     bubble||stage.startsWith('PCT')?(bubble?'泡沫期 · ':'')+'剩 '+remaining+' 人（'+percentage+'）':
     event+' '+remaining+' 人';
   const shape=stacks.every(v=>v===stacks[0])?'equal':'unequal';
-  const book=[mode,size,ref?'對照組':''].filter(Boolean).join(' · ');
+  const book=[modeLabel(mode),size,ref?'對照組':''].filter(Boolean).join(' · ');
   const title=[book,mode!=='ChipEV'&&phaseLabel].filter(Boolean).join(' · ');
   const name=[book,fieldLabel,schedule].filter(Boolean).join(' · ');
-  const distribution=shape==='equal'?'等碼 '+stacks[0]+'bb':
-    '非等碼 · '+seats.map((p,i)=>p+' '+stacks[i]+'bb').join(' / ');
+  const distribution=shape==='equal'?'對稱碼量 '+stacks[0]+'bb':
+    '非對稱碼量 · '+seats.map((p,i)=>p+' '+stacks[i]+'bb').join(' / ');
   return {key,mode,gametype,stage,phase,phaseLabel,fieldLabel,field,remaining,shape,stacks,
     title,name:name+' · '+distribution,roots:{}};
 }
@@ -97,7 +97,7 @@ function change(rows,current,field,value){
   if(field==='key')list=list.filter(r=>stack(r,seat)===depth);
   list=list.filter(r=>field==='depth'?stack(r,seat)===+value:r[field]===value);
   if(!list.length)return current;
-  // Preserve phase between ICM and PKO. From ChipEV, prefer a matched FT if
+  // Preserve phase between ICM and PKO. From Chip EV, prefer a matched FT if
   // several phases use the very same eight stacks.
   const prefer=fn=>{
     const match=list.filter(fn);
@@ -191,9 +191,9 @@ export function treeControls(index,current,moves){
     moves.some(m=>m.code!=='F')?'下方分支可查看其他位置的回應。':
     '未收錄 '+seat+' 入池後的回應。';
   return `<div class="filters">
-    ${menu('mode','賽制',modes.map(m=>option(m,m,row.mode)).join(''))}
+    ${menu('mode','賽制',modes.map(m=>option(m,modeLabel(m),row.mode)).join(''))}
     ${menu('phase',phaseTitle,schedule,phases.length===1)}
-    ${menu('shape','碼量分布',shapes.map(s=>option(s,s==='equal'?'等碼':'非等碼',row.shape)).join(''),shapes.length===1)}
+    ${menu('shape','碼量分布',shapes.map(s=>option(s,s==='equal'?'對稱碼量':'非對稱碼量',row.shape)).join(''),shapes.length===1)}
     ${menu('depth',seat+' 起始碼量',depthOptions,depths.size===1)}
   </div>
   <div class="tree-seat-head">${table}<button data-tree-reset>回到起點</button></div>

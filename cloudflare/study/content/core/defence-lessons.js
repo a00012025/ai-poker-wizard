@@ -7,7 +7,7 @@ import {squeezeDefence} from './defence-squeeze.js';
 
 function chapters(topic,group){
   return group.map(({slug,tags,...lesson})=>({
-    id:'core-defence-'+slug,topic,tags:['翻前','ChipEV',...tags],...lesson
+    id:'core-defence-'+slug,topic,tags:['翻前','Chip EV',...tags],...lesson
   }));
 }
 

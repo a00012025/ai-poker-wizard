@@ -7,7 +7,7 @@ import {opposition,reconstructionWarning} from '../../opposition.js';
 // These eight-handed tables stay full. Label each stage by the players left in the field.
 function phase(id){
   const n=nodes[id];
-  if(n.mode==='ChipEV')return 'ChipEV';
+  if(n.mode==='ChipEV')return 'Chip EV';
   const t=tables.find(t=>t.track&&t.field===1000&&t.stage===n.stage&&String(t.stacks)===String(n.stacks));
   return t.remaining+' 人';
 }
@@ -20,7 +20,7 @@ export function riskLine(label,{track,hero,villain},insight){
   return chart(label,()=>tables.filter(t=>t.field===1000&&t.track===track)
     .sort((a,b)=>b.remaining-a.remaining)
     .map(t=>[t.remaining+' 人',+(100*pair(t,hero,villain).rp).toFixed(2)]),
-  insight,null,' 個百分點');
+  insight,null,'%');
 }
 
 export function estimatedShare(id,hand,code){

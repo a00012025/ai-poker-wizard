@@ -37,7 +37,7 @@ test('a caller lowers the value of shoving ATo but lowers the value of flatting 
 });
 
 test('a BB raise gains over checking AA and AKs, but beats calling only with AKs',()=>{
-  const delta=values('bvb_preflop','bb',[/AA.*補盲/,/AA.*開池/,/AKs.*補盲/,/AKs.*開池/]);
+  const delta=values('bvb_preflop','bb',[/AA.*limp/,/AA.*開池/,/AKs.*limp/,/AKs.*開池/]);
   assert.deepEqual(delta,[2.028,-.146,1.224,.271]);
 });
 

@@ -35,7 +35,7 @@ test('each asymmetric ChipEV lesson opens on the actual decision in the selected
 
 test('BTN still has 20bb at both tables but the effective shove and hands that prefer it change',()=>{
   assert.deepEqual(values('chip_rfi','SB／BB'),[24.7,8.5]);
-  assert.deepEqual(values('chip_rfi','直接推的 EV 減去小開'),[.12,.12,.03,-.12]);
+  assert.deepEqual(values('chip_rfi','直接推的 EV 減去開池'),[.12,.12,.03,-.12]);
   const [far,big]=['s17636-BTN','s17687-BTN'].map(k=>nodes[k]);
   assert.equal(far.depth,big.depth);
   assert.deepEqual([far,big].map(n=>n.actions.find(a=>a.jam).code),['R15','RAI']);
@@ -61,7 +61,7 @@ test('calling all-in counts only the chips left to call and the equity implied b
 });
 
 test('BvB compares raising to checking for free and distinguishes a limp from a fold',()=>{
-  assert.deepEqual(values('chip_bvb_preflop','全部起手牌'),[50.3,16.5,.02]);
+  assert.deepEqual(values('chip_bvb_preflop','全部手牌'),[50.3,16.5,.02]);
   assert.deepEqual(values('chip_bvb_preflop','BB 拿 QQ'),[-.04,2.13]);
 });
 
@@ -72,7 +72,7 @@ test('the 4bb big blind calls only 3bb and cannot win the uncalled 8bb',()=>{
   const finalPot=n.pot-(btn-bb)+due;
   assert.equal(finalPot,9.5);
   assert.equal(+(100*due/finalPot).toFixed(1),31.6);
-  assert.deepEqual(values('chip_short_rfi','全部起手牌'),[2,14.3,27.1]);
+  assert.deepEqual(values('chip_short_rfi','全部手牌'),[2,14.3,27.1]);
   assert.deepEqual(values('chip_short_rfi','BTN 直接推 12bb'),[1.18,-.16,-.05,-.28]);
 });
 

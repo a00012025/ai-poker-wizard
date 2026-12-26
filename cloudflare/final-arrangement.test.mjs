@@ -48,7 +48,7 @@ test('a fixed 25bb button sees its small blind change while BB stays at 45bb',()
       assert.match(text,/5\.48\s*→\s*7\.93/);
       assert.match(text,/7\.67\s*→\s*9\.51/);
       assert.match(text,/12\.50\s*→\s*12\.50/);
-      assert.match(text,/SB[^。]*2\.44 個百分點/);
+      assert.match(text,/SB[^。]*2\.44%/);
       for(const value of values)assert.ok(text.includes(value),value);
       if(hand==='AJo')assert.match(text,/1\.84%[^。]*1\.19%[^。]*AJo[^。]*更常全下/);
     }
@@ -63,7 +63,7 @@ test('holding CO fixed counts only remaining rivals, including a player moving f
   assert.ok(panel?.includes('data-review="f17638-CO"'));
   assert.match(plain(panel),/BB.{0,15}15\s*→\s*45/);
   assert.match(plain(panel),/4\.63\s*→\s*17\.77/);
-  assert.match(plain(panel),/BB[^。]*13\.14 個百分點/);
+  assert.match(plain(panel),/BB[^。]*13\.14%/);
   assert.doesNotMatch(plain(panel),/undefined|NaN|\bRAI\b|F-F-/);
 });
 
@@ -76,7 +76,7 @@ test('a missing forward RP still shows the reverse, without claiming to know the
     const panel=plain(html.split('data-panel="seating"')[1].split('</details>')[0]);
     assert.match(panel,/5\.48\s*→\s*—/);
     assert.match(panel,/7\.67\s*→\s*9\.51/);
-    assert.doesNotMatch(panel,/2\.44 個百分點|NaN|undefined/);
+    assert.doesNotMatch(panel,/2\.44%|NaN|undefined/);
   }finally{
     peer.rp[5*8+6]=saved;
   }

@@ -8,7 +8,7 @@ import {percent} from './comparison-insights.js';
 export const depths=[10,12,14,17,20,25,30,35,40,50,60,80,100];
 export const positions=seatOrder.slice(0,-2);
 export const get=(depth,pos,role)=>reports[depth+'-'+pos+'-'+role];
-export const captions={bet:'下注率',small:'小注率',eq:'範圍權益'};
+export const captions={bet:'下注頻率',small:'小注率',eq:'範圍權益'};
 
 function price(depth,size){
   // Two players each put in the open size, plus the folded SB and 1bb ante.
@@ -58,8 +58,8 @@ function clue(board){
 const gapFromMean=g=>Math.abs(g.exampleBet-g.bet);
 export function exampleNote(g){
   if(gapFromMean(g)<5)return '';
-  return `整組平均打 ${g.bet.toFixed(2)}%，用來對照的 ${boardText(g.board)} 打 ${g.exampleBet.toFixed(2)}%，差 ${gapFromMean(g).toFixed(2)} 個百分點。`+
-    '比較下注率最高和最低的兩面，哪些底牌能做成強牌？翻前哪一方會保留比較多這些牌？';
+  return `整組平均打 ${g.bet.toFixed(2)}%，用來對照的 ${boardText(g.board)} 打 ${g.exampleBet.toFixed(2)}%，差 ${gapFromMean(g).toFixed(2)}%。`+
+    '比較下注頻率最高和最低的兩面，哪些底牌能做成強牌？翻前哪一方會保留比較多這些牌？';
 }
 
 export function boardExamples(g){
@@ -82,21 +82,21 @@ function positionPattern(s,rows,current){
   }
   const other=others.sort((a,b)=>Math.abs(current.value-b.value)-Math.abs(current.value-a.value))[0];
   const [a,b]=[current,other].sort((x,y)=>positions.indexOf(x.pos)-positions.indexOf(y.pos));
-  const line=s.role==='ip'?'大盲過牌後，開池者的':'大盲先行時的';
+  const line=s.role==='ip'?'大盲過牌後，開池方的':'大盲先行時的';
   const pair=(a,b)=>[a,b].map(v=>Math.abs(a-b)<.5?v.toFixed(2)+'%':percent(v)).join(' 和 ');
   const compare=`${a.pos} 和 ${b.pos} 都開到 ${a.size}bb。${line}${captions[s.metric]}分別是 ${pair(a.value,b.value)}。`;
   const bet=b.group.bet-a.group.bet,small=b.group.small-a.group.small,big=bet-small;
   if(s.metric==='eq'){
     const reverse=(b.value-a.value)*bet<0&&Math.min(Math.abs(b.value-a.value),Math.abs(bet))>=.5;
-    return compare+'總下注率是 '+pair(a.group.bet,b.group.bet)+'。'+(reverse?'權益較低的那一邊反而更常下注。':'');
+    return compare+'總下注頻率是 '+pair(a.group.bet,b.group.bet)+'。'+(reverse?'權益較低的那一邊反而更常下注。':'');
   }
-  const move=x=>Math.abs(x)<.05?'幾乎不變':(x>0?'多了 ':'少了 ')+Math.abs(x).toFixed(1)+' 個百分點';
+  const move=x=>Math.abs(x)<.05?'幾乎不變':(x>0?'多了 ':'少了 ')+Math.abs(x).toFixed(1)+'%';
   if(small*big<0&&Math.min(Math.abs(small),Math.abs(big))>=.5){
-    return compare+`小注${move(small)}，超過四成池的下注卻${move(big)}。`;
+    return compare+`小注${move(small)}，超過 40% 底池的下注卻${move(big)}。`;
   }
-  if(s.metric==='small')return compare+'換成總下注率，兩桌分別打 '+percent(a.group.bet)+' 和 '+percent(b.group.bet)+'。';
-  if(Math.abs(bet)<.1)return compare+'兩桌總下注率相差不到 0.1 個百分點，可以再對照兩邊的下注尺寸。';
-  const main=Math.abs(small)>Math.abs(big)?'四成池以內的小注'+move(small):'超過四成池的下注'+move(big);
+  if(s.metric==='small')return compare+'換成總下注頻率，兩桌分別打 '+percent(a.group.bet)+' 和 '+percent(b.group.bet)+'。';
+  if(Math.abs(bet)<.1)return compare+'兩桌總下注頻率相差不到 0.1%，可以再對照兩邊的下注尺寸。';
+  const main=Math.abs(small)>Math.abs(big)?'40% 底池以內的小注'+move(small):'超過 40% 底池的下注'+move(big);
   return compare+'其中，'+main+'。';
 }
 
@@ -112,7 +112,7 @@ function depthException(s,rows,current){
   const other=rows.filter(x=>x.value>=99&&shift(x)>=20).sort((a,b)=>shift(b)-shift(a))[0];
   if(!other)return '';
   const [a,b]=[current,other].sort((x,y)=>x.depth-y.depth);
-  return `${a.depth}bb 和 ${b.depth}bb 幾乎每手牌都打，下注率分別為 ${a.value.toFixed(2)}%、${b.value.toFixed(2)}%。`+
+  return `${a.depth}bb 和 ${b.depth}bb 幾乎每手牌都打，下注頻率分別為 ${a.value.toFixed(2)}%、${b.value.toFixed(2)}%。`+
     `小注率卻從 ${a.group.small.toFixed(2)}% 變成 ${b.group.small.toFixed(2)}%。`+
     `兩桌各剩 ${a.spr.toFixed(2)} 和 ${b.spr.toFixed(2)} 個底池。拿到強牌想打光，試算看看翻牌打小被跟，後面兩條街各要打多大？`;
 }
@@ -129,7 +129,7 @@ function depthPattern(s,stack,current){
     Math.abs(current.value-b.value)-Math.abs(current.value-a.value))[0];
   if(!next)return '';
   const [a,b]=[current,next].sort((x,y)=>x.depth-y.depth);
-  const diff=x=>(x.delta>0?'高 ':'低 ')+Math.abs(x.delta).toFixed(1)+' 個百分點';
+  const diff=x=>(x.delta>0?'高 ':'低 ')+Math.abs(x.delta).toFixed(1)+'%';
   const change=crosses(next)?
     `${a.depth}bb 的${captions[s.metric]}比全牌面${diff(a)}，${b.depth}bb 反而${diff(b)}。`:
     `從 ${a.depth}bb 換到 ${b.depth}bb，${captions[s.metric]}從 ${percent(a.value)} 變成 ${percent(b.value)}。`;
@@ -141,7 +141,7 @@ function depthPattern(s,stack,current){
 export function comparison(s){
   const rows=depths.map(depth=>positions.map(pos=>{
     const entry=get(depth,pos,s.role),group=entry?.groups[s.texture];
-    if(!group)return {depth,pos,missing:depth===10&&pos==='CO'?'不開小':'未收錄'};
+    if(!group)return {depth,pos,missing:depth===10&&pos==='CO'?'不開池':'未收錄'};
     const value=group[s.metric];
     return {depth,pos,group,value,delta:value-entry.groups.all[s.metric],thin:entry.$thinRaise,...price(depth,entry.size)};
   }));

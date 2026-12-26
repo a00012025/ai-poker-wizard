@@ -7,7 +7,7 @@ import {flopCaption,handChoices} from './hand-compare.js';
 
 const cache=new WeakMap();
 const pct=n=>replyPercent(n).toFixed(2)+'%';
-const note='各花色占比取自開池者下這個尺寸後剩下的組數。占比乘上跟注率，四項相加才是整格的跟注率。';
+const note='各花色占比取自開池方下這個尺寸後剩下的組數。占比乘上跟注率，四項相加才是整格的跟注率。';
 const width=n=>(100*n).toFixed(5)+'%';
 
 function invalid(){

@@ -172,10 +172,10 @@ export function replyNote(row){
   if(!price)return '';
   const {paid,cost,refund,final}=price;
   const back=refund?'退回 '+active.at(-1).seat+' 沒人能跟的 '+bb(refund)+'，':'';
-  const cover=!button?'BB 已棄牌。':co===n.depth?'雙方等碼，跟注後輸的一方會被淘汰。':
+  const cover=!button?'BB 已棄牌。':co===n.depth?'雙方對稱碼量，跟注後輸的一方會被淘汰。':
     co<n.depth?'BTN 跟完還剩 '+bb(n.depth-co)+'，有機會淘汰 CO。':
       'CO 有 '+co+'bb，推到 '+n.depth+'bb 就足以讓 BTN 打光。只有 BTN 可能被淘汰。';
-  const baseline=n.mode==='ChipEV'?'':n.mode==='PKO'?'賞金與名次獎金還會改變跟注的價值。':'ICM 下仍要比較跟注和棄牌的獎金期望值。';
+  const baseline=n.mode==='ChipEV'?'':n.mode==='PKO'?'賞金與名次獎金還會改變跟注的價值。':'ICM 下仍要比較跟注和棄牌的獎金 EV。';
   return cover+n.actor+' 已投入 '+paid+'bb，跟注再補 '+bb(cost)+'。'+back+'跟完底池 '+bb(final)+'，'+
     '只看籌碼，攤牌門檻為 '+cost+' ÷ '+final+' ≈ '+ +(cost/final*100).toFixed(2)+'%。'+baseline;
 }
@@ -205,7 +205,7 @@ export function replySteps(row,rows){
   }
   if((role==='back'||role.endsWith('-back'))&&!row.moves.some(e=>e.jam)){
     const push=n.actions.find(a=>raises(a)&&a.jam);
-    return push?[edge(push,get(role.replace(/back$/,'catch')),'SB')]:[{title:'這組解沒有 4bet 全下選項'}];
+    return push?[edge(push,get(role.replace(/back$/,'catch')),'SB')]:[{title:'這組解沒有 4bet jam 選項'}];
   }
   return [];
 }

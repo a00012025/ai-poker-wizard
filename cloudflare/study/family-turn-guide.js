@@ -9,7 +9,7 @@ const paths={
     ['Ks','kings-nuts','BTN 同樣用 A 踢腳，A☘️8🔷 常打，A☘️Q🔷 常過。'],
     ['Ah','kings-pairs','BTN 的 6🔷6☘️ 比 Q🔷Q☘️ 小，權益卻更高。']]],
   pairHigh:['BTN',1.15,[
-    ['6d','paired-six','BB 拿 7☘️6☘️ 中葫蘆，為什麼多半只打兩成池？'],
+    ['6d','paired-six','BB 拿 7☘️6☘️ 中葫蘆，為什麼多半只打 20% 底池？'],
     ['Ah','paired-kicker','BTN 拿 A☘️6♠️，6 用不上，還擋到可能付錢的牌。']]],
   pairLow:['BTN',1.15,[
     ['Jc','paired-jack','BB 拿 T☘️9🔷 常打半池，J8 成了葫蘆反而打小。'],
@@ -40,7 +40,7 @@ const paths={
     ['Ac','kings-deuce','BB 拿 A🔷2🔷，轉 7 打小，轉 A 兩對更大卻全過。']]],
   jack:['BTN',1.15,[
     ['2c','draws-jacks','BTN 拿暗三條 J♠️J☘️ 多半過牌，AA 卻常打超池。'],
-    ['Kh','draws-diamond','BTN 拿 Q🔷2🔷 常打，聽兩頭順的 6♠️4♠️ 卻常過。']]],
+    ['Kh','draws-diamond','BTN 拿 Q🔷2🔷 常打，聽雙頭順的 6♠️4♠️ 卻常過。']]],
   small:['BTN',3.15,[
     ['Ts','draws-straight','BTN 拿 J🔷8☘️ 成最大順，BB 的小順 86 有多少？'],
     ['2h','draws-ten','BTN 拿 T☘️5☘️ 沒中時常打，轉 T♠️ 中頂對反而過。']]]

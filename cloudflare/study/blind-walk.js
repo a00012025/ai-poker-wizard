@@ -42,7 +42,7 @@ function lineText({label,rate,ev}){
 }
 
 export function blindText(data,base){
-  return ['## 盲戰行動樹 · 30bb 小盲拿 66',about,blockerNote,
+  return ['## BvB 行動樹 · 30bb 小盲拿 66',about,blockerNote,
     ...walk(data,initial).map(({title,pot,reach,options,selected,path,blockers})=>
       '- ['+title+']('+base+path.slice('/study'.length)+'.md)　底池 '+pot+'bb'+(reach?'，'+reach:'')+'。'+
       options.map(lineText).join('、')+(selected<0?'':'。往下看'+options[selected].label+'。')+(blockers?blockers.summary+blockers.line:''))].join('\n');
@@ -80,9 +80,9 @@ export function blindWalk(data){
     <h3>把兩條路各走一次</h3>
     <p>${about}</p>
     <div class="blind-controls">
-      ${field('depth','等碼',Object.keys(data.roots),'bb')}
+      ${field('depth','對稱碼量',Object.keys(data.roots),'bb')}
       ${field('hero','位置',['SB','BB'])}
-      ${field('hand','起手牌',classes)}
+      ${field('hand','手牌',classes)}
     </div>
     <div class="blind-status" role="status"></div>
     <details data-blind-grid><summary>用 13×13 範圍圖選牌</summary><div></div></details>
@@ -103,7 +103,7 @@ function range({actor,actions,hands,pot},hand){
   });
   return `<b>${actor} 第一次行動 · 底池 ${pot}bb</b>
     <div class="blind-legend">${legend}</div>
-    <div class="hand-matrix range-actions" role="group" aria-label="${actor} 起手牌">${cells.join('')}</div>
+    <div class="hand-matrix range-actions" role="group" aria-label="${actor} 手牌">${cells.join('')}</div>
     <small>底色是最常用的行動，底下的色條顯示混合比例。空格沒有可用的逐手資料。</small>`;
 }
 

@@ -1,6 +1,6 @@
 export const payoutModels={
-  c30:'ChipEV',i25:'ICM 剩 25%',i15:'ICM 泡沫',ift:'ICM 決賽桌',
-  i25a:'ICM 剩 25% · 非等碼',p25:'PKO 剩 25% · 非等碼'
+  c30:'Chip EV',i25:'ICM 剩 25%',i15:'ICM 泡沫',ift:'ICM 決賽桌',
+  i25a:'ICM 剩 25% · 非對稱碼量',p25:'PKO 剩 25% · 非對稱碼量'
 };
 
 export const payoutStart={spot:'first',seat:'SB',hand:'A5s',metric:'raise',model:'p25'};

@@ -1,4 +1,4 @@
-import {describe,historyText,replay,events,stageText,boardText,inlineCards,optionCards,suits} from './notation.js';
+import {modeLabel,describe,historyText,replay,events,stageText,boardText,inlineCards,optionCards,suits} from './notation.js';
 import {bookTitle,chipBook} from './opening-strategy.js';
 import {actionColor} from './action-colors.js';
 import {icon} from './navigation.js';
@@ -16,7 +16,7 @@ function label(seat){
   if(seat.out)return '棄牌';
   const action=seat.action;
   if(!action)return seat.behind+'bb';
-  if(action.code==='C')return (action.verb==='補盲'?'補到':'跟到')+seat.paid+'bb';
+  if(action.code==='C')return (action.verb==='limp'?'補到':'跟到')+seat.paid+'bb';
   if(action.jam)return '全下'+seat.paid+'bb';
   return action.verb;
 }
@@ -80,7 +80,7 @@ function stackHint(node,peers){
   const {stacks,positions}=node;
   let rest=peers.filter(n=>n.stacks.some((v,i)=>v!==stacks[i]));
   if(!rest.length)return '';
-  if(stacks.every(v=>v===stacks[0]))return '全桌等碼';
+  if(stacks.every(v=>v===stacks[0]))return '全桌對稱碼量';
   const highest=Math.max(...stacks);
   const blindChange=n=>n.stacks.at(-2)!==stacks.at(-2)||n.stacks.at(-1)!==stacks.at(-1);
   if(rest.every(n=>Math.max(...n.stacks)!==highest&&blindChange(n))){
@@ -108,7 +108,7 @@ export function tableChoices(nodes){
     // flop bet or raise that led here, not just the final call.
     const pressure=moves.findLast(a=>a.street===prior.street&&a.code.startsWith('R'))||prior;
     const book=compareBooks&&chipBook(n);
-    const mode=book?'ChipEV '+bookTitle(book):n.mode;
+    const mode=book?'Chip EV '+bookTitle(book):modeLabel(n.mode);
     const phase=stageText(n).split(' · ').slice(1).join(' ');
     const actor=sameDepth?n.actor:n.actor+' '+n.depth+'bb';
     const board=boardText(n.board);

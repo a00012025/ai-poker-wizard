@@ -11,7 +11,7 @@ const roots={
   near:['s17657','i25a','t10246','t11623','t11617'],
   far:['s17636','t9572','t9524','t11588','t11601'],
 };
-const stages=['ChipEV','剩 25%','剩 18%','剩 16%','剩 15.2%'];
+const stages=['Chip EV','剩 25%','剩 18%','剩 16%','剩 15.2%'];
 export const five=(track,spot,chip)=>roots[track].map((root,i)=>i===0&&chip?chip:root+'-'+spot);
 
 export function progression(label,ids,read,insight,color){

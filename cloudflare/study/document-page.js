@@ -2,7 +2,7 @@ import {layout} from './layout.js';
 import {themeColor} from '../theme.js';
 import {escapeHtml,seoHead} from '../seo.js';
 
-const DEFAULT_STUDY_DESCRIPTION='依序學習 MTT 等碼開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。';
+const DEFAULT_STUDY_DESCRIPTION='依序學習 MTT 對稱碼量開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。';
 
 export function documentContent(doc,{demoteHeadings=false,htmlLinks=false}={}){
   const source=htmlLinks

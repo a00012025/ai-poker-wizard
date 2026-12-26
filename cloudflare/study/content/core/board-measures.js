@@ -8,7 +8,7 @@ import reports from '../../matchups.json' with {type:'json'};
 import {lookup} from '../../matchups.js';
 
 export function scene(topic,slug,id,combo,refs,{tags,...article}){
-  return dealLesson(id,combo,refs,{id:'core-board-'+slug,topic,tags:['翻牌','ChipEV',...tags],...article});
+  return dealLesson(id,combo,refs,{id:'core-board-'+slug,topic,tags:['翻牌','Chip EV',...tags],...article});
 }
 
 export const percent=rate=>+(rate*100).toFixed(2);

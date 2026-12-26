@@ -18,10 +18,10 @@ const start=['approach','near','HJ','250','33','raise','chip'];
 export function metricName(metric,node){
   if(metric!=='call')return metrics[metric];
   if(node.actions.some(a=>a.code==='X'))return '過牌';
-  return node.actor==='SB'&&!node.line[0].includes('R')?'補盲':'跟注';
+  return node.actor==='SB'&&!node.line[0].includes('R')?'limp':'跟注';
 }
-export const stepName=step=>step==='chip'?'ChipEV':(+step/10)+'%';
-export const stageLabel=step=>step==='chip'?'ChipEV':'剩 '+step+' 人（'+stepName(step)+'）';
+export const stepName=step=>step==='chip'?'Chip EV':(+step/10)+'%';
+export const stageLabel=step=>step==='chip'?'Chip EV':'剩 '+step+' 人（'+stepName(step)+'）';
 
 const order=key=>{
   const i=['UTG','UTG+1','LJ','HJ','CO','BTN','SB'].indexOf(key);
@@ -29,7 +29,7 @@ const order=key=>{
   return i>=0?i:key.startsWith('BB-BTN4')?30:key.startsWith('BTN-')?20:10;
 };
 
-// This tool only compares a fixed table. The ChipEV reference may offer a
+// This tool only compares a fixed table. The Chip EV reference may offer a
 // different set of prices. Prefer the single-size version whenever we have it.
 let index;
 function allTracks(){

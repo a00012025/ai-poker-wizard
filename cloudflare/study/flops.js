@@ -6,13 +6,13 @@ import {fineRate,rareRaiseNote} from './report-warning.js';
 import {depths,positions,get,captions,comparison,studyCaption,boardExamples,exampleNote,turnSizing} from './flop-comparison.js';
 
 export const families = {
-  trips:"三條", pairHigh:"高疊對", pairLow:"低疊對", mono:"三同花",
+  trips:"三條", pairHigh:"高疊牌面", pairLow:"低疊牌面", mono:"同花面",
   run:"三連", gap1:"單缺口", gap2:"雙缺口", broad:"多高張",
-  aceDry:"單 A 彩虹", aceWet:"單 A 兩同花", king:"單 K / Q", jack:"單 J / T", small:"低張散面",
+  aceDry:"單 A 彩虹", aceWet:"單 A 聽花面", king:"單 K / Q", jack:"單 J / T", small:"低張散面",
 };
 export const textures = {
-  all:"全牌面", rainbow:"彩虹", two:"兩同花", mono:"三同花",
-  A:"A 高", KQ:"K / Q 高", JT:"J / T 高", low:"9 高以下",
+  all:"全牌面", rainbow:"彩虹", two:"聽花面", mono:"同花面",
+  A:"A high", KQ:"K / Q high", JT:"J / T high", low:"9 高以下",
   paired:"一對", trips:"三條", straight:"可成順", other:"無對無順",
 };
 // Every family is a subset of its selected feature. For the reverse jump
@@ -43,24 +43,24 @@ const decision = s => s.role==='ip'?'BB 過牌後 '+s.pos+' 下注':'BB 對 '+s.
 
 function explanation({metric,texture},groups){
   const g=groups[texture],{all}=groups;
-  if(texture==='all')return `同一桌，A 高面的${captions[metric]}是 ${shortPct(groups.A[metric])}，9 高以下是 ${shortPct(groups.low[metric])}。兩組都包含疊對和三同花。`;
+  if(texture==='all')return `同一桌，A high 牌面的${captions[metric]}是 ${shortPct(groups.A[metric])}，9 高以下是 ${shortPct(groups.low[metric])}。兩組都包含疊牌面和同花面。`;
   const delta=+(g[metric]-all[metric]).toFixed(2);
-  const change=Math.abs(delta)<.05?'和全部翻牌的平均相差不到 0.05 個百分點。':
-    `比全部翻牌的平均${delta>0?'高':'低'} ${+Math.abs(delta).toFixed(1)} 個百分點。`;
+  const change=Math.abs(delta)<.05?'和全部翻牌的平均相差不到 0.05%。':
+    `比全部翻牌的平均${delta>0?'高':'低'} ${+Math.abs(delta).toFixed(1)}%。`;
   const small=g.small-all.small;
   const large=g.bet-all.bet-small;
   if(metric==='small'){
-    if(g.bet>0&&g.bet<1)return change+`總下注率只有 ${pct(g.bet)}，四捨五入會影響小注占所有下注的比例。`;
-    return change+(g.bet>0?`只看這組有下注的牌，約 ${shortPct(100*g.small/g.bet)} 用四成池以內的小注。`:'整組平均下注率接近零，無法比較各種尺寸的占比。');
+    if(g.bet>0&&g.bet<1)return change+`總下注頻率只有 ${pct(g.bet)}，四捨五入會影響小注占所有下注的比例。`;
+    return change+(g.bet>0?`只看這組有下注的牌，約 ${shortPct(100*g.small/g.bet)} 用 40% 底池以內的小注。`:'整組平均下注頻率接近零，無法比較各種尺寸的占比。');
   }
   if(metric==='eq'){
-    if(Math.abs(g.bet-all.bet)<.1)return change+'這組的總下注率則與全部翻牌相近。';
-    return change+`這組的總下注率${(g.bet-all.bet)*delta<0?'反而':'則'}比較${g.bet>all.bet?'高':'低'}。可以切到下注率，對照兩種排序。`;
+    if(Math.abs(g.bet-all.bet)<.1)return change+'這組的總下注頻率則與全部翻牌相近。';
+    return change+`這組的總下注頻率${(g.bet-all.bet)*delta<0?'反而':'則'}比較${g.bet>all.bet?'高':'低'}。可以切到下注頻率，對照兩種排序。`;
   }
-  if(small>.1&&large<-.1)return change+'小注變多，超過四成池的下注卻變少。';
-  if(small<-.1&&large>.1)return change+'小注變少，超過四成池的下注卻變多。';
+  if(small>.1&&large<-.1)return change+'小注變多，超過 40% 底池的下注卻變少。';
+  if(small<-.1&&large>.1)return change+'小注變少，超過 40% 底池的下注卻變多。';
   if(Math.abs(delta)<.1)return change+'再比較組內的極端牌面，看看平均背後的差距。';
-  return change+`變化較大的是${Math.abs(small)>Math.abs(large)?'四成池以內的小注':'超過四成池的下注'}。`;
+  return change+`變化較大的是${Math.abs(small)>Math.abs(large)?'40% 底池以內的小注':'超過 40% 底池的下注'}。`;
 }
 
 const groupLabels=s=>s.mode==='families'?families:textures;
@@ -80,8 +80,8 @@ function controls(s,table){
   });
   const fields=[
     ['mode','分類',[['families','13 組牌面'],['cuts','按特徵看']]],
-    ['role','行動者',[['ip','開池者 c-bet'],['bb','BB 領打']]],
-    ['metric','指標',[['bet','下注率'],['small','小注率'],['eq','Equity']]]
+    ['role','行動者',[['ip','開池方 c-bet'],['bb','BB 領打']]],
+    ['metric','指標',[['bet','下注頻率'],['small','小注率'],['eq','Equity']]]
   ];
   const switches=fields.map(([key,label,choices])=>
     `<div class="fr-tabs" role="group" aria-label="${label}">${choices.map(([k,t])=>control(s,key,k,t)).join('')}</div>`);
@@ -89,9 +89,9 @@ function controls(s,table){
     <div class="fr-line">
       <label>開池位置<select data-seat aria-label="開池位置">${table.rows[depths.indexOf(s.depth)].map(
         x=>option(x.pos,x.pos,x.pos===s.pos,x.missing)).join('')}</select></label>
-      <label>有效碼量<select data-stack aria-label="有效碼量">${table.stack.map(
+      <label>有效籌碼<select data-stack aria-label="有效籌碼">${table.stack.map(
         x=>option(x.depth,x.depth+'bb',x.depth===s.depth,x.missing)).join('')}</select></label>
-      <label>${s.mode==='families'?'牌面家族':'牌面特徵'}<select data-group>${categories.join('')}</select></label>
+      <label>${s.mode==='families'?'翻牌類型':'牌面特徵'}<select data-group>${categories.join('')}</select></label>
     </div>
     ${switches.join('')}
   </div>`;
@@ -104,7 +104,7 @@ function overview(s){
   const actor=s.role==='ip'?s.pos:'BB';
   const pairs=metric==='eq'?
     [[actor,g.eq],[s.role==='ip'?'BB':s.pos,100-g.eq]]:
-    [['小注',g.small],['超過四成池',g.bet-g.small],['過牌',100-g.bet]];
+    [['小注',g.small],['超過 40% 底池',g.bet-g.small],['過牌',100-g.bet]];
   const progress=pairs.map(([,v])=>`<b style="width:${v}%"></b>`).join('');
   return `<section class="fr-overview" data-measure="${metric}" aria-live="polite" tabindex="-1">
     <div class="fr-focus">
@@ -117,7 +117,7 @@ function overview(s){
       <div class="fr-stack" aria-hidden="true">${progress}</div>
       <div class="fr-key">${pairs.map(([label,v])=>`<span>${label} ${shortPct(v)}</span>`).join('')}</div>
       <p>${explanation(s,entry.groups)}</p>
-      <small>${metric==='eq'?'以雙方在這一步行動前的範圍，計算一路攤牌的權益。':'小注不超過四成池。每個比例都以輪到 '+actor+' 時的完整範圍計算。'}</small>
+      <small>${metric==='eq'?'以雙方在這一步行動前的範圍，計算一路攤牌的權益。':'小注不超過 40% 底池。每個比例都以輪到 '+actor+' 時的完整範圍計算。'}</small>
       ${families[s.texture]&&s.texture!==s.familyKey?`<a class="fr-learn" href="#family-${s.texture}">${s.depth===30&&s.pos==='BTN'&&s.role==='ip'?'':'改看 '}30bb，BB 過牌後 BTN 怎麼打？&nbsp;→</a>`:''}
     </div>
     ${examples(s,entry,g)}
@@ -132,7 +132,7 @@ function rowButton(value,name,v,active,max,baseline){
 }
 
 function groupScope({mode,texture},groups){
-  if(mode==='cuts')return '花色、最高牌和點數結構分開統計。同一面可以同時是 A 高、兩同花和疊對。';
+  if(mode==='cuts')return '花色、最高牌和點數結構分開統計。同一面可以同時是 A high、聽花面和疊牌面。';
   const feature=featureFor[texture];
   if(feature===texture)return '每張翻牌只分到一組。想分開看花色和點數，切換到「按特徵看」。';
   return `${families[texture]}的 ${groups[texture].n} 類都算在「${textures[feature]}」的 ${groups[feature].n.toLocaleString('en-US')} 類裡。切換到「按特徵看」就能放在一起比較。`;
@@ -173,7 +173,7 @@ function heatSpot(cell,{current,lo,hi}){
   const tone=Math.round((value-lo)*6/(hi-lo));
   const selected=cell===current;
   const marked=depth===current.depth||pos===current.pos;
-  const label=name+' · '+pct(value)+(thin?' · 翻前開小不到 1%':'');
+  const label=name+' · '+pct(value)+(thin?' · 翻前開池不到 1%':'');
   return `<td><button type="button" ${key} aria-pressed="${selected}" title="${label}" aria-label="${label}"
     data-tone="${tone}" ${marked?'data-guide':''} ${thin?'data-rare':''} tabindex="${selected?0:-1}">
     <span>${shortPct(value).slice(0,-1)}</span></button></td>`;
@@ -181,7 +181,7 @@ function heatSpot(cell,{current,lo,hi}){
 
 function comparisons(s,table){
   const {rows,lo,hi,thin,current}=table;
-  const name=titleOf(s)+' · '+(s.role==='ip'?'開池者':'大盲')+captions[s.metric];
+  const name=titleOf(s)+' · '+(s.role==='ip'?'開池方':'大盲')+captions[s.metric];
   const scale=Array.from({length:7},(_,i)=>`<i data-tone="${i}"></i>`).join('');
   return `<section class="fr-comparison">
     <h3>${name}</h3>
@@ -196,15 +196,15 @@ function comparisons(s,table){
       </tr>`).join('')}</tbody>
     </table>
     <output aria-live="polite">${s.depth}bb · ${s.pos} 對 BB　${captions[s.metric]} ${pct(current.value)}</output>
-    <small>色塊越亮，數值越高。10bb 的 CO 只會全下或棄牌，沒有小開後 BB 跟注的翻牌。</small>
-    ${thin.map(x=>`<small class="fr-rare">${x===current?'這次開小的頻率不到 1%，先單獨看這一桌。':thinMessage(x)}</small>`).join('')}
+    <small>色塊越亮，數值越高。10bb 的 CO 只會全下或棄牌，沒有開池後 BB 跟注的翻牌。</small>
+    ${thin.map(x=>`<small class="fr-rare">${x===current?'這次開池的頻率不到 1%，先單獨看這一桌。':thinMessage(x)}</small>`).join('')}
   </section>`;
 }
 
 function examples(s,entry,g){
   const rows=boardExamples(g);
   const gap=g.max.bet-g.min.bet;
-  const heading=gap<.05?'這組的總下注率幾乎一樣':`同一組，總下注率相差 ${gap.toFixed(1)} 個百分點`;
+  const heading=gap<.05?'這組的總下注頻率幾乎一樣':`同一組，總下注頻率相差 ${gap.toFixed(1)}%`;
   return `<section class="fr-examples">
     <h3>${heading}</h3>
     <small>${decision(s)}的比例。點選牌面看原解。</small>
@@ -220,7 +220,7 @@ function examples(s,entry,g){
 function detail(s){
   const entry=get(s.depth,s.pos,s.role);
   const g=entry.groups[s.texture];
-  const exact=[['總下注',g.bet],['小注',g.small],['超過四成池',g.bet-g.small],['過牌',100-g.bet],['Equity',g.eq]];
+  const exact=[['總下注',g.bet],['小注',g.small],['超過 40% 底池',g.bet-g.small],['過牌',100-g.bet],['Equity',g.eq]];
   const next=families[s.texture]||s.texture==='all';
   const metric=s.metric==='bet'?'':'/'+s.metric;
   const links=`#matchups/${s.depth}/SRP/${s.pos}/BB/${s.role==='bb'?'oop':'ip'}/${s.texture}${metric}`;
@@ -228,7 +228,7 @@ function detail(s){
     <details data-part="exact"><summary>精確數值與 EV</summary>
       <dl>${exact.map(([key,v])=>`<dt>${key}</dt><dd>${pct(v)}</dd>`).join('')}
         <dt>EV</dt><dd>${g.ev.toFixed(3)}bb</dd></dl>
-      <small>超過四成池的下注包含全下。報表沒有另外拆出全下率。EV 是行動者在這組牌面的範圍平均。</small>
+      <small>超過 40% 底池的下注包含全下。報表沒有另外拆出全下率。EV 是行動者在這組牌面的範圍平均。</small>
     </details>
     ${next?`<a class="fr-learn" href="${links}">保留牌面，換底池比較 →</a>`:''}
     ${share(flopPath(s))}
@@ -237,19 +237,19 @@ function detail(s){
 
 function reveal() {
   const {mono,rainbow} = get(30,"BTN","ip").groups;
-  return `<p>30bb 時，BTN 的平均 equity 從彩虹面的 ${pct(rainbow.eq)} 降到三同花的 ${pct(mono.eq)}，c-bet 頻率卻從 ${pct(rainbow.bet)} 升到 ${pct(mono.bet)}。</p>
-    <p>多出來的下注用在哪個尺寸？四成池以內的小注，從彩虹面的 ${pct(rainbow.small)} 增加到三同花的 ${pct(mono.small)}。超過四成池的下注卻從 ${pct(rainbow.bet-rainbow.small)} 降到 ${pct(mono.bet-mono.small)}。所以三同花雖然打得更頻繁，大注反而用得更少。</p>
+  return `<p>30bb 時，BTN 的平均 equity 從彩虹面的 ${pct(rainbow.eq)} 降到同花面的 ${pct(mono.eq)}，c-bet 頻率卻從 ${pct(rainbow.bet)} 升到 ${pct(mono.bet)}。</p>
+    <p>多出來的下注用在哪個尺寸？40% 底池以內的小注，從彩虹面的 ${pct(rainbow.small)} 增加到同花面的 ${pct(mono.small)}。超過 40% 底池的下注卻從 ${pct(rainbow.bet-rainbow.small)} 降到 ${pct(mono.bet-mono.small)}。所以同花面雖然打得更頻繁，大注反而用得更少。</p>
     `;
 }
 
 function lesson() {
   const {low,A} = get(30,"BTN","ip").groups;
   const bb = get(30,"BTN","bb").groups;
-  return `<h3>K❤️7❤️3❤️ 上拿 AQ，帶不帶紅心差多少？</h3><p>A❤️Q☘️ 跟 A♠️Q☘️ 現在都是 A 高。A❤️Q☘️ 再來一張紅心就能做出最大的同花，還擋住 BB 所有帶 A❤️ 的成花。A♠️Q☘️ 被過牌加注，既沒擋住這批強牌，又不能靠轉牌一張紅心反超。要比較兩手牌的下注頻率，可以打開這一面的原解，分別看帶 A❤️ 和不帶 A❤️ 的 AQ。</p>
-    <p>彩虹面可能有疊對，三同花不可能有。想單獨比較花色的影響，可以把 K❤️7❤️3❤️ 換成 K❤️7🔷3☘️，讓三張牌的點數維持不變。</p>
+  return `<h3>K❤️7❤️3❤️ 上拿 AQ，帶不帶紅心差多少？</h3><p>A❤️Q☘️ 跟 A♠️Q☘️ 現在都是 A high。A❤️Q☘️ 再來一張紅心就能做出最大的同花，還擋住 BB 所有帶 A❤️ 的成花。A♠️Q☘️ 被過牌加注，既沒擋住這批強牌，又不能靠轉牌一張紅心反超。要比較兩手牌的下注頻率，可以打開這一面的原解，分別看帶 A❤️ 和不帶 A❤️ 的 AQ。</p>
+    <p>彩虹面可能有疊牌面，同花面不可能有。想單獨比較花色的影響，可以把 K❤️7❤️3❤️ 換成 K❤️7🔷3☘️，讓三張牌的點數維持不變。</p>
     <h3>換到大盲，什麼時候該先向高張收錢？</h3>
-    <p>同樣是 30bb，BB 過牌後，BTN 在 A 高面平均下注 ${pct(A.bet)}，9 高以下只打 ${pct(low.bet)}。如果 BB 拿一對，想靠過牌加注打掉兩張高牌，碰到後一組就更常遇到 BTN 跟著過牌，免費看轉牌。</p>
-    <p>回頭看 BB 的第一個行動，A 高面領打 ${pct(bb.A.bet)}，9 高以下則是 ${pct(bb.low.bet)}。在低張面先打小注，有機會讓兩張高牌付錢或放棄追牌。實戰拿到底對，還得看對手會拿哪些高張過牌、哪些面對小注願意蓋，才能判斷搶先下注有沒有好處。</p>`;
+    <p>同樣是 30bb，BB 過牌後，BTN 在 A high 牌面平均下注 ${pct(A.bet)}，9 高以下只打 ${pct(low.bet)}。如果 BB 拿一對，想靠過牌加注打掉兩張高牌，碰到後一組就更常遇到 BTN check back，免費看轉牌。</p>
+    <p>回頭看 BB 的第一個行動，A high 牌面領打 ${pct(bb.A.bet)}，9 高以下則是 ${pct(bb.low.bet)}。在低張面先打小注，有機會讓兩張高牌付錢或放棄追牌。實戰拿到底對，還得看對手會拿哪些高張過牌、哪些面對小注願意蓋，才能判斷搶先下注有沒有好處。</p>`;
 }
 
 export function flopPreset(parts){
@@ -322,30 +322,30 @@ export function flopText(parts,{embedded=false}={}){
   const examples=boardExamples(g);
   return [
     `# 翻牌報表 · ${labels[texture]} · ${depth}bb ${pos} 對 BB · ${actor}`,
-    'GTO Wizard MTT ChipEV 八人等碼，前注合計 1bb。'+studyCaption(s,table.current),
+    'GTO Wizard MTT Chip EV 8 人桌對稱碼量，前注合計 1bb。'+studyCaption(s,table.current),
     rareRaiseNote(entry.$thinRaise),
     `這組牌面有 ${g.n.toLocaleString('en-US')} 類、${g.count.toLocaleString('en-US')} 種實體翻牌。`+
       `${labels[texture]}的${captions[metric]}為 ${pct(g[metric])}。`+explanation(s,entry.groups),
     `## ${depth}bb 各開池位置 · ${metricNames[metric]}`,
-    (role==='bb'?'每欄都看 BB 面對該位置開池時，翻牌第一個行動的策略。':'每欄是開池者看到 BB 過牌後的決策。')+
-      (mode==='families'?'13 組互斥，依序優先歸入三條、疊對、三同花、可成順、高張及其餘類別。':'不同分類有交集，不能跨分類相加。')+groupScope(s,entry.groups),
+    (role==='bb'?'每欄都看 BB 面對該位置開池時，翻牌第一個行動的策略。':'每欄是開池方看到 BB 過牌後的決策。')+
+      (mode==='families'?'13 組互斥，依序優先歸入三條、疊牌面、同花面、可成順、高張及其餘類別。':'不同分類有交集，不能跨分類相加。')+groupScope(s,entry.groups),
     markdown(['牌面','類數','實體數',...positions],matrixRows),
     table.sameDepth,
     `## 固定${labels[texture]}，比較位置與碼量 · ${metricNames[metric]}`,
-    markdown(['等碼',...positions],heat),
-    '— 代表沒有這份報表。10bb 的 CO 只會全下或棄牌，沒有小開後 BB 跟注的翻牌。',
+    markdown(['對稱碼量',...positions],heat),
+    '— 代表沒有這份報表。10bb 的 CO 只會全下或棄牌，沒有開池後 BB 跟注的翻牌。',
     ...table.thin.map(thinMessage),
     `## 固定 ${pos} 對 BB，對照不同碼量的${labels[texture]}策略`,
     table.sameSeat,
-    markdown(['等碼','開池','SPR','下注','小注','其餘下注','過牌','Equity','EV bb'],lines),
+    markdown(['對稱碼量','開池','SPR','下注','小注','其餘下注','過牌','Equity','EV bb'],lines),
     turnSizing(table.current),
-    '小注指底池 40% 以內的下注，已經計入總下注。其餘下注包含全下，報表未另列全下率。各行動比例都以走到這一步的完整範圍為分母。換碼量時，開池尺寸和翻前範圍也會變。EV 是行動者整個範圍的期望值。要算單手牌選錯行動的損失，得比較該手牌各行動的 EV。',
-    `## ${depth}bb 的組內下注率例子`,
+    '小注指底池 40% 以內的下注，已經計入總下注。其餘下注包含全下，報表未另列全下率。各行動比例都以走到這一步的完整範圍為分母。換碼量時，開池尺寸和翻前範圍也會變。EV 是行動者整個範圍的 EV。要算單手牌選錯行動的損失，得比較該手牌各行動的 EV。',
+    `## ${depth}bb 的組內下注頻率例子`,
     exampleNote(g),
-    markdown(['相對位置','牌面','總下注','只扣公牌後可檢查的底牌','來源'],examples.map(x=>[
+    markdown(['相對位置','牌面','總下注','只扣公共牌後可檢查的底牌','來源'],examples.map(x=>[
       x.label,boardText(x.board),pct(x.bet),x.clue,'[GTO Wizard 原解]('+entry.url.replace('BOARD',x.board)+')'
     ])),
-    '每份完整報表用 1,755 類翻牌按花色組合數還原 22,100 種等權翻牌，未額外按翻前手牌移除或 BB 過牌率加權。BB 領打和 IP 下注位於不同決策點，不能直接相加。小於 0.005% 的頻率可能顯示為 0.00%。',
+    '每份完整報表用 1,755 類翻牌按組合數還原 22,100 種等權翻牌，未額外按翻前手牌移除或 BB 過牌率加權。BB 領打和 IP 下注位於不同決策點，不能直接相加。小於 0.005% 的頻率可能顯示為 0.00%。',
     embedded?flopLink(s,'完整報表與同桌比較'):readingChoices(s,table),
     !embedded&&families[texture]&&`[讀${families[texture]}的教學 · 30bb BTN 對 BB](${studyBase}lesson/family-${texture}.md)`,
     '[互動翻牌報表]('+studyBase+flopPath(s)+') · [全部牌面與對局索引]('+studyBase+'index/flops.md)'
@@ -354,10 +354,10 @@ export function flopText(parts,{embedded=false}={}){
 
 function method(current){
   return `<details data-part="method"><summary>統計怎麼算？</summary>
-    <p>GTO Wizard MTT ChipEV 八人等碼，前注合計 1bb。翻牌底池是兩筆開池金額，加上小盲的 0.5bb 和前注。後手除以底池得到 SPR。換碼量時，開池尺寸和翻前範圍也可能改變。</p>
+    <p>GTO Wizard MTT Chip EV 8 人桌對稱碼量，前注合計 1bb。翻牌底池是兩筆開池金額，加上小盲的 0.5bb 和前注。後手除以底池得到 SPR。換碼量時，開池尺寸和翻前範圍也可能改變。</p>
     <p>${turnSizing(current)}</p>
-    <p>每份報表涵蓋完整的 1,755 類翻牌，依花色組合數還原成 22,100 種等權翻牌。沒有另外按翻前手牌擋住哪些公牌，或 BB 在各面過牌的機率調整權重。BB 領打和 IP 面對過牌下注是兩個決策，頻率不能直接相加。EV 指行動者當下整個範圍的期望值。要看選錯動作損失多少 bb，得比較同一手牌各行動的 EV。</p>
-    <p>13 組互斥分類依序比對，第一個符合就停止。先取三條、TT 以上疊對、99 以下疊對，再取三同花。其餘點數若落在連續 3、4、5 格內，分別叫三連、單缺口、雙缺口，A 能當 1 或 14。接著取至少兩張 T 以上的牌面。剩下按最高牌分組，單 A 再按花色拆分。</p>
+    <p>每份報表涵蓋完整的 1,755 類翻牌，依組合數還原成 22,100 種等權翻牌。沒有另外按翻前手牌擋住哪些公共牌，或 BB 在各面過牌的機率調整權重。BB 領打和 IP 面對過牌下注是兩個決策，頻率不能直接相加。EV 指行動者當下整個範圍的 EV。要看選錯動作損失多少 bb，得比較同一手牌各行動的 EV。</p>
+    <p>13 組互斥分類依序比對，第一個符合就停止。先取三條、TT 以上疊牌面、99 以下疊牌面，再取同花面。其餘點數若落在連續 3、4、5 格內，分別叫三連、單缺口、雙缺口，A 能當 1 或 14。接著取至少兩張 T 以上的牌面。剩下按最高牌分組，單 A 再按花色拆分。</p>
     <p>交叉切面則是花色、最高牌、點數結構各自分組。可成順表示不重複的三個點數能用兩張底牌補成順，含 A2345。分組之間有交集，單一維度內才可加總樣本。小於 0.005% 可能顯示為 0.00%。</p>
   </details>`;
 }
@@ -366,7 +366,7 @@ function explore(state){
   const table=comparison(state);
   const warning=rareRaiseNote(table.current.thin);
   return `<header>
-    <small><span>單加注底池　·　</span>八人等碼　·　ChipEV</small>
+    <small><span>單次加注底池　·　</span>8 人桌對稱碼量　·　Chip EV</small>
     <h2>翻牌報表</h2>
   </header>
   <div class="fr-grid">
@@ -383,7 +383,7 @@ function explore(state){
     ${ranking(state)}
     ${detail(state)}
   </div>
-  <details data-part="lesson"><summary>30bb，BTN 為什麼在三同花比彩虹面更常下注？</summary>${reveal()}${inlineCards(lesson())}</details>
+  <details data-part="lesson"><summary>30bb，BTN 為什麼在同花面比彩虹面更常下注？</summary>${reveal()}${inlineCards(lesson())}</details>
   ${method(table.current)}`;
 }
 

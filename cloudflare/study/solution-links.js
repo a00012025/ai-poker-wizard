@@ -14,7 +14,7 @@ function inCourse(n){
 }
 
 function decisionName(n){
-  return n.line[0].split('-').every(a=>!a||a==='F')?n.actor+' 第一家進池':historyText(n);
+  return n.line[0].split('-').every(a=>!a||a==='F')?n.actor+' 第一家入池':historyText(n);
 }
 
 // The directory only needs names and links. Keep the solver order, include

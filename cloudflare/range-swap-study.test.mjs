@@ -7,7 +7,7 @@ import {articleText} from './study/documents.js';
 function lesson(board='Ah6d3c',depth=80,hand='KQs'){
   const entry=articleById.get('open-middle');
   const [from,to]=['lj','btn'].map(seat=>'srp'+depth+'-'+seat+'-bb-'+board+'-X');
-  const section={title:'換掉同一手的下注率',paragraphs:['先看組數','再看頻率','把結果加總'],rangeSwap:{from,to,hand}};
+  const section={title:'換掉同一手的下注頻率',paragraphs:['先看組數','再看頻率','把結果加總'],rangeSwap:{from,to,hand}};
   return {...entry,lesson:{...entry.lesson,openingStudy:undefined,sections:[section]}};
 }
 
@@ -20,7 +20,7 @@ test('HTML and copied Markdown place three steps and five signed examples betwee
     assert.ok(b>a&&a>0);
     const middle=text.slice(a,b);
     for(const term of ['A❤️6🔷3☘️','80bb','6.1bb','BB','56','266.624','114','652.848',
-      '71.40%','86.22%','86.67%','+14.82','+0.45','試算','重新求解','百分點',
+      '71.40%','86.22%','86.67%','+14.82%','+0.45%','試算','重新求解',
       '30.375%','95.325%','72.37%','71.57%','72.54%','70.58%','+0.974','0.576','+0.172','+1.144','−0.467','−0.816']){
       assert.ok(middle.includes(term),term);
     }

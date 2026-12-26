@@ -2,20 +2,20 @@
 // from the catalogue, so inserting a worked example does not break a saved link.
 const outlines={
   rfi:[
-    ['rfi','開池位置','從 UTG 到 BTN，身後還有幾個人？'],
-    ['rfi-deep','改變碼量','碼量和尺寸怎麼影響邊界牌？'],
+    ['rfi','開池位置','從 UTG 到 BTN，後面還有幾個人？'],
+    ['rfi-deep','改變碼量','碼量和尺寸怎麼影響邊緣牌？'],
     ['single-low-connectors','深碼選牌','從同花小牌看到 200bb 的開池範圍'],
     ['opening-early-low','比較兩套解','換一個開池尺寸，哪些牌要一起改？'],
   ],
   'short-rfi':[
-    ['short-rfi','小開或推','從 25bb 到 2bb，還有多少棄牌空間？'],
-    ['short-rfi-ace-nine','被推以後','小開後能不能接，會改變第一步嗎？'],
-    ['single-kicker','換位與換碼','短碼的 A 高和小對子怎麼分配？'],
+    ['short-rfi','開池或推','從 25bb 到 2bb，還有多少棄牌空間？'],
+    ['short-rfi-ace-nine','被推以後','開池後能不能接，會改變第一步嗎？'],
+    ['single-kicker','換位與換碼','短碼的 A high 和小對子怎麼分配？'],
   ],
   open:[
     ['open','平跟或加注','先看誰開池，決定跟注要留下哪些牌'],
     ['defence-sb-depth','小盲的選擇','小盲面對 CO，哪些牌值得直接推？'],
-    ['field-seats','前中位進池','身後還有幾家可能再加注？'],
+    ['field-seats','前中位入池','後面還有幾家可能再加注？'],
     ['field-first','短碼再加注','20bb 以內，3bet 還要不要留後手？'],
     ['structure-button-shift','籌碼加深','BTN 和小盲的 3bet 範圍怎麼變？'],
   ],
@@ -27,28 +27,28 @@ const outlines={
   ],
   squeeze:[
     ['squeeze','多一家平跟','跟注的人多了，誰有機會擠壓？'],
-    ['squeeze-sixes','擠壓尺寸','留後手還是直接全下？'],
+    ['squeeze-sixes','擠壓尺寸','留後手還是直接推？'],
     ['squeeze-king-nine','遇到擠壓','已經付過一次，該補多少跟到底？'],
     ['field-squeeze-eight','身後的威脅','小盲先跟再加，其他人怎麼應對？'],
   ],
   'bvb-preflop':[
-    ['bvb-preflop','小盲先行','小盲補盲、開池或直接推，大盲怎麼選？'],
-    ['bvb-limp-back','補盲後被加注','小盲先補再加，能讓大盲放棄哪些牌？'],
-    ['bvb-deep-deuces','深碼補盲','打到 80bb，跟注和再加注要怎麼分？'],
+    ['bvb-preflop','小盲先行','小盲 limp、開池或直接推，大盲怎麼選？'],
+    ['bvb-limp-back','limp 後被加注','小盲先補再加，能讓大盲放棄哪些牌？'],
+    ['bvb-deep-deuces','深碼 limp','打到 80bb，跟注和再加注要怎麼分？'],
     ['bvb-three-bet','小盲直接開池','大盲對開池，哪些牌跟注，哪些牌 3bet？'],
     ['bvb-four-bet','面對 3bet','小盲被加注，哪些牌能一路打到全下？'],
   ],
   'final-table':[
     ['final-table','誰能淘汰誰','大碼、短碼和後面兩盲的位置'],
-    ['final-depth-ten','全桌等碼','決賽桌還剩八人，均碼改變了什麼？'],
+    ['final-depth-ten','全桌對稱碼量','決賽桌還剩八人，均碼改變了什麼？'],
   ],
   'final-catch':[
     ['final-catch','跟注門檻','先看需要的勝率，再決定要跟或推'],
-    ['final-button-blinds','按鈕對兩盲','BTN 改了開池的方式，兩盲怎麼調整？'],
+    ['final-button-blinds','BTN 對兩盲','BTN 改了開池的方式，兩盲怎麼調整？'],
   ],
   'ip-blinds':[
-    ['ip-blinds','位置與牌面','開池者怎麼讀大盲過牌的範圍？'],
-    ['ace-caller','A 高面','頂對很多，下注就該更多嗎？'],
+    ['ip-blinds','位置與牌面','開池方怎麼讀大盲過牌的範圍？'],
+    ['ace-caller','A high 牌面','頂對很多，下注就該更多嗎？'],
     ['middle-deep-overpair','低牌與順子','超對想打多大，對手又有幾組順子？'],
   ],
   'blinds-ip':[
@@ -63,7 +63,7 @@ const outlines={
   ],
   'turn-xx':[
     ['turn-xx','過牌的範圍','兩家都沒下注，手裡還有哪些牌？'],
-    ['turn-check-reach','轉牌誰先打','大盲能先收錢，還是等開池者補打？'],
+    ['turn-check-reach','轉牌誰先打','大盲能先收錢，還是等開池方補打？'],
   ],
   'turn-bc':[
     ['turn-bc','第二槍','換碼量和位置，誰願意繼續付錢？'],

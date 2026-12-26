@@ -24,10 +24,10 @@ export function postGrid(node,key,rank){
     ${options.map(r=>`<option value="${r}" ${active===r?'selected':''}>含 ${r} 的牌 · ${reach.filter(h=>h.includes(r)).length} 種</option>`).join('')}
   </select></label>`;
   return `<div class="ev-head">${node.actor} 到這裡還有哪些牌？</div>
-    <small>收錄 ${reach.length} 種起手牌，按到達組合數加權。底色看最高頻行動，色條看混合比例。斜線格缺少樣本。</small>
+    <small>收錄 ${reach.length} 種手牌，按到達組合數加權。底色看最高頻行動，色條看混合比例。斜線格缺少樣本。</small>
     <div class="ev-legend">${legend}</div>${select}
     <div class="post-tendency" aria-live="polite">${tendency(node,active)}</div>
-    <div class="ev-hands ev-matrix post-grid hand-matrix range-actions" role="group" aria-label="${node.actor} 翻後起手牌範圍">${buttons}</div>`;
+    <div class="ev-hands ev-matrix post-grid hand-matrix range-actions" role="group" aria-label="${node.actor} 翻後手牌範圍">${buttons}</div>`;
 }
 
 // Rank groups overlap. Each rate has its own denominator, the mass of

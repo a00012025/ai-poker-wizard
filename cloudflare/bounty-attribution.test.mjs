@@ -37,7 +37,7 @@ test('two tables left still differs from an FT even when every seat of the obser
 
 test('at the BB node the UTG direct win rate is conditional on six prior folds',()=>{
   const note=lesson('pko-target').sections.find(s=>s.chart.label.includes('UTG')&&s.chart.label.includes('BB'))?.chart.insight;
-  assert.match(note??'',/六家.{0,8}蓋/);
+  assert.match(note??'',/六家.{0,8}棄牌/);
 });
 
 test('the same 5bb after losing to SB has two different ranks at 152 remaining',()=>{
