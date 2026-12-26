@@ -83,7 +83,7 @@ def _compatible(clip, study):
     if "monotone" in available and "check-raise" in tags:
         return False
     if "probe-bet" in available and re.search(
-        r"翻牌.*(?:跟注|跟了|我跟|call).*轉牌|(?:轉牌|turn).*(?:再過|我過|過牌後|面對|對手先|他先|他下注|被下注|check.*bet)", study.text
+        r"翻牌.*(?:跟注|跟了|我跟(?!他|對手|對方)|call).*轉牌|(?:轉牌|turn).*(?:再過|我過|過牌後|面對|對手先|他先|他下注|被下注|check.*bet)", study.text
     ):
         return False
     if "blind-defense" in available and not (tags & {"hj", "co"}) <= available:

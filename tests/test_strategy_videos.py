@@ -396,3 +396,39 @@ def test_a_catalog_name_resolves_to_one_and_only_one_correct_time():
         for point in KNOWLEDGE[clip["key"]]:
             result, = search_videos("想釐清這個觀念", clip["game_format"], concept=point["concept"])
             assert result["key"] == clip["key"] and result["at_sec"] == point["at_sec"]
+
+
+def test_first_person_plural_is_not_a_call_after_a_flop_bet():
+    from src.strategy.videos import search_videos
+
+    query = "大盲守按鈕，翻牌 973 我跟他都沒打，轉牌來 T。想看比賽裡 BB 怎麼選 probe 尺寸。"
+    first, = search_videos(query, limit=1)
+    assert first["at_sec"] == 2022
+
+
+@pytest.mark.parametrize("question,at", [
+    ("單挑河牌打六成池，有 22 組價值牌，想混幾組純空氣讓他跟棄都一樣？", 374),
+    ("轉牌開始兩街各打幾成池，對方只跟，最後剛好推完？", 203),
+    ("PKO 短碼先全下，後面有人會再推，為什麼連大口袋對也先只跟？", 683),
+    ("MTT 按鈕對大盲，我看翻牌解大盲只多我 1bb，怎麼被蓋還能給他 ICM 壓力？", 710),
+    ("MTT 973 翻牌過過，轉 T 跟轉 K 都是高張，大盲選尺寸要看哪裡？", 2022),
+    ("MTT 我大盲跟按鈕，翻牌跟一槍，他轉牌中小對全過。好頂對為什麼不想打回去？", 2252),
+    ("輸了總是急著打下一手討回來，賽後怎樣先寫下次的提醒？", 2758),
+])
+def test_informal_questions_still_resolve_to_the_requested_explanation(question, at):
+    from src.strategy.videos import search_videos
+
+    assert [r["at_sec"] for r in search_videos(question, limit=1)] == [at]
+
+
+@pytest.mark.parametrize("question,chosen", [
+    ("轉牌 probe 有 9/32，信賴區間怎麼算？", "空白轉牌的大注來源"),
+    ("上頭連輸，如何用歷史勝率和標準差算最大回撤的分布？", "上頭後的賽後復盤"),
+    ("Trainer 可以匯出哪些檔案格式？", "按成手與聽牌類型出題"),
+    ("發完底牌後，翻牌三張全是黑桃的機率怎麼算？", "單色面報表的分母"),
+])
+def test_evidence_cannot_substitute_a_tactic_for_sampling_rules_or_file_support(question, chosen):
+    from src.strategy.videos import search_videos
+
+    assert search_videos(question) == []
+    assert search_videos(question, concept=chosen) == []

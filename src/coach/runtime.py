@@ -44,6 +44,7 @@ class WorkflowDeps:
     mcp_tools: Callable[..., Any] | None = None
     mcp_call: Callable[..., Any] | None = None
     record_tool_call: Callable[..., Any] | None = None
+    choose_study_concept: Callable[..., Any] | None = None
 
 
 async def _record_tool_call(deps: WorkflowDeps, **payload) -> None:
@@ -202,7 +203,7 @@ async def run_evidence_chat(
     # One coach can answer directly or ask for more evidence. Continue with
     # only the new tool results instead of sending the whole hand again.
     request = {"input": question + bounded_context(hand_context)}
-    lesson = video.lesson_for_turn(user_text, ctx)
+    lesson = await video.select_lesson(user_text, ctx, deps.choose_study_concept, usage_acc)
     if lesson:
         answer_options["instructions"] += video.GUIDANCE
         request["input"] += video.lesson_evidence(lesson)
