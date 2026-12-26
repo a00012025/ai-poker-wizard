@@ -99,7 +99,7 @@ export function pairAnalysis(s,result=neighbors(s)){
     context='同樣開到 '+priceLabel(a)+'，'+names[0]+' 用這個尺寸開 '+percent(100*a.prior.freq)+'，'+names[1]+' 開 '+percent(100*b.prior.freq)+'。';
     if(f.reversal&&f.aggression>0&&b.prior.freq>a.prior.freq)context+=b.rates.shove>a.rates.shove?
       '對手開得更寬，直接推能逼有勝率的牌棄牌。是否值得多冒風險，還要看被跟注時的勝率。':
-      '這次增加的是非全下加注。小尺寸能留住一部分面對全下會棄牌的弱牌，還要考慮被反推時怎麼接。';
+      '這次增加的是非全下加注。小尺寸能留住一部分面對全下會棄牌的弱牌，還要考慮對手再全下時，哪些牌能跟注。';
   }
   if(!context&&s.axis==='defender'&&s.level==='2'&&a.n.actor==='SB'&&b.n.actor==='BB'){
     context='小盲只投了半個盲注，跟注後還可能被大盲再加注。大盲能用更低的價格跟注，還能結束這輪行動。';
@@ -166,7 +166,7 @@ export function pairText(parts){
     `# 翻前攻防 · ${depth}bb ${opener} × ${defender} · ${levels[level]} · ${hand}`,
     ...(sizes?['選定尺寸　'+sizes[id],...Object.keys(sizes).filter(k=>k!==id).map(variant=>
       '[改看 '+sizes[variant]+']('+base+pairPath({...s,variant},hand)+'.md)')]:[]),
-    `GTO Wizard，MTT Chip EV 8 人桌對稱碼量。非盲位未開池不 limp，SB ${nodes['c'+depth+'-SB'].actions.some(a=>a.code==='C')?'可 limp':'只能推或蓋'}。每組位置顯示一條行動線，全下另列。`,
+    `GTO Wizard，MTT Chip EV 8 人桌對稱碼量。非盲位未開池不 limp，SB ${nodes['c'+depth+'-SB'].actions.some(a=>a.code==='C')?'可 limp':'只能全下或棄牌'}。每組位置顯示一條行動線，全下另列。`,
     ...[insight.caution,sizeText(sizeComparison(pairIds(depth,opener,defender,level),hand),hand)].filter(Boolean),
     `## ${levels[level]} · 全範圍${responses[metric]}頻率`,
     '列是開池方，欄是第一次回應者。面對 3bet 時輪到開池方，面對 4bet 則換回第一次回應者，繼續加注時兩人輪流決策。百分比以輪到該玩家為條件，跟到全下仍計入跟注。· 表示座次不適用，— 表示未收錄，未提供表示這個解沒有該行動，0.00% 可能源自四捨五入。',
@@ -268,7 +268,7 @@ export function ranges(el,parts){
         :`<p>這組位置尚未收錄此分支。${branches?'可以換個決策點。':'請換個位置或碼量。'}</p><div class="choose">${branches}</div>`}</aside></div>
       <details class="spot-grids compare-note" ${showGrid?'open':''}><summary>展開完整位置矩陣 · ${metricName(level,metric)}</summary>
         ${matrix(s,(a,b)=>share(nodes[versus(depth,a,b,level,s.variant)],metric),'全範圍 · '+metricName(level,metric),tone[metric])}
-        <small>面對開池時，先看後面這家怎麼接。面對 3bet 輪到開池方，面對 4bet 再換回來，之後輪流決策。每格顯示一條行動線。點選有多個尺寸的位置，就能切換下注尺寸。</small></details>
+        <small>面對開池時，先看後面這家怎麼防守。面對 3bet 輪到開池方，面對 4bet 再換回來，之後輪流決策。每格顯示一條行動線。點選有多個尺寸的位置，就能切換下注尺寸。</small></details>
       ${sizes?'<div class="size-comparison"></div>':''}
       <div class="pair-share"></div><div class="node-data"></div>`;
     if(id){

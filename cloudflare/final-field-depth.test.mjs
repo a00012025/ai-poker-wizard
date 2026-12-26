@@ -94,6 +94,11 @@ test('The 10bb opening shift and the BB response use six actual first-in positio
   assert.deepEqual(values('ten',1),[6.88,9.95,14.56,20.66,26.81,40.84]);
   assert.deepEqual(values('ten',2),[0,41.86,76.9,73.84,100,100]);
   assert.deepEqual(values('ten',3),[0,0,0,44.06,100,100]);
+  // The ATo explanation compares opening frequencies, not BB call frequencies.
+  const explanation=lesson("ten").sections[3].paragraphs.join(" ");
+  const rates=Array.from(explanation.matchAll(/([0-9.]+)%/g),m=>Number(m[1]));
+  const jams=values("ten",1);
+  assert.deepEqual(rates.slice(-2),[jams[0],jams.at(-1)]);
   assert.deepEqual(values('ten',4),[27.19,31.22,42.13,45.13]);
 });
 

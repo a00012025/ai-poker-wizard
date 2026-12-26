@@ -77,14 +77,14 @@ export function evComparison(combo,first,second,names){
   if(!combo||combo.loss.includes(null))return '';
   const [a,b]=combo.loss;
   const phrase=x=>Math.abs(x)<.005?'兩種打法的 EV 接近':first+' 的 EV 比'+second+(x>0?'高':'低')+' '+Math.abs(x).toFixed(3)+'bb';
-  if(Math.max(Math.abs(a),Math.abs(b))<.005)return '兩邊這兩種打法的 EV 都很接近，混合比例的變動可能包含收斂誤差。';
+  if(Math.max(Math.abs(a),Math.abs(b))<.005)return '在這兩個情境下，兩種打法的 EV 都很接近，混合比例的變動可能包含收斂誤差。';
   return names[0]+' 時，'+phrase(a)+'。換成 '+names[1]+'，'+phrase(b)+'。';
 }
 
 function sizingNote(a,b){
   if(!a.offered||!b.offered)return '';
   if(!a.offered.includes('limp')&&b.offered.includes('limp')){
-    return `${a.depth}bb 的解不允許 limp。${b.depth}bb 時，SB 可以只多付 0.5bb，把行動交給 BB。這裡的分界來自解庫設定。`;
+    return `${a.depth}bb 的解不允許 limp。${b.depth}bb 時，SB 可以補 0.5bb limp，再看 BB 怎麼回應。這個差異來自兩個解允許的行動不同。`;
   }
   if(!a.offered.includes('open')&&b.price){
     return `${a.depth}bb 的解沒有開池。${b.depth}bb 可以開到 ${b.price}bb，實際採用的比例是 ${percent(b.rates.open*100)}。`;

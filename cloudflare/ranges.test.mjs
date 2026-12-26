@@ -105,7 +105,7 @@ test('the small blind policy follows the selected tree at the 7bb to 8bb boundar
   const {pairText}=await import('./study/ranges.js');
   for(const depth of ['2','7','8']){
     const text=pairText(['pair',depth,'BTN','BB','2jam','depth','flat','AA']);
-    assert.match(text,depth==='8'?/SB 可 limp/:/SB 只能推或蓋/);
+    assert.match(text,depth==='8'?/SB 可 limp/:/SB 只能全下或棄牌/);
   }
 });
 

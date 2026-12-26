@@ -57,7 +57,7 @@ function insight(rows,d){
   const second=other?'，'+(delta>0?'減少':'增加')+'最多的是'+shiftNames[other]:'';
   if(caveat)return main+second+'。'+caveat;
   const active=k==='fold'?other:k;
-  const why=active==='jam'?'先想哪些有勝率的牌會被逼走，再看被接時還能贏誰。':
+  const why=active==='jam'?'先看全下能打掉哪些有機會反超的牌，再看被跟注時還領先哪些牌。':
     active==='raise'?'先算加完還剩幾個大盲，再看遇到反推要補多少，哪些牌還能棄。':
     a.node.actor==='SB'?'平跟只要補 1.5bb，還得考慮大盲會不會再加。':'平跟仍要付 2bb，還得考慮身後的擠壓。';
   return main+second+'。'+why;

@@ -10,7 +10,7 @@ const moving=s=>s.mode==='half'?'減半':'移除';
 export const handName=s=>s.link.opener+' 拿 '+s.hero;
 export function question(s){
   const {seat}=s.link;
-  return `${seat} 推進來，${handName(s)} 要接嗎？`;
+  return `${seat} 全下，拿 ${handName(s)} 要跟注嗎？`;
 }
 export function setting(s){
   const {depth,opener,seat,open}=s.link;

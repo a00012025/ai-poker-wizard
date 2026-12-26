@@ -84,11 +84,11 @@ const percent=v=>+(100*v).toFixed(1);
 test("the opener compares a call to folding while BTN compares getting called to collecting 4.5bb",()=>{
   const stacks=[9,14],pot=stack=>2*stack+2.5;
   assert.deepEqual(chartRows("short-ace",1,"%"),stacks.flatMap(stack=>[
-    [stack+"bb · HJ 接",percent((stack-2)/pot(stack))],
-    [stack+"bb · BTN 想被接",percent((stack+4.5)/pot(stack))],
+    [stack+"bb · HJ 跟注全下",percent((stack-2)/pot(stack))],
+    [stack+"bb · BTN 希望對手跟注",percent((stack+4.5)/pot(stack))],
   ]));
   assert.deepEqual(chartRows("short-ace",2,"bb"),[
-    ["全部棄牌",2+2.5],...stacks.map(stack=>[stack+"bb 被接",+(.55*pot(stack)-stack).toFixed(3)]),
+    ["全部棄牌",2+2.5],...stacks.map(stack=>[stack+"bb 被跟注",+(.55*pot(stack)-stack).toFixed(3)]),
   ]);
 });
 
@@ -107,7 +107,7 @@ test("K8o versus the actual T♠️9♠️ counts each spade only once and remov
 
 test("a small squeeze precedes a possible fold, and one percentage point of showdown equity can reverse the result",()=>{
   assert.deepEqual(chartRows("back-jam",1,"%"),[
-    ["45bb 小加",7.2],["45bb 推",2.1],["30bb 小加",.7],["30bb 推",8.8],
+    ["45bb 非全下 3bet",7.2],["45bb 推",2.1],["30bb 非全下 3bet",.7],["30bb 推",8.8],
   ]);
   const paid=23,folds=12,calls=26;
   const threshold=(calls*paid-folds*15.5)/(calls*55.5);

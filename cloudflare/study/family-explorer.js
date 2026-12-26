@@ -153,7 +153,7 @@ function explain(current,peer,s){
   const high=gap>0?a:b,low=gap>0?b:a;
   const direction=change(size[0])*gap>0;
   return high+' 比 '+low+' 更常下注。'+(direction?'差距最大的是'+size[1]+'，這一段多了 ':'先看'+size[1]+'，這一段反而少了 ')+
-    (delta*100).toFixed(1)+'%。'+(byBoard(s)?'翻前留下的範圍與可用尺寸也可能不同。':'先用同一手底牌檢查，換了牌面後它能向哪些較弱的牌收錢。');
+    (delta*100).toFixed(1)+'%。'+(byBoard(s)?'翻前留下的範圍與可用尺寸也可能不同。':'先用同一手底牌檢查，換了牌面後還能向哪些較弱的牌拿價值。');
 }
 
 // One concrete card can make a flush draw private. Three cards on a

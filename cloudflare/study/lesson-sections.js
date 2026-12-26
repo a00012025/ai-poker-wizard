@@ -9,8 +9,8 @@ const outlines={
   ],
   'short-rfi':[
     ['short-rfi','開池或推','從 25bb 到 2bb，還有多少棄牌空間？'],
-    ['short-rfi-ace-nine','被推以後','開池後能不能接，會改變第一步嗎？'],
-    ['single-kicker','換位與換碼','短碼的 A high 和小對子怎麼分配？'],
+    ['short-rfi-ace-nine','面對全下','如果無法跟注全下，還值得開池嗎？'],
+    ['single-kicker','位置與碼量','短碼的 A high 和小對子怎麼分配？'],
   ],
   open:[
     ['open','平跟或加注','先看誰開池，決定跟注要留下哪些牌'],
@@ -23,17 +23,17 @@ const outlines={
     ['threebet','加注到幾倍','開池後被加注，什麼時候想打光？'],
     ['defence-cold-nines','兩盲反擊','同樣的價格，開池位置改變了什麼？'],
     ['field-return-jack','前位的回應','UTG 如何分配跟注和 4bet？'],
-    ['field-cold-jack','多一次加注','前面兩家都加了，大盲能接多寬？'],
+    ['field-cold-jack','多一次加注','前面有人開池又有人 3bet，大盲能用哪些牌繼續？'],
   ],
   squeeze:[
-    ['squeeze','多一家平跟','跟注的人多了，誰有機會擠壓？'],
+    ['squeeze','多一家平跟','有人平跟，誰有機會 squeeze？'],
     ['squeeze-sixes','擠壓尺寸','留後手還是直接推？'],
-    ['squeeze-king-nine','遇到擠壓','已經付過一次，該補多少跟到底？'],
+    ['squeeze-king-nine','遇到擠壓','平跟後遇到 squeeze，還值得再跟一次嗎？'],
     ['field-squeeze-eight','身後的威脅','小盲先跟再加，其他人怎麼應對？'],
   ],
   'bvb-preflop':[
     ['bvb-preflop','小盲先行','小盲 limp、開池或直接推，大盲怎麼選？'],
-    ['bvb-limp-back','limp 後被加注','小盲先補再加，能讓大盲放棄哪些牌？'],
+    ['bvb-limp-back','limp 後被加注','小盲 limp-raise，能讓大盲放棄哪些牌？'],
     ['bvb-deep-deuces','深碼 limp','打到 80bb，跟注和再加注要怎麼分？'],
     ['bvb-three-bet','小盲直接開池','大盲對開池，哪些牌跟注，哪些牌 3bet？'],
     ['bvb-four-bet','面對 3bet','小盲被加注，哪些牌能一路打到全下？'],
@@ -53,7 +53,7 @@ const outlines={
   ],
   'blinds-ip':[
     ['blinds-ip','大盲先行','選哪些牌領打，哪些過牌加注？'],
-    ['ace-kicker','接住第一槍','大盲跟得下來的牌，還有哪些會加注？'],
+    ['ace-kicker','面對第一槍','大盲有哪些牌可以跟注，也可以加注？'],
     ['sb-flat-eights','換小盲防守','同一個開池，換小盲平跟有什麼不同？'],
   ],
   bvb:[
@@ -63,10 +63,10 @@ const outlines={
   ],
   'turn-xx':[
     ['turn-xx','過牌的範圍','兩家都沒下注，手裡還有哪些牌？'],
-    ['turn-check-reach','轉牌誰先打','大盲能先收錢，還是等開池方補打？'],
+    ['turn-check-reach','轉牌誰先打','大盲該主動下注拿價值，還是過牌等開池方下注？'],
   ],
   'turn-bc':[
-    ['turn-bc','第二槍','換碼量和位置，誰願意繼續付錢？'],
+    ['turn-bc','第二槍','換了碼量和位置，哪些牌還願意跟第二槍？'],
     ['turn-barrel-nines','大盲加注','面對第二槍，哪些牌有理由推回去？'],
     ['turn-barrel-three','換一條路','改變翻牌的行動，轉牌還能照打嗎？'],
   ],

@@ -9,7 +9,7 @@ const deepLimp='fu-8011-SB-C-R3.25';
 const blindLimp={
   topic:'chip_bvb_preflop',id:'core-asym-blind-limp',
   title:'SB 先 limp，T9s 遇到 2.5bb 和 4bb 為什麼換打法？',
-  aim:'比較 10、17、34bb BvB，把小盲 limp、面對加注再推，以及大盲過牌的價值接起來',
+  aim:'比較 10、17、34bb BvB，把小盲 limp、面對加注再推，以及大盲過牌的價值串起來',
   tags:[...tags,'SB','BB','BvB','Limp','10bb','17bb','34bb'],
   focus:'T9s',nodeIds:[ten,overLimp,overLarge,overPush,seventeen,full,...vsLimp,deepLimp],
   focusByNode:{[deepLimp]:'88',...Object.fromEntries(vsLimp.map(id=>[id,'55']))},
@@ -31,8 +31,8 @@ const blindLimp={
     {
       title:'大盲已經能免費看翻牌，怎麼挑加注？',
       paragraphs:[
-        '拿 55 做例子。10bb 時 SB 不少弱牌直接推了，反而會用 88、JJ、AA limp。BB 拿 55 直接過牌就有價值，主動推走差牌，還要擔心留下來的強對子。',
-        '17bb 時 SB 補得更寬，AA 已經有將近九成先加注。BB 的 55 反而直接推，讓兩張高牌放棄攤牌的機會。到了 34bb，為了搶現在的 3bb 一次押上整副籌碼就很貴，55 會加到 3.25bb。',
+        '拿 55 做例子。10bb 時 SB 不少弱牌直接推了，反而會用 88、JJ、AA limp。BB 拿 55 直接過牌就有價值；主動加注能讓弱牌棄牌，卻也會留下強對子。',
+        '17bb 時 SB 補得更寬，AA 已經有將近九成先加注。BB 的 55 反而直接推，讓兩張高牌放棄反超的機會。到了 34bb，為了搶現在的 3bb 一次押上整副籌碼代價太大，55 會加到 3.25bb。',
         '注意這裡的比較基準。大盲過牌不用再放錢，卻能實現一部分勝率。要判斷加注划不划算，應該把過牌的收益扣掉。',
       ],
       chart:chart('BB 拿 55，這些加注比免費過牌多賺多少？',()=>[
@@ -55,9 +55,9 @@ const blindLimp={
     {
       title:'留下來的 T9s，為什麼從跟變成推？',
       paragraphs:[
-        '拿 T9s 平跟，碰到一張大牌沒中可以少付錢，翻出好聽牌又能繼續。面對 2.5bb，便宜看牌很有吸引力。面對 4bb，跟完後手比底池還小，能留到翻後再決定的空間變少了。',
+        '拿 T9s 平跟，碰到一張大牌沒中可以少投入籌碼，翻出好聽牌又能繼續。面對 2.5bb，便宜看牌很有吸引力。面對 4bb，跟完後手比底池還小，能留到翻後再決定的空間變少了。',
         '如果改成直接推，對手蓋牌時拿走的是目前的 6bb。被跟注時，T9s 面對兩張沒有配對的高牌也常有靠中對或做成順子、同花反超的機會。這裡連大盲的加注範圍也一起換了，不能光靠籌碼比例解釋。',
-        '真的遇到 BB 直接把你推滿 10bb，T9s 也願意接。這時候已經沒有棄牌獲利可言，再補 9bb 打 21bb，單靠攤牌就足夠。',
+        '真的遇到 BB 直接把你推滿 10bb，T9s 也願意跟注全下。這時候已經沒有棄牌獲利可言，再補 9bb 打 21bb，單靠攤牌就足夠。',
       ],
       chart:chart('SB 已經用 T9s limp，各自跟或再推的 EV',()=>[
         ['2.5bb 跟',value(overLimp,'T9s','C')],['2.5bb 推',value(overLimp,'T9s','RAI')],
@@ -143,7 +143,7 @@ const blindRaise={
       chart:chart('已經用 A2o 開到 3bb，面對 7.5bb 的各項 EV',()=>[
         ['跟到 7.5bb',value(smallRaise,'A2o','C')],['加到 15bb',value(smallRaise,'A2o','R15')],
         ['推到 34bb',value(smallRaise,'A2o','R34')],
-      ],'棄牌是零。小 4bet 只多賺約 0.07bb，推滿就變成虧損。阻擋效應有價值，值得付多少錢才是重點。',null,'bb'),
+      ],'棄牌是零。小 4bet 只多賺約 0.07bb，推滿就變成虧損。阻擋效應有價值，值得投入多少籌碼才是重點。',null,'bb'),
     },
     {
       title:'如果大盲跳過 7.5bb，直接推呢？',

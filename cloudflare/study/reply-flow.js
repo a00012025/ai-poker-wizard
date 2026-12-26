@@ -145,10 +145,10 @@ export function replyFlowText(r){
 }
 
 function guide({combo,seat}){
-  if(!combo)return '點選一組花色，對照這手牌換個尺寸後，對手會怎麼接。';
+  if(!combo)return '點選一組花色，對照這手牌換個尺寸後，對手會怎麼回應。';
   return '只列有回應資料的尺寸。頻率以 '+seat+' 這一步的所有行動為分母。';
 }
-const heading=menu=>menu.seat+' 換個尺寸，'+nodes[menu.current.id].actor+' 怎麼接？';
+const heading=menu=>menu.seat+' 換個尺寸，'+nodes[menu.current.id].actor+' 怎麼回應？';
 const labels={zero:'這手牌沒這樣打',thin:'權重低於 0.5%',boundary:'接近門檻，未收錄回應',absent:'這手牌沒有樣本',missing:'未收錄回應'};
 function unavailable({combo,seat,current,options}){
   if(!combo||!current.reason)return '';

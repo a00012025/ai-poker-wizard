@@ -438,11 +438,11 @@ for(const [name,role] of [['flops','bb/cuts/all/bet'],['reports','oop/all']]){
     const {page,assets,early,errors}=await visit(t,path);
     await page.setViewportSize({width:320,height:740});
     await page.waitForFunction(()=>!document.getElementById('paper'));
-    const leads=page.locator('article.document a[href$="/'+role+'.md"]');
+    const leads=page.locator('article.document a[href$="/'+role+'"]');
     await leads.first().waitFor();
     const split=await leads.evaluateAll(rows=>rows.flatMap(a=>{
       const b=a.nextElementSibling;
-      if(!b?.href?.includes('/ip/'))return [];
+      if(!b?.href?.includes('/ip/'))return [a.href];
       return a.offsetTop===b.offsetTop&&a.getClientRects().length===1&&b.getClientRects().length===1?[]:[a.href];
     }));
     assert.deepEqual(split,[]);

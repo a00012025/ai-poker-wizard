@@ -27,7 +27,7 @@ test('equal-stack examples distinguish showdown, cost and the EV of alternative 
 
 test('unequal stacks separate the caller from the player reopening the action',()=>{
   compare('chip_rfi','bb','77','88',[-.03,0,.05,.12,.72]);
-  compare('chip_short_rfi','%','SB 跟注全下','SB 蓋，BB 接',[23.7,80.1]);
+  compare('chip_short_rfi','%','SB 跟注全下','SB 棄牌，BB 跟注全下',[23.7,80.1]);
   compare('chip_open','bb','KJo','QQ',[.11,.29,-.1]);
   compare('chip_bb','%','對 UTG 蓋','對 BTN 蓋',[24.1,31.6,8.2,16.4]);
   compare('chip_threebet','bb','A5s','AKo',[-.15,.21]);

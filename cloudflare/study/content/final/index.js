@@ -41,7 +41,7 @@ export const seats=[
   {key:'return-final-two-calls',list:returnFinal,
     name:'決賽桌的跟注全下順序',summary:'同一手 AQs，為什麼輪到 BB 全部棄牌、輪到 CO 卻全部跟注？再把短碼、4bet 和賞金放回來。'},
   {key:'third-final-short-button',list:thirdFinalShort,
-    name:'決賽桌上，小盲剩 10bb',summary:'BTN 開池時，小盲拿 KTo 對開池範圍還有一半勝率，為何寧可推 22？再往後看大盲爭的是哪一池，最後換到賞金賽，看 UTG 拿 A5s 怎麼接。'},
+    name:'決賽桌上，小盲剩 10bb',summary:'BTN 開池時，小盲拿 KTo 對開池範圍還有一半勝率，為何寧可推 22？再往後看大盲爭的是哪一池，最後換到賞金賽，看 UTG 拿 A5s 怎麼跟注全下。'},
   {key:'coverage-seats',heading:'換座位與碼量',list:coverageLessons,
     name:'誰的籌碼能淘汰誰',summary:'讓 40 組決賽桌各打三次。同樣的位置和籌碼，從 Chip EV 換成一般賽、再加上賞金，哪些手牌值得改打？'},
   {key:'final-duel-last-blind',list:finalDuelLessons,
@@ -51,7 +51,7 @@ export const seats=[
   {key:'rotation-lojack',list:rotationLessons,
     name:'決賽桌換座位',summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
   {key:'ft-prize-ten',list:prizeDuels,
-    name:'有賞金的決賽桌，誰想打光？',summary:'小盲推 10bb，大盲拿 T9s 為什麼願意接？換小盲有 36bb，看兩種 3bet 分別找誰。再回到 BTN，把第一次推和被加注以後才推的範圍拆開來看。'},
+    name:'有賞金的決賽桌，誰想打光？',summary:'小盲推 10bb，大盲拿 T9s 為什麼願意跟注全下？換小盲有 36bb，看兩種 3bet 分別找誰。再回到 BTN，把第一次推和被加注以後才推的範圍拆開來看。'},
   {key:'ft-size',list:shortFinal,
     name:'決賽桌短碼',summary:'只剩 10、15 或 20bb，從直接推、跟注全下到非全下 3bet 的分界，回頭看誰能淘汰誰。'},
 ];

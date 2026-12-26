@@ -80,7 +80,7 @@ export function boardLessonText(spec=true){
   const all=Object.values(boardViews(spec));
   const header=all[0].labels??labels;
   const line=row=>'| '+row.join(' | ')+' |';
-  const ranges=all.flatMap(v=>header.map((l,i)=>v.seat+' '+l+' 平均 '+v.averages[i]));
+  const ranges=all.flatMap(v=>header.map((l,i)=>v.seat+' 的權益（'+l+'）平均 '+v.averages[i]));
   return [
     '### '+title,stage+method,
     [line(['手牌權益',...ranges]),line(Array(ranges.length+1).fill('---')),

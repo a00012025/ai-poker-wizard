@@ -45,7 +45,7 @@ function pressureText(parts){
     `# ICM 對位壓力 · ${forward} · 剩 ${t.remaining} 人 · ${final?'決賽桌':t.track?'賽程比較':'泡沫期'} · ${pressureMetric.toUpperCase()}`,
     `GTO Wizard 8 人桌，${t.field} 人賽，${stageText(t)}，${new Set(t.stacks).size===1?'對稱碼量':'非對稱碼量'}。籌碼以 bb 表示，已扣 ante。`,
     md(seats,[t.stacks]),
-    'Bubble factor（BF）是打光輸掉的獎金期望對贏得獎金期望的倍數。Risk premium（RP）表示相對 Chip EV 多需要的勝率，以 % 表示。數字描述籌碼配置，不能直接加到任一行動線的底池賠率上。— 表示自己對自己或缺值。',
+    'Bubble factor（BF）是雙方打光時，輸牌損失的獎金 EV 除以贏牌增加的獎金 EV。Risk premium（RP）表示相對 Chip EV 多需要的勝率，以 % 表示。數字描述籌碼配置，不能直接加到任一行動線的底池賠率上。— 表示自己對自己或缺值。',
     md(['方向','BF（倍）','RP（%）'],[
       [forward,...values(t,h,v)],[reverse,...values(t,v,h)]
     ])

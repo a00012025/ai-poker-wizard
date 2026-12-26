@@ -28,11 +28,11 @@ export function riskRows(p,both){
   if(both)lines.push(line(opponent,node.actor,reverse));
   return lines;
 }
-export const caveat='RP 是兩人等額對押、不計底池死錢時，損益兩平需要多出的勝率。開池後能棄牌、跟注或再加注，不能把 RP 直接加在底池賠率上。';
+export const caveat='RP 是兩人投入相同籌碼、不計底池死錢時，損益兩平需要多出的勝率。開池後能棄牌、跟注或再加注，不能把 RP 直接加在底池賠率上。';
 export const formatRate=r=>r.total==null?'無選項':r.rate==null?'—':(r.mix.approx?'約 ':'')+pct(r.rate);
 
 export function mixLine(p){
-  if(!p.mix)return '沒有可核實的策略';
+  if(!p.mix)return '這手牌沒有策略資料';
   const list=p.node.actions.flatMap((a,i)=>p.mix.freq[i]>0?[actionLabel(a,p.node)+' '+pct(p.mix.freq[i])]:[]);
   return (p.mix.approx?'約 ':'')+list.join('、');
 }
@@ -45,8 +45,8 @@ export function counts(p){
 export function evChoices(p){
   return p.ev?.map((v,i)=>[actionLabel(p.node.actions[i],p.node),v.toFixed(5)])||[];
 }
-export const scaleNote='每手牌的各項權重若合計不等於 100%，就除以這手牌的合計權重，換算成行動比例。';
-export const evRule='各階段分開看。只比較同一行動點的 EV，Chip EV 以 bb 計，獎金解沿用解庫單位。相近的 EV 可能受收斂誤差影響。';
+export const scaleNote='若一手牌的行動權重加總不等於 100%，圖表會將各行動的權重除以總權重，換算成頻率。';
+export const evRule='各階段分開看。只比較同一行動點的 EV，Chip EV 以 bb 計，獎金 EV 沿用 GTO Wizard 的單位。相近的 EV 可能受收斂誤差影響。';
 
 export function changeLine(d){
   const {current:c,reference:r,hand,metric}=d;

@@ -24,7 +24,7 @@ export const blindAceNine=reraiseLesson('blind-ace-nine',four[1],'A9o',{
     {title:'先回到小盲真正要做的決定',paragraphs:[
       '這一張 A97，小盲有 98.73% 先打。再往外看整組單 A 彩虹面，50bb 和 80bb 的小盲都打約 99%。只練要不要下注，兩桌很快就練完了。',
       '再看錢放多少。50bb 開到 3.5bb，大盲加到 9bb，小盲 4bet 到 17bb，被跟。翻牌底池 35bb，後手 33bb。這一桌幾乎全部都用小注。到了 80bb，超過 40% 底池的下注，平均每一百次就有將近二十二次。',
-      '想知道哪一手比較值得收一筆大的，可以先想想，價格提高以後，希望大盲拿哪些牌跟？如果留下來的多是頂對，剛才的踢腳就有影響。'
+      '想知道哪一手適合下大注拿價值，可以先想想，價格提高以後，希望大盲拿哪些牌跟？如果留下來的多是頂對，剛才的踢腳就有影響。'
     ],chart:chart('小盲 4bet 被跟，單 A 彩虹面各種下注占幾成？',()=>[false,true].flatMap(big=>four.map(m=>
       [m.depth+'bb '+(big?'超過四成':'四成以內'),big?larger(group(m)):group(m).small])),
       '分母是發到這一組翻牌的次數。這裡只能讀出整個範圍的下注大小，還不知道哪一手會打大。','raise')},
@@ -32,7 +32,7 @@ export const blindAceNine=reraiseLesson('blind-ace-nine',four[1],'A9o',{
       '80bb 小盲拿 A9o，第一次行動約八成 limp，其餘開到 4bb。輪到他面對 12bb，剩下約 2.47 組，全都加到 26bb。這一手自己推 80bb 會虧約 0.56bb，只加到 26bb 則比棄牌多約 0.02bb。',
       '為什麼要保留後面的 54bb？要是大盲現在直接推，拿 A9o 跟會再虧 4.93bb，小盲可以棄牌。拿 AKo 跟卻賺 30.66bb。兩手牌都能加到 26bb，對大盲的反擊卻有完全不同的打算。',
       '現在回到大盲只跟的分支。這才是剛才那張 A97 有機會發出來的地方。80bb 大盲的 AKo 面對 26bb 會直接推，AQs 則有約 2.86 組跟進來。看到頂對，踢腳是哪一張已經被翻前篩過一輪。'
-    ],chart:chart('小盲 4bet 後被推，跟比棄多賺多少？',()=>['A9o','AKo'].flatMap(h=>pushes.map((id,i)=>
+    ],chart:chart('小盲 4bet 後被推，跟注比棄牌多賺多少？',()=>['A9o','AKo'].flatMap(h=>pushes.map((id,i)=>
       [four[i].depth+'bb '+h,round(gap(id,h,'C','F'),3)])),
       '已經放進去的 17bb 或 26bb 拿不回來。這裡只看面對全下再補最後一筆錢的 EV，和一開始要不要 4bet 是兩個決定。','call')},
     {title:'發一張 J，什麼牌會讓頂兩對尷尬？',paragraphs:[

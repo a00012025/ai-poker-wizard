@@ -76,7 +76,7 @@ export function replyPairFigure(spec,index){
     };
   });
   return `<figure class="reply-pair hand-compare">
-    ${flopCaption(data,'打 '+data.bet+'bb，BB 怎麼接？')}
+    ${flopCaption(data,'打 '+data.bet+'bb，BB 怎麼防守？')}
     <div role="group" aria-label="兩個位置都拿同一手牌">${handChoices('rp-'+index,panels)}</div>
     <p>${note}</p>
   </figure>`;
