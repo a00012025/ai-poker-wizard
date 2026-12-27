@@ -97,6 +97,20 @@ test('QJs and KTs exchange jobs and the CO price is not 7.4bb',()=>{
   assert.equal(nodes['sq30-LJ-HJ-BTN-raise-F'].hands.QJs.freq[0],1);
 });
 
+test('the 7.4bb comparison is an ordinary squeeze and both players may still rejam',()=>{
+  const id='sq30-LJ-HJ-BTN';
+  assert.equal(nodes[id].actions.find(a=>a.code==='R7.4').jam,false);
+  for(const k of [id+'-raise',id+'-raise-F']){
+    const n=nodes[k];
+    assert.ok(n.actions.some(a=>a.jam&&a.code==='RAI'));
+    assert.equal(n.hands.QJs.freq[0],1);
+  }
+  const labels=lesson('broadway').sections.flatMap(s=>s.paragraphs)
+    .flatMap(t=>t.split(/[。！？]/)).filter(t=>t.includes('QJs')&&t.includes('7.4bb'));
+  assert.ok(labels.length);
+  for(const t of labels)assert.doesNotMatch(t,/7\.4bb[^，。]*跟注全下/);
+});
+
 test('BTN JJ shifts toward 7.4bb while TT stays aggressive and the caller can still shove',()=>{
   const [jacks,tens,edge,premiums,returning]=charts('jacks');
   assert.deepEqual(jacks,[95,49.5,39.4,24.8]);

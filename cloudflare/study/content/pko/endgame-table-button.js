@@ -161,7 +161,7 @@ const freeAceSpots=[
   ['k12471-SB','小盲兩桌'],
 ];
 const freeAce=lesson('free-ace','Ad5d',freeAceSpots,['BB','SB','10bb','15bb','T9s','44'],{
-  title:'小盲補進來，A5s 和 T9s 竟然交換了過牌的位置？',
+  title:'小盲補盲，大盲常過牌的那手怎麼從 A5s 換成 T9s？',
   intro:'千人 PKO 剩三桌。前六家棄牌，10bb 小盲補到 1bb。你在大盲有 15bb，拿 A🔷5🔷，可以過牌、加到 2.5bb 或推到 10bb。這一手先過牌的機會超過八成。',
   question:'等到剩兩桌，你想用哪一手加到 2.5bb，A5s 還是 T9s？',
   feedback:'這次 A5s 約九成加，T9s 卻改成多數過牌。小盲的補盲牌裡，77、T9s 都少了。先找出兩手各自想遇到哪一種對手。',
@@ -212,7 +212,7 @@ const smallNineSpots=[
   ['k12471-BB-SB-jam','對推兩桌'],
 ];
 const smallNine=lesson('small-nine','Ac9c',smallNineSpots,['BB','SB','10bb','A9o','K5o','76s'],{
-  title:'小盲只開 2bb，A9s 是要推，還是讓他再選一次？',
+  title:'小盲開到 2bb，大盲拿 A9s 該加到 4.5bb 還是推到 10bb？',
   intro:'千人 PKO 剩三桌。前面六家都棄，10bb 小盲開到 2bb。你在大盲有 15bb，拿 A☘️9☘️。底池有 4bb，可以平跟、加到 4.5bb 或推到 10bb。',
   question:'到了最後兩桌，這手只剩兩成推。換 A☘️9🔷，你也會放慢嗎？',
   feedback:'不同花 A9 兩次都直接推。同花 A9 則變成常加到 4.5bb。先看小盲多久才會開一次 2bb，再決定哪一筆值得多練。',

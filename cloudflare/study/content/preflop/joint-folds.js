@@ -131,30 +131,31 @@ function shares({a,b,cards,total},matches){
   return {opener,response,both,either:opener+response-both};
 }
 
-// The known hand opened. The other two players have now 3bet and cold
-// called. Their action weights must be conditioned on legal joint deals.
-function dealsAfterColdCall(raiseId,callId,hero){
+// Condition on two consecutive actions, with no intervening folds. In a
+// squeeze pot both players may already have chips in front of them.
+function dealsAfterRaiseCall(raiseId,callId,hero){
   const raise=nodes[raiseId],call=nodes[callId];
   const code=call.line[0].slice(raise.line[0].length+1);
   const cards=deck.filter(c=>!hero.includes(c));
-  if(!call.line[0].startsWith(raise.line[0]+'-')||!/^R\d+(\.\d+)?$/.test(code)||
-    hero.length!==4||cards.length!==deck.length-2)throw Error('Invalid cold call '+callId);
+  if(!call.line[0].startsWith(raise.line[0]+'-')||!/^R(?:AI|\d+(?:\.\d+)?)$/.test(code)||
+    call.gametype!==raise.gametype||call.stacks.join()!==raise.stacks.join()||
+    hero.length!==4||cards.length!==deck.length-2)throw Error('Invalid raise and call '+callId);
   const a=holdings(raiseId,cards,code).filter(h=>h.mass>0);
   const b=holdings(callId,cards,'C').filter(h=>h.mass>0);
   const total=joint(a,b,'mass');
-  if(!total)throw Error('No legal cold call '+callId);
+  if(!total)throw Error('No legal raise and call '+callId);
   return {a,b,cards,total};
 }
 
-export function eitherAfterColdCall(raiseId,callId,hero,matches){
-  return shares(dealsAfterColdCall(raiseId,callId,hero),matches).either;
+export function raiseCallShares(raiseId,callId,hero,matches){
+  return shares(dealsAfterRaiseCall(raiseId,callId,hero),matches);
 }
 
 // Index by the number of cards of the opener's pocket pair rank left in
 // the deck. The two opponents hold four cards between them.
 export function livePairCards(raiseId,callId,hero){
   if(hero[0]!==hero[2])throw Error('Expected a pocket pair '+hero);
-  const {a,b,total}=dealsAfterColdCall(raiseId,callId,hero);
+  const {a,b,total}=dealsAfterRaiseCall(raiseId,callId,hero);
   const count=h=>Number(h.name[0]===hero[0])+Number(h.name[1]===hero[0]);
   const a0=a.filter(h=>!count(h)),b0=b.filter(h=>!count(h));
   const two=joint(a0,b0,'mass');

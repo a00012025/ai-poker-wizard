@@ -3,10 +3,10 @@ import {jointDeal} from '../../deal-mass.js';
 import {chart} from '../../lesson-chart.js';
 import {percent,rate} from '../core/board-measures.js';
 import {chips,mass,share} from './ring-four-table.js';
+import {checkedAKT} from './ring-four-checks.js';
 import {against,blindFlop,facingCheck,fraction,left,value} from './ring-four-spot.js';
 
-const broad35='f35-sb-bb-AhKdTc-X';
-const broad40='f40-sb-bb-AhKdTc-X';
+const [broad35,broad40]=checkedAKT;
 const lines=['f35-sb-bb-AhTh5d-X','f40-sb-bb-AhTh5d-X',broad35,broad40];
 const set='TsTd';
 const pair=[set,'AsAc'];

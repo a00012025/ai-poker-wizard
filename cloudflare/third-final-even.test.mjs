@@ -80,6 +80,8 @@ test('the risk comparison prices two equal stacks, while the opening frequencies
     return round(100*t.rp[6]);
   });
   assert.deepEqual(premium,[13.91,13.13]);
+  const change=thirdFinalEven[0].sections[0].paragraphs.at(-1).match(/(\d+\.\d+) 個百分點/);
+  assert.equal(+change?.[1],round(premium[0]-premium[1]));
   assert.deepEqual(values(0,0),premium);
   const opens=[chip,bubble,ft].map(k=>round(100*at(k,'UTG').actions[1].freq));
   assert.deepEqual(opens,[18.6,17.58,16.37]);

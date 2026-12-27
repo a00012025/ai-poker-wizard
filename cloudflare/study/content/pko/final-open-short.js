@@ -11,7 +11,7 @@ const seven=draw(17554,'SB'),covered=draw(17572,'SB'),eleven=draw(17561,'SB');
 
 export const shortOpeners=[
   deal('eight-kicker','Ks8d',[five,six,cut,four,early],{
-    title:'BTN 只剩 5bb，PKO 少推了牌，怎麼還多了一手 K8o？',
+    title:'BTN 只剩 5bb，到了 PKO 整體推得更少，怎麼卻開始推 K8o？',
     metric:'jam',
     intro:'你在千人賽決賽桌拿 K♠️8🔷。前面五家都棄牌，你在 BTN 剩 5bb，小盲 10bb、大盲 11bb。兩家都能淘汰你。一般賽這裡推 34.8%，累進賞金賽（PKO）只推 33.4%。',
     question:'一般賽會放掉的 K8o，到了 PKO 還能推嗎？如果換成 T9o 呢？',
@@ -114,7 +114,7 @@ export const shortOpeners=[
         ...across([big,covered,eleven],['開 2 · 14對7','開 2.5 · 14對16','開 2.5 · 11對26'],'K4o',raise)(),
       ],'第一桌每次都推，所以開到 2bb 為零。後兩桌沒加注的部分都是補盲。','%',['jam','jam','jam','raise','raise','raise']),
       step('少推的 65s，有的改加注，有的放掉',[
-        '14bb 對 16bb 這桌，65s 在一般賽約 99% 推，到 PKO 一次都不推。它還是會打，約 88% 開到 2.5bb，餘下補盲。',
+        '小盲 14bb 對大盲 16bb 這桌，65s 在一般賽約 99% 推。換成 PKO，這手既不推也不棄，約 88% 開到 2.5bb，其他時候補盲。',
         '11bb 對 26bb 這桌，全下頻率看起來幾乎一樣，PKO 卻棄了約 95%。想記兩桌都不推，接著還要決定小一點的價格是否值得繼續。',
       ],'PKO 小盲拿 65s，補盲、加注和棄牌各占多少？',()=>[covered,eleven].flatMap(([,id],i)=>{
         const label=i?'11bb ':'14bb ';

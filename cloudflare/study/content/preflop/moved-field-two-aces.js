@@ -16,7 +16,7 @@ const seats=(ids,read)=>ids.map(id=>[nodes[id].actor+' '+nodes[id].depth+'bb',re
 const jack=ids=>seats(ids,id=>rate(id,jam(id),'AJo'));
 
 export const eightJack={
-  id:'moved-field-eight-jack',title:'剩 8bb 坐 UTG+1，AJo 全推，拿 KQo 卻全棄？',
+  id:'moved-field-eight-jack',title:'UTG+1 有 8bb，AJo 每次都推，KQo 為什麼每次都棄？',
   focus:'AJo',holding:'AsJc',tags:[...tags,'8bb','UTG','AJo','KQo'],
   nodeIds:[eight[0],...againstFirst.flat().filter(id=>id!==eight[0]),...open],
   focusByNode:Object.fromEntries(open.map(id=>[id,'ATs'])),
@@ -127,12 +127,12 @@ export const lowAce={
       '第二桌 UTG+1 有 27bb，LJ 和 HJ 分別有 16、14bb。這次 HJ 拿 A9s 仍有約 87% 推，而 A5s 約 96% 棄。剛才 CO 那組小 A 反而更常推的結論，放到 HJ 兩次都不適用。'
     ],chart:chart('兩位 UTG+1 開到 2bb，LJ 和 HJ 哪些牌只跟？',()=>
       two.flatMap(ids=>ids.slice(0,2).flatMap(id=>low.map(h=>[nodes[id].actor+' '+nodes[id].depth+' '+h,rate(id,'C',h)]))),
-      '座位旁是自己的起手籌碼，單位 bb。第一桌 HJ 拿這兩種牌平跟都為零，一手全棄，另一手全推。','call')},
+      '座位旁是自己的起手籌碼，單位 bb。第一桌 HJ 兩手都不平跟，拿 A5s 每次棄牌，拿 A9s 每次推。','call')},
     {title:'同樣等到 CO、BTN，這次兩手都很少推',paragraphs:[
       '完成第二桌最後兩個位置。CO 有 22bb、BTN 有 26bb，兩盲是 13、18bb。開池的 UTG+1 有 27bb，這次他有辦法跟滿你全部籌碼。',
       'CO 拿 A5s 直接推只剩約 2.5%，A9s 仍然不推。BTN 拿 A5s 也幾乎不推。要說這桌根本不能推 A5s 卻太快了，CO 推比棄牌還多約 0.036bb，只是平跟多約 0.041bb。'
     ],chart:chart('開池者有 27bb，CO 和 BTN 拿同花小 A 的全下頻率',()=>
-      latePush(two[1]),'第二桌的 A9s 在 CO 約有三成加到 5bb，到了 BTN 全跟。光看兩個零，還不知道哪一家有用較小的 3bet。','jam')}
+      latePush(two[1]),'第二桌的 A9s 在 CO 約有三成加到 5bb，到了 BTN 每次平跟。光看兩個零，還不知道哪一家有用較小的 3bet。','jam')}
   ],
   transfer:'第一桌你在 HJ 只有 8bb，UTG+1 開到 2bb。想跟 CO 一樣用 A5s 推，這次和 A9s 比會差多少？',
   resolution:'A5s 推比棄牌少約 0.271bb，A9s 推多約 0.269bb。差了約 0.54bb。前面的開池者沒變，自己的籌碼和身後能跟的人都變了。',

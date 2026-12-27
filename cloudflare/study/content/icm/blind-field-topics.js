@@ -5,6 +5,7 @@ import {equalLines} from './blind-field-equal.js';
 import {equalPrices} from './blind-field-equal-price.js';
 import {closingCalls} from './blind-field-return.js';
 import {queenFolds} from './blind-field-cover-follow.js';
+import {coverFive} from './blind-field-cover-five.js';
 import {coverLast} from './blind-field-cover-last.js';
 import {coverBack} from './blind-field-cover-back.js';
 import {coverOpens} from './blind-field-cover-open.js';
@@ -29,7 +30,7 @@ export const blindFieldTopics=[
     summary:'拿 QQ 比較兩種跟注金額都占跟完底池四分之一的局面。再用 J8o 從小盲換到 BTN，遇到大盲加到 4.5bb，有位置還能跟嗎？'},
   {key:blockedFive[0].id,list:blockedFive,
     name:'大盲加到 4.5bb，小盲哪些牌推回 10bb？',
-    summary:'43s 幾乎全推，53s 全跟。再看 Q5o、Q7o 和 T9s，手上兩張牌究竟擋住大盲的跟注，還是擋住他的棄牌？'},
+    summary:'面對大盲加到 4.5bb，小盲拿 43s 幾乎每次都推，拿 53s 卻只跟。再看 Q5o、Q7o 和 T9s，手上兩張牌究竟擋住大盲的跟注，還是擋住他的棄牌？'},
   {key:bubbleLimps[0].id,list:bubbleLimps,
     name:'泡沫前的 10bb 小盲，極少補盲的那一次',
     summary:'不到一組的補盲能告訴你什麼？先拿大盲的 99 看小盲留下多少大對子，再換成小盲拿 54s 和 QJs，分開算兩個價格。'},
@@ -50,7 +51,10 @@ export const blindFieldTopics=[
     summary:'大盲拿 Q7o 加到 8bb 或 7bb，能打掉哪些更好的 Q？再看小盲的 22 和 88 如何回應，最後比較同樣擋住 AA 的 A3o 和 A8o。'},
   {key:coverLast[0].id,list:coverLast,
     name:'小盲再加回來，大盲要打光 34bb 嗎？',
-    summary:'KQo 能跟，權益更高的 ATo 卻棄牌。先算多補 1bb 有多少差別，再換你拿 QQ，看看大盲只跟 4bet 的牌裡藏了幾組 AA。'},
+    summary:'KQo 能跟，權益更高的 ATo 卻棄牌。先算多補 1bb 有多少差別，再換你拿 QQ 數對手的 AA。最後看 88 推滿比 22 賺得多，卻更想跟注的原因。'},
+  {key:coverFive[0].id,list:coverFive,
+    name:'從 4bet 再推到 34bb，哪些牌該打光？',
+    summary:'大盲都帶一張 2，K2s 推、Q2s 大多跟，J2s 和 T2s 卻幾乎都棄。再用 K7o 和 A3o 比能打掉幾組牌，最後換到小盲算 A9o 能不能跟。'},
   {key:coverLimps[0].id,list:coverLimps,
     name:'小盲 36bb 補盲，哪些牌值得加注？',
     summary:'先看 3.25bb 的 72s 和 66。再到錢圈前看 JTs 和 Q2s，同樣加到 3bb，對手會跟哪些踢腳的 J 和 Q？'},

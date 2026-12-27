@@ -4,7 +4,7 @@ import {gap} from '../../frequency.js';
 import {chart} from '../../lesson-chart.js';
 import {rate} from '../../third-weights.js';
 import {percent,versus} from '../core/defence-ranges.js';
-import {eitherAfterColdCall,jointFolds} from '../preflop/joint-folds.js';
+import {raiseCallShares,jointFolds} from '../preflop/joint-folds.js';
 
 const tags=['翻前','ICM','非對稱','泡沫','BTN','SB','BB','10bb'];
 const ev=' GTOW EV';
@@ -14,7 +14,7 @@ const endings=[final,short,both];
 const opponents=['BTN','BB','兩家'];
 const three=read=>endings.map((id,i)=>[opponents[i],read(id,i)]);
 const vsOne=(h,i)=>versus(i?big:back,h,i?'R15':'R10');
-const either=where=>percent(eitherAfterColdCall(big,third,'4s4d',where));
+const either=where=>percent(raiseCallShares(big,third,'4s4d',where).either);
 
 // The button has caught up to 10, the BB has put in 15, or both have put in 15.
 // Only chips matched up to the small blind's ten can be won by that player.
@@ -41,7 +41,7 @@ const nine={
       'BTN 原本只要再補 2bb，翻後還有位置。現在要多放 13bb，輸給大盲只剩 5bb。就算小盲棄牌，也得先贏過大盲的全下範圍。',
     ],chart:chart('大盲推到 15bb，BTN 會跟哪些牌？',()=>[
       ...['TT','KJs','88'].map(h=>[h+' 跟注',rate(third,'C',h)]),['整體跟注',rate(third,'C')],['整體棄牌',rate(third,'F')]],
-      '走到這裡的 TT 全跟。88 本來就很少開到 2bb，剩下這些 88 也幾乎都棄牌。BTN 開到 2bb 的牌，最後只跟了約兩成。',['call','call','call','call','fold'])},
+      '走到這裡，BTN 拿 TT 每次都跟注。88 本來就很少開到 2bb，剩下這些 88 也幾乎都棄牌。BTN 開到 2bb 的牌，最後只跟了約兩成。',['call','call','call','call','fold'])},
     {title:'底池雖然有 41bb，你贏得到多少？',paragraphs:[
       '第一種，大盲棄牌，BTN 加到 10bb。你補完之後，兩人各 10bb，加上大盲和前注，總共 22bb。',
       '第二種，大盲全下，BTN 棄牌。大盲多出的 5bb 會退回去，BTN 開池的 2bb 留在裡面，所以你能贏的底池是 23bb。',
@@ -50,7 +50,7 @@ const nine={
       '第三種就算小盲拿到最大牌，也只能贏走 31bb。邊池要由另外兩人比大小。','call','bb',2)},
     {title:'先假設只看籌碼，第三種的確最便宜',paragraphs:[
       '把 6bb 除以跟完能爭的底池，前兩種都要有約四分之一的 equity。多一個人跟注，門檻降到約 19%。如果誤用 6 除以 41，會算成不到 15%。',
-      '但你多拿到的底池賠率，能不能彌補多贏一家所損失的 equity？而且對小盲來說，棄牌還有 6bb，跟注輸了就出局。只用籌碼算的門檻，還沒有考慮這一點。',
+      '三人池的跟注門檻更低，但你得同時贏過兩家才能獨拿主池。多一個對手之後，你的權益還夠跟嗎？而且對小盲來說，棄牌還有 6bb，跟注輸了就出局。只用籌碼算的門檻，還沒有考慮這一點。',
     ],chart:chart('只看 Chip EV，跟注至少要多少 equity？',()=>three((id,i)=>percent(need/eligible(id,i))),
       '這是用底池賠率算出的損益兩平點。判斷比賽中的跟注，還要看 ICM 下跟注和棄牌的 EV 差。','call')},
     {title:'同樣加到 4bb，最後有多常跟注？',paragraphs:[
@@ -195,7 +195,7 @@ const sevens={
     ],chart:chart('面對 BTN 直接加到 15bb，小盲和大盲的跟注率',()=>facingFifteen(id=>rate(id,'C')),
       '最靠近泡沫的兩個階段，BTN 開到 15bb 的比例從約 27% 變成 36%。小盲仍繼續收緊，大盲反而多跟了一些。','call')},
     {title:'先用口袋對子記住大概的邊界',paragraphs:[
-      '小盲剩 10bb。比賽剩 250 人時，33 幾乎都棄牌，44 全跟。剩 180 人，44 退掉，55 還能跟。再靠近泡沫，66 先跟不下去，接著是 77。',
+      '小盲剩 10bb。比賽剩 250 人時，小盲拿 33 幾乎都棄牌，拿 44 每次都跟。剩 180 人時，44 也要棄，55 還能跟。再靠近泡沫，66 先跟不下去，接著是 77。',
       '如果只記「泡沫前要收緊」，很容易把這幾手混在一起。先用 44、55、77、88 記住四個階段的跟注邊界，再對照大盲。',
     ],chart:chart('小盲對 BTN 的 15bb 開池，各階段第一手高頻跟注的口袋對子',()=>blindCalls.map((t,i)=>{
       const h=['44','55','77','88'][i];

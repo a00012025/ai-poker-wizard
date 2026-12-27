@@ -41,7 +41,7 @@ const weakAce=moved('weak-ace','Ah2c',[...six,...plus],['短碼','K9o','98s'],{
 const front=[seat(8064,'UTG','UTG'),seat(8069,'HJ','HJ 對 BB 7'),seat(8034,'HJ','HJ 對 BB 23'),seat(7962,'HJ','HJ 對 BB 34')];
 const button=[seat(8090,'BTN','盲位 13、30'),seat(7928,'BTN','盲位 21、44'),seat(8040,'BTN','盲位 7、9')];
 const kingFive=moved('king-five','Ks5h',[...button,...front],['開池','9bb','AA','44'],{
-  title:'同樣最多推 9bb，K5o 怎麼從幾乎全棄變成幾乎全推？',
+  title:'同樣最多推 9bb，K5o 怎麼從幾乎每次都棄變成幾乎每次都推？',
   intro:'棄牌到 BTN。你有 9bb，拿 K♠️5❤️。左邊兩家各有 13bb 和 30bb。換張桌子，你仍拿這兩張牌，兩盲卻有 21bb 和 44bb。你最多都只能推 9bb，開到 2bb 值不值得？',
   question:'再找一桌，你有 19bb，兩盲只有 7bb 和 9bb。哪一桌最常拿 K5o 開到 2bb？',
   feedback:'是第二桌。最常推的卻是最後一桌。要把這三種打法分清楚，先借一手 AA，看這幾桌有多常把好牌留給小尺寸。',

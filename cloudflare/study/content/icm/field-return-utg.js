@@ -145,7 +145,7 @@ export const tenShort=reply('ten-short','As9d',short,['UTG','LJ','SB','10bb','QT
   title:'小盲推 10bb，UTG 的 A9o 棄牌，換 LJ 開池怎麼就能跟？',
   intro:'千人賽剩 250 人，你在 UTG 有 45bb，拿 A♠️9🔷 開到 2bb，其他人棄到小盲。小盲推 10bb，大盲 15bb 棄。換個座位，改成前面都棄，你在 LJ 有 35bb，手牌和後面的動作都一樣。',
   question:'都是再跟 8bb，哪一次你更願意跟？若再把 LJ 的牌換成 Q♠️T♠️，兩次結果會一起變嗎？',
-  feedback:'A9o 在 UTG 棄，換 LJ 全跟。QTs 在剩 250 人也有相同變化，到剩 180 人，LJ 的 A9o 繼續跟，QTs 卻幾乎全棄。',
+  feedback:'同樣面對小盲推 10bb，UTG 拿 A9o 會棄，LJ 拿 A9o 每次都跟。QTs 在剩 250 人也有相同變化，到剩 180 人，LJ 的 A9o 繼續跟，QTs 卻幾乎全棄。',
   sections:[
     {title:'先把價格、輸掉的餘額分開',paragraphs:[
       '小盲已全下，大盲已棄。底池 14bb，跟完爭 22bb，籌碼門檻 36.36%。你在 UTG 輸了剩 35bb，坐 LJ 則剩 25bb，兩次都還能繼續打。',
@@ -158,7 +158,7 @@ export const tenShort=reply('ten-short','As9d',short,['UTG','LJ','SB','10bb','QT
     ],chart:chart('小盲有 10bb，面對不同位置開到 2bb 時直接推的比例',()=>across(short,x=>rate(x.before,x.action)),
       '這是小盲手上所有牌的推牌比例，下一步才看你手中的 A 和 9 拿走哪些組合。','jam')},
     {title:'你手上的 9，也拿走一些原本能平分的牌',paragraphs:[
-      '小盲 A9o 面對 UTG 不推，面對 LJ 幾乎全推。扣掉你的 A♠️ 和 9🔷，小盲還有七組 A9o。算法是十二組減三組 A♠️，再減三組 9🔷，最後把重複扣掉的 A♠️9🔷 補回去。',
+      '小盲拿 A9o 面對 UTG 不推，面對 LJ 卻幾乎每次都推。扣掉你的 A♠️ 和 9🔷，小盲還有七組 A9o。算法是十二組減三組 A♠️，再減三組 9🔷，最後把重複扣掉的 A♠️9🔷 補回去。',
       '手牌點數相同，兩人常平分，仍有花色讓一邊單獨贏的可能。小盲 ATo 三桌卻都推，和它撞上，翻到 A 而踢腳能派上用場時，麻煩的就是你。'
     ],chart:chart('小盲自己拿 A9o，面對 UTG 或 LJ 開池推 10bb 的比例',()=>across(short,x=>frequency(x,'A9o')),
       '第一張圖是開池方怎麼跟，這張是小盲怎麼推。相同的牌名、不同的決定。','jam')},
@@ -185,7 +185,7 @@ export const tenShort=reply('ten-short','As9d',short,['UTG','LJ','SB','10bb','QT
 
 export const whichPush=reply('which-push','AsQd',even,['30bb','SB','CO','UTG','TT'],{
   title:'兩邊都 30bb，AQo 要跟的是小盲直接推，還是 CO 再推？',
-  intro:'千人賽剩 160 人，八家各有 30bb。前面棄到你在 CO 拿 A♠️Q🔷 開到 2bb，BTN 棄，小盲推 30bb，大盲棄。你看著自己剩下的 28bb。',
+  intro:'千人賽剩 160 人，八家各有 30bb。前面棄到 CO。你拿 A♠️Q🔷 開到 2bb，BTN 棄，小盲推 30bb，大盲棄。你看著自己剩下的 28bb。',
   question:'若改成你坐小盲，先對 CO 的開池加到 7bb，大盲棄，CO 才推到 30bb，兩次都是 AQo，可以沿用同一個跟注標準嗎？',
   feedback:'第一次還要跟 28bb，第二次只要 23bb。兩次最後都爭 62bb，對手卻經過不同的篩選。尤其剩 152 人時，小盲幾乎不直接推，反倒值得看他先加再遇全下怎麼辦。',
   sections:[

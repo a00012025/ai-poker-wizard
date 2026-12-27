@@ -21,17 +21,17 @@ export const bubbleJack=opening('bubble-jack','QsJd',field,['泡沫','20bb','200
     ],chart:chart('各自棄到前四個位置，先開到 2bb 的比例',()=>across(field,x=>frequency(x)),
       '這是已經輪到你時的開池頻率。牌局還沒開始前，能不能一路棄到 HJ 是另一件事。','raise')},
     {title:'十二組 QJo，先從哪一家進來？',paragraphs:[
-      'UTG 全棄。UTG+1 開 31.51%，相當於約 3.78 組。LJ 已開 82.87%，約 9.94 組。到了 HJ 才十二組全開。',
+      'UTG 拿 QJo 每次都棄。UTG+1 開 31.51%，相當於約 3.78 組。LJ 已開 82.87%，約 9.94 組。到了 HJ 才十二組全開。',
       '若只剩大盲跟，你拿 Q♠️J🔷，翻牌 T❤️9☘️8🔷，已經是 Q 高順。換 K♠️T🔷 就只有一對 T。兩手牌能贏大底池的方式本來就不同。'
     ],chart:chart('把範圍縮到 QJo，開到 2bb 的比例',()=>across(field,x=>frequency(x,'QJo')),
       '從 UTG+1 移到 LJ，光是 QJo 就增加超過六組。','raise')},
     {title:'隔兩個點數的 KTo，還差一個座位',paragraphs:[
       'KTo 在 LJ 只有 13.43% 開，到了 HJ 卻有 98.45%。同一張 K 能擋掉三組 KK，這件事從 UTG 開始就成立，開池次數仍然差很遠。',
-      '反過來，翻牌若是 K❤️7☘️2🔷，KTo 確實能中頂對。大盲拿 K🔷Q☘️ 卻會贏你踢腳。查大盲對這四個位置的平跟，KQo 都全跟。'
+      '反過來，翻牌若是 K❤️7☘️2🔷，KTo 確實能中頂對。大盲拿 K🔷Q☘️ 卻會贏你踢腳。這四個位置開到 2bb，大盲拿 KQo 都是每次跟注。'
     ],chart:chart('同樣的前四個位置，KTo 開 2bb 的比例',()=>across(field,x=>frequency(x,'KTo')),
       'UTG+1 那一格只有 0.01%。實戰不用為這一點頻率指定要開哪個花色。','raise')},
     {title:'大盲有 KJs，遇到誰最常推？',paragraphs:[
-      '你開 2bb，假設其他人全棄。大盲拿 KJs 面對 UTG 時有 92.98% 推，面對 LJ 降到 0.01%，對 HJ 就每次平跟。四桌他都還能加到 6bb。',
+      '你開 2bb，假設中間的人都棄到大盲。大盲拿 KJs 面對 UTG 時有 92.98% 推，面對 LJ 降到 0.01%，對 HJ 就每次平跟。四桌他都還能加到 6bb。',
       '你拿 Q♠️J🔷，少一組 K🔷J🔷。改拿 K♠️T🔷，少一組 K♠️J♠️。兩手都只剩三組 KJs 能發給大盲，卻因為你從不同位置開池，會遇到很不同的打法。'
     ],chart:chart('大盲拿 KJs，面對 2bb 直接推 20bb 的比例',()=>across(field,x=>rate(x.bb,'RAI','KJs')),
       'UTG 本來不開 QJo。這一列是大盲對 UTG 整個開池範圍的反應，沒有假設他看得到你的牌。','jam')},
@@ -56,7 +56,7 @@ export const bubbleTwin=opening('bubble-twin','AsQd',[cutoff],['泡沫','20bb','
   title:'擋掉一樣多的跟注組合，為什麼 CO 拿 AQo 直接推，AKo 卻多半開到 2bb？',
   intro:'200 人一般賽剩 33 人，八家各 20bb，前四家棄到你。你在 CO 拿 A♠️Q🔷，身後是 BTN 和兩盲。你可以開到 2bb，也能直接推 20bb。',
   question:'若你想讓大盲少跟一點，換成 A♠️K🔷 會不會更有效？這兩手哪一手反而更需要保留 2bb 的開池？',
-  feedback:'兩手都擋掉大盲十七組跟注。AQo 全推，AKo 卻有 92.13% 只開 2bb。手上有 K 或 Q，留下來的對局不同，其他開池方式能賺多少也不同。',
+  feedback:'兩手都擋掉大盲十七組跟注。CO 拿 AQo 每次都推，拿 AKo 卻有 92.13% 只開 2bb。手上有 K 或 Q，留下來的對局不同，其他開池方式能賺多少也不同。',
   sections:[
     {title:'先找出與小對子一起推的高牌',paragraphs:[
       '這個泡沫期，八家都是 20bb。CO 直接推的總量只有 2.6%，按原始底牌約有 34.5 組。光是十二組 AQo 就占了三成多。A5s 四組全加起來，也只有約 3.56 組拿去推。',

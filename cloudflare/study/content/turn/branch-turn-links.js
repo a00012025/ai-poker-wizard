@@ -128,7 +128,7 @@ export const branchTurnLinks=[
     ...example('Td7d',['T87','兩對','四條'],paired,over,ten.free.btn,ten.paid.bb,ten.free.bb,ten.btn,ten.reply),
     intro:'30bb，BTN 拿 T🔷7🔷 開到 2.1bb，BB 跟。翻牌 T❤️8🔷7☘️，BB 過牌，BTN 打 1.9bb 被跟。轉牌 8☘️，底池 9.5bb，BB 再次過牌。',
     question:'翻牌明明贏 KT 和 T9，多一張 8 怎麼會同時輸給這兩手牌？',
-    feedback:'先把桌上的牌挑出最好的五張。翻牌的中對來自手上的 7，轉牌卻改用公共牌的兩張 8。現在兩手都有 T 的時候，7 只剩踢腳的作用，連踢腳都可能跟大家共用。',
+    feedback:'把底牌和公牌放在一起，挑出最好的五張。翻牌你有 T 和 7 兩對，轉牌改用 T 和 8 兩對。最後一張 7 當踢腳，公牌上就有。對手只要有 T，至少能打出一樣大的五張牌。',
     sections:[
       {title:'同樣是兩對，先看哪兩對算數',followCombo:'Td7d',paragraphs:[
         '翻牌的 T🔷7🔷 是兩對，一對 T 和一對 7。轉牌雖然湊到三個對子，比大小時只能選五張。現在要拿一對 T、一對 8 和一張 7。對手只要有 T，至少也能用同樣的公共牌湊出這兩對。',

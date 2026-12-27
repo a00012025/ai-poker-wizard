@@ -64,7 +64,7 @@ const blind={
       '兩桌都從大盲第一次做決定時算起，還要再放 79bb 或 99bb。',null,'bb')},
     {title:'QQ 的平跟比例反而升到三成多',paragraphs:[
       '80bb 拿 QQ 約 96.5% 全下，剩下 3.5% 跟注。到 100bb，全下剩約 64%，直接平跟約三分之一，還有約 2.49% 加到 37bb。',
-      '如果你在兩桌都把 QQ 簡化成直接推，原解裡推比跟分別多約 0.043bb 和 0.031bb。兩桌都沒有必要只為平跟比例變大，就把 QQ 從推牌裡整手拿掉。'
+      '如果你在兩桌都把 QQ 簡化成直接推，原解裡推比跟分別多約 0.043bb 和 0.031bb。100bb 的平跟比例雖然增加，直接推 QQ 仍是原解最常用的做法。'
     ],chart:chart('拿到 QQ，大盲會多常平跟或推？',()=>big.flatMap((id,i)=>[
       [depth[i]+' 跟',rate(id,'C','QQ')],[depth[i]+' 推',push(id,'QQ')],
     ]),'100bb 剩下的部分加到 37bb。兩桌都沒棄 QQ。',['call','jam','call','jam'])},
@@ -73,7 +73,7 @@ const blind={
       '原解裡兩桌的 JJ 都棄牌。平跟少約 0.13bb 和 0.33bb，硬推的損失從約 2.43bb 擴大到 6.61bb。這裡要特別防的是順手把 QQ 的推牌搬給 JJ。'
     ],chart:chart('JJ 跟注或全下，各比棄牌多贏多少？',()=>[call,pushed].flatMap((fn,k)=>
       big.map((id,i)=>[depth[i]+(k?' 推':' 跟'),fn(id,'JJ')])),
-      '前兩列只跟小盲的冷 4bet，後兩列推到底。都已經把後面兩家能怎麼打算進去。',null,'bb')},
+      '前兩列只跟小盲的冷 4bet，後兩列推到底。兩種選擇都已計入 HJ 和 BTN 的後續回應。',null,'bb')},
   ],
   transfer:'100bb 改拿 A♠️Q♠️，你想保留同花牌偶爾跟注。能不能也照 AKs 的方法推？',
   resolution:'AQs 約 4% 跟，其餘都棄。跟注只比棄少約 0.046bb，推卻少約 7.53bb。同花優勢不足以把 Q 踢腳補成 K。',
@@ -81,7 +81,7 @@ const blind={
 };
 
 const queens={
-  id:'deep-reply-behind-queens',title:'大盲和小盲都加到 21bb，BTN 的 QQ 怎麼差了三成多的全下？',
+  id:'deep-reply-behind-queens',title:'同樣加到 21bb，換哪個盲位加注，BTN 拿 QQ 會更常推？',
   tags:[...tags,'QQ','JJ','AA','KK','5bet'],focus:'QQ',holding:'QsQd',
   nodeIds:[dealer[1],...decisions.filter(id=>id!==dealer[1])],
   intro:'八人桌，每人 100bb，只算籌碼。HJ 開到 2.3bb，CO 棄牌，你在 BTN 拿 Q♠️Q🔷 加到 8bb。小盲加到 21bb，大盲和 HJ 都棄，現在底池 33.3bb。',
@@ -95,7 +95,7 @@ const queens={
       '每個碼量先列大盲加注，再列小盲加注。HJ 和沒有加注的盲位都已棄牌。',null,'bb')},
     {title:'80bb 的 JJ 還在推，100bb 全改跟',paragraphs:[
       '先固定 80bb。你拿 JJ 面對大盲加到 20.8bb，約七成推，換成小盲加到 20.9bb，剩四成推。QQ 也有類似方向，從約 96% 降到 80%。',
-      '到了 100bb，JJ 兩次都全跟。QQ 看到大盲還有約 43.49% 推，看到小盲只剩約 10.96%。這兩手雖然可以加到 37bb，原解都沒有用到這個尺寸。'
+      '到了 100bb，BTN 拿 JJ 面對兩個盲位都只跟注。QQ 看到大盲還有約 43.49% 推，看到小盲只剩約 10.96%。這兩手雖然可以加到 37bb，原解都沒有用到這個尺寸。'
     ],chart:chart('BTN 拿 JJ 或 QQ，面對兩盲各有多常直接全下？',paired(versusBlinds,labels,['JJ','QQ'],push),
       '前四列是 JJ，後四列是 QQ。每手只看已經加到 8bb 的組合，沒推的部分都跟注。','jam')},
     {title:'先拿同一手的兩種做法相減',paragraphs:[
@@ -110,7 +110,7 @@ const queens={
     ],chart:chart('固定 BTN 拿 JJ，兩盲分別有幾組拿來做這次冷 4bet？',
       paired(versusBlinds,labels,['JJ'],(id,h)=>+raised(id,h).weight.toFixed(2)),
       '按兩盲各自加到二十幾盲的頻率折算。只扣 BTN 的兩張 J，沒有把其他棄牌的影響放進來。','raise',' 組')},
-    {title:'AA 和 KK 都是全加，出現的比例卻不一樣',paragraphs:[
+    {title:'AA 和 KK 都拿來冷 4bet，為什麼小盲有大對子的機率更高？',paragraphs:[
       '兩個碼量、兩個盲位，AA 和 KK 都各有六組用這個尺寸。你拿 JJ，一組都擋不掉。把這十二組放進不同大小的加注範圍，100bb 的大盲約占 23%，小盲約占 27%。',
       '所以同樣跟到 21bb，你對小盲比較常需要追 AA 或 KK。要是兩家都沒改善，對手的 99、TT 和 AQ 則可能讓你贏得底池。這裡看的是對方原本加到 21bb 的牌，還沒篩過你再推時他願不願意跟。'
     ],chart:chart('你拿 JJ，AA 和 KK 在這次冷 4bet 裡占多少？',paired(versusBlinds,labels,['JJ'],
@@ -140,7 +140,7 @@ const suited={
   nodeIds:[button[1],...decisions.filter(id=>id!==button[1])],
   intro:'八人桌，每人 100bb，只算籌碼。HJ 開到 2.3bb，CO 棄牌。你在 BTN 拿 A♠️5♠️ 加到 8bb，小盲棄牌，大盲加到 21bb。HJ 棄牌，輪到你。底池有 32.8bb。',
   question:'你可以補 13bb 看翻牌、加到 37bb、直接全下或棄牌。A5s 有 A 擋住大對子，又有位置，你打算拿它再加一次嗎？',
-  feedback:'這次原解每次都跟。把牌換成 A♠️Q🔷，面對大盲也幾乎都跟。換成小盲加到同樣的 21bb，AQo 卻有約 15% 棄牌。先看你要花多少錢看翻牌。',
+  feedback:'這次原解每次都跟。把牌換成 A♠️Q🔷，面對大盲也幾乎都跟。換成小盲加到同樣的 21bb，AQo 卻有約 15% 棄牌。先看你在每一桌還要補多少才能看翻牌。',
   sections:[
     {title:'跟小盲稍微便宜一些',paragraphs:[
       '100bb，你補 13bb，對大盲最後底池 45.8bb，對小盲則是 46.3bb。跟注額分別占 28.38% 和 28.08%。80bb，對小盲要多補 0.1bb，可是跟完的底池多了 0.7bb，比例仍然稍低。',
@@ -148,8 +148,8 @@ const suited={
     ],chart:chart('BTN 補到兩盲各自的加注額，要投入跟完底池的幾成？',()=>versusBlinds.map((id,i)=>[labels[i],hurdle(id)]),
       '80bb 對大盲補 12.8bb，對小盲補 12.9bb。100bb 都補 13bb。後面還會下注，不能單靠這一列決定跟棄。')},
     {title:'四次都跟，是從哪裡開始算？',paragraphs:[
-      '你拿 A5s 一開始面對 HJ 的 2.3bb，80bb 約有 42% 加到 8bb，100bb 約 45.5%。所以就算最後全跟，也只是在那 1.68 組和 1.82 組裡選擇。',
-      '換成 AQo，80bb 對大盲跟約 94.5%，對小盲只跟約 78.6%，剩下的都棄。100bb 對大盲幾乎全跟，約 0.37% 加到 37bb。對小盲則只跟約 84.87%，剩下全棄。比較便宜的那邊，兩次都棄得更多。'
+      '你拿 A5s 一開始面對 HJ 的 2.3bb，80bb 約有 42% 加到 8bb，100bb 約 45.5%。所以最後雖然每次都跟，算的也只有先加到 8bb 的那 1.68 組和 1.82 組。',
+      '換成 AQo，80bb 對大盲跟約 94.5%，對小盲只跟約 78.6%，剩下的都棄。100bb 對大盲幾乎每次都跟，另有約 0.37% 加到 37bb。對小盲則只跟約 84.87%，其餘都棄牌。比較便宜的那邊，兩次都棄得更多。'
     ],chart:chart('先加到 8bb，又碰到冷 4bet，BTN 會多常跟注？',
       paired(versusBlinds,labels,['A5s','AQo'],(id,h)=>rate(id,'C',h)),
       '先看 A5s，再看 AQo。每列以已經加到 8bb 的那一部分為分母。','call')},
@@ -181,7 +181,7 @@ const suited={
     ],chart:chart('BTN 如果把跟注改成直接全下，多賺或少賺多少？',paired(versusBlinds,labels,['A5s','AQo'],overCall),
       '全部是全下 EV 減跟注 EV。愈負代表放棄跟注的損失愈大。',null,'bb')},
   ],
-  transfer:'100bb 面對小盲的 21bb，BTN 拿 K♠️T♠️ 有約 69% 會跟。能不能跟 A5s 一樣，直接簡化成全跟？',
+  transfer:'100bb 面對小盲的 21bb，BTN 拿 K♠️T♠️ 有約 69% 會跟。能不能像 A5s 一樣，簡化成每次都跟？',
   resolution:'KTs 跟注和棄牌只差約 0.001bb，連哪個稍好都不值得過度解讀。A5s 跟比棄多約 0.29bb。兩手都跟得多，要優先保留的是 A5s。',
   rule:'你手裡有 A，先看擋住哪些牌，再問能不能用位置把跟注打好。決定要不要再加時，拿它和跟注比較。',
 };

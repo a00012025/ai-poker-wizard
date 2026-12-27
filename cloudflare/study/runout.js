@@ -79,13 +79,18 @@ export function madeCategory(board, combo) {
   return Math.floor(value / CATEGORY);
 }
 
-function completions(board, hero, blocked, flop) {
+function undealt(blocked) {
   const deck = [];
   for (let suit = 0; suit < 4; suit++) {
     for (let bit = 1; bit < BASE; bit <<= 1) {
       if (!(blocked[suit] & bit)) deck.push([suit, bit]);
     }
   }
+  return deck;
+}
+
+function completions(board, hero, blocked, flop) {
+  const deck = undealt(blocked);
 
   // Cache the four completed board masks and hero's score once per runout.
   const rows = [];
@@ -179,6 +184,46 @@ function replayHand(shared, holding) {
   cards.sort((a, b) => counts[b.rank] - counts[a.rank] || order(b) - order(a)
     || REPLAY_SUITS.indexOf(a.code[1]) - REPLAY_SUITS.indexOf(b.code[1]));
   return {value, hand: {category, best: cards.map(c => c.code).join('')}};
+}
+
+/** One equal-stack all-in with six exposed cards. Count unordered boards
+ * once and credit ties by the number of players who share first place. */
+export function threeWayAllIn(hero, first, second) {
+  const used = [0, 0, 0, 0];
+  const [h, a, b] = [hero, first, second].map((text, seat) => {
+    const hole = parse(text, 'seat ' + seat, used);
+    for (let i = 0; i < 4; i++) used[i] |= hole[i];
+    return hole;
+  });
+  const deck = undealt(used), board = [0, 0, 0, 0];
+  let boards = 0, wins = 0, splitTwo = 0, splitThree = 0, flushWins = 0;
+  function best(cards) {
+    return score(board[0] | cards[0], board[1] | cards[1], board[2] | cards[2], board[3] | cards[3]);
+  }
+  function deal(start, left) {
+    if (left === 0) {
+      const our = best(h), x = best(a), y = best(b);
+      boards++;
+      if (our < x || our < y) return;
+      if (our === x && our === y) splitThree++;
+      else if (our === x || our === y) splitTwo++;
+      else {
+        wins++;
+        const rank = Math.floor(our / CATEGORY);
+        if (rank === 5 || rank === 8) flushWins++;
+      }
+      return;
+    }
+    for (let i = start; i <= deck.length - left; i++) {
+      const [suit, bit] = deck[i];
+      board[suit] |= bit;
+      deal(i + 1, left - 1);
+      board[suit] ^= bit;
+    }
+  }
+  deal(0, 5);
+  return {boards, wins, splitTwo, splitThree, flushWins,
+    equity: (wins + splitTwo / 2 + splitThree / 3) / boards};
 }
 
 /** Rank a single complete deal. Unlike alternative opponents in showdownRates,

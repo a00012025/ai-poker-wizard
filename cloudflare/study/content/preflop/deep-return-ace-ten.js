@@ -14,7 +14,7 @@ export const aceTen={
   nodeIds:[...small,...raiserNodes(small),...catches],focusByNode:focus(catches,'KQo'),
   intro:'8 人桌，每人 35bb。你在 UTG 拿 A♠️T🔷，開到 2.2bb。棄到小盲，他加到 8.3bb，大盲棄牌。你再跟 6.1bb 就能看翻牌，後面三街還有位置。',
   question:'同樣的價格，把你移到 UTG+1、CO、BTN，哪裡開始可以跟？到了最後一個位置，你有必要把後手也推進去嗎？',
-  feedback:'兩個前位都棄牌，CO 每次跟。BTN 約一半直接推回去。看小盲用什麼牌跟你的全下，比算他棄多少更能解釋這次換座位。',
+  feedback:'在 UTG 和 UTG+1，ATo 遇到這次加注都棄牌。換到 CO 每次跟，在 BTN 則約一半直接推回去。看小盲用什麼牌跟你的全下，比算他棄多少更能解釋這次換座位。',
   sections:[
     {title:'先把有位置的跟注算清楚',paragraphs:[
       '輪到你，底池是 12.5bb。這裡包括你的 2.2bb、小盲的 8.3bb、大盲棄掉的 1bb 和桌上的 1bb 前注。再跟 6.1bb，底池 18.6bb，兩家都剩 26.7bb。',

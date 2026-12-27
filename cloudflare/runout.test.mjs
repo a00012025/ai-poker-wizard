@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { showdownRates } from './study/runout.js';
+import { showdownRates, threeWayAllIn } from './study/runout.js';
+
+// Independent enumeration with src/study/poker_deck.hpp. The two-way tie
+// with AA and the board playing for all three require different divisors.
+test('preflop all-in equity counts shares and only outright flush wins', () => {
+  const result = threeWayAllIn('AsKs', 'AdAc', 'QhQc');
+  assert.deepEqual(result, {
+    boards: 1_370_754, wins: 137_229, splitTwo: 9_898, splitThree: 4_702,
+    flushWins: 95_085, equity: 862_472 / 8_224_524,
+  });
+  assert.throws(() => threeWayAllIn('AsKs', 'JhJc', 'JcQc'), /Duplicate card/);
+  assert.throws(() => threeWayAllIn('AsKs', 'JhJc', 'AsQc'), /Duplicate card/);
+});
 
 // Offline eval7 0.1.11, evaluating both seven-card hands independently on
 // every legal river or turn/river pair. Entries are

@@ -1,4 +1,4 @@
-import {classes as cellNames,initialClass,handFrequency} from './hand-classes.js';
+import {classes as cellNames,initialClass,handFrequency,weightNote} from './hand-classes.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
 import {postGrid,tendency} from './post-grid.js';
 import {pct,frequencyText,events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
@@ -180,7 +180,7 @@ function detail(node,key,raw) {
       <span><span class="ev-scale" aria-hidden="true"><i style="width:${100*freq}%"></i></span><b>${pct(freq)}</b></span>
       <span class="${loss===0?'ev-best':''}">${value(raw?ev:loss)}</span>
     </div>`).join('');
-  const note=residual(node,key);
+  const note=residual(node,key)+weightNote(node,key);
   return `<div class="ev-numbers ev-titles">
       <span>行動</span><span>${key} 頻率</span><span>${raw?'EV':'EV 差距'}</span>
     </div>${cells}

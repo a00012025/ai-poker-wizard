@@ -234,7 +234,7 @@ export const prizeDuels=[
       {
         title:'最後比較全下和平跟',
         paragraphs:[
-          'KJo、KJs、QJo、QJs 推的 EV 都高過棄牌。真正要比較的是多花 13bb 打光，和只補 3bb 看翻牌。KJo 平跟約多 0.012，KJs 推約多 0.010。',
+          'KJo、KJs、QJo、QJs 推的 EV 都高過棄牌。平跟只補 3bb，推到 15bb 則要補 13bb。如果大盲跟注，他要押上最後 10bb。你即使輸了也還剩 5bb。比較這兩個選項，KJo 平跟約多 0.012 GTOW EV，KJs 推約多 0.010 GTOW EV。',
           'QJo 碰到同樣的 5bb 也幾乎每次都跟注，QJs 則約九成推。它們的棄牌率估計仍相同。這裡用行動 EV 核對了方向，沒辦法把每一分差距都歸給同花。'
         ],
         chart:chart('BTN 面對 5bb，推到 15bb 比平跟多多少 EV？',()=>jacks.map(h=>[h,gap(facing,h,'R15','C')]),

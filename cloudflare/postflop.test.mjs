@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {postflop} from "./study/content/flop/postflop.js";
-import nodes from "./study/nodes.json" with {type:"json"};
+import nodes from "./study/data.js";
+import equity from './study/equity.json' with {type:'json'};
+import {suitDecisions} from './study/suit-decisions.js';
+import {showdownRates} from './study/runout.js';
+import {boardText} from './study/notation.js';
 
 test("翻後推導可沿不同位置、深度與底池類型找到雙方的解", () => {
   assert.ok(postflop.length >= 8, "缺少翻後對照教學");
@@ -100,12 +104,36 @@ test("QQ depth comparison starts from a no-limp BTN open even at 20bb", () => {
     assert.ok(Math.abs(percent - (1-checked.hands.QQ.freq[check])*100)<.06);
   }
 });
-import all from './study/data.js';
-import equity from './study/equity.json' with {type:'json'};
 
 test("only ChipEV postflop nodes and equity plots are available in the public catalog",()=>{
-  for(const n of [...Object.values(all).filter(n=>n.board), ...Object.values(equity)])
+  for(const n of [...Object.values(nodes).filter(n=>n.board), ...Object.values(equity)])
     assert.equal(n.mode,'ChipEV',n.board);
-  for(const n of Object.values(all).filter(n=>n.board))
-    assert.equal(all[n.parent].mode,'ChipEV');
+  for(const n of Object.values(nodes).filter(n=>n.board))
+    assert.equal(nodes[n.parent].mode,'ChipEV');
+});
+
+test('on 765 increasing to 3.35bb removes the six bare A5o hands, with a different QQ baseline than checking',()=>{
+  const l=postflop.find(s=>s.id==='post-stacks'),section=l.sections[3].paragraphs.join(' ');
+  const id='c50-BTN-7d6c5c-X',n=nodes[id],small=id+'B',large=id+'-vs-R3p35';
+  for(const [point,size] of [[small,2],[large,3.35]]){
+    assert.ok(l.nodeIds.includes(point));
+    assert.equal(nodes[point].parent,id);
+    assert.ok(Math.abs(nodes[point].pot-size-n.pot)<1e-6);
+    const call=nodes[point].actions.findIndex(a=>a.code==='C');
+    const a5=suitDecisions(point,'A5o');
+    assert.equal(a5.length,9);
+    for(const r of a5){
+      const stays=point===small||r.combo.includes('Ac');
+      assert.ok(stays?r.freq[call]>.98:r.freq[call]<.003,r.combo);
+    }
+  }
+  const aceFives=['Ac5s','Ad5s'];
+  const outs=showdownRates(n.board,'QhQd',aceFives);
+  for(const [i,h] of aceFives.entries()){
+    assert.ok(section.includes(boardText(h)));
+    assert.ok(section.includes((100*(1-outs[i])).toFixed(2)+'%'));
+  }
+  const ev=code=>n.hands.QQ.ev[n.actions.findIndex(a=>a.code===code)];
+  assert.ok(section.includes((ev('R3.35')-ev('R2')).toFixed(4)+'bb'));
+  assert.ok(section.includes((ev('R3.35')-ev('X')).toFixed(4)+'bb'));
 });

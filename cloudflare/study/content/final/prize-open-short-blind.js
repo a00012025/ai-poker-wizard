@@ -63,7 +63,7 @@ export const openShortBlind=[
       step('換成 13bb 面對 30bb，先看 54s',[
         '第二桌的 32o 和 52o 兩場都放棄。拿 5♠️4♠️ 才有另一個問題。一般賽約六成開到 2.5bb、三分之一棄牌。換成 PKO，反而約 94% limp，其餘開到 2.5bb。',
         '兩桌換成 PKO 都打得少一些，卻不代表你面對 30bb 就得把原本混合開池的同花連張都棄掉。這次多打進來的 54s，靠的是先補半盲。',
-      ],'第二桌 54s 的 limp、開池與全下頻率',()=>short.flatMap((id,i)=>[['limp',limp],['開池',raise],['推',jam]].map(([k,f])=>[(i?'PKO ':'一般 ')+k,f(id,'54s')])),'54s 在 PKO 的 limp 和加注 EV 只差約 0.0006，但兩者都比推好。','%',['call','raise','jam','call','raise','jam']),
+      ],'第二桌 54s 的 limp、開池與全下頻率',()=>short.flatMap((id,i)=>[['limp',limp],['開池',raise],['推',jam]].map(([k,f])=>[(i?'PKO ':'一般 ')+k,f(id,'54s')])),'PKO 這桌，54s 補盲比加到 2.5bb 只多 0.00053 GTOW EV，兩種都比直接推好。','%',['call','raise','jam','call','raise','jam']),
     ],
     transfer:'第一桌也拿 54s，你要跟著第二桌補半盲嗎？',
     resolution:'第一桌一般賽和 PKO 都直接推到有效籌碼 14bb。這次輸了還有 16bb，直接推比 limp 好。',

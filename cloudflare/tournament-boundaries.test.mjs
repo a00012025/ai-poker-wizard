@@ -64,7 +64,24 @@ test('only 24bb is a true shove, and A5s reaches the last call with about one co
 test('the opener can give up QTs while the first flat can now call the same 8.5bb squeeze',()=>{
   assert.deepEqual(values('squeeze',1),[.14937,.17967,.00568,-.21358]);
   assert.deepEqual(values('squeeze',3),[-.01085,.04103]);
-  assert.deepEqual(values('squeeze',4),[-1.49665,-.54088]);
+  assert.deepEqual(lesson('squeeze').sections.at(-1).chart.rows.map(([,v])=>v),[-1.49665,-.54088]);
+});
+
+test('after the BTN calls 8.5 the same SB QTs folds despite the lower price and ATs can continue',()=>{
+  const id='after25-PKO-BTN-SB-BB-raise-C-SB',prior='sqp25-BTN-SB-BB-raise';
+  const n=nodes[id],l=lesson('squeeze'),fold=nodes[prior+'-F'];
+  assert.ok(l.nodeIds.includes(id));
+  assert.deepEqual([n.actor,n.line[0],n.pot],['SB','F-F-F-F-F-R2-C-R8.5-C',20]);
+  assert.deepEqual([fold,n].map(r=>[r.pot+6.5,r.hands.QTs.reach,r.hands.QTs.freq[1],r.hands.QTs.ev[1]]),
+    [[20,3.944,1,.04103],[26.5,3.944,0,-.20519]]);
+  const calls=nodes[prior].hands;
+  const left=['AA','QJs','ATs','KTs'].map((h,i)=>+((i?3:6)*calls[h].freq[1]).toFixed(2));
+  assert.deepEqual(left,[6,3,2.98,2.92]);
+  assert.deepEqual(values('squeeze',4),left);
+  assert.deepEqual(values('squeeze',5),[0,4.84,17.6,84.45]);
+  assert.equal(n.hands.ATs.reach,1.0696);
+  assert.equal(n.hands.ATs.freq[0],0);
+  assert.doesNotMatch(l.resolution,/只驗證.*棄牌/);
 });
 
 test('replays deal a reachable hand to each seat and FT comparisons open on the correct side',()=>{

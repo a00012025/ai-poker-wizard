@@ -83,12 +83,12 @@ function flushLosses(id){
 
 export const hijackTurnLessons=[
   {
-    id:'hijack-turn-queen-high',title:'HJ 的轉牌下注頻率都約 33%，為什麼 QT 一桌幾乎全打，另一桌幾乎全過？',
+    id:'hijack-turn-queen-high',title:'HJ 轉牌下注率都約 33%，怎麼拿 Q🔷T🔷 過牌的比例會從 0.8% 跳到 99%？',
     tags:['Chip EV','30bb','HJ','BTN','SRP','3bet','轉牌','delayed c-bet'],
     ...lesson('QdTd',first[1],first[0],...aces,...aces.map(checked),...first.map(checked),
       ...aceBets,...aceBets.map(called),...barrels,half),
     intro:'8 人桌 30bb，HJ 開到 2.1bb，BTN 一桌平跟，另一桌加到 6.3bb，HJ 跟。兩桌都是單挑，翻牌 A🔷6♠️2❤️，雙方過牌。轉牌 9☘️，又輪到 HJ。',
-    question:'同一張轉牌，HJ 整體過牌率只差不到 1%。手上拿 Q🔷T🔷，能不能也用同樣的打法？',
+    question:'同一張轉牌，HJ 整體過牌率相差不到 1 個百分點。手上拿 Q🔷T🔷，能不能也用同樣的打法？',
     feedback:'BTN 平跟那桌，HJ 拿這手牌只過 0.8%。換成 3bet 底池，過牌率跳到 99%。兩邊都錯過後門花，也都不可能靠一張河牌成順。先回頭看，剛才 check back 的 BTN 手上還有什麼。',
     sections:[
       {title:'先分開看整個範圍和手上這一組牌',followCombo:'QdTd',paragraphs:[
@@ -153,7 +153,7 @@ export const hijackTurnLessons=[
     id:'hijack-turn-jam',title:'翻牌過牌跟注，9☘️ 一來，HJ 用什麼牌先推？',
     tags:['Chip EV','30bb','HJ','BTN','SRP','3bet','轉牌','全下','半詐唬'],
     ...lesson('AhJc',leads[1],leads[0],...low,...low.map(checked),...lowBets,...low.map(bothCheck),shove),
-    intro:'30bb，HJ 開 2.1bb。BTN 平跟那桌，翻牌 7🔷6☘️5☘️ 打 2.2bb。BTN 加到 6.3bb 被跟那桌，同一張翻牌打 3.8bb。兩桌 HJ 都是先過牌，再跟注。轉牌 9☘️，現在有一張 8 就成順，兩張梅花就成花。',
+    intro:'30bb，HJ 開到 2.1bb。一桌 BTN 平跟，另一桌 BTN 加到 6.3bb，HJ 跟注。兩桌翻牌都是 7🔷6☘️5☘️，HJ 先過牌。BTN 在平跟那桌打 2.2bb，在 3bet 那桌打 3.8bb，HJ 都跟注。轉牌 9☘️，現在有一張 8 就成順，兩張梅花就成花。',
     question:'HJ 在 3bet 局有約 14% 直接推。把這些全下的牌攤開，最常見的是同花、順子，還是沒中對的散牌？',
     feedback:'把手牌按翻前到現在的行動比例加總，只帶一張梅花的散牌跟順子各有四組半左右。反而已經做成同花的牌幾乎都不急著推。先算這筆全下給兩家什麼價格，再拆開看。',
     sections:[
@@ -273,6 +273,6 @@ export const hijackTurnLessons=[
     ],
     rule:'拿強牌想慢打，先找會被河牌嚇跑的跟注對象，再找能免費反超你的牌。最後從後手回推，確認少打一街會不會讓最後一注大到很難收。',
     transfer:'還是 BTN 拿 K☘️7☘️，若翻牌雙方都過牌，9☘️ 發下來 HJ 再過，3bet 局還會這麼常慢打嗎？',
-    resolution:'這次過牌率降到約 19%，最常打 3.8bb。翻牌沒收過那筆 3.8bb，底池只有 15.1bb，兩家都還有 23.7bb。即使同樣是 3bet 底池，少了一次下注跟注，現在收費的理由又回來了。',
+    resolution:'這次過牌率降到約 19%，最常打 3.8bb。翻牌雙方過牌，底池只有 15.1bb，兩家都還有 23.7bb。如果轉牌再過一次，想在河牌打光就得下超池。這時更有理由先向較弱的牌收費。',
   },
 ];

@@ -4,6 +4,8 @@ import {articleById} from './study/catalog.js';
 import {lessonStudy} from './study/lesson-study.js';
 import {bountyView} from './study/knockout-lab.js';
 import {articleText} from './study/documents.js';
+import {boardText} from './study/notation.js';
+import {madeCategory} from './study/runout.js';
 import nodes from './study/data.js';
 
 const replies=[17636,17128,10204,11969].map(i=>'contrast-'+i+'-UTG+1-F-R2-F-F-F-F-F-R15');
@@ -255,6 +257,22 @@ test('Q6s removes half of calling 66. It does not remove the same action mass as
   graph('queen-block',3,[32.67,34.5,33.72,34.78,33.16,35.39,35.17,36.69]);
   graph('queen-block',4,[55.95,56.75,56.82,58.06,50.91,51.39,51.43,52.15]);
   graph('queen-block',5,[29.97,32.04,32.01,33.17]);
+});
+
+test('97s needs a different flop to lead 66 with just one pair',()=>{
+  const lesson=entry('queen-block').lesson;
+  const text=lesson.sections[2].paragraphs.join(' ');
+  for(const [flop,sb,bb,made] of [
+    ['6d8h2c','Qs6s','6h6c',[1,3]],
+    ['6d8h2c','9s7s','6h6c',[0,3]],
+    ['7d8h2c','9s7s','6h6c',[1,1]],
+    ['7d8h2c','9s7s','7h7c',[1,3]],
+  ]){
+    for(const cards of [flop,sb,bb])assert.ok(text.includes(boardText(cards)),cards);
+    assert.equal(new Set((flop+sb+bb).match(/../g)).size,7);
+    assert.deepEqual([sb,bb].map(h=>madeCategory(flop,h)),made);
+  }
+  assert.deepEqual(['5d','Td','7d','9d'].map(turn=>madeCategory('6d8h2c'+turn,'9s7s')),[4,4,1,1]);
 });
 
 const facing=code=>[12335,12478].map(k=>'contrast-'+k+'-BB-F-F-F-F-F-F-C-R3p5-'+code);

@@ -17,7 +17,7 @@ const fours=lesson('fours','4s4d','raise',opens[4],[...opens,...regular],
   title:'剩 50 人，UTG 的 44 只開 5%，旁邊的 UTG+1 卻每次開',
   intro:'千人 PKO 剩 50 人。你坐 UTG，有 45bb，拿 4♠️4🔷。從你左邊開始，七家依序有 50、35、25、40、20、10 和 15bb。六個人都比你短，能讓你出局的那一家偏偏坐在你正左邊。',
   question:'如果改坐 UTG+1，手上有 50bb，等 UTG 棄牌，少過一家而已，這手 44 還要跟著棄嗎？',
-  feedback:'UTG 還有大約 5% 開到 2bb，UTG+1 每次都開。先算六種花色搭配各有幾組能開，再看哪一邊棄掉 44 的損失比較大。',
+  feedback:'UTG 還有大約 5% 開到 2bb，UTG+1 每次都開。先算六組 44 在兩個位置各有幾組開池，再看哪一邊棄掉 44 的損失比較大。',
   sections:[
     step('兩個位置，最難過的是哪一家？',[
       '你在 UTG，第一個可能跟你打光的就是 50bb 的 UTG+1。輸掉會出局，贏了他仍有 5bb，你拿不到他的賞金。換你坐 UTG+1，前面已經棄牌，身後最大的 CO 也只有 40bb。你和任何一家單挑打光輸了，至少還有 10bb。',
@@ -64,10 +64,10 @@ const fours=lesson('fours','4s4d','raise',opens[4],[...opens,...regular],
 
 const kingTen=lesson('king-ten','KsTs','jam',last[0],[...blinds,...opens,...control],
   [...places,'ATo','ATs','大盲防守'],{
-  title:'UTG 開池你推 KTs，換下一家開卻改推 ATo。兩手牌為什麼要交換？',
+  title:'UTG 開池，大盲常推 KTs。換成 UTG+1 開池，為什麼改推 ATo？',
   intro:'千人 PKO 剩 50 人。你在大盲有 15bb，拿 K♠️T♠️。45bb 的 UTG 開到 2bb，其他六家都棄牌。你可以補 1bb 看翻牌，或直接把剩下的 14bb 推進去。',
   question:'改成 UTG 棄牌，50bb 的 UTG+1 開到 2bb，其他人仍然棄牌。對手開得更寬，你拿 KTs 還要繼續推嗎？',
-  feedback:'對 UTG，KTs 幾乎每次都推。換成 UTG+1，KTs 只剩約 2% 推，ATo 卻從每次平跟變成每次推。全範圍只是多推兩個百分點，手上的這兩張牌卻足以讓打法交換。',
+  feedback:'對 UTG，KTs 幾乎每次都推。換成 UTG+1，KTs 只剩約 2% 推，ATo 卻從每次平跟變成每次推。大盲整體只多推約 2%，拿 KTs 和 ATo 時卻幾乎對調了跟注和反推的選擇。',
   sections:[
     step('大盲要跟幾家打？',[
       '輪到你時只剩一家。補 1bb 看到的底池有 5.5bb，翻後剩 13bb。若你推，對手跟，底池會到 31.5bb。UTG 輸了還有 30bb，UTG+1 輸了還有 35bb。兩個人你都淘汰不了。',

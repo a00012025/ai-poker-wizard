@@ -37,7 +37,7 @@ const sixes=scene('oop_field','sixes',ace,six,[third(ace),king,third(king)],{
   matchup:utg,replyStudy:{id:third(ace),combo:six},
   focusByNode:{[third(ace)]:'AJs',[third(king)]:'AJs'},
   intro:'80bb，UTG 拿 6♠️6🔷 開到 2.3bb，BTN 平跟，兩個盲位都棄牌。底池 7.1bb。翻牌是 A♠️7🔷2☘️，輪到你先動。假設把這張翻牌換成 K♠️7🔷2❤️，還是兩張比 6 大的牌，還是彩虹面。你比較想在哪一張下注？',
-  question:'打個 33% 底池，對手拿 KQ 棄牌，66 就不怕轉牌發 K 或 Q 了。光看能讓多少牌棄牌，夠不夠決定要在哪一張多打？',
+  question:'在 A72 上打三分之一底池，對手拿 KQo 棄牌，66 就不怕轉牌發 K 或 Q 了。光看能讓多少牌棄牌，夠不夠決定要在哪一張多打？',
   feedback:'先把 66 蓋住。整個 UTG 範圍在 A72 約有 57% 權益，K72 約 56%。翻開自己的牌，就會發現整體多出來的那一點優勢，很難直接拿來替 66 做決定。',
   sections:[
     {title:'先看 UTG 有多少牌想主動下注',paragraphs:[
@@ -56,9 +56,9 @@ const sixes=scene('oop_field','sixes',ace,six,[third(ace),king,third(king)],{
       [h,pct('d80-UTG-BTN-2',a=>a.code==='C',h)]),
       '看 AQ 和 AJ 就好。它們有機會在兩張翻牌都繼續，對 66 的意義卻完全不同。','call')},
     {title:'先算讓兩張高牌棄牌有多少好處',paragraphs:[
-      '現在把 6♠️6🔷 拿回來，先從 BTN 的範圍移掉這兩張牌。UTG 打 2.35bb，A72 上大約能讓 31% 的牌棄牌，K72 上只讓 20% 棄牌。',
+      '現在把 6♠️6🔷 拿回來，先從 BTN 的範圍移掉這兩張牌。UTG 打 2.35bb，A72 上大約能讓 31% 的牌棄牌，K72 上只讓 20% 棄牌。回頭找 KQo，A72 上它約 99% 棄牌。K72 上它已經有頂對，每次都繼續。',
       '還得看對方放棄了多少贏牌的機會。把這些棄牌的牌撿回來，假設轉牌、河牌免費發完。A72 上它們對 66 約有 26% 權益，K72 上約 24%。',
-      '每一百次下注，把棄牌率乘上這些棄牌原本的權益，兩邊大約是 8.1 和 4.7 份底池。只比拒絕權益，A72 反而贏了。這只是其中一項好處，還沒把被跟、被加注和過牌之後的打法算進來。'
+      '每一百次下注，把棄牌率乘上這些棄牌原本的權益，兩邊大約是 8.1 和 4.7 份底池。只算讓對手放棄的權益，A72 反而比較多。這只是其中一項好處，還沒把被跟、被加注和過牌之後的打法算進來。'
     ],chart:chart('固定 6♠️6🔷 打 2.35bb，先只看 BTN 棄牌的部分',()=>[
       ...onBoth((label,id)=>[label+' 棄牌率',percent(replyEquity(third(id),six).fold.share)]),
       ...onBoth((label,id)=>[label+' 棄牌範圍的 equity',percent(1-replyEquity(third(id),six).fold.equity)])
@@ -121,13 +121,13 @@ const kingQueen=scene('ip_field','king-queen',stab,kq,[answer,t87+'-X',j97,t87],
       '扣掉 BTN 拿到的兩張牌，HJ 棄牌率都在三成附近。光從這裡看，很難解釋為什麼兩手牌的下注頻率差這麼多。',
       '換個算法。這些會棄牌的組合如果有機會免費攤牌，BTN 的 AQ 能分到約 60%，KQ 只有約 51%。兩手都讓對手放棄底池，但 AQ 原本比較有機會直接贏下來。'
     ],chart:chart('對手棄牌的機會，以及 BTN 對棄牌的權益',()=>[
-      ...byHand((label,h)=>[label+' 讓 HJ 蓋',percent(replyEquity(answer,h).fold.share)]),
+      ...byHand((label,h)=>[label+' 讓 HJ 棄牌',percent(replyEquity(answer,h).fold.share)]),
       ...byHand((label,h)=>[label+' 對棄牌',percent(replyEquity(answer,h).fold.equity)])
-    ],'下兩列是假設 HJ 沒蓋、雙方都不再投入籌碼，從 BTN 的角度看。')},
-    {title:'同樣是 A 高牌，A5 和 AT 會一起蓋嗎？',paragraphs:[
-      'HJ 拿 A☘️5☘️，在 J❤️9🔷7☘️ 上有後門花。先過牌再遇到 2.2bb，他有 99.7% 會蓋。把 5☘️ 換成 T☘️，一樣有後門花，這次卻有約 96% 跟注。',
+    ],'下兩列只取 HJ 原本會棄的牌，假設雙方都過牌到攤牌，看 BTN 能分到多少底池。')},
+    {title:'同樣是 A 高牌，A5 和 AT 都會棄牌嗎？',paragraphs:[
+      'HJ 拿 A☘️5☘️，在 J❤️9🔷7☘️ 上有後門花。先過牌再遇到 2.2bb，他有 99.7% 會棄牌。把 5☘️ 換成 T☘️，一樣有後門花，這次卻有約 96% 跟注。',
       '差別在於一張 8。AT 轉牌就能湊出 7、8、9、T、J，A5 還得連來 6 和 8 才行。想用 KQ 讓 A high 棄牌，這手 AT 不能算進去。',
-      '如果轉牌來 T，AT 拿到一對，KQ 剛好做成最大順。對方肯花錢留下來，KQ 還有機會在他進步時一起進步。'
+      '如果轉牌來 T，AT 拿到一對，KQ 剛好做成最大順。所以 HJ 拿 AT 跟注，還有可能在中對的同時，輸給你剛做成的順子。'
     ],chart:chart('HJ 已經過牌，遇到 BTN 打 2.2bb 的回應',()=>[
       ['A☘️5☘️ 棄牌',rate(answer,'F','Ac5c')],['A☘️T☘️ 棄牌',rate(answer,'F','AcTc')],
       ['A☘️5☘️ 跟注',rate(answer,'C','Ac5c')],['A☘️T☘️ 跟注',rate(answer,'C','AcTc')]
@@ -136,12 +136,12 @@ const kingQueen=scene('ip_field','king-queen',stab,kq,[answer,t87+'-X',j97,t87],
       '回到 A☘️5☘️。假設兩家都過到底，後面依序發 2♠️、3❤️。KQ 會輸給 A5，AQ 卻能用較大的踢腳贏下來。',
       '所以讓 A5 棄牌，KQ 能提前拿下一個原本可能輸掉的底池。AQ 的好處主要是不用擔心對方補到一對 5 或後門花。',
       '把同樣的問題問遍所有棄牌裡沒中對的 Ax。排除 AA、AJ、A9、A7，依照 HJ 翻前開池、翻牌過牌再棄牌的比例來加總。BTN 拿 KQ，還有約 29 組這種牌可以讓對手棄掉。拿 AQ，自己先擋掉一張 A，只剩約 23 組。'
-    ],chart:chart('只讓 HJ 用這批會蓋的 A 高牌攤牌，BTN 能分多少？',()=>byHand((label,h)=>
+    ],chart:chart('HJ 用原本會棄的 A 高牌攤牌，BTN 能分多少？',()=>byHand((label,h)=>
       [label,subsetEquity(answer,h,'F',missedAce)]),
       'KQ 對這批牌只有 37% 左右，AQ 卻有約 67%。讓較強的牌棄牌和讓較弱的牌棄牌，價值差在這裡。',null,'%',2)},
     {title:'被跟和被加注，KQ 都還有辦法改善',paragraphs:[
       '到這裡可能會擔心，KQ 讓 A 高牌棄牌，卻讓更強的牌留下來，會不會太吃虧？看一下 HJ 願意跟和願意加注的兩批牌。',
-      'HJ 跟注時，KQ 約有 41% 權益，比 AQ 多 5%。HJ 加注時，KQ 還有約 38%。這裡的卡順有個特別的好處，對手即使已經拿 T8 做成順子，再發一張 T，KQ 還是能超過他。',
+      'HJ 跟注時，KQ 約有 41% 權益，比 AQ 多約 5 個百分點。HJ 加注時，KQ 還有約 38%。這裡的卡順有個特別的好處，對手即使已經拿 T8 做成順子，再發一張 T，KQ 還是能超過他。',
       '如果對方提高過牌加注的頻率，先看他多拿哪些牌加。即使知道對上所有加注約有 38%，碰上某個尺寸能不能跟，還要分開看那個尺寸的牌和價格。'
     ],chart:chart('BTN 打 2.2bb，面對兩種回應的攤牌權益',()=>[
       ...byHand((label,h)=>[label+' 被跟',percent(replyEquity(answer,h).call.equity)]),

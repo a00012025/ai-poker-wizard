@@ -161,3 +161,17 @@ test('the seven lesson links preserve physical cards, seat, price and all 52 dec
     }
   }
 });
+
+test('a lower ten-percent bet frequency with LJ aces hides a check, while the cost of checking AK is larger',()=>{
+  const l=article('aces'),id='f80-lj-sb-Ad6s2h-X',n=nodes[id];
+  const i=n.actions.findIndex(a=>a.code==='X'),j=n.actions.findIndex(a=>a.code==='R4.6');
+  const body=l.sections[0].paragraphs.join(' ');
+  for(const [key,c] of [['AA','AsAc'],['AKs','AsKs']]){
+    const sample=suitDecisions(id,key).find(r=>r.combo===c);
+    const delta=sample.ev[j]-sample.ev[i];
+    assert.equal(delta>0,key==='AKs');
+    for(const s of [boardText(c),(100*sample.freq[i]).toFixed(1)+'%',Math.abs(delta).toFixed(3)+'bb']){
+      assert.ok(body.includes(s),s);
+    }
+  }
+});

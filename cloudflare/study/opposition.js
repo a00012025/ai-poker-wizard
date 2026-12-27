@@ -1,4 +1,4 @@
-import {available,handFrequency,classSize} from './hand-classes.js';
+import {available,handFrequency,classSize,weightNote} from './hand-classes.js';
 import nodes from './data.js';
 import eq from './showdown.json' with {type:'json'};
 import {historyText} from './notation.js';
@@ -77,12 +77,13 @@ export function opposition(n,hero){
 }
 
 export function reconstructionWarning(n,groups){
-  if(!groups.length)return '';
+  const note=weightNote(n);
+  if(!groups.length)return note;
   const baseline=new Map(groups.map(g=>[g.code,g.baseShare]));
   const gap=Math.max(...n.actions.map(a=>Math.abs(a.freq-(baseline.get(a.code)??0))));
-  if(gap<=.05+Number.EPSILON)return '';
+  if(gap<=.05+Number.EPSILON)return note;
   const mass=groups.reduce((sum,g)=>sum+g.raw,0);
-  return `只用約 ${mass.toFixed(2)} 組重建範圍。移除底牌前，行動頻率和原解最多已差 ${(gap*100).toFixed(2)}%。這是重建誤差，請勿把它算進阻擋效應。`;
+  return note+`只用約 ${mass.toFixed(2)} 組重建範圍。移除底牌前，行動頻率和原解最多已差 ${(gap*100).toFixed(2)}%。這是重建誤差，請勿把它算進阻擋效應。`;
 }
 
 const pct=x=>(x*100).toFixed(1)+'%';

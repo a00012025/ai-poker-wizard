@@ -69,7 +69,7 @@ const atMiddle=facingJam('fourteen-middle','AcTc',middle,['A9s','A5s','A4s'],{
   sections:[
     step('先讓六桌的價格完全一樣',[
       '依序從 UTG+1、LJ、HJ 拿 ATs 開到 2bb。每次都由後面一個非盲位推 14bb，其他人都棄牌。跟完 30.5bb，補 12bb，打平需要約 39.34% 權益。',
-      '你在 UTG+1 對 LJ 那一桌，從跟注多賺的 0.188bb 倒推，ATs 能分到約 39.96%。換成 HJ 跟 BTN，約能分到 46.80%。一樣付 12bb，兩次相差 2.087bb。',
+      '你在 UTG+1 對 LJ 那一桌，從跟注多賺的 0.188bb 倒推，ATs 能分到約 39.96%。換成 HJ 跟 BTN，約能分到 46.80%。同樣補 12bb 跟注，兩次的收益相差 2.087bb。',
       '先固定你坐哪裡，再從兩列裡找出 BTN。三次都是跟 BTN 多賺。反過來固定 BTN 推，你從 UTG+1 移到 LJ，再移到 HJ，收益也一路增加。'
     ],'14bb，ATs 跟注全下比棄牌多賺多少？',
     ()=>compare(middle,ten),

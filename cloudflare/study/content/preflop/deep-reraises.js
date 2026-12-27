@@ -47,6 +47,7 @@ const blindLine=overBlind.flatMap(([,id])=>[id,parent(id),parent(parent(id))]);
 const facingForty=overBlind.map(([p,id])=>[p,id+'-R40']);
 const facingHundred=overBlind.map(([p,id])=>[p,id+'-RAI']);
 const hjForty=facingForty[1][1];
+const afterForty='after100-HJ-BB-jam-BB';
 
 export const deepReraises=[
   {
@@ -84,7 +85,7 @@ export const deepReraises=[
         },
       },
       {
-        title:'同花的 3% 足以改變決定嗎？',
+        title:'換成同花多約 3 個百分點，夠跨過跟注門檻嗎？',
         paragraphs:[
           'BTN 已經放了 7.5bb，要補 52.5bb。跟完兩家各出 60bb，加上大小盲和前注，底池 122.5bb。補進去的錢占約 42.86%，能分回這個比例就打平。',
           '這次跟完一定攤牌，可以從跟注相對棄牌的 EV 往回算。對 HJ，拿 AQo 平均收回 52.5 減掉 1.158，約 51.34bb。除以 122.5bb，得到約 41.9% 的底池。',
@@ -243,7 +244,7 @@ export const deepReraises=[
       {
         title:'兩手都是領先 AK，為什麼 99 比較吃力？',
         paragraphs:[
-          '先固定對手拿 AK，單獨模擬兩手牌發到河牌的結果。99 對上 AKs 和 AKo，都比 TT 少了 1% 以上。這段範圍有七成以上是 AK，小差距重複出現就很有影響。',
+          '先固定對手拿 AK，單獨模擬兩手牌發到河牌的結果。99 對上 AKs 和 AKo，能分回的底池比例都比 TT 少了 1 個百分點以上。這段範圍有七成以上是 AK，小差距重複出現就很有影響。',
           '舉一種會拉開距離的牌面。公共牌最後是 Q、J、T、6、2，沒有同花，AK 用桌上的 Q、J、T 做出最大順子。拿 99 時四張 T 都可能發出來，拿 TT 時只剩兩張。JJ 和 QQ 也會擋到這一組順子。',
           '這只是其中一種發牌方式。99 也有自己比較有利的順子牌面，還有同花和公共牌配對的情況。要知道全部加起來差多少，得看整體模擬，不能只數剛才那一種。',
         ],
@@ -252,7 +253,7 @@ export const deepReraises=[
           rows:['AKo','AKs'].flatMap(v=>['99','TT'].map(h=>[
             h+' 對 '+v,pctOf(facing(openEarly,h,'RAI').kept.find(x=>x.name===v).eq),
           ])),
-          insight:'這張圖只用來比較單一對局，沒有把 KK 混進來。跟注全下邊界只有零點幾%時，仍以完整原解的行動 EV 為準。',
+          insight:'這張圖只用來比較單一對局，沒有把 KK 混進來。權益離跟注門檻不到一個百分點時，仍以完整原解的行動 EV 為準。',
         },
       },
       {
@@ -285,11 +286,12 @@ export const deepReraises=[
   },
   {
     id:'deep-blind-forty',title:'100bb 大盲面對 24bb，為什麼拿 KTs 加到 40bb？',focus:'KTs',
-    tags:['Chip EV','UTG','HJ','BB','4bet','5bet','100bb'],
-    nodeIds:[overBlind[1][1],...blindLine.filter(id=>id!==overBlind[1][1]),...facingForty.map(([,id])=>id)],
+    tags:['Chip EV','UTG','HJ','BB','4bet','5bet','6bet','100bb','KTs','A5s','TT'],
+    nodeIds:[overBlind[1][1],...blindLine.filter(id=>id!==overBlind[1][1]),...facingForty.map(([,id])=>id),afterForty],
+    focusByNode:{[hjForty]:'KK',[afterForty]:'A5s'},
     intro:'HJ 開到 2.3bb，其他人都棄牌到大盲。大盲拿 KTs 加到 11.5bb，HJ 回到 24bb。這次大盲幾乎每次都再加到 40bb。把開池方換成 UTG，前面三個尺寸完全相同，KTs 卻改成全部棄牌。',
     question:'兩桌都能再加到 40bb，也都能直接推 100bb。為什麼這手牌只想用其中一個尺寸，還要挑對手的位置？',
-    feedback:'要看 KTs 怎麼走到這一步，先看大盲自己帶進來的牌，再看開池的人拿哪些牌回加。最後把 40bb 和 100bb 分開算，才會知道這個看起來很積極的動作，實際上冒了多少風險。',
+    feedback:'大盲再加到 40bb，這一步只多放 28.5bb，還保留了面對全下時棄牌的機會。換你坐在大盲，先看 HJ 會拿哪些牌跟到 40bb，再看他推回來時，你手上哪些牌值得再跟 60bb。',
     sections:[
       {
         title:'大盲加到 11.5bb 時，已經有哪些差別？',
@@ -333,27 +335,45 @@ export const deepReraises=[
       {
         title:'KTs 加到 40bb 和推 100bb，風險差多少？',
         paragraphs:[
-          '底池 37bb。加到 40bb，大盲再拿出 28.5bb。直接推則要再拿出 88.5bb。假設每次被繼續都輸掉剛投入的錢，前者約需 44% 棄牌，後者要七成。這是只靠直接收池的試算。',
+          '底池 37bb。加到 40bb，大盲再拿出 28.5bb。直接推則要再拿出 88.5bb。假設只要對手沒有棄牌，你就輸掉這次投入的全部籌碼，前者約需 44% 棄牌，後者要七成。這是只靠直接收池的試算。',
           '扣掉 KTs，估計大盲加到 40bb 時，HJ 約 28% 會棄牌，UTG 約 30%。HJ 的棄牌率並沒有更高。差別之一是被跟注時，KTs 對 HJ 跟注範圍的模擬攤牌權益約 35%，對 UTG 卻只有約 28%。',
           '把對手跟注的牌一手一手攤開來看。挑出讓 KTs 至少有四成勝率的牌，在 UTG 的跟注裡約占 17.3%，在 HJ 卻有 51.5%。這裡拿 40% 當分組界線，方便看出牌力差異。',
-          '例如 HJ 留了約 1.18 組 AQo 平跟。翻出 K、8、3，KTs 的頂對領先。UTG 那桌卻更常遇到 AK、AA 這些配到 K 也沒贏的牌。HJ 連 K9s 都留了一些，配到 K 時還可能向較小踢腳拿價值。',
+          '例如 HJ 留了約 1.18 組 AQo 平跟。翻出 K、8、3 的彩虹翻牌，KTs 的頂對領先。UTG 那桌卻更常遇到 AK、AA 這些配到 K 也沒贏的牌。按範圍圖估計，HJ 還會帶著約 0.22 組 K9s 平跟。一起中 K 時，你有機會向踢腳更小的牌拿價值。',
           '跟完還有 60bb，要算進翻後的打法。對 HJ，KTs 只跟到 24bb 就比棄牌多賺 0.563bb，加到 40bb 只再多 0.019bb。',
         ],
         chart:{
           label:'大盲拿 KTs 兩種加注相對於棄牌的 EV',unit:'bb',colors:['raise','jam','raise','jam'],
           rows:overBlind.flatMap(([p,id])=>[[p+' 到 40bb',ev(id,'KTs','R40')],[p+' 推',ev(id,'KTs','RAI')]]),
-          insight:'遇到 UTG，KTs 連平跟都會少賺 1.129bb。遇到 HJ，只有推明顯落後。這手牌走到 24bb 時不足一組，先記住加小和全下的代價差別。',
+          insight:'遇到 UTG，KTs 連平跟都會少賺 1.129bb。遇到 HJ，只有推明顯落後。KTs 走到 24bb 時不足一組。先分清楚加到 40bb 和推到底各要冒多少風險。',
         },
       },
       {title:'真的加到 40bb，HJ 再推，還要跟完最後的 60bb 嗎？',paragraphs:[
-        '大盲加到 40bb 以後，HJ 仍能推 100bb。這次跟完底池 201.5bb，打平需要約 29.8%。先拿 KTs，扣掉一張 K，HJ 留在全下裡的 KK 約剩 1.2 組，AA 還有 1.43 組。',
-        '換大盲拿 A5s。這手也有加到 40bb 的打法。現在 AA 只剩約 0.71 組，KK 回到約 2.4 組。兩手都擋掉一半的大對子，卻不能只比誰擋得多。A5s 對 KK 還可以等 A，約有 33% 權益。KTs 對 KK 連配到 K 都沒用，只剩約 15%。'
+        '大盲加到 40bb 以後，HJ 仍能推 100bb。這次跟完底池 201.5bb，打平需要約 29.8%。你拿 KTs，扣掉一張 K，HJ 留在全下裡的 KK 約剩 1.2 組，AA 還有 1.43 組。',
+        '換大盲拿 A5s。這手也有加到 40bb 的打法。現在 AA 只剩約 0.71 組，KK 回到約 2.4 組。KTs 擋掉一半的 KK，A5s 擋掉一半的 AA，卻不能只比誰擋得多。A5s 對 KK 還可以等 A，約有 33% 權益。KTs 對 KK 的翻前權益卻只有約 15%。沿用 K、8、3 的彩虹翻牌，大盲配到頂對，HJ 卻已經有三條。'
       ],chart:chart('HJ 反推後，大盲只對全下範圍的估計權益',()=>
         ['KTs','A5s'].flatMap(h=>{
           const shove=facing(hjForty,h,'RAI');
           return [[h+' 原本',pctOf(shove.eq)],[h+' 少 AA、KK',equityWithout(shove,['AA','KK'])]];
         }),
-        '拿掉 AA 和 KK，兩手都接近三成。把大對子放回來，KTs 只剩約 22%，A5s 卻還在打平線附近。這裡按 HJ 的全下組合試算，沒重建其他人棄牌的牌。大盲最後跟注全下或棄牌的解無資料，A5s 這手先當成邊界。')},
+        '拿掉 AA 和 KK，兩手都接近三成。把大對子放回來，KTs 只剩約 22%，A5s 卻還在打平線附近。這裡按 HJ 的全下組合試算，沒有重建另外六家棄掉的牌。')},
+      {title:'已經加到 40bb，A5s 還差多少才夠跟？',paragraphs:[
+        '固定 HJ 開池這桌。大盲的 KTs 約有 0.86 組先加到 11.5bb，面對 24bb 有約 97.7% 再加到 40bb，剩 0.84 組。A5s 原本約有 0.99 組走到 24bb，只有約八分之一再加到 40bb，剩 0.124 組。現在 HJ 推回來，這兩手都棄牌。',
+        '輪到大盲時，底池有 141.5bb。補 60bb 爭 201.5bb，打平要 29.78%。剛才估 A5s 有 29.69%，非常接近。回到原解，這次棄牌的 EV 是 0.025bb，跟注是負的 0.538bb，跟注比棄牌少賺 0.563bb。換算平均分回的份額是 (60 − 0.563) ÷ 201.5，約 29.50%。',
+        'KTs 跟注卻要少賺 14.324bb。你在上一步拿它加到 40bb，比平跟只多賺 0.019bb，精確差額還可能受求解精度影響。兩個決定發生的次數不同，不能直接相減。實戰最要緊的是別看到自己已經投入四成籌碼，就把剩下六成也跟進去。'
+      ],chart:chart('HJ 推 100bb，大盲再跟 60bb 比棄牌多賺多少？',()=>
+        ['KTs','A5s','A4s','TT','JJ','AKs'].map(h=>[h,ev(afterForty,h,'C')]),
+        '只看大盲先加到 40bb 的牌。A5s、A4s 都有一張 A，仍不足以跟注。TT 連一張 A 都沒有，跟注卻能多賺 3.638bb。','call','bb')},
+      {title:'TT 留下全部 AA 和 KK，怎麼反而夠跟？',paragraphs:[
+        '先把 HJ 推的牌分成兩批。第一批是 AA、KK 和少量 JJ，TT 遇到哪一手都是小對子追大對子。光看這一批，TT 平均只有約 19% 權益，A5s 反而有約 29%。',
+        '第二批是 AK。你拿 A5s，少掉一張 A，對手加權後還有約 1.68 組 AK。就算一起配到 A，你也輸踢腳。換成 TT，約 2.24 組 AK 都在。這些牌占 HJ 推牌的約 35%，而且對上它們，TT 約能分回 55%。',
+        '把兩批按組數合起來，TT 約有 31.8% 權益，越過 29.78% 的門檻。原解跟注多賺 3.638bb，換算約 31.58%，方向一致。若對手把更多 AK 留在平跟，仍然拿同樣多的大對子推，這就是最需要重新估計的一手。'
+      ],chart:chart('大盲拿 A5s 或 TT，對 HJ 推的兩批牌各有多少單挑權益？',()=>
+        ['A5s','TT'].flatMap(h=>{
+          const shove=facing(hjForty,h,'RAI');
+          return [[h+' 對 AK',equityWithout(shove,['AA','KK','JJ'])],
+            [h+' 對口袋對',equityWithout(shove,['AKs','AKo'])],[h+' 對全部',pctOf(shove.eq)]];
+        }),
+        '每手最後一列按 HJ 實際推的比例加權，已排除撞到大盲底牌的組合。前兩列的對手出現機會不同，不能各算一半。')},
     ],
     rule:'研究少見的再加注，先算有多少組牌走得到這裡。比較加注尺寸時，算這一次還得投入多少，再和只跟的收益比較。',
     transfer:'大盲對 HJ 把 KTs 加到 40bb，這個尺寸裡還有幾組 AA？',
@@ -394,7 +414,7 @@ export const deepReraises=[
         chart:{
           label:'開池方拿 AKo，面對 40bb 的兩種繼續方式',unit:'bb',colors:['call','jam','call','jam'],
           rows:facingForty.flatMap(([p,id])=>[[p+' 跟',ev(id,'AKo','C')],[p+' 推',ev(id,'AKo','RAI')]]),
-          insight:'在 UTG，跟注全下和棄牌只差 0.001bb。在 HJ，跟和推也只差 0.001bb。這兩桌都可以簡化混合比例，要先搞清楚的是哪兩個選項在打平。',
+          insight:'在 UTG，補 16bb 跟到 40bb 比棄牌少賺 0.001bb。在 HJ，平跟和推也只差 0.001bb。兩桌都不必死背混合比例，先分清楚哪兩個選項接近打平。',
         },
       },
       {

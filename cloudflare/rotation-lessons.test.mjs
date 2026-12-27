@@ -36,6 +36,11 @@ test('each comparison opens the two seats described by the article and has a mat
 test('70bb changes how often it opens while the price against 160bb stays fixed',()=>{
   const id='rotation-lojack';
   assert.deepEqual(values(id,0),[18.39,18.39,16.56,3.11]);
+  const {feedback,sections}=lesson(id);
+  const amount=nodes[lesson(id).nodeIds[0]].stacks[2];
+  const cost=sections[0].paragraphs[0].match(/輸掉\D{0,5}(\d+)bb/);
+  assert.equal(+cost?.[1],amount);
+  assert.equal(+feedback.match(/(\d+\.\d+)%/)?.[1],50+values(id,0)[0]);
   assert.deepEqual(values(id,1),[23.8,18.9,15.1]);
   assert.deepEqual(values(id,2),[12,6.35,11.98,2.75]);
   assert.deepEqual(values(id,3),[.00406,.00002,-.00443]);

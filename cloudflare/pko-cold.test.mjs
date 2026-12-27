@@ -6,6 +6,8 @@ import {lessonStudy} from './study/lesson-study.js';
 import {thirdIds} from './study/third.js';
 import {bountyView} from './study/knockout-lab.js';
 import {studyText} from './study/documents.js';
+import {boardText} from './study/notation.js';
+import {riverOutcomes} from './study/runout.js';
 
 const key='pko-cold-';
 function lesson(name){
@@ -129,6 +131,24 @@ test('QJs and A5s re-sort the original BTN 3bet range into actual calls and fold
   figure('jack',6,[8.07,0,4.39,11.2,6.8,1.79],mix,count);
   figure('five',5,[19.21,0,4.62,10.97,0,12],mix,count);
   figure('denial',5,[67.34,59.03,66.26,58.3],'fold');
+});
+
+test('CO keeps identical AJ kickers or a dominated KJ in the pot by flatting',()=>{
+  const section=lesson('denial').sections[4], hero='AhJh', turn='Js7h2h3c';
+  const example=section.paragraphs.join(' ');
+  for(const cards of [hero,turn.slice(0,6),turn.slice(6)])
+    assert.ok(example.includes(boardText(cards)),cards);
+  for(const [holding,key,wins,ties] of [['AsJd','AJo',9,35],['KsJd','KJo',42,0]]){
+    const btn=nodes[vsCO[0]].hands[key];
+    assert.ok(btn.reach>0);
+    assert.equal(btn.freq[0],1);
+    const rivers=riverOutcomes(turn,hero,holding);
+    assert.deepEqual([1,0].map(v=>rivers.filter(r=>r.result===v).length),[wins,ties]);
+    const passage=section.paragraphs.find(s=>s.includes(boardText(holding)));
+    assert.ok(passage?.includes(wins+' 張'),holding);
+    if(ties)assert.ok(passage.includes(ties+' 張'));
+    else assert.deepEqual(rivers.filter(r=>r.result<0).map(r=>r.card).sort(),['Kc','Kd']);
+  }
 });
 
 test('BTN can win the CO bounty despite having lower equity with KJs in PKO',()=>{

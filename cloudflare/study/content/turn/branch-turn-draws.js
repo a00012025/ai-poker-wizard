@@ -54,7 +54,7 @@ function remaining(id,c,filter,percent=false){
 
 export const branchTurnDraws=[
   {
-    id:'branch-turn-draws-jacks',title:'轉 2☘️，頂暗三條幾乎全過，一對 A 卻打超池？',
+    id:'branch-turn-draws-jacks',title:'轉牌 2☘️，BTN 拿暗三條 J 很少下注，拿 AA 卻打超池？',
     tags:[...tags,'J53','JJ','AA','阻擋牌','超池下注'],
     ...example('JsJc',wheel,king,...jack.bb.slice(0,2),jack.flop,jack.facing),
     intro:'8 人桌 30bb，按籌碼 EV 打。你在 BTN 拿 J♠️J☘️ 開到 2.1bb，大盲跟。翻牌 J🔷5❤️3❤️，他過牌，你打 1.15bb 被跟。轉牌 2☘️，他再過。底池 8bb，兩家都剩 26.75bb。手上有最大的暗三條，還想收多少？',
@@ -215,14 +215,14 @@ export const branchTurnDraws=[
         '注意，這裡看的兩手是 BTN 的不同例子。Q❤️J❤️ 不可能和大盲的 J❤️8❤️ 同時出現。要從 BTN 的策略推估大盲這手會跟注多少下注，還得再扣掉它們撞到的牌。',
       ],chart:chart('大盲過牌後，BTN 兩手各有多少 delayed c-bet？',()=>[lateKing,lateWheel].flatMap(id=>
         ['QhJh','Kd6d'].map(c=>[boardText(c)+' 轉 '+boardText(nodes[id].board.slice(-2)),bet(id,c)])),
-        'BTN 拿到頂對也可以安心過牌。大盲過同花有機會多收詐唬，也有白白錯過一街價值下注的風險，不能預設對方拿到 K 就會替你打。','raise')},
+        'BTN 拿到頂對也可以安心過牌。大盲拿同花過牌，能給 BTN 留下詐唬的機會，也可能錯過一街價值下注。對方即使有 K，也未必會替你把底池造大。','raise')},
       {title:'慢打和主動收費，差距到底多大？',paragraphs:[
         '轉 K❤️ 的 J❤️8❤️，打超池比過牌少約 0.04bb。轉 2☘️，方向翻過來，打超池多約 0.04bb，但打 1.9bb 也多約 0.04bb。別把看到的高頻率理解成少打一個尺寸就會損失很多。',
         '實戰最值得保留的是兩個問題。過牌後，對方能不能靠一張免費的河牌反超你？如果你先下注，還有哪一批比你弱的牌願意跟注？同樣一手 J8，成了花反而有餘裕把選擇留給對手。',
       ],chart:chart('大盲打 7.1bb 的 EV 減掉過牌的 EV',()=>[freeKing,freeWheel].flatMap(id=>
         ['Jh8h','6d4s'].map(c=>[boardText(c)+' 轉 '+boardText(nodes[id].board.slice(-2)),gain(id,c,'R7.1')])),
         '四個差距都不到 0.1bb。小差距可能受收斂影響，先分清楚牌力、阻擋和對手還有幾張 outs，比緊盯超池百分比更實用。',null,'bb')},
-      {title:'K🔷6🔷 幾乎全過，能代表所有一對 K 嗎？',paragraphs:[
+      {title:'拿 K🔷6🔷 很少下注，換一手 Kx 也一樣嗎？',paragraphs:[
         '轉 K❤️，固定大盲真的拿 J❤️8❤️ 過牌。把 BTN 沒辦法同時拿到的組合刪掉，只留下剛好一對 K 的牌，按翻牌過牌的分量算。這批牌竟然有一半多會主動打。',
         '拿 K🔷6🔷 幾乎都過，換成 K🔷Q❤️，BTN 卻有 99.9% 下注。後者除了踢腳大，還有一張比大盲手裡的 J❤️ 更高的紅心。要是碰到現在這手同花，仍能靠第四張紅心反超。',
         '再把一對 K 依有沒有紅心分組。帶紅心的牌平均打得比較多，不過兩組踢腳也不完全一樣。這次能確定的是，大盲過牌確實有機會從一對 K 收費，不必把希望全放在詐唬上。',
@@ -364,7 +364,7 @@ export const branchTurnDraws=[
     resolution:'5❤️ 或 T❤️，分別能做出 5 到 9 或 6 到 T 的同花順。若翻牌雙過，轉 2❤️ 過到你，沒有紅心的 8♠️6♠️ 也在這條線，但只有約 12% 下注。',
   },
   {
-    id:'branch-turn-draws-ten',title:'T☘️5☘️ 沒中幾乎全打，中頂對反而過牌。換成 JT 呢？',
+    id:'branch-turn-draws-ten',title:'T☘️5☘️ 沒中常開第二槍，中頂對反而過牌。換成 JT 呢？',
     tags:[...tags,'973','T5s','JTs','頂對','踢腳'],
     ...example('Tc5c',heart,ten,lateTen,paidHeart,paidTen,freeTen,nine.flop,nine.facing),
     intro:'8 人桌 30bb，算籌碼 EV。你在 BTN 拿 T☘️5☘️ 開到 2.1bb，大盲跟。翻牌 9❤️7❤️3🔷，他過牌，你打 3.15bb 被跟。轉牌 2❤️，大盲再過，底池 12bb，兩家剩 24.75bb。手上沒有紅心，現在連一對都沒有。還能再打一注嗎？',
@@ -406,7 +406,7 @@ export const branchTurnDraws=[
       ],chart:chart('轉 T♠️，BTN 打 6.6bb 比過牌多賺多少？',()=>byHand(['Tc5c','Qd2d','QdTd','JdTd'],c=>gain(ten,c,'R6.6')),
         '若只記得「頂對可以打」，會把 T5 打得太多。若只記得「牌面有順子要控池」，又容易少收 JT 這一注。先分出哪些牌值得大注，剩下再挑詐唬。',null,'bb')},
       {title:'如果翻牌雙過，T5 還要過牌嗎？',paragraphs:[
-        '最後只改一件事。翻牌 9❤️7❤️3🔷，BTN 拿同一組 T☘️5☘️，約 8% check back。轉 T♠️，大盲也過。原本面對大盲付過 3.15bb 的範圍，沒中對又沒成順的高牌只有約兩成。現在這一段超過一半。',
+        '最後只改一件事。翻牌 9❤️7❤️3🔷，BTN 拿同一組 T☘️5☘️，約 8% check back。轉 T♠️，大盲也過。若大盲翻牌跟過 3.15bb，轉牌過牌的範圍裡，沒成對又沒成順的高牌只有約兩成。換成翻牌雙過，這一段超過一半。',
         '這條比較少走的路，T5 有約 79% 權益，反而全部打 4.75bb。別把這個數字拿回前面的 12bb 底池。雙過後只有 5.7bb，4.75bb 已經超過 80% 底池。它比過牌多約 0.05bb，細微的差距還可能受求解收斂影響。',
         '實戰遇到弱踢腳，先看對手還有多少小對子和會追的高牌，再看對方會拿哪些比你強的牌打價值注。這一步做完，才知道你有的是能拿去收費的頂對，還是想留著攤牌的頂對。',
       ],chart:chart('轉同一張 T♠️，大盲的高牌占比和 T☘️5☘️ 的權益',()=>[

@@ -1,11 +1,11 @@
 import {defence,view} from './defence-field-evidence.js';
 
 const lateNineSpots=[
-  ['ft-18776-SB-BB-C','200 人 15'],
-  ['t17468-BB-limp','千人 15'],
-  ['t17687-BB-limp','17 對 26'],
-  ['t17257-BB-limp','全桌 20'],
-  ['t17574-BB-limp','全桌 25'],
+  ['ft-18776-SB-BB-C','200 人 15bb'],
+  ['t17468-BB-limp','千人 15bb'],
+  ['t17687-BB-limp','BB 17bb，SB 26bb'],
+  ['t17257-BB-limp','全桌 20bb'],
+  ['t17574-BB-limp','全桌 25bb'],
 ];
 export const lateNine=defence('late-nine','As9d',lateNineSpots,['盲戰','15bb','TT'],{
   title:'小盲補進來，A9o 都有約六成權益，20bb 常推、25bb 卻常過牌？',
@@ -50,12 +50,12 @@ export const lateNine=defence('late-nine','As9d',lateNineSpots,['盲戰','15bb',
 });
 
 const sevenTwoSpots=[
-  ['t17190-BB-limp','全桌 35'],
-  ['t17458-BB-limp','全桌 40'],
-  ['t17488-BB-limp','全桌 50'],
-  ['t1053-BB-limp','40 對 30'],
-  ['t1560-BB-limp','50 對 80 甲'],
-  ['t1377-BB-limp','50 對 80 乙'],
+  ['t17190-BB-limp','全桌 35bb'],
+  ['t17458-BB-limp','全桌 40bb'],
+  ['t17488-BB-limp','全桌 50bb'],
+  ['t1053-BB-limp','BB 40bb，SB 30bb'],
+  ['t1560-BB-limp','BB 50bb，SB 80bb 甲'],
+  ['t1377-BB-limp','BB 50bb，SB 80bb 乙'],
 ];
 export const sevenTwo=defence('seven-two','7h2d',sevenTwoSpots,['盲戰','35bb','99','A5s'],{
   title:'大盲拿 72o，哪一桌幾乎每次都加到 3.5bb？',
@@ -96,8 +96,8 @@ export const sevenTwo=defence('seven-two','7h2d',sevenTwoSpots,['盲戰','35bb',
 
 
 const freeJackSpots=[
-  ['t1219-BB-limp','32 對 17'],
-  ['t1382-BB-limp','25 對 88'],
+  ['t1219-BB-limp','BB 32bb，SB 17bb'],
+  ['t1382-BB-limp','BB 25bb，SB 88bb'],
 ];
 export const freeJack=defence('free-jack','AcJh',freeJackSpots,['盲戰','83o','QJs'],{
   title:'免費看翻牌時，AJo 為什麼一桌加到 3bb，另一桌推 25bb？',
@@ -126,7 +126,7 @@ export const freeJack=defence('free-jack','AcJh',freeJackSpots,['盲戰','83o','
     ],'弱牌 83o 加到 3bb 的比例',freeJackSpots,'83o','raise',
       '第一桌多約 0.00220，第二桌少約 0.00123 GTOW EV。只看這一手的方向，也能知道 AJo 的全下並非毫無選擇地施壓。'),
     view('再拿 QJs，找出能自己看翻牌的牌',[
-      'Q♠️J♠️ 只要小盲補進來，大盲可以直接利用位置看翻牌。這兩張連著，遇到 T、9、4 能兩頭聽順，翻後也可能做成同花。',
+      '小盲補進來，你在大盲拿 Q♠️J♠️ 可以過牌，免費看翻牌，翻後還有位置。翻出 T、9、4，你就能聽雙頭順，來 K 或 8 都能成順。',
       '第一桌 QJs 幾乎每次過牌，反倒讓 83o 先加。第二桌約 78% 改加到 3bb，卻沒有跟 AJo 一起推。',
     ],'換成 QJs 大盲過牌的比例',freeJackSpots,'QJs','check',
       '在第二桌推 QJs 比過牌少約 0.0596。把 AJo 換成 QJs，能選的尺寸相同，兩手卻不會選同一個。'),

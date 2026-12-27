@@ -184,7 +184,7 @@ export const thirdEighteen=[
       points(near,'CO-back','CO-catch'),points([10246],'CO-BB','CO-jam-BB'),
       points(coverStages,'CO','CO-SB','CO-jam-back')),
     focusByNode:Object.fromEntries(coverStages.map(t=>[at(t,'CO-jam-back'),'AJo'])),
-    intro:'千人賽剩 180 人。CO 有 24bb，開到 2bb，BTN 棄牌。你坐小盲，36bb，後面大盲有 34bb。拿到 K♠️Q♠️，解裡幾乎都直接推到 34bb。換成 A♠️J♠️，卻幾乎都只加到 5bb。',
+    intro:'千人賽剩 180 人。CO 有 24bb，開到 2bb，BTN 棄牌。你在小盲有 36bb，後面的大盲有 34bb。拿到 K♠️Q♠️，解裡幾乎都直接推到 34bb。換成 A♠️J♠️，卻幾乎都只加到 5bb。',
     question:'兩手都是 suited broadway。如果是想少冒一點風險，為什麼 AJs 小加以後，遇到 CO 推回來又每次都跟注？',
     feedback:'先決定想讓哪一手牌繼續，再看對手會用什麼方式繼續。拿 AJs，有些你很樂意跟注的推，得先給對方一次讓你棄牌的機會才會出現。',
     sections:[
@@ -247,7 +247,7 @@ export const thirdEighteen=[
     tags:[...tags,'短碼','UTG','CO','BTN','ATo','10bb','15bb','4bet'],
     ...study(9524,'CO-BB','ATo','opener','BTN',points(short,'CO-BB','BTN-BB','CO-SB'),
       ...openers.map(o=>points([9524],o,o+'-SB',o+'-BB',o+'-back'))),
-    intro:'千人賽剩 180 人。前面有人開到 2bb，其餘人都蓋了。小盲把手上的 10bb 全推出來。你在大盲，15bb 拿 A♠️T🔷，要不要多推 5bb，想辦法跟小盲單挑？',
+    intro:'千人賽剩 180 人。CO 開到 2bb，BTN 棄牌，小盲把 10bb 全推出來。你在大盲有 15bb，拿 A♠️T🔷，要不要推到 15bb，試著讓 CO 棄牌，跟小盲單挑？',
     question:'同樣的價格，為什麼開池的人從 UTG 換到 BTN，大盲就從全部棄牌變成全部直接推？',
     feedback:'小盲已經沒有牌可以趕走。先估一次跟他單挑能贏多少，再回頭看還握著牌的那家。換了開池位置，連小盲願意推的牌也會變。',
     sections:[

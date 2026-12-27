@@ -6,10 +6,10 @@ const small=deep('SB'),limp=deep('BB-limp'),raised=deep('BB-SB'),pushed=deep('BB
 
 const freeFlop=early('free-flop','Ah2h',[...small,...limp,...raised],
   ['BB','34bb','limp','A4s','A5s','44','55'],{
-  title:'小盲拿 A2s，開到 3bb 從九成六變成一成。哪一手更值得調整？',
+  title:'小盲拿 A2s 改成經常補盲，怎麼更該練的是大盲的 55？',
   intro:'千人 PKO 剩 750 人，前面六家都棄牌。你在小盲有 36bb，拿 A❤️2❤️。大盲有 34bb。你有 96.5% 開到 3bb，其他時候只補到 1bb。換成剩 500 人，座位和碼量都一樣，這手卻有超過九成只補到 1bb。',
   question:'把兩次的打法記反，會差多少？如果把牌發給大盲，他拿 55 時又該怎麼回應這兩種開法？',
-  feedback:'小盲拿 A2s 兩種開法的 EV 差都不到 0.001。大盲拿 55 卻要分清楚，面對 limp 時少加注和面對 3bb 隨手再加注，都是值得先改的習慣。',
+  feedback:'小盲拿 A2s 兩種開法的 EV 差都不到 0.001。大盲拿 55 卻要分清楚，小盲補盲時，不要老是過牌。小盲開到 3bb 時，卻別急著再加注。',
   sections:[
     step('先把 A4s 和 A5s 放在 A2s 旁邊',[
       '只比較小盲先行動的局面。剩 750 人時，A2s 和 A5s 幾乎每次開到 3bb，A4s 約九成只補到 1bb。到了剩 500 人，A2s 改和 A4s 一樣，多數只補到 1bb。A5s 仍然幾乎每次開到 3bb。',

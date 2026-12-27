@@ -267,6 +267,17 @@ function replay(slug,section,hero,villain,card){
   return result;
 }
 
+test('a queen gives BB the better kicker against Q8 but loses to the two pair in a live Q2 lead',()=>{
+  const id=byId('iso-king').nodeIds[0];
+  for(const [hero,villain,result,ours,theirs] of [
+    ['KhQh','Qs8s',1,1,1],['KhJh','Qs8s',-1,0,1],['KhQh','Qc2c',-1,1,2],
+  ]){
+    assert.ok(range(id,hero).some(r=>r.combo===villain&&r.reach>0));
+    const [,win,a,,b]=replay('iso-king',1,hero,villain,'Qd');
+    assert.deepEqual([win,a,b],[result,ours,theirs]);
+  }
+});
+
 test('the same six of hearts completes a boat, straight flush or higher flush in the three examples',()=>{
   for(const [hand,category] of [['9d6d',6],['Th8h',8],['Ah5h',5]]){
     const [,result,ours,,theirs]=replay('trips-king',2,'KhQh',hand,'6h');

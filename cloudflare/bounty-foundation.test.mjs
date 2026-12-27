@@ -106,6 +106,21 @@ test('Removing only the SB’s reached calls with 66 after BTN folds has opposit
   assert.equal(lesson('squeeze').sections[5].chart.unit,'%');
 });
 
+test('BB faces 34, not 33.9, after squeezing to 8.5 and seeing BTN fold',()=>{
+  const id='after25-PKO-BTN-SB-BB-raise-F-jam-BB',s='sqp25-BTN-SB-BB';
+  const n=nodes[id],l=lesson('squeeze');
+  assert.ok(l.nodeIds.includes(id));
+  assert.deepEqual([n.actor,n.line[0],n.pot],['BB','F-F-F-F-F-R2-C-R8.5-F-R34',45.5]);
+  assert.equal(n.pot+34-8.5,71);
+  assert.deepEqual(['R33.9','R34'].map(a=>rate(s+'-raise-F',a,'55')),[49.03,49.34]);
+  for(const h of ['A6o','A8o','A9o'])assert.equal(n.hands[h].reach,+(12*rate(s,'R8.5',h)/100).toFixed(4));
+  assert.deepEqual(values('squeeze',6),[0,10.74,99.2]);
+  const pair=h=>opposition(nodes[s+'-raise-F'],h).find(g=>g.code==='R34').kept;
+  assert.deepEqual(['A8o','A9o'].map(h=>+(100*pair(h).find(r=>r.name==='55').eq).toFixed(2)),[44.75,44.71]);
+  assert.deepEqual(values('squeeze',7),[39.84,41.3]);
+  assert.ok(n.hands.A8o.ev[1]<0&&n.hands.A9o.ev[1]>0);
+});
+
 test('A limp/raise reaches the last call with a fraction of the original offsuit kings',()=>{
   assert.deepEqual(values('limp',2),[1.31,3.1,.72]);
   assert.deepEqual(values('limp',4),[-1.36816,-1.18734,1.39294]);

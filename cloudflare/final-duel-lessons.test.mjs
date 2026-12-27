@@ -216,3 +216,22 @@ test('a retained blind can be folded but is called at public precision only afte
   const [worst,x]=live.sort((a,b)=>a[1].ev[1]-b[1].ev[1])[0];
   assert.deepEqual([worst,x.ev[1]-x.ev[0]],['KJo',1.64223]);
 });
+
+test('CO hypothetically loses 25bb after the folded blinds have posted',()=>{
+  const l=series.find(l=>l.id==='final-duel-cover');
+  const n=nodes[l.nodeIds[0]], [, , ,hj,co,,sb,bb]=n.stacks;
+  assert.equal(n.actions.find(a=>a.jam).code,'R'+hj);
+  assert.equal(n.pot-2-1,1.5); // 2bb HJ open and 1bb table ante
+  const remaining=[...l.feedback.matchAll(/(\d+(?:\.\d+)?)bb/g)].map(m=>+m[1]);
+  assert.deepEqual(remaining.slice(0,3),[co-hj,bb-1,sb-.5]);
+});
+
+test('with both players starting on 30bb they can eliminate each other and the folded SB is still in the pot',()=>{
+  const n=nodes['ift-BB-BTN'],reply=nodes['ift-BTN-BB3-jam'];
+  assert.equal(n.stacks[7],n.stacks[5]);
+  const cost=n.stacks[7]-1;
+  assert.equal(reply.pot,n.pot+cost);
+  const text=series.find(l=>l.id==='final-duel-button').sections[0].paragraphs.join('');
+  const amounts=Array.from(text.matchAll(/(\d+(?:\.\d+)?)bb/g),m=>+m[1]);
+  for(const x of [cost,n.stacks[5]-2,reply.pot+n.stacks[5]-2])assert.ok(amounts.includes(x),x+'bb');
+});

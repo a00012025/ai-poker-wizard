@@ -19,7 +19,7 @@ export const thirds=lesson('thirds','3s3d',[...pkBig,...pkOpen],['BB','44','66',
       'UTG、UTG+1、LJ、HJ、CO 都開到 2bb，其他人都棄。你面前有 4.5bb，再跟 1bb 爭 5.5bb。如果推回去，自己多投入 19bb，對手再跟 18bb 爭 41.5bb。',
       '開池率隨位置往後提高。座位賞金卻交替變動，UTG、LJ 和 CO 各折合 2.842bb，UTG+1 和 HJ 各 3.41bb。你若想先固定對方的賞金，可以隔一個位置比。'
     ],'剩 33 人，PKO 的五個位置各有多常開到 2bb？',lines(pkOpen,freq('raise')),
-    '五次你都在大盲，自己身上的賞金是 3.41bb。對手若輸掉整副籌碼，你領的是他那一份。','%','raise'),
+    '五次你都在大盲，自己身上的賞金是 3.41bb。你若淘汰開池的人，拿的是他身上的賞金。','%','raise'),
     step('先比同一份賞金的 UTG、LJ 和 CO',[
       '面對 UTG，33 每次平跟。面對 LJ 開始有 42.94% 推，CO 則全推。這三個位置自己身上的賞金一樣，仍有很大的差別。',
       '再補回中間兩個位置。UTG+1 開，你仍全跟。HJ 開，你已經全推。若今天只想先記一個位置，就從 33 一半跟、一半推的 LJ 附近找。'
@@ -95,7 +95,7 @@ export const tenNine=lesson('ten-nine','Ts9s',[...coBig,...co],['CO','BB','AJs',
 });
 
 export const openPush=lesson('open-push','AsJs',[...last,...openJam],['BB','BTN','CO','SB','ATs','88'],{
-  title:'同樣推 20bb，大盲拿 AJs 能跟 BTN，換 CO 卻要棄牌？',
+  title:'同樣推 20bb，為什麼大盲拿 AJs 能跟 BTN，遇到 CO 推卻要棄牌？',
   intro:'200 人一般賽剩 33 人，八家各 20bb。前面棄到 BTN，他直接推，小盲棄。你在大盲拿 A♠️J♠️，還得跟 19bb。換一局由 CO 直接推，BTN 和小盲都棄，輪到你。',
   question:'兩次都是跟 19bb 爭 41.5bb。既然價格一樣，為什麼跟注的答案相反？若推的人換成小盲，少了 0.5bb 死錢，AJs 還能繼續嗎？',
   feedback:'BTN 直接推的牌裡有不少 AJo 和小口袋對。CO 卻把 AJo 留在 2bb，把 AQo 拿去全下。大盲的 AJs 對 BTN 和小盲都跟，對 CO 卻每次棄牌。',

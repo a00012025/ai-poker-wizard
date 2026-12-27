@@ -6,7 +6,7 @@ import {byHand,callEV,size} from '../core/rfi-evidence.js';
 import {percent,versus} from '../core/defence-ranges.js';
 import {reraiser,matchPrice} from './cold-field-lines.js';
 import {fortyReplies} from './cold-replies.js';
-import {eitherAfterColdCall,livePairCards} from './joint-folds.js';
+import {raiseCallShares,livePairCards} from './joint-folds.js';
 
 const co=reraiser(40),btn=fortyReplies[0].third,lj=btn+'-C-F-F';
 const tags=['翻前','Chip EV','LJ','CO','BTN','40bb','冷跟'];
@@ -81,7 +81,7 @@ const big=['AA','KK','QQ','AKs','AKo'];
 const higher={ATs:['AKs','AKo','AQs','AQo','AJs','AJo'],AJs:['AKs','AKo','AQs','AQo'],AQs:['AKs','AKo']};
 
 function either(hand,group){
-  return percent(eitherAfterColdCall(co,btn,'As'+hand[1]+'s',name=>group.includes(name)));
+  return percent(raiseCallShares(co,btn,'As'+hand[1]+'s',name=>group.includes(name)).either);
 }
 
 const kicker={

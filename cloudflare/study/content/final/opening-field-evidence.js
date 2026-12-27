@@ -25,10 +25,6 @@ export function opener(slug,holding,tables,tags,body,villain='BB'){
 function value(id,h,kind){
   const n=nodes[id];
   if(kind==='ev')return Math.max(...n.actions.filter(a=>a.code!=='F').map(a=>gap(id,h,a.code,'F')));
-  if(kind==='risk'||kind==='reverse'){
-    const hero=actor(id),villain=seatOrder.indexOf(h);
-    return kind==='risk'?premium(table(id),hero,villain):premium(table(id),villain,hero);
-  }
   const f=actionShares(n,h);
   return +(100*(kind==='enter'?1-f.fold:f[kind])).toFixed(2);
 }
@@ -36,10 +32,19 @@ function value(id,h,kind){
 export function series(tables,hands,kind='enter',chip=false){
   const list=hands?hands.split(' '):[undefined];
   const seen=new Set();
-  return tables.flatMap(([source,ref,label])=>{
+  return tables.flatMap(([source,ref,label,marker])=>{
     const id=chip?ref:source;
     if(!id||seen.has(id))return [];
     seen.add(id);
+    if(kind==='risk'||kind==='reverse'){
+      const stack=i=>seatOrder[i]+' '+nodes[id].stacks[i]+'bb';
+      const extra=marker?'，'+stack(seatOrder.indexOf(marker)):'';
+      return list.map(other=>{
+        const opening=actor(id),opponent=seatOrder.indexOf(other);
+        const [a,b]=kind==='risk'?[opening,opponent]:[opponent,opening];
+        return [stack(a)+' 對 '+stack(b)+extra,premium(table(id),a,b)];
+      });
+    }
     const name=chip?label.replace(/^(千人|200人) /,''):label;
     return list.map(h=>[list.length>1?name+' '+h:name,value(id,h,kind)]);
   });

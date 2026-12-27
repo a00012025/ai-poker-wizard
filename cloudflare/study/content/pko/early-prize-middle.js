@@ -60,7 +60,7 @@ const kingTen=early('king-ten','KsTs',[...facing,...open],
 
 const earlierWheel=early('earlier-wheel','5h4h',[late[0],...late,...back],
   ['CO','BB','38bb','24bb','22','33','76s'],{
-  title:'54s 在 HJ 每次都開，坐到 CO 少過一家卻每次都棄牌？',
+  title:'HJ 拿 54s 每次都開，換到 CO 身後少一家，怎麼反而每次都棄牌？',
   intro:'千人 PKO 剩 750 人，你在 HJ 有 38bb，拿 5❤️4❤️。前三家棄牌，後面四家有 24、32、36 和 34bb。你開到 2bb。從同一桌重新發牌，這次你坐 CO，有 24bb，前面四家都棄牌，手上還是這兩張。',
   question:'後面少一個對手，54s 反而進不了底池。你還會把 HJ 願意開的牌全部搬到 CO 嗎？',
   feedback:'從 HJ 換到 CO，少過了一家，也從能淘汰身後每一家變成誰都淘汰不了。先比較兩次有機會贏到誰的賞金，再看輪到大盲時，他有多常棄牌。',

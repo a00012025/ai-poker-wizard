@@ -93,3 +93,15 @@ test('conditioning on HJ cards changes BTN sets and straights, then a check swap
     [21.2,41.8,18],
   ]);
 });
+
+test('the turn AA share changes denominator when the opponent is known to have an ace',()=>{
+  const l=lesson('turn'),blockers=['9s','9h'];
+  const bb=jointDeal(l.spectrum).find(p=>p.pos==='BB').rows.filter(r=>blockers.every(c=>!r.combo.includes(c)));
+  const mass=rs=>rs.reduce((v,r)=>v+r.reach,0);
+  const aces=bb.filter(r=>r.combo.includes('A'));
+  const aa=mass(aces.filter(r=>r.key==='AA'));
+  const labels=[mass(aces)/mass(bb),aa/mass(bb),aa/mass(aces)].map(v=>(100*v).toFixed(2)+'%');
+  assert.deepEqual(labels,['25.15%','6.53%','25.95%']);
+  const text=l.sections.at(-1).paragraphs.join(' ');
+  for(const v of labels)assert.ok(text.includes(v),v);
+});

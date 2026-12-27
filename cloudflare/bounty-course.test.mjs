@@ -28,3 +28,20 @@ test('chart data distinguish marginal shifts, reraises and the action after a sq
     assert.deepEqual(lesson.sections[0].chart.rows.map(([,n])=>n),expected,key);
   }
 });
+
+test('CO 44 opens 4.1958 PKO combos but none call 24; 66 calls about five times as many in PKO as in the regular MTT',()=>{
+  const l=bountyCourse.find(a=>a.id==='bounty-co-call');
+  const ids=['fu-9765-CO-BB-R24','after25-PKO-CO-BB-R24'];
+  for(const id of ids){
+    assert.ok(l.nodeIds.includes(id),id);
+    assert.equal(nodes[id].pot,27.5);
+    assert.equal(nodes[id].depth,24);
+    assert.equal(nodes[id].line[0],'F-F-F-F-R2-F-F-R24');
+  }
+  assert.equal(nodes[ids[1]].hands['44'].reach,4.1958);
+  const values=i=>l.sections[i].chart.rows.map(([,v])=>v);
+  assert.deepEqual(values(0),[0,0,14.74,100,0,0,74.02,100]);
+  assert.deepEqual(values(1),[-.07584,-.00162,-.32549,.00092]);
+  assert.deepEqual(values(2),[36.42,37.89,36.27,37.71]);
+  assert.deepEqual(values(3),[38.22,39.85,38.72,41.59]);
+});

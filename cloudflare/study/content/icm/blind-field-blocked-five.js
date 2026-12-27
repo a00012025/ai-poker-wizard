@@ -5,7 +5,7 @@ import {percent,versus} from '../core/defence-ranges.js';
 import {callEV,openRate} from '../core/rfi-evidence.js';
 import {step} from '../preflop/jam-small-evidence.js';
 import {far,prize} from './opening-stage-evidence.js';
-import {field,headsUp,held,stage,timeline} from './blind-field-evidence.js';
+import {chipEstimate,field,headsUp,held,stage,timeline} from './blind-field-evidence.js';
 
 const late=far.slice(-2),first=late.map(t=>t+'-SB');
 const completed=late.map(t=>'stage-'+t.slice(1)+'-limp-R2p5');
@@ -28,7 +28,7 @@ const selectLast=h=>Object.fromEntries([...last,...tried.map(id=>nodes[id].paren
 const three=field('four-three','4s3s',[...tried,...completed,...last],['3bet','4bet','limp','53s','95o','T5o','85o'],{
   other:first,focusByNode:selectLast('95o'),
   title:'大盲加到 4.5bb，小盲拿 43s 幾乎都推，53s 卻只跟。這張 5 擋掉了什麼？',
-  intro:'千人賽剩 24 人，你在小盲拿 4♠️3♠️ 開到 2bb，15bb 的大盲加到 4.5bb。手上還有 8bb，原解約 97% 全推。把 4♠️ 換成 5♠️，你卻要每次跟注。',
+  intro:'千人賽剩 24 人，你在小盲拿 4♠️3♠️ 開到 2bb，15bb 的大盲加到 4.5bb。你手上還有 8bb，約 97% 的時候會全下。把 4♠️ 換成 5♠️，原解卻每次都跟注。',
   question:'對手同樣加到 4.5bb。兩手對他的單挑權益相差不到 0.1 個百分點，怎麼會走到兩個極端？',
   feedback:'先別急著比較哪手容易做順子。你手上的一張 5，會讓大盲少拿到一批本來會加到 4.5bb 的牌。接著要看這批牌面對全下會怎麼打。',
   sections:[
@@ -148,10 +148,6 @@ const queen=field('five-kicker','Qc5s',[...tried].reverse().concat(last),['3bet'
   rule:'看到一張好用的阻擋牌，要再查自己擋住的是對手會跟還是會棄的組合。連同平跟能保留的收益一起比較。',
 });
 
-function chips(id,h){
-  const give=versus(id,h,'F'),take=versus(id,h,'C');
-  return +(7.5*give.share+(21*take.eq-8)*take.share).toFixed(2);
-}
 const tens=['J9s','T9s','JTs','Q9s'];
 const nine=field('ten-nine','Ts9s',[...tried,...last],['3bet','J9s','JTs','Q9s','TT','99'],{
   other:first,focusByNode:selectLast('TT'),
@@ -195,7 +191,7 @@ const nine=field('ten-nine','Ts9s',[...tried,...last],['3bet','J9s','JTs','Q9s',
       '剩 24 人，J9s 約有 29.24% 直接拿走底池。其餘被跟時，21bb 乘 36.72% 再扣 8bb，平均約少 0.29bb。兩種結果加權後，推相對此刻棄牌約多 1.99bb。T9s 約多 1.98bb，幾乎一樣。',
       '這裡維持原本獎金解的打法，只把這一次推和棄換算成籌碼。還沒有放入平跟，也沒有把贏和輸的籌碼換成名次獎金。',
     ],'小盲此刻推到 10bb，相對棄牌的純籌碼試算',
-    ()=>timeline(last,tens,chips),
+    ()=>timeline(last,tens,chipEstimate),
     '這張圖用 bb。各列依未四捨五入的組數和權益加權。'),
     step('把 2.5bb 的平跟放回來，兩手終於分開',[
       '回到獎金解。剩 24 人，J9s 推比平跟多 0.01571 個獎金 EV 單位。T9s 推卻比平跟少 0.01729。兩手全下的籌碼收益差不多，卻不能推論在獎金解裡都該全下。',

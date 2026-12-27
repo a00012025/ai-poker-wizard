@@ -12,6 +12,8 @@ import {lead,full,freeroll,topPair} from './ring-four-big-blind.js';
 import {lastJack,lower} from './ring-four-button.js';
 
 import {five,lowerPair} from './ring-four-blind.js';
+import {ringFourLow} from './ring-four-low.js';
+import {ringFourHigh} from './ring-four-high.js';
 import {missedQueen} from './ring-four-connected-blinds.js';
 import {twoMissing} from './ring-four-missing.js';
 import {oneGap} from './ring-four-one-gap.js';
@@ -61,6 +63,10 @@ export const ringFourGroups=[
     name:'100bb，從 UTG 到 CO，誰讓大盲想先打？',summary:'大盲拿紅心 87 跟到 24bb。看 KT9 和 T96 有哪些順子，再發一張紅心，試著打敗 UTG 的 A 高同花。再拿 QQ 面對 UTG+1 的 AA，看看哪一張紅心會讓你成花卻輸給葫蘆。接著拿 65 比較兩張都有一對 6 的翻牌。對上 HJ，翻牌同樣中頂對，試試河牌 Q 讓誰反超。對上 CO，底兩對補成葫蘆還不一定能贏。'},
   {key:'ring-four-rare-kings',list:[rareKings,bothCheck,dryNine,wetTwo],
     name:'盲戰 35bb 和 40bb，兩家怎麼走到轉牌？',summary:'先拿黑桃 AK 追到大盲的 AA，再坐到大盲拿 TT，分開算你遇到過牌的機會和兩家都過牌的次數。最後檢查單 A 翻牌上的後門順和同花聽牌。'},
+  {key:'ring-four-high-king',list:ringFourHigh,
+    name:'盲戰 35bb 和 40bb，A 高翻牌擋了誰？',summary:'AK8 三張紅心，大盲一手同花都沒有，小盲的暗三條卻比頂兩對少分。換到 AA8，為什麼小葫蘆的權益比三條低？再回到 AK8 坐大盲，比較黑桃 AJ 和 AQ。'},
+  {key:'ring-four-low-flush',list:ringFourLow,
+    name:'875 和 765，多一張紅心，誰想打光？',summary:'先從小盲的紅心 AK 比較兩種深度。換到大盲拿 AQ，看看兩手權益差了近七十個百分點的牌為什麼都常過牌。再用一對 9 找出該先拿下底池的時候。'},
   {key:'ring-four-two-sizes',list:[...twoSizes,...sizeCosts,...shoveCallers,...quarterDefence,...lastPrices],
     name:'盲戰 40bb，兩張翻牌都要下注，打多大？',summary:'小盲加到 17bb，大盲跟注。拿 QQ 試打 555 和 QJ2，再看每張翻牌只練一個尺寸，哪幾手牌會少賺。換到大盲，試試 A9 能不能跟全下、為什麼 66 比 99 常推。最後拿 KQ 和 A9 回到小盲，大盲推回來，哪個尺寸讓你更願意跟？'},
   {key:'ring-four-little-boat',list:[littleBoat,aceBlocks,threeHearts,missedQueen,twoMissing,...oneGap,...gapReplies],

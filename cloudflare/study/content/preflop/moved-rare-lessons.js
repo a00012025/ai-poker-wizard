@@ -33,7 +33,7 @@ const mixedColors=['call','jam','call','jam'];
 
 const cutoff=[earlyCO,nextCO];
 const shortCall={
-  id:'moved-rare-short-call',title:'只剩 4bb，CO 拿 A8o 遇到 18bb 幾乎全棄，遇到 22bb 卻幾乎全跟？',
+  id:'moved-rare-short-call',title:'只剩 4bb，CO 拿 A8o 面對 18bb 只跟約 2%，面對 22bb 卻幾乎每次都跟？',
   ...deal('As8d',cutoff,[...tags,'均碼 20bb','CO','4bb','A8o','A7o','主池','邊池'],
     {[opening(earlyCO)]:'AQo',[opening(nextCO)]:'JTs'}),
   focus:'A8o',
@@ -134,7 +134,7 @@ const buttonTen={
       paired(btns,label,[...kings,'KJs'],call),
       '只看兩家底牌和原解的跟注 EV 有落差。實際還有兩盲、前面的棄牌和低頻全下的精度限制，無法把落差全算到其中一項。',null,'bb')},
   ],
-  transfer:'LJ 推 22bb，對手只把 KJs 改成開到 2bb。你拿 KQo，單挑權益原本約 46.41%。改完還夠付 12bb 嗎？',
+  transfer:'LJ 推 22bb，對手只把 KJs 改成開到 2bb。你拿 KQo，單挑權益原本約 46.41%。改完還值得跟 12bb 嗎？',
   resolution:'估計只剩 43.41%，低於約 45.28% 的單挑門檻。換成 KTs 卻從約 45.99% 升到 47.93%。改動同一手牌，結果又是兩個方向。',
   rule:'找出和你共用一個點數的牌，再算中同一對時誰會輸在踢腳。最後回到手上這一桌的原解，別把單挑試算直接當成兩盲還沒行動時的跟注 EV。',
 };
@@ -199,11 +199,11 @@ const buttonJack={
   focus:'KJs',
   intro:'你在 BTN 有 14bb，拿 K♠️J♠️。前三家棄牌，HJ 直接推 26bb，CO 棄牌。底池已經 28.5bb，身後小盲 23bb、大盲 11bb。',
   question:'如果改成 UTG 先推 17bb，一樣棄到你，你在哪一次比較想跟注？',
-  feedback:'面對 17bb 原解只跟約 1%，對 26bb 卻幾乎每次跟。兩次單挑要付的價格完全一樣。先挑出對方拿哪幾手牌時你特別想跟，再拿另一手牌檢查這個解釋夠不夠。',
+  feedback:'面對 17bb 原解只跟約 1%，對 26bb 卻幾乎每次跟。兩次單挑都只要跟剩下的 14bb。先挑出對方拿哪幾手牌時你特別想跟，再拿另一手牌檢查這個解釋夠不夠。',
   sections:[
     {title:'先看 26bb 這一推到底有多罕見',paragraphs:[
       '同一桌，UTG 每百萬次拿到牌，大約有 27 次先推 17bb。HJ 每百萬次看到前面三家都棄牌，只有約 8 次直接推。你更常看到的是 HJ 開到 2bb。',
-      '即使 HJ 拿 AQo，原解仍有 99.95% 開小。你遇到直接全下的時候，要算的是其餘那 0.05%。一點點四捨五入，就可能改變某一手牌占這批全下的比例。'
+      '即使 HJ 拿 AQo，原解仍有 99.95% 只開到 2bb。你遇到直接全下的時候，要算的是其餘那 0.05%。一點點四捨五入，就可能改變某一手牌占這批全下的比例。'
     ],chart:chart('各有一百萬次輪到自己先開池，UTG 和 HJ 直接全下幾次？',
       labelled(fourteen,openerNames,perMillion),
       '分母各從前面都棄牌算起。兩列都少於三十次，用來練習檢查例外，別照著這裡的混合比例去猜實戰對手。','jam',' 次')},
@@ -362,7 +362,7 @@ const threeWinners={
     {[opening(btn)]:'AQo',[cut]:'KK'}),
   focus:'KQs',
   intro:'UTG 直接推 15bb，其他人棄到你。你在 BTN 有 25bb，拿 K♠️Q♠️，底池 17.5bb。小盲只有 10bb，大盲卻有 45bb。',
-  question:'假設你推到 25bb，兩盲全跟。你能不能輸給其中一個人，最後卻比原來的 25bb 還多？',
+  question:'假設你推到 25bb，兩盲都跟。你能不能輸給其中一個人，最後卻比原來的 25bb 還多？',
   feedback:'可以。小盲若拿走主池，你仍有機會拿到兩個邊池，合計 35bb。先看原解怎麼選，再固定四家底牌，只換河牌看籌碼怎麼分。',
   sections:[
     {title:'拿 KQs 比拿 AJs 更常推',paragraphs:[
@@ -475,8 +475,8 @@ const nineTimes={
       rows(openers,h=>percent(folds()[h])),
       '只考慮 CO 和身後三家的底牌，先不計入前四家的棄牌。只算一路都棄的情況，沒有用這份資料推算有人跟注之後其他人如何再跟。','fold')},
     {title:'多拿到幾次盲注，差別有多大？',paragraphs:[
-      '做一個分開看棄牌率的練習。假設只要有人跟，CO 不管拿哪一手都平均虧 5bb。沒人跟則賺 2.5bb。每三次要有兩次全棄，才剛好打平。',
-      '在這個假設下，拿 55 推平均少約 0.23bb，拿 AJo 則多約 0.13bb。回到原解，兩手推都能賺，但開到 2bb 還更好。55 開小比推多約 0.13bb，AJo 多約 0.15bb。'
+      '做一個分開看棄牌率的練習。假設只要有人跟，CO 不管拿哪一手都平均虧 5bb。沒人跟則賺 2.5bb。每三次裡要有兩次讓身後三家都棄牌，才剛好打平。',
+      '在這個假設下，拿 55 推平均少約 0.23bb，拿 AJo 則多約 0.13bb。回到原解，兩手推都能賺，但開到 2bb 還更好。55 開到 2bb 比推多約 0.13bb，AJo 多約 0.15bb。'
     ],chart:chart('如果有人跟一律平均虧 5bb，CO 拿這三手推各能賺多少？',
       rows(openers,h=>round(folds()[h]*2.5-(1-folds()[h])*5,3)),
       '這一題把被跟注的損失固定住，只看對手棄牌的影響。實戰上不同手牌被跟時的權益差很多，還會遇到不同的主池和邊池。',null,'bb')},

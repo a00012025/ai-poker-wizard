@@ -1,22 +1,22 @@
 import {defence,view} from './defence-field-evidence.js';
 
 const ninePriceSpots=[
-  ['t17311-BB-SB','10 對 2.25'],
-  ['t17687-BB-SB','17 對 2.5'],
-  ['t1219-BB-SB','32 對 2.5'],
-  ['t1382-BB-SB','25 對 2.5'],
-  ['t1219-BB-SB-jam','32 跟 17？'],
-  ['t1382-BB-SB-jam','25 跟 25？'],
+  ['t17311-BB-SB','BB 10bb，SB 開 2.25bb'],
+  ['t17687-BB-SB','BB 17bb，SB 開 2.5bb'],
+  ['t1219-BB-SB','BB 32bb，SB 開 2.5bb'],
+  ['t1382-BB-SB','BB 25bb，SB 開 2.5bb'],
+  ['t1219-BB-SB-jam','BB 32bb，SB 推 17bb'],
+  ['t1382-BB-SB-jam','BB 25bb，SB 推 25bb'],
 ];
 export const ninePrice=defence('nine-price','Ks9s',ninePriceSpots,['盲戰','99','17bb'],{
   title:'小盲開 2.5bb，K9s 每次跟。改推 17bb 或 25bb 呢？',
-  intro:'千人賽八人決賽桌，前六家棄牌，你在大盲拿 K♠️9♠️。先看全桌 10bb，小盲開到 2.25bb。你手裡的 K9s 這次會推，接下來三張桌卻只跟 2.5bb。',
+  intro:'千人賽八人決賽桌，前六家棄牌，你在大盲拿 K♠️9♠️。先看全桌 10bb，小盲開到 2.25bb。你手裡的 K9s 這次會推，接下來三張桌卻只跟到 2.5bb。',
   question:'同樣 K9s，遇到小盲自己先推，哪次值得跟注全下？',
   feedback:'下面兩次都不跟。甚至有一桌對推牌還有約六成的估計攤牌權益。先看誰能淘汰你，再算各要補多少。',
   sections:[
     view('先把兩個零拆開',[
-      '每列先標你的深度。第一桌要補 1.25bb，推回去則再冒 9bb。後三張桌小盲和大盲依次有 26 對 17、17 對 32、88 對 25bb。三次平跟都補 1.5bb。',
-      '最後兩列把 17bb 和 88bb 的小盲改成先推。他們分別要你打到 17bb 和 25bb。這時兩張表又都看見零次跟注。',
+      '圖上先列你在大盲的籌碼，再列小盲開到多少。第一桌你要補 1.25bb，若改成推回去，要再投入 9bb。接下來三桌，你和小盲分別是 17bb 對 26bb、32bb 對 17bb、25bb 對 88bb，平跟都補 1.5bb。',
+      '最後兩列讓同樣有 17bb 和 88bb 的小盲改成先推。前者要你跟到 17bb，後者只需推到 25bb 就能讓你打光。兩次跟注率都回到零。',
     ],'大盲拿 K9s 跟注的比例',ninePriceSpots,'K9s','call',
       '第一列不跟，是因為全推。最後兩列不跟，則是直接棄牌。'),
     view('只補 1.5bb，面對誰的牌最多？',[
@@ -91,9 +91,9 @@ export const rareQueen=defence('rare-queen','AsQs',rareQueenSpots,['盲戰','35b
 });
 
 const aceJackSpots=[
-  ['t1053-BB-SB','40 對 30'],
-  ['t1560-BB-SB','50 對 80 甲'],
-  ['t1377-BB-SB','50 對 80 乙'],
+  ['t1053-BB-SB','BB 40bb，SB 30bb'],
+  ['t1560-BB-SB','BB 50bb，SB 80bb 甲'],
+  ['t1377-BB-SB','BB 50bb，SB 80bb 乙'],
 ];
 export const aceJack=defence('ace-jack','AsJc',aceJackSpots,['盲戰','50bb','32s'],{
   title:'大盲拿 AJo，多跟了十個百分點，只是因為 3bet 多了 1.75bb 嗎？',

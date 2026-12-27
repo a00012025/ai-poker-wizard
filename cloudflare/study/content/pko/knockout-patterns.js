@@ -29,7 +29,7 @@ const ev=' GTOW EV';
 
 export const knockoutPatterns=[
   {
-    id:'ko-button-coverage',title:'BTN cover 兩盲，十個階段有兩次反而開得更緊？',
+    id:'ko-button-coverage',title:'BTN 能淘汰兩盲，為什麼有兩個階段在 PKO 反而開得更緊？',
     tags:[...tags,'開池','20bb','32bb','K5o','76s','96o'],focus:'K5o',
     nodeIds:[...sources(covering,750,500,180,160,152,100),...sources(covered,750,500),...sources(facingButton,152)],
     bountyStudy:{id:'k11587-BTN',metric:'enter'},
@@ -80,7 +80,7 @@ export const knockoutPatterns=[
     rule:'先把自己和兩盲的碼量排出來，再比較兩種賽制的入池率。若差距跟預期相反，就沿著同一個全下尺寸去查，哪一家還願意跟注全下。'
   },
   {
-    id:'ko-big-blind-calls',title:'BB 十個階段的跟注全下頻率都較高，98s 就能一路跟注全下嗎？',
+    id:'ko-big-blind-calls',title:'十個賽段，PKO 大盲都比一般賽常跟注全下。98s 每次都能跟嗎？',
     tags:[...tags,'SB','15bb','跟注全下','98s','87s','K6s'],focus:'98s',
     nodeIds:[...sources(facingSmall,750,500,152,100,8),...sources(facingButton,750,500,100),...sources(covering,750,500),...sources(small,750,152,100,8)],
     bountyStudy:{id:'k11587-BB-SB-jam',metric:'call'},

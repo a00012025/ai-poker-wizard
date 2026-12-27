@@ -35,6 +35,7 @@ function rate(id,code,h){
 }
 
 const smaller=['d80-HJ-BTN-4','br-d100-HJ-BTN-2-R8-F-F-R21'];
+const afterButtonJam='after100-HJ-BTN-jam-HJ';
 const middlePairs=['JJ','TT','66'];
 const fourth=id=>nodes[id].line[0].split('-').at(-1);
 const third=id=>nodes[id].line[0].split('-').filter(a=>a.startsWith('R'))[1];
@@ -143,7 +144,7 @@ export const deepReplies=[
         ...shares(id,'66'),[nodes[id].depth+'bb 簡算',percent(shove(id,'66').eq)],
       ]),'每桌第二列從原解的跟棄差回推，第三列才是逐手單挑的估算。先用估算了解方向，碰到打平邊界要回去看原解。')},
       {title:'真正值得記住的是哪一次跟注？',paragraphs:[
-        '60bb 的 66 跟注九成多，EV 卻比棄牌低 0.013bb。80bb 全棄也只差 0.067bb。看 77 更明顯，80bb 混合跟注，跟棄差只有 0.015bb。這種小差距不適合拿來要求自己精準配出某個頻率。',
+        '60bb 的 66 跟注九成多，EV 卻比棄牌低 0.013bb。80bb 拿 66 每次都棄牌，跟注也只比棄牌少賺 0.067bb。看 77 更明顯，80bb 混合跟注，跟棄差只有 0.015bb。這種小差距不適合拿來要求自己精準配出某個頻率。',
         '100bb 則不一樣。66 和 77 跟注都多賺 3.7bb 以上。要是你確定對手的全下主要是 AKo，看到深籌碼就把這兩手都棄了，代價會比前面兩個決定大得多。',
       ],chart:chart('跟注 HJ 全下，相對於此刻棄牌的籌碼 EV',()=>byHand(button,lowPairs,delta),
         '100bb 也別一路往下推到 55。回到最初的決定，這桌 BTN 的 55 全部跟注開池，沒有先加到 8bb 再面對全下。','call','bb')},
@@ -158,7 +159,8 @@ export const deepReplies=[
   },
   {
     id:'deep-reply-jacks',title:'HJ 只加到 20.7bb，BTN 拿 JJ 要不要自己推？',focus:'JJ',holding:'JhJs',
-    tags:['Chip EV','BTN','HJ','4bet','5bet','口袋對','80bb','100bb'],nodeIds:[...smaller,...decisions(button.slice(1))],
+    tags:['Chip EV','BTN','HJ','4bet','5bet','口袋對','80bb','100bb','JJ','TT','AQo'],
+    nodeIds:[...smaller,...decisions(button.slice(1)),afterButtonJam],focusByNode:{[afterButtonJam]:'TT'},
     intro:'80bb，前面棄到 HJ 開到 2.3bb。CO 棄牌，你在 BTN 拿 J❤️J♠️ 加到 8bb，兩盲棄牌，HJ 加到 20.7bb。你可以補 12.7bb 看翻牌，也可以再加一次，推 80bb。',
     question:'如果 HJ 直接推，你拿 JJ 每次都願意跟注。假如他只加到 20.7bb，換你主動推 80bb，有什麼差別？',
     feedback:'跟注全下時，對手已經不能改主意。這次輪到你推，HJ 可以把一些你想遇到的牌棄掉。更重要的是，HJ 拿 AA 和 KK 會加到 20.7bb，剛才直接推的那一批裡，這兩手都沒有。',
@@ -183,7 +185,7 @@ export const deepReplies=[
       {title:'哪些牌平跟就能留下？',paragraphs:[
         '換到 100bb 那桌，你拿 J❤️J♠️。HJ 用來加到 21bb 的牌，扣完兩張 J，大約還有 59 組。其中有 7.68 組 AQo、5.88 組 AKo，還有 2.52 組 TT。',
         '別忘了擋到的 AJo。原本十二組，現在只剩六組，按 HJ 的加注頻率只剩約 1.71 組。它是你很想遇到的高牌，因為就算翻牌來一張 J 幫他配對，你卻有三條。',
-        '你平跟，這些牌全都要和你看翻牌。你推，他就有機會棄牌。假如你能讓 AQo 棄牌，就不必讓它拿約 43% 的攤牌權益和你競爭。但若連對 JJ 只有約 18% 的 TT 也棄掉，就少了一次讓更小的對子和你打大底池的機會。這裡沒有 HJ 面對再推的逐手回應，不能把上述幾手一律當成會棄牌。',
+        '你平跟，這些牌都會和你看翻牌。你推，希望 AQo 棄牌，放掉對 JJ 約 43% 的權益。至於只有約 18% 權益的 TT，你希望他跟到底。先記住這兩手，等一下換到 HJ 的位置，看看兩件事會不會一起發生。',
       ],chart:chart('BTN 拿 JJ，HJ 較小的 4bet 裡有哪些牌？',()=>byHand(smaller,['AKo','AQo','AJo','TT'],(id,h)=>weight(versus(prior(id),'JJ',fourth(id)),h)),
         '只列四種對局，按 HJ 的開池和加注頻率估算。兩桌還各有六組 AA 和六組 KK。','raise',' 組')},
       {title:'如果平跟，還有多少籌碼要打？',paragraphs:[
@@ -196,13 +198,28 @@ export const deepReplies=[
         '到了 100bb，HJ 改拿 AKo 和 QQ 推。你手裡的兩張 J 一組 QQ 也擋不到。對 TT 來說，原先就落後於 JJ，換成 QQ 還是落後。你拿 JJ，原本對上 JJ 勝負機會相同，現在遇到 QQ 卻要從後面追。',
       ],chart:chart('改成 HJ 直接推，BTN 跟注全下比棄牌多賺多少？',()=>byHand(button.slice(1),middlePairs,delta),
         '80bb 時 JJ 比 TT 多賺約 14.58bb。100bb 只差約 0.80bb。對手的 AKo 和對子比例也變了，不能把差額全部歸給換了一對牌。','call','bb')},
+      {title:'換你坐 HJ，加到 21bb 遇到 BTN 推，TT 真的會跟嗎？',paragraphs:[
+        '回到每人 100bb。你在 HJ 開到 2.3bb，BTN 加到 8bb，你再加到 21bb，他推 100bb。眼前有 123.5bb，你要補 79bb 爭 202.5bb，打平需要約 39.01%。先不指定 BTN 的底牌。原解裡，你會把 7.68 組 AQo 和 3.42 組 AJo 都棄掉，2.52 組 TT 卻每次都跟。',
+        '怎麼會願意拿 TT 跟？你看不到 BTN 的 J❤️J♠️。這次他把 AA 留在平跟，推的牌有約 8.06 組 AKo、0.96 組 AKs，兩種 AK 合計比 KK、QQ、JJ 加起來的約 6.23 組還多。TT 遇到 AK 還是稍占上風，AQo 和 AJo 遇到 AK 卻都輸踢腳。',
+        '拿 TT 跟注的 EV 是 2.588bb，扣掉棄牌的 0.033bb，多賺 2.555bb，換算約能分回 40.27%。再往下，99 只多賺 0.289bb，88 跟注反而少賺 0.009bb。88 仍有約 14% 跟注，這麼小的差距可能受求解精度影響。'
+      ],chart:chart('100bb，HJ 已加到 21bb，再跟 79bb 比棄牌多賺多少？',()=>
+        ['88','99','TT','AJo','AQo','AKo'].map(h=>[h,delta(afterButtonJam,h)]),
+        '跟棄是 HJ 面對 BTN 所有推牌的決定。HJ 拿 TT 對上指定的 JJ 只有約 18% 權益，對整段範圍卻夠跟。','call','bb')},
+      {title:'坐回 BTN，換成你拿 TT 推，讓 HJ 多棄幾組 AJo 值多少？',paragraphs:[
+        '你拿 J❤️J♠️ 推，HJ 會棄的 AJo 從 3.42 組減到 1.71 組。拿 TT，這些 AJo 都在。把其餘牌一起放回來，估計 HJ 的棄牌率只從約 49.57% 升到 49.98%。每次 HJ 棄牌你就贏 31.5bb。這 0.41 個百分點的差距，平均只替 TT 多賺約 0.13bb。',
+        '真正拉開差距的是 HJ 願意跟的牌。你拿 JJ，他的 2.52 組 TT 一組都沒少，JJ 卻從 2.46 組減到 0.41 組。假設你改拿 TT 推，對手的 TT 只剩 0.42 組，而且碰上也多半平分。這次他有完整 2.46 組 JJ 壓住你。',
+        '只用兩家的底牌和跟注比例估算，被跟注時 JJ 有約 39% 權益，TT 只剩約 34%。兩者相差約 5.12 個百分點，放在 202.5bb 的底池，每次被跟就差了約 10bb。再回頭看原解，同樣對 21bb 推，JJ 比棄牌多賺 7.791bb，TT 多賺 2.846bb。真正要不要推，還得各自和平跟比。'
+      ],chart:chart('BTN 拿 JJ 或 TT 推，HJ 棄牌的機率和被跟後的權益',()=>
+        ['JJ','TT'].flatMap(h=>[[h+' 讓 HJ 棄',percent(versus(afterButtonJam,h,'F').share)],
+          [h+' 被跟權益',percent(versus(afterButtonJam,h,'C').eq)]]),
+        '原解 BTN 拿 TT 每次都平跟。這裡假設改推，沿用 HJ 原本的回應，沒有重建其他六家棄牌。每手第一列看所有面對推的牌，第二列只看願意跟的牌。',['fold',null,'fold',null])},
     ],
     rule:'面對還有籌碼的 4bet，先把平跟列為推的比較對象。對手直接全下，才改算跟注和棄牌的差距。',
     transfer:'100bb，拿 TT 面對 21bb，推比平跟少 1.973bb。如果只能推或棄，你會選哪一個？',
     resolution:'在對手維持原本回應的假設下，推仍比棄牌多賺 2.846bb。因為平跟本來就比棄牌多 4.819bb。真正可以平跟時，沒有理由主動放棄那 1.973bb。',
   },
   {
-    id:'deep-reply-next-seat',title:'UTG+1 推 100bb，為什麼 HJ 的 AKo 全棄，CO 卻跟九成？',focus:'AKo',holding:'AcKh',
+    id:'deep-reply-next-seat',title:'UTG+1 推 100bb，為什麼拿 AKo 在 HJ 每次都棄牌，到 CO 卻跟九成？',focus:'AKo',holding:'AcKh',
     tags:['Chip EV','UTG+1','HJ','CO','BTN','4bet','100bb'],
     nodeIds:decisions([later[1],later[0],later[2],front[1],middle]),
     intro:'100bb，UTG 棄牌，UTG+1 開到 2.3bb，LJ 和 HJ 都棄牌。你在 CO 拿 A☘️K❤️ 加到 8bb，後面都棄牌，UTG+1 推 100bb。這裡 AKo 約 93% 跟注。若你換到 HJ 加到 8bb，卻是每次都棄牌。',
