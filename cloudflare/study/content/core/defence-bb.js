@@ -200,14 +200,14 @@ export const blindDefence=[
           '30bb 開到 2.1bb，其他三個深度開到 2.3bb。50bb 推跟同值，頻率可能受求解精度影響。',null,'bb')
       },
       {
-        title:'同樣是多跟注全下幾手，跟注 ATo 和 KQo 差多少？',
+        title:'BTN 多拿 ATo 或 KQo 跟注全下，對大盲的 A2o 差多少？',
         paragraphs:[
           'BTN 拿 ATo 在這個位置約兩成會跟注全下，AJo 每次都跟注，KQo 全部棄牌。假設遇到一位拿 ATo 也每次都跟注的對手。大盲拿 A2o，原本可以直接贏 4.8bb 的那些 ATo，現在要去打一個 101.5bb 的底池，而且中 A 還常輸踢腳。',
           '算一次差多少。大盲手裡有一張 A，ATo 剩九組，原先八成會蓋，平均 7.2 組。A2o 對 ATo 的估計勝率約 29%，把 101.5bb 乘上勝率，再扣掉推進去的 49bb，平均虧約 19.7bb。原本能贏 4.8bb，一來一回差約 24.5bb。這 7.2 組只占剩下開池範圍的約 1.1%，推的 EV 就會少約 0.27bb。',
           '這次讓 ATo 照原樣打，只把原本會棄牌的十二組 KQo 全部改成跟。A2o 對 KQo 估計有接近 58% 勝率，平均可以拿回約 58.6bb，扣掉 49bb 還賺 9.6bb，比直接拿走 4.8bb 更多。',
           '所以實戰只知道這個人「跟注全下太寬」，還少了一條很關鍵的資訊。多跟注全下的是能壓住我們的 A，還是兩張都比 A 小的大牌？這兩種對手給 A2o 的調整方向剛好相反。'
         ],
-        chart:chart('每次只讓 BTN 多跟注全下一手牌，估計大盲推 A2o 的 EV 改變多少',()=>{
+        chart:chart('假設 BTN 每次只多拿一種牌全數跟注，估計大盲推 A2o 的 EV 改變多少',()=>{
           const folds=versus(facingJam,'A2o','F');
           const opening=folds.weight+versus(facingJam,'A2o','C').weight;
           return ['ATo','KQo','55','22'].map(h=>{

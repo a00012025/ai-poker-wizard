@@ -145,13 +145,32 @@ def _turn_zero_allowed(previous, seat, action):
         return False
     wager = action["action"]
     # Four turn checks and the 80bb CO lead on Ad6s2h9c have omitted
-    # products below 1e-7. A bet after a check, a raise over a prior bet
-    # and an all-in are different branches with no such evidence.
+    # products below 1e-7. Other omissions are checked per combo below.
     return wager["code"] == "X" or (
         seat["relative_postflop_position"] == "OOP"
         and wager["code"].startswith("R")
         and not wager["allin"]
         and _action(previous, "X") is not None
+    )
+
+
+# Replayed products below 1e-7 in a 30bb isolation pot and a 35bb LJ
+# single-raised pot. Preserve the returned zero only at the exact reach
+# and strategy, on the correct side of the bet.
+_BB_TURN_OMISSIONS = {
+    ("IP", "Jh9d7c2c", 12, "R6", False): ("Qd", "Td", 6.00000005215e-05, 0.0010000000475),
+    ("IP", "Jh9d7c8s", 23.95, "RAI", True): ("Kc", "6h", 6.7056005325e-05, 0.0010000000475),
+    ("OOP", "9h7h3d8d", 17.95, "RAI", True): ("Qd", "6d", 3.00000016857e-06, 0.01600000076),
+}
+
+
+def _omitted_blind_turn(game, action, seat):
+    if game["active_position"] != "BB" or len(game["board"]) != 8:
+        return None
+    wager = action["action"]
+    side = seat["relative_postflop_position"]
+    return _BB_TURN_OMISSIONS.get(
+        (side, game["board"], float(game["pot"]), wager["code"], wager["allin"])
     )
 
 
@@ -169,6 +188,7 @@ def _verify_transition(raw, previous, code):
         conditioned = code and pos == old["active_position"]
         frequencies = action["strategy"] if conditioned else None
         allow_zero = conditioned and _turn_zero_allowed(previous, seat, action)
+        missing_product = conditioned and _omitted_blind_turn(old, action, seat)
         projected, deltas = [], []
         for i, ((a, b), reach) in enumerate(
             zip(_COMBO_INDEX, seat["range"], strict=True)
@@ -178,14 +198,15 @@ def _verify_transition(raw, previous, code):
             expected = before[i]
             if conditioned and expected:
                 expected *= frequencies[i]
-            if allow_zero and (expected or reach):
+            if (allow_zero or missing_product) and (expected or reach):
                 projected.append(expected)
                 deltas.append(abs(reach - expected))
-                if reach == 0 and 0 < expected <= TURN_ZERO_REACH:
+                omitted = allow_zero or (a, b, before[i], frequencies[i]) == missing_product
+                if omitted and reach == 0 and 0 < expected <= TURN_ZERO_REACH:
                     continue
             if not isclose(reach, expected, rel_tol=0, abs_tol=1e-10):
                 raise ValueError(f"Unexpected range after card removal for {pos}")
-        if allow_zero:
+        if allow_zero or missing_product:
             verify_turn_drift(pos, projected, deltas)
 
 

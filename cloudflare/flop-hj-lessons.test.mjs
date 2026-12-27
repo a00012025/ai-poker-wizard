@@ -20,7 +20,7 @@ test('the featured suit links to the correct decision and every flop has both fu
     ['straight','run','7d6c5c','ip','K7s','Kh7h'],
   ];
   assert.equal(flopHjLessons.length,examples.length);
-  const seen=new Set();
+  const seen=new Set(),reply='hj3-KhKdKc-X-vs-R3p8';
   for(const [key,family,board,role,hand,combo] of examples){
     const l=lesson(key),id='hj3-'+board+(role==='ip'?'-X':'');
     assert.deepEqual(l.flopStudy,{axis:'board',spot:'hj3',family,role,hand,combo},key);
@@ -33,13 +33,14 @@ test('the featured suit links to the correct decision and every flop has both fu
       const n=nodes[ref],three=ref.startsWith('hj3-'),ip=ref.endsWith('-X');
       assert.equal(n.mode,'ChipEV',ref);
       assert.deepEqual(n.stacks,Array(8).fill(30),ref);
-      assert.deepEqual([n.actor,n.pot],[ip?'BTN':'HJ',three?15.1:6.7],ref);
-      assert.deepEqual(n.line,[three?'F-F-F-R2.1-F-R6.3-F-F-C':'F-F-F-R2.1-F-C-F-F',ip?'X':'',''],ref);
+      assert.deepEqual([n.actor,n.pot],[ip?'BTN':'HJ',ref===reply?18.9:three?15.1:6.7],ref);
+      assert.deepEqual(n.line,[three?'F-F-F-R2.1-F-R6.3-F-F-C':'F-F-F-R2.1-F-C-F-F',ref===reply?'X-R3.8':ip?'X':'',''],ref);
       seen.add(ref);
     }
     for(const {chart,paragraphs} of l.sections)assert.ok(chart.insight&&paragraphs[chart.after],key);
   }
-  assert.deepEqual(seen,new Set(familyBoards.flatMap(({board})=>['hj-','hj3-'].flatMap(prefix=>[prefix+board,prefix+board+'-X']))));
+  const expected=familyBoards.flatMap(({board})=>['hj-','hj3-'].flatMap(prefix=>[prefix+board,prefix+board+'-X']));
+  assert.deepEqual(seen,new Set([...expected,reply]));
 });
 
 test('the tens reach both pools at low weight, and the missing JJ–KK are all-in preflop',()=>{

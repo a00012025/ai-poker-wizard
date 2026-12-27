@@ -246,7 +246,7 @@ const bigShortOpen='as20-BB-open',bigLongOpen='ft-7965-BTN-BB-R2';
 const buttonShortBig={
   topic:'chip_short_rfi',id:'core-asym-button-short-big',
   title:'BTN 12bb 都推約 27%，98s 和 99 為什麼對調了？',
-  aim:'固定小盲 14bb，從大盲能付的價格解釋 BTN 哪些牌該直接推，哪些牌值得開池',
+  aim:'固定小盲 14bb，從大盲的跟注成本解釋 BTN 哪些牌該直接推，哪些牌值得開池',
   tags:[...tags,'RFI','BTN','SB','BB','4bb','12bb','16bb'],
   focus:'98s',nodeIds:[shortTable,longTable,bigShort,bigLong,bigShortOpen,bigLongOpen,
     smallShort,smallLong,smallShortOpen,smallLongOpen],
@@ -306,7 +306,7 @@ const buttonShortBig={
       title:'小盲也會跟著換打法',
       paragraphs:[
         '現在坐到 SB，拿 A8o 看到 BTN 推 12bb。第一桌 BB 只剩 4bb，SB 跟到 12bb 就能看完五張牌。第二桌 BB 還有 16bb，SB 就算只跟，也可能再被要求補 2bb。',
-        'SB 可以乾脆推到 14bb，讓 BB 一開始就得決定要不要付滿。多推的 2bb 只有 BB 跟進來才會形成邊池，也只有 SB 和 BB 能分到。',
+        'SB 可以乾脆推到 14bb，讓 BB 一開始就得決定要不要跟滿。多推的 2bb 只有 BB 跟進來才會形成邊池，也只有 SB 和 BB 能分到。',
         '第二桌 A8o 大部分直接推，平跟和推的 EV 卻非常接近。若只比較兩桌小盲的跟注率，會誤以為第二桌小盲收得很緊，其實有不少牌移到另一個動作去了。',
       ],
       chart:chart('BTN 全下後，SB 拿 A8o 怎麼繼續？',()=>[

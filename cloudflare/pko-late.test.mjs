@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleById,neighbors} from './study/catalog.js';
 import nodes from './study/data.js';
+import {opposition} from './study/opposition.js';
 import {studyText} from './study/documents.js';
 import {bountyPath,bountyView} from './study/knockout-lab.js';
 
@@ -27,6 +28,17 @@ test('the late PKO series keeps the same CO stacks from 100 to eight left and se
   assert.deepEqual(values(id,3),[99.69,100,48.54,2.5,0]);
   assert.deepEqual(values(id,4),[64.16,48.88,64,44.67]);
   assert.deepEqual(values(id,5),[74.65,.02,20.64,71.92,100]);
+});
+
+test('a minraise retains the BB’s 54s against ATo, not a guaranteed extra blind of value',()=>{
+  const l=lesson('core-pko-cutoff'),call=nodes['k17128-BB-CO'],jam=nodes['k17128-BB-CO-jam'];
+  const group=opposition(call,l.focus).find(g=>g.code==='C');
+  const hand=group.kept.find(x=>x.name==='54s');
+  assert.equal(hand.w,4);
+  assert.equal(jam.hands['54s'].freq[0],1);
+  const p=l.sections[4].paragraphs.find(x=>x.includes('54s'));
+  assert.ok(p.includes((100*hand.eq).toFixed(2)+'%'));
+  assert.doesNotMatch(p,/Kx/);
 });
 
 test('The BB loses a quarter of the CO shove combinations when the lowest pair moves to a minraise',()=>{

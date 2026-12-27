@@ -18,6 +18,12 @@ _STRAIGHT_FLUSH = {
 # probability. Unknown discrepancies continue to fail the normal validation.
 # Audit all 990 flop runouts or 44 rivers per compatible pair, including splits.
 _REVIEWED = {
+    # 64,529 HJ/CO pairs x 990 runouts, also checked with eval7 including ties.
+    # At 1.4bb the two source equities add up to 0.999997742.
+    ("MTTGeneral", 35.125, "F-F-F-R2.2-C-F-F-F", "QhTd4h", "R1.4", ""): (
+        {"HJ": 0.557689928, "CO": 0.442307814},
+        {"HJ": 0.5576899051197516, "CO": 0.4423100948802492},
+    ),
     # 106,086 pairs x 44 rivers. After two checks, the reported total is
     # 1.000049162. BB Ac9c wins 0.77948528943 including split pots.
     ("MTTGeneral", 30.125, "F-F-F-F-F-R2.1-F-C", "Ah6d4h2h", "X-X", ""): (
@@ -52,6 +58,12 @@ _REVIEWED = {
     ("MTTMRonlyGeneral", 20.125, "F-F-F-F-F-R2-F-C", "Ad6s2h9c", "X-R3-C", "X-R6.3"): (
         {"BTN": 0.580985024, "BB": 0.419015},
         {"BTN": 0.5809850240915049, "BB": 0.41901497590849474},
+    ),
+    # 142,053 legal pairs × 44 rivers after LJ bets 5.4bb. The original
+    # sum is 1.000001052. All 846 hand equities also agree with eval7.
+    ("MTTGeneral", 35.125, "F-F-R2.2-F-F-F-F-C", "9h7h3dQd", "X-R1.95-C", "X-R5.4"): (
+        {"LJ": 0.59256219, "BB": 0.407438862},
+        {"LJ": 0.5925622006379343, "BB": 0.40743779936206637},
     ),
     # 276,438 pairs after BB leads 2.55bb. The source totals sum to
     # 0.999998668. KdJc crosses the 26.5% boundary on exact enumeration.

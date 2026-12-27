@@ -38,6 +38,15 @@ test('on 765r the BB flats all 98o, no 98s and just the three unblocked 84s when
   assert.deepEqual(values('open-button'),[15,7.11,14.7]);
 });
 
+test('the 765 example leaves offsuit 87 in the BB flatting range as a draw, not a made straight',()=>{
+  const range=nodes['c100-BB-BTN'],i=range.actions.findIndex(a=>a.code==='C');
+  assert.equal(range.hands['87s'].freq[i],0);
+  assert.equal(range.hands['87o'].freq[i],1);
+  const {sections}=openingCourse.find(l=>l.id==='open-button');
+  assert.ok(sections[3].paragraphs.some(p=>p.includes('87o')&&p.includes('87s')));
+  assert.ok(sections[4].paragraphs.some(p=>p.includes('87o')));
+});
+
 test('the extra half blind belongs in the original 87s limp but not a fresh 3.5bb call',()=>{
   assert.deepEqual(values('open-complete'),[.171,-.5,-.032,.063]);
 });

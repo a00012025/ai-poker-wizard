@@ -90,7 +90,8 @@ export const approachFarLate=[
     approachStudy:'approach/far/BTN-CO/152/A9o/raise/160',focus:'A9o',
     tags:[...tags,'BTN','CO','20bb','3bet','A9o','A8o','阻擋效應'],
     pressurePreset:{track:'far',remaining:152,hero:5,villain:4},
-    nodeIds:[button[4],button[3],...button.slice(0,3),...opens('CO'),chipCold,lastCold,...ends('cold-BB'),lastOpener],
+    nodeIds:[button[4],button[3],...button.slice(0,3),...opens('CO'),chipCold,lastCold,...ends('cold-BB'),lastOpener,
+      'fu-11601-cold-BTN-R20'],
     intro:'千人賽，棄牌到 40bb 的 CO，他開到 2bb。你在 BTN 有 20bb，後面還有 10bb 和 15bb 的兩個盲位。剩 160 人時，A9o 有將近 97% 直接放棄。剩 152 人，同樣的價格卻幾乎整手加到 4.5bb。',
     question:'如果這次加注主要是想讓 CO 蓋牌，拿 A♠️9🔷 和 A♠️8🔷，你覺得哪一手能打掉比較多牌？',
     feedback:'兩手遇到的棄牌率很接近。差別要看另一半。對手拿一張 9，會有幾手真的跟進來？對手也拿一張 A，哪幾手會反過來推你？',
@@ -126,7 +127,8 @@ export const approachFarLate=[
       ]),'T9o 幾乎只選跟注或棄牌，Q9o 還有約 7% 直接推。翻牌的例子只是在比較兩手牌中對後的大小。',['fold','call','fold','call'])},
       {title:'不只打得過弱 9，還少輸給哪些 A？',paragraphs:[
         '對手拿 A9o 會有九成跟。你拿 A8o，對上這批 A9o 的估計攤牌權益只有約 31%。自己也有 A9o，就變成各半。另一邊，CO 的 A8o 卻約八成直接打到 20bb。這次你拿 A9o，反而有約 69% 權益。',
-        '把 CO 所有平跟和所有推牌分開，各按排卡後的組數加權。A9o 對兩群都比 A8o 多 3% 以上。平跟後能實現多少權益還得看翻後，這裡沒有 BTN 面對反推的回應策略，也不能從這張圖直接推定該跟注全下。',
+        '把 CO 所有平跟和所有推牌分開，各按扣掉撞牌後的組數加權。A9o 對兩群的權益都比 A8o 高三個百分點以上。CO 平跟後能實現多少權益，還得看翻後。',
+        '兩盲棄牌，CO 推到 20bb，輪回你時池裡有 27bb，跟注還要補 15.5bb。對上 A8o 有近七成權益，對上整段推牌卻不足以冒出局的風險。BTN 拿 A9o、A8o 都棄牌，跟注比棄牌分別少 0.65203 和 1.06342 GTOW EV。',
         '回到第一次行動。A9o 加到 4.5bb 比棄牌高約 0.011 GTOW EV，A8o 只多 0.00008。實戰如果對手常用 Q9o、T9o 跟進來，復盤時多看幾次兩家一起中對的情況。若對手改成很少跟，這部分價值也會跟著變。',
       ],chart:chart('BTN 對 CO 不同回應範圍的估計單挑權益',()=>[
         ...['A9o','A8o'].map(h=>[h+' 對跟',pct(against(lastOpener,h,'C').eq)]),
@@ -213,7 +215,7 @@ export const approachFarLate=[
         '你拿 KJo，五手各從十二組變成九組，總共還有 45 組。這批 K 被你的 J 壓住踢腳，即使看到攤牌，你也有七成多權益。你拿 QJo，六十組都留在對方手上，裡面每一手都是現在領先你的 K high。',
         '兩手都樂見對方把底池直接送出來。差別在 QJo 讓一批領先自己的牌放棄，KJo 則很少有機會靠更大的踢腳贏到對手放進去的另外 8bb。',
       ],chart:chart('假設只和這五手弱 K 攤牌，小盲有多少權益？',()=>jacks(h=>withoutKings(h).equity),
-        '這是用對手實際棄牌的牌做假設。每對手牌用 25 萬次配牌和公共牌估算，平分各算一半。這五手都沒付最後的 8bb。',null,'%',2)},
+        '這是用對手實際棄牌的牌做假設。每對手牌用 25 萬次配牌和公共牌估算，平分各算一半。拿這五手牌的對手都沒有再跟最後的 8bb。',null,'%',2)},
       {title:'少擋十五組棄牌，真的能讓對手更常蓋嗎？',paragraphs:[
         'BTN 還有很多會蓋的 Q high。你改拿 QJo，也擋掉一部分 Q8o、Q7o。要知道最後差多少，得把他所有開到 2bb 的牌都放回來，依實際跟注或棄牌頻率計算。',
         '每手先扣掉和小盲手牌衝突的組合，再用棄牌組數除以剩餘開池組數。拿 KJo 時約有 212 組會蓋，拿 QJo 約有 217 組。總組數也變了，最後棄牌率只差約 0.3%。',

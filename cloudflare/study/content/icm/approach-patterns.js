@@ -113,7 +113,7 @@ export const approachPatterns=[
       {title:'ATo 用 6bb 買到什麼選擇？',paragraphs:[
         '小盲已經放了 0.5bb。加到 6bb 要再放 5.5bb，還有 24bb 留著。只要大盲蓋，BTN 想看翻牌可以補 4bb，也能加到 12bb 或直接推回來。',
         '大盲蓋、BTN 推回來時，前面用 ATo 加到 6bb 的小盲約 82% 棄牌。偶爾跟注全下，EV 比棄牌多 0.00059 個獎金解 EV 單位。這種混合裡很小的差距，可能受求解收斂精度影響。',
-        '如果一開始就推，對方一跟注，你就沒有第二次決定的機會。對於連 6bb 都不想付的牌，多冒那 24bb 的風險，贏到的底池卻沒有變大。'
+        '如果一開始就推，對方一跟注，你就沒有第二次決定的機會。如果對手拿的牌連 6bb 都不願意跟，你直接推得多冒 24bb 的風險，贏到的底池卻沒有變大。'
       ],chart:chart('全桌 30bb，小盲拿 ATo 加到 6bb 的比例',()=>timeline(blind,id=>rate(id,'R6','ATo')),
         '五個階段都能加到 6bb。剩 25% 時，ATo 只有約 3% 補 1.5bb 平跟。剩 18% 時已經有 32%，剩 15.2% 時更到了 66%。同一手牌，接近錢圈時反而更常想看翻牌。','raise')},
       {title:'同樣是 BTN 願意跟，兩次跟的牌力差多少？',paragraphs:[
@@ -287,7 +287,7 @@ export const approachPatterns=[
         const n=nodes[vsHJ[4]];
         const alternatives=n.actions.filter(a=>!a.jam);
         return Math.min(...alternatives.map(a=>gap(vsHJ[4],h,'R25',a.code)));
-      }),'前三列跟平跟比，AKo 跟加到 5bb 比。44 的兩條路接近打平，K9s 才是這幾手裡推牌優勢最明顯的。',null,ev)},
+      }),'前三列用全下 EV 減去平跟 EV，AKo 則減去加到 5bb 的 EV。44 的兩條路接近打平，K9s 才是這幾手裡推牌優勢最明顯的。',null,ev)},
       {title:'另一個全下比例很像的例子，保留的牌多得多',paragraphs:[
         '還記得最開始的兩種對抗嗎？另一種也在這桌。50bb 的 UTG+1 開到 2bb，20bb 的 BTN 只算籌碼時約 6.58% 推，剩 152 人約 6.28% 推。',
         '原本約八十七組全下，保留約六十二組，接近七成。還是有變化，像 AJo 從約一組半增加到十二組，A4s 從接近四組降到零。這次非全下 3bet 也從 4.5bb 改成 5bb，別把所有調整都算到獎金壓力上。'

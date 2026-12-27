@@ -12,9 +12,11 @@ function table(board){
 const king=table('Ks7d2h'),mono=table('Ks7s2s');
 const ace=table('Ad6s2h'),wet=table('Ah6d4h');
 const dryBtn=ace.co+'-B',drySb=ace.sb+'-B';
+const wetBtn=wet.co+'-vs-R4p45',wetSb=wet.lj+'-vs-R4p6';
 const trips=table('KhKdKc'),queens=table('QhQd6h'),jacks=table('Jh8h8d');
 const one=table('Th8d7c'),two=table('Jh9d7c');
 const run=table('7d6c5c'),small=table('9h7h3d');
+const smallCo=small.btn+'-vs-R11p1',smallSb=small.lj+'-vs-R4p6';
 const jack=table('Jd5h3h'),broad=table('KhTd5h');
 
 const round=(v,d=2)=>+v.toFixed(d);
@@ -113,13 +115,13 @@ export const flopFourLessons=[
         ['SB 先動',bet(king.sb,null,4)],['LJ 遇過牌',bet(king.lj,null,4)]],
         '同一桌兩列各有自己的分母。尤其 BTN 那一列，必須先等到 CO 過牌，整桌打上千次也未必見得到一次。','raise')},
       {title:'想讓 JJ 難決定，QQ 需要推嗎？',paragraphs:[
-        '假設 BTN 拿 JJ。CO 打 11.1bb，如果後面都過牌，只要分到約 16.6% 的底池就打平。若直接推 59bb，跟注全下需要約 36.3%。前者還得面對轉牌，後者付完就攤牌。不能拿同一個勝率直接決定兩次要不要跟。',
+        '假設 BTN 拿 JJ。CO 打 11.1bb，如果後面都過牌，只要分到約 16.6% 的底池就打平。若直接推 59bb，跟注全下需要約 36.3%。前者還得面對轉牌，後者跟完就攤牌。不能拿同一個勝率直接決定兩次要不要跟。',
         '看 25% 底池的實際回應。CO 打 11.1bb，BTN 的 JJ、TT 都會跟注。換成 LJ 打 11.5bb，小盲的 JJ 只跟 16.9%，TT 更只跟 6.5%。同樣拿 QQ，第一桌還能向這兩種對子拿價值，第二桌更多時候是讓它們棄牌，失去反超的機會。若直接推全下，這些牌還願不願意跟注，得另外看跟注全下的範圍。',
         '可以驗證的是自己這一手的代價。Q❤️Q☘️ 在 CO 打 11.1bb 比過牌多約 0.30bb，換成直接推就少了 1.55bb。LJ 這手對小盲過牌範圍有 69.6% 勝率，直接推也比 check back 差了三個多盲注。',
       ],chart:chart('Q❤️Q☘️ 採用兩種尺寸，各比自己過牌多賺多少？',()=>[
         ['CO 四分之一',gain(king.co,'QhQc',25)],['CO 全下',gain(king.co,'QhQc','RAI')],
         ['LJ 四分之一',gain(king.lj,'QhQc',25)],['LJ 全下',gain(king.lj,'QhQc','RAI')]],
-        '兩家都是小注有利、全下吃虧。能贏過對手大半個範圍，和希望對方現在就付完 80bb，是兩個不同的判斷。',['raise','jam','raise','jam'],'bb')},
+        '兩家都是小注有利、全下吃虧。能贏過對手大半個範圍，和希望對方現在就跟到 80bb，是兩個不同的判斷。',['raise','jam','raise','jam'],'bb')},
     ],
     rule:'先算小注被跟後留多少後手，再問加大會把哪些落後的牌趕走。低 SPR 的底池要打光很容易。需要多看一張牌時，翻牌可以先打小。',
     transfer:'如果換成 LJ 拿 A♠️A❤️，直接推的結果也比過牌差嗎？',
@@ -217,7 +219,8 @@ export const flopFourLessons=[
   }),
   lesson('aces','AsAc',ace.co,[ace,wet],{
     title:'A high 牌面拿到頂三條，為什麼 AK 反而比較能下大注？',
-    tags:['A high','頂三條','頂對','留牌','過牌加注'],replies:[dryBtn,drySb],
+    tags:['A high','頂三條','頂對','留牌','過牌加注'],replies:[dryBtn,drySb,wetBtn,wetSb],
+    focusByNode:{[wetBtn]:'76s',[wetSb]:'JJ'},
     intro:'80bb，CO 開到 2.3bb，BTN 加到 8bb，CO 回到 21bb，BTN 跟。翻牌 A🔷6♠️2❤️。CO 手上是 A♠️A☘️，底池 44.5bb，後手 59bb。手裡的牌已經好到希望有人願意打光，結果翻牌幾乎每次只打 4.45bb。',
     question:'把其中一張 A 換成 K♠️，A♠️K♠️ 只剩一對，怎麼反而有過半會打到 11.1bb？',
     feedback:'先別看自己的勝率，試著發一手希望 BTN 拿到的 A high。桌上放了一張 A，自己又扣住兩張，還發得出幾組 AQ、AJ？',
@@ -249,7 +252,8 @@ export const flopFourLessons=[
       {title:'多了同花聽牌，拿錯一手打半池會差多少？',paragraphs:[
         '換成 A❤️6🔷4❤️。BTN 可能拿到 7❤️6❤️，一對加同花聽牌。CO 拿 AK，轉牌出 7 或 6 都會被反超。換成 AA，下一張出 6 反而讓自己成葫蘆。給對方便宜轉牌，兩手要擔心的事情不一樣。',
         'CO 拿 A♠️K♠️ 有 41.2% 打半池，拿 A♠️A☘️ 卻一次都沒用。打 22.25bb 被跟，底池 89bb，後手只剩 36.75bb。若對手還在聽牌，現在先下注，能避免他下一張沒中就棄牌，讓你少拿一街價值。',
-        '拿 AK，把十分之一池改成半池，CO 只少約 0.06bb。拿 AA 做同樣的事，代價接近 3bb。LJ 也有相同方向的差距，雖然這手 AK 在 LJ 只有約 2% 會打半池。這張翻牌沒有兩種尺寸的跟注解，不能指定是哪一手被趕走。從 A62 換到 A64 也同時改了點數和花色。',
+        '拿 AK，把十分之一池改成半池，CO 只少約 0.06bb。拿 AA 做同樣的事，代價接近 3bb。LJ 也有相同方向的差距，雖然這手 AK 在 LJ 只有約 2% 會打半池。',
+        '先查十分之一池。面對 CO 的 4.45bb，BTN 拿 7❤️6❤️ 每次都跟，連 JJ 也從不棄。換成小盲先過牌、LJ 打 4.6bb，小盲的 JJ 卻棄 81.47%。兩桌進到翻牌的手牌和誰先行都不一樣。要知道放大到半池會趕走誰，還得看同一桌面對半池的回應。',
       ],chart:chart('A❤️6🔷4❤️，半池比十分之一池多賺多少？',()=>[
         ['CO A♠️A☘️',gain(wet.co,'AsAc',50,10)],['CO A♠️K♠️',gain(wet.co,'AsKs',50,10)],
         ['LJ A♠️A☘️',gain(wet.lj,'AsAc',50,10)],['LJ A♠️K♠️',gain(wet.lj,'AsKs',50,10)]],
@@ -304,6 +308,7 @@ export const flopFourLessons=[
     resolution:'頂三條直接推比過牌少約 2.96bb。對手拿 AK 時，免費看到 A 或 K 仍然落後。等他後來配到一對再多拿一些價值，比現在讓他棄牌更有吸引力。',
   }),
   lesson('low','TsTd',small.btn,[small,run],{
+    replies:[smallCo,smallSb],focusByNode:{[smallCo]:'AKo',[smallSb]:'AKo'},
     title:'同樣拿 TT 等到過牌，BTN 打八成，LJ 怎麼只打兩成？',
     tags:['超對','TT','三連','低張散面','過牌範圍'],
     intro:'80bb，CO 開到 2.3bb，BTN 拿 T♠️T🔷 加到 8bb。兩個盲位棄牌，CO 回到 21bb，BTN 跟。翻牌 9❤️7❤️3🔷，CO 過牌。TT 是最小的超對，手裡沒有紅心。現在有 44.5bb，還能再打 59bb。',
@@ -329,14 +334,15 @@ export const flopFourLessons=[
       {title:'翻回 973，看 JJ 和 AK 各剩多少',paragraphs:[
         '回到 9❤️7❤️3🔷。拿 J❤️J🔷 來看，CO 只有 0.5% 過牌，小盲卻有三分之二過牌。同樣拿 JJ，CO 常主動打半池甚至直接推，小盲則讓 LJ 先決定還要不要放錢。',
         '換成 A♠️K☘️，小盲還是比 CO 常過牌。奇怪的是，算整個過牌範圍，AK 在 CO 占的比例反而接近小盲的兩倍。回去看翻前，小盲拿 AKs 面對 22bb 全部直接推，CO 的 AKs 卻全部回到 21bb。CO 又只有一小段範圍會過牌。',
-        '假設現在 BTN 打半池，A♠️K☘️ 如果棄牌，就放棄了六張能配到 A 或 K 的轉牌。若跟注，轉牌沒改善時又可能被要求再跟一次。這是 TT 很想製造的選擇。換成對上 JJ，讓對手跟注看牌就沒那麼令人高興了。',
+        '能不能讓 A♠️K☘️ 花錢看轉牌？BTN 拿 T♠️T🔷 約三分之一打 11.1bb。面對這一注，CO 的 A♠️K☘️ 有 94% 跟，其餘加注。另一桌 LJ 拿這手 TT 約 23% 打 4.6bb，小盲的 A♠️K☘️ 每次都跟。',
+        'BTN 把注碼加大到 22.25bb。CO 拿 A♠️K☘️ 有 41.5% 棄牌，只有 11.9% 跟注，另外 46.6% 直接推 59bb。TT 能讓一部分沒中對的高牌放棄看到 A 或 K 的機會，卻也得準備面對全下。不能把減少的跟注都算成多拿到的棄牌。',
       ],chart:chart('973 上，扣掉 T♠️T🔷 再看對手的過牌範圍',()=>[
         ['CO · JJ',share(small.co,pocketJacks,'TsTd',true)],['SB · JJ',share(small.sb,pocketJacks,'TsTd',true)],
         ['CO · AK',share(small.co,aceKing,'TsTd',true)],['SB · AK',share(small.sb,aceKing,'TsTd',true)]],
-        'AK 包含同花與不同花。裡面的 A❤️K❤️ 還有最大的同花聽牌，下注不一定打得走。這裡只知道他過牌，還不知道會怎麼回應。')},
+        'AK 包含同花與不同花。CO 的 A❤️K❤️ 有最大的同花聽牌，過牌後碰上 11.1bb 每次都跟。換成 22.25bb，這手最大同花聽牌有 60% 跟、40% 推，仍然不棄。')},
       {title:'TT 能下注，AA 更該收半池嗎？',paragraphs:[
         '把 T♠️T🔷 換成 A♠️A❤️。對手拿 A🔷K☘️，看到轉牌 K 只會從落後的 A high 變成落後的一對 K。原本 TT 怕被反超的那張 K，現在反而讓 AA 有機會多拿一些價值。',
-        '在 BTN，AA 拿了 A❤️ 還擋住 A❤️K❤️、A❤️Q❤️ 等紅心聽牌。如果希望對手願意跟半池，原本比較有理由繼續的這幾手也少了。實際的跟棄仍要看下注後的回應，先用自己的 EV 檢查這個尺寸合不合適。',
+        '在 BTN，AA 拿了 A❤️ 還擋住 A❤️K❤️、A❤️Q❤️ 等紅心聽牌。如果希望對手願意跟半池，原本比較有理由繼續的這幾手也少了。但 BTN 的這手 AA 一次也沒選 22.25bb。可以比較原解給各種下注的 EV，不能把它當成 CO 實際面對的半池下注。',
         'T♠️T🔷 在 BTN 打半池只比過牌少約 0.01bb。到 LJ 就少約 1.36bb。換成 A♠️A❤️，連 BTN 直接打半池也比過牌少了 4bb 左右。兩種超對不能因為同樣怕紅心就都打大。',
       ],chart:chart('973 遇到過牌，打半池比 check back 多賺多少？',()=>[
         ['BTN · TT',gain(small.btn,'TsTd',50)],['LJ · TT',gain(small.lj,'TsTd',50)],
@@ -365,8 +371,9 @@ export const flopFourLessons=[
       {title:'A❤️ 會讓哪些手牌消失？',paragraphs:[
         '先把 A❤️ 放回牌堆。BTN 除了可以有 A❤️Q❤️，還能有 A❤️4❤️，既聽最大的同花，也聽一張 2 成順。A❤️J❤️ 更是跟你同樣頂對頂踢腳，還比你多了直接同花聽牌的機會。',
         '當 CO 拿走 A❤️，這幾組都消失。不過 K❤️Q❤️、J❤️T❤️ 還在。前者有兩張高牌加同花聽牌，後者頂對雖然踢腳落後，還能靠紅心反超。手上的一張 A❤️ 此時只能靠轉河連出兩張紅心成花。',
-        '用 BTN 翻前跟注的權重，扣掉 CO 兩張底牌，再數有兩張紅心的組合。換成 LJ 時，小盲那邊還要再乘上翻牌過牌率。兩桌都大概少了 5% 的同花聽牌。這就有意思了，兩邊擋掉的比例很接近，卻只有 CO 的半池明顯變少。',
-      ],chart:chart('對手當下的範圍，有多少組合手上兩張都是紅心？',()=>[
+        '拿 A♠️J☘️，按 BTN 翻前跟注的比例算，對手還有 50.848 組牌，其中 7.116 組是兩張紅心。7.116 ÷ 50.848，約占 13.99%。改拿 A❤️J☘️，擋住紅心也放回黑桃，分子和分母都變了。這次是 4.394 ÷ 51.180，約占 8.59%。',
+        '換成 LJ，那桌還要把小盲每組牌乘上翻牌過牌的比例。兩桌的同花聽牌都少了五個多百分點，卻只有 CO 打半池的頻率明顯下降。',
+      ],chart:chart('兩張紅心的組合占對手當下範圍多少？',()=>[
         ['BTN 對 A♠️J☘️',share(jack.btn,heartDraw,'AsJc')],['BTN 對 A❤️J☘️',share(jack.btn,heartDraw,'AhJc')],
         ['SB 對 A♠️J☘️',share(jack.sb,heartDraw,'AsJc',true)],['SB 對 A❤️J☘️',share(jack.sb,heartDraw,'AhJc',true)]],
         '這些牌還沒面對下注。兩家少掉的都是能聽最大同花的組合，無法只用這張圖推算大注能換到多少棄牌。')},

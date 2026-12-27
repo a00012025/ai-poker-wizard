@@ -132,6 +132,11 @@ test('a nearly unchanged BB shove rate hides a substitution of suited aces for s
   assert.deepEqual(rows('reshove',2),matches);
   assert.deepEqual(rows('reshove',3),[24,28,24+28].map(c=>round(100*29/(10+29+c))));
   assert.deepEqual(rows('reshove',4),[-.01883,.03877,-.02551,-.01168]);
+  const bb=nodes['cold-11564-BTN-BB'];
+  assert.deepEqual(bb.actions.map(a=>a.code),['F','R12','R30']);
+  const paragraph=article('reshove').sections[4].paragraphs.at(-1);
+  assert.doesNotMatch(paragraph,/比較跟注/);
+  assert.ok(paragraph.includes(bb.hands.AKs.ev[2].toFixed(5)));
 });
 
 test('the final call is conditional on taking the 2bb branch, with the 20bb branch excluded',()=>{

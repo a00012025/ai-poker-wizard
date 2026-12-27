@@ -5,7 +5,7 @@ import {actorChart,equityPath,lessonEquity} from './study/equity-lines.js';
 import {familyBoards,familyCompare} from './study/family-compare.js';
 import {suitDecision} from './study/suit-decisions.js';
 import {replyFlow} from './study/reply-flow.js';
-import {focusHand} from './study/learning.js';
+import {lessonExample} from './study/learning.js';
 import {jointDeal} from './study/deal-mass.js';
 import nodes from './study/data.js';
 
@@ -34,11 +34,12 @@ test('each deep link follows BB as the caller and preserves the exact suit combi
     assert.deepEqual(l.sections.flatMap(s=>s.followCombo||[]),[combo]);
     assert.equal(equityPath(...lessonEquity(l)),actorChart(id,hand,combo));
     assert.equal(l.nodeIds.length,new Set(l.nodeIds).size);
+    const example=lessonExample(l,l.nodeIds.map(ref=>nodes[ref]));
     for(const ref of l.nodeIds){
       const n=nodes[ref];
       assert.equal(n.mode,'ChipEV',ref);
       assert.equal(n.depth,30,ref);
-      assert.ok(n.hands[focusHand(l,n.hands)]?.reach>0,ref);
+      assert.ok(n.hands[example(n)]?.reach>0,ref);
       if(!n.board)continue;
       assert.match(n.line[0],/-C$/);
       assert.equal(n.street,'flop');

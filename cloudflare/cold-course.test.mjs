@@ -2,8 +2,37 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {coldCourse} from './study/content/preflop/cold-course.js';
+import {jointFolds} from './study/content/preflop/joint-folds.js';
+import {opposition} from './study/opposition.js';
 
 const rows=(key,i)=>coldCourse.find(l=>l.id===key).sections[i].chart.rows.map(([,v])=>v);
+test('a BB shove goes back to LJ, then to CO only on the examined LJ fold branch',()=>{
+  const l=coldCourse.find(l=>l.id==='cold-cutoff'),text=l.sections[2].paragraphs.join(' ');
+  const base='x-MTTGeneral-40.0-F-F-R2.3-F-R6.9-F-F-RAI';
+  for(const [id,seat] of [[base,'LJ'],[base+'-F','CO']]){
+    assert.ok(l.nodeIds.includes(id),id);
+    const n=nodes[id];
+    assert.equal(n.actor,seat);
+    assert.equal(n.hands.AQo.freq[0],1);
+    assert.equal(n.hands.AQs.freq[1],Number(seat==='CO'));
+    assert.ok(text.includes((100*n.actions[1].freq).toFixed(2)+'%'));
+  }
+});
+
+test('after a BB shove A5s gets fewer double folds, yet retains more equity against CO calls',()=>{
+  const l=coldCourse.find(l=>l.id==='cold-wheel'),text=l.sections.flatMap(s=>s.paragraphs).join(' ');
+  const lj=l.nodeIds[0]+'-RAI',co=lj+'-F';
+  assert.ok(l.nodeIds.includes(lj)&&l.nodeIds.includes(co));
+  for(const h of ['AJo','Q9s','AQo'])assert.equal(nodes[co].hands[h].freq[0],1);
+  const sample=[['A5s','As5s'],['AQo','AsQd']].map(([h,cards])=>{
+    const fold=jointFolds(lj,co,cards);
+    const equity=opposition(nodes[co],h).find(g=>g.code==='C').eq;
+    for(const p of [fold,equity])assert.ok(text.includes((100*p).toFixed(2)+'%'));
+    return {fold,equity};
+  });
+  assert.ok(sample[0].fold<sample[1].fold&&sample[0].equity>sample[1].equity);
+});
+
 test('CO choosing a 3bet vs BB facing that same 3bet changes both price and options',()=>{
   assert.deepEqual(rows('cold-cutoff',0),[.992,.991,.621]);
   assert.deepEqual(rows('cold-cutoff',1),[2.246,2.246,2.246]);
@@ -33,6 +62,11 @@ test('BB can cold call the small 3bet over BTN but not over UTG in the sampled g
   assert.deepEqual(rows('cold-flat',0),[14.5,1.5,2.5,0]);
   assert.deepEqual(rows('cold-flat',1),[.006,.012,.002,.824]);
   const l=coldCourse.find(l=>l.id==='cold-flat');
+  const first=nodes[l.nodeIds[0]];
+  assert.equal(first.stacks.at(-1),25);
+  assert.equal(first.line[0].split('-').at(-1),'R6');
+  assert.match(l.question,/AA.*6bb/);
+  assert.doesNotMatch(l.question,/跟注全下/);
   assert.ok(!nodes[l.nodeIds[1]].actions.some(a=>a.code==='C'));
 });
 test('the call of a 3bet jam cannot be confused with a cold 4bet shove',()=>{

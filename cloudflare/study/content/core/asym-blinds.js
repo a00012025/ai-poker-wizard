@@ -38,7 +38,7 @@ const blindLimp={
       chart:chart('BB 拿 55，這些加注比免費過牌多賺多少？',()=>[
         ['10bb 推',delta(vsLimp[0],'55','R10','X')],['17bb 推',delta(vsLimp[1],'55','RAI','X')],
         ['34bb 推',delta(vsLimp[2],'55','RAI','X')],['加到 3.25',delta(vsLimp[2],'55','R3.25','X')],
-      ],'最後兩格都在 34bb。直接推雖然也贏過過牌，還是比加到 3.25bb 少賺約 0.1bb。',null,'bb'),
+      ],'最後兩格都在 34bb。直接推雖然比過牌多賺，還是比加到 3.25bb 少賺約 0.1bb。',null,'bb'),
     },
     {
       title:'回到 10bb，大盲加到 2.5bb 和 4bb 的差別',
@@ -77,7 +77,7 @@ const blindLimp={
       ],'JJ 一開始只拿約 18% limp，所以第二格比較的也只是這一小部分 JJ。它加到 9.75bb，比直接推多賺約三分之一個大盲。',null,'bb'),
     },
   ],
-  rule:'小盲 limp 前先找好各尺寸的下一步。大盲則要把免費過牌的價值算進去，能贏錢的加注還要贏過過牌。',
+  rule:'小盲 limp 前先找好各尺寸的下一步。換到大盲，先算出免費過牌的價值，再看加注能不能賺得更多。',
   transfer:'10bb 的小盲已經 limp，拿大對子 JJ 看到大盲加到 4bb，也應該像 T9s 一樣急著推嗎？',
   resolution:'JJ 反而約九成跟，只留一成再推。它比較不怕對手有兩張高牌，讓對手的弱牌有機會繼續下注很有價值。不過兩種做法只差約 0.004bb，這手適合拿來理解為什麼強牌可以慢打，無須追求精確比例。',
 };
@@ -93,7 +93,7 @@ const blindRaise={
   tags:[...tags,'SB','BB','BvB','10bb','17bb','34bb','3bet','4bet'],
   focus:'A2o',nodeIds:[full,deepOpen,smallRaise,bigPush,ten,lowOpen,shortCatch,seventeen,midOpen],
   focusByNode:{[ten]:'98s',[lowOpen]:'AA',[shortCatch]:'98s',[seventeen]:'AA',[midOpen]:'AA'},
-  intro:'SB 有 36bb，BB 34bb。你在小盲拿 A2o，這次選擇加到 3bb。大盲 3bet 到 7.5bb。平跟要再付 4.5bb，看起來還可以接受，怎麼反而要加到 15bb？',
+  intro:'SB 有 36bb，BB 34bb。你在小盲拿 A2o，這次選擇加到 3bb。大盲 3bet 到 7.5bb。平跟只要補 4.5bb，看起來還可以接受，怎麼反而要加到 15bb？',
   question:'手裡只有一張 A，跟進去可以看翻牌。把底池再做大，想讓對手哪一段牌為難？',
   feedback:'先找大盲會加到 7.5bb 的弱牌，再看 A2o 平跟能不能贏到它們的錢。這桌如果只記「有 A 可以反擊」，碰到大盲直接推就很容易給錯價格。',
   sections:[
@@ -125,7 +125,7 @@ const blindRaise={
       title:'小盲看到 7.5bb，能用哪幾種方式繼續？',
       paragraphs:[
         '平跟要補 4.5bb，跟完底池 16bb，還能打 26.5bb。T9s 很適合用這個價格去看翻牌，拿 AA 也可以跟，讓大盲用前面提到的 K4o、Q3o 繼續打。',
-        '加到 15bb 則要再投 12bb。對方蓋牌，可以馬上贏下桌上的 11.5bb。對方跟注，底池 31bb，最多只剩 19bb 可以打。另一個選項是現在就推到 34bb，讓大盲一次決定要不要再付 26.5bb。',
+        '加到 15bb 則要再投 12bb。對方蓋牌，可以馬上贏下桌上的 11.5bb。對方跟注，底池 31bb，最多只剩 19bb 可以打。另一個選項是現在就推到 34bb，讓大盲決定要不要再跟 26.5bb。',
         '兩個加注的用量很接近，但不能把它們當成隨便選。像 AKs 幾乎都加到 15bb，55 大多選擇直接推，99 則幾乎全部平跟。',
       ],
       chart:chart('SB 開到 3bb 再遇到 7.5bb，怎麼分配？',()=>[

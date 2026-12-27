@@ -117,6 +117,23 @@ test('BB leads much more often on a paired six even though its overall equity ba
   assert.ok(cost[1]>.15&&cost[2]>0&&cost[3]<0);
 });
 
+test('BTN facing 2.4bb after a 3.15bb flop call separates the 6c bluff from the 2h straight',()=>{
+  const id=card=>card+'-vs-R2p4',l=article('lead');
+  for(const card of [paired,red]){
+    assert.ok(l.nodeIds.includes(id(card)));
+    assert.deepEqual(nodes[id(card)].line.slice(1),['X-R3.15-C','R2.4']);
+    assert.equal(nodes[id(card)].pot,14.4);
+    assert.equal(nodes[id(card)].actor,'BTN');
+  }
+  assert.deepEqual([paired,red].map(k=>action(k,'5c3c','R2.4').prob),[.912,.459]);
+  const [fold,raise,shares]=charts('lead').slice(5,8);
+  assert.deepEqual(fold,[98.3,0,0,98.4]);
+  assert.deepEqual(raise,[99.1,25.3,23,99.8]);
+  assert.deepEqual(shares,[85.68,70.45,100,100]);
+  assert.deepEqual(river(red,'5c3c',['AsKs','KhQh']),[100,0]);
+  assert.deepEqual(river(red,'5h3h',['AsKs','KhQh']),[100,100]);
+});
+
 test('the small flush removes weaker hearts and a straight flush, which must not count as a lower flush',()=>{
   const [choice,hits,weaker,targets,cost]=charts('flush');
   const low='6h5h',mid='9h8h',hands=[low,'8h7h',mid,'KhQh'];

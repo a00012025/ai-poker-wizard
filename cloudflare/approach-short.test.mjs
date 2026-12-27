@@ -18,6 +18,20 @@ function figures(suffix){
   return lesson.sections.map(s=>s.chart.rows.map(([,v])=>v));
 }
 
+test('the cutoff can call a BB shove with an opened 66, while 55 goes straight to 20bb',()=>{
+  const l=lessons.find(l=>l.id==='approach-short-cutoff'),id='fu-11601-CO-BB-R15';
+  assert.ok(l.nodeIds.includes(id));
+  const co=nodes['t11601-CO'],at=co.actions.findIndex(a=>a.code==='R2');
+  const n=nodes[id],six=n.hands['66'];
+  assert.equal(l.focusByNode?.[id]??l.focus,'66');
+  assert.equal(co.hands['55'].freq[at],0);
+  assert.equal(n.line[0],'F-F-F-F-R2-F-F-R15');
+  assert.equal(six.reach,6*co.hands['66'].freq[at]);
+  assert.equal(six.freq[1],1);
+  assert.ok(l.resolution.includes(six.reach.toFixed(2)+' 組'));
+  assert.ok(l.resolution.includes((six.ev[1]-six.ev[0]).toFixed(5)));
+});
+
 test('one fixed eight-handed table at every stage, with actual hands and lazy numeric charts',()=>{
   assert.deepEqual(lessons.map(l=>l.focus),['TT','77','KJs']);
   for(const [i,seat] of ['SB','BTN','CO'].entries()){
@@ -30,7 +44,8 @@ test('one fixed eight-handed table at every stage, with actual hands and lazy nu
     for(const id of l.nodeIds){
       assert.deepEqual(nodes[id].stacks,order,id);
       assert.equal(nodes[id].street,'preflop');
-      assert.ok(nodes[id].hands[l.focus],id);
+      const example=l.focusByNode?.[id]??l.focus;
+      assert.ok(nodes[id].hands[example],id);
     }
     for(const {chart} of l.sections){
       assert.ok(Object.getOwnPropertyDescriptor(chart,'rows').get);
@@ -74,7 +89,8 @@ test('SB divides by the full 2.25bb opening range, even when TT migrates to the 
 });
 
 test('the 14.9bb line retains both calls and raises while the effective 15bb shove ends betting',()=>{
-  const [small,large,reply,call,ev]=figures('btn');
+  const [small,large,reply,tenth,call,ev]=figures('btn');
+  assert.deepEqual(tenth,[3.62287,4.81407,5.02802,5.36212]);
   const partial=nodes[light],full=nodes['t9524-BB-BTN-jam'];
   assert.equal(partial.pot,17.4);
   assert.equal(full.pot,17.5);

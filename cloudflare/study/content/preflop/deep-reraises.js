@@ -33,9 +33,9 @@ const overButton=['d80-BTN-BB-4','d80-BTN-BB-4jam'];
 const broadways=['QJo','KJo','KQo','QJs'];
 const earlyPush=[
   ['UTG+1','br-d100-UTG-UTG+1-2-R8-F-F-F-F-F-F-RAI'],
+  ['HJ','br-x-MTTGeneral-100.0-R2.3-F-F-R8-F-F-F-F-RAI'],
   ['BTN','br-d100-UTG-BTN-2-R8-F-F-RAI'],
 ];
-const middlePush='br-x-MTTGeneral-100.0-R2.3-F-F-R8-F-F-F-F-RAI';
 const firstPush=earlyPush[0][1];
 const openEarly=parent(firstPush);
 const overBlind=[
@@ -196,7 +196,7 @@ export const deepReraises=[
           const change=extra*(161.5*aj.eq-77.7-nodes[onButton].pot);
           return [h,+(gap(onButton,h,'RAI','C')+change).toFixed(3)];
         }),
-        '先用原解的推減跟，再只改動 AJo 願意多付的這一小部分。QJo 從打平變成少賺接近半個大盲。比較 KQo，它對 AJo 還有約四成權益，但本來就很適合平跟，仍然不想改推。','jam','bb')},
+        '先算原解裡全下和跟注的收益差，再只把大盲一部分 AJo 從棄牌改成跟注全下。QJo 從打平變成少賺接近半個大盲。比較 KQo，它對 AJo 還有約四成權益，但本來就很適合平跟，仍然不想改推。','jam','bb')},
     ],
     rule:'挑選主動全下的牌時，依次看能讓哪些牌退出、被跟還能贏多少，最後把推和目前最好的其他選項放在一起比較。',
     transfer:'實戰想把 QJo 的三種打法簡化成平跟，會不會放棄很大的收益？',
@@ -206,7 +206,7 @@ export const deepReraises=[
     id:'deep-early-tens',title:'UTG 推 100bb，TT 每次都跟注全下，QQ 怎麼還會棄牌？',focus:'TT',
     tags:['Chip EV','UTG','UTG+1','HJ','BTN','4bet','口袋對','100bb'],
     nodeIds:[firstPush,openEarly,parent(openEarly),openEarly+'-R21',
-      ...[middlePush,earlyPush[1][1]].flatMap(id=>[id,parent(id),parent(parent(id))])],
+      ...earlyPush.slice(1).flatMap(([,id])=>[id,parent(id),parent(parent(id))])],
     intro:'UTG 開到 2.3bb，UTG+1 加到 8bb，其他人都棄牌。UTG 直接推 100bb。回頭看 UTG+1，TT 每次都跟注全下，JJ 還有約一成會棄牌，QQ 甚至只跟注全下三分之一。',
     question:'平常從最大的口袋對一路往下找跟注全下邊界，這手牌該從哪裡看？',
     feedback:'先確認 AA、KK 各有幾組會推，再看對面的口袋對有沒有落在 TT 和 QQ 之間。QQ 比 TT 大兩級，遇到 JJ 是完全不同的對局。要是對方很少拿 JJ 推，這項優勢還剩多少？',
@@ -264,7 +264,7 @@ export const deepReraises=[
         chart:{
           label:'UTG 推回來，各位置的 AK 跟注全下比棄牌多賺多少？',unit:'bb',colors:'call',
           rows:compare(['AKo','AKs'],earlyPush,(id,h)=>ev(id,h,'C')),
-          insight:'UTG+1 的 AKo 全部棄牌，HJ 跟注全下也會少 0.595bb。到 BTN 跟注全下和棄牌幾乎沒差。AKs 在這三個位置卻都能穩定跟注全下，兩種 AK 不能合併處理。',
+          insight:'UTG+1 和 HJ 拿 AKo 都棄牌。HJ 跟注全下的 EV 是 −0.595bb，棄牌是 0.033bb，跟注比棄牌少賺 0.628bb。到了 BTN，兩種打法幾乎打平。AKs 在三個位置都能跟注全下。',
         },
       },
       {title:'如果多出來的一手剛好是 JJ 呢？',paragraphs:[
@@ -345,7 +345,7 @@ export const deepReraises=[
           insight:'遇到 UTG，KTs 連平跟都會少賺 1.129bb。遇到 HJ，只有推明顯落後。這手牌走到 24bb 時不足一組，先記住加小和全下的代價差別。',
         },
       },
-      {title:'真的加到 40bb，HJ 再推，還要付最後 60bb 嗎？',paragraphs:[
+      {title:'真的加到 40bb，HJ 再推，還要跟完最後的 60bb 嗎？',paragraphs:[
         '大盲加到 40bb 以後，HJ 仍能推 100bb。這次跟完底池 201.5bb，打平需要約 29.8%。先拿 KTs，扣掉一張 K，HJ 留在全下裡的 KK 約剩 1.2 組，AA 還有 1.43 組。',
         '換大盲拿 A5s。這手也有加到 40bb 的打法。現在 AA 只剩約 0.71 組，KK 回到約 2.4 組。兩手都擋掉一半的大對子，卻不能只比誰擋得多。A5s 對 KK 還可以等 A，約有 33% 權益。KTs 對 KK 連配到 K 都沒用，只剩約 15%。'
       ],chart:chart('HJ 反推後，大盲只對全下範圍的估計權益',()=>
@@ -401,7 +401,7 @@ export const deepReraises=[
         title:'輪到 HJ 再加一次，哪些牌會想把籌碼推完？',
         paragraphs:[
           '從大盲的強制下注開始算，HJ 這次再推就是 6bet。拿 AA 時，大盲的 KK、AK 和剛才看到的 KTs 都落後。只跟能讓對手保留翻後下注的機會。解裡約六成五只跟，另外三成五推。',
-          '換成 KK，大盲的 AQo 和同花 A 都有機會在翻牌反超。推回去，能讓一部分牌棄牌，或先把後手都付完。這一桌 KK 全部直接推，改跟要少賺約 0.62bb。',
+          '換成 KK，大盲的 AQo 和同花 A 都有機會在翻牌反超。推回去，大盲得在翻牌前就決定要棄牌，還是把剩下的籌碼都跟進來。這一桌 KK 全部直接推，改跟要少賺約 0.62bb。',
           '拿 AKs 也全部直接推。對手真的跟到底，還有機會靠同花贏過大對子，或贏下原本常要跟另一手 AK 平分的底池。這些可能性在同花和不同花之間有差。',
         ],
         chart:{

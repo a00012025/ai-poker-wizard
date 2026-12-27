@@ -51,7 +51,7 @@ export const approachLastTenth=[
     feedback:'UTG 開池，你有 99.8% 蓋牌。UTG+1 開池，換成有 79.11% 推到 15bb。先把小盲那一注拿掉，看原本你的 AQo 是怎麼打的。',
     sections:[
       {title:'大盲怕的是哪一注？',paragraphs:[
-        '這桌從 UTG 到大盲依序是 45、50、35、25、40、20、10、15bb。小盲如果蓋，輪到你面對 2bb，這兩個位置開池，你的 AQo 都直接推。現在手上的 15bb 可以讓對手把兩張牌都棄牌。',
+        '這桌從 UTG 到大盲依序是 45、50、35、25、40、20、10、15bb。小盲如果蓋，輪到你面對 2bb，這兩個位置開池，你的 AQo 都直接推。你把手上的 15bb 全推進去，還有機會讓開池方棄牌。',
         '小盲先加到 9.9bb，底池就從 4.5bb 變成 13.9bb。他已經放過小盲，只再放了 9.4bb，還留著 0.1bb。你手上還有 14bb 可以推。即使把開池方趕走，也很難期待小盲把這筆錢一起讓給你。',
         '這份解在大盲只有蓋和推兩個選擇。下面的範圍圖先還原小盲棄牌、你直接面對 UTG 的 2bb。要逐手核對 9.9bb，文末的第一個決策就從那裡開始。',
       ],chart:chart('剩 160 人，BB 拿 AQo 推到 15bb 的頻率',()=>front.slice(0,2).flatMap(p=>[
@@ -148,7 +148,7 @@ export const approachLastTenth=[
     approachStudy:'approach/far/LJ/160/KTs/raise/180',
     pressurePreset:{track:'far',remaining:160,hero:2,villain:6},
     replayFrom:back('LJ'),
-    nodeIds:[...front.map(back),...front.map(small),...five('LJ'),first('UTG'),first('UTG+1'),first('HJ')],
+    nodeIds:[...front.map(back),...front.map(small),...five('LJ'),first('UTG'),first('UTG+1'),first('HJ'),'fu-11588-HJ-back'],
     intro:'千人賽剩 160 人。你坐 LJ 有 35bb，拿 K♠️T♠️ 開到 2bb。小盲 10bb，加到 9.9bb，大盲棄牌。輪回你，桌上已經有 13.9bb。',
     question:'換你坐 25bb 的 HJ，小盲加到 9.9bb 的牌更多了。你的 KTs 對他更有勝算，為什麼反而有 99.81% 棄牌？',
     feedback:'先看值不值得再投將近 8bb。確定要玩，才需要比較跟到 9.9bb 和加到 10bb。這兩個決定的代價差得很遠。',
@@ -185,11 +185,11 @@ export const approachLastTenth=[
         '實戰先確認他有沒有拿 QTs、QJs 這一類牌加那麼大。只拿大 A、口袋對和能壓住你踢腳的 K 加注，剛才微賺的 KTs 就很容易先失去繼續的理由。',
       ],chart:chart('讓小盲面對最後 0.1bb，加到 10bb 相對蓋牌的 EV 差',()=>['LJ','HJ'].flatMap(p=>['KTs','KJs'].map(h=>[
         p+' '+h,gap(back(p),h,'R10','F'),
-      ])),'同桌同價，HJ 的 KTs 到 KJs 已經跨過正負兩邊。先找到這條跟注或棄牌分界，再決定有沒有必要細分兩種繼續方式。',null,ev)},
+      ])),'HJ 加到 10bb，拿 KTs 比棄牌少賺，換成 KJs 就多賺。先分清哪一手值得繼續，再比較跟到 9.9bb 和加到 10bb。',null,ev)},
     ],
     rule:'先看同一個尺寸裡，對方多出了哪些你能贏的手，再看這一注會削掉自己多少後手。能 cover 對手，仍然會有獎金壓力。',
     transfer:'小盲直接推到 10bb，能用這張表判斷 HJ 的 KTs 要不要跟嗎？',
-    resolution:'要另外看小盲全下 10bb 的範圍。上表只比 HJ 回應 9.9bb 的兩個選擇，沒列出 HJ 回應全下的同線對照。接下來換到 BTN，把兩種真正的回應並排來看。',
+    resolution:'要另外看小盲推 10bb 的範圍。大盲棄牌，HJ 再補 8bb 就能爭 22bb。KTs 這次全部棄牌，跟注比棄牌少 0.06693 GTOW EV。換成 KJs，HJ 有 99.99% 跟注全下。這兩手的跟棄分界沒變，但小盲已經打光，HJ 也就沒有再加注的選項了。',
   },
   {
     id:'approach-last-tenth-button',title:'小盲少推 0.1bb，BTN 的 A7o 為什麼有一半只跟？',
@@ -198,7 +198,7 @@ export const approachLastTenth=[
     approachStudy:'approach/far/BTN/160/A7o/raise/152',
     pressurePreset:{track:'far',remaining:160,hero:5,villain:6},
     nodeIds:[back('BTN'),...later,...five('BTN'),small('BTN'),back('UTG'),atTen('UTG'),back('CO'),atTen('CO')],
-    intro:'千人賽剩 160 人。你在 BTN 有 20bb，拿 A♠️7🔷 開到 2bb，10bb 的小盲加到 9.9bb，15bb 的大盲棄牌。你可以蓋牌、補到 9.9bb，或讓小盲決定要不要付最後 0.1bb。',
+    intro:'千人賽剩 160 人。你在 BTN 有 20bb，拿 A♠️7🔷 開到 2bb，10bb 的小盲加到 9.9bb，15bb 的大盲棄牌。你可以蓋牌、補到 9.9bb，或讓小盲決定要不要跟完最後的 0.1bb。',
     question:'直接面對小盲的 10bb 全下，A7o 每次都跟。現在對手還有一點籌碼，跟注卻只剩約 48%。其餘的 A7o 都去哪了？',
     feedback:'真正棄牌的只有 0.02%。要讀懂那四成多跟注，先從這手牌有幾組會開到 2bb 開始。',
     sections:[

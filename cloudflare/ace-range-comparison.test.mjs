@@ -68,3 +68,20 @@ test('at one-third pot KK gets more folds but denies less equity than sevens',()
   assert.deepEqual(values('protect',5),[0,.15,97.11,.89,62.81,98.85]);
   assert.deepEqual(values('protect',6),[40.81,11.9,40.42,43.5]);
 });
+
+test('the final A63 exercise compares K9o folds with real calls from pairs at the same price',()=>{
+  const item=lesson('protect');
+  const id=item.dealStudy.id+'-vs-R3p35';
+  assert.ok(item.nodeIds.includes(id));
+  const {actor,hands,actions}=nodes[id];
+  assert.equal(actor,'BB');
+  const [fold,call]=['F','C'].map(code=>actions.findIndex(a=>a.code===code));
+  const k9=hands.K9o;
+  const pct=n=>(n*100).toFixed(2)+'%';
+  assert.ok(item.transfer.includes(pct(k9.freq[fold])));
+  assert.ok(item.resolution.includes((k9.ev[fold]-k9.ev[call]).toFixed(5)+'bb'));
+  for(const h of ['K6o','K3o']){
+    assert.ok(hands[h].reach>0);
+    assert.ok(item.resolution.split(h)[1]?.slice(0,20).includes(pct(hands[h].freq[call])),h);
+  }
+});

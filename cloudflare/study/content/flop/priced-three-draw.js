@@ -7,7 +7,9 @@ const [ace,jack,nine]=['Ah6d4h','Jd5h3h','9h7h3d'].map(b=>bb(b,'vs-R4p5'));
 const flops=[['A64',ace],['J53',jack],['973',nine]];
 const hearts='Th8h',otherSuits=['Ts8s','Td8d',hearts];
 
-export const tenEight=example('ten-eight',[jack,ace,nine],hearts,['T8s','同花聽牌','雙頭順'],{
+const overJack=jack+'-vs-RAI';
+export const tenEight=example('ten-eight',[jack,ace,nine,overJack],hearts,['T8s','同花聽牌','雙頭順'],{
+  replyStudy:{id:overJack,combo:hearts},
   title:'J53 上常推的 T❤️8❤️，到了 973 多聽一條順，怎麼反而每次都跟？',
   intro:'30bb，你在 BTN 拿 T❤️8❤️ 開到 2.1bb。小盲棄牌，大盲加到 8.2bb，你跟。翻牌 J🔷5❤️3❤️，底池 17.9bb。大盲打 4.5bb，你還有 21.8bb。這手牌在原解裡有 83.5% 直接推。',
   question:'換成 9❤️7❤️3🔷，你多了一張高牌和雙頭順。對手還是打 4.5bb。這次你有多常推？',
@@ -42,7 +44,8 @@ export const tenEight=example('ten-eight',[jack,ace,nine],hearts,['T8s','同花�
     'A64 的 A❤️ 已在桌上，對手拿不到 A❤️K❤️。拿黑桃 AK 則是頂對，和另外兩次的 A 高差很多。'),
     step('推也賺了將近 17bb，怎麼不用它？',[
       '你不用為了跟注把全下說成壞選擇。973 的 T❤️8❤️ 對整段下注有約 62% 權益，直接推比棄牌多賺約 16.86bb。但你跟注，還能保留所有打了小注的牌，看完轉牌再決定剩下的 17.3bb 要不要放進去。這條路多賺約 0.49bb。',
-      '回到 J53。跟注和全下都比棄牌多賺約 8.90bb，只差不到 0.005bb。即使推的次數很多，也不必把偶爾跟注當成大錯。真正要避開的，是看整手 T8s 蓋了四分之三，就順手把聽花也蓋了。'
+      '回到 J53。跟注和全下都比棄牌多賺約 8.90bb，只差不到 0.005bb。即使推的次數很多，也不必把偶爾跟注當成大錯。真正要避開的，是看整手 T8s 棄了四分之三，就順手把聽花也棄了。',
+      '你拿 T❤️8❤️ 在 J53 推，大盲會棄掉 29.83%。他的 44 幾乎全棄，AK 卻一手都沒棄。下一篇換你坐在大盲，看看已經有一對，為什麼反而跟不起。'
     ],'你拿 T❤️8❤️，跟注或全下各比棄牌多賺幾 bb？',
     ()=>flops.flatMap(([label,id])=>[[label+' 跟注',gain(id,hearts,'C','F',3)],[label+' 全下',gain(id,hearts,'RAI','F',3)]]),
     'A64 的雙紅心也每次都跟。三次都能聽花，只有 J53 的跟注和全下幾乎一樣好。','bb'),

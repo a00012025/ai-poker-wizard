@@ -102,7 +102,10 @@ test('a CO open shove, a 9.9bb reraise and a limp reply sit outside the section 
   const blocks=topics.icm.split('<h3>').slice(1);
   const rows=blocks.map(section=>links(section).filter(l=>course.includes(l)));
   assert.deepEqual(rows,starts.map((start,i)=>course.slice(start,starts[i+1])));
-  assert.deepEqual(rows[4],['#advanced/bubble-clock','#advanced/late-lj']);
+  assert.deepEqual(rows[4],[
+    '#advanced/bubble-clock','#advanced/late-lj','#advanced/opening-stage-eight-kicker',
+    '#advanced/opening-stage-first-kicker','#advanced/opening-stage-last-ace','#advanced/opening-stage-pair-swap',
+  ]);
   assert.ok(rows[2].includes('#advanced/approach-last-tenth-aq'));
   assert.ok(rows[2].includes('#advanced/approach-blind-return-tens'));
   assert.ok(rows[3].includes('#advanced/cutoff-return-ten'));

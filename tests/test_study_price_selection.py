@@ -71,6 +71,54 @@ def test_subresolution_omission_cannot_hide_a_different_range(
         _verify_transition(after, before, code)
 
 
+@pytest.mark.parametrize(
+    "board,pot,code,amount,hand,reach,frequency,ip",
+    [
+        ("Jh9d7c2c", 12, "R6", 6, "QdTd", 6.00000005215e-05, 0.0010000000475, True),
+        ("Jh9d7c8s", 23.95, "RAI", 21.5, "Kc6h", 6.7056005325e-05, 0.0010000000475, True),
+        ("9h7h3d8d", 17.95, "RAI", 30.85, "Qd6d", 3.00000016857e-06, 0.01600000076, False),
+    ],
+)
+def test_bb_turn_omits_only_the_replayed_subresolution_product(
+    board, pot, code, amount, hand, reach, frequency, ip
+):
+    from src.study.family_points import _verify_transition
+
+    # SB limp/call 3.5, Jh9d7c X, 2, C. BB bets 6 on the deuce or
+    # shoves over the 8.95 check-raise on the eight. Against LJ, BB
+    # check-shoves over the 8.15 second barrel after calling 1.95.
+    before = raw_node("X" if ip else "", board=board)
+    after = raw_node("X-R1.9" if ip else "R1.9", board=board)
+    seats = ("SB", "BB") if ip else ("BB", "LJ")
+    actor = seats.index("BB")
+    for raw in (before, after):
+        for info, seat in zip(raw["players_info"], seats, strict=True):
+            info["player"]["position"] = seat
+    before["game"].update(active_position="BB", pot=str(pot))
+    after["game"].update(active_position=seats[1 - actor], pot=str(pot + amount))
+    wager = next(a for a in before["action_solutions"] if a["action"]["code"] == "R1.9")
+    wager["action"].update(code=code, betsize=str(amount), allin=code == "RAI")
+    i = combo_index_for_hand(hand)
+    before["players_info"][actor]["range"][i] = reach
+    wager["strategy"][i] = frequency
+    _verify_transition(after, before, code)
+    assert after["players_info"][actor]["range"][i] == 0
+    wager["strategy"][i] = nextafter(frequency, 1)
+    with pytest.raises(ValueError, match="Unexpected range"):
+        _verify_transition(after, before, code)
+    wager["strategy"][i] = frequency
+    before["game"]["pot"] = str(pot + 1)
+    with pytest.raises(ValueError, match="Unexpected range"):
+        _verify_transition(after, before, code)
+    before["game"]["pot"] = str(pot)
+    # A different hand in the same bet is still checked exactly.
+    j = combo_index_for_hand("QsTs")
+    before["players_info"][actor]["range"][j] = reach
+    wager["strategy"][j] = wager["strategy"][i]
+    with pytest.raises(ValueError, match="Unexpected range"):
+        _verify_transition(after, before, code)
+
+
 def test_many_small_omissions_cannot_erase_material_turn_mass():
     from src.study.family_points import _verify_transition
 

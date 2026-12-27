@@ -52,6 +52,18 @@ test("22's two EV curves distinguish a profitable 20bb BTN shove and an unprofit
   assert.equal(small[50], 0.167);
 });
 
+test('the 80bb BTN with 22 pays to see a flop after a 10.2bb three-bet, not an all-in',()=>{
+  const s=depthCourse.find(l=>l.id==='deuces').sections[2];
+  const n=nodes['d80-BTN-BB-3'],call=n.actions.findIndex(a=>a.code==='C');
+  assert.equal(n.depth,80);
+  assert.equal(n.actions[call].jam,false);
+  assert.equal(n.hands['22'].freq[call],.555);
+  assert.equal(new Map(s.chart.rows).get('22 · 80bb'),-.001);
+  const example=s.paragraphs.find(p=>p.includes('10.2bb'));
+  assert.ok(example.includes('69.8bb'));
+  assert.doesNotMatch(example,/跟注全下/);
+});
+
 test("the 40–100bb comparison holds open size constant while UTG and BTN move in opposite directions", () => {
   const lesson = depthCourse.find(l => l.id === "deep-width");
   for (const id of lesson.nodeIds) {

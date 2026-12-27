@@ -3,8 +3,9 @@ import {replyEquity} from '../../reply-equity.js';
 import {jointDeal} from '../../deal-mass.js';
 import {boardText} from '../../notation.js';
 import {madeCategory,showdownRates} from '../../runout.js';
-import {encodeReply,legalReplies,weightReply,withThinReplies} from '../../reply-weights.js';
+import {encodeReply,legalReplies,weightReply,weightShowdowns,withThinReplies} from '../../reply-weights.js';
 import {suitDecisions} from '../../suit-decisions.js';
+import {price} from './seated-evidence.js';
 import thin from '../../thin-replies.json' with {type:'json'};
 const mass=rows=>rows.reduce((s,r)=>s+r.reach,0);
 const pct=x=>+(100*x).toFixed(2);
@@ -43,16 +44,37 @@ export function answers(id,hero){
   return legalReplies(hero,rows);
 }
 
+// Absolute combination weights conditional on the bettor's two cards.
+export function replyMass(id,hero,code,keep=()=>true){
+  const index=nodes[id].actions.findIndex(a=>a.code===code);
+  if(index<0)throw new Error('Missing response '+code+' at '+id);
+  return answers(id,hero).reduce((sum,r)=>keep(r.combo)?sum+r.reach*r.freq[index]:sum,0);
+}
+
 // A rare or hypothetical bet can fall below the bettor display threshold.
 // Keep the solved response fixed and recompute the bettor's showdown shares.
 // This does not estimate a strategy frequency for the missing bettor.
-export function fixedReply(id,hero){
-  const solved=replyEquity(id,hero);
+export function fixedReply(id,hero,keep){
+  // A restricted opponent range changes both fold mass and showdown
+  // equity. Do not reuse whole-range aggregates for that comparison.
+  const solved=!keep&&replyEquity(id,hero);
   if(solved)return solved;
   const {board,actions}=nodes[id],codes=actions.map(a=>a.code);
-  const rows=answers(id,hero);
+  const legal=answers(id,hero),rows=keep?legal.filter(r=>keep(r.combo)):legal;
   const rates=showdownRates(board,hero,rows.map(r=>r.combo));
+  if(keep)return weightShowdowns(codes,rows,rates);
   return weightReply(codes,rows,encodeReply(codes,rows,rates));
+}
+
+// The player shoving risks the chips added to the previous pot. The caller
+// may owe less, particularly after betting and then facing a check-raise.
+export function shoveResult(id,hero,keep){
+  const node=nodes[id],before=nodes[node.parent].pot;
+  const {fold,call,actions}=fixedReply(id,hero,keep);
+  if(!fold||!call||actions.length!==2||!call.mass)throw Error('Expected a called shove at '+id);
+  const net=price(id).final*call.equity-(node.pot-before);
+  const won=fold.share*before,showdown=call.share*net;
+  return {fold,call,net,won,showdown,total:won+showdown};
 }
 
 // On 7d6c5c9c an eight makes the board a straight. A non-club hero

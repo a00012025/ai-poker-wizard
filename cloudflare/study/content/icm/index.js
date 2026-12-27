@@ -1,3 +1,6 @@
+import {blindFieldTopics} from './blind-field-topics.js';
+import {fieldDefenceTopics} from './field-defence-topics.js';
+import {stageOpeningTopics} from './opening-stage-topics.js';
 import {bubbleBlindReturn} from './bubble-blind-return.js';
 import {bubbleEarly} from './bubble-early.js';
 import {bubbleShortCo} from './bubble-short-co.js';
@@ -20,10 +23,12 @@ import {bubbleAces} from './bubble-aces.js';
 import {bubbleResteal} from './bubble-resteal.js';
 import {approachBack} from './approach-back.js';
 import {approachBlindReturn} from './approach-blind-return.js';
+import {blindFiveBet} from './blind-five-bet.js';
 import {approachBlind} from './approach-blind.js';
 import {approachBoundaries} from './approach-boundaries.js';
 import {approachCover} from './approach-cover.js';
 import {approachEvenEarly} from './approach-even-early.js';
+import {bubbleColdJam} from './bubble-cold-jam.js';
 import {approachEvenLate} from './approach-even-late.js';
 import {approachFarEarly} from './approach-far-early.js';
 import {approachFarLate} from './approach-far-late.js';
@@ -33,6 +38,7 @@ import {approachHijack} from './approach-hijack.js';
 import {approachLastTenth} from './approach-last-tenth.js';
 import {approachLojack} from './approach-lojack.js';
 import {approachNearEarly} from './approach-near-early.js';
+import {underGunAceQueen} from './under-gun-ace-queen.js';
 import {approachNearLate} from './approach-near-late.js';
 import {approachOpen} from './approach-open.js';
 import {approachPatterns} from './approach-patterns.js';
@@ -43,6 +49,9 @@ import {bubbleStrategy} from './bubble-strategy.js';
 import {bubbleUtg} from './bubble-utg.js';
 import {bubbleMiddle} from './bubble-middle.js';
 import {bubbleSmall} from './bubble-small.js';
+import {smallReraise} from './bubble-small-reraise.js';
+import {sevenBlinds} from './bubble-seven-blinds.js';
+import {shortPrice} from './bubble-short-price.js';
 import {bubble} from './bubble.js';
 import {cutoffReturn} from './cutoff-return.js';
 import {lateCourse} from './late-course.js';
@@ -83,6 +92,8 @@ export const approach=[
     name:'HJ 開池 · 一張踢腳能改變多少？',summary:'先看 CO 拿 KJs 時，少 1bb 對誰有影響。再看 BTN 的 K3s、小盲的 A6s，最後用 65s 和 JTs 比誰更容易被壓制。'},
   {key:'approach-even-late-queen-jack',list:approachEvenLate,
     name:'全桌 30bb 對 CO、BTN · 開池變寬之後',summary:'先看 QJo 和 QJs 為什麼分開走，再換小盲，追蹤 KQ、口袋對和 98s 在五個階段的去向。'},
+  {key:'bubble-cold-fives',list:bubbleColdJam,
+    name:'兩盲棄牌後，BTN 如何回應 CO 的 4bet？',summary:'千人賽剩 152 人，BTN 拿 55 加到 6bb。CO 加到 12bb，你會推回 30bb。他若先推，你卻每次棄牌。換成 A4s、AJo 和 QQ，再看哪些牌還想留下來。'},
   {key:'approach-near-late-button',list:approachNearLate,
     name:'非對稱碼量對 CO、BTN · 後面還有誰？',summary:'BTN 跟了 JTs 還要過兩盲。換到小盲拿 K9o，再看加到 7bb 能讓哪些更好的牌棄掉。'},
   {key:'approach-far-late-flat',list:approachFarLate,
@@ -93,7 +104,8 @@ export const approach=[
     name:'CO 推到 20bb，誰還敢跟注？',summary:'先從 CO 的 JTs 算全桌都棄牌的機率，再換到 BTN 和兩個盲位，看 88 跟注後會碰到哪些牌。'},
   {key:'approach-last-tenth-aq',list:approachLastTenth,
     name:'小盲只差 0.1bb，誰還能再動？',summary:'10bb 小盲加到 9.9bb。從大盲的 AQo 開始，看到開池方要不要再放 7.9bb，把價格、位置和獎金壓力分開。'},
-  {key:'approach-blind-return-tens',list:approachBlindReturn,
+  ...blindFieldTopics,
+  {key:'approach-blind-return-tens',list:[...approachBlindReturn,...blindFiveBet],
     name:'小盲 limp 或加注後，怎麼應付大盲反擊？',summary:'從 TT limp-jam，到 10bb 的 Q8s 跟注全下。先看大盲會把哪些牌拿去加注，再判斷小盲跟注能留住誰。'},
   {key:'bubble-blind-return',list:bubbleBlindReturn,
     name:'大盲加到 5bb，還剩 10bb',summary:'先從大盲的 AJs 與 ATo 算跟注全下的價格。再換到 HJ，看遇到同樣的 3bet，為什麼 T9s 推，KK 卻只跟。'},
@@ -152,15 +164,21 @@ export const bubblePlay=[
     name:'剩 18% 的三家攻防 · 小盲加注以後',summary:'從 UTG 的 QQ 和 AKo 看起。換成大盲想一次，最後讓小盲從 36bb 變成 10bb，看誰能用 ATo 讓另一家棄牌。'},
   {key:'third-stage-flats',list:thirdStageLessons,
     name:'從剩 250 人到剩 152 人，哪些牌先換打法？',summary:'先看 30bb 小盲拿 KQs 和 A3s，全下與平跟怎麼對調。再從大盲看一次同樣的加注，最後回到 CO，對照 9.9bb 和 10bb 兩個不同的決定。'},
-  {key:'third-early-wheel',list:thirdEarly,
+  {key:'third-early-wheel',list:[...thirdEarly,shortPrice],
     name:'從前位到中位，泡沫期三家怎麼互相牽制？',summary:'小盲推 10bb，大盲手上有 AQo，前面還有人沒表態。先看誰能淘汰誰，再從手上的兩張牌算起，哪些強牌還可能留在對手手上。'},
+  {key:'bubble-seven-jack',list:smallReraise,
+    name:'小盲 3bet 後還有籌碼，LJ 和 HJ 怎麼回應？',summary:'剩 152 人，拿 AJo、KJs、AA 和 TT 對照只算籌碼的打法。LJ 兩次都面對 7bb，HJ 卻從 7.5bb 換成 8bb。先比跟注價格，再看換了哪些牌推回去。'},
+  {key:'bubble-seven-deuce',list:sevenBlinds,
+    name:'LJ 和 HJ 再加一次，小盲跟還是推？',summary:'還差兩人進錢圈。小盲拿 A2s、76s 遇到小 4bet 常推，直接面對全下卻得棄牌。換成 AJo、AQo，再看小盲能淘汰 LJ、卻可能被 HJ 淘汰的差別。'},
   {key:'third-fourbet-cover',list:thirdFourbetLessons,
     name:'CO 4bet，BTN 怎麼回應？',summary:'固定 BTN 已經投入的籌碼，從 KQo、99、A4s 追到 AQo 和 A9s。看哪些牌碰到小 4bet 願意再推，遇到全下卻要棄。'},
-  {key:'return-cover-refund',list:returnCover,
-    name:'小盲與開池方，誰在跟注全下？',summary:'小盲 cover 開池方，先算退回多少籌碼。再把大盲放回牌局，看 99、AQo 和 KQo 如何回應。'},
+  {key:'return-cover-refund',list:[...returnCover,...underGunAceQueen],
+    name:'小盲與開池方，誰在跟注全下？',summary:'小盲 cover 開池方，先算退回多少籌碼，再看大盲用 99、AQo 和 KQo 怎麼回應。最後換成 UTG 拿 AQs，對照小盲加到 4.5bb 和直接推到 34bb。'},
 ];
 
 export const lateRounds=[
   {key:'late-lj',list:lateCourse,
     name:'過了泡沫之後',summary:'從剩 250 人一路到最後 8 人。固定全桌籌碼，看 UTG 的 ATo 跟 HJ 的 Q9o 為什麼在進錢圈後往相反方向調整。'},
+  ...stageOpeningTopics,
+  ...fieldDefenceTopics,
 ];

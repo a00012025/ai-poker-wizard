@@ -98,7 +98,7 @@ const isolateEight={
       title:'前位已經全下，還能逼誰棄牌？',
       paragraphs:[
         'UTG+1 在這桌直接推了約 24% 的牌。不管你拿 AA 還是 55，再加注都沒辦法讓他把牌收回去。要拿走主池，你得在攤牌時贏過他。',
-        '那為什麼還要加注？假設 BTN 只付 8bb，BB 原本只要再補 7bb，就能看到翻牌。這時 BTN 還有 6bb，BB 還有 3bb，兩家在翻牌仍能繼續下注。BTN 推到 14bb 以後，BB 只有 11bb，現在要把剩下 10bb 全部付完。',
+        '那為什麼還要加注？假設 BTN 只跟 8bb，BB 原本只要再補 7bb，就能看到翻牌。這時 BTN 還有 6bb，BB 還有 3bb，兩家在翻牌仍能繼續下注。BTN 推到 14bb 以後，BB 只有 11bb，要跟就得把剩下的 10bb 全部放進去。',
         '這種為了減少一起攤牌的人數而加注的打法，常叫作隔離。把後面的人趕走，可以提高分到主池的機會。代價是有人真的拿強牌跟，可能還要輸掉另外一筆籌碼。',
       ],
       chart:chart('前面都蓋，輪到各家時再推的比例',()=>[
@@ -111,7 +111,7 @@ const isolateEight={
       paragraphs:[
         'LJ 後面還有五家。就算只想出 8bb，遇到 CO 拿 32bb 再推，還要決定要不要把剩下的 21bb 一起放進去。這時候就算棄牌，先前跟進去的 8bb 也已經拿不回來。',
         '輪到 CO，後面只剩三家。到 BTN 又少了一家。最後 BB 只要補 7bb，確定不會再有人加注，底池 17.5bb，拿到四成就能回本。',
-        '圖裡每一格都是平跟相對現在棄牌的收益，已經把後續可能碰到的回應算進去。只比較一開始要不要付 8bb，看不出這個差距。',
+        '圖裡每一格都是平跟相對現在棄牌的收益，已經把後續可能碰到的回應算進去。只看一開始要不要跟 8bb，看不出這個差距。',
       ],
       chart:chart('持 55，跟到 8bb 的 EV',()=>[
         ['LJ',value(lj,'55','C')],['CO',value(co,'55','C')],['BTN',value(button,'55','C')],
@@ -145,7 +145,7 @@ const isolateEight={
     {
       title:'輪到小盲，怎麼又開始大量平跟？',
       paragraphs:[
-        'SB 有 23bb，BB 只剩 11bb。SB 推到 11bb，大盲最多比原本多付 3bb，可以施加的壓力有限。反過來，只跟 8bb 就算被推回來，自己也只需多付 3bb。',
+        'SB 有 23bb，BB 只剩 11bb。SB 推到 11bb，大盲要跟注也只比原本多補 3bb，小盲能施加的壓力有限。反過來，小盲只跟 8bb，就算大盲推回來，小盲也只要再跟 3bb。',
         '所以從 BTN 到 SB，再推的比例略降，平跟卻多出 5% 以上。把兩種選擇加起來，SB 其實參與了更多手牌。',
         '例如 KJo 在 BTN 跟和推都約虧 0.32bb，到了 SB 兩種選擇都賺約 0.17bb。少了一個還沒表態的人，又已經付了半個盲，就能讓同一手邊緣牌跨過零。',
       ],
@@ -173,7 +173,7 @@ const bigBlindSplit={
   tags:[...tags,'BB','UTG','HJ','CO','BTN','11bb','14bb'],
   focus:'97o',nodeIds:[...responses,...smallOpens],
   focusByNode:Object.fromEntries(smallOpens.map(id=>[id,'K9o'])),
-  intro:'你坐 BB 有 11bb，手上 97o。這桌 UTG 17bb、HJ 26bb、CO 32bb、BTN 14bb。假設每次只有一家開到 2bb，其他人都蓋了。你只要再付 1bb 就可以看翻牌。',
+  intro:'你坐 BB 有 11bb，手上 97o。這桌 UTG 17bb、HJ 26bb、CO 32bb、BTN 14bb。假設每次只有一家開到 2bb，其他人都蓋了。你只要再補 1bb 就可以看翻牌。',
   question:'越後面的位置開池越寬，那對 BTN 應該是最好防守的吧？',
   feedback:'在這一桌，BB 面對 HJ 只蓋約 11%，面對 BTN 卻會棄牌約 31%。先把 BTN 願意入池的牌，和他真的會開 2bb 的牌拆開。',
   sections:[
@@ -249,7 +249,7 @@ const bigBlindCap={
   focus:'22',nodeIds:[vsCOJam,vsBTNJam,openCO,openBTN,responses[2]],
   intro:'沿用上一桌。你在大盲還有 11bb。先是 CO 有 32bb，開到 23bb，BTN 和 SB 都蓋了。另一次是前面棄牌到 BTN，他推 14bb，SB 也蓋了。兩次你都拿 22。',
   question:'CO 推得比較大，跟他是不是需要更高的勝率？',
-  feedback:'你總共只有 11bb。兩次都只需要再付 10bb，打的是相同大小的底池。但這手 22 對 CO 幾乎都蓋，對 BTN 卻可以穩定跟注。',
+  feedback:'你總共只有 11bb。兩次跟注全下都只要再補 10bb，打的是相同大小的底池。但這手 22 對 CO 幾乎都蓋，對 BTN 卻可以穩定跟注。',
   sections:[
     {
       title:'先把贏不到的籌碼扣掉',

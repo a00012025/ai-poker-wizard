@@ -90,12 +90,12 @@ const sixes=withSqueezeStudy({
       title:'25bb 的 66 幾乎全部直接推，還能選別的加注尺寸嗎？',
       paragraphs:[
         '25bb，大盲還能擠到 7.6bb。66 約 99% 推，可是比較兩個加注的 EV，只差 0.004bb。練習時先看出這手想把池做大，就已經抓到大部分價值。',
-        '30bb 的小尺寸換成 8.8bb。全下已經落後跟注，擠到 8.8bb 跟跟注卻只差 0.009bb。這也是為什麼只記「30bb 的 66 全部跟注」，在桌上會覺得很難套用。'
+        '30bb 的小尺寸換成 8.8bb。全下的 EV 已經低於跟注，擠到 8.8bb 和跟注卻只差 0.009bb。這也是為什麼只記「30bb 的 66 全部跟注」，在桌上會覺得很難套用。'
       ],
       chart:chart('兩種加注，各自比同桌的跟注多賺多少',()=>sixSpots.slice(3).flatMap((id,i)=>
         [[i?'加到 8.8':'加到 7.6',i?'R8.8':'R7.6'],['全下','RAI']].map(([label,c])=>[
           nodes[id].depth+'bb '+label,gap(id,'66',c,'C')])),
-        '20bb 這條線只提供全下作為加注。多一個尺寸之後，要把兩個加注分開跟跟注比。',press,'bb')
+        '20bb 這條線只提供全下作為加注。多一個尺寸之後，兩種加注都要各自和跟注比。',press,'bb')
     },
     {
       title:'還是 30bb，只換跟注的座位',
@@ -119,7 +119,7 @@ const firstJam=lateSeat(20)+'-jam';
 const five=withSqueezeStudy({
   slug:'five',focus:'AA',tags:['20bb','30bb','50bb','LJ','HJ','BTN','AA','KK','慢打'],
   title:'BTN 只擠到 5bb，為什麼比推 20bb 還常有 AA？',
-  aim:'從小尺寸需要留下哪些牌，推到開池方和跟注方各自能付多少錢',
+  aim:'先看小尺寸能留下哪些牌，再算開池方和跟注方各能投入多少籌碼',
   nodeIds:[lateSeat(20),firstRaise,firstRaise+'-F',firstJam,firstJam+'-F','d20-LJ-HJ-2',lateSeat(30),lateSeat(50),lateSeat(50)+'-jam',lateSeat(50)+'-raise'],
   focusByNode:{[firstRaise]:'KK',[firstRaise+'-F']:'AJo',[firstJam]:'KK',[firstJam+'-F']:'AJo',
     'd20-LJ-HJ-2':'AJo',[lateSeat(30)]:'KK',[lateSeat(50)]:'KK',[lateSeat(50)+'-jam']:'99',[lateSeat(50)+'-raise']:'99'},
@@ -297,10 +297,10 @@ const kingNine={
       title:'差的不只 0.7bb，桌上留下的盲注也不同',
       paragraphs:[
         '小盲擠，大盲棄牌，這次桌上多留了 1bb。加上全桌前注 1bb、CO 和 BTN 各 2.1bb、小盲的 8.1bb，底池有 14.3bb。你再補 6bb，占跟完底池約 29.6%。',
-        '換大盲擠，桌上多留的是小盲的 0.5bb。輪到你時底池 14.5bb，現在要再付 6.7bb，占跟完底池約 31.6%。大盲這桌的確比較貴。',
+        '換大盲擠，桌上多留的是小盲的 0.5bb。輪到你時底池 14.5bb，要再跟 6.7bb，占跟注後底池的 31.6%。面對大盲的加注，跟注門檻確實比較高。',
         '這兩個比例先用來比價格。跟完還有超過 20bb 可以打，會不會在轉牌或河牌繼續跟注，要另外看。'
       ],
-      chart:chart('BTN 還要付多少，占跟完底池的比例',()=>versusBlinds(30,id=>{
+      chart:chart('BTN 跟注還要補多少，占跟完底池的幾成？',()=>versusBlinds(30,id=>{
         const cost=id===thirty[0]?6:6.7;
         return percent(cost/(nodes[afterRaise(id)].pot+cost));
       }),'列名是擠壓者。兩手都已經跟注過，算成本時要扣掉前面那 2.1bb。','call')
@@ -434,7 +434,7 @@ const kingTen={
       title:'大盲如果不拿 T9s 推呢？',
       paragraphs:[
         '把大盲原本推的牌攤開。扣掉 KTs，合計約 57.75 組。假設其他牌照舊，先單獨把三組 T9s 拿掉。KTs 對剩下約 54.75 組的權益，從約 46% 掉到 44.8%。',
-        '照剛才的價格，底池 103.8bb 乘上 44.8%，再扣要付的 47.7bb，跟一次大約少 1.2bb。原本只差一點點的跟注，少碰到三組自己壓住的牌，就已經不划算了。',
+        '照剛才的價格，底池 103.8bb 乘上 44.8%，再扣跟注要補的 47.7bb，跟一次大約少 1.2bb。原本只差一點點的跟注，少碰到三組自己壓住的牌，就已經不划算了。',
         '把 T9s 放回去，這次只拿掉 AJo，權益反而升到約 47.4%。兩種假設都讓大盲推得更少，拿 KTs 卻要往兩個方向調。'
       ],
       chart:chart('只改大盲的全下範圍，試算 BTN 的 KTs 跟注比棄牌多賺多少',()=>[
@@ -443,7 +443,7 @@ const kingTen={
     }
   ],
   transfer:'大盲推，踢腳從 T 升成 J，跟注一定比較好嗎？',
-  resolution:'BTN 的 KJs 也每次都跟注全下，這次跟注 50bb 卻比棄牌少賺約 0.09bb。對大盲全下範圍裡的 AJo，KJs 和對方共用一張 J，單挑約有 30% 權益，少了 KTs 原本兩張都能配對反超的機會。同時也會擋到 AJo，最後還是要整段加總。',
+  resolution:'BTN 拿 KJs 每次都跟 CO 的 2.3bb。大盲推 50bb、CO 棄牌後，BTN 拿 KJs 每次都棄牌，補 47.7bb 跟注比棄牌少賺 0.091bb。對上大盲的 AJo，KTs 中 K 或 T 都可能反超，KJs 中 J 卻還輸踢腳，攤牌權益從約 41% 降到約 30%。手上的 J 也會讓大盲推的 AJo 從約 11.76 組減到 8.82 組，最後還要把其他全下的牌一起算進去。',
   rule:'跟注全下先算要贏幾成。遇到接近打平的手，試著拿掉對手可能少推的幾組牌，再決定該把跟注範圍往哪裡移。'
 };
 

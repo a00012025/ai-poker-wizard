@@ -57,9 +57,9 @@ function checked(id,combo,match,percentage=false){
 const btn=(scene,combo,label)=>[[label+' 平跟',bet(scene.flat,combo)],[label+' 3bet',bet(scene.raised,combo)]];
 const bothSeats=scene=>[['SRP HJ',bet(scene.srp)],['平跟 BTN',bet(scene.flat)],['跟 3bet 的 HJ',bet(scene.call)],['3bet 的 BTN',bet(scene.raised)]];
 
-function lesson(combo,id,scenes,{sections,...text}){
+function lesson(combo,id,scenes,{sections,replies=[],...text}){
   const [spot,board,check]=id.split('-'),hand=handClass(combo);
-  const nodeIds=[...new Set([id,...scenes.flatMap(scene=>Object.values(scene))])];
+  const nodeIds=[...new Set([id,...scenes.flatMap(scene=>Object.values(scene)),...replies])];
   const family=familyBoards.find(item=>item.board===board).id;
   const flopStudy={axis:'board',spot,family,role:check?'ip':'oop',hand,combo};
   const [first,...rest]=sections;
@@ -212,7 +212,7 @@ export const flopHjLessons=[
         'J88 看到 HJ 過牌很正常，尤其在 3bet pot。BTN 還得對付幾乎完整的翻前跟注範圍，包括大量帶 J 的牌。','raise')},
       {title:'只有一對公共牌的時候，過牌能贏誰？',paragraphs:[
         '在 QQ6，J☘️8☘️ 沒有梅花後門，現在連 K high 都輸。A♠️T☘️、K♠️T♠️ 這些牌只靠踢腳就在前面。打小注如果逼掉一部分，直接拿下這個底池，比免費看轉牌後希望剛好中 J 或 8 實際得多。',
-        '3bet pot BTN 整體有 99% 會打。這手 J☘️8☘️ 翻前也只有約 16% 會做 3bet。J☘️8☘️ 拿去打 3.8bb，比過牌多約 0.249bb。這一注裡也有很多比 A high 好的牌，所以 HJ 拿沒有紅心的高牌，得考慮現在付完，面對轉牌還要不要再跟注。',
+        '3bet pot BTN 整體有 99% 會打。這手 J☘️8☘️ 翻前也只有約 16% 會做 3bet。J☘️8☘️ 拿去打 3.8bb，比過牌多約 0.249bb。這一注裡也有很多比 A high 好的牌，所以 HJ 拿沒有紅心的高牌，就得先想好這次跟注以後，轉牌再遇到下注還跟不跟得下去。',
         '換到 J88，自己手上跟公共牌合起來是三張 8 加兩張 J。J☘️8☘️ 在單次加注底池反而有過半先過牌。讓對手的高牌免費看一張，很多時候是給他一個機會做成兩對，之後才有牌願意出錢。',
       ],chart:chart('HJ 過牌，BTN 拿 J☘️8☘️ 的下注頻率',()=>[
         ...btn(queens,'Jc8c','QQ6'),...btn(eights,'Jc8c','J88')],
@@ -239,6 +239,7 @@ export const flopHjLessons=[
     resolution:'這套翻前解，BTN 拿不同花 AK 做非全下 3bet 或直接全下，沒有平跟。這組牌在 3bet pot也只有約 14% 的翻前權重。比較兩條路之前，要先確認兩邊都拿得到。',
   }),
   lesson('Ks7s',kings.call,[kings],{
+    replies:['hj3-KhKdKc-X-vs-R3p8'],focusByNode:{'hj3-KhKdKc-X-vs-R3p8':'44'},
     id:'hj-kings',title:'K❤️K🔷K☘️，兩家四條占比相近，為什麼 BTN 可以整段打？',
     tags:['Chip EV','30bb','HJ','BTN','SRP','3bet','三條面','葫蘆'],
     intro:'8 人桌對稱碼量 30bb，HJ 開到 2.1bb，BTN 加到 6.3bb，盲位棄牌，HJ 跟。翻牌 K❤️K🔷K☘️。如果只比誰更常拿到最後一張 K♠️，兩邊的差距連 1% 都不到。',
@@ -250,18 +251,19 @@ export const flopHjLessons=[
         '先看翻前 BTN 平跟的版本。HJ 約一半先打，過牌以後 BTN 約六成下注。改成 BTN 做 3bet、HJ 跟，前者面對過牌時幾乎照單全打，後者則把八成以上的牌放在過牌裡。',
         '兩個位置都沒有換。換掉的是翻前哪一方有機會把大對子再加一次。HJ 開池後如果只遇到平跟，所有自己開進來的 QQ 都還在。遇到 6.3bb 卻只跟注，在這套解裡一組 QQ 都不剩。',
       ],chart:chart('K❤️K🔷K☘️，兩家輪到自己時的下注頻率',()=>bothSeats(kings),
-        '3bet pot的 BTN 看到過牌後幾乎都打。先把 HJ 翻前反推的牌扣掉，才能看出這個過牌範圍在哪一段特別缺牌。','raise')},
+        '3bet 底池的 BTN 看到過牌後幾乎都打。先把 HJ 翻前反推的牌扣掉，才能看出這個過牌範圍在哪一段特別缺牌。','raise')},
       {title:'四條下面還有一整排葫蘆',paragraphs:[
         '固定 3bet pot，先不指定任何一手牌。把 HJ 每一組牌跟 BTN 不撞牌的組合配起來，照雙方走到翻牌的權重算。翻牌剛發下來，HJ 拿到 K♠️ 的機會約 7.5%，BTN 約 8.2%。兩家都沒拿到 K 的情況遠多得多。',
         '改看口袋對，HJ 約 26%，BTN 約 37%。而且把最上面的 AA、QQ、JJ 單獨拿出來，HJ 只有 AA 還在，合計只占約 2.7%。BTN 三種都有，合計約 25.6%。同樣叫做葫蘆，打到很大的底池時，能贏的對象完全不一樣。',
         '拿 8♠️8🔷 做檢查。HJ 跟完 3bet，這手葫蘆的攤牌勝率只有 42.1%。換成 BTN 持有，面對 HJ 的過牌卻有 70.1%。後者可以向 4❤️4🔷 拿價值，前者卻得面對不少更大的口袋對。',
-      ],chart:chart('3bet pot翻牌剛發下來，兩家各有多少強牌？',()=>[
+      ],chart:chart('3bet 底池，翻牌剛發下來，兩家各有多少強牌？',()=>[
         ['HJ 四條',share(kings.call,'HJ',holds('K'))],['BTN 四條',share(kings.call,'BTN',holds('K'))],
         ['HJ 葫蘆',share(kings.call,'HJ',pair)],['BTN 葫蘆',share(kings.call,'BTN',pair)]],
         '最強的四條分布接近，差距出在下一層。口袋對越多，BTN 就越能讓其他只有踢腳的牌也下注小注。')},
       {title:'兩邊都換成 K♠️7♠️，誰比較有理由等？',paragraphs:[
         '現在讓 HJ 拿 K♠️7♠️。四張 K 全看見，BTN 當下最多只有葫蘆。若先過牌，對面原本就有將近整段下注的習慣，連 A♠️J☘️ 這種只有踢腳的牌也常會自己把錢放進來。這讓 HJ 等一手的代價很低。',
-        '換成 BTN 持有，HJ 已經過牌。若 BTN 也過牌，翻牌就沒有下注拿價值的機會。這時下注 1.5bb，對手拿 4❤️4🔷 已經是葫蘆，拿 A♠️J☘️ 也還贏不少兩張踢腳都比 A 小的牌，會有先跟注的理由。這裡沒有 HJ 面對下注後的實際跟注解。',
+        '換成 BTN 持有，HJ 已經過牌。若 BTN 也過牌，翻牌就沒有下注拿價值的機會。拿 K♠️7♠️，約 65% 打 1.5bb，約 33% 打 3.8bb。先看較大的 3.8bb。',
+        'HJ 拿 4❤️4🔷 已經是葫蘆，面對這一注卻棄 79.2%。換成 A♠️J☘️，現在只有三條和兩張踢腳，反而有 98% 加到 11.3bb。這手能擋住 AA 和 JJ，跟注和加注的 EV 也只差約 0.015bb。改打 1.5bb，4❤️4🔷 仍有 69.1% 跟，A♠️J☘️ 則有 53.2% 加到 7.45bb、7.5% 加到 11.45bb。這組 AJ 反而是跟注的 EV 比兩個加注高約 0.05bb。最高頻率和最高 EV 有些出入，可能有收斂誤差。',
         '連 7♠️ 也有影響。HJ 已經過牌，BTN 拿 K♠️7♠️ 時，扣掉撞牌，對面約有 27.8 組葫蘆。如果改拿 K♠️Q❤️，HJ 的 QQ 早就反推了，Q❤️ 一組葫蘆都擋不到，反而還有約 29.5 組。選不同花是有原因的。BTN 拿同花 KQ 並不走這條 3bet 路線，不同花 KQ 還有 9.2% 會加到 6.3bb。',
       ],chart:chart('拿 K♠️7♠️ 的下注頻率，再跟 BTN 的 K♠️Q❤️ 比一次',()=>[
         ['SRP HJ',bet(kings.srp,'Ks7s')],['平跟 BTN',bet(kings.flat,'Ks7s')],

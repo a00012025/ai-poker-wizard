@@ -81,6 +81,9 @@ test('a nine releases four new overpair classes but pocket eights gain equity wi
 test('a cutoff wheel from A5o increases both straight equities conditionally, but neither beats the whole range by another point',()=>{
   const [lead,open,counts,portions,blocked,large,low,vs,removed,howOften,full,sets]=charts('wheel');
   assert.deepEqual(lead,[48.41,32.94,43.32,17.53]);
+  const caption=article('wheel').sections[0].chart.insight;
+  assert.match(caption,/(?:百|100)次/);
+  assert.deepEqual([...caption.matchAll(/(\d+)\s*次/g)].map(m=>+m[1]),[0,2].map(i=>Math.round(lead[i]-lead[i+1])));
   assert.deepEqual(open,[0,0,0,59.5]);
   assert.deepEqual(counts,[8,8,8,15.14]);
   assert.deepEqual(portions,[2.26,3.4,2.25,2.09,1.75,3.05,3.26,1.71]);

@@ -30,6 +30,7 @@ test('the lesson catalog carries no hidden multiple choice data',()=>{
 
 test('lesson copy and chart labels use table actions, seats and card suits the reader can follow',()=>{
   const internal=[
+    /\b([a-z]{2,}(?: [a-z]+)*)（\1）/i,
     /\b(?:[FBCX]-[FBCXR]|RAI\b|R\d|(?:gametype|MTT(?:MRonly)?General|BUBBLE\d+PT|PCT\d+))/,
     /\b(?:[2-9TJQKA][shdc]){2,}/,
     /\b(?:UTG(?:\+1)?|LJ|HJ|CO|BTN|SB)-(?:UTG|LJ|HJ|CO|BTN|SB|BB)\b/,

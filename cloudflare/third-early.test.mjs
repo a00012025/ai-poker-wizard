@@ -135,6 +135,10 @@ test('LJ retains a flat with KQs when BB cannot, and EV uses that option as the 
   assert.deepEqual(rows('double',1),[94.63,95.83]);
   assert.deepEqual(rows('double',2),[11594,11564].map(t=>either(t,'LJ','R7','KsQs')));
   assert.deepEqual(rows('double',3),[.11221,.05505,-.01086,-.0294]);
+  const vsFold=lesson('double').sections[3].chart.insight;
+  for(const price of [.2229,.12753]){
+    assert.ok(vsFold.includes(price.toFixed(5)),'both shoves beat folding');
+  }
   assert.deepEqual(rows('double',4),[3.4,4.17,92.97]);
   for(const t of [11594,11564]){
     assert.equal(at(t,'LJ','BB').actions.some(a=>a.code==='C'),false);

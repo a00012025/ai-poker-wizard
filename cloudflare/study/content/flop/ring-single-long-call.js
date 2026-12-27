@@ -213,7 +213,7 @@ export const missingHeart=lesson('missing-heart',highHearts,'A9s','AQo',['同花
     ()=>heartBoards.flatMap((b,i)=>[5,4].map(k=>[
       (i?'KJT ':'AJT ')+(k===5?'只同花':'加順子'),equity(highHearts,'LJ',b,spadeHeart,r=>r.category>=k)
     ])),
-    '跟完還剩 90.2bb。實戰若對手繼續打，沒補到的轉牌還要再付一次代價。這條 23.53% 的線只適用於題目約定的直接攤牌。'),
+    '跟完還剩 90.2bb。實戰中如果轉牌沒補到，對手又繼續下注，你還得再跟一注才能看河牌。這條 23.53% 的線只適用於題目約定的直接攤牌。'),
     river(['UTG','LJ'],heartBoards[1]+'7c',spadeHeart,['Ah9h','Ah8h','9h8h','5h4h'],'7h',
       'KJT 轉牌 7☘️，河牌 7❤️ 一定幫你嗎？',[
         '對手拿 A❤️8❤️，你只剩 9❤️ 能做出 9 到 K 的同花順。換成 9❤️8❤️，他沒拿 A❤️，你又可以靠多張紅心追過他。',

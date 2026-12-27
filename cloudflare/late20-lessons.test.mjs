@@ -79,6 +79,18 @@ test('KQ makes the same pair relative to the board but blocks different overpair
   }
 });
 
+test('the second pair of bars is IP betting after a check, not a check-back rate',()=>{
+  for(const [slug,section,actors] of [['top',4,['CO','CO']],['nines',3,['UTG+1','LJ']],['nines',4,['UTG+1','LJ']]]){
+    const l=articles.find(l=>l.id==='lj-3bet-'+slug);
+    const {rows}=l.sections[section].chart;
+    for(const [i,actor] of actors.entries()){
+      const [label]=rows[i+2];
+      assert.ok(label.includes(actor),label);
+      assert.match(label,/下注|先打/,label);
+    }
+  }
+});
+
 test('per 100,000 opportunities keeps the rare BTN price visible and aligns the reversed board order',()=>{
   assert.deepEqual(rows('lj-3bet-trace'),[
     [76,1.8],[.02,.02,.27,0],[4.05,64.68,38.98,12.05],
@@ -133,7 +145,7 @@ test('the dearer BB flat keeps suited 98 and the two A98 samples have different 
 test('KQ loses the nuts but is a heavily represented pair on QJT, with KK suits changing the live count',()=>{
   assert.deepEqual(rows('late-3bet-broadway'),[
     [951,206,26.2],[7.12,8.86,14.608],[14.608,10.956,7.304,5.58,5.376],
-    [0,0,4,10.956],[34.46,76.96,16.05,16.29]
+    [0,0,4,3.216,10.956],[34.46,76.96,16.05,16.29]
   ]);
   const n=nodes['d20-HJ-CO-3'],r=nodes[n.parent];
   const rarer=nodes['d20-HJ-BTN-3'].parent;
@@ -146,6 +158,14 @@ test('KQ loses the nuts but is a heavily represented pair on QJT, with KK suits 
   assert.equal(rankDraws('JhTh9d','KQo').made,'順子');
   assert.deepEqual(rankDraws('QdJhTh','KQo').next,['9','A']);
   assert.equal(rankDraws('QdJhTh','98s').made,'順子');
+  assert.equal(rankDraws('QdJhTh','K9s').made,'順子');
+  const flat=n.hands.K9s.freq[n.actions.findIndex(a=>a.code==='C')];
+  assert.deepEqual([n.hands.K9s.reach,flat],[4,.804]);
+  const {sections}=articles.find(l=>l.id==='late-3bet-broadway');
+  assert.doesNotMatch(sections[0].chart.insight,/次數.*換算的 EV/);
+  assert.ok(sections[3].chart.rows.some(([label,x])=>label.includes('K9s')&&x===4*flat));
+  assert.ok(sections[3].chart.insight.includes(String(2*flat)));
+  assert.doesNotMatch(sections[3].paragraphs.join(''),/沒有逐手明細/);
   for(const h of ['AKo','AKs'])assert.deepEqual([n.hands[h].freq.at(-1),r.hands[h].freq.at(-1)],[1,1]);
   const {peer,item}=distribution(reportFor('d20-HJ-CO-3'),'ip','run','matched');
   assert.deepEqual([peer.other,item.other],[14.341,.002]);

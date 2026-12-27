@@ -3,6 +3,7 @@ import {thirtyFive} from './ring-three-thirty-five.js';
 import {sixty} from './ring-three-sixty.js';
 import {hundred} from './ring-three-hundred.js';
 import {seventeen} from './ring-three-seventeen.js';
+import {queenTenCheck} from './ring-three-checked.js';
 import {connected} from './ring-three-connected.js';
 import {earlyQuarter} from './ring-three-quarter.js';
 import {firstDeep} from './ring-three-first-deep.js';
@@ -35,7 +36,7 @@ export const ringThreeGroups=[
   {key:firstDeep[0].id,list:firstDeep,name:'80bb，UTG 跟注後，誰能拿走整個底池？',summary:'先比較兩手 KQ 都有最大順時，誰還可能獨贏。再到兩盲的 973，找出讓暗三條反超同花的那一張紅心。'},
   {key:earlyQuarter[0].id,heading:'3bet 池，固定碼量換位置',list:earlyQuarter,name:'25bb，盲位打完一注，誰會跟到轉牌？',summary:'用 AK、A9、66 和 Q8s 打四張低牌面。先假設對手拿一對以上跟注，再放進同花聽牌，看哪些轉牌會讓權益朝相反方向變化。'},
   {key:connected[0].id,list:connected,name:'25bb，跟注大盲的 3bet，三連牌面怎麼打？',summary:'拿 98s、TT 和 A5o 從 HJ 走到 BTN。先看大盲過牌的機會，再看你補到順子後，誰能追平、誰能獨贏。'},
-  {key:seventeen[0].id,list:seventeen,name:'17bb 和 25bb，盲位先打以後，還跟得起嗎？',summary:'先固定兩家的底牌，再改翻前的尺寸和後手。看看同樣先打三分之一底池，為什麼頂對遇到全下時，兩個深度的答案不一樣。'},
+  {key:seventeen[0].id,list:[...seventeen,queenTenCheck],name:'17bb 和 25bb，盲位先打以後，還跟得起嗎？',summary:'先固定兩家的底牌，再改翻前的尺寸和後手。看看同樣先打三分之一底池，為什麼頂對遇到全下時，兩個深度的答案不一樣。'},
   {key:hundred[0].id,list:hundred,name:'100bb，大盲想向誰拿第二次價值？',summary:'從大盲翻前加注的範圍出發，拆開看對手棄牌和跟注各能多賺多少。再換一張轉牌，找出還能陪你打到河牌的對手。'},
   {key:sixty[0].id,list:sixty,name:'60bb，跟完大盲的 3bet，再看他讓你打幾次',summary:'開池後跟注，先看大盲過牌的機會。再從同一手牌在不同轉牌的表現，估計對方打大注時，你還剩幾種能贏的對手。'},
   {key:thirtyFive[0].id,list:thirtyFive,name:'35bb，打小注以後，還剩多少要跟？',summary:'大盲翻前加注，翻牌遇到全下。從兩手花色不同的 AA 開始，一次換掉對手一種牌，找出跟注價格真正能影響決定的地方。'},

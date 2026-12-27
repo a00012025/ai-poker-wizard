@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById,library} from './study/catalog.js';
 import {lessonEquity} from './study/equity-lines.js';
+import {jointDeal} from './study/deal-mass.js';
+import {riverData} from './study/river-study.js';
 import {suitDecision} from './study/suit-decisions.js';
 import {chartColor} from './study/chart-color.js';
 import {actionColors} from './study/action-colors.js';
@@ -17,7 +19,7 @@ const values=(slug,i)=>lesson(slug).sections[i].chart.rows.map(([,v])=>v);
 
 test('the 30bb T8s comparison separates four arrivals from the one heart draw and keeps 973 jams off the heart combo',()=>{
   const slug='ten-eight',l=lesson(slug);
-  assert.deepEqual(lessonEquity(l),['c30-BB3-Jd5h3h-vs-R4p5','T8s','80','deal','0','Th8h']);
+  assert.deepEqual(lessonEquity(l),['c30-BB3-Jd5h3h-vs-R4p5','T8s','80','deal','0','Th8h','c30-BB3-Jd5h3h-vs-R4p5-vs-RAI']);
   assert.deepEqual(values(slug,0),[62.98,0,75,20.88,.05,14.95]);
   assert.deepEqual(values(slug,1),[99.7,52.5,0,100,100,0]);
   assert.deepEqual(values(slug,2),[25.6,8.6,0]);
@@ -177,6 +179,41 @@ test('the third heart on 543 creates a made flush but both ends of six of hearts
   assert.deepEqual(values(slug,2),[37.7,9.8,50.8,9.8]);
   assert.deepEqual(values(slug,3),[26.8,0,0]);
   assert.deepEqual(values(slug,4),[0,97.73,95.45,97.73,100]);
+});
+
+test('J53 BTN jam with T8hh makes BB fold many queens and most 44 but no AK. Against the entire jam range 44 must fold',()=>{
+  const slug='tens-four',l=lesson(slug);
+  const id='c30-BB3-Jd5h3h-vs-R4p5-vs-RAI';
+  assert.equal(l.spectrum,id);
+  assert.equal(l.holding,'4s4c');
+  assert.equal(nodes[id].pot,44.2);
+  assert.deepEqual(values(slug,0),[43.43,23.39,45.45,28.94,81.82,56.45]);
+  assert.deepEqual(values(slug,1),[8.437,8.114,8.437,6.022,8.437,6.296]);
+  assert.deepEqual(values(slug,2),[10.74,12.15,25.5,15.03,54.03,47.41]);
+  const games=riverData(l.sections[3].riverStudy).games;
+  assert.deepEqual(games.map(g=>g.map(r=>r.filter(v=>v[1]===1).length)),[[1,2],[7,10],[16,18]]);
+  assert.equal(games[0][0].find(r=>r[0]==='4h')[1],-1);
+  assert.deepEqual(values(slug,4),[-2.917,-1.099,.499,17.417]);
+  assert.deepEqual(values(slug,5),[6.585,0,1.385,.002,0,7.668,0,14.15]);
+  assert.deepEqual(values(slug,6),[29.83,70.17,57.12,40.6]);
+});
+
+test('973 A6o sees exactly the same BTN shove combos after swapping one six. Neither T8hh nor a hand containing a six jams',()=>{
+  const slug='tens-six',l=lesson(slug);
+  const id='c30-BB3-9h7h3d-vs-R4p5-vs-RAI';
+  assert.equal(l.spectrum,id);
+  assert.equal(l.holding,'As6h');
+  const rows=jointDeal(id).find(p=>p.pos==='BTN').rows;
+  assert.ok(rows.every(r=>!r.combo.includes('6')&&r.combo!=='Th8h'));
+  assert.deepEqual(values(slug,0),[25.07,0,28.42,60.3,28.83,100]);
+  assert.deepEqual(values(slug,1),[.256,.256,.086]);
+  assert.deepEqual(values(slug,2),[53.63,42.55,55.65,45.28]);
+  const games=riverData(l.sections[3].riverStudy).games;
+  assert.deepEqual(games.map(g=>g.map(r=>r.filter(v=>v[1]===1).length)),[[31,3,0],[34,11,0]]);
+  assert.deepEqual(games.map(g=>g[0].find(r=>r[0]==='Jh')[1]),[-1,1]);
+  assert.deepEqual(values(slug,4),[0,1.957,2.48,0,2.878,.801,0,1.555]);
+  assert.deepEqual(values(slug,5),[2.492,0,.891,.385,.413,.504]);
+  assert.deepEqual(values(slug,6),[27.97,38.83,28.08,41.43]);
 });
 
 test('each 3bet replay starts with the live suit and board shown in the introduction and links the bettor',()=>{

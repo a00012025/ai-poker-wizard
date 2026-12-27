@@ -1,8 +1,7 @@
 import {sizes,range,count,equity,round,shares,firstBets} from './short-report-study.js';
-import {spot,lesson,step,river,shovePrice,lastBet} from './ring-single-study.js';
+import {spot,lesson,step,river,shovePrice,shoveCall,lastBet} from './ring-single-study.js';
 import {secondShot} from './ring-single-barrel.js';
 import {raiseNow} from './ring-single-raise.js';
-import {showdownRates} from '../../runout.js';
 
 const connected=spot(35,'UTG+1','HJ','run','oop','matched');
 const consecutive=[
@@ -204,16 +203,10 @@ const broadway='KhQdJc',secondHeart=broadway+'2h';
 const tens=[['黑桃 T','AsTs'],['梅花 T','AsTc'],['紅心 T','AsTh']];
 const equalStraight=r=>r.hand==='ATs';
 function tenNineRisk(){
-  const rows=range(deepStraight,'HJ',secondHeart,'AsTc').filter(r=>equalStraight(r)||r.hand==='T9s');
-  const rates=showdownRates(secondHeart,'AsTc',rows.map(r=>r.combo));
   return [0,.005,.01,.05].map(fraction=>{
-    let total=0,won=0;
-    for(const [i,r] of rows.entries()){
-      const weight=r.weight*(equalStraight(r)?1:fraction);
-      total+=weight;
-      won+=weight*rates[i];
-    }
-    return ['T9s 推 '+fraction*100+'%',round(202.5*won/total-92.7,3)];
+    const x=shoveCall(deepStraight,'HJ',secondHeart,'AsTc',5,
+      r=>equalStraight(r)?1:r.hand==='T9s'?fraction:0);
+    return ['T9s 推 '+fraction*100+'%',round(x.gain,3)];
   });
 }
 

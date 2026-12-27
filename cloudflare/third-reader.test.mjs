@@ -16,6 +16,7 @@ import {thirdFinalEven} from './study/content/final/third-final-even.js';
 
 import {returnEven} from './study/content/icm/return-even.js';
 import {returnCover} from './study/content/icm/return-cover.js';
+import {underGunAceQueen} from './study/content/icm/under-gun-ace-queen.js';
 import {returnBounty} from './study/content/pko/return-bounty.js';
 import {returnFinal} from './study/content/final/return-final.js';
 
@@ -35,13 +36,14 @@ const topics=[
   ['ICM 與賞金',thirdFinalLessons],
 ];
 
-test('the three-player studies are ordered advanced topics outside the five core chapters',()=>{
+test('three-player studies stay in order, with the UTG heads-up follow-up after the cover examples',()=>{
   for(const [title,series] of topics){
     const group=collections.find(section=>section.title===title);
     const topic=group.topics.find(t=>t.list.includes(series[0]));
     assert.ok(topic,title);
-    assert.deepEqual(topic.list.map(l=>l.id),series.map(l=>l.id));
-    for(const lesson of series){
+    const expected=series===returnCover?[...series,...underGunAceQueen]:series;
+    assert.deepEqual(topic.list.map(l=>l.id),expected.map(l=>l.id));
+    for(const lesson of expected){
       assert.equal(library.filter(l=>l.id===lesson.id).length,1);
       assert.ok(!core.includes(lesson));
       assert.equal(neighbors(lesson).chapter,topic);
