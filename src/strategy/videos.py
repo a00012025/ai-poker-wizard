@@ -58,9 +58,17 @@ def video_lesson(clip: dict, point: dict | None = None) -> dict:
     point = point or KNOWLEDGE[clip["key"]][0]
     return {
         **clip, "tags": list(clip["tags"]),
-        **{key: value for key, value in point.items() if key != "terms"},
+        **{key: value for key, value in point.items() if key not in {"terms", "bb_covers_opener"}},
         "reference_url": _reference_url(clip, point["at_sec"]),
     }
+
+
+def blind_defense_lesson(clip: dict, bb_covers_opener: bool) -> dict | None:
+    """Only cite the point demonstrating this direction of elimination risk."""
+    for point in KNOWLEDGE[clip["key"]]:
+        if point.get("bb_covers_opener") is bb_covers_opener:
+            return video_lesson(clip, point)
+    return None
 
 
 def concept_catalog() -> list[dict]:

@@ -70,6 +70,7 @@ KNOWLEDGE = {
     "hj-covered": [
         dict(
             concept="大盲只比開池方少一點籌碼",
+            bb_covers_opener=False,
             terms=["只多一點籌碼", "只差兩個大盲", "HJ 開池", "對稱碼量", "symmetric stacks", "covered stack", "多兩個盲", "微幅 cover", "只多兩個", "被蓋一點"],
             at_sec=543,
             takeaway="HJ 只比大盲多一點籌碼時，大盲未必需要明顯收緊。雙方原本碼量相同就都可能出局，現在 HJ 打輸也只剩很少籌碼。",
@@ -152,6 +153,7 @@ KNOWLEDGE = {
     "bubble-cover": [
         dict(
             concept="泡沫期被開池方淘汰的風險",
+            bb_covers_opener=False,
             terms=["泡沫期大盲防守", "被 CO cover", "被大碼壓制", "CO 開池", "大盲棄牌率", "blind defense", "risk disadvantage"],
             at_sec=1222,
             takeaway="泡沫期若大盲輸了會出局、CO 輸了仍有不少籌碼，兩家的風險溢價可能差很大。這時即使開池尺寸相同，大盲也可能少跟很多牌。",
@@ -161,6 +163,7 @@ KNOWLEDGE = {
         ),
         dict(
             concept="大盲能淘汰開池方",
+            bb_covers_opener=True,
             terms=["大盲 cover CO", "大盲籌碼更多", "我能淘汰開池方", "能淘汰 CO", "大盲反推", "covering stack", "risk advantage", "我能淘汰他", "我反過來 cover", "我蓋住", "我 cover", "BB cover", "BB 比 CO 深", "我蓋得住", "大盲蓋住", "蓋住 CO", "我籌碼多", "少棄", "多出來的防守", "平跟"],
             at_sec=1331,
             takeaway="換成大盲能淘汰 CO，而且輸了仍有籌碼，打光的壓力就可能轉到 CO 身上。大盲能多防守，但增加的牌未必都拿來平跟。",

@@ -2,13 +2,18 @@
 
 import asyncio
 import logging
+import math
 import re
 
 from src.coach.claims import CLASS_PATTERN, COMBO_PATTERN, extract_combo_tokens
 from src.coach.evidence import display_exact_cards, normalize_emoji_cards
 from src.coach.prompts import _normalize_terms
+from src.hands.position_constants import POSITION_ORDERS
+from src.hands.preflop import is_all_in
 from src.strategy.video_query import parse_query
-from src.strategy.videos import concept_catalog, lesson_text, search_videos, video_reference
+from src.strategy.videos import (
+    blind_defense_lesson, concept_catalog, lesson_text, search_videos, video_reference,
+)
 
 
 _STUDY = re.compile(
@@ -21,6 +26,13 @@ _REFUSAL = re.compile(
     r"請先.{0,8}(?:思路|想法|答案)|不能提供.{0,6}建議"
 )
 _MARKER = "[原片]"
+_TABLE_LOOKUP = re.compile(
+    r"(?:範圍|range)\s*(?:有哪|包含|是什麼|[?？]|$)|哪些(?:手)?牌|(?:怎麼|如何)近似", re.I,
+)
+_LESSON_REQUEST = re.compile(
+    r"為什麼|為何|為啥|理由|原因|原理|解釋|比較|怎麼想|怎麼判斷|怎麼選|影片|課程|教材|教學|"
+    r"\b(?:why|explain|compare|video|lesson)\b", re.I,
+)
 
 GUIDANCE = """
 收到影片教材時，先核對賽制、角色、街道與行動線。題目不同就略過。遇局中求助或等候學員作答時，勿使用教材或給策略。
@@ -32,11 +44,23 @@ GUIDANCE = """
 """
 
 
-def _played_turn(hand: dict, question: str) -> str | None:
+def _low_turn(flop: str, turn: str) -> bool:
+    """Conservative blank example: an undercard that adds no made straight."""
+    ranks = "23456789TJQKA"
+    if len(set(flop)) != 3 or not turn or turn not in ranks or ranks.index(turn) >= min(map(ranks.index, flop)):
+        return False
+    # For each straight, compare the hole ranks it needs before and after
+    # the turn. On T965, 87 already made a straight on T96.
+    order = "A" + ranks
+    before = [set(order[i:i + 5]) - set(flop) for i in range(10)]
+    return all(missing - {turn} in before for missing in before if turn in missing and len(missing) <= 3)
+
+
+def _played_turn(hand: dict, question: str, topic: str | None) -> tuple[str, str] | None:
     """Resolve an implicit BB follow-up using the same action line as the ledger."""
     from src.ledger.spot_taxonomy import walk_spots_from_parsed
 
-    streets = hand["streets"]
+    streets = hand.get("streets") or []
     if (hand.get("hero_position") != "BB" or len(streets) < 2
             or any(not isinstance(a, dict) for st in streets for a in st.get("actions") or [])):
         return None
@@ -47,11 +71,15 @@ def _played_turn(hand: dict, question: str) -> str | None:
         return None
     first = turns[0]
     positions = {a.get("position") for a in streets[0].get("actions") or []}
-    if positions != {"BB", "BTN"}:
+    if len(positions) != 2 or "BB" not in positions or positions & {"SB", None}:
         return None
     facing = next((s for s in turns if s["facing"] == "vs_bet"), None)
     if first["flop_seq"] == "x-b-c" and facing:
-        return "BB BTN SRP 第二槍"
+        before = facing["acts_before"]
+        bet = streets[1]["actions"][len(before) - 1]
+        if "BTN" not in positions or bet.get("allin") or is_all_in(before[-1]["action"]):
+            return None
+        return "turn-xr", "BB BTN SRP 第二槍"
     if first["flop_seq"] != "x-x" or (facing and not re.search("先打|領打|先下注|probe", question, re.I)):
         return None
     board = streets[0].get("board") or streets[0].get("cards") or ""
@@ -59,8 +87,15 @@ def _played_turn(hand: dict, question: str) -> str | None:
         return None
     flop = board[::2].upper()
     turn = (streets[1].get("card") or streets[1].get("cards") or "")[:1].upper()
+    if topic == "probe" and _low_turn(flop, turn):
+        return "probe", "BB SRP probe 白板"
+    if "BTN" not in positions:
+        return None
     if set(flop) == set("973") and turn in {"2", "T", "K"}:
-        return f"BB BTN SRP probe 973{turn}"
+        return ("probe" if turn == "2" else "probe-high"), f"BB BTN SRP probe 973{turn}"
+    ranks = "23456789TJQKA"
+    if topic == "probe-high" and ranks.find(turn) > max(map(ranks.index, flop)):
+        return topic, "BB BTN SRP probe 高張"
     return None
 
 
@@ -76,27 +111,88 @@ def _study_request(question, context):
     hand = context.get("original_hand") or context.get("hand") or {}
     if not hand and not _STUDY.search(question):
         return None
+    if hand and _TABLE_LOOKUP.search(question) and not _LESSON_REQUEST.search(question):
+        return None
     game = hand.get("game_format", "mtt") if hand else ""
     if game not in ("", "mtt", "cash"):
         return None
-    if (hand.get("streets") and re.search(r"這手|剛剛|這裡|這一手|this hand", question, re.I)
-            and re.search(r"轉牌|\bturn\b", question, re.I)):
-        try:
-            line = _played_turn(hand, question)
-        except (ValueError, AttributeError, TypeError):
-            # Partially parsed hand histories cannot ground a comparison.
-            return None
-        if not line or len(question) + len(line) + 1 > 160:
-            return None
-        question += " " + line
     return question, game
+
+
+def _blind_example(lesson, hand, question):
+    """Check the opening orbit before using a blind example in a parsed review."""
+    from src.ledger.spot_categorizer import is_raise
+
+    line = hand.get("preflop_actions")
+    tags = set(lesson["tags"])
+    if not line or not tags & {"blind-defense", "blind-vs-blind"}:
+        return lesson
+    # A standalone study topic can follow an unrelated hand in the same chat.
+    hero = hand.get("hero_position")
+    if (hero != "BB" and re.search(r"(?:大盲|\bbb)\s*(?:防守|defen[cs]e)\s*$", question, re.I)
+            and not re.search(r"\d|這|那|上一?手|剛|我|他|對手|本手|開池|跟注|加注|hero|this hand", question, re.I)):
+        return lesson
+    n = hand.get("players_at_table") or hand.get("num_players")
+    seats = POSITION_ORDERS.get(n) if isinstance(n, int) else None
+    if not seats or not isinstance(line, str) or hero not in ("SB", "BB"):
+        return None
+    actions = line.split("-")
+    if len(actions) < seats.index(hero) or not all(actions[:seats.index(hero)]):
+        return None
+    if "blind-vs-blind" in tags:
+        return lesson if all(a == "F" for a in actions[:len(seats) - 2]) else None
+    if hero != "BB":
+        return None
+    entered = [(p, a) for p, a in zip(seats[:-1], actions) if a != "F"]
+    expected_callers = [("BTN", "C")] if "multiway" in tags else []
+    if not entered or entered[1:] != expected_callers:
+        return None
+    opener, action = entered[0]
+    if not is_raise(action) or is_all_in(action):
+        return None
+    if "multiway" in tags:
+        return lesson
+    if opener.lower() not in tags:
+        return None
+    if re.search(r"(?:如果|假設|若|反過來).{0,12}(?:cover|蓋|淘汰)", question, re.I):
+        return lesson
+    stacks = hand.get("player_stacks")
+    if not isinstance(stacks, list) or len(stacks) != len(seats):
+        return None
+    bb, raiser = stacks[-1], stacks[seats.index(opener)]
+    if bb == raiser or not all(type(v) in (int, float) and math.isfinite(v) and v > 0 for v in (bb, raiser)):
+        return None
+    return blind_defense_lesson(lesson, bb > raiser)
 
 
 def lesson_for_turn(question: str, context: dict | None) -> dict | None:
     """Offline route for parsed hand reviews and clients without a selector."""
     request = _study_request(question, context)
-    matches = search_videos(*request, limit=1) if request else []
-    return matches[0] if matches else None
+    if not request:
+        return None
+    context = context or {}
+    hand = context.get("original_hand") or context.get("hand") or {}
+    matches = search_videos(*request, limit=1)
+    topic = matches[0]["key"] if matches else None
+    if (matches and hand.get("preflop_actions") and not hand.get("streets")
+            and "flop" in matches[0]["tags"]):
+        return None
+    implicit = (not topic and hand.get("streets") and re.search(r"轉牌|\bturn\b", question, re.I)
+                and re.search(r"這手|剛剛|這裡|這一手|this hand", question, re.I))
+    has_line = hand.get("preflop_actions") or hand.get("streets")
+    if implicit or (has_line and topic in {"probe", "probe-high", "turn-xr"}):
+        try:
+            line = _played_turn(hand, question, topic)
+        except (ValueError, AttributeError, TypeError):
+            return None
+        if not line or len(question) + len(line[1]) + 1 > 160:
+            return None
+        key, hint = line
+        if topic and (topic == "turn-xr") != (key == "turn-xr"):
+            return None
+        matches = search_videos(f"{question} {hint}", request[1], limit=1)
+        return matches[0] if matches and matches[0]["key"] == key else None
+    return _blind_example(matches[0], hand, question) if matches else None
 
 
 def _menu():

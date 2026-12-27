@@ -1,6 +1,122 @@
 import pytest
 
 
+@pytest.mark.parametrize("line,stacks,at", [
+    ("F-F-R2-F-F-C", [None, None, 28, None, None, 15], 1222),
+    ("F-F-R2-F-F-C", [None, None, 15, None, None, 28], 1331),
+    ("F-F-R2-F-F-C", [None, None, 15, None, None, 15], None),
+    ("F-F-R2-F-F-C", [None, None, None, None, None, 28], None),
+    ("F-F-R2-F-F-C", [None, None, True, None, None, 28], None),
+    ("F-F-F-R2-F-C", [None, None, 15, 12, None, 28], None),
+    ("F-F-R2-C-F-C", [None, None, 15, 12, None, 28], None),
+    ("F-F-AI15-F-F-C", [None, None, 15, None, None, 28], None),
+    ("C-F-R3-F-F-C-C", [30, None, 15, None, None, 28], None),
+])
+def test_bubble_defense_anchor_uses_the_actual_opener_and_original_stacks(line, stacks, at):
+    from src.coach.video import lesson_for_turn
+
+    hand = dict(players_at_table=6, hero_position="BB", tournament_type="icm",
+                player_stacks=stacks, preflop_actions=line)
+    context = {"original_hand": hand, "hand": {**hand, "player_stacks": list(reversed(stacks))}}
+    lesson = lesson_for_turn("賽後泡沫期 BB 防守怎麼想？", context)
+    assert (lesson or {}).get("at_sec") == at
+
+
+def test_explicit_stack_reversal_takes_precedence_over_the_played_hand():
+    from src.coach.video import lesson_for_turn
+
+    hand = dict(players_at_table=6, hero_position="BB", preflop_actions="F-F-R2-F-F-C",
+                player_stacks=[None, None, 28, None, None, 15])
+    lesson = lesson_for_turn("賽後泡沫期 BB 防守，如果我反過來 cover CO 呢？", {"hand": hand})
+    assert lesson["at_sec"] == 1331
+
+
+def test_referencing_last_hand_keeps_the_role_even_when_asking_about_the_opponent():
+    from src.coach.video import lesson_for_turn
+
+    hand = dict(players_at_table=6, hero_position="CO", preflop_actions="F-R2-R5-F-F-F-F")
+    assert lesson_for_turn("上一手泡沫期 BB 防守怎麼想？", {"hand": hand}) is None
+
+
+def test_short_topic_still_uses_the_played_stack_direction_when_the_role_matches():
+    from src.coach.video import lesson_for_turn
+
+    hand = dict(players_at_table=6, hero_position="BB", preflop_actions="F-F-R2-F-F-C",
+                player_stacks=[None, None, 16, None, None, 32])
+    lesson = lesson_for_turn("泡沫期 BB 防守", {"hand": hand})
+    assert lesson["at_sec"] == 1331
+
+
+@pytest.mark.parametrize("line,expected", [
+    ("F-F-F-F-R3-C", "bvb"),
+    ("F-F-R2-F-R5-C", None),
+    ("F-F-F-C-R3-C", None),
+])
+def test_blind_battle_excludes_a_third_player(line, expected):
+    from src.coach.video import lesson_for_turn
+
+    hand = dict(players_at_table=6, hero_position="BB", preflop_actions=line)
+    lesson = lesson_for_turn("ICM 盲戰防守風險", {"hand": hand})
+    assert (lesson or {}).get("key") == expected
+
+
+@pytest.mark.parametrize("line,at", [
+    ("F-R2-F-F-F-C", 543),
+    ("F-F-R2-F-F-C", None),
+    ("F-R2-F-C-F-C", None),
+])
+def test_hj_open_defense_needs_the_same_seats_and_action(line, at):
+    from src.coach.video import lesson_for_turn
+
+    hand = dict(players_at_table=6, hero_position="BB", preflop_actions=line,
+                player_stacks=[None, 24, 24, None, None, 22])
+    lesson = lesson_for_turn("ICM HJ BB 被 cover", {"hand": hand})
+    assert (lesson or {}).get("at_sec") == at
+
+
+@pytest.mark.parametrize("line,expected", [
+    ("R2-F-F-C-F-C", "multi"),
+    ("R2-C-F-F-F-C", None),
+    ("R2-F-F-C-C-C", None),
+    ("AI15-F-F-C-F-C", None),
+])
+def test_squeeze_lesson_requires_one_button_flat(line, expected):
+    from src.coach.video import lesson_for_turn
+
+    hand = dict(players_at_table=6, hero_position="BB", preflop_actions=line)
+    lesson = lesson_for_turn("決賽桌前位加注，BTN 只跟，我在大盲要一起進去看翻牌嗎？", {"hand": hand})
+    assert (lesson or {}).get("key") == expected
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("大盲防守，泡沫期 CO 開池，BB 防守範圍有哪些？", None),
+    ("泡沫期 CO 開池，BB 防守範圍有哪些？為什麼會這樣？", 1331),
+    ("泡沫期 CO 開池，想看介紹 BB 防守範圍的教材", 1331),
+    ("SB 在 River all-in 的價值和詐唬範圍是什麼？", None),
+    ("HJ 在這個翻牌下注 83% pot 的範圍包含哪些牌型？", None),
+    ("這手如果用 ICM final table 要如何近似？", None),
+])
+def test_range_lookups_need_the_solver_unless_the_user_asks_for_a_lesson(question, expected):
+    from src.coach.video import lesson_for_turn
+
+    hand = dict(players_at_table=6, hero_position="BB", preflop_actions="F-F-R2-F-F-C",
+                player_stacks=[None, None, 15, None, None, 28])
+    lesson = lesson_for_turn(question, {"hand": hand})
+    assert (lesson or {}).get("at_sec") == expected
+
+
+def test_busted_preflop_line_cannot_suggest_a_flop_pressure_example():
+    from src.coach.video import lesson_for_turn
+
+    hand = dict(players_at_table=8, hero_position="HJ", tournament_type="icm",
+                preflop_actions="F-R2-F-C-C-R7-F-F-F-F")
+    lesson = lesson_for_turn(
+        "ICM 25% avg 28bb BTN has 18bb hero HJ has 35bb +1 has 25bb +1 R2 hero call CO C BTN R7 +1 F hero F",
+        {"hand": hand},
+    )
+    assert lesson is None
+
+
 # Natural questions collected independently of the matching rules.
 @pytest.mark.parametrize("query, expected", [
     ("快進錢圈，我在大盲對 CO 開池，兩邊籌碼量互換會差多少？", 'bubble-cover'),

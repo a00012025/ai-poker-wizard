@@ -476,6 +476,13 @@ def test_hypothetical_turn_application_uses_locked_example_not_the_equilibrium()
     (["X", "R2", "C"], ["X", "R6", "C"], "這手轉牌我怕只有更強的會跟，頂對加注有意義嗎？", "turn-xr"),
     (["X", "X"], ["X", "R6", "C"], "這手轉牌我怕只有更強的會跟，頂對加注有意義嗎？", None),
     (["X", "X"], ["R6", "F"], "這手轉牌我覺得能先打，該怎麼想尺寸？", "probe-high"),
+    (["X", "X"], ["R6", "F"], "翻牌過過，轉牌 BB 可以先打嗎？", "probe-high"),
+    (["X", "R2", "C"], ["X", "R6", "C"], "翻牌過過，轉牌 BB 可以先打嗎？", None),
+    (["X", "X"], ["X", "R6", "C"], "BB 轉牌 check raise 範圍有哪些？", None),
+    (["X", "R2", "C"], ["X", "AI24", "C"], "轉牌面對第二槍該怎麼想？", None),
+    (["X", "R2", "C"], ["X", {"action": "R24", "allin": True}, "F"], "轉牌面對第二槍該怎麼想？", None),
+    (["X", "X"], ["R6", "F"], "這手轉牌如何用 Trainer 練習？", "trainer"),
+    (["X", "X"], ["R6", "F"], "這手轉牌算底池賠率要怎麼算？", "pot-odds"),
     (["X", "X"], ["R6", "F"], "為什麼？", None),
     (["X", "X"], ["R6", "F"], "這手轉牌還沒作答，我能先打嗎？", None),
 ])
@@ -483,7 +490,8 @@ def test_followup_uses_played_line_only_when_the_question_refers_to_it(flop, tur
     from src.coach.video import lesson_for_turn
 
     def actions(codes):
-        return [dict(position=("BB", "BTN")[i % 2], action=code) for i, code in enumerate(codes)]
+        return [dict(position=("BB", "BTN")[i % 2], **(code if isinstance(code, dict) else {"action": code}))
+                for i, code in enumerate(codes)]
 
     hand = {
         "players_at_table": 8, "effective_bb": 30, "hero_position": "BB",
@@ -567,8 +575,16 @@ def test_do_not_replace_a_calculation_with_the_videos_unrelated_amounts(question
     assert result.startswith(answer) and "原片 · " in result
 
 
-@pytest.mark.parametrize("board,turn", [("9s7s3s", "2s"), ("9s7s3c", "Ts")])
-def test_turn_with_flushes_cannot_use_a_rainbow_probe_example(board, turn):
+@pytest.mark.parametrize("board,turn,question,expected", [
+    ("9s7s3s", "2s", "這手轉牌我能先打嗎？", None),
+    ("9s7s3c", "Ts", "這手轉牌我能先打嗎？", None),
+    ("8s6h2c", "Td", "翻牌過過，轉牌 T 高張，BB 可以先打嗎？", "probe-high"),
+    ("AdQs7h", "4c", "翻牌過過，轉牌 BB 可以先打嗎？", "probe"),
+    ("8s6h4c", "3c", "翻牌過過，轉牌 BB 可以先打嗎？", None),
+    ("5s4h3c", "2c", "翻牌過過，轉牌 BB 可以先打嗎？", None),
+    ("8s6h4c", "4s", "翻牌過過，轉牌 BB 可以先打嗎？", None),
+])
+def test_probe_example_checks_texture_before_transferring_to_other_ranks(board, turn, question, expected):
     from src.coach.video import lesson_for_turn
 
     hand = {
@@ -579,7 +595,23 @@ def test_turn_with_flushes_cannot_use_a_rainbow_probe_example(board, turn):
             {"card": turn, "actions": [{"position": "BB", "action": "R6"}, {"position": "BTN", "action": "F"}]},
         ],
     }
-    assert lesson_for_turn("這手轉牌我能先打嗎？", {"original_hand": hand}) is None
+    lesson = lesson_for_turn(question, {"original_hand": hand})
+    assert (lesson or {}).get("key") == expected
+
+
+@pytest.mark.parametrize("turn,expected", [("5h", "probe"), ("8c", None)])
+def test_earlier_opener_can_still_illustrate_a_low_probe_after_checkback(turn, expected):
+    from src.coach.video import lesson_for_turn
+
+    hand = {
+        "players_at_table": 6, "hero_position": "BB", "preflop_actions": "R2-F-F-F-F-C",
+        "streets": [
+            {"board": "Td9h6c", "actions": [{"position": p, "action": "X"} for p in ("BB", "LJ")]},
+            {"card": turn, "actions": [{"position": "BB", "action": "R6"}, {"position": "LJ", "action": "C"}]},
+        ],
+    }
+    lesson = lesson_for_turn("翻牌過過，轉牌 BB 領打怎麼想？", {"hand": hand})
+    assert (lesson or {}).get("key") == expected
 
 
 @pytest.mark.parametrize("query,answer", [
