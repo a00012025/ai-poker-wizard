@@ -178,3 +178,35 @@ test('At 2bb, the SB folds 82o even though BB can call in either pot. Compare wi
   chart(4,[.249,.238,.257,.25,-.197,-.202,-.228,-.227],'call');
   chart(5,[.007,.415,.001,.436],'call');
 });
+
+test('the button shove prices 72o differently from the small blind and from a two-player simulation',()=>{
+  const check=read('button-seven',bb(3,'BTN'),...seats(3,'BTN'),...late.map(p=>opens(3,p)));
+  check(0,[18.18,26.67,31.58,34.78]);
+  check(1,[.409,-.05,-.506,-.927],'call');
+  check(2,[25.62,26,26.25,26.72]);
+  check(3,[0,100,100,0,100,100,0,100,100,0,99.5,100,0,23.5,100,0,0,100],'fold');
+  check(4,[29.818,27.705,26.069,26.67]);
+  check(5,[29.968,29.91,25.051,29.818,29.802,26.069,29.755,29.792,26.293,29.707,29.755,26.784]);
+  check(6,[.378,.409,-.045,-.05,-.502,-.506,-.92,-.927],'call');
+});
+
+test('changing the kicker, the high card or a suit moves 72o across the same 3bb price',()=>{
+  const check=read('button-three',bb(3,'BTN'),sb(3,'BTN'),opens(3,'BTN'));
+  check(0,[-.05,.053,.03,.248,-.044],'call');
+  check(1,[0,100,100,100,0],'call');
+  check(2,[-.044,-.011,.044,-.045,-.05,.03,.116],'call');
+  check(3,[34.77,32.51,32.27,34.66,31.68,23.42,14.78,6.47,27.46]);
+  check(4,[25.385,1.366,26.903,1.355,26.038,1.643,29.452,1.314,25.396,1.253]);
+  check(5,[-.045,-.05,.069,.053,.014,.03,.258,.248,-.048,-.044],'call');
+});
+
+test('T8o can be a button fold, small blind fold and big blind call at the same price level',()=>{
+  const check=read('button-eight',bb(5,'BTN'),...seats(4,'BTN'),...seats(5,'BTN'));
+  check(0,[100,100,63,0],'jam');
+  check(1,[100,100,0,0],'call');
+  check(2,[1.111,.856,.766,.527,.405,.18,.098,-.131],'call');
+  check(3,[3,3,3,3,6,3,6,6],'jam');
+  check(4,[67.74,28.01,63.37,28.73,29.6,14.45,27.47,29.32]);
+  check(5,[38.38,33.75,18.18,36.88,33.69,26.67,35.84,33.47,31.58,35.63,33.64,34.78]);
+  check(6,[37.558,35.623,36.812,33.721]);
+});

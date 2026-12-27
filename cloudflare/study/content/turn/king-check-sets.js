@@ -35,7 +35,7 @@ const ninesFlat=dealLesson(deepNine,nines,[deepAce,...preflop,...calls,blindNine
       ['80bb 對 UTG',countNine(deepNine)],['50bb 對 CO',countNine(blindNine)],['50bb 對 BTN',countNine(wide)]
     ],'三桌都只看大盲平跟的單次加注底池，沒有把翻前 3bet 那些牌搬回來。',null,' 組')},
     {title:'前位和後位開池，誰會拿兩張高牌跟 3bet？',paragraphs:[
-      '回到 50bb。UTG 開池約 18%，CO 開池接近 38%。99 遇到後位較寬的範圍，除了打走尚有機會中對的高牌，還有機會讓對手用比較差的牌付更多錢。',
+      '回到 50bb。UTG 開池約 18%，CO 開池接近 38%。大盲拿 99 對後位較寬的開池範圍加注，能打走還有機會反超的高牌，也有機會讓較弱的牌跟注。',
       '假設你加到 9.8bb，UTG 拿 AJo 只有一成會跟注，CO 拿同一手卻每次都跟注。KQo 也一樣，兩家的反應差了一大截。另一個例子是 JTo，CO 遇到這個價錢約 95% 會棄牌。兩張高牌可能棄、可能跟，對 99 的好處並不一樣。',
       '要小心這個數字的精度。50bb 對 CO，99 加注和跟注的 EV 只差約 0.002bb。80bb 對 CO，兩者在顯示精度內相同。這組解能說明後面的牌從哪裡來，不能拿來斷言實戰平跟一定打錯。'
     ],chart:chart('50bb，大盲加到 9.8bb，原開池方有多少平跟？',()=>['AJo','KQo'].flatMap(h=>
@@ -59,7 +59,7 @@ const ninesFlat=dealLesson(deepNine,nines,[deepAce,...preflop,...calls,blindNine
 });
 
 const lowSet=dealLesson(blindNine,sevens,[blindAce,cutoffNine,deepNine,deepAce],{
-  id:'king-check-sets',title:'七的三條幾乎全過，二的三條卻先打兩倍池？',
+  id:'king-check-sets',title:'大盲拿暗三條 7 很少下注，暗三條 2 卻常打兩倍池？',
   tags:['Chip EV','50bb','80bb','CO','UTG','BB','SRP','翻牌雙過','暗三條','阻擋'],
   turnAgainst:blindAce,focusByNode:{[cutoffNine]:'97s'},
   intro:'50bb，CO 開 2.3bb，大盲跟。翻牌 K♠️7🔷2❤️ 兩家過，轉牌 9☘️，底池 6.1bb。大盲手上有兩種翻牌就中的暗三條，7♠️7❤️ 和 2♠️2🔷。',

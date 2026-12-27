@@ -188,3 +188,24 @@ test('blind charts count limps separately, including the 80bb seat swaps and 88b
     assert.equal(l.sections[i].chart.colors,color);
   }
 });
+
+test('RP rows identify the player at risk and their opponent, even when the big blind is not in the duel',()=>{
+  for(const [key,part,from,to] of [
+    ['off-ten',2,'BB','UTG'],['off-ten',3,'UTG','BB'],['four-behind',4,'UTG','LJ'],
+    ['jack-or-king',4,'UTG+1','LJ'],['cutoff-hundred',3,'CO','LJ'],['blind-switch',2,'BTN','SB'],
+    ['ten-four',4,'SB','BB'],
+  ]){
+    const l=lessons.find(l=>l.id==='opening-field-'+key);
+    const rows=l.sections[part-1].chart.rows;
+    const ids=l.nodeIds.filter(id=>nodes[id].mode==='ICM');
+    assert.equal(new Set(rows.map(([label])=>label)).size,ids.length,key);
+    const a=seatOrder.indexOf(from),b=seatOrder.indexOf(to);
+    ids.forEach((id,j)=>{
+      const [label,value]=rows[j],stacks=nodes[id].stacks;
+      const pair=Array.from(label.matchAll(/(UTG\+1|UTG|LJ|HJ|CO|BTN|SB|BB)\s*(\d+(?:\.\d+)?)/g),m=>[m[1],+m[2]]);
+      assert.deepEqual(pair.slice(0,2),[[from,stacks[a]],[to,stacks[b]]],key+' '+id+' '+label);
+      const table=tables.find(t=>t.id==='t'+id.match(/\d+/)[0]);
+      assert.equal(value,+(100*table.rp[a*8+b]).toFixed(2),key+' '+id);
+    });
+  }
+});

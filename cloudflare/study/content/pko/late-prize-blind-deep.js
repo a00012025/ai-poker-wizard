@@ -8,7 +8,7 @@ const jacks=['AJs','AJo','AQo'];
 
 const jackSuited=lesson('jack-suited','AsJs','call',vsThree[2],[...vsThree,...sb],
   ['SB','36bb','AJo','AQo','盲戰'],{
-  title:'小盲開到 3bb，大盲幾乎都平跟 AJs，為什麼 AJo 卻忙著再加注？',
+  title:'小盲開到 3bb，大盲拿 AJs 幾乎都平跟，AJo 怎麼反而常再加注？',
   intro:'千人 PKO 剩 50 人。前六家棄牌，小盲 36bb 開到 3bb。你在大盲有 34bb，拿 A♠️J♠️，補 2bb 看翻牌。換成 A♠️J🔷，你還想平跟嗎？',
   question:'兩手都擋住一張 A、一張 J，只差能不能用兩張底牌做同花。假如想把它們都當成大牌推回去，哪一手的損失更大？',
   feedback:'AJs 幾乎都平跟，直接推比平跟少約 0.107 個獎金 EV 單位。AJo 直接推反而比平跟略好。先去小盲的位置看這兩手怎麼打，回到大盲就會發現，兩邊對 AJ 的用法剛好不同。',
@@ -64,7 +64,7 @@ const jackSuited=lesson('jack-suited','AsJs','call',vsThree[2],[...vsThree,...sb
 const pairs=['44','55','66'];
 const fives=lesson('limp-fives','5s5d','raise',vsOne[1],[...vsOne,...sb,...vsThree],
   ['SB','36bb','補盲','66','盲戰'],{
-  title:'大盲整體還是四成多加注，55 卻從兩成加到幾乎每次都加',
+  title:'小盲補盲，大盲整體加注率仍是四成，拿 55 怎麼從兩成升到幾乎每次？',
   intro:'千人 PKO 剩 100 人，六家棄牌。小盲有 36bb，補到 1bb。你在大盲有 34bb，拿 5♠️5🔷。前一次你在剩 250 人時打過相同的局面，那次你過牌，翻牌來了三張高牌。',
   question:'如果這一次小盲拿 66 補盲的組數更多，你拿 55 還願意加到 3.25bb 嗎？',
   feedback:'願意。先查小盲有哪些 55 和 66 補盲，扣掉自己的牌，再看看為什麼只算這兩手就下結論，反而會猜錯調整方向。',

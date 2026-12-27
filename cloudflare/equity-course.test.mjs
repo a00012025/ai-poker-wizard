@@ -4,6 +4,9 @@ import {equityCourse} from './study/content/flop/equity-course.js';
 import equity from './study/equity.json' with {type:'json'};
 import nodes from './study/data.js';
 import {gap,pct} from './study/frequency.js';
+import {suitDecision} from './study/suit-decisions.js';
+import {showdownRates} from './study/runout.js';
+import {boardText} from './study/notation.js';
 
 const lesson=id=>equityCourse.find(l=>l.id==='equity-'+id);
 const values=id=>lesson(id).sections.map(s=>s.chart.rows.map(row=>row[1]));
@@ -99,4 +102,22 @@ test('the four-bet comparison keeps different flop bet sizes and the straight fl
   assert.ok(nonchecks/((aceWeight-0.5)/100)<0.12);
   assert.deepEqual(values('four'),[[60.8,50.2,87,46],[46,50,51,68],[29,42,49,97],[2.2,96,2,97.6]]);
   assert.deepEqual(colors('four'),[null,null,null,'call']);
+});
+
+test('on 765, KdQh only chops against the flopped straight, yet has real outs against top pair',()=>{
+  const l=lesson('cold'),id='hj3-7d6c5c',n=nodes[id],hero='KdQh';
+  const hands=['9s8s','8s7s'],check=n.actions.findIndex(a=>a.code==='X');
+  const prose=l.sections[3].paragraphs.join(' ');
+  assert.ok(l.nodeIds.includes(id));
+  const eq=showdownRates(n.board,hero,hands);
+  assert.equal(eq[0],3*3/2/990);
+  assert.ok(eq[1]>.18&&eq[1]<.19);
+  for(const [i,c] of hands.entries()){
+    const opp=suitDecision(id,c);
+    assert.ok(opp.reach>0&&opp.freq[check]>.9);
+    for(const value of [boardText(c),(100*opp.freq[check]).toFixed(1).replace(/\.0$/,'')+'%',(100*eq[i]).toFixed(2)+'%']){
+      assert.ok(prose.includes(value),value);
+    }
+  }
+  assert.ok(prose.includes(boardText(hero))&&prose.includes('990')&&/平分|分池/.test(prose));
 });

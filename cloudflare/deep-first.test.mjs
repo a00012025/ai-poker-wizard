@@ -109,3 +109,24 @@ test('lower two pair keeps more one-pair aces in a pot bet and can redraw agains
   assert.deepEqual(rows(key,4),[1.426,-.006,.629,.062]);
   assert.deepEqual(rows(key,5),[84.09,29.55,86.36,4.55]);
 });
+
+test('7s7c on K72 cannot stand in for the three surviving sets of sevens',()=>{
+  const l=lesson('sevens');
+  const id='srp50-co-bb-Ks7d2h-X-vs-R2',node=nodes[id];
+  const call=node.actions.findIndex(a=>a.code==='C');
+  const raise=node.actions.findIndex(a=>a.code==='R5.35');
+  const hands=['7s7c','7s7h','7c7h'],sets=hands.map(h=>suitDecision(id,h));
+  const weight=sets.reduce((t,s)=>t+s.reach,0);
+  const share=sets.reduce((t,s)=>t+s.reach*s.freq[call],0)/weight;
+  assert.ok(Math.abs(share-node.hands['77'].freq[call])<.00001);
+  assert.ok(sets[0].freq[call]-share>.15);
+  assert.ok(sets[0].ev[raise]<sets[0].ev[call]&&sets[1].ev[raise]>sets[1].ev[call]);
+  const price=l.sections[2].paragraphs.join(' ');
+  for(const combo of hands.slice(0,2))assert.ok(price.includes(boardText(combo)),combo);
+  for(const n of [share,sets[0].freq[call],sets[1].freq[call]]){
+    assert.ok(price.includes((100*n).toFixed(1)+'%'),n);
+  }
+  const comparison=l.sections[4].paragraphs.join(' ');
+  const delta=sets[1].ev[raise]-sets[1].ev[call];
+  assert.ok(comparison.includes(boardText(hands[1]))&&comparison.includes(delta.toFixed(3)+'bb'));
+});

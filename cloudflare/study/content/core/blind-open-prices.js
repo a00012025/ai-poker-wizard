@@ -31,7 +31,7 @@ const spr=(depth,bet)=>round((depth-bet)/(2*bet+1));
 
 const slowPlay={
   slug:'open-aces',focus:'AA',tags:['25bb','30bb','35bb','40bb','50bb','60bb','80bb','100bb','AA','KK','QQ','SPR'],
-  title:'25bb 大盲拿 AA 全部跟注，50bb 全加。到了 100bb，為什麼又有全部跟注的時候？',
+  title:'大盲拿 AA，25bb 平跟、50bb 加到 9bb，為什麼 100bb 遇到 4bet 又平跟？',
   aim:'從小盲願意繼續的組合和翻牌後剩下的籌碼，看大對子要在哪一步把底池造大',
   nodeIds:[bigBlind[25],...middle.map(d=>bigBlind[d]),backTo35,...deep.map(d=>vsFour[d])],
   focusByNode:{[backTo35]:'A9o'},
@@ -146,7 +146,7 @@ const weakAce={
         '25bb 還能跟注全下，30bb 跟注和棄牌的 EV 都是零。到 35bb，門檻只升到 44.37%，跟下去卻會少賺 1.079bb。用 31.5bb 的成本加回跟注 EV，再除以 71bb，反推 KQo 只分得到約 42.85%。門檻變高，對手拿來推的牌也換了。'
       ],
       chart:chart('小盲 KQo 開池後跟注大盲全下，比蓋牌多賺多少',()=>byDepth(short,d=>callEV(vsPush[d],'KQo')),
-        '25bb 小盲開 3bb，後三桌開 3.5bb。50bb 這條線大盲沒有推，沒有跟注全下數據可以接在最後。','call','bb')
+        '25bb 小盲開 3bb，後三桌開 3.5bb。50bb 大盲面對這個開池從不直接推，小盲就不會在這一步碰到全下。','call','bb')
     },
     {
       title:'把 35bb 的全下換成 9bb',
@@ -302,7 +302,7 @@ const fives={
         '這次對手是各自走到這一步的大盲全下範圍。55 和 66 在兩桌每次都會跟注全下。','call','bb')
     }
   ],
-  transfer:'大盲拿 A5o 對小 4bet 反推之前，先找小盲會加了再蓋的牌。如果對手面對 3bet 連這些弱 A 都直接棄牌，下一輪想靠全下拿到棄牌就更難了。',
+  transfer:'大盲拿 A5o 對小 4bet 反推之前，先看小盲用哪些牌加到 17bb，遇到全下又會棄牌。如果對手面對 3bet 連這些弱 A 都直接棄牌，下一輪想靠全下拿到棄牌就更難了。',
   resolution:'50bb 小盲 44 主動推，能讓大盲 A5o 現在就放棄。55 加到 17bb，反而歡迎 A5o 自己推進來。55 直接推也只少賺 0.004bb，真正要小心的是把 44 照著 55 打。',
   rule:'想給對手反推的空間之前，先想他會多拿什麼牌推，自己的兩張牌對這一批還剩多少權益。'
 };

@@ -36,7 +36,7 @@ const openers=order.map(s=>'k17138-'+s);
 
 export const finalResponses=[
   response('queen-jack','QcJc',[shallow[1],shallow[0],shallow[2],...early,...parents(shallow)],{
-    title:'大盲 15bb，QJs 在三個位置都從反推改成跟注，推會虧嗎？',
+    title:'大盲有 15bb，面對三個位置開池，QJs 都改成平跟。反推會虧嗎？',
     metric:'jam',
     intro:'決賽桌，LJ 有 35bb，開到 2bb。後面一路棄到你，大盲有 15bb，拿 Q☘️J☘️。同樣的籌碼分布，一般賽的 QJs 每次都推。換成 PKO，每次都只補 1bb。',
     question:'如果推 15bb 的 EV 還是正的，為什麼要把推的四組全部拿去跟注？',
@@ -106,7 +106,7 @@ export const finalResponses=[
     rule:'口袋對越大，跟注、再加注和全下不會等速變好。把最好的兩個動作找出來，再看差距夠不夠大。',
   }),
   response('third-six','6d6c',[third[1],third[0],third[2],...ordinary,...parents(third)],{
-    title:'小盲推 10bb，你拿 66 還能再推 15bb，先開的是誰？',
+    title:'小盲推 10bb，大盲拿 66 要不要再推 15bb，跟誰開池有關嗎？',
     metric:'jam',
     intro:'CO 有 40bb，開到 2bb。BTN 棄牌，小盲剩 10bb 直接推。你在大盲拿 6🔷6☘️，有 15bb。這桌只讓你選棄牌或推 15bb。CO 還要行動一次。',
     question:'一般賽你幾乎都放掉。換成 PKO，要不要為了小盲的賞金再推？換成 UTG 開或 BTN 開呢？',
@@ -142,7 +142,7 @@ export const finalResponses=[
   response('button-three','Ah3s',[back,plainBack,op,opPlain,pkoSb,plainSb,third[2]],{
     title:'BTN 拿 A3o 跟小盲全下，為什麼十二組只剩四組多？',
     metric:'call',
-    intro:'你有 20bb，在 BTN 拿 A❤️3♠️。前面都棄牌，你開到 2bb，小盲推 10bb，大盲的 15bb 棄掉了。輪到你補 8bb。一般賽 A3o 不跟，換成 PKO 每次都跟。',
+    intro:'你有 20bb，在 BTN 拿 A❤️3♠️。前面都棄牌，你開到 2bb，小盲推 10bb，手上有 15bb 的大盲棄牌。輪到你決定要不要補 8bb。一般賽 A3o 不跟，換成 PKO 每次都跟。',
     question:'每次都跟，能不能把十二組 A3o 全都算進 BTN 跟注全下的範圍？',
     feedback:'得先回頭看第一次開池。PKO 的 A3o 有將近三分之二已經推到 15bb，根本不會等到小盲反推這一步。最後能拿來跟的只剩約 4.26 組。',
     sections:[
@@ -174,12 +174,12 @@ export const finalResponses=[
       ],'PKO 小盲推 10bb 後，大盲還能再推',one(third[2],['55','66','A9s'],actions('R15')),'分母是大盲已經看見 BTN 開到 2bb、小盲推 10bb，手上又有指定牌的次數。','%','jam'),
     ],
     transfer:'如果 A3o 這次一開始就選擇推到 15bb，小盲用 10bb 跟，大盲棄牌。你有 5bb 退回來，算不算同一種 A3o 補 8bb？',
-    resolution:'最後投入的金額可以一樣，做決定的人不同。你已經先推，輪到小盲決定接不接受這個價格，不會再輪到你跟注。',
+    resolution:'兩人最後投入的籌碼可以一樣，做決定的人不同。你先推，就輪到小盲決定要不要跟，你不會再面對跟注的選擇。',
     rule:'跟注全下的百分比，先乘上自己前一步留下的組數。要估整桌多久發生一次，再另外處理其他人的行動和手牌衝突。',
   }),
   response('cold-king','KsQs',[big[1],big[0],...small,...openers],{
     title:'前面已經開池又加注，34bb 的大盲還能拿 KQs 推嗎？',
-    intro:'BTN 有 32bb，開到 2bb，小盲有 36bb，加到 5bb。輪到你在大盲拿 K♠️Q♠️，有 34bb。換一手由 UTG 的 22bb 開池，小盲改加到 4.5bb。兩桌都是同一場 PKO 決賽桌。',
+    intro:'BTN 有 32bb，開到 2bb，小盲有 36bb，加到 5bb。輪到你在大盲拿 K♠️Q♠️，有 34bb。同一張 PKO 決賽桌重發一手，改由 22bb 的 UTG 開到 2bb，小盲再加到 4.5bb。',
     question:'小盲只少加 0.5bb，為什麼你從幾乎一定推 34bb，變成一次都不推？',
     feedback:'把手牌放回剛才做決定的兩個人身上。UTG 開得緊，小盲面對他再加注的牌也少得多。你雖然能擋住 KK、QQ 和 AK，開池的人還能回應，小盲也還能淘汰你。',
     sections:[
@@ -241,7 +241,7 @@ export const finalResponses=[
         ['對 4.5 · '+h,equity(small[0],h,'R4.5')],['對 5 · '+h,equity(small[1],h,'R5')],
       ]),'只計算扣除自己底牌之後的單挑攤牌權益。每對手牌模擬 25 萬次，沒有把其他家棄牌和小盲面對全下後的反應算進去。'),
       step('換到小盲這邊，先算手上還剩哪些牌',[
-        '小盲對 UTG 拿 AQs，約七成直接跟注，約三成加到 4.5bb。後面遇到推 22bb，手裡只剩約 1.21 組 AQs。對 BTN 卻是四組全加到 5bb，四組都要面對這次全下。',
+        'UTG 開池，小盲拿 AQs 約七成平跟，約三成加到 4.5bb。等到 UTG 推回 22bb，小盲先前加注的 AQs 只有約 1.21 組。若是 BTN 開池，小盲的四組 AQs 都加到 5bb，遇到 BTN 推 32bb 時四組都還在。',
         'A5s 剛好相反。它加到 4.5bb 的部分約 2.28 組，加到 5bb 的部分只約 1.12 組。你如果把兩桌的小盲 AQs 和 A5s 都從四組算，會嚴重高估它們對跟注率的影響。',
       ],'小盲加注，大盲棄牌，開池者推回來時小盲的底牌組數',rows(catcher,order,['AQs','A5s'],heldWeight),'這次把座位換成小盲，列出的是他自己先前加注帶來的分量，尚未指定開池者手裡是哪一組底牌。',combos),
       step('看他實際要補多少',[

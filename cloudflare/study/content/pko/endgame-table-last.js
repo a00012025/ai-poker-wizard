@@ -57,9 +57,9 @@ const aceJackSpots=[
   ['k12478-BB-BTN','大盲兩桌'],
 ];
 const aceJack=lesson('ace-jack','AhJh',aceJackSpots,['BTN','BB','32bb','4bet','AJo','AKs','AA'],{
-  title:'按鈕 AJs 面對 8bb，還要跟 6bb、加到 16bb，還是推滿？',
+  title:'大盲加到 8bb，BTN 拿 AJs 該補 6bb、加到 16bb，還是直接推？',
   intro:'千人 PKO 剩 24 人。你在按鈕有 32bb，拿 A❤️J❤️ 開到 2bb。小盲棄牌，34bb 大盲加到 8bb。底池現在 11.5bb。你打光贏了，他仍有 2bb。',
-  question:'換成剩 16 人，這手平跟的機會從六成多降到一成。是不是原本用來跟注的牌都推走了？',
+  question:'換成剩 16 人，這手平跟的機會從六成多降到一成。原本會平跟的 AJs，這次都改成直接推了嗎？',
   feedback:'分成兩個價格。加到 16bb 約四成，直接推 32bb 接近五成。若你拿的是不同花 AJ，這兩次幾乎都直接推。',
   sections:[
     view('先算平跟買到什麼',[

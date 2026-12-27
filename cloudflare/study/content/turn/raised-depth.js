@@ -43,7 +43,7 @@ export const raisedDepth=[
       ),'先把兩張 A 拿掉，再依大盲走到這筆下注的比例數牌。20bb 的數字只適用於他已經打 4.2bb 的時候。')},
       {title:'換成 AK，有三張 A 能救你，還是兩張？',paragraphs:[
         '先固定大盲拿 K☘️T❤️，讓 BTN 分別拿 AA 和 AK。對上 AA，大盲河牌中 T 或 K 都能反超。對上 AK，中 T 一樣能贏，發 K 卻是兩家都有三條，大盲輸了踢腳。所以 AA 贏三十九張，AK 贏四十一張。',
-        '大盲換成 K❤️9🔷，已經中兩對。AA 能靠剩下兩張 A 變三條，或者等 7、2 任一點數在河牌配對。那時 AA 用公共牌這一對當中對，靠較大的一對 A 贏過對方的 K 和 9。兩張加六張，八張能贏。',
+        '大盲換成 K❤️9🔷，已經中兩對。AA 能靠剩下兩張 A 變三條，或者等 7、2 任一點數在河牌配對。這時你有 A 和 7 或 A 和 2 兩對，靠較大的一對 A 贏過對方的 K 和 9。兩張加六張，八張能贏。',
         '拿 A🔷K🔷，河牌發 7 或 2，對方還是可以選 K 和 9 兩對，贏我們的 K 和小對。發 K 更糟，對方變成葫蘆。只有三張 A 有用。換成 2♠️2🔷，連中 A 都追不上，這時才是 AA 的兩張 A 特別重要。',
       ],chart:chart('對深碼的三手第二槍，BTN 各能贏幾張河牌？',()=>['KcTh','Kh9d','2s2d'].flatMap(other=>
         [pair,top].map(c=>[c[0]+c[2]+' 對 '+other[0]+other[2],rivers(deep,c,[other])[0][1]])
@@ -95,7 +95,7 @@ export const raisedDepth=[
     ...example(ace,afterChecks[0],flat20,[afterChecks[1],flop20,flop50,short,deep,short+'-X',deep+'-X',flat20+'-X-vs-R6p4']),
     focusByNode:{[short+'-X']:'ATo',[deep+'-X']:'97s'},
     intro:'20bb，BTN 開到 2bb，大盲拿 A🔷7❤️ 跟。翻牌 K♠️7🔷2❤️，大盲過牌，BTN 打 1.1bb，大盲加到 3.65bb，BTN 跟。轉牌 9☘️，大盲過牌，BTN 在 12.8bb 裡打 7.05bb。你手上剩 14.35bb。',
-    question:'這次拿一對 7 跟嗎？如果起手改成 50bb，對手在 14.1bb 裡打 11.7bb，價格更貴，還會想跟嗎？先寫下兩邊最怕對手拿的牌。',
+    question:'這次拿一對 7 跟嗎？如果起手改成 50bb，對手在 14.1bb 裡打 11.7bb，跟注需要更高的權益，你還想跟嗎？先寫下兩邊最怕對手拿的牌。',
     feedback:'原解這組 A7 在短碼只跟 3%，到了深碼跟 90.4%。如果你猜是深碼那桌跟了能賺很多，先別急著下結論。兩桌跟注比棄牌多的錢，都不到 0.02bb。真正有差的是手裡那張 A 換成什麼。',
     sections:[
       {title:'這一對 7 怎麼會在翻牌把底池造大？',followCombo:ace,paragraphs:[

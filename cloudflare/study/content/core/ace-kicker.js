@@ -34,7 +34,7 @@ function callGain(id,hand){
 
 export const aceKicker=dealLesson(early,hero,[late,...both.map(k=>nodes[k].parent)],{
   id:'core-ace-kicker',topic:'blinds_ip',
-  title:'同一張 A63，同樣下 33% 底池，為什麼 KTo 對 LJ 蓋、對 BTN 跟？',
+  title:'同一張 A63，同樣下 33% 底池，為什麼 KTo 對 LJ 棄牌、對 BTN 跟注？',
   aim:'從對方下注的牌找出跟注下限，回頭檢查哪些 K high 願意下注',
   tags:['翻牌','Chip EV','SRP','BB','LJ','BTN','80bb','跟注','KTo','K7s','KQs'],
   focusByNode:Object.fromEntries(both.map(k=>[nodes[k].parent,'K7s'])),
@@ -102,7 +102,7 @@ export const aceKicker=dealLesson(early,hero,[late,...both.map(k=>nodes[k].paren
         '大盲兩次棄牌的範圍也不同。假設這批牌都能看到河牌，LJ 的 K♠️7♠️ 對上大盲的棄牌範圍有 67.67% 權益。換到 BTN，反而有 75.98%。',
         '為什麼這次權益高，讓對手棄牌的好處反而小？在 LJ 下注，連 KT 都可能直接放棄。你在 BTN，KT 幾乎一定跟。留下來領先你的手牌變多，棄牌的牌又有更多原本就打不過你。'
       ],
-      chart:chart('對手蓋得多不多，以及 K♠️7♠️ 原本有多常能贏它們',()=>[
+      chart:chart('大盲多常棄牌？K♠️7♠️ 對棄牌範圍有多少權益？',()=>[
         ...compare(id=>replyPercent(replyEquity(id,'Ks7s').fold.share)).map(([p,x])=>[p+' 遇棄牌',x]),
         ...compare(id=>replyPercent(replyEquity(id,'Ks7s').fold.equity)).map(([p,x])=>[p+' 對棄牌',x])
       ],'前兩列是 BB 棄牌率，後兩列是 K♠️7♠️ 對這批牌的攤牌權益。兩者的分母不同。',['fold','fold',null,null])
@@ -111,7 +111,7 @@ export const aceKicker=dealLesson(early,hero,[late,...both.map(k=>nodes[k].paren
       title:'換成 K🔷Q🔷，對方拿 KT 跟進來是好消息',
       paragraphs:[
         '坐 BTN 拿 K🔷Q🔷，下 2bb 被跟注時，攤牌權益還有約四成。坐 LJ 同樣下 2bb，被跟以後只有不到三成。大盲拿 KT 跟進來、轉牌又來一張 K 的時候，連後面能不能再下一街價值注都不一樣。',
-        '把 K♠️7♠️ 也補回圖上。對方願意多跟，本來就會讓很多手牌被跟後的權益上升。可是面對同一手 KT，KQ 能讓踢腳更差的牌跟注；K7 則少了一次讓更好的牌棄牌的機會。',
+        '把 K♠️7♠️ 也補回圖上。對方願意多跟，本來就會讓很多手牌被跟後的權益上升。可是面對同一手 KT，KQ 能讓踢腳更差的牌跟注。K7 則少了一次讓更好的牌棄牌的機會。',
         '這兩手都還要考慮加注、過牌能看到哪些轉牌，以及後面再下注會發生什麼。單看被跟後的權益，會漏掉 K7 這一邊最重要的差別。'
       ],
       chart:chart('下 2bb 被跟，對留下來這批牌還有多少權益？',()=>[['K🔷Q🔷','KdQd'],['K♠️7♠️','Ks7s']].flatMap(([name,h])=>both.map(id=>[

@@ -25,7 +25,7 @@ test('the last button shoves are a mix of three families, not the very strongest
 });
 
 test('the extra 6.9bb bets straddle the middle suited aces left behind to flat',()=>{
-  const [count,suited,flat,block,raise,versus,facesJam,shove]=rows('button-polar');
+  const [count,suited,flat,block,raise,versus,facesJam,calls,shove]=rows('button-polar');
   assert.deepEqual(count,[4.19,13.56,14.12]);
   assert.deepEqual(suited,[7.55,0,7.9]);
   assert.deepEqual(flat,[.588,-.064,.443]);
@@ -33,6 +33,14 @@ test('the extra 6.9bb bets straddle the middle suited aces left behind to flat',
   assert.deepEqual(raise,[5.345,.866,-1.773]);
   assert.deepEqual(versus,[48.4,47.79,36.22,38.06]);
   assert.deepEqual(facesJam,[33.04,37.23,37.92,26.57]);
+  const after='after50-CO-BTN-CO';
+  assert.ok(responseRanges.find(l=>l.id==='core-structure-button-polar').nodeIds.includes(after));
+  assert.equal(nodes[after].pot+35,102.5);
+  const {AJo,'66':sixes}=nodes[after].hands;
+  assert.equal(AJo.reach,3.912);
+  assert.equal(AJo.ev[0],AJo.ev[1]);
+  assert.equal(+(sixes.ev[1]-sixes.ev[0]).toFixed(3),3.099);
+  assert.deepEqual(calls,[0,8.59,100,100]);
   assert.deepEqual(shove,[6.719,-4.151,-6.288]);
 });
 

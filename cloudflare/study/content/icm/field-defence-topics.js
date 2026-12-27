@@ -15,7 +15,7 @@ export const fieldDefenceTopics=[
   {key:coverDefences[0].id,list:coverDefences,
     name:'自己有 34bb，該對 22、24 還是 28bb 的對手推？',summary:'比較 AJo 和 AJs 對 HJ、CO 的選擇。換成 A4s，看看加到 7.5bb 的代價。最後兩桌拿 TT，檢查對誰能推滿。'},
   {key:earlyDefences[0].id,list:earlyDefences,
-    name:'開池人只有一位，誰能在他後面跟注？',summary:'比較 LJ 和大盲拿 AKo 的兩種價格。再拿 A5s 走一遍 LJ、HJ，檢查後面少過一家、加注更便宜，為什麼反而會棄。'},
+    name:'開池人只有一位，誰能在他後面跟注？',summary:'比較 LJ 和大盲拿 AKo 的兩種價格。再拿 A5s 從 LJ 換到 HJ，身後少一家、加注也更便宜，為什麼反而更常棄牌？'},
   {key:lateDefences[0].id,list:lateDefences,
     name:'你在 CO、BTN，還是小盲？',summary:'先拿 AJo、A8s 和 AQo 追蹤跟注價格與身後的對手。改讓 HJ 開池，再看 KQo 換成同花怎麼打，小盲 A9o 何時能跟。'},
 ];

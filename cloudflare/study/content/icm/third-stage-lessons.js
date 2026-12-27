@@ -116,7 +116,7 @@ export const thirdStageLessons=[
     replayFrom:bb(9648),nodeIds:[bb(11564),bb(9648),bb(7979),sb(11564),sb(9648),'i15-BTN',bb(11594),sb(11594),
       cold(11564,'CO-BB'),cold(9648,'CO-BB'),cold(11564,'UTG-BB'),cold(9648,'UTG-BB')],
     thirdStudy:'third/11564/BTN-BB/A3s/model/9648',
-    intro:'同一桌，每家 30bb。BTN 開到 2bb，小盲加到 6bb，這次換你坐大盲。千人賽從剩 250 人打到剩 152 人，你的全下率只多了 0.10%。手上拿 99，原本九成多推，現在幾乎都蓋。',
+    intro:'同一桌，每家 30bb。BTN 開到 2bb，小盲加到 6bb，這次換你坐大盲。千人賽從剩 250 人打到剩 152 人，你的全下率只從 6.55% 升到 6.65%。手上拿 99，原本九成多推，現在幾乎都蓋。',
     question:'既然還是推這麼多，原本口袋對佔的位置讓給誰了？',
     feedback:'先把同花 A 和口袋對各自加總，再拿 A3s 跟另一手消失的 KTs 比。它們對小盲的再加注範圍，估計勝率居然幾乎一樣。',
     sections:[

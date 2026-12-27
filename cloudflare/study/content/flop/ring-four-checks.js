@@ -1,6 +1,8 @@
 import paired from './blind-check-comparison.json' with {type:'json'};
 import {table} from './ring-four-table.js';
 
+export const checkedAKT=['f35-sb-bb-AhKdTc-X','f40-sb-bb-AhKdTc-X'];
+
 // The linked report always uses the full SB sample. Compare BB decisions
 // only on boards present for both seats at both depths. Keep the unrounded
 // percentages until the chart selects a denominator.

@@ -20,7 +20,7 @@ export const queenNine=opener('queen-nine','Qd9d',queenNineTables,['ChipEV','JTs
     ],'LJ 的 Q9s 合計開池率',()=>series(queenNineTables,'Q9s'),
       '最後一桌只開 0.25%，跟前一桌近乎相反。先別立刻把原因放在短碼排名。'),
     panel('開了幾次，推了幾次？',[
-      '7bb 那桌開到 2bb，剩 5bb。如果只有大盲跟，翻牌時底池已經有兩人的 4bb 加上小盲和前注，能留到後面決定的籌碼相對有限。',
+      '先試想在 7bb 那桌拿 Q9s 開到 2bb。假如只有大盲跟注，你們各放 2bb，加上小盲留下的 0.5bb 和全桌前注 1bb，翻牌底池已有 5.5bb。你手上只剩 5bb，還不到一個底池。',
       '15bb 同樣開到 2bb，則會留下 13bb。看看 Q9s 的推牌率，兩次入池的計畫完全不同。',
     ],'拿到 Q9s 就直接推的比例',()=>series(queenNineTables,'Q9s','jam'),
       '在 7bb，每次都推。15bb 對 25bb 那桌每次願意玩都開到 2bb。','jam'),
@@ -30,7 +30,7 @@ export const queenNine=opener('queen-nine','Qd9d',queenNineTables,['ChipEV','JTs
     ],'各桌 Q9s 最有利的加注相對棄牌的期望值',()=>series(queenNineTables,'Q9s','ev'),
       '兩張 15bb 的桌，最佳加注一正一負。開池率相差快一百個百分點，仍要配合離零多遠來判斷。','ev'),
     panel('兩張更接近的中張呢？',[
-      'J❤️T❤️ 在 9、8、3 兩頭聽順，能接 Q 或 7。Q🔷9🔷 在這個翻牌只有一對 9，兩手在中張翻牌能利用的公共牌不同。',
+      'J❤️T❤️ 在 9、8、3 聽雙頭順，來 Q 或 7 都能成順。Q🔷9🔷 在這個翻牌只有一對 9，兩手在中張翻牌能利用的公共牌不同。',
       '換成 JTs，7bb 直接推比棄牌多約 0.091，開到 2bb 也有正值。再看第二張 15bb，棄掉 Q9s 的地方仍把 JTs 全留著。',
     ],'JTs 的開池率',()=>series(queenNineTables,'JTs'),
       '12bb 和 13bb 兩桌卻連 JTs 都不開。不能用其中一個翻牌的好處來替所有深度做決定。'),
@@ -189,7 +189,7 @@ export const lowFours=opener('low-fours','4h4c',lowFoursTables,['ChipEV','K4s','
     ],'K4s 的開池率',()=>series(lowFoursTables,'K4s'),
       '再看 51bb 對 41bb。44 全棄，K4s 約開一半。深度差一點點，也不保證沿用第一個 50bb。'),
     panel('是不是全靠擋住 AK？',[
-      'J🔷8🔷 沒有擋到 AK，又不像 44 已經是一對。翻出 T、9、3 可以兩頭聽順，也能靠兩張底牌做同花。',
+      'J🔷8🔷 沒有擋到 AK，又不像 44 已經是一對。翻出 T、9、3 可以聽雙頭順，來 Q 或 7 都行。兩張方塊也有機會一起做成同花。',
       '第一桌這手約開 68%，第二桌卻幾乎全開。兩張同花牌跟 K4s 同向，不能只用一張 K 的阻擋作用來解釋。',
     ],'J8s 的開池率',()=>series(lowFoursTables,'J8s'),
       '61bb 對 69bb 那桌則三手都不開。按鈕有 125bb，大盲也比你深，兩位都能讓你出局。'),

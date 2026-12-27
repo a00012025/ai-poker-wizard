@@ -7,7 +7,7 @@ import {table} from './table.js';
 import {actionColor} from './action-colors.js';
 import {indexStarts,treeControls} from './journey-select.js';
 import {reportHash,reportFor} from './links.js';
-import {handFrequency} from './hand-classes.js';
+import {handFrequency,weightNote} from './hand-classes.js';
 import nodes from './data.js';
 import {actionLabel,renderEvidence,strategyRows,pct as rate} from './evidence.js';
 import {preview} from './board-preview.js';
@@ -161,7 +161,7 @@ export function treeText(parts){
     '每一站都從當下行動者的範圍另選示例牌。路徑記錄的是行動，無法從示例牌還原對手底牌。',
     '## 如何走到這裡',historyText(n),trail(id),
     '## '+n.actor+' 拿 '+hand+' 怎麼打？',comparison(n,hand,rows,pick)];
-  const note=thinRange(n);
+  const note=thinRange(n)+weightNote(n)+weightNote(n,hand);
   if(note)text.push(note);
   const {peer,tip}=lesson(n,hand);
   if(tip)text.push(tip+(peer?' [比較 '+peer+']('+base+pathFor(id,peer)+'.md)':''));

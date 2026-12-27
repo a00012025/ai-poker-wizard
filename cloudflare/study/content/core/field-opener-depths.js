@@ -24,12 +24,12 @@ const switchSeats=[early,'BTN'];
 
 const jack={
   slug:'return-jack',topic:'threebet',focus:'AJo',
-  title:'30bb，後位的 3bet 比前位少，UTG 的 AJo 怎麼反而更常跟？',
+  title:'30bb，後位更少加到 6.3bb，UTG 的 AJo 怎麼反而更常跟？',
   aim:'固定 6.3bb 的價格，分清楚對手多常加注，以及真正加注的範圍裡有哪些 A',
   tags:[...tags,'30bb','35bb','40bb','50bb','60bb','UTG+1','LJ','HJ','CO','AJo','KQo'],
   nodeIds:[back(early),...seats.slice(1).map(back),...seats.map(p=>reRaise(p)),...[35,40,50,60].map(d=>button[d])],
   focusByNode:Object.fromEntries(seats.map(p=>[reRaise(p),'ATo'])),
-  intro:'UTG 拿 A♠️J🔷 開到 2.1bb。坐在左手邊的 UTG+1 加到 6.3bb，其他人都蓋，輪回 UTG，AJo 全部棄牌。換成 BTN 加到一樣的 6.3bb，AJo 卻全部跟。',
+  intro:'UTG 拿 A♠️J🔷 開到 2.1bb。坐在左手邊的 UTG+1 加到 6.3bb，其他人都蓋，輪回 UTG，AJo 全部棄牌。換成 BTN 加到一樣的 6.3bb，AJo 卻每次都跟注。',
   question:'聽到這裡，很容易猜 BTN 加到 6.3bb 的範圍比較寬。真的有比較寬嗎？',
   feedback:'先看每一個位置拿到牌之後，多常選擇這個尺寸。接著再把 UTG 的 AJo 放回去，看真正會打到哪些牌。',
   sections:[
@@ -38,7 +38,7 @@ const jack={
       paragraphs:[
         '8 人桌，每人 30bb，固定 UTG 開池。依序把 3bet 的人換成 UTG+1、LJ、HJ、CO、BTN。輪到這個人時，前面只有 UTG 入池。',
         '先只算加到 6.3bb。這樣五個位置面對的是同一筆開池，UTG 也都會收到同樣的價格。',
-        'UTG+1 有 5.14% 加到 6.3bb，到了 BTN 只剩 4.20%。BTN 還有 1.08% 會直接推，平跟也從 UTG+1 的 4.35% 增加到 14.66%。後位多玩了很多牌，放進這個加注尺寸的反而少了。'
+        'UTG+1 有 5.14% 加到 6.3bb，到了 BTN 只剩 4.20%。BTN 還有 1.08% 會直接推，平跟也從 UTG+1 的 4.35% 增加到 14.66%。把全下也算進 3bet，BTN 約有 5.28%，比 UTG+1 的 5.14% 還高。真正變少的是加到 6.3bb 的牌。'
       ],
       chart:chart('面對 UTG 開到 2.1bb，各位置加到 6.3bb 的比例',()=>bySeat(p=>rate(reRaise(p),'R6.3')),
         '每列都是輪到該位置時的全範圍。只算非全下 3bet，沒有把全下加進來。','raise')
@@ -48,7 +48,7 @@ const jack={
       paragraphs:[
         '其他人都蓋，現在底池有 10.9bb。UTG 只要再補 4.2bb，就能看 15.1bb 的翻牌。兩家各剩 23.7bb，UTG 翻後先行動。這幾個條件五次都一樣。',
         '如果只看加注頻率，越少加注好像就應該越尊重。把五桌 UTG 整體平跟的比例放在一起，方向卻是反過來的。',
-        'UTG 面對 BTN 多跟了 16% 左右。原本會推的一小段改跟，更多是把面對前位會蓋的牌留了下來。要找原因，就要先看是哪一類牌得到比較好的對手。'
+        '比起遇到 UTG+1 加注，UTG 面對 BTN 的平跟率多了約 16 個百分點。原本會推的一小段改跟，更多是把面對前位會蓋的牌留了下來。要找原因，就要先看是哪一類牌得到比較好的對手。'
       ],
       chart:chart('其他人都蓋，UTG 面對各位置 6.3bb 的平跟率',()=>bySeat(p=>rate(back(p),'C')),
         'UTG 面對 UTG+1 蓋 37.58%，面對 BTN 只蓋 23.54%。價格沒有變。','call')
@@ -68,7 +68,7 @@ const jack={
       paragraphs:[
         '先比兩端。UTG+1 拿 AQo，七成多會用 6.3bb。拿 ATo，這個尺寸完全不出現。到了 BTN，AQo 只剩兩成多，卻拿了一半的 ATo 來加注。',
         'AQo 和 ATo 都是不同花的十二組牌。即使總加注量只少一點，光是這兩手怎麼分，就足以讓 UTG 拿 AJo 時的處境很不一樣。',
-        '大盲還沒行動之前，UTG+1 加注後有六家沒表態。BTN 加注後只剩兩盲，後面再有人醒來拿強牌的機會少了，也比較有空間拿一部分較弱的不同花 A 主動加注。'
+        'UTG+1 加注後，還有六家沒表態。換成 BTN 加注，只剩兩盲還沒行動，後面再有人拿到強牌的機會少了，也比較有空間拿一部分較弱的不同花 A 主動加注。'
       ],
       chart:chart('拿到 AQo 或 ATo，有幾成選擇加到 6.3bb',()=>switchSeats.flatMap(p=>
         ['AQo','ATo'].map(h=>[p+' '+h,rate(reRaise(p),'R6.3',h)])),
@@ -77,7 +77,7 @@ const jack={
     {
       title:'如果 BTN 沒有拿 ATo 加注呢？',
       paragraphs:[
-        '先讓兩家直接發到河牌，按 BTN 的加注權重估算。UTG 拿 AJo，對 UTG+1 加注的範圍有 38.02% 權益，換成 BTN 提升到 43.42%。',
+        '先假設兩家直接攤牌，分別按 UTG+1 和 BTN 加到 6.3bb 的組合數估算。UTG 拿 AJo，對 UTG+1 加注的範圍有 38.02% 權益，換成 BTN 提升到 43.42%。',
         '現在把 BTN 所有的 ATo 拿走，其他手牌權重保持原樣，剩下的重新算成百分比。再拿 KQo 做同樣的比較。',
         'AJo 的權益下降約 3.3%，KQo 卻只掉約 0.3%。對手少了一手 AT，最可惜的是原本能壓住它踢腳的 AJ。這能解釋為什麼面對 BTN，AJo 全部跟注，KQo 還有四成多蓋。',
         '這裡只移除指定手牌，沒有替 BTN 重新選擇拿什麼來加注。估算已扣除 UTG 的兩張牌，沒有加入其他人的蓋牌資訊和翻後下注。'
@@ -126,7 +126,7 @@ function needed(d,target){
 
 const five={
   slug:'return-five',topic:'threebet',focus:suitedFive,
-  title:'UTG 的 A5s 從 25bb 一路推到 40bb，50bb 的 BTN 蓋更多，怎麼反而不推？',
+  title:'UTG 的 A5s 從 25bb 一路推到 40bb，50bb 的 BTN 更常棄牌，怎麼反而不推？',
   aim:'把全下被跟的代價、能拿到的棄牌和保留平跟的價值放在一起比較',
   tags:[...tags,'25bb','30bb','35bb','40bb','50bb','60bb','80bb','100bb','A5s','AQo'],
   nodeIds:[button[40],...mid.filter(d=>d!==40).map(d=>button[d]),...mid.map(afterJam),
@@ -134,7 +134,7 @@ const five={
   focusByNode:{...Object.fromEntries(mid.map(d=>[afterJam(d),'AQo'])),'d50-UTG-BTN-4':'AQo'},
   intro:'UTG 拿 A🔷5🔷 開到 2.3bb，BTN 加到 6.8bb，兩盲都蓋。40bb，UTG 有九成多直接推。加深到 50bb，BTN 只多加了 0.1bb，A5s 卻全部改成平跟。',
   question:'是 BTN 有更多牌會跟注全下，讓 UTG 不敢全下了嗎？',
-  feedback:'先挑一手會被 A5s 逼到難決定的牌。再算一下，讓這手牌棄牌，多拿的棄牌率夠不夠支付加深後的代價。',
+  feedback:'先挑一手會被 A5s 逼到難決定的牌。再算一下，讓這手牌棄牌，增加的棄牌率夠不夠彌補多投入的籌碼。',
   sections:[
     {
       title:'從 25bb 開始，先確認 A5s 真的走得到這裡',
@@ -154,7 +154,7 @@ const five={
         '30bb 要補 23.7bb 打 62.5bb，門檻升到 37.92%。這時 BTN 的 AQo 跟注比棄牌少 0.032bb，已經在分界附近。往後幾桌，跟注全下的損失一路擴大。',
         '這裡 BTN 在對付的是 UTG 全部推進來的牌。它如果知道對方剛好只有 A5s，當然不會做出相同決定。'
       ],
-      chart:chart('BTN 拿 AQo，跟注 UTG 的 4bet 全下 相對於蓋牌',()=>byDepth(mid,d=>callEV(afterJam(d),'AQo')),
+      chart:chart('BTN 拿 AQo，跟注 UTG 的 4bet 全下比棄牌多賺多少',()=>byDepth(mid,d=>callEV(afterJam(d),'AQo')),
         '25bb 的 AQo 還能跟注。從 30bb 開始，這份解裡的 AQo 都會棄牌。','call','bb')
     },
     {
@@ -171,8 +171,8 @@ const five={
       title:'BTN 的確蓋了更多牌',
       paragraphs:[
         '看完 AQo，再把 BTN 加進來的其他牌放回去。這時先把 UTG 的兩張牌蓋住，看 BTN 面對完整 4bet jam 範圍，有多少真的會蓋。',
-        '40bb，BTN 已經蓋超過一半。50bb 又多蓋了大約 3.6%。從 25bb 到 50bb，一路都在增加。',
-        '但每次讓 BTN 棄牌，40bb 的 UTG 收到 11.6bb，50bb 收到 11.7bb。成功一次只多拿 0.1bb。失敗一次，自己推進去的卻多了整整 10bb。'
+        '40bb，BTN 已經棄掉超過一半的牌。50bb 的棄牌率又上升約 3.6 個百分點。從 25bb 到 50bb，一路都在增加。',
+        '但每次讓 BTN 棄牌，40bb 的 UTG 收到 11.6bb，50bb 收到 11.7bb。對手棄牌時只多拿 0.1bb。被跟注時，自己放進去的卻多了整整 10bb。'
       ],
       chart:chart('UTG 全下，BTN 從自己的非全下 3bet 裡棄牌多少',()=>byDepth(mid,d=>rate(afterJam(d),'F')),
         '這是 BTN 整體的回應。實際拿 A5s 會移除部分組合，不能直接把圖上的比例當成這一手拿到的棄牌率。','fold')
@@ -181,12 +181,12 @@ const five={
       title:'試算一次，多帶 10bb 需要多少額外棄牌？',
       paragraphs:[
         '先做一個算術練習。假設兩桌 A5s 被跟注時都能分回最後底池的 30%，固定這一項，單獨看多帶 10bb 的代價。',
-        '40bb 還要放 37.7bb，最後底池 82.5bb。分回三成是 24.75bb，所以被跟一次平均少 12.95bb。成功一次拿 11.6bb，要讓 BTN 蓋 12.95 除以 24.55，也就是 52.75%，才和現在蓋牌打平。',
+        '40bb 還要放 37.7bb，最後底池 82.5bb。分回三成是 24.75bb，所以被跟一次平均少 12.95bb。BTN 棄牌時可以拿下 11.6bb。要讓推和棄牌打平，BTN 的棄牌率得有 12.95 ÷（12.95＋11.6），約 52.75%。',
         '50bb 同樣算法，被跟一次平均少 16.95bb。要和蓋牌打平，已經需要 59.16% 的棄牌。再把平跟本來能賺的錢加進去，門檻還要提高。',
-        '這個假設下，想追上平跟，兩桌需要的棄牌率相差約 5.25%。這只是說明為什麼多拿一些棄牌仍可能不夠。實際被跟的權益和阻擋效應會跟著兩套範圍變動。'
+        '這個假設下，想追上平跟，兩桌需要的棄牌率相差約 5.25 個百分點。這只是說明為什麼多拿一些棄牌仍可能不夠。實際被跟的權益和阻擋效應會跟著兩套範圍變動。'
       ],
       chart:chart('假設被跟注時權益固定 30%，需要的棄牌率',()=>[40,50].flatMap(d=>[
-        [d+'bb 追上蓋',needed(d,0)],[d+'bb 追上跟',needed(d,callEV(button[d],suitedFive))]
+        [d+'bb 與棄牌打平',needed(d,0)],[d+'bb 與平跟打平',needed(d,callEV(button[d],suitedFive))]
       ]),'追上平跟時，40bb 還要多賺 0.483bb，50bb 要多賺 0.231bb。這兩列是試算門檻，實際棄牌率還要看對手如何回應。')
     },
     {
@@ -286,7 +286,7 @@ const queen={
         '這裡計算每個位置自己的範圍權重，還沒有指定 UTG 的兩張底牌。',null,'組')
     },
     {
-      title:'都要再補 13bb，BTN 幾乎不放',
+      title:'同樣再補 13bb，BTN 拿 AQo 幾乎都跟注',
       paragraphs:[
         'UTG 再加到 21bb，這次輪到有位置的人決定。跟 13bb 之後，底池有 44.5bb，兩家各剩 79bb，翻牌時只剩大約 1.78 個底池。',
         '如果只看這一步，BTN 的 AQo 幾乎全部跟注。UTG+1 則是大部分放棄。前面選擇先加到 8bb 的人，現在收到的 UTG 回應範圍也不同。',

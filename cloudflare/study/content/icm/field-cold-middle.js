@@ -9,7 +9,7 @@ const high=['KQs','AJs'];
 const ace=cold('ace-jack','AsJs',front,['UTG+1','LJ','HJ','30bb','AJs','KQs'],{
   other:start,thirdStudy:'third/9648/UTG+1-BB/AJs/opener/LJ',
   title:'開池的人從 UTG+1 換成 LJ，為什麼大盲的 AJs 從棄牌改成幾乎每次都推？',
-  intro:'千人一般賽剩 250 人，八家都是 30bb。UTG+1 開到 2bb，小盲加到 6.5bb。你在大盲拿 A♠️J♠️，原解全棄。改成下一席 LJ 開到 2bb，小盲還是加到 6.5bb，大盲這次有約 96% 推到底。',
+  intro:'千人一般賽剩 250 人，八家都是 30bb。UTG+1 開到 2bb，小盲加到 6.5bb。你在大盲拿 A♠️J♠️，原解拿 AJs 每次都棄。改成下一席 LJ 開到 2bb，小盲還是加到 6.5bb，大盲這次有約 96% 推到底。',
   question:'只換一席，推錯一次真的差這麼多嗎？如果剩 180 人，小盲改加到 6bb 呢？',
   feedback:'先看你兩個對手各選了哪些牌。再把大盲的 KQs 並排，比較這兩手各自遇到強牌的機會。',
   sections:[
@@ -26,7 +26,7 @@ const ace=cold('ace-jack','AsJs',front,['UTG+1','LJ','HJ','30bb','AJs','KQs'],{
     rows(sb,groups,[null],small),
     '分母是小盲面對各家 2bb 的所有牌。若小盲選了直接全下，大盲就不會碰到這題。','%','raise'),
     step('LJ 開池時，AJs 變了，KQs 卻沒變多少',[
-      '剩 250 人，AJs 對 UTG+1 全棄，對 LJ 約 96% 推，對 HJ 約 84% 推。剩 180 人，即使是 LJ 開池，AJs 也幾乎都棄。對 HJ 則有約 11% 加到 12bb，推只剩約 1%。',
+      '剩 250 人，大盲拿 AJs 對 UTG+1 每次都棄，對 LJ 約 96% 推，對 HJ 約 84% 推。剩 180 人，即使是 LJ 開池，AJs 也幾乎都棄。對 HJ 則有約 11% 加到 12bb，推只剩約 1%。',
       '換看 KQs。只要是 LJ 或 HJ 開池，這兩個階段大盲都有約 98% 以上推注。若一律先挑有 A 的手牌推，就會漏掉更常用來推的 KQs。',
     ],'小盲再加注，大盲拿 KQs 和 AJs 有多常推到 30bb？',
     rows(front,groups,high,push),

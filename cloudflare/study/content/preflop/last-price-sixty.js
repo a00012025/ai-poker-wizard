@@ -100,7 +100,7 @@ export const connectors=lesson('connectors','8s7s',flats,['76s','99','50bb','60b
       +(100*nodes[t.reply].actions.find(a=>a.code===t.four).freq).toFixed(4)),
     '分母是開池者已經看到前一手 3bet 的情況。第一桌和最後一桌差了上千倍，沒有把其他位置、價格一起平均。','%','raise'),
     step('回到 87s，先把跟完的底池算清楚',[
-      '對 BTN 的 18bb，大盲補 8.2bb，底池從 29.3bb 變成 37.5bb，後手 32bb。跟注比棄牌多 1.034bb。這一手原解全跟。',
+      '對 BTN 的 18bb，大盲補 8.2bb，底池從 29.3bb 變成 37.5bb，後手 32bb。原解拿 87s 每次都跟，跟注比棄牌多 1.034bb。',
       '60bb 對 UTG 的 19.4bb，小盲需再補 9.7bb，底池 40.8bb，後手 40.6bb。跟注只多 0.012bb。對 CO 的 20bb，補 10.2bb，底池 42bb，後手 40bb，跟注多 0.046bb。',
       '最後換到 BTN，對 UTG 的 16.9bb 再跟 9.4bb，底池 36.3bb，後手 43.1bb。你還有位置，跟注多 0.290bb。每桌跟完都還有翻後決定，不能當作直接攤牌。',
     ],'87s 已遇到非全下 4bet，跟注相對棄牌的 EV',()=>rows(flats,t=>edge(t,'87s')),

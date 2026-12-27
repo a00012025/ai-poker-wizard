@@ -58,7 +58,7 @@ export const nineReturn={
       ()=>main.map(s=>[s.opener,jamEquity(s.small,hand)]),
       'UTG+1 和 LJ 的估計值太接近打平線。原解有這兩個決定，回到實際跟、棄的 EV 來看。')},
     {title:'現在才把四家的跟注擺在一起',paragraphs:[
-      'UTG+1 有 9.48 組 A9o 等到這個決定，全部棄牌。跟比棄只差 0.034bb。LJ 則有 6.072 組全跟，跟比棄多 0.133bb。',
+      'UTG+1 有 9.48 組 A9o 等到這個決定，全部棄牌。跟比棄只差 0.034bb。LJ 剩下的 6.072 組則都會跟注，跟比棄多 0.133bb。',
       'HJ 和 CO 留下的都是 0.312 組，也都跟。HJ 跟注已經能多賺約 1.57bb。CO 多賺約 2.72bb，卻偏偏只有那麼少的組合能打到這裡。'
     ],chart:chart('12bb 大盲棄牌後，開池者拿 A9o 跟小盲全下的 EV 差',
       ()=>chips(main,[hand],byPosition,'back'),

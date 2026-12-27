@@ -16,7 +16,7 @@ export const wheel={
   id:'deep-return-wheel',title:'ATs 能擋掉一半 TT，怎麼反而是 A5s 每次都推？',
   focus:'ATs',holding:'AsTs',tags:[...tags,'UTG','ATs','A5s','阻擋效應'],
   nodeIds:[...first,...raiserNodes(first),...first.map(shoveReply)],focusByNode:focus(first.map(shoveReply),'TT'),
-  intro:'全桌 35bb。你在 UTG 拿 A♠️T♠️，開到 2.2bb，UTG+1 加到 6.6bb，其他人全棄。這手對手就在隔壁，如果換成 LJ、HJ 或 CO 加到同樣大小呢？',
+  intro:'全桌 35bb。你在 UTG 拿 A♠️T♠️，開到 2.2bb，UTG+1 加到 6.6bb，其他人全棄。這次對手就在隔壁，如果換成 LJ、HJ 或 CO 加到同樣大小呢？',
   question:'你有 A 能擋 AA，還有 T 能擋 TT。拿它推回去，會比用 A♠️5♠️ 更好嗎？',
   feedback:'對 UTG+1，ATs 直接推的 EV 還真比 A5s 高一點。可是 A5s 每次都推，ATs 只推約四成。先讓兩手牌都保留跟注，再來比較。',
   sections:[
@@ -112,12 +112,12 @@ export const fives={
 };
 
 export const kingJack={
-  id:'deep-return-king-jack',title:'BTN 同樣加到 6.6bb，KJs 在 LJ 全跟，換到 CO 卻幾乎全推？',
+  id:'deep-return-king-jack',title:'BTN 同樣加到 6.6bb，為什麼 LJ 拿 KJs 只跟，CO 卻幾乎每次都推？',
   focus:'KJs',holding:'KsJs',tags:[...tags,'LJ','CO','BTN','KJs'],
   nodeIds:[...late,...raiserNodes(late),...late.map(shoveReply)],focusByNode:focus(late.map(shoveReply),'AA'),
   intro:'全桌 35bb，你在 LJ 拿 K♠️J♠️，開到 2.2bb。HJ、CO 棄牌，BTN 加到 6.6bb，兩盲棄牌。你需要再跟 4.4bb，翻牌起由你先行動。',
   question:'BTN 對 LJ 的加注率約 6.53%，對 CO 約 6.59%。尺寸和頻率都差不多，為什麼把開池位置換成 CO，KJs 會從每次平跟變成幾乎每次推？',
-  feedback:'先查 BTN 的 AA 有多少組真的加到 6.6bb。再看比 KJ 小的幾手牌，留在底池打翻後或是直接讓它們棄牌，對你各有什麼好處。',
+  feedback:'先查 BTN 的 AA 有多少組真的加到 6.6bb。再看比 KJ 小的幾手牌，留下來打翻後或直接讓它們棄牌，對你各有什麼好處。',
   sections:[
     {title:'先固定你在 LJ，只換加注的人',paragraphs:[
       '讓 HJ、CO、BTN 分別加到 6.6bb。三次都是其他人全棄，輪回你。跟注後底池 15.7bb，後手 28.4bb。原解三次都選擇跟注。',

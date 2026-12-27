@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
-import {handClass} from './study/hand-classes.js';
+import {handClass,handFrequency} from './study/hand-classes.js';
 import {lessonStudy} from './study/lesson-study.js';
 import {formats} from './study/content/pko/index.js';
 
@@ -94,11 +94,71 @@ test('stack, positions and amounts separate the two 34bb prices and identify who
 
 test('rare missing responses are isolated, not assumed to be folds or filled with the grid',()=>{
   for(const [prior,action,after,count,weight] of [
-    [open,'R5',ten,10,.0952],[open,'R5',jam,10,.0952],[big,'R10',back,8,.06080012],
+    [open,'R5',ten,10,.0952],[open,'R5',jam,10,.0952],[big,'R10',back,8,.0608],
   ]){
     const n=nodes[prior],i=n.actions.findIndex(a=>a.code===action);
     const omitted=Object.entries(n.hands).filter(([h,row])=>row.freq[i]>0&&!nodes[after].hands[h]);
     assert.equal(omitted.length,count,after);
-    assert.ok(Math.abs(omitted.reduce((s,[,row])=>s+row.freq[i]*row.reach,0)-weight)<1e-7,after);
+    assert.ok(Math.abs(omitted.reduce((s,[h,row])=>s+handFrequency(h,row)[i]*row.reach,0)-weight)<1e-7,after);
+  }
+});
+
+const folds=['UTG','UTG+1','LJ','HJ','CO','BTN'].map(s=>'k10088-'+s);
+const review=['Q9o','K5o','K9o','A7o','ATs','AJs'];
+test('six observed folds shift the same last call, not the direct 5bb–34bb shove',async()=>{
+  const a=read('folds',back,open,big,ten,...folds);
+  a(0,[100,0,100,100,0,100,100,0,100,0,0,.01,86.65,0,100,0,0,0],'fold');
+  const {default:data}=await import('./study/content/pko/covering-blind-folds.json',{with:{type:'json'}});
+  assert.deepEqual([data.jam,data.decision,data.call,data.pot],[ten,back,24,69]);
+  assert.deepEqual(data.folds,folds);
+  const baseline=review.map(h=>data.hands[h]);
+  for(const h of baseline){
+    const [four,six]=h.steps;
+    assert.deepEqual([four.folds,six.folds],[4,6]);
+    assert.ok(Math.abs(six.win+six.split+six.loss-1)<1e-8);
+    assert.ok(Math.abs(six.win+six.split/2-six.equity)<1e-8);
+    assert.ok(Math.abs(h.base+six.composition+six.runout-six.equity)<1e-8);
+  }
+});
+
+test('the interactive price, BB versus SB seat order and the printed rows agree for all six hands',async()=>{
+  const lesson=formats.flatMap(g=>g.list).find(l=>l.id==='covering-blind-folds');
+  const chart=lesson?.sections.find(s=>s.chart?.folds)?.chart;
+  assert.ok(chart);
+  assert.deepEqual([chart.foldOpener,chart.foldSeat,chart.foldHand],['BB','SB','Q9o']);
+  const {default:data}=await import('./study/content/pko/covering-blind-folds.json',{with:{type:'json'}});
+  const values=[];
+  for(const h of review){
+    const item=data.hands[h];
+    const levels=chart.folds[h];
+    assert.deepEqual(levels.map(t=>t.count),[0,4,6]);
+    assert.deepEqual(levels.map(t=>t.equity),[item.base,...item.steps.map(t=>t.equity)]);
+    for(const t of levels){
+      assert.equal(t.price,24/69);
+      assert.ok(Math.abs(t.profit-(69*t.equity-24))<=.0005);
+      values.push(+(100*t.equity).toFixed(3));
+    }
+  }
+  assert.deepEqual(chart.rows.map(r=>r[1]),values);
+});
+
+test('the unresolved hands cannot reverse the crossing, while positive chip EV does not make A7o a PKO call',async()=>{
+  const a=read('folds',back);
+  const {default:data}=await import('./study/content/pko/covering-blind-folds.json',{with:{type:'json'}});
+  const {sensitivity:s,steps:[,q],reach}=data.hands.Q9o;
+  const unknown=s.missingCombos*s.missingReach.rate;
+  assert.ok(Math.abs(s.foldedShare-unknown/(unknown+s.knownCombos*reach.rate))<1e-10);
+  assert.ok(s.baseBounds[0]>data.call/data.pot);
+  const top=q.equity+q.margin;
+  assert.ok(top+(1-top)*(s.foldedShare+s.shareMargin)<data.call/data.pot);
+  a(2,[27.16,24.66,18.62,20.52,32.56,32.48,30.23,29.42]);
+  a(3,[34.815,34.483,34.424,32.327,32.294,31.754,36.639,36.219,36.358,
+    40.424,39.975,40.186,48.737,48.220,49.235,52.693,52.394,53.419]);
+  a(4,[34.79027,34.86083,34.40308,34.46348,34.78261]);
+  a(5,[33.894,1.059,65.047,35.935,8.503,55.562,45.487,7.495,47.018]);
+  a(6,[-.248,-2.09,1.087,3.729,9.972,12.859],'call');
+  for(const [h,p] of [['A7o',0],['ATs',1]]){
+    assert.ok(data.hands[h].steps[1].equity>data.call/data.pot);
+    assert.equal(nodes[back].hands[h].freq[nodes[back].actions.findIndex(a=>a.code==='C')],p);
   }
 });

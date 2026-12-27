@@ -7,7 +7,7 @@ export const queens=lesson('queens','QsQd',[...vsOpen,...openers],['BB','LJ','CO
   title:'30bb 在大盲拿 QQ，面對 2bb，哪時只跟反而更好？',
   intro:'200 人一般賽剩 33 人，這桌八家各 30bb。前面兩家棄，LJ 開到 2bb，其他人都棄到大盲。你拿 Q♠️Q🔷，可以補 1bb、加到 7.5bb，或直接推。',
   question:'換成累進賞金賽（PKO），價格和座位都不變。兩桌都加到 7.5bb，哪一次會少賺？如果開池的人改成 CO，答案有多大變化？',
-  feedback:'一般賽面對 LJ，QQ 全跟，加注會少 0.06680。換 PKO 卻全加。遇到 CO，兩桌加得都更多，但一般賽加跟差距很小，PKO 的差距反而更明顯。',
+  feedback:'面對 LJ，一般賽大盲拿 QQ 每次都跟，加到 7.5bb 會少賺 0.06680。換成 CO 開池，加注和平跟只差 0.00126，加注率升到 58.69%。PKO 兩次都加到 7.5bb，對 CO 加注的好處更明顯。',
   sections:[
     step('從只補 1bb 到加到 7.5bb',[
       '大盲平跟，底池 5.5bb，兩人各剩 28bb。加到 7.5bb，你多投入 6.5bb，開池者若跟，兩人各剩 22.5bb，底池 16.5bb。兩次你都得先行動。',
@@ -41,12 +41,12 @@ export const queens=lesson('queens','QsQd',[...vsOpen,...openers],['BB','LJ','CO
     '一般賽的大盲四次都跟 AQs。要查的是對方從哪個位置開池，不能只看自己擋住哪些強牌。','%','raise')
   ],
   transfer:'回到一般賽，改拿 AA。對 UTG+1 和 LJ，還會像 QQ 一樣都只跟嗎？',
-  resolution:'AA 四次都加到 7.5bb。KK 遇到 UTG+1 還有 28.79% 平跟，遇到 LJ 就全加。前位開池也有大盲確實願意加的牌。',
+  resolution:'一般賽大盲拿 AA，對這兩個位置都每次加到 7.5bb。換成 KK，對 UTG+1 還有 28.79% 平跟，對 LJ 就每次都加到 7.5bb。',
   rule:'比較平跟和再加注時，先把兩種翻牌底池算出來，再查這手牌對每個位置的收益。別拿整體的加注率替代 QQ 的決定。'
 });
 
 export const bigAce=lesson('big-ace','AsKd',vsOpen,['BB','A4s','AQo','AKs'],{
-  title:'對 UTG+1 推八成多的 AKo，到了 PKO 怎麼幾乎都只加到 7.5bb？',
+  title:'UTG+1 開池，大盲拿 AKo 在一般賽常推，到了 PKO 怎麼幾乎都加到 7.5bb？',
   intro:'200 人一般賽剩 33 人，八家各 30bb。UTG 棄，UTG+1 開到 2bb，其他人棄到你在大盲拿 A♠️K🔷。若選擇直接推，你還要投入 29bb。',
   question:'換成累進賞金賽（PKO），同位置同價。你若因為多了一份賞金，更想趕快推進去，原解支持這個想法嗎？',
   feedback:'一般賽大盲拿 AKo 推 88.60%，PKO 只有 0.21%，多數改加到 7.5bb。A4s 也大幅少推，卻跑去平跟。再換成 CO 開池，AQo 在 PKO 反而有一部分直接推。',
@@ -62,7 +62,7 @@ export const bigAce=lesson('big-ace','AsKd',vsOpen,['BB','A4s','AQo','AKs'],{
     ],'只從大盲的十二組 AKo 看，推回 30bb 的比例',lines(vsOpen,freq('RAI','AKo')),
     'PKO 對 UTG+1 的 0.21%，十二組裡只約 0.025 組。圖中的大幅變化來自 AKo 不再常用全下。','%','jam'),
     step('不推的 AKo 沒有跟著退到平跟',[
-      'PKO 的 AKo 每一桌都幾乎全加到 7.5bb。UTG+1 和 HJ 身上的賞金折合 5.113bb，LJ 和 CO 各 4.261bb。你贏到整副 30bb 才能淘汰對方。若只贏下翻前的加注，不會另外拿到這筆賞金。',
+      '在 PKO，四個位置不管誰開池，大盲拿 AKo 都幾乎每次加到 7.5bb。UTG+1 和 HJ 身上的賞金折合 5.113bb，LJ 和 CO 各 4.261bb。要贏走對方全部 30bb，才能淘汰他。若只贏下翻前的加注，不會另外拿到這筆賞金。',
       '你拿 A♠️K🔷，分別擋住三組 AA、三組 KK。用這手牌加到 7.5bb，對方較差的牌還有跟進來的選項。若你推到 30bb，對方若想攤牌就得承擔出局風險。'
     ],'大盲拿 AKo，改看非全下加到 7.5bb 的比例',lines(vsOpen,freq('raise','AKo')),
     '一般賽面對 HJ，還有 26.07% 只跟。跟、加、推都要看，不能拿全下以外的部分都當成再加注。','%','raise'),

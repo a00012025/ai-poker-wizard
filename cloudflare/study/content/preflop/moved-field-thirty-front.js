@@ -45,7 +45,7 @@ export const jacks={
       '只比較當下兩個動作。原解的對手回應固定，沒有模擬你長期只用同一個尺寸。',null,'bb')},
     {title:'換成 QQ，先從兩張高牌想一次',paragraphs:[
       '假設 UTG 拿 A☘️Q❤️。你拿 J🔷J☘️，對方兩張都比你大。假如換成 Q🔷Q☘️，翻出 Q♠️8☘️3🔷，對方中頂對，你反而成了暗三條。',
-      '把花色放寬，只看不同花的 AQ。你拿 JJ，AQo 有十二組。換 QQ，只剩六組。真的打到攤牌，AQo 對 JJ 約有 43% 的底池權益，對 QQ 卻只剩約 30%。',
+      '回到翻牌前，把不同花的 AQ 全部列出來。你拿 JJ，AQo 有十二組。換 QQ，只剩六組。真的打到攤牌，AQo 對 JJ 約有 43% 的底池權益，對 QQ 卻只剩約 30%。',
       '換成 UTG 的 AKo，兩手對子面對的都是兩張高牌，對手的十二組也都在。讓對方把這些牌留下來的風險，要看是哪一種高牌。'
     ],chart:chart('只和 UTG 的 AQo 或 AKo 單挑，JJ 和 QQ 能分到多少？',()=>
       ['AQo','AKo'].flatMap(v=>handsAgainst(utg,['JJ','QQ'],[v])),
@@ -92,7 +92,7 @@ export const kingTen={
   feedback:'這三手剛好反過來。KTs 約 95% 加到 5.5bb，KJs 約 68%，KQs 一次也沒用這個尺寸。先找出那批更強的牌改成怎麼打。',
   sections:[
     {title:'KQs 很少加到 5.5bb，難道都拿去推了？',paragraphs:[
-      '你有 75bb，但桌上還能跟你的最大籌碼只有 HJ 的 35bb。KQs 直接推到 35bb 的頻率只有 0.41%，剩下幾乎全跟。',
+      '你有 75bb，但桌上還能跟你的最大籌碼只有 HJ 的 35bb。KQs 直接推到 35bb 的頻率只有 0.41%，其餘幾乎都平跟。',
       'KJs 和 KTs 也沒有直接推。把三個動作拆開，你會看到 KQs 選平跟、KTs 選加注，KJs 兩邊都有。'
     ],chart:chart('UTG+1 開到 2bb，LJ 三手同花 Kx 各有多常加到 5.5bb？',()=>
       kingRows(near[0]),

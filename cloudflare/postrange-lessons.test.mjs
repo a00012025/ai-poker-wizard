@@ -6,6 +6,11 @@ import equity from './study/equity.json' with {type:'json'};
 import deals from './study/deals.json' with {type:'json'};
 import {actorChart,equityPath,lessonEquity} from './study/equity-lines.js';
 import {gap} from './study/frequency.js';
+import {boardText} from './study/notation.js';
+import {showdownRates} from './study/runout.js';
+import {suitDecision} from './study/suit-decisions.js';
+import {replyEquity} from './study/reply-equity.js';
+import {jointDeal} from './study/deal-mass.js';
 
 const lesson=name=>postrangeLessons.find(l=>l.id==='postrange-'+name);
 const values=name=>lesson(name).sections.map(s=>s.chart.rows.map(([,v])=>v));
@@ -115,4 +120,31 @@ test('every article can be reached as an extension of the relevant core street',
     ['blinds_ip','connect'],['blinds_ip','kicker'],['ip_blinds','spades'],
     ['turn_bc','ace'],['three_ip','draw'],['turn_xrc','reraise'],['mixed_flop','jacks']
   ])assert.ok(read(topic).includes('postrange-'+name),topic);
+});
+
+test('the 4bet caller on A62 gives up equity even when JJ has less than half against calls',()=>{
+  const l=lesson('jacks'),id='f80-co-btn-Ad6s2h-B',n=nodes[id],hero='JsJh';
+  const smallSets=jointDeal(n.parent).find(s=>s.pos==='BTN').rows.filter(r=>['66','22'].includes(r.key));
+  assert.ok(smallSets.length>0&&smallSets.every(r=>r.key==='66'));
+  const count=smallSets.reduce((t,r)=>t+r.reach,0);
+  assert.ok(l.sections[1].paragraphs.join(' ').includes(count.toFixed(2)+' 組'));
+  const prose=l.sections[2].paragraphs.join(' ');
+  assert.ok(l.nodeIds.includes(id));
+  assert.equal(n.actor,'BTN');
+  const opponents=['KsQd','KsQs'];
+  const rates=showdownRates(n.board,hero,opponents);
+  for(const [i,c] of opponents.entries()){
+    const action=n.actions.findIndex(a=>a.code===(i?'C':'F'));
+    const share=suitDecision(id,c).freq[action];
+    for(const text of [boardText(c),(100*share).toFixed(1)+'%',(100*(1-rates[i])).toFixed(2)+'%']){
+      assert.ok(prose.includes(text),text);
+    }
+  }
+  const {fold,call}=replyEquity(id,hero);
+  const pot=nodes[n.parent].pot;
+  assert.ok(call.equity<.5&&fold.equity>.8);
+  const denied=pot*fold.share*(1-fold.equity);
+  for(const text of [(100*fold.share).toFixed(2)+'%',denied.toFixed(2)+'bb']){
+    assert.ok(prose.includes(text),text);
+  }
 });

@@ -60,6 +60,10 @@ import {sevenBlinds} from './bubble-seven-blinds.js';
 import {shortPrice} from './bubble-short-price.js';
 import {bubble} from './bubble.js';
 import {cutoffReturn} from './cutoff-return.js';
+import {cutoffShortReply} from './cutoff-short-reply.js';
+import {cutoffHalf,cutoffEvenBubble} from './cutoff-even-bubble.js';
+import {cutoffEvenDefence} from './cutoff-even-defence.js';
+import {cutoffCoverReply} from './cutoff-cover-reply.js';
 import {lateCourse} from './late-course.js';
 import {returnCover} from './return-cover.js';
 import {returnEven} from './return-even.js';
@@ -77,7 +81,7 @@ export const approach=[
   {key:'approach-open-ace',list:approachOpen,
     name:'從 Chip EV 到剩 25% · 對稱碼量開池',summary:'把 30bb 的八個位置固定，從剩 250 人追到剩 152 人。先看 UTG，再把同一手牌帶到 HJ 和 BTN。'},
   {key:'approach-blind-nine',list:approachBlind,
-    name:'大盲防守 · 越靠近泡沫越緊嗎？',summary:'先看平跟的邊界，再換開池方，最後用BvB驗證。'},
+    name:'大盲防守 · 越靠近泡沫越緊嗎？',summary:'先看大盲哪些牌剛好能跟，再換開池位置，最後拿盲戰作比較。'},
   {key:'approach-cover-hijack',list:approachCover,
     name:'非對稱碼量 · 誰能讓對手冒出局風險？',summary:'從剩 25% 的 38bb HJ 開始。換成 22bb 的 UTG 和 24bb 的 CO 開池，再回到大盲看誰能推。'},
   {key:'approach-short-sb',list:approachShort,
@@ -109,7 +113,7 @@ export const approach=[
   {key:'approach-boundaries-aq',list:approachBoundaries,
     name:'同一張桌，哪一手先改變打法？',summary:'從小盲的 AQs 到大盲的 K9o，固定手牌換位置，再看開池方多了哪些牌。'},
   {key:'approach-shove-pressure',heading:'全下、只留 0.1bb 與小盲再決策',list:approachShove,
-    name:'CO 推到 20bb，誰還敢跟注？',summary:'先從 CO 的 JTs 算全桌都棄牌的機率，再換到 BTN 和兩個盲位，看 88 跟注後會碰到哪些牌。'},
+    name:'CO 推到 20bb，誰還敢跟注？',summary:'先從 CO 的 JTs 算身後三家都棄牌的機率，再換到 BTN 和兩個盲位，看 88 跟注後會碰到哪些牌。'},
   {key:'approach-last-tenth-aq',list:approachLastTenth,
     name:'小盲只差 0.1bb，誰還能再動？',summary:'10bb 小盲加到 9.9bb。從大盲的 AQo 開始，看到開池方要不要再放 7.9bb，把價格、位置和獎金壓力分開。'},
   ...blindFieldTopics,
@@ -157,6 +161,16 @@ export const approach=[
     name:'大盲 15bb，從 UTG 一路換到 HJ',summary:'千人賽剩 250、180、160 和 152 人。固定這桌的八個碼量，從大盲的 3bet 拆到開池方的 4bet，再對照 15bb 直接推和小加注各自在攻擊哪些牌。'},
   {key:'cutoff-return-ten',list:cutoffReturn,
     name:'CO 開到 2bb，大盲加回來了',summary:'先分清楚大盲全下和留後手，再看 CO 的防守。換成大盲只剩 15bb 時，跟注全下的比例下降，實際跟注的組數為什麼幾乎沒變？'},
+  {key:'cutoff-even-jack',list:cutoffEvenDefence,
+    name:'CO 推回 30bb，大盲的 JTs 可以跟嗎？',summary:'先看 Chip EV 為什麼拿 JTs 跟，再比剩 25% 時的大盲怎麼打。99 跟注的頻率相同，跟注的組數卻變了。'},
+  {key:'cutoff-even-half',list:cutoffHalf,
+    name:'剩 25%，拿一半籌碼 4bet，另一半怎麼打？',summary:'CO 加到 15bb，大盲要拿哪些牌推回來？先比較 AQo 面對兩個尺寸的權益，再到 CO 看 ATo 和 AJo，最後找出大盲拿 54s 全下的理由。'},
+  {key:'cutoff-even-eight',list:cutoffEvenBubble,
+    name:'剩 18%、16%、15.2%，大盲跟全下的牌怎麼變？',summary:'先看同樣 8bb 的兩桌，QQ 到哪裡去了？再換成 10bb，看為什麼越接近泡沫，跟注率反而回升。'},
+  {key:'cutoff-cover-seven',list:cutoffCoverReply,
+    name:'CO 24bb，大盲 34bb，誰可以打光？',summary:'大盲輸了還有 10bb。固定 CO 先開，從大盲加到 7bb 或 6bb 開始，追到 CO 推 24bb 和只加到 12bb 時，大盲分別拿什麼牌繼續。'},
+  {key:'cutoff-short-reply-five',list:cutoffShortReply,
+    name:'CO 40bb，大盲只剩 15bb，怎麼回應全下？',summary:'大盲加到 5bb 或 4.5bb，CO 推回來。哪些牌還能跟注，哪些牌在前面就已經換了打法？'},
   {key:'approach-four-jacks',list:approachFour,
     name:'面對 4bet · 大盲還剩哪些牌？',summary:'沿著前一手回到大盲。從走到這一步的組數開始，找出哪些牌會跟注全下，哪些只對小加注反擊。'},
   {key:'approach-five-ace-ten',list:approachFive,
@@ -181,11 +195,11 @@ export const bubblePlay=[
   {key:'bubble-seven-deuce',list:sevenBlinds,
     name:'LJ 和 HJ 再加一次，小盲跟還是推？',summary:'還差兩人進錢圈。小盲拿 A2s、76s 遇到小 4bet 常推，直接面對全下卻得棄牌。換成 AJo、AQo，再看小盲能淘汰 LJ、卻可能被 HJ 淘汰的差別。'},
   {key:'third-fourbet-cover',list:thirdFourbetLessons,
-    name:'CO 4bet，BTN 怎麼回應？',summary:'固定 BTN 已經投入的籌碼，從 KQo、99、A4s 追到 AQo 和 A9s。看哪些牌碰到小 4bet 願意再推，遇到全下卻要棄。'},
+    name:'CO 4bet，BTN 怎麼回應？',summary:'先確認 BTN 在每一局已經加到多少，從 KQo、99、A4s 追到 AQo 和 A9s。看哪些牌碰到小 4bet 願意再推，遇到全下卻要棄。'},
   ...fieldColdTopics,
   ...fieldReturnTopics,
   {key:'return-cover-refund',list:[...returnCover,...underGunAceQueen],
-    name:'小盲與開池方，誰在跟注全下？',summary:'小盲 cover 開池方，先算退回多少籌碼，再看大盲用 99、AQo 和 KQo 怎麼回應。最後換成 UTG 拿 AQs，對照小盲加到 4.5bb 和直接推到 34bb。'},
+    name:'小盲與開池方，誰在跟注全下？',summary:'CO 拿 99，先算小盲多推的籌碼要退回多少。換大盲拿 AQo，再換小盲拿 KQo 和 AJo。最後坐 UTG 拿 AQs，對照小盲加到 4.5bb 和直接推到 34bb。'},
 ];
 
 export const lateRounds=[

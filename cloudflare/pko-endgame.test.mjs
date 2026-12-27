@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
 import {articleText} from './study/documents.js';
-import {classes,handClass} from './study/hand-classes.js';
+import {classes,handClass,handFrequency} from './study/hand-classes.js';
+import {opposition} from './study/opposition.js';
 import {bountyView} from './study/knockout-lab.js';
 import {lessonStudy} from './study/lesson-study.js';
 import {boardText,replay} from './study/notation.js';
@@ -94,6 +95,8 @@ test('the interactive stage comparison opens on the acting hand and follows each
   for(const [slug,hand,metric,expected] of [
     ['jack-or-ten','ATs','jam',[74.54,.01]],
     ['two-tens','JTs','call',[100,14.78]],
+    ['nine-switch','JTs','call',[100,14.78]],
+    ['nine-suit','A9s','call',[100,100]],
   ]){
     const entry=articleById.get('endgame-table-'+slug),l=entry.lesson;
     const {bounty}=lessonStudy(l);
@@ -107,6 +110,67 @@ test('the interactive stage comparison opens on the acting hand and follows each
     assert.deepEqual(rows.map(r=>r.id),l.nodeIds.slice(0,2));
     assert.deepEqual(rows.map(r=>+(100*r.value).toFixed(2)),expected);
     assert.ok(rows.every(r=>!r.approx));
+  }
+});
+
+test('HJ opens equal HJ folds plus calls for every hand before and after removing the BB cards',()=>{
+  for(const t of [12063,12471]){
+    const start=nodes['k'+t+'-HJ'],end=nodes['response-'+t+'-HJ-R15'];
+    for(const h of classes){
+      const s=start.hands[h],r=end.hands[h];
+      assert.equal(s.ev.length,start.actions.length);
+      const w=s.reach*handFrequency(h,s)[1];
+      assert.ok(Math.abs(w-(r?.reach??0))<1e-7,t+' '+h);
+    }
+    for(const hero of ['ATs','KJs']){
+      const open=opposition(start,hero).find(g=>g.code==='R2');
+      const [fold,call]=opposition(end,hero);
+      assert.ok(Math.abs(open.weight-fold.weight-call.weight)<1e-7);
+      assert.ok(Math.abs(open.won-fold.won-call.won)<1e-7);
+    }
+  }
+  assert.deepEqual(bars('jack-or-ten',6),[56.48,49.36,56.52,49.13]);
+});
+
+test('each retained, removed or added BB combination belongs to its own conditional denominator',()=>{
+  const slug='nine-switch';
+  assert.deepEqual(bars(slug),[41.24,40.53,41.76,41.53]);
+  assert.deepEqual(bars(slug,1),[147.4757,14.811,10.5722,145.3831,13.392,9.912]);
+  assert.deepEqual(bars(slug,2),[41.57,38.05,44.52,40.95,36.02,50.14]);
+  assert.deepEqual(bars(slug,3),[.0072,.7852,4.1016,3.9972]);
+  assert.deepEqual(bars(slug,4),[43.81,48.95,69.17,46.11]);
+  assert.deepEqual(bars(slug,5),[41.23,40.42,41.71,40.99]);
+  assert.deepEqual(bars(slug,6),[100,3.02,71.44,14.78,0,96.9]);
+  for(const [t,side] of [[12063,1],[12471,2]]){
+    const n=nodes['k'+t+'-BB-HJ'];
+    for(const h of classes)assert.equal(n.hands[h].ev.length,n.actions.length);
+    for(const [h,k] of [['JTs',0],['KTs',3]]){
+      const group=opposition(n,h).find(g=>g.code==='R15');
+      const weights=bars(slug,1),eq=bars(slug,2);
+      assert.ok(Math.abs(group.weight-weights[k]-weights[k+side])<.00001);
+      assert.ok(Math.abs((weights[k]*eq[k]+weights[k+side]*eq[k+side])/group.weight-100*group.eq)<.005);
+    }
+  }
+});
+
+test('A9o and A9s leave the same hands in a shove, but KQo and KQs do not',()=>{
+  const slug='nine-suit';
+  assert.deepEqual(bars(slug),[6.34,100,0,100]);
+  assert.deepEqual(bars(slug,1),[150.9375,150.9375,146.7271,146.7271]);
+  assert.deepEqual(bars(slug,2),[40.26,43.42,40.96,44.08]);
+  assert.deepEqual(bars(slug,3),[27.83,26.97,26.27,25.79,32.08,31.1,30.55,30.03]);
+  assert.deepEqual(bars(slug,4),[44.5,47.32,45.6,48.36]);
+  assert.deepEqual(bars(slug,5),[-.0018,.3308,-.02086,.29654]);
+  assert.deepEqual(bars(slug,6),[156.0189,156.2584,153.9023,154.5921]);
+  for(const t of [12063,12471]){
+    const bb=nodes['k'+t+'-BB-HJ'];
+    const weights=hero=>opposition(bb,hero).find(g=>g.code==='R15')
+      .kept.map(({name,w})=>[name,w]);
+    assert.deepEqual(weights('A9s'),weights('A9o'));
+    assert.notDeepEqual(weights('KQs'),weights('KQo'));
+    const bigA=weights('A9o').filter(([name])=>['ATo','AJo','AQo','AKo'].includes(name));
+    assert.deepEqual(bigA.map(([,w])=>w),[9,9,9,9]);
+    assert.equal(bb.hands.A9o.freq.at(-1)+bb.hands.A9s.freq.at(-1),0);
   }
 });
 

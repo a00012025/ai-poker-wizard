@@ -4,7 +4,7 @@ import {percent,versus} from '../core/defence-ranges.js';
 import {callEV,round} from '../core/rfi-evidence.js';
 import {step} from '../preflop/jam-small-evidence.js';
 import {far,points,prize} from './opening-stage-evidence.js';
-import {field,fromBB,fromSB,headsUp,held,timeline} from './blind-field-evidence.js';
+import {chipEstimate,field,fromBB,fromSB,headsUp,held,timeline} from './blind-field-evidence.js';
 
 const late=far.slice(-2),blinds=late.map(t=>t+'-SB'),limps=late.map(t=>t+'-BB-limp');
 const pushed=late.map(t=>'stage-'+t.slice(1)+'-limp-R10');
@@ -49,7 +49,7 @@ const close=field('queen-call','Qs7d',pushed,['limp','跟注全下','J8o','J9s',
     ()=>timeline(pushed,responses,callEV),
     '每手只比較同桌的兩個選項。籌碼收益和解庫的獎金 EV 用不同單位。',prize),
     step('兩手每次跟，為什麼加起來還不到一組？',[
-      '剩 24 人，你原本有四組 Q8s，只有 7.4% 補盲，剩約 0.30 組。這些全跟，加上剛才的 0.45 組 J9s，也只有約 0.75 組。到剩 16 人，兩手加起來更只剩約 0.17 組。',
+      '剩 24 人，你原本有四組 Q8s，只有 7.4% 補盲，剩約 0.30 組。大盲全下時，小盲拿這 0.30 組都會跟。加上剛才的 0.45 組 J9s，也只有約 0.75 組。到剩 16 人，兩手加起來更只剩約 0.17 組。',
       '反過來，AA 補盲約 12.42%，原本有六組，剩 24 人這桌就留了約 0.75 組跟全下。大盲不能因為你會拿 Q8s 和 J9s 跟，就認為他常遇到這些牌。',
     ],'小盲先補盲再跟 10bb，四手各留下多少組？',
     ()=>timeline(pushed,responses,(id,h)=>handCombos(id,h,'C')),
@@ -61,10 +61,6 @@ const close=field('queen-call','Qs7d',pushed,['limp','跟注全下','J8o','J9s',
 });
 
 const attacks=['54o','54s','T2o','A8o'];
-const chipEstimate=(id,h)=>{
-  const fold=versus(id,h,'F'),call=versus(id,h,'C');
-  return round(3*fold.share+call.share*(21*call.eq-9));
-};
 
 const ten=field('ten-two-jam','Ts2c',[...limps,...pushed],['全下','limp','阻擋','TT','54o','54s','A8o'],{
   focusByNode:Object.fromEntries([...blinds,...pushed].map(id=>[id,'Q2o'])),
@@ -87,7 +83,7 @@ const ten=field('ten-two-jam','Ts2c',[...limps,...pushed],['全下','limp','阻�
     ()=>timeline(pushed,attacks,(id,h)=>percent(versus(id,h,'F').share)),
     '假設大盲拿 54s 也推，小盲仍照原解回應。圖中比例只算小盲已補盲的牌。','%','fold'),
     step('一張 T 同時擋掉對手的跟注和棄牌',[
-      '假設大盲拿 54o，小盲的 TT 原本六組，約 21% 補盲，這些全跟。你改拿 T♠️2☘️，紅心、方塊和梅花的 T 任選兩張只剩三組，補盲再跟約 0.64 組。',
+      '假設大盲拿 54o，小盲的 TT 原本六組，約 21% 補盲。只要先補了盲，小盲拿 TT 遇到全下就會跟。你改拿 T♠️2☘️，紅心、方塊和梅花的 T 任選兩張只剩三組，補盲再跟約 0.64 組。',
       'QTs 和 JTs 也各少了黑桃那一組。反過來，小盲原本有約 3.13 組 Q2o 補盲後會棄給 54o。你拿著 2☘️，這項也降到約 2.35 組。要判斷總共多常遇到棄牌，兩邊都要扣。',
     ],'剩 24 人，大盲拿 54o 或 T2o，小盲有幾組跟全下？',
     ()=>['TT','QTs','JTs','JJ'].flatMap(k=>['54o','T2o'].map(h=>[

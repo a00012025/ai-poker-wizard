@@ -108,18 +108,24 @@ def run(sample, nodes):
     return supplement(jobs, base, nodes, {1: packet}.get, load)
 
 
+def _unpriced(boards, line, missing):
+    packet = aggregate.proof(boards, 1, line)
+    packet["result"] = {"status": "incomplete"}
+    absent = {_flop_key(b) for b in missing}
+    for row in packet["response"]["solutions"]:
+        if _flop_key(row["name"]) in absent:
+            for player in row["player_solutions"]:
+                player.update(ev=None, eq=None, eqr=None)
+    return packet
+
+
 def test_unreached_boards_can_have_actions_but_no_player_values(sample, nodes, boards):
     # 17bb UTG vs BB, IP after check. Both action fields are present even when
     # player totals omit boards on which the opponent never checks.
     expected, gaps = run(sample, nodes)
     assert expected and not gaps
-    packet = aggregate.proof(boards, 1, LINE)
-    packet["result"] = {"status": "incomplete"}
+    packet = _unpriced(boards, LINE, MISSING)
     raw = packet["response"]
-    for row in raw["solutions"]:
-        if _flop_key(row["name"]) in {_flop_key(b) for b in MISSING}:
-            for player in row["player_solutions"]:
-                player.update(ev=None, eq=None, eqr=None)
     sample[2].update(packet)
     assert run(sample, nodes) == (expected, {})
 
@@ -165,8 +171,17 @@ def test_shared_board_export_rechecks_both_sides_and_uses_requested_order(
 
     comparison = coverage_comparison(jobs, [], depth_tables, [202, 192], proofs.get, load)
     assert comparison["routes"] == ["40/3bet/BTN/BB", "35/3bet/BTN/BB"]
+    assert comparison["groups"]["all"]["n"] == 1753
     assert comparison["groups"]["all"]["count"] == 22092
     assert comparison["groups"]["mono"]["count"] == 1136
+
+    # The first IP report keeps its unreachable orbit with null player values.
+    # The other still omits a different orbit. Both must stay out of the comparison.
+    proofs[202] = _unpriced(boards, jobs[201][0], ["KhJh8h"])
+    retained = coverage_comparison(jobs, [], depth_tables, [202, 192], proofs.get, load)
+    assert retained["groups"]["all"]["count"] == 22092
+    assert retained == comparison
+
     proofs[191]["actor"] = "BTN"
     with pytest.raises(InvalidReport):
         coverage_comparison(jobs, [], depth_tables, [202, 192], proofs.get, load)

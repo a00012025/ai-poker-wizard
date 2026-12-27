@@ -32,7 +32,7 @@ const charts=slug=>lesson(slug).sections.map(s=>s.chart.rows.map(([,n])=>n));
 
 test('the two-gap lesson leads into exact single-gap decisions at both stack sizes',()=>{
   const previous=lesson('two-missing');
-  assert.equal(previous.sections.filter(s=>s.chart).length,7);
+  assert.equal(previous.sections.filter(s=>s.chart).length,8);
   assert.match(previous.sections.at(-1).paragraphs.join(' '),/AKJ.*JT8/);
   for(const [slug,id,h,ids] of [
     ['single-gap',ace[0],six,all],['queen-turns',after(ace[0]),aq,ace],['kings-or-queens',jack[1],kk,jack],
@@ -99,6 +99,40 @@ test('AKT distinguishes report estimates from the chance of two checks with AsQs
   for(const v of [...held,...line.map(id=>move(after(id),aq,'X'))]){
     assert.ok(text.includes(v+'%'),aq+' '+v);
   }
+});
+
+test('AKT compares the same exact BB hand before and after the SB check at both depths',()=>{
+  const line=pair('AhKdTc'),tt='TsTd';
+  for(const [slug,hand] of [['two-missing',aq],['both-check',tt]]){
+    const ids=lessonStudy(lesson(slug)).controls.nodeIds;
+    for(const id of line){
+      assert.ok(ids.includes(after(id)),slug+' '+id);
+      assert.equal(nodes[after(id)].actor,'BB');
+      assert.ok(get(after(id),'BB').some(([c,w])=>c===hand&&w>0));
+    }
+  }
+  const shares=line.flatMap(id=>[id,after(id)].map(k=>pct(get(k,'BB').find(([h])=>h===aq)[2])));
+  assert.deepEqual(charts('two-missing').at(-1),shares);
+  assert.ok(shares[0]<shares[2]&&shares[1]>shares[3]);
+  assert.deepEqual(charts('both-check').at(-1),checks(line,tt));
+});
+
+test('JT9 can check through with a straight, a set or a draw despite the same KK blockers',()=>{
+  const root=pair('JhTd9h')[1],id=after(root);
+  const c=lessonStudy(lesson('missed-queen')).controls;
+  assert.ok(c.nodeIds.includes(root)&&c.nodeIds.includes(id));
+  assert.equal(move(root,kk,'X'),42.3);
+  const hands=['Qc8h','8h7s','TsTh','AhQh'];
+  const legal=get(id,'BB',kk);
+  for(const h of hands)assert.ok(legal.some(([c,w])=>h===c&&w>0),h);
+  assert.deepEqual(charts('missed-queen').at(-1),hands.map(h=>move(id,h,'X')));
+  const size=(code,accept)=>sum(legal.filter(([h])=>accept(h)).map(([h,w])=>[h,w*move(id,h,code)/100]));
+  const straight=h=>['Q8','87'].includes(h[0]+h[2]);
+  const small=size('R3.5',()=>true),large=size('R8.75',()=>true);
+  assert.equal(+small.toFixed(2),8.47);
+  assert.equal(+size('R3.5',straight).toFixed(2),1.76);
+  assert.equal(size('R8.75',straight),0);
+  assert.equal(pct(size('R8.75',h=>pocket(h,'A'))/large),71.66);
 });
 
 test('the same 88 checks have different denominators before the BB sees AQ and after card removal',()=>{

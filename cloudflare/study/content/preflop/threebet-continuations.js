@@ -129,7 +129,7 @@ export const threebetContinuations=[
     id:'three-pair-split',title:'大盲 3bet 之後，BTN 的 33 能推回去，卻不能跟注全下？',focus:'33',
     tags:['Chip EV','BTN','BB','3bet','4bet','30bb','35bb','50bb'],
     nodeIds:[facingEight,buttonCalls[0],...bigBlind,'c30-BTN-BB3','d50-BTN-BB-3','d30-BTN-BB-3jam',buttonCalls[1],facingEight+'-RAI'],
-    intro:'35bb，BTN 開到 2.2bb，小盲棄牌。大盲若加到 8.8bb，BTN 拿 33 會直接推回去。大盲若直接推 35bb，同一手 33 卻要棄牌。最後再坐到大盲，看看拿 A9o 加到 8.8bb，遇到反推肯不願意跟注。',
+    intro:'35bb，BTN 開到 2.2bb，小盲棄牌。大盲若加到 8.8bb，BTN 拿 33 會直接推回去。大盲若直接推 35bb，同一手 33 卻要棄牌。最後再坐到大盲，看看拿 A9o 加到 8.8bb，遇到反推還願不願意跟注。',
     question:'兩家最後都可能放進 35bb，為什麼由誰先推，結果會差這麼多？',
     feedback:'大盲有兩個尺寸可選。大盲加到 8.8bb 和直接推，帶進來的牌不同。拿 33 面對較小的加注，還可以再讓對手做一次選擇。',
     sections:[
@@ -159,7 +159,7 @@ export const threebetContinuations=[
           label:'大盲不全下的 3bet 減掉直接推的 EV',unit:'bb',colors:null,
           rows:[['30bb TT',gap(bigBlind[0],'TT','R8.2','RAI')],
             ...['TT','99','77'].map(h=>['35bb '+h,gap(bigBlind[1],h,'R8.8','RAI')])],
-          insight:'35bb 從 TT 往下看，先是加小較好，接著兩邊打平，到了 77 則是推較好。這個順序能協助判斷大盲兩種尺寸各留下了哪些口袋對。',
+          insight:'35bb 從 TT 往下看，先是加到 8.8bb 較好，接著兩邊打平，到了 77 則是推較好。這個順序能協助判斷大盲兩種尺寸各留下了哪些口袋對。',
         },
       },
       {
@@ -379,7 +379,7 @@ export const threebetContinuations=[
         paragraphs:[
           '大盲加到 9.3bb，HJ 再補 7bb，兩人進翻牌時底池 20.1bb，後手各 30.7bb。換成大盲加到 14bb，HJ 要補 11.7bb，底池 29.5bb，後手卻只剩 26bb。',
           '這多出來的 4.7bb 有兩個效果。小對子和同花連張要花更多錢看翻牌，真中了，還能從對方身上贏到的額外籌碼也變少。跟到 14bb 的那一桌，翻牌甚至不用下注一個底池就能全下。',
-          '先看 HJ 整體怎麼調。棄牌從約 44.6% 增到 66.8%，多出約 22%。另有約 7% 進了全下。面對 9.3bb 還有不到 0.1% 加到 17bb，面對 14bb 只剩推這個回加選項。',
+          '先看 HJ 整體怎麼調。棄牌率從約 44.6% 增到 66.8%，多了約 22 個百分點。另有約 7% 進了全下。面對 9.3bb 還有不到 0.1% 加到 17bb，面對 14bb 只剩推這個回加選項。',
         ],
         chart:{
           label:'大盲 3bet 之後，HJ 整體跟注和全下的比例',unit:'%',colors:['call','call','jam','jam'],
@@ -399,7 +399,7 @@ export const threebetContinuations=[
         chart:{
           label:'大盲拿來 3bet 的 offsuit broadway，未扣 HJ 底牌',unit:' 組',colors:'raise',
           rows:['AKo','AQo'].flatMap(h=>['R9.3','R14'].map((a,i)=>[h+' · '+sizeNames[i],handCombos('c40-BB-HJ',h,a)])),
-          insight:'14bb 這邊光是 AKo 和 AQo 就超過二十組。要是 HJ 拿 AJo，翻到 A 時很容易碰上更好的踢腳。投入更多籌碼看翻牌，還更常碰上這兩手 offsuit broadway。',
+          insight:'14bb 這邊光是 AKo 和 AQo 就超過二十組。要是 HJ 拿 AJo，翻到 A 時很容易碰上更好的踢腳。投入更多籌碼看翻牌，還更常碰上這兩手不同花大 A。',
         },
       },
       {

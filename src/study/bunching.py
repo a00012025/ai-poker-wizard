@@ -33,12 +33,14 @@ BUBBLE_GAME = "MTTGeneral_ICM8m1000PTBUBBLE152PT"
 BUBBLE_160_GAME = "MTTGeneral_ICM8m1000PTBUBBLE160PT"
 BUBBLE_180_GAME = "MTTGeneral_ICM8m1000PTBUBBLE180PT"
 FINAL_GAME = "MTTGeneral_ICM8m1000PTFT"
+FINAL_PKO_GAME = "MTTGeneral_ICMPKO8m1000PTFT"
 EQUAL_GAME = "MTTGeneral_ICM8m200PTBUBBLEMID"
 EQUAL_PKO_GAME = "MTTGeneral_ICMPKO8m200PTBUBBLEMID"
 QUARTER_GAME = "MTTGeneral_ICM8m1000PTPCT25"
 QUARTER_PKO_GAME = "MTTGeneral_ICMPKO8m1000PTPCT25"
 BUBBLE_PKO_GAME = "MTTGeneral_ICMPKO8m1000PTBUBBLE152PT"
-PKO_GAMES = (EQUAL_PKO_GAME, QUARTER_PKO_GAME, BUBBLE_PKO_GAME)
+BUBBLE_180_PKO_GAME = "MTTGeneral_ICMPKO8m1000PTBUBBLE180PT"
+PKO_GAMES = (EQUAL_PKO_GAME, QUARTER_PKO_GAME, BUBBLE_PKO_GAME, BUBBLE_180_PKO_GAME)
 PRIZE_GAMES = (
     BUBBLE_GAME, BUBBLE_160_GAME, BUBBLE_180_GAME, FINAL_GAME, EQUAL_GAME, QUARTER_GAME,
     *PKO_GAMES,
@@ -84,7 +86,9 @@ def _strategy(node, action, *, include_reach=False):
     if node["hands"].keys() != _CLASS_INDICES.keys() or codes.count(action) != 1:
         raise ValueError(f"Need the complete 169-class {action} strategy for {node['actor']}")
     idx = codes.index(action)
-    weighted = node["gametype"] in PRIZE_GAMES or node["gametype"] == "MTTGeneral_8m"
+    weighted = node["gametype"] in PRIZE_GAMES or node["gametype"] in (
+        "MTTGeneral_8m", FINAL_PKO_GAME
+    )
     result = {}
     for name, row in node["hands"].items():
         reach, freq = row["reach"], row["freq"]
@@ -548,7 +552,7 @@ def blind_study(nodes, *, batches=128, per_batch=80000, seed=20261224, verify=Fa
 def _seat_study(
     spot, hands, folds, price, batches, per_batch, seed, verify, *,
     opener=None, track_splits=False, fixed=(), callers_behind=0,
-    max_workers=3, track_composition=False,
+    max_workers=3, track_composition=False, track_mass=False,
 ):
     runs = [(hero, "hands", None) for hero in hands]
     output = {
@@ -585,6 +589,7 @@ def _seat_study(
                 track_splits=track_splits and not villain,
                 callers_behind=callers_behind,
                 track_composition=track_composition,
+                track_mass=track_mass,
                 hero=hero,
                 batches=batches,
                 per_batch=per_batch,

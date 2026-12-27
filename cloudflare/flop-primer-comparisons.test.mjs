@@ -26,11 +26,13 @@ test('after the check, changing the bet price affects BB equity but only the wei
   assert.deepEqual(charts.at(-1),[3,69.2,0,0]);
 });
 
-test('HJ raises frequently with the remaining AKo and 87s, but slow plays checked AA against the stab',()=>{
+test('HJ raises AKo and 87s after checking, then BTN has its own call example facing 4.45bb',()=>{
   const {charts,controls}=example('oop-field');
-  assert.deepEqual(charts.at(-1),[.23,45.99,87.81,70.25]);
+  assert.deepEqual(charts.at(-2),[.23,45.99,87.81,70.25]);
   const index=controls.nodeIds.indexOf('hj-Ad6s2h-X-vs-R1p35');
   assert.equal(controls.examples[index],'AKo');
+  const response=controls.nodeIds.indexOf('hj-Ad6s2h-X-vs-R1p35-vs-R4p45');
+  assert.equal(controls.examples[response],'QJs');
 });
 
 test('BTN can fold out KT but not KQ with a fifth-pot stab in the single-raised pot',()=>{

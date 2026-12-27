@@ -106,3 +106,18 @@ test('on 973 the top set removes most one-pair nines and never takes the 6bb lin
   assert.equal(suitDecision(key,'9s9c').freq[i],0);
   assert.deepEqual(equities,[32.37,74.19]);
 });
+
+test('on 973 facing 6bb K9 of spades only raises, while A9 of diamonds sometimes calls',()=>{
+  const lesson=familyGuides.find(l=>l.id.endsWith('scattered-nines'));
+  const id='c30-SB-9h7h3d-vs-R6';
+  const i=nodes[id].actions.findIndex(a=>a.code==='C');
+  const text=lesson.sections[3].paragraphs.join('');
+  for(const [hand,shown,call] of [['Ks9s','K♠️9♠️',0],['Ad9d','A🔷9🔷',.521]]){
+    const x=suitDecision(id,hand);
+    assert.equal(x.reach,1);
+    assert.equal(x.freq[i],call);
+    const sentence=text.split('。').find(s=>s.includes(shown));
+    assert.match(sentence,/跟注/);
+    assert.equal(Number(sentence.match(/(\d+(?:\.\d+)?)%/)?.[1]),+(100*call).toFixed(1));
+  }
+});

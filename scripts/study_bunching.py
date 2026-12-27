@@ -18,6 +18,7 @@ From the repository root, with a C++20 compiler on PATH:
   uv run python -m scripts.study_bunching --short-return --verify
   uv run python -m scripts.study_bunching --short-queen --verify
   uv run python -m scripts.study_bunching --equal-return --verify
+  uv run python -m scripts.study_bunching --covering-blind --verify
 Use --output to compare another deterministic run without replacing the lesson.
 """
 
@@ -28,7 +29,11 @@ from pathlib import Path
 from src.study.blind_reraise import study as blind_reraise_study
 from src.study.blind_sixty import study as blind_sixty_study
 from src.study.blind_thirty import study as blind_thirty_study
-from src.study.bubble_showdown import bubble_study, button_return_study, short_blind_study
+from src.study.bubble_showdown import (
+    bubble_study,
+    button_return_study,
+    short_blind_study,
+)
 from src.study.bunching import CHECKS, blind_study, button_study, study
 from src.study.button_reshove import study as reshove_study
 from src.study.five_jam import study as five_jam_study
@@ -56,6 +61,7 @@ def main(argv=None):
     variant.add_argument("--short-return", action="store_true", help="UTG through HJ call the 17bb BB")
     variant.add_argument("--short-queen", action="store_true", help="KQs vs the 25bb HJ three-bet")
     variant.add_argument("--equal-return", action="store_true", help="20bb BB vs BTN 4bet jam in ICM and PKO")
+    variant.add_argument("--covering-blind", action="store_true", help="34bb BB faces a 36bb SB at 180 left in PKO")
     variant.add_argument("--blind", action="store_true", help="Study the last 3bb after six folds")
     variant.add_argument("--blind-thirty", action="store_true", help="Compare 30bb SB open jams")
     variant.add_argument("--blind-sixty", action="store_true", help="BB calls 49bb after a SB 4bet shove")
@@ -93,7 +99,7 @@ def main(argv=None):
         names = ("depths", "branches")
     if args.short_queen:
         names = ("depths", "branches", "continuations", "lesson-actions")
-    if args.equal_return:
+    if args.equal_return or args.covering_blind:
         names = ("knockouts", "lesson-actions")
     if args.blind:
         names = ("foundations", "branches")
@@ -140,6 +146,11 @@ def main(argv=None):
 
         data = queen_study(nodes, verify=args.verify)
         name = "content/preflop/short-return-queen.json"
+    elif args.covering_blind:
+        from src.study.covering_blind import study as covering_study
+
+        data = covering_study(nodes, verify=args.verify)
+        name = "content/pko/covering-blind-folds.json"
     elif args.equal_return:
         from src.study.equal_return import study as equal_study
 

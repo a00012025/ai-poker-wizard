@@ -105,7 +105,7 @@ export const squeezeDepths=[
     focus:'KTs',tags:['Chip EV','30bb','35bb','40bb','50bb','擠壓','squeeze','CO','SB','BB','KTs','TT'],
     nodeIds:[kings[3],kings[2],kings[1],kings[0],...depths.map(d=>'d'+d+'-CO-SB-2'),'c40-CO','c50-CO'],
     focusByNode:{'d40-CO-SB-2':'KJs','d50-CO-SB-2':'KJs'},
-    intro:'CO 開到 2.3bb，BTN 棄牌，小盲跟。你在大盲拿 K♠️T♠️，面前 6.6bb，補 1.3bb 就能看牌。40bb 原解全部平跟。多了 10bb，本來願意直接推的牌少了一大半，KTs 反而整手改推。這四組是怎麼擠進來的？',
+    intro:'CO 開到 2.3bb，BTN 棄牌，小盲跟。你在大盲拿 K♠️T♠️，面前 6.6bb，補 1.3bb 就能看牌。40bb 原解全部平跟。多了 10bb，本來願意直接推的牌少了一大半，KTs 反而每次都推。這四組是怎麼擠進來的？',
     question:'若想把「籌碼加深，減少全下」當成復盤原則，從原本最常推的牌往下刪，會漏掉什麼？',
     feedback:'40bb 換到 50bb，8 人桌全部 56 種位置搭配的整體全下率都下降。可是全下範圍縮小的同時，也會換牌。先用 TT 看哪些位置少推，再看一個連平跟的 EV 都變好、卻改成全部直接推的例子。',
     sections:[

@@ -36,7 +36,7 @@ function both(hands,read){
 }
 
 const sameRate=scene('oop_field','same-rate',high,tens,[highReply,checkedHigh,low,checkedLow],{
-  title:'UTG 和 CO 的下注頻率差 51%，怎麼到了低張只差四個？',
+  title:'UTG 和 CO 的下注率差 51 個百分點，到了低張為什麼只差 4 個百分點？',
   aim:'把開池位置、翻牌類型和手上這兩張牌，分三步看',
   tags:['30bb','50bb','80bb','SRP',...seats,'BTN','多高張','低張散面','超對'],
   matchup:{...field,family:'broad'},replyStudy:{id:highReply,combo:tens},
@@ -54,7 +54,7 @@ const sameRate=scene('oop_field','same-rate',high,tens,[highReply,checkedHigh,lo
     ]),'這裡看非全下開池。翻牌報表也只跟著這個尺寸和 BTN 的平跟往下看。','raise')},
     {title:'先看兩張大牌加一張小牌',paragraphs:[
       'K❤️T🔷5❤️ 這種多高張翻牌，兩張不同的大牌都在 T 以上，剩下一張離得夠遠。範圍裡的 AK、KQ 可以配到頂對，AA 還是超對。',
-      '這一整組翻牌，UTG 平均約打七成，LJ 降到四成多，到了 CO 只剩不到兩成。開池方和 BTN 的相對位置都沒變，光換開池的位置就差了 51%。',
+      '這一整組翻牌，UTG 平均約打七成，LJ 降到四成多，到了 CO 只剩不到兩成。開池方和 BTN 的相對位置都沒變，光換開池的位置就差了 51 個百分點。',
       '回到 Q9，在 KT5 還沒有一對。發一張 J 能成順，卻還可能遇到更大的 AQ。CO 比 UTG 多帶了不少要追牌的組合。BTN 會不會也剛好多帶很多沒中的牌進來？'
     ],chart:chart('多高張翻牌，開池方先下注的平均頻率',()=>seatRates('broad'),
       '這是整組翻牌的平均。下一步只用一張 KT5 來看兩邊的組成。','raise')},
@@ -134,7 +134,7 @@ const diamondJack=scene('oop_field','diamond-jack',low,diamond,[lowReply,checked
       '這裡加總所有下注尺寸。每一列只計指定花色，整格 QJs 還包含另外三種。','raise')},
     {title:'多一個後門花，攤牌權益差了多少？',paragraphs:[
       '後門花是指手上兩張跟公共牌一張同花色，還需要轉牌和河牌連著兩張同花色，才能湊到五張。先假設沒有人再下注，把所有轉河牌發完。',
-      '973 上，方塊比黑桃多約 3.6%。KT5 上也多約 2.4%。兩個地方方塊都比較有機會贏，現在卻只有一張翻牌願意常常拿它先打。',
+      '973 上，方塊的權益比黑桃高約 3.6 個百分點。KT5 上也高約 2.4 個百分點。兩個地方方塊都比較有機會贏，現在卻只有一張翻牌願意常常拿它先打。',
       '想想後面兩條街。即使最後沒有成花，只要轉牌先來一張方塊，河牌就多了成花的機會。反過來，如果現在過牌已經很好打，也有理由把它留在過牌裡。'
     ],chart:chart('固定 HJ 手牌，對 BTN 平跟範圍的攤牌權益',()=>both(qj,(id,h)=>percent(dealEquity(id,h))),
       '兩種 QJ 在 KT5 都有雙頭順，原本就有比較多轉牌能直接改善。')},
@@ -168,7 +168,7 @@ const diamondJack=scene('oop_field','diamond-jack',low,diamond,[lowReply,checked
       '每次扣掉跟轉牌重複的組合。這是單看轉牌的攤牌權益，沒有推定 BTN 會再打多少。')},
     {title:'如果 HJ 一開始就打 2.2bb，想得到什麼？',paragraphs:[
       '把行動順序換回來。973 上，這次是 HJ 拿 Q🔷J🔷 先打 2.2bb。對方約 17% 棄牌、69% 跟注、14% 加注。',
-      '如果每次被繼續都注定輸，這筆下注光靠拿走 6.7bb，要讓約 25% 的牌棄牌才打平。現在只讓 17% 棄牌。好在對方跟進來，Q🔷J🔷 還有約 29% 權益，並且有剛才看到的那些轉牌。',
+      '假設對方一跟注或加注，你就只能放棄底池，這筆下注光靠拿走 6.7bb，要讓約 25% 的牌棄牌才打平。現在只讓 17% 棄牌。好在對方跟進來，Q🔷J🔷 還有約 29% 權益，並且有剛才看到的那些轉牌。',
       '最後回去看翻牌起手的收益。先打 2.2bb 跟過牌相差不到 0.01bb，細小差距可能受收斂誤差影響。真正值得帶走的是，當完全沒中的牌也想爭底池，哪一手在被跟以後還找得到下一步？'
     ],chart:chart('973 上 HJ 先打 2.2bb，這次換 BTN 回應',()=>{
       const reply=replyEquity(lowReply,diamond);

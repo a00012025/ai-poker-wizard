@@ -90,7 +90,7 @@ export const sixes={
   nodeIds:[lj,hj,co,btn,open],focusByNode:{[open]:'77'},
   intro:'UTG 32bb 棄牌，UTG+1 這次沒有開到 2bb，直接推 14bb。你在 LJ 拿 6❤️6☘️，有 29bb。後面五人分別有 8、17、23、11、26bb。',
   question:'只和 UTG+1 比，66 有接近 49% 的底池權益。先跟 14bb，剩下 15bb 再看情況，不是很好嗎？',
-  feedback:'原解在 LJ 把 66 全棄。同一手牌從 HJ、CO 到 BTN 都繼續打，卻只有 HJ 跟完就不用再做決定。先看看四家各能打到多少。',
+  feedback:'LJ 拿 66 每次都棄。換成 HJ、CO 或 BTN 都願意繼續，卻只有 HJ 跟完就不用再做決定。先看各家最多還能投入多少。',
   sections:[
     {title:'都聽到全下，你能加，下一家只能跟',paragraphs:[
       '你有 29bb，能跟 14bb，也能加到 26bb。後面最大的是大盲 26bb。就算把籌碼全推過去，也至少會退回 3bb。',

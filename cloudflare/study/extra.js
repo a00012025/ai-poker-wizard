@@ -1,5 +1,6 @@
 import {blindOptions} from './blind-options.js';
 import {thinRange} from './insights.js';
+import {residual} from './residual.js';
 import {modeLabel,events,historyText,stageText} from './notation.js';
 import {share} from './share.js';
 import nodes from './data.js';
@@ -8,7 +9,7 @@ import {preflopIndex} from './preflop-index.js';
 import {bookTitle,chipBook} from './opening-strategy.js';
 import {selectControl,seats,note,keyItems} from './pair-grid.js';
 import {renderEvidence,actionLabel,approximate,strategyRows,pct} from './evidence.js';
-import {classes,hasGridHand,handFrequency} from './hand-classes.js';
+import {classes,hasGridHand,handFrequency,weightNote} from './hand-classes.js';
 import {squeezeOpening} from './coverage.js';
 import {actionColors} from './action-colors.js';
 import {squeezeComparison,squeezeLabels} from './squeeze-compare.js';
@@ -131,7 +132,7 @@ function branchText(kind,id,hand,title){
   return [
     `## ${title} · ${row?.label||n.actor+' 決策'}`,
     `${historyText(n)} · 底池 ${n.pot}bb`,
-    ...(thinRange(n)?[thinRange(n)]:[]),
+    ...[thinRange(n),weightNote(n),weightNote(n,hand),residual(n,hand)].filter(Boolean),
     allocationTable(n,hand),links.join(' · ')
   ].join('\n\n');
 }

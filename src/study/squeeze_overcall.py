@@ -16,7 +16,7 @@ from src.hands.position_constants import POSITION_ORDER
 from src.solver.strategy import _CLASS_INDICES, _COMBO_HANDS, _COMBO_INDEX
 from src.study.bunching import _check, _strategy, compiled
 from src.study.button_cold import simulate as joint_responses
-from src.study.button_reshove import reply_ranges
+from src.study.button_reshove import chip_reply_ranges
 from src.study.button_three import SAMPLES, final_choice, sample_replies
 
 FOLDS = ["c20-" + seat for seat in POSITION_ORDER[:5]]
@@ -34,35 +34,10 @@ BATCHES = 128
 @dataclass
 class Ranges:
     folds: list[dict[str, float]]
-    big: dict[str, float]
-    small: dict[str, dict[str, float]]
+    jam: dict[str, float]
+    reply: dict[str, dict[str, float]]
     unknown: dict[str, float]
     differences: dict[str, list[float]]
-
-
-def _split(initial, final):
-    """Use the measured SB flat mass once, then the final conditional F/C mix.
-
-    The 20bb flat percentages are on a 0.005 grid. The final node reports
-    reach separately (e.g. 0.376 for J9s versus four times 0.095). Check
-    the two measurements within half a grid unit per combination and keep
-    the differences for audit. No final frequencies are changed or filled.
-    """
-    flat = _strategy(initial, "C", include_reach=True)
-    rows, differences = {}, {}
-    for hand, row in final["hands"].items():
-        if not flat.get(hand):
-            raise ValueError(f"No initial SB call for {hand}")
-        size = len(_CLASS_INDICES[hand])
-        expected, observed = flat[hand] * size, row["reach"]
-        if not 0 < observed <= size or abs(observed - expected) > 0.0025 * size + 5e-6:
-            raise ValueError(f"Inconsistent SB reach for {hand}")
-        if abs(observed - expected) > 1e-8:
-            differences[hand] = [round(expected, 8), observed]
-        # reply_ranges checks and partitions mass in the initial node's units.
-        rows[hand] = row | {"reach": expected}
-    fold, call, missing = reply_ranges(initial, "C", final | {"hands": rows})
-    return {"F": fold, "C": call}, missing, differences
 
 
 def ranges(nodes):
@@ -87,7 +62,7 @@ def ranges(nodes):
     # BTN's actual response is a price check, never an extra range filter.
     opened = _strategy(nodes[BUTTON], "R2", include_reach=True)
     final_choice(nodes[DECISION], opened, HEROES)
-    small, unknown, differences = _split(nodes[SMALL], nodes[ANSWER])
+    small, unknown, differences = chip_reply_ranges(nodes[SMALL], "C", nodes[ANSWER])
     return Ranges(
         [_strategy(nodes[k], "F") for k in FOLDS],
         _strategy(nodes[BIG], "RAI"),
@@ -128,11 +103,11 @@ def blockers(hero, parts, big):
 
 
 def folded_blockers(hero, parts, big, folds, *, seed, per_batch, exe):
-    """Estimate P(SB calls | five folds, BTN cards, SB flat, BB jam).
+    """Estimate P(overcall | five folds, known opener cards, flat, jam).
 
     The joint kernel's first bucket per seat denotes the event of interest.
-    BB's entire input is already conditioned on a jam. Put that mass in the
-    first bucket and SB's calls first, so the joint event is an overcall.
+    The aggressor's input is conditioned on a jam. Put that mass in the
+    first bucket and the caller's calls first, so the joint event is an overcall.
     The kernel totals legal mass across hidden deals before dividing; its
     margins are 1.96 batch standard errors for each ratio.
     """
@@ -165,22 +140,20 @@ def folded_blockers(hero, parts, big, folds, *, seed, per_batch, exe):
     }
 
 
-def study(nodes, *, samples=SAMPLES, seed=SEED):
-    spot = ranges(nodes)
-    parts = [spot.small["F"], spot.small["C"], spot.unknown]
-    lines = {
-        action: {"mainPot": pot, "hands": {}} for action, pot in [("F", 43), ("C", 61)]
-    }
+def estimate(spot, heroes, pots, *, samples, seed):
+    """Condition each runout on a legal joint deal and the flat caller’s reply."""
+    parts = [spot.reply["F"], spot.reply["C"], spot.unknown]
+    lines = {action: {"mainPot": pot, "hands": {}} for action, pot in pots.items()}
     # Reserve both existing showdown streams per hand and reply first.
-    start = (seed + 2 * len(lines) * len(HEROES)) % 2**64
+    start = (seed + 2 * len(lines) * len(heroes)) % 2**64
     per_batch = max(1, samples // BATCHES)
-    with ThreadPoolExecutor(max_workers=1 + len(HEROES)) as pool:
+    with ThreadPoolExecutor(max_workers=1 + len(heroes)) as pool:
         showdowns = pool.submit(
             sample_replies,
             lines,
-            HEROES,
-            spot.small,
-            spot.big,
+            heroes,
+            spot.reply,
+            spot.jam,
             spot.folds,
             samples,
             seed,
@@ -192,16 +165,31 @@ def study(nodes, *, samples=SAMPLES, seed=SEED):
                     folded_blockers,
                     h,
                     parts,
-                    spot.big,
+                    spot.jam,
                     spot.folds,
                     seed=(start + i) % 2**64,
                     per_batch=per_batch,
                     exe=exe,
                 )
-                for i, h in enumerate(HEROES)
+                for i, h in enumerate(heroes)
             }
             results = {h: job.result() for h, job in estimates.items()}
         showdowns.result()
+    return {
+        "reachDifferences": spot.differences,
+        "blockers": {h: base for h, (base, _) in results.items()},
+        "foldedBlockers": {
+            "seed": start,
+            "batches": BATCHES,
+            "perBatch": per_batch,
+            "hands": {h: folded for h, (_, folded) in results.items()},
+        },
+        "lines": lines,
+    }
+
+
+def study(nodes, *, samples=SAMPLES, seed=SEED):
+    spot = ranges(nodes)
     return {
         "samples": samples,
         "seed": seed,
@@ -217,13 +205,5 @@ def study(nodes, *, samples=SAMPLES, seed=SEED):
             "各自的棄牌頻率抽出十張牌，每次列舉剩餘兩盲的合法組合。95% 誤差只計抽樣，"
             "未回報的牌另算上下限。組數採初次平跟量，另列與最後回應到達量的差異。"
         ),
-        "reachDifferences": spot.differences,
-        "blockers": {h: base for h, (base, _) in results.items()},
-        "foldedBlockers": {
-            "seed": start,
-            "batches": BATCHES,
-            "perBatch": per_batch,
-            "hands": {h: folded for h, (_, folded) in results.items()},
-        },
-        "lines": lines,
+        **estimate(spot, HEROES, {"F": 43, "C": 61}, samples=samples, seed=seed),
     }

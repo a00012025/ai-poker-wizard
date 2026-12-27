@@ -5,7 +5,7 @@ import {compose,familyOf} from './composition.js';
 import {boundary} from './insights.js';
 import {shapes,rankStory,removalText,suitChart,suitGap,suitRows} from './postcombo.js';
 
-import {ranks,handFrequency} from './hand-classes.js';
+import {ranks,handFrequency,weightNote} from './hand-classes.js';
 const block=lines=>['```text',...lines,'```'].join('\n');
 const count=x=>x>0&&x<.005?'＜0.01':x.toFixed(2);
 const bar=x=>'█'.repeat(Math.round(12*x)).padEnd(12,'·');
@@ -47,7 +47,7 @@ function composition(node,key){
   const d=compose(node);
   if(!d)return ['缺少完整的到達權重，無法從格數反推每一種牌在行動裡占多少。'];
   const g=d.groups.find(group=>group.id===familyOf(key));
-  const parts=['## 從手牌看行動，再從行動看手牌','全範圍約 '+count(d.total)+' 個有效組合，已按先前行動的到達機率加權。部分策略經過取整，加總會和原解略有出入。'];
+  const parts=['## 從手牌看行動，再從行動看手牌',weightNote(node,key)+'全範圍按到達權重換算，共約 '+count(d.total)+' 組。部分策略經過取整，加總會和原解略有出入。'];
   const selected=g?.hands.find(h=>h.name===key);
   if(g){
     parts.push('把相似手牌分組，這一類共 '+count(g.mass)+' 組，包含 '+g.hands.map(h=>h.name).join('、')+'。'+

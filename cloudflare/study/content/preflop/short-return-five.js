@@ -19,7 +19,7 @@ const fiveQueen=facingRaise('five-queen','KsQs',early,['AA','AKo','AJo','KTs'],{
   question:'如果你擔心沒位置，直接推省去翻後的決定，值得嗎？',
   feedback:'對 UTG+1，推比跟注少賺 0.856bb。換成 LJ 或 HJ 加到一樣的 5bb，差距就縮到不到 0.02bb。你要先查誰拿什麼牌加到 5bb，再看其中哪些牌遇到全下會放手。',
   sections:[
-    step('補這 3bb 能買到什麼？',[
+    step('補 3bb 跟注，翻牌還有多少籌碼？',[
       '三桌都是 UTG 開到 2bb，另一家加到 5bb，其他人都棄牌。你再補 3bb，底池有兩份 5bb、盲注和前注合計 2.5bb，共 12.5bb。兩家剩 12bb，翻牌一注不到滿池就能全下。',
       '如果能一路過牌到河牌，你只要分到 3 ÷ 12.5，約 24%。但對方還能下注，尤其你沒位置，不能把這個價格直接當成跟注的答案。',
       '回到原解。對 UTG+1，補 3bb 只比棄牌多 0.012bb，94.5% 跟、5.5% 棄。對 LJ 和 HJ 跟注的收益上升，反而只約八成會跟，其他時候都拿去推了。'
@@ -77,7 +77,7 @@ const fiveLast=facingRaise('five-last','AsJd',early,['KTs','ATo','KQo','AQo'],{
     ()=>replies(['AJo','KTs'],(s,h)=>gap(s.last,h,'C','F')),
     '前三列拿 AJo，後三列拿 KTs。這裡是最後的跟注決定，沒有再加注或打翻牌的選項。'),
     step('先把根本沒加到 5bb 的 AJo 扣掉',[
-      '你坐 UTG+1，AJo 只有 16% 加到 5bb，其餘棄牌。十二組乘 16%，約 1.92 組。LJ 只有 5% 加到 5bb，約 0.6 組。兩桌都只把先加的這些牌拿來決定要不要跟全下。',
+      '你坐 UTG+1，AJo 只有 16% 加到 5bb，其餘棄牌。十二組乘 16%，約 1.92 組。LJ 只有 5% 加到 5bb，約 0.6 組。兩桌都只有先加到 5bb 的 AJo，才會再遇到要不要跟注全下的決定。',
       'HJ 約有 1.488 組 AJo 走到眼前，約 69.36% 跟，換算約 1.032 組。分母若誤用最初的十二組，你會把跟注組數算成八組以上。這裡用最後一步的權重，和前一步顯示的比例相乘可能略有出入。',
       'KTs 三桌都跟到底，卻也不是最初四組都在。LJ 拿到 KTs 時有 76.5% 先推 17bb，只有 23.5% 加到 5bb。面對 UTG 推的 KTs 約 0.944 組。'
     ],'UTG 推回來，已加到 5bb 的這手牌有多常跟？',
@@ -93,7 +93,7 @@ const fiveLast=facingRaise('five-last','AsJd',early,['KTs','ATo','KQo','AQo'],{
     step('再換兩手也常有一張高牌的牌',[
       '你坐 UTG+1，拿 ATo 和 KQo 加到 5bb，遇到 UTG 推，跟注分別少賺 1.276bb 和 0.721bb。換到 HJ，兩手還是要棄。連 HJ 的 AJo 也只是打平附近，別把其他踢腳一起放進跟注。',
       '再問自己為什麼一開始還加？以 AJo 為例，你坐 UTG+1，最初加到 5bb 比直接棄牌只少 0.001bb，若直接推 17bb 卻少 0.336bb。加到 5bb 留了遇到全下後棄牌的機會，也有直接打掉 UTG 的時候。',
-      'UTG 面對 UTG+1 的 5bb，整體約 56.43% 棄牌。這是 UTG 已開池、身後全棄、現在只剩你的再加注時，他會怎麼選。不能把它當成你拿 AJo 加注，整桌都會棄牌的機率。'
+      'UTG 面對 UTG+1 的 5bb，整體約 56.43% 棄牌。這個比例要等你加到 5bb、身後六家都棄牌，回到 UTG 面對你的 3bet 時才適用。不能把它當成你拿 AJo 加注，整桌都會棄牌的機率。'
     ],'加到 5bb 後，ATo 和 KQo 跟 UTG 的全下比棄牌多賺多少？',
     ()=>replies(['ATo','KQo'],(s,h)=>gap(s.last,h,'C','F')),
     '前三列是 ATo，後三列是 KQo。比較的是遇到全下後多補 12bb 的代價。')
@@ -116,7 +116,7 @@ const blindTest=s=>+(equity('KQs','KK')*finalPot(s)-(s.depth-2)).toFixed(4);
 const fiveRare=facingRaise('five-rare','KdQd',[button,co,twenty],['KK','AKs','低頻'],{
   title:'BTN 加到 5bb 只看得到 KK，怎麼原解拿 KQs 推回去還能賺？',
   focusByNode:{[button.last]:'KK',[co.last]:'AKs'},
-  intro:'17bb。你在 UTG 拿 K🔷Q🔷 開到 2bb，前面幾家都棄牌，BTN 加到 5bb，兩盲棄牌。你想知道推回去會被什麼牌跟注。往下查，BTN 只剩 KK 這一手，而且每次都跟。',
+  intro:'17bb。你在 UTG 拿 K🔷Q🔷 開到 2bb，UTG+1 到 CO 都棄牌，BTN 加到 5bb，兩盲棄牌。你想知道推回去會被什麼牌跟注。往下查，BTN 只剩 KK 這一手，而且每次都跟。',
   question:'只跟 KK 攤牌，KQs 的權益約 13.90%。為什麼你推 17bb 的原解 EV 卻比棄牌多 0.382bb？',
   feedback:'照著這一手 KK 算，推的確會大幅虧損。這筆帳和原解對不起來。先回到 BTN 面對開池的時候，看這個 5bb 平常有多罕見，再決定哪些數字能拿來練。',
   sections:[

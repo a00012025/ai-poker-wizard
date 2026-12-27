@@ -1,3 +1,4 @@
+import {priceToContinue} from '../../approach-returns.js';
 import nodes from '../../data.js';
 import {handClass} from '../../hand-classes.js';
 import {rate} from '../../third-weights.js';
@@ -15,6 +16,10 @@ export const share=(id,h)=>percent(offered(id,h).eq);
 export const kept=(id,h,k)=>round(offered(id,h).kept.find(x=>x.name===k)?.w??0);
 export const subtotal=(id,h,keep)=>round(offered(id,h).kept.reduce((sum,g)=>sum+(keep.includes(g.name)?g.w:0),0));
 export const weight=(id,h)=>round(offered(id,h).weight);
+export function priceShare(id){
+  const {cost,final}=priceToContinue(nodes[id]);
+  return percent(cost/final);
+}
 export const calls=(id,h)=>rate(id,'C',h);
 
 export const cutoff=(seat,table=17469)=>[12,13].map(d=>'ft-'+table+'-CO-'+seat+'-R'+d);

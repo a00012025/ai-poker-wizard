@@ -606,3 +606,17 @@ checkCharts('14/BTN/SB','A 0.3-combo JTo straight becomes a check-shove near-tie
   [2.524,2.524,2.524,2.48,2.518,2.538],
   [3.41,50,87.5,93.18,76.14,87.5]
 ]);
+
+test('J96 followed by 2c gives QT of hearts one more winning river than a pair of sixes with the flush draw',()=>{
+  const last=bySpot.get('100/UTG/HJ').at(-1);
+  const {board,hands}=last.riverStudy,hero=hands[0][0];
+  assert.equal(hero,'AhAd');
+  const wins=card=>riverOutcomes(board,hero,card).filter(r=>r.result===-1).map(r=>r.card);
+  for(const [hand,n,nonHearts] of [['QhTh',14,'K8'],['6h5h',13,'65']]){
+    const outs=wins(hand);
+    assert.equal(outs.length,n);
+    assert.equal(outs.filter(c=>c[1]==='h').length,8);
+    assert.ok(outs.filter(c=>c[1]!=='h').every(c=>nonHearts.includes(c[0])));
+    assert.ok(last.paragraphs.some(p=>p.includes(boardText(hand))&&p.includes(n+' 張')),hand);
+  }
+});

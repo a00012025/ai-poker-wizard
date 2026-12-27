@@ -69,6 +69,35 @@ test('Facing a small 4bet with JJ leaves a further decision and a different base
   assert.deepEqual(values(choice),[17.475,8.565,2.893,7.768,-.067,3.704]);
 });
 
+test('after the 100bb button shove, HJ folds both offsuit aces but calls every TT that raised to 21bb',()=>{
+  const l=read('jacks'),id='after100-HJ-BTN-jam-HJ',n=nodes[id];
+  const btn=nodes[n.parent],hj=nodes[btn.parent];
+  assert.equal(n.actor,'HJ');
+  assert.equal(n.line[0],'F-F-F-R2.3-F-R8-F-F-R21-RAI');
+  assert.equal(n.pot+79,202.5);
+  assert.equal(n.actions[1].jam,true);
+  assert.deepEqual([btn.hands.TT.freq.at(-1),btn.hands.JJ.freq.at(-1)],[0,.095]);
+  const hands=['88','99','TT','AJo','AQo','AKo'];
+  assert.deepEqual(hands.map(h=>n.hands[h].freq[1]),[.14167,1,1,0,0,1]);
+  assert.deepEqual(hands.map(h=>n.hands[h].reach),[.72,1.11,2.52,3.42,7.68,5.88]);
+  const raise=hj.actions.findIndex(a=>a.code==='R21');
+  for(const h of hands)assert.ok(hj.hands[h].freq[raise]>0,h);
+  assert.deepEqual(n.hands.TT.ev,[.033,2.588]);
+  const {controls}=lessonStudy(l);
+  const pos=controls.nodeIds.indexOf(id);
+  assert.ok(pos>=0);
+  assert.equal(controls.examples[pos],'TT');
+  const [ev,selection]=charts(l).slice(6);
+  assert.deepEqual(ev.rows.map(([label])=>label),hands);
+  assert.deepEqual(values(ev),[-.009,.289,2.555,-22.556,-22.694,10.702]);
+  assert.equal(ev.unit,'bb');
+  assert.equal(ev.colors,'call');
+  assert.deepEqual(values(selection),[49.57,39.25,49.98,34.13]);
+  assert.equal(selection.unit,'%');
+  assert.deepEqual(selection.colors,['fold',null,'fold',null]);
+  assert.match(selection.insight,/假設|試算/);
+});
+
 test('Identical 100bb prices against UTG+1 give different AKo mixes but near-identical chip payoffs',()=>{
   const l=read('next-seat'),[called,earned,flow,kept,share,compare]=charts(l);
   assert.equal(l.nodeIds[0],'br-d100-UTG+1-CO-2-R8-F-F-F-RAI');

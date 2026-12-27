@@ -871,6 +871,40 @@ def test_sb_reraise_needs_explicit_cold_decision_then_actual_bb_fold(
     assert not any(s.id in (BACK_BTN, COLD_BB) for s in q.schedule(scope="all"))
 
 
+@pytest.mark.parametrize(
+    "native,parent,valid",
+    [
+        (False, "ft-19254-BTN-SB-R2p1", True),
+        (False, "ft-19254-BTN", False),
+        (True, "ft-19254-BTN-SB-R2p1", False),
+    ],
+)
+def test_only_an_external_reply_can_link_to_the_sb_across_a_verified_bb_fold(
+    small_blind_raise, table, native, parent, valid
+):
+    from src.study.final_tables import FinalQueue
+
+    q = small_blind_raise
+    (cold,) = q.schedule(scope="return", decisions=[COLD_BB])
+    q.resolve(cold.task, _after_sb(table))
+    (back,) = q.schedule(scope="return", decisions=[BACK_BTN])
+    q.resolve(back.task, _after_sb(table, "BTN"))
+    base = q.output.copy()
+    key = BACK_BTN if native else "lesson-btn-vs-sb"
+    base[key] = {**base.pop(BACK_BTN), "parent": parent}
+    replay = FinalQueue([table], base, published=base if native else ())
+    replies = replay.schedule(scope="return", decisions=[key])
+    if not valid:
+        with pytest.raises(ValueError, match="Wrong return parent"):
+            list(replies)
+        return
+    (row,) = replies
+    assert row.status == "existing"
+    assert row.task.parent == parent
+    assert row.task.line == cold.task.line + "-F"
+    assert row.via == "ft-19254-BTN"
+
+
 @pytest.mark.parametrize("absent", ["all_folds", "hand_support", "complete_range"])
 def test_sb_return_cannot_infer_bb_folds_from_a_possible_line(
     small_blind_raise, table, absent

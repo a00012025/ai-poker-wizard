@@ -15,7 +15,7 @@ const boards=code=>[six,seven].flatMap((pair,i)=>pair.map(id=>[
 
 export const aceProtect=dealLesson(btn,'7h7d',[six[0],...seven,low,small,half],{
   id:'core-ace-protect',topic:'ip_blinds',
-  title:'50bb 的 A high 牌面幾乎全打，為什麼 77 比 KK 常下半池？',
+  title:'50bb 的 A high 牌面幾乎每手都下注，為什麼 77 比 KK 常下半池？',
   aim:'當整體下注頻率差不多，用價格和對方放棄的權益找出差別',
   tags:['翻牌','Chip EV','50bb','單 A 彩虹','SRP','BTN','BB','LJ','77','KK','保護'],
   replyStudy:{id:small,combo:'7h7d'},
@@ -23,7 +23,7 @@ export const aceProtect=dealLesson(btn,'7h7d',[six[0],...seven,low,small,half],{
   matchup:{depth:50,pot:'SRP',opener:'BTN',defender:'BB',role:'ip',family:'aceDry'},
   intro:'50bb，BTN 開 2.3bb，大盲跟。翻出 A❤️6🔷3☘️，大盲過牌。先給自己 7❤️7🔷，再換成 K❤️K🔷。如果兩手都要下注，你會想拿哪一手下得大一點？',
   question:'大盲有一手 K9o。假如對方打算棄牌，換成這兩手口袋對，哪一次你比較開心？',
-  feedback:'拿 KK 遇到 K9，翻到一張 9 通常還是你贏。拿 77 遇到 K9，下一張不論是 K 或 9，都有機會被反超。先看哪一個價格會把它打掉。',
+  feedback:'拿 KK 遇到 K9，轉牌來一張 9 通常還是你贏。拿 77 遇到 K9，下一張不論是 K 或 9，都有機會被反超。先看哪一個價格會把它打掉。',
   sections:[
     {
       title:'先比較兩個位置，兩張翻牌',
@@ -36,11 +36,11 @@ export const aceProtect=dealLesson(btn,'7h7d',[six[0],...seven,low,small,half],{
         '四列看起來一樣長。總下注頻率到了九成九，改比大小注才看得出位置差。','raise')
     },
     {
-      title:'同樣幾乎全打，哪個位置比較常下到半池？',
+      title:'同樣幾乎每手都下注，哪個位置比較常下到半池？',
       paragraphs:[
         '把下注拆開來。A63 上，LJ 有 66.36% 下 1.2bb，BTN 只有 38%。兩邊都有三成多選 2bb。再往上看一級，3.35bb 是底池的 55% 左右，差距一下就出來了。',
         'LJ 下這個尺寸的機會不到 1%，到了 BTN 變成五次裡大約一次。A72 也有很類似的現象。接下來只看 BTN，找一下哪幾手牌特別想把這一注放大。',
-        '如果你覺得大注要多放些強牌，可以先把 KK 和 77 擺在一起。對手手上只要沒有 A、兩對或暗三條，KK 幾乎都領先。77 除了怕這些牌，還輸給更大的口袋對。'
+        '如果你覺得大注要多放些強牌，可以先在 A63 上把 KK 和 77 擺在一起。對手手上只要沒有 A、兩對或暗三條，KK 幾乎都領先。77 除了怕這些牌，還輸給更大的口袋對。'
       ],
       chart:chart('所有手牌裡，有多少直接下 3.35bb？',()=>boards('R3.35'),
         '過牌也算在分母裡。差異在這個尺寸出現了幾次，兩個位置都能選擇同樣的下注金額。','raise')
@@ -61,7 +61,7 @@ export const aceProtect=dealLesson(btn,'7h7d',[six[0],...seven,low,small,half],{
       paragraphs:[
         '這次固定花色，拿 7❤️7🔷 和 K❤️K🔷 比。為了知道哪一手更需要對手棄牌，兩手都用常下的 2bb，先不讓價格影響結果。',
         '扣掉你的底牌，你拿 KK 時大盲的棄牌率約 41%，拿 77 時約 39%。第一眼看，KK 還打掉了比較多牌。',
-        '如果大盲拿原本會放棄的手牌免費看到河牌，能贏回多少？對上 KK，它們平均只能分走 3.70% 的底池。對上 77，卻能拿回 18.89%。大盲拿 K9o 就很容易想像，來張 K，對 77 是從落後變成領先，對 KK 卻讓對手成了暗三條。'
+        '如果大盲拿原本會放棄的手牌免費看到河牌，能贏回多少？對上 KK，它們平均只能分走 3.70% 的底池。對上 77，卻能拿回 18.89%。大盲拿 K9o 就很容易想像，轉牌來張 K，對 77 是從落後變成領先。對 KK 卻只剩最後一張 K 可發，發出來還讓對手成了暗三條。'
       ],
       chart:chart('大盲放棄的牌，原本有多少機會分走底池？',()=>[
         ...pockets.map(([label,h])=>[label+' 讓 BB 蓋',replyPercent(replyEquity(small,h).fold.share)]),

@@ -4,8 +4,8 @@ const potCases=['ft-17581-BTN-SB-R18','ft-17581-BTN-BB-R18'];
 const line={id:'f17581-BTN',calls:['SB','BB'],holdings:{BTN:'4s4d',SB:'AsAh',BB:'KcKd'},
   boards:['6s2h9hTdQc','6s2h9hTdKs','6s2h9hTd4h']};
 const pairs=['44','KQo','A4s','QTs'];
-const buttonPot=finalHand('button-pot','4s4d',[line.id,'f17250-BTN',...potCases],['BTN','SB','BB','26bb','13bb','18bb','主池','邊池'],{
-  focusByNode:{[potCases[0]]:'AA',[potCases[1]]:'KK'},
+const buttonPot=finalHand('button-pot','4s4d',[line.id,'f17250-BTN',...potCases,'return-17581-BTN-R18-C'],['BTN','SB','BB','26bb','13bb','18bb','主池','邊池'],{
+  focusByNode:{[potCases[0]]:'AA',[potCases[1]]:'KK','return-17581-BTN-R18-C':'KK'},
   title:'BTN 推 18bb，兩個盲位都跟。誰能收走最後 10bb？',
   intro:'千人 PKO 八人決賽桌，前五家都棄牌。你在 BTN 有 26bb，拿 4♠️4🔷，推到 18bb。小盲只有 13bb，大盲有 18bb。兩人要是都跟注全下，你有機會一次拿到兩筆賞金。',
   question:'如果小盲的 AA 贏了，他能把大盲一起淘汰嗎？大盲的底牌又要和誰比？',
@@ -25,7 +25,7 @@ const buttonPot=finalHand('button-pot','4s4d',[line.id,'f17250-BTN',...potCases]
     'KQo 推和開到 2bb 的差距很小，可能受收斂誤差影響。這裡先拿每次都會推的 44 練習分池。',ev,'jam'),
     step('分開看兩家的跟注，再練習兩家同時跟',[
       'BTN 推 18bb，小盲先決定要不要補 12.5bb，大盲還沒表態。小盲如果棄牌，輪到大盲再補 17bb。這兩個位置在各自的決定裡，AA、KK、QQ 都全跟。',
-      '大盲看到小盲已經跟，是另一個決定。不能把前面兩個跟注率直接相乘，當成三家攤牌的機率。以下先指定兩家都跟，練習籌碼怎麼分。',
+      '小盲已跟的時候，大盲整體跟注率從約 14.38% 降到 6.55%，KK 仍然每次都跟。以下固定小盲 AA、大盲 KK 練習分池。不能把小盲先跟的機率和小盲棄牌後大盲跟的機率相乘，當成三家攤牌的機率。',
     ],'PKO，小盲先回應，或小盲棄牌後大盲回應，跟注比棄牌多多少獎金 EV？',
     rows(potCases,['小盲先決定','小盲棄後大盲'],['AA','KK','QQ'],gain('C')),
     '兩個盲位都不可能淘汰 BTN。大盲若想爭小盲的賞金，前提是小盲先跟，而且大盲也跟。',ev,'call'),

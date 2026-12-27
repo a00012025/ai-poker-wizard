@@ -56,18 +56,18 @@ const replies=()=>replyEquity(overbet,tens);
 const parts=['fold','call','raise'];
 const labels=['棄牌','跟注','加注'];
 const answer=dealLesson(button,tens,[overbet,short,smallStack,middle,smallBet],{
-  id:'king-check-price',title:'大盲拿 A high 全棄，權益更低的 QJ 怎麼反而每次都跟注？',
+  id:'king-check-price',title:'大盲拿 A❤️6❤️ 每次都棄牌，權益更低的 Q🔷J❤️ 怎麼反而都跟？',
   tags:['Chip EV','50bb','30bb','20bb','BTN','BB','SRP','翻牌雙過','delayed c-bet','權益實現'],
   replyStudy:{id:overbet,combo:tens},
   focusByNode:{[overbet]:'QJo',[smallStack]:'QJo',[smallBet]:'QJo'},
   intro:'50bb，BTN 開 2.3bb，大盲跟。翻牌 K♠️7🔷2❤️ 雙方過，轉牌 9☘️ 大盲再過。BTN 拿 T🔷T☘️，這次打 7.6bb 進 6.1bb。',
   question:'大盲若拿兩張高牌，這一注希望他棄牌，還是更想要他跟？如果大盲拿 A❤️6❤️ 或 Q🔷J❤️，哪一手比較適合跟注？',
-  feedback:'從 BTN 的角度看，TT 可以讓一部分牌放棄反超的機會，也能讓一對 9 付出不小的價錢。換到大盲那邊，還得解釋為什麼看似夠賠率的 A high 會全棄。',
+  feedback:'BTN 拿 TT 打大注，能讓一些原本有機會反超的牌棄掉，也能向願意跟注的一對 9 收費。換你坐大盲，A❤️6❤️ 的權益明明高過跟注門檻，為什麼還該棄？',
   sections:[
     {title:'先把下注前後的價格算出來',paragraphs:[
       '只看 BTN 開池這桌。50bb 翻牌雙過以後，大盲在 9☘️ 約六成三再過。這組 TT 到了這裡，有約 96% 打 7.6bb。大盲要補 7.6bb，跟完底池 21.3bb，後面還留約 40bb。',
       '如果一跟就保證攤牌，至少要拿回 7.6 除以 21.3，約 35.7%。現在把自己放到大盲的位置，面對的是 BTN 所有會打這個大小的牌，還不知道他拿 TT。',
-      'Q🔷J❤️ 和 A❤️6❤️ 的攤牌權益都超過四成。只按這一道價格算，兩手都可以跟，而且 A high 還多一點。實際的決定卻是 QJ 每次都跟注，A6 全棄。'
+      'Q🔷J❤️ 和 A❤️6❤️ 的攤牌權益都超過四成。只按這一道價格算，兩手都可以跟，而且 A high 還多一點。原解裡大盲拿這組 QJ 每次都跟，拿這組 A6 每次都棄牌。'
     ],chart:chart('面對 BTN 7.6bb，假設跟完免費攤牌和實際跟注各值多少？',()=>
       [['QJ','QdJh'],['A6','Ah6h']].flatMap(([hand,c])=>checkDown([overbet],c).map(([,v],i)=>
         [hand+(i?' · 實際跟注':' · 免費攤牌'),v])),
@@ -87,18 +87,18 @@ const answer=dealLesson(button,tens,[overbet,short,smallStack,middle,smallBet],{
     riverStudy:{board:'Ks7d2h9c',seats:['BTN','BB'],hands:[pockets,['Ah6h','QdJh','7s6s','9s8d','2s2d']],initial:'Ad'}},
     {title:'A high 比較常領先，卻未必比較能把底池拿走',paragraphs:[
       '回到大盲。對手拿 K🔷8☘️ 時，A6 只有三張 A 能贏，QJ 有四張 T。對手拿 9♠️7❤️，A6 一張也沒有，QJ 仍然有四張，中了就是最大的順子。兩手面對強牌時，能改善到的程度不同。',
-      'A6 原本的權益有一部分來自領先 QJ、JT 等還沒中的牌。如果河牌落空，BTN 再打一大筆，拿 A high 想贏這部分，就得挑出一些很難跟的牌。QJ 補到 T，則能往收下一筆錢的方向打。',
+      'A6 原本的權益有一部分來自領先 QJ、JT 等還沒中的牌。這些牌河牌沒中，BTN 若再打大注詐唬，大盲得敢用 A high 跟注才贏得到。換成 QJ，河牌來 T 就有最大順子，還有機會再向 BTN 收一注。',
       '這是理解權益實現的一種方式。能確定的是原解把後續下注算進來，A6 跟注少賺很多。至於落在哪張河牌、被哪一手詐唬打掉，還沒有逐張河牌的行動解。'
     ],chart:chart('固定大盲底牌，BTN 這筆大注裡有多少手上拿 K？',()=>faces(['QdJh','Ah6h'],c=>
       share(range(overbet,c),r=>r.key.includes('K'))),
       '拿 QJ 其實更常遇到 K。不能把 QJ 能跟單純解釋成擋掉比較多強牌。')},
     {title:'把價格降下來，A6 還要放嗎？',paragraphs:[
       '換到 30bb，底池 5.7bb，BTN 只打 1.15bb。大盲這組 A6 約 94% 跟，QJ 除了跟以外，還有約 37% 直接加到 5.55bb。價格一變，多出防守的方式。',
-      '20bb 的另一桌，底池 5.5bb，BTN 打 4.55bb。A6 又全棄，QJ 則幾乎每次都跟注。這兩桌連後手和下注範圍都換了，差異不能全算在價錢上。',
+      '20bb 的另一桌，底池 5.5bb，BTN 打 4.55bb。大盲拿這組 A6 仍然每次都棄牌，拿這組 QJ 則幾乎每次都跟。這兩桌連後手和下注範圍都換了，差異不能全算在價錢上。',
       '實戰遇到 delayed c-bet，底池賠率可以先算。下一步就挑兩手都超過門檻的牌，分別發一張對方可能繼續打的河牌。哪一手還能再跟一街，又是哪一手能反過來收更多？'
     ],chart:chart('大盲拿 A❤️6❤️，三種實際價格下跟注比棄牌多賺多少？',()=>buttonPrices.map((id,i)=>
       [['20bb · 4.55bb','30bb · 1.15bb','50bb · 7.6bb'][i],gain(id,'Ah6h','C','F')]),
-      '30bb 跟小注的優勢也不大。大注讓一手原本權益足夠的 A high 要付出更高代價，這才是三桌可以一起練的部分。','call','bb')}
+      '30bb 跟小注也只比棄牌多賺一點。拿 A high 抓詐唬時，先算跟注門檻，再想想河牌還會遇到哪些難跟的大注。','call','bb')}
   ],
   transfer:'換成 50bb 的 CO 開池，一樣打 7.6bb。大盲還是拿 A6 跟 QJ，可以照抄這組棄、跟嗎？',
   resolution:'要先重建 CO 翻牌放過哪些牌、這一注又挑哪些牌。上面的跟注 EV 來自 BTN 這一桌。單挑底池一樣大，對手的範圍仍然可能不同。',

@@ -120,7 +120,7 @@ const response=['cold-11964-BTN-SB','cold-11943-BTN-SB'];
 const later=['160 人','152 人'],strips=['T9s','JTs'];
 const tenNine=field('ten-nine','Ts9s',[...first,...button,...response,'k11964-BB-SB','k11943-BB-SB'],['BTN','SB','BB','開池','補盲','K8o','JTs','96s','36bb'],{
   bountyStudy:{id:first[0],hand:'T9s',metric:'call'},
-  title:'小盲拿 T9s，BTN 棄了幾乎都加注，開 2bb 反而先跟',
+  title:'小盲拿 T9s，BTN 棄牌就常開到 3.5bb，BTN 開到 2bb 卻多半只跟',
   intro:'千人 PKO 剩 160 人。前面五家都棄，32bb 的 BTN 也棄。你在小盲有 36bb，拿 T♠️9♠️，幾乎每次都加到 3.5bb。大盲還有 34bb。把 BTN 拉回來開到 2bb，你接著卻有六成平跟。',
   question:'換成 J♠️T♠️，兩張牌都大一級，會不會更常再加到 6bb？',
   feedback:'先分清楚你想讓誰棄牌。BTN 還在，這次加注要過兩家。BTN 已經棄了，大盲有位置，但只剩他一人。',

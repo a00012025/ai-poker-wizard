@@ -102,7 +102,7 @@ const queen=tiny('third-queen','QcJc',[sevenAfter,sevenButton,sevenCO],['44','A9
   title:'7bb，CO 一跟，BTN 拿 QJs 少賺多少？換成 A9o 呢？',
   intro:'UTG+1 推 7bb，LJ、HJ 棄牌，CO 跟注。全桌都有 7bb，你在 BTN 拿 Q☘️J☘️。前面沒人跟時，這手每次都跟。現在原解改成四組都棄。',
   question:'如果 CO 跟了你還是跟，QJs 和 A9o 哪一手代價更大？',
-  feedback:'QJs 跟注只少賺 0.009bb，A9o 卻少賺 1.49bb。前一手接近打平，先找出後一手面臨的問題。',
+  feedback:'CO 已經跟了。此刻跟注和棄牌比，QJs 只少賺 0.009bb，A9o 卻少賺 1.49bb。前一手接近打平，先找出後一手面臨的問題。',
   sections:[
     step('兩個盲位都棄牌，你能爭多少？',[
       '全桌各有 7bb。UTG+1 推，沒人先跟，BTN 補 7bb，兩盲都棄牌，最後是 16.5bb。打平要約 42.42%。',
@@ -112,7 +112,7 @@ const queen=tiny('third-queen','QcJc',[sevenAfter,sevenButton,sevenCO],['44','A9
     '門檻是你要分到的底池份額。CO 已經跟了 7bb，輪到你也要拿出全部籌碼。','%'),
     step('QJs 在 CO、BTN 和多一個對手時',[
       '還沒有人跟注，先輪到 CO 拿 QJs。跟注和棄牌的 EV 顯示相同，原解跟 5.5%，約 0.22 組。CO 棄牌後，輪到 BTN 拿 QJs，四組全跟，多賺 0.028bb。',
-      '換成 CO 跟過 7bb，BTN 的 QJs 就全棄。跟注相對棄牌只從多賺 0.028bb 到少賺 0.009bb。兩次都是你在 BTN，換掉的只是 CO 的行動，後面一樣剩兩盲。',
+      '改成 CO 跟了 7bb，BTN 手上的四組 QJs 就都棄掉。跟注相對棄牌只從多賺 0.028bb 到少賺 0.009bb。CO 是否跟注，會讓你的跟注 EV 相差 0.037bb。兩次你都坐在 BTN，後面一樣剩兩盲。',
     ],'從 CO 先決定到 BTN 面對兩家，QJs 跟注相對棄牌的 EV',
     ()=>evRows([['輪到 CO',sevenCO],['CO 棄，BTN',sevenButton],['CO 跟，BTN',sevenAfter]],['QJs']),
     '這三次都要投入 7bb，跟注就已經全下。'),

@@ -245,3 +245,15 @@ test('flop equity figures end with a hand-specific observation instead of a blan
     seen.set(ending,id);
   }
 });
+
+test('UTG+1 small bet share uses the high-pair family denominator rather than AAJ or only bets',()=>{
+  const lesson=lessons.find(l=>l.id==='ring-three-jacks-under');
+  const [,family,board,small,large]=chartValues(lesson,1);
+  assert.equal(+(small+large).toFixed(2),family);
+  assert.notEqual(family,board);
+  const text=lesson.sections[1].paragraphs.join(' ');
+  const sentences=text.split(/[。？]/);
+  const aboutSmall=sentences.find(s=>s.includes(small.toFixed(2)+'%'));
+  assert.ok(aboutSmall?.includes(large.toFixed(2)+'%'));
+  assert.match(aboutSmall,/高疊牌面|整組|這一類/);
+});
