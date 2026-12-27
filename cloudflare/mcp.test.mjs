@@ -10,7 +10,7 @@ const baseCatalog={
   protocolVersions:['2025-11-25','2025-06-18'],
   tools:['get_coaching_guide','evaluate_hand','validate_hand','resolve_icm_spot','query_next_actions'].map(name=>({name})),
   resources:[{uri,mimeType:'text/html;profile=mcp-app'}],
-  contents:{[uri]:'<html>range</html>'}, guide:{workflows:{example:'evaluate_hand'}},
+  contents:{[uri]:'<html>range</html>'}, guide:{overview:{workflows:{example:[{tool:'evaluate_hand'}]}}},
 };
 
 async function fixture(t,database,catalog=baseCatalog,actor='42',ctx) {
@@ -69,7 +69,7 @@ test('authenticated MCP discovery, resource and local tools need no solver origi
   assert.deepEqual((await rpc('resources/list')).resources,catalog.resources);
   assert.deepEqual((await rpc('resources/read',{uri})).contents[0],
     {...catalog.resources[0],text:catalog.contents[uri]});
-  assert.deepEqual((await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent,catalog.guide);
+  assert.deepEqual((await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent,catalog.guide.overview);
   const payload={method:'tools/call',id:0,params:{name:'evaluate_hand',arguments:{hand:'AhKs'}}};
   assert.equal((await send(payload,{Authorization:''})).status,401);
   assert.equal((await send(payload,{Accept:'text/event-stream'})).status,406);
@@ -96,8 +96,23 @@ const strategy={
     source:{anyOf:[{type:'string',enum:['gtowizard','pokercoaching','bbz']},{type:'null'}]},
   }}},
   video:{name:'search_strategy_videos'},
-  workflows:{strategy_articles:[{tool:'search_strategy_articles'}],strategy_videos:[{tool:'search_strategy_videos'}]},
 };
+
+test('guide returns a single static topic with no unrelated content or prototype access',async t=>{
+  const step={tool:'search_strategy_videos',when:'video details'};
+  const guide={overview:{workflows:{strategy_videos:[{tool:step.tool}]}},
+    strategy_videos:{workflows:{strategy_videos:[step]}},completed_hand:{private:'other-section'}};
+  const {rpc,origin,hands}=await fixture(t,undefined,{...baseCatalog,guide,strategy});
+  const ask=args=>rpc('tools/call',{name:'get_coaching_guide',arguments:args});
+  assert.deepEqual((await ask({})).structuredContent,guide.overview);
+  assert.deepEqual((await ask({workflow:'strategy_videos'})).structuredContent,guide.strategy_videos);
+  for(const workflow of ['__proto__','constructor','wrong',[],42,'']){
+    const bad=await ask({workflow});
+    assert.equal(bad.isError,true);
+    assert.equal(bad.structuredContent,undefined);
+  }
+  assert.equal(origin.length+hands.length,0);
+});
 
 test('owner searches article metadata without a solver account or outbound user credentials',async t=>{
   const calls=[];
@@ -128,8 +143,6 @@ test('owner searches article metadata without a solver account or outbound user 
     return Response.json({result:{embedding:[0.4,-0.1]}});
   }};
   assert.deepEqual((await rpc('tools/list')).tools,[...baseCatalog.tools,strategy.tool,strategy.video]);
-  const guide=(await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent;
-  assert.deepEqual(guide.workflows.strategy_articles,strategy.workflows.strategy_articles);
   const search={name:'search_strategy_articles',arguments:{
     query:'ICM bubble',game_format:'mtt',source:'gtowizard',tags:['icm','bubble'],
     access:'do not send',embedding:[89],
@@ -202,8 +215,6 @@ test('verified Telegram users can discover and search articles without solver ac
     return Response.json({result:{embedding:[0.2,-0.3]}});
   }};
   assert.deepEqual((await rpc('tools/list')).tools,[...baseCatalog.tools,strategy.tool,strategy.video]);
-  const guide=(await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent;
-  assert.deepEqual(guide.workflows.strategy_articles,strategy.workflows.strategy_articles);
   const result=await rpc('tools/call',{name:'search_strategy_articles',arguments:{query:'ICM',game_format:'mtt'}});
   assert.equal(result.isError,false);
   assert.deepEqual(result.structuredContent.results,[hit]);
@@ -360,10 +371,21 @@ test('solver exceptions distinguish timeout and authorization without reflecting
   }
 });
 
+test('live text and study requests stop before requesting credentials or embeddings',async t=>{
+  const nodeTools=['parse_hand_text','analyze_text_hand'];
+  const tools=[...baseCatalog.tools,...nodeTools.map(name=>({name}))];
+  const {rpc,hands,origin}=await fixture(t,undefined,{...baseCatalog,tools,nodeTools,strategy,inPlay:'clock is on me'});
+  for (const name of [strategy.tool.name,strategy.video.name,...nodeTools]) {
+    const field=nodeTools.includes(name)?'text':'query';
+    const answer=await rpc('tools/call',{name,arguments:{[field]:'Clock is on me, BB vs SB'}});
+    assert.equal(answer.isError,true);
+    assert.match(answer.content[0].text,/post-session/i);
+  }
+  assert.equal(hands.length+origin.length,0);
+});
+
 test('authenticated video search reaches the private index without solver access',async t=>{
   const {rpc,hands,origin}=await fixture(t,undefined,{...baseCatalog,strategy});
-  const guide=(await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent;
-  assert.deepEqual(guide.workflows.strategy_videos,strategy.workflows.strategy_videos);
   const body={query:'泡沫期 BB 防守',game_format:'mtt',limit:1};
   const answer=await rpc('tools/call',{name:strategy.video.name,arguments:body});
   assert.equal(answer.isError,false);

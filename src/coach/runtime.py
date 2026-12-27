@@ -11,6 +11,9 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from src.coach import video
+from src.coach.context import RangeDetail, keep_range_view, requested_ranges
+from src.coach.mcp_menu import CoachMenu
+from src.post_session.eligibility import FINISH_HAND, in_play
 from src.coach.evidence import (
     FINAL_COACH_SYSTEM,
     MCP_STRATEGY_TOOLS,
@@ -19,11 +22,7 @@ from src.coach.evidence import (
 )
 from src.coach.prompts import _normalize_terms
 from src.solver.tree_policy import CHIPEV_TREES, unequal_stacks
-
-_FULL_RANGE_REQUEST_RE = re.compile(
-    r"(?:範圍|range|哪些(?:手)?牌|哪些\s*combo|combo\s*(?:範圍|range))",
-    re.I,
-)
+from src.strategy.learning_goal import standalone_topic, video_followup
 
 
 @dataclass(frozen=True)
@@ -45,6 +44,7 @@ class WorkflowDeps:
     mcp_call: Callable[..., Any] | None = None
     record_tool_call: Callable[..., Any] | None = None
     study_response: Callable[..., Any] | None = None
+    previous_turn: Callable[[int], tuple[str, str]] | None = None
 
 
 async def _record_tool_call(deps: WorkflowDeps, **payload) -> None:
@@ -62,12 +62,25 @@ async def _record_tool_call(deps: WorkflowDeps, **payload) -> None:
         )
 
 
-def hand_tool_args(name: str, args: dict, context: dict | None) -> dict:
+def _range_requested(node: dict, question: str) -> RangeDetail | None:
+    streets = requested_ranges(question)
+    street = node.get("street")
+    spot = node.get("spot")
+    if isinstance(spot, dict) and isinstance(board := spot.get("board", ""), str):
+        street = {0: "preflop", 6: "flop", 8: "turn", 10: "river"}.get(len(board))
+    if street is None:
+        return max(streets.values(), default=None)
+    return streets.get(street) if isinstance(street, str) else None
+
+
+def hand_tool_args(name: str, args: dict, context: dict | None, question: str = "") -> dict:
     """Pin coach navigation to the reviewed tree, leaving new hand analyses independent."""
+    spot = args.get("spot")
+    if name in MCP_STRATEGY_TOOLS and args.get("hand") and _range_requested(args, question):
+        args = dict(args, include_ranges=True)
     solution_size = (context or {}).get("solution_size")
     if solution_size not in ("single", "multi"):
         return args
-    spot = args.get("spot")
     if isinstance(spot, dict) and spot.get("mode_id") is not None:
         return args
     if isinstance(spot, dict) and spot.get("gametype", "MTTGeneral") in CHIPEV_TREES:
@@ -80,7 +93,7 @@ def hand_tool_args(name: str, args: dict, context: dict | None) -> dict:
     return args
 
 
-def _mcp_evidence(name: str, result: str) -> tuple[str, str]:
+def mcp_evidence(name: str, result: str, question: str) -> tuple[str, str]:
     """Keep the formatted strategy, not a second copy of every range cell."""
     data = json.loads(result)
     status = data.get("status", "error")
@@ -91,12 +104,13 @@ def _mcp_evidence(name: str, result: str) -> tuple[str, str]:
     lines = []
     if status == "offrange":
         lines.append("Exact combo 在這個節點沒有可用策略，只能參考整體範圍。")
+    if "action_ranges" in data:
+        keep_range_view(data, _range_requested(data, question))
     for key, label in (("summary", "整體策略"), ("hand_strategy", "手牌策略"), ("range", "範圍")):
         value = data.pop(key, None)
         if value:
             lines.append(f"{label}：{value}")
-    data.pop("action_ranges", None)
-    lines.append(json.dumps(data, ensure_ascii=False))
+    lines.append(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     return "\n".join(lines), "ok"
 
 
@@ -113,18 +127,34 @@ async def run_evidence_chat(
     tool_specs: list[Any] | None = None,
 ) -> str:
     """Keep the first completed coach reply and omit intermediate tool traffic from history."""
-    ctx = deps.get_hand_context(chat_id)
+    if in_play(user_text):
+        return FINISH_HAND
+    local = standalone_topic(user_text)
+    ctx = deps.get_hand_context(chat_id) if local in (None, "current_hand") else None
     if ctx is not None:
         ctx.pop("_followup_node_street", None)
 
-    lesson = await video.select_lesson(user_text, ctx, deps.study_response, usage_acc)
+    lesson = None
+    if local == "history" and deps.previous_turn and video_followup(user_text):
+        previous, answer = deps.previous_turn(chat_id)
+        if previous and not in_play(previous):
+            lesson = video.previous_lesson(previous, answer)
+            if lesson:
+                reply = video.source_reply(lesson)
+                deps.accept_history(chat_id, user_text, lesson["takeaway"])
+                return reply
+    if local in (None, "study"):
+        lesson = await video.select_lesson(user_text, ctx, deps.study_response, usage_acc)
     mode = video.response_mode(lesson, user_text)
-    if mode == "method" and video.wants_lesson(user_text, deps.study_response):
+    if mode == "method" and (ctx is None or video.wants_lesson(user_text, deps.study_response)):
         reply = video.teaching_reply(lesson, user_text)
         deps.accept_history(chat_id, user_text, lesson["takeaway"])
         return reply
 
-    if mode == "method":
+    if local and local != "current_hand":
+        hand_context = ""
+        history_text = deps.history_for_evidence(chat_id) if local == "history" else ""
+    elif mode == "method":
         # A fresh study question needs neither the last player's hand nor access to it.
         hand_context, history_text = "", ""
         ctx, user_id, tool_specs = None, None, None
@@ -138,27 +168,21 @@ async def run_evidence_chat(
     )
 
     specs = tool_specs or []
+    if local:
+        specs = [spec for spec in specs if (local == "records" and spec.requires_db)
+                 or (local == "lookup" and spec.name == "lookup_hand")]
     mcp_tools = (
         await deps.mcp_tools(user_id)
-        if user_id is not None and deps.mcp_tools and deps.mcp_call else []
+        if local in (None, "lookup") and user_id is not None and deps.mcp_tools and deps.mcp_call else []
     )
-    mcp_names = {tool["name"] for tool in mcp_tools}
-    # Keep the MCP names referenced by other MCP descriptions. The cached
-    # session tools take different parameters despite sharing two names.
-    aliases = {
-        f"session_{spec.name}": spec.name for spec in specs if spec.name in mcp_names
-    }
-    openai_tools = [
-        dict(spec.as_openai_tool(), name=f"session_{spec.name}")
-        if spec.name in mcp_names else spec.as_openai_tool()
-        for spec in specs
-    ] + mcp_tools
+    menu = CoachMenu(mcp_tools, user_text, session=specs, has_hand=bool(ctx), history=history_text)
+    mcp_names = menu.allowed
     question = f"對話歷史：\n{history_text}\n\n使用者問題：\n{user_text}\n\n"
     seen_calls: set[str] = set()
     tools_called = 0
     answer_options = dict(
         model=deps.model,
-        instructions=FINAL_COACH_SYSTEM,
+        instructions=FINAL_COACH_SYSTEM + menu.node_hint(),
         reasoning={"effort": deps.reasoning},
         text={"verbosity": "low"},
         max_output_tokens=deps.max_output_tokens,
@@ -168,7 +192,7 @@ async def run_evidence_chat(
     async def lookup(name, args):
         nonlocal tools_called
         if name in mcp_names:
-            args = hand_tool_args(name, args, ctx)
+            args = hand_tool_args(name, args, ctx, user_text)
         signature = (
             f"{name}:{json.dumps(args, ensure_ascii=False, sort_keys=True)}"
         )
@@ -181,12 +205,13 @@ async def run_evidence_chat(
             try:
                 if name in mcp_names:
                     raw = await deps.mcp_call(user_id, name, args)
-                    result, status = _mcp_evidence(name, raw)
+                    result, status = mcp_evidence(name, raw, user_text)
+                    menu.after(name, args, status)
                 else:
                     result = await deps.execute_tool(
                         chat_id,
                         user_text,
-                        aliases.get(name, name),
+                        menu.aliases.get(name, name),
                         args,
                         on_status=on_status,
                         user_id=user_id,
@@ -217,10 +242,11 @@ async def run_evidence_chat(
     request = {"input": question + bounded_context(hand_context)}
     if mode == "example":
         answer_options["instructions"] += video.GUIDANCE
-        request["input"] += video.lesson_evidence(lesson)
+        request["input"] += video.lesson_evidence(lesson, user_text, comparison=bool(ctx))
     rounds_left = deps.max_evidence_rounds
     while True:
         remaining = deps.max_tool_calls - tools_called
+        openai_tools = menu.visible()
         if rounds_left > 0 and remaining > 0 and openai_tools:
             request.update(tools=openai_tools, max_tool_calls=remaining, parallel_tool_calls=True)
         response = await deps.model_response(**answer_options, **request)
@@ -234,9 +260,9 @@ async def run_evidence_chat(
             answer, reference = await video.finish_reply(
                 answer, lesson, mode, user_text, deps.study_response, usage_acc,
             )
-            if reference and mode == "example" and not ctx and not tools_called:
-                answer = await video.check_application(
-                    answer, lesson, user_text, deps.study_response, usage_acc,
+            if mode == "example" and not ctx and not tools_called:
+                answer, reference = await video.check_application(
+                    answer, reference, lesson, user_text, deps.study_response, usage_acc,
                 )
             if not answer:
                 raise RuntimeError("Coach returned an empty answer")
@@ -255,6 +281,12 @@ async def run_evidence_chat(
                 })
                 continue
             name = call.name
+            if name not in {tool["name"] for tool in openai_tools}:
+                function_outputs.append({
+                    "type": "function_call_output", "call_id": call.call_id,
+                    "output": '{"status":"unavailable","reason":"Choose a listed tool or open the workflow first."}',
+                })
+                continue
             try:
                 args = json.loads(call.arguments or "{}")
                 if not isinstance(args, dict):
@@ -266,7 +298,8 @@ async def run_evidence_chat(
                 if (
                     name == "query_gto"
                     and args.get("position")
-                    and _FULL_RANGE_REQUEST_RE.search(user_text or "")
+                    and isinstance(args.get("street"), str)
+                    and args.get("street") in requested_ranges(user_text)
                 ):
                     # Preserve the user's range intent even when the coach
                     # also attaches ``hand`` for exact-combo grounding.  The

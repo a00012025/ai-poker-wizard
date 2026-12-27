@@ -1,13 +1,18 @@
 """Connect a poker session's authenticated tools and history to the coach."""
 import asyncio
+import base64
+import json
 import logging
 from functools import partial
+from types import SimpleNamespace
 
 from src.openai_parse_provider import accumulate_usage
 from src.solver import queries
+from src.strategy.learning_goal import requests_records
 from . import context as coach_context, data_tools
 from src.hands.card_display import cards_to_emoji
 from .runtime import WorkflowDeps
+from .tools import coach_tool_specs
 
 
 async def _notify(callback, message):
@@ -17,7 +22,23 @@ async def _notify(callback, message):
             await result
 
 
-async def _execute_coach_tool(
+def _private_chat(chat_id, user_id):
+    return type(chat_id) is int and chat_id > 0 and type(user_id) is int and user_id == chat_id
+
+
+def initial_record_tools(session, chat_id, user_id, question):
+    """A hand review can also use explicitly requested records from its own member pool."""
+    db = getattr(session, "db", None)
+    owner = getattr(getattr(db, "pool", None), "uid", None)
+    if not _private_chat(chat_id, user_id) or type(owner) is not int or owner != user_id:
+        return []
+    if not requests_records(question):
+        return []
+    specs = coach_tool_specs(bool(db), personal_only=getattr(db, "personal_only", False))
+    return [spec for spec in specs if spec.requires_db]
+
+
+async def execute_coach_tool(
     session,
     chat_id: int,
     user_text: str,
@@ -113,6 +134,8 @@ def queue_range_chart(
         ):
             return
         img = generate_range_grid(solution, position, title=title)
+        # A later session lookup supersedes an earlier MCP grid in the same reply.
+        getattr(session, "coach_charts", {}).pop(chat_id, None)
         session.pending_images.setdefault(chat_id, []).append((img, caption))
     except Exception as exc:
         session._logger.warning(
@@ -120,11 +143,53 @@ def queue_range_chart(
         )
 
 
-def coach_mcp(session):
+def coach_mcp(session, *, chat_id):
+    """Only a private Telegram turn can accept a solver image."""
     if hasattr(session, "coach_mcp"):
-        return session.coach_mcp
-    from . import mcp
-    return mcp
+        mcp = session.coach_mcp
+        if mcp is None:
+            return None
+    else:
+        from . import mcp
+
+    charts = getattr(session, "coach_charts", None)
+    if charts is not None:
+        charts.pop(chat_id, None)
+
+    def can_send(user_id):
+        return charts is not None and _private_chat(chat_id, user_id)
+
+    async def coach_tools(user_id):
+        tools = []
+        for tool in await mcp.coach_tools(user_id):
+            if tool["name"] == "query_range_chart":
+                if not can_send(user_id):
+                    continue
+                tool = dict(tool, description=(
+                    "Render a 13x13 solver range grid for any street. Telegram sends the last "
+                    "requested grid after the text reply. Use first_in_position for unopened spots. "
+                    "Postflop cells aggregate suits. Use query_spot_solution for exact combos or frequencies."
+                ))
+            tools.append(tool)
+        return tools
+
+    def receive_chart(text, encoded):
+        metadata = json.loads(text)
+        if metadata["status"] == "ok":
+            charts[chat_id] = metadata, base64.b64decode(encoded, validate=True)
+
+    async def call_tool(user_id, name, args):
+        if name != "query_range_chart":
+            return await mcp.call_tool(user_id, name, args)
+        if not can_send(user_id):
+            return '{"status":"unavailable"}'
+        # An explicit lookup supersedes older grids even if no image callback arrives.
+        # A successful callback replaces None. The next coaching turn clears it.
+        charts[chat_id] = None
+        session.pending_images.pop(chat_id, None)
+        return await mcp.call_tool(user_id, name, args, on_chart=receive_chart)
+
+    return SimpleNamespace(coach_tools=coach_tools, call_tool=call_tool)
 
 
 async def study_response(session, instructions, question, usage_acc):
@@ -139,14 +204,20 @@ async def study_response(session, instructions, question, usage_acc):
     return (response.output_text or "").strip()
 
 
-def workflow_deps(session) -> WorkflowDeps:
+def workflow_deps(session, *, chat_id: int | None = None) -> WorkflowDeps:
     def record(*, chat_id, **payload):
         if db := getattr(session, "db", None):
             return db.save_tool_call(
                 chat_id=chat_id, hand_id=getattr(session, "last_hand_ids", {}).get(chat_id), **payload,
             )
 
-    mcp = coach_mcp(session)
+    def previous_turn(chat_id):
+        turns = getattr(session, "histories", {}).get(chat_id, ())
+        if len(turns) >= 2 and turns[-2][0] == "user" and turns[-1][0] == "model":
+            return turns[-2][1], turns[-1][1]
+        return "", ""
+
+    mcp = coach_mcp(session, chat_id=chat_id)
     return WorkflowDeps(
         study_response=partial(study_response, session),
         get_hand_context=session.hand_contexts.get,
@@ -154,7 +225,8 @@ def workflow_deps(session) -> WorkflowDeps:
             session.hand_contexts.get(chat_id), getattr(session, "last_hand_ids", {}).get(chat_id, "unknown"),
         ),
         history_for_evidence=session._history_for_evidence,
-        execute_tool=partial(_execute_coach_tool, session),
+        previous_turn=previous_turn,
+        execute_tool=partial(execute_coach_tool, session),
         model_response=session._openai_response,
         mcp_tools=mcp.coach_tools if mcp else None,
         mcp_call=mcp.call_tool if mcp else None,

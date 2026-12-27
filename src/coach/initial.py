@@ -5,25 +5,31 @@ from functools import partial
 
 from src.coach import context as coach_context, video
 from src.coach.followups import extract_followups
-from src.coach.evidence import display_exact_cards
+from src.coach.evidence import bounded_context, display_exact_cards
 from src.coach.prompts import _normalize_terms, COACH_SYSTEM, INITIAL_COACH_SYSTEM, FOLLOWUP_REQUEST
-from src.coach.runtime import hand_tool_args
+from src.coach.runtime import hand_tool_args, mcp_evidence
+from src.coach.mcp_menu import CoachMenu
+from src.post_session.eligibility import FINISH_HAND, in_play
 
 
 async def _generate_answer(
     session, prompt: str, system: str, usage_acc: dict | None = None,
-    *, user_id: int | None, hand_context: dict,
+    *, user_id: int | None, hand_context: dict, question: str = "", chat_id: int | None = None,
 ) -> str:
-    """Let the coach choose additional MCP evidence within this user's session."""
-    from src.coach.session_tools import coach_mcp
+    """Let the coach choose solver and requested personal evidence for this hand."""
+    from src.coach.session_tools import coach_mcp, execute_coach_tool, initial_record_tools
 
-    mcp = coach_mcp(session)
+    mcp = coach_mcp(session, chat_id=chat_id)
     tools = await mcp.coach_tools(user_id) if user_id and mcp else []
+    records = []
+    if hand_context.get("hand") and not hand_context.get("no_hero_hand"):
+        records = initial_record_tools(session, chat_id, user_id, question)
+    menu = CoachMenu(tools, question, session=records)
     request = {"input": prompt}
     remaining = session.coach_max_tool_calls
     rounds = session.coach_max_evidence_rounds
     for step in range(rounds + 1):
-        available = tools if step < rounds and remaining > 0 else []
+        available = menu.visible() if step < rounds and remaining > 0 else []
         response = await session._openai_response(
             model=session.coach_narrator_model, instructions=system,
             text={"verbosity": "low"},
@@ -47,11 +53,20 @@ async def _generate_answer(
                     args = json.loads(call.arguments)
                 except (ValueError, TypeError):
                     args = None
-                if isinstance(args, dict):
-                    args = hand_tool_args(call.name, args, hand_context)
-                    result = await mcp.call_tool(user_id, call.name, args)
-                else:
+                if not isinstance(args, dict):
                     result = json.dumps({"status": "unavailable", "reason": "Supply arguments as a JSON object."})
+                elif call.name in menu.allowed:
+                    args = hand_tool_args(call.name, args, hand_context, question)
+                    raw = await mcp.call_tool(user_id, call.name, args)
+                    result, status = mcp_evidence(call.name, raw, question)
+                    menu.after(call.name, args, status)
+                else:
+                    try:
+                        result = bounded_context(await execute_coach_tool(
+                            session, chat_id, question, menu.aliases.get(call.name, call.name), args, user_id=user_id,
+                        ))
+                    except Exception:
+                        result = json.dumps({"status": "unavailable", "reason": "Personal records unavailable."})
             outputs.append({"type": "function_call_output", "call_id": call.call_id,
                             "output": result})
         request = {"input": outputs, "previous_response_id": response.id}
@@ -72,14 +87,19 @@ async def coach_hand(
 async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user_id=None, usage_acc=None):
     from src.coach.session_tools import study_response
 
-    # Range queries already include solver data and have no played decision.
-    nodes = [] if context.get("no_hero_hand") else coach_context.decision_evidence(context)
-    narrator_system = INITIAL_COACH_SYSTEM if nodes else COACH_SYSTEM
-    if nodes:
+    if in_play(user_text):
+        return FINISH_HAND
+    nodes = coach_context.decision_evidence(context, question=user_text)
+    played = bool(nodes) and not context.get("no_hero_hand")
+    narrator_system = INITIAL_COACH_SYSTEM if played else COACH_SYSTEM
+    if played:
         coaching_prompt += "\nparsed_hand=" + json.dumps(context.get("hand") or {}, ensure_ascii=False)
-        coaching_prompt += "\n" + "\n".join(nodes)
+    elif nodes and context.get("text_compact"):
+        coaching_prompt += "\n" + context["text_compact"]
     elif context.get("text"):
         coaching_prompt += "\n" + context["text"]
+    if nodes:
+        coaching_prompt += "\n" + "\n".join(nodes)
     for key in ("single_stack_note", "multiway_note"):
         if note := context.get(key):
             coaching_prompt += "\n" + note
@@ -88,10 +108,10 @@ async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user
     mode = video.response_mode(lesson, user_text, initial=True)
     if mode == "example":
         narrator_system += video.GUIDANCE
-        coaching_prompt += video.lesson_evidence(lesson)
+        coaching_prompt += video.lesson_evidence(lesson, user_text, comparison=True)
     raw = await _generate_answer(
         session, coaching_prompt, narrator_system, usage_acc,
-        user_id=user_id, hand_context=context,
+        user_id=user_id, hand_context=context, question=user_text, chat_id=chat_id,
     )
     answer, questions = extract_followups(display_exact_cards(_normalize_terms(raw)))
     answer, reference = await video.finish_reply(

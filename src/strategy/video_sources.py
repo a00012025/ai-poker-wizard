@@ -1,9 +1,12 @@
-"""Source checks for the curated pilot. The input archive stays read-only."""
+"""Source checks for the video library. The input archive stays read-only."""
 import json
 import re
+from collections import defaultdict
 from pathlib import Path
 
-from src.strategy.video_index import SOURCES, VIDEOS
+from src.strategy.video_index import SOURCES, TRANSCRIBED, VIDEOS
+from src.strategy.video_knowledge import KNOWLEDGE
+from src.strategy.video_library import lessons
 
 _TIMESTAMP = re.compile(r"^\s*\(?(?:(\d+):)?(\d{1,2}):([0-5]\d)\s*[:–—-]?\s+(.+?)\)?\s*$")
 
@@ -35,7 +38,26 @@ def youtube_chapters(page: str):
     return "missing", []
 
 
-def audit_archive(root: Path):
+def audit_captions(path: Path, duration: int, spans: list[tuple[int, int]]) -> int:
+    if not path.name.endswith(".en.vtt"):
+        raise ValueError(f"Expected English captions for {path.name}")
+
+    def timestamp(text):
+        h, m, s = text.split(":")
+        return int(h) * 3600 + int(m) * 60 + float(s)
+
+    cues = [(timestamp(a), timestamp(b)) for a, b in re.findall(
+        r"(?m)^(\d+:\d+:\d+\.\d+)\s+-->\s+(\d+:\d+:\d+\.\d+)", path.read_text(encoding="utf-8-sig"),
+    )]
+    if not cues or max(b for _, b in cues) > duration + 5:
+        raise ValueError(f"Check caption timing for {path.name}")
+    for start, end in spans:
+        if not 0 <= start < end <= duration or not any(a < end and b > start for a, b in cues):
+            raise ValueError(f"No English captions for span {start}–{end} in {path.name}")
+    return len(cues)
+
+
+def audit_archive(root: Path, local_english: Path | None = None):
     """Join by provider ID rather than a filename or release date."""
     files = {}
     for path in root.glob("*/metadata.json"):
@@ -43,16 +65,20 @@ def audit_archive(root: Path):
         url = ("https://www.youtube.com/watch?v=" + item["video_id"]
                if item["provider"] == "Youtube" else item["source_url"])
         files[url] = (path.parent, item)
+    spans = defaultdict(list)
+    for clip in VIDEOS:
+        for point in KNOWLEDGE[clip["key"]]:
+            spans[clip["date"]].append((point["at_sec"], clip["end_sec"]))
+    for lesson in lessons():
+        spans[lesson["date"]].append((lesson["at_sec"], lesson["end_sec"]))
     for date, (title, url, duration, _) in SOURCES.items():
         folder, item = files[url]
         if item["name"] != title or not (folder / item["video_file"]).is_file():
             raise ValueError(f"Media mismatch for {date}")
-        english, = (folder / name for name in item["subtitle_files"] if name.endswith(".en.vtt"))
-        starts = [int(h)*3600 + int(m)*60 + int(s) for h,m,s in re.findall(
-            r"(?m)^(\d+):(\d+):(\d+)\.\d+ -->", english.read_text(encoding="utf-8-sig"))]
-        if not starts or max(starts) > duration + 5:
-            raise ValueError(f"Check English caption timing for {date}")
-        for clip in VIDEOS:
-            if clip["date"] == date and not any(clip["start_sec"] <= t < clip["end_sec"] for t in starts):
-                raise ValueError(f"No English captions for {clip['key']}")
-        yield date, url, len(starts)
+        if date in TRANSCRIBED:
+            if local_english is None:
+                raise ValueError("Supply --local-english with the locally transcribed English sidecars.")
+            english = local_english / f"{date}.en.vtt"
+        else:
+            english, = (folder / name for name in item["subtitle_files"] if name.endswith(".en.vtt"))
+        yield date, url, audit_captions(english, duration, spans[date])

@@ -9,6 +9,85 @@ import re
 MAX_MESSAGE_LENGTH = 4096
 
 
+def _same_chart_node(location, params):
+    # Native ICM configurations store depth as text, while SpotQuery returns a number.
+    try:
+        depth = float(location.get("depth"))
+    except (TypeError, ValueError):
+        return False
+    return depth == params["depth"] and all(
+        location.get(key, "") == value for key, value in params.items() if key != "depth"
+    )
+
+
+async def _initial_range_charts(ctx, chat, requested):
+    """Resume automatic grids, skipping any node already supplied by the coach."""
+    hand = ctx.get("hand", {})
+    spots = ctx.get("hero_spots", [])
+    solved = [(spot, sol) for spot, sol in zip(spots, ctx.get("solutions", [])) if sol]
+    preflop_only = not hand.get("streets") and all(s.get("street") == "preflop" for s in spots)
+    if hand.get("no_hero_hand") or (ctx.get("is_icm") and not preflop_only):
+        solved = solved[-1:]
+    elif not preflop_only:
+        return
+    if not solved:
+        return
+
+    from src.hands.card_display import cards_to_emoji
+    from src.solver.range_image import generate_range_grid
+
+    if requested:
+        from src.post_session.live_gtow import SpotQuery
+
+        params, _ = SpotQuery.model_validate(requested["spot"]).provider_params()
+
+    hero_pos = hand.get("hero_position", "")
+    sent_count = ctx.get("_range_imgs_sent_count", 0)
+    for index, (spot, sol) in enumerate(solved[sent_count:], sent_count + 1):
+        solver_pos = spot.get("solver_hero_pos", hero_pos)
+        location = spot.get("params") or {}
+        if (requested and requested["position"] == solver_pos
+                and _same_chart_node(location, params)):
+            ctx["_range_imgs_sent_count"] = index
+            continue
+        label = spot.get("street", "").capitalize()
+        if preflop_only and spot.get("header"):
+            label = spot["header"].removeprefix("【").removesuffix("】")
+        title = f"{hero_pos} {label}"
+        if board := location.get("board"):
+            title += f" | {cards_to_emoji(board)}"
+        img = generate_range_grid(sol, solver_pos, title=title)
+        if img:
+            await chat.send_photo(photo=img, caption=f"📊 {title}")
+        ctx["_range_imgs_sent_count"] = index
+    ctx["_range_img_sent"] = True
+
+
+async def _send_range_charts(session, chat, log, label, *, requested_only=False):
+    """After text delivery, persist only the latest requested image until it is sent."""
+    try:
+        requested = None
+        charts = getattr(session, "coach_charts", {})
+        if chat.id in charts and charts[chat.id] is None:
+            return  # Never substitute an automatic grid for a failed lookup, even on retry.
+        chart = charts.pop(chat.id, None)
+        if requested_only and not chart:
+            return
+        if chart:
+            requested, png = chart
+            title = f"{requested['position']} {requested['resolved_depth_bb']:g}bb {requested['street'].capitalize()}"
+            session.pending_images[chat.id] = [(png, f"📊 {title}")]
+        ctx = None if requested_only else session.hand_contexts.get(chat.id)
+        if ctx and not ctx.get("_range_img_sent"):
+            await _initial_range_charts(ctx, chat, requested)
+        if pending := session.pending_images.get(chat.id):
+            png, caption = pending[-1]
+            await chat.send_photo(photo=png, caption=caption)
+            session.pending_images.pop(chat.id, None)
+    except Exception as exc:
+        log.warning("[%s] Range image failed (%s)", label, type(exc).__name__)
+
+
 def _format_for_telegram(text: str) -> str:
     """Convert LLM output to Telegram-compatible Markdown.
 

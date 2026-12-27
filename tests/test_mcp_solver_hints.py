@@ -8,6 +8,14 @@ from src.post_session.solution_search import SolutionSearch
 from src.post_session.worker_nodes import NodeTools
 
 
+def test_discovery_preserves_property_names_even_if_they_match_schema_annotations():
+    from src.post_session_mcp import _discovery_schema
+
+    fields = {"title": {"type": "string"}, "description": {"type": "integer", "minimum": 2}}
+    schema = {"$defs": {"SpotQuery": {"properties": fields, "required": list(fields)}}}
+    assert _discovery_schema(schema)["$defs"]["SpotQuery"]["properties"] == fields
+
+
 @pytest.mark.parametrize("tool,args,status,fragment", [
     ("query_next_actions", {"spot": SpotQuery(mode_id=4)}, "mode_mismatch", "mode_id"),
     ("query_range_chart", {"spot": SpotQuery()}, "no_solution", "advance_solver_node"),

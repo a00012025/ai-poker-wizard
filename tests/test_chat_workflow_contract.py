@@ -369,12 +369,208 @@ def test_coach_honors_explicit_catalog_tree_over_review_context():
     assert hand_tool_args("query_spot_solution", args, context) == args
 
 
+@pytest.mark.parametrize("name", ["query_hand_decision", "query_spot_solution"])
+def test_explicit_range_request_survives_an_mcp_lookup_with_an_exact_combo(name):
+    harness = Harness([_response(calls=[_call(name, {"hand": "As5s"})]), _response(text="done")])
+    workflow = _mcp_workflow(harness, [name], {"status": "ok", "range": "A5s"})
+    asyncio.run(run_evidence_chat(workflow, 1, "查這手 A5s 及全範圍。", user_id=42))
+    assert harness.recorded[0]["tool_args"] == {"hand": "As5s", "include_ranges": True}
+
+
+@pytest.mark.parametrize("question,expand", [
+    ("查这手 99 和对手的完整范围", True),
+    ("只看這手 99，不用列全範圍。", False),
+    ("只查這手 99，另外想學範圍優勢的概念", False),
+    ("Give me 99 only, no range chart", False),
+    ("Show me the calling range including 99", True),
+])
+def test_only_load_the_requested_range_for_the_hand(question, expand):
+    from src.coach.runtime import hand_tool_args
+
+    args = hand_tool_args("query_spot_solution", {"hand": "9c9h"}, {}, question)
+    assert args.get("include_ranges", False) is expand
+
+
+def test_new_mcp_workflow_only_activates_in_the_next_round_and_current_chat():
+    from src.post_session.guide import coaching_guide
+
+    guide, report = "get_coaching_guide", "query_aggregate_report"
+    tools = [guide, "query_spot_solution", report, "query_icm_pressure", "query_range_chart"]
+    harness = Harness([
+        _response(calls=[_call(guide, {"workflow": "board_comparison"}), _call(report, {}, "parallel")]),
+        _response(calls=[_call(report, {}, "valid")], response_id="report"),
+        _response(text="done"), _response(text="another hand"),
+    ], max_evidence_rounds=3)
+    workflow = _mcp_workflow(harness, tools, coaching_guide("board_comparison"))
+    for chat in (1, 2):
+        asyncio.run(run_evidence_chat(workflow, chat, "這手翻牌為什麼過牌？", user_id=42))
+    names = [{t["name"] for t in call["tools"]} for call in harness.model_calls]
+    assert names[0] == names[-1] == {guide, "query_spot_solution"}
+    entry = next(tool for tool in harness.model_calls[0]["tools"] if tool["name"] == guide)
+    routes = set(entry["parameters"]["properties"]["workflow"]["enum"])
+    assert {"overview", "evidence", "board_comparison", "spot_fields"} <= routes
+    assert routes.isdisjoint({"strategy_articles", "strategy_videos"})
+    assert names[1] == names[0] | {report}
+    assert [item["tool_name"] for item in harness.recorded] == [guide, report]
+    assert json.loads(harness.model_calls[1]["input"][1]["output"])["status"] == "unavailable"
+    assert not harness.executed
+
+
+@pytest.mark.parametrize("question,need,unused", [
+    ("For my notes I'd like a 13x13 chart of BB vs BTN at 20bb, chip EV.", "query_range_chart", "analyze_text_hand"),
+    ("實戰四人桌已經結束，轉成八人桌翻前行動要補幾個棄牌？", "normalize_preflop_node", "compare_action_ev"),
+    ("哪幾張轉牌最常讓 BB 領打？把所有可能的轉牌按領打頻率排。", "query_aggregate_report", "compare_action_ev"),
+    ("把剛才兩次決策都打分，改用多尺寸的解。", "analyze_text_hand", "advance_solver_node"),
+    ("還有 300 人，哪組籌碼最接近我這一桌？", "resolve_icm_spot", "query_range_breakdown"),
+    ("走到最接近四成池的那個選項，再看小盲會做什麼？", "advance_solver_node", "query_icm_pressure"),
+    ("九人桌籌碼 EV，能找到符合人數的原生解嗎？", "search_solver_solutions", "resolve_icm_spot"),
+    ("Can we find a true six-handed solution at 30bb?", "search_solver_solutions", "query_range_chart"),
+    ("昨天按鈕開 2bb，BB 跟，翻牌過過。先拆成每街動作，不用評分。", "parse_hand_text", "query_range_chart"),
+    ("我有拆好的座位與行動，手牌跟公牌有重複，能檢查哪裡記錯嗎？", "validate_hand", "query_aggregate_report"),
+    ("請將上一步核對過的完整牌譜逐街評分。", "analyze_structured_hand", "query_range_chart"),
+    ("昨晚大家 25bb，棄到我在 CO 拿 ATs 開 2bb，剩大盲跟，想看復盤。", "analyze_text_hand", "query_aggregate_report"),
+    ("How much EV would a bet lose compared with checking?", "compare_action_ev", "query_range_breakdown"),
+    ("只選 A 高和 K 高的翻牌，依最高張分兩組比較下注率。", "query_aggregate_report", "compare_action_ev"),
+    ("八人錦標賽昨天打完了，大家 25bb。我在 CO 拿 AdJd 開到 2bb，BB 跟，翻牌他過我打他棄。", "analyze_text_hand", "query_aggregate_report"),
+    ("先把五人桌已知的行動順序補到預設八人樹。", "normalize_preflop_node", "query_icm_pressure"),
+    ("14bb、23bb、51bb 能並排看每個深度的策略嗎？", "compare_solver_spots", "query_range_breakdown"),
+    ("將轉牌的過牌範圍按聽牌種類拆開", "query_range_breakdown", "query_aggregate_report"),
+    ("Help me compare the turn runouts across different cards", "query_aggregate_report", "query_icm_pressure"),
+    ("What is the EV of raising minus calling?", "compare_action_ev", "query_aggregate_report"),
+    ("Can I see the native heads-up trees for 20BB?", "search_solver_solutions", "query_range_chart"),
+    ("把昨天那手翻前頻率畫成 13×13 方格", "query_range_chart", "query_range_breakdown"),
+    ('用這個已解析的手牌分析每一次決策 {"hero_position":"BTN"}', "analyze_structured_hand", "query_aggregate_report"),
+    ('請按規則檢查我的匯入牌局有沒有硬錯 {"hero_position":"BTN"}', "validate_hand", "analyze_text_hand"),
+    ("比較各種翻牌的整體報表", "query_aggregate_report", "query_icm_pressure"),
+    ("比兩個決賽桌的 ICM 風險溢價", "query_icm_pressure", "query_aggregate_report"),
+    ("把這手翻牌的各個動作 EV 差列出來", "compare_action_ev", "query_range_chart"),
+])
+def test_specific_research_questions_need_no_discovery_round(question, need, unused):
+    harness = Harness([_response(text="done")])
+    workflow = _mcp_workflow(harness, ["get_coaching_guide", need, unused], {})
+    asyncio.run(run_evidence_chat(workflow, 1, question, user_id=42))
+    names = [tool["name"] for tool in harness.model_calls[0]["tools"]]
+    assert need in names and unused not in names
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("想學 H42 的轉牌決策，請附影片", {"query_ledger_summary", "query_gto", "query_spot_solution"}),
+    ("影片教學，按鈕二十個大盲沒人入池，哪些牌能全下？", {"query_ledger_summary", "query_gto", "query_spot_solution"}),
+    ("我的帳本近一個月哪些位置損失最多？", {"query_ledger_summary"}),
+    ("我的帳本近 28 天哪些位置損失最多？", {"query_ledger_summary"}),
+    ("查我的帳本，另外想學影片怎麼量化保護下注？", {"query_ledger_summary", "query_gto", "query_spot_solution"}),
+    ("統計我上週在 BB 防守幾次，再查這手轉牌的跟注 EV。", {"query_ledger_summary", "query_gto", "query_spot_solution"}),
+    ("我上週 BB 防守輸掉多少 EV？", {"query_ledger_summary"}),
+    ("Show my last week's win rate", {"query_ledger_summary"}),
+    ("今天台北天氣怎麼樣？", set()),
+    ("幫我把『今晚決賽桌直播延後半小時』翻成日文，口氣像社群小編。", set()),
+    ("謝謝你！", set()),
+    ("查我的統計，再分析這手的正確頻率", {"query_ledger_summary", "query_gto", "query_spot_solution"}),
+    ("我拿同花聽牌的勝率夠跟注嗎？", {"query_ledger_summary", "query_gto", "query_spot_solution"}),
+    ("我在大盲跟注後輸掉了，當時應該棄牌嗎？", {"query_ledger_summary", "query_gto", "query_spot_solution"}),
+])
+def test_standalone_chat_only_exposes_tools_that_can_supply_the_evidence(question, expected):
+    harness = Harness([_response(text="done")])
+    workflow = _mcp_workflow(harness, ["query_spot_solution"], {})
+    session = [_tool(), replace(_tool("query_ledger_summary"), requires_db=True)]
+    asyncio.run(run_evidence_chat(workflow, 1, question, user_id=42, tool_specs=session))
+    assert {tool["name"] for tool in harness.model_calls[0].get("tools", [])} == expected
+
+
+def test_video_followup_attaches_the_previously_used_lesson_even_if_it_was_not_first():
+    from src.strategy.videos import search_videos
+
+    question = "要怎麼判斷晚報名值不值得？"
+    first, *others = search_videos(question)
+    accepted = next(item for item in others if item["id"] == "2026-08-12-swBBxNXz@95")
+    harness = Harness()
+    workflow = replace(harness.deps, previous_turn=lambda chat_id: (question, accepted["takeaway"]))
+    followup = "這個可以附上影片嗎？"
+    reply = asyncio.run(run_evidence_chat(workflow, 5, followup))
+    assert accepted["reference_url"] in reply and first["reference_url"] not in reply
+    assert harness.accepted == [(5, followup, accepted["takeaway"])]
+    assert not harness.model_calls
+
+
+@pytest.mark.parametrize("question,history,hand", [
+    ("請把『昨晚打完決賽桌』翻譯成英文", False, False),
+    ("把你剛才的答案翻成英文", True, False),
+    ("請把前面那段翻成英文", True, False),
+    ("這個可以附上影片嗎？", True, False),
+    ("可以再給我推薦影片嗎？", True, False),
+    ("Can you translate your last reply into English?", True, False),
+    ("請把這手的策略翻譯成英文", True, True),
+    ("不談上一手，想學如何在 Trainer 專練花聽？", False, False),
+    ("不談上一手，單挑到轉牌池裡 16bb，兩邊各剩 42bb，對方都只跟的話兩街各打幾成池能剛好推完？", False, False),
+])
+def test_rewrites_and_detached_lessons_use_only_the_referenced_source(question, history, hand):
+    harness = Harness([_response(text="done")],
+                      contexts={1: {"hand": {"hero_position": "BTN", "hero_hand": "AhKh"}}})
+    workflow = _mcp_workflow(harness, ["query_spot_solution"], {})
+    asyncio.run(run_evidence_chat(workflow, 1, question, user_id=42, tool_specs=[_tool()]))
+    call, = harness.model_calls
+    assert ("history-1" in call["input"]) == history
+    assert ("AhKh" in call["input"]) == hand
+    assert not call.get("tools")
+
+
+@pytest.mark.parametrize("q,context,needed,hidden", [
+    ("列出一般 20bb BTN 開池範圍", None, {"query_spot_solution"}, {"query_gto", "get_progress", "lookup_hand"}),
+    ("翻牌我當時的跟注範圍是什麼？", {"hand": {"hero_hand": "AsKd"}},
+     {"query_gto", "query_coach_facts"}, {"get_training_plan", "lookup_hand"}),
+    ("幫我翻譯 5600279272 的手牌", None, {"lookup_hand"}, {"get_progress", "query_gto"}),
+    ("幫我翻譯 TM12345 的手牌", None, {"lookup_hand"}, {"get_progress", "query_gto"}),
+    ("請複盤 H3515", None, {"lookup_hand"}, {"get_progress", "query_gto"}),
+    ("我想學如何量化保護，順便查一下這週的訓練計畫。", None,
+     {"get_training_plan"}, {"query_gto", "lookup_hand"}),
+    ("教我量化保護，並看我最大的弱點。", None,
+     {"get_progress"}, {"lookup_hand"}),
+    ("本週我該練什麼，和過去相比有進步嗎？", None,
+     {"get_training_plan", "get_progress"}, {"query_gto"}),
+])
+def test_session_evidence_is_offered_only_for_a_matching_request(q, context, needed, hidden):
+    from src.coach.tools import coach_tool_specs
+
+    harness = Harness([_response(text="done")], contexts={1: context})
+    workflow = _mcp_workflow(harness, ["get_coaching_guide", "query_spot_solution"], {})
+    asyncio.run(run_evidence_chat(workflow, 1, q, user_id=42, tool_specs=coach_tool_specs(True)))
+    visible = {t["name"] for t in harness.model_calls[0]["tools"]}
+    assert needed <= visible and hidden.isdisjoint(visible)
+
+
+@pytest.mark.parametrize("db_enabled", [False, True])
+def test_requesting_more_help_can_open_personal_tools_only_if_already_authorized(db_enabled):
+    from src.coach.tools import coach_tool_specs
+
+    guide = "get_coaching_guide"
+    harness = Harness([_response(calls=[_call(guide, {})]), _response(text="done")], max_evidence_rounds=2)
+    workflow = _mcp_workflow(harness, [guide, "query_spot_solution"], {"status": "ok"})
+    asyncio.run(run_evidence_chat(workflow, 1, "可以多說一點嗎？",
+                                  user_id=42, tool_specs=coach_tool_specs(db_enabled)))
+    first, expanded = [{t["name"] for t in c["tools"]} for c in harness.model_calls]
+    assert "lookup_hand" not in first
+    assert ("lookup_hand" in expanded) == db_enabled
+
+
+def test_switching_to_personal_stats_leaves_the_hand_for_the_next_followup():
+    harness = Harness([_response(text="sample"), _response(text="hand")],
+                      contexts={1: {"hand": {"hero_position": "BTN", "hero_hand": "AhKh"}}})
+    workflow = _mcp_workflow(harness, ["query_spot_solution"], {})
+    session = [_tool(), replace(_tool("query_ledger_summary"), requires_db=True)]
+    for question in ("我上週 BB 防守輸掉多少 EV？", "那剛才這手 BTN 呢？"):
+        asyncio.run(run_evidence_chat(workflow, 1, question, user_id=42, tool_specs=session))
+    stats, replay = harness.model_calls
+    assert {t["name"] for t in stats["tools"]} == {"query_ledger_summary"}
+    assert "AhKh" not in stats["input"] and "history-1" not in stats["input"]
+    assert "AhKh" in replay["input"] and "query_spot_solution" in {t["name"] for t in replay["tools"]}
+
+
 def test_initial_coach_explains_malformed_mcp_arguments():
     from src.coach.initial import _generate_answer
 
     name = "query_next_actions"
     harness = Harness([_response(calls=[_call(name, ["private-input"])]), _response(text="done")])
-    workflow = _mcp_workflow(harness, [name], {})
+    workflow = _mcp_workflow(harness, [name, "get_coaching_guide", "query_aggregate_report"], {})
     session = SimpleNamespace(
         coach_mcp=SimpleNamespace(coach_tools=workflow.mcp_tools, call_tool=workflow.mcp_call),
         coach_max_tool_calls=2, coach_max_evidence_rounds=1,
@@ -382,6 +578,7 @@ def test_initial_coach_explains_malformed_mcp_arguments():
         _openai_response=workflow.model_response,
     )
     asyncio.run(_generate_answer(session, "hand", "system", user_id=42, hand_context={}))
+    assert "query_aggregate_report" not in {tool["name"] for tool in harness.model_calls[0]["tools"]}
     result = json.loads(harness.model_calls[1]["input"][0]["output"])
     assert "JSON" in result["reason"] and "private-input" not in result["reason"]
 
@@ -460,6 +657,13 @@ def test_an_explicit_lesson_keeps_its_verified_method_without_model_rewriting():
     "根據我的手牌紀錄，怎麼排複習順序？",
     "幫我找出我這個月最常犯的錯，怎麼排複習順序？",
     "我的翻牌下注頻率是多少？順便教我怎麼排複習順序。",
+    "統計我這個月小盲開池幾次，另外想學怎麼排複習順序。",
+    "查我上週的手牌，如何量化保護下注？",
+    "查上週手牌，並教我怎麼量化保護下注。",
+    "先查這手轉牌的 EV，再教我怎麼量化保護的價值，不只背答案。",
+    "先評剛才那把，再教我用沒看過的牌面驗收，不只是背答案。",
+    "為什麼小盲在不同深度要用不同大小開池？幫我對一下剛上傳那手是不是開太大。",
+    "翻牌過過之後，如何判斷轉牌適不適合領打？再查這手的轉牌 EV。",
 ])
 def test_implicit_lookup_keeps_the_hand_and_tools_before_the_requested_method(q):
     harness = Harness([_response(text="需要先核對這個節點。")], contexts={
@@ -474,6 +678,8 @@ def test_implicit_lookup_keeps_the_hand_and_tools_before_the_requested_method(q)
 @pytest.mark.integration
 @pytest.mark.parametrize("q", [
     "那河牌跟注要幾成勝率才打平？",
+    "那跟注的底池賠率是多少？",
+    "那這裡怎麼算跟注打平勝率？",
     "我河牌只贏詐唬，勝率要多少才打平？",
     "這手換到現金桌，底池賠率是多少？",
 ])
@@ -549,7 +755,7 @@ def test_a_coach_designed_exercise_is_separately_labeled_only_on_request(extra):
     ("賽後想問 Trainer 怎麼練兩個 EV 接近的選項", None, "我們先確認你在用哪個版本。"),
     ("我還在打，現在輪到我。Trainer 怎麼練兩個 EV 接近的選項", None, "請先完成牌局。\n[原片]"),
     ("昨天泡沫期 BB 防守", {"validation": {"user_warning": "手牌有誤"}}, "請先確認手牌。\n[原片]"),
-    ("牌局還沒完，BB 泡沫期如何防守？", {"hand": {"game_format": "mtt"}}, "先收桌。\n[原片]"),
+    ("牌局還沒完，BB 泡沫期如何防守？", {"hand": {"game_format": "mtt"}}, "請先完成牌局。"),
     ("泡沫期 BB 防守", {"hand": {"game_format": "unknown"}}, "賽制未確認。\n[原片]"),
     ("昨天賽後想問泡沫期 BB 防守", {}, "請先作答。\n[原片]"),
 ])
@@ -557,7 +763,9 @@ def test_unusable_or_uncited_material_leaves_no_reference(question, context, ans
     harness = Harness([_response(text=answer)], contexts={7: context})
     reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
     assert reply == answer.splitlines()[0]
-    if context or "還在打" in question:
+    if reply == "請先完成牌局。":
+        assert not harness.model_calls and not harness.executed
+    elif context:
         assert "影片教材" not in harness.model_calls[0]["input"]
 
 
@@ -781,6 +989,17 @@ def test_a_formula_question_without_input_values_keeps_the_verified_equation(q, 
     assert not harness.model_calls
 
 
+def test_an_icm_formula_uses_the_learners_prizes_without_copying_the_demo_price():
+    question = "ICM 棄牌後獎金 EV 是 100，跟贏變 120，跟輸剩 70，怎麼算跟注打平勝率？"
+    answer = "相對棄牌贏 20、輸 30，無平手打平需 30 ÷ (20 + 30) = 60%。"
+    harness = Harness([_response(text=answer + "\n[原片]")])
+    result = asyncio.run(run_evidence_chat(harness.deps, 7, question))
+    request, = harness.model_calls
+    assert "L ÷ (L + G)" in request["input"] and "66.7%" not in request["input"]
+    assert result.startswith(answer) and "原片 · " in result
+    assert "66.7%" not in result
+
+
 def test_mixed_answer_includes_a_requested_practice_variant_outside_history():
     harness = Harness([_response(text="原手應比較兩個下注尺寸。")])
     q = "先查這手的保護下注，再教我怎麼量化保護而且給一道練習。"
@@ -797,6 +1016,7 @@ def test_mixed_answer_includes_a_requested_practice_variant_outside_history():
     "試試另一個例子，請看 [原片]。", "估計可以賺九成底池。",
     "K4 的過牌比下注多 0.92bb。", "請查 [這裡](data:text/html,example)。",
     "這手建議跟注。", "此處求解器偏好全下。", "對手有十三張補牌。",
+    "遇到加注一概棄牌，這是影片沒說過的做法。", "聽越大越適合只跟，沒有例外。", "1 加注",
 ])
 def test_an_unhelpful_or_unverified_supplement_changes_neither_reply_nor_history(extra):
     async def choose(*args):
@@ -815,7 +1035,7 @@ def test_an_unhelpful_or_unverified_supplement_changes_neither_reply_nor_history
 @pytest.mark.parametrize("mixed", [True, False])
 def test_only_a_verified_omission_earns_a_reference_after_the_answer(mixed):
     original = "先看有位置時過牌能保留多少權益。"
-    addition = "固定點數與尺寸，把各花色的下注 EV 減掉它自己的過牌 EV，再排序。"
+    addition = "用各花色組合的下注 EV 減去自己的過牌 EV"
     harness = Harness([_response(text=original)], contexts={
         7: {"hand": {"hero_hand": "Kd4d", "hero_position": "HJ"}, "private": "private material"},
     })
@@ -823,8 +1043,10 @@ def test_only_a_verified_omission_earns_a_reference_after_the_answer(mixed):
     async def study(instructions, payload, usage):
         assert "private material" not in payload + instructions
         assert "history-7" not in payload + instructions
-        assert original in payload and "1.26" in instructions + payload
-        return addition
+        assert original in payload and addition in instructions
+        # Selecting a missing step needs no worked example, link, or solver prompt.
+        assert "1.26" not in instructions + payload and "https://" not in instructions
+        return "1"
 
     reply = asyncio.run(run_evidence_chat(replace(harness.deps, study_response=study), 7, q, tool_specs=[_tool()]))
     request, = harness.model_calls
@@ -833,5 +1055,56 @@ def test_only_a_verified_omission_earns_a_reference_after_the_answer(mixed):
     assert ("history-7" in request["input"]) == mixed
     assert "1.26" not in request["input"]
     assert reply.startswith(original) and reply.index(addition) < reply.index("原片 · ")
+    assert "若改成能跟全下" in reply
     assert "1.26" not in reply and "2097" not in harness.accepted[0][2]
     assert harness.accepted == [(7, q, original)]
+
+@pytest.mark.parametrize("question,needed", [
+    ("不談上一手，請查我的帳本，最近一週哪些失誤最貴？", "get_progress"),
+    ("不談上一手，幫我看 H3515 的河牌", "lookup_hand"),
+    ("不談上一手，請用 solver 查 BTN 二十個大盲的開池範圍。", "query_spot_solution"),
+])
+def test_resetting_the_hand_preserves_the_requested_source(question, needed):
+    from src.coach.tools import coach_tool_specs
+
+    harness = Harness([_response(text="done")], contexts={1: {"hand": {"hero_hand": "AhKh"}}})
+    workflow = _mcp_workflow(harness, ["get_coaching_guide", "query_spot_solution"], {})
+    asyncio.run(run_evidence_chat(workflow, 1, question, user_id=42, tool_specs=coach_tool_specs(True)))
+    call, = harness.model_calls
+    assert "history-1" not in call["input"] and "AhKh" not in call["input"]
+    names = {tool["name"] for tool in call.get("tools", [])}
+    assert needed in names and "query_gto" not in names
+
+def test_manual_node_examples_are_only_sent_when_solver_is_available():
+    import re
+
+    def examples(tools):
+        harness = Harness([_response(text="done")])
+        asyncio.run(run_evidence_chat(_mcp_workflow(harness, tools, {}), 1, "想核對翻牌可用動作", user_id=42))
+        text = harness.model_calls[0]["instructions"]
+        return [json.loads(item) for item in re.findall(r'\{[^{}]*"effective_bb"[^{}]*\}', text)]
+
+    assert not examples([])
+    assert len(examples(["get_coaching_guide", "query_spot_solution"])) == 2
+
+
+@pytest.mark.parametrize("question,prior,expected", [
+    ("好，照剛才說的走下一步。", "我想走最接近的下注分支。", "advance_solver_node"),
+    ("那分組結果呢？", "想要依最高張分組研究翻牌報表。", "query_aggregate_report"),
+    ("那其他分母呢？", "我想拆跟注裡的各種聽牌比例。", "query_range_breakdown"),
+    ("How about those two?", "Compare the EV of betting against checking.", "compare_action_ev"),
+    ("Can I see the two side by side?", "", "compare_solver_spots"),
+    ("再換新問題，請查按鈕的首入策略。", "我想看範圍圖和上週的帳本。", None),
+])
+def test_short_followups_can_reuse_the_last_solver_workflow_but_not_private_scopes(question, prior, expected):
+    from src.coach.tools import coach_tool_specs
+
+    harness = Harness([_response(text="done")])
+    candidates = {"advance_solver_node", "query_aggregate_report", "query_range_breakdown",
+                  "compare_action_ev", "compare_solver_spots", "query_range_chart"}
+    tools = ["get_coaching_guide", "query_spot_solution", *sorted(candidates)]
+    deps = replace(_mcp_workflow(harness, tools, {}), history_for_evidence=lambda _: prior + " 上週的帳本")
+    asyncio.run(run_evidence_chat(deps, 1, question, user_id=42, tool_specs=coach_tool_specs(True)))
+    offered = {t["name"] for t in harness.model_calls[0]["tools"]}
+    assert offered & candidates == ({expected} if expected else set())
+    assert "query_ledger_summary" not in offered

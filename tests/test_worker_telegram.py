@@ -286,7 +286,17 @@ def test_ingest_redelivery_wakes_existing_job_without_second_admission():
         for _ in range(2):
             assert asyncio.run(run(pool, env, service, event("/ingest", 21))) == {"kind": "ingest"}
     assert pool.admissions == 1
-    assert len(service.calls) == 1
+    # Incremental imports notify only after the worker finds new hands.
+    assert not service.calls
+
+
+def test_live_command_rejects_pending_action_before_discarding_the_preface():
+    pool, service = Pool(), Service()
+    pool.uid = 42
+    action = event("/live 現在輪到我\nEff 50bb hero bb Qd7d call")
+    assert not asyncio.run(run(pool, env, service, action))
+    assert not pool.pending and not pool.state
+    assert "完成牌局" in service.calls[0][1]["text"]
 
 
 def test_invalid_live_payload_does_not_renew():
@@ -397,7 +407,7 @@ def test_timing_separates_concurrent_deliveries_and_keeps_failed_send(monkeypatc
     import sys
     from src.worker_hands import dispatch
 
-    monkeypatch.setitem(sys.modules, "_tools", SimpleNamespace(TOOLS=[], GUIDE=""))
+    monkeypatch.setitem(sys.modules, "_tools", SimpleNamespace(TOOLS=[]))
 
     class SQL:
         async def openMember(self, key, uid):

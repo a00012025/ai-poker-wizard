@@ -1,6 +1,18 @@
 import pytest
 
 
+@pytest.mark.parametrize("query", [
+    "怎麼看一手牌是不是適合拿來 squeeze 的阻擋牌？",
+    "翻前怎麼看一手牌是不是適合拿來 squeeze 的阻擋牌？",
+    "怎麼看一手牌是不是適合拿來擠壓全下的阻擋牌？",
+])
+def test_squeeze_blocker_is_not_a_river_bluff_catcher(query):
+    from src.strategy.videos import search_videos
+
+    hit = search_videos(query, limit=1)[0]
+    assert hit["at_sec"] == 879 and hit["reference_url"].endswith("5hPtmftNxTg&t=879s")
+
+
 @pytest.mark.parametrize("line,stacks,at", [
     ("F-F-R2-F-F-C", [None, None, 28, None, None, 15], 1222),
     ("F-F-R2-F-F-C", [None, None, 15, None, None, 28], 1331),
@@ -128,7 +140,7 @@ def test_busted_preflop_line_cannot_suggest_a_flop_pressure_example():
     ("想練四張牌的 PLO，雙花 AA 在翻前被 3bet 怎麼打？", None),
     ("大盲守完，翻牌 973 雙方都過，轉牌掉 2，這裡換我先下注的邏輯是什麼？", 'probe'),
     ("對方 flop turn 連開兩槍，我沒位置，想知道哪些牌適合在第二條街 check raise。", 'turn-xr'),
-    ("同花聽牌在河牌沒中，要挑哪些組合拿來三槍詐唬？", None),
+    ("同花聽牌在河牌沒中，要挑哪些組合拿來三槍詐唬？", "2025-07-02@618"),
     ("對手下的注碼在解樹裡根本沒有，賽後要怎樣研究這一手？", 'wrong-size'),
     ("打 cash 翻牌一次發三張黑桃，有沒有這種牌面的打法整理？", 'monotone'),
     ("最近一直輸，怎麼調整 bankroll 和降級標準？", None),
@@ -149,10 +161,8 @@ def test_busted_preflop_line_cannot_suggest_a_flop_pressure_example():
     ("PKO 開賽前想先弄懂，賞金池跟一般獎金池各分多少、最後冠軍自己的賞金歸誰？", None),
     ("看 solver 的各種 flop 彙總數據時，哪些東西值得記在筆記裡？", 'reports'),
     ("翻牌跟了一槍，轉牌我過牌他又打，想學這時候怎麼選加注的牌。", 'turn-xr'),
-    ("對手翻牌和轉牌都跟了，我在按鈕怎麼決定河牌要不要再打一槍？", None),
     ("打賞金賽想跟短碼的 all in，怎麼把 bounty 折成籌碼算進去？", 'pko'),
     ("有沒有講常規桌 monotone flop 的課？這類牌面我一直搞不懂。", 'monotone'),
-    ("我想看一般現金桌翻牌三張不同花色又有對子的例子。", None),
     ("明明都是抓雞牌，為什麼手裡有沒有某一張花色會影響我該不該跟？", 'bluff-blockers'),
     ("我是短籌碼，離錢圈只差兩名，要怎麼理解這時候冒的風險？", 'risk'),
     ("進錢圈後剩 8bb 坐在 UTG，想背一張推牌表，有範圍可以看嗎？", None),
@@ -184,13 +194,12 @@ def test_busted_preflop_line_cannot_suggest_a_flop_pressure_example():
     ("一般 MTT 跟 PKO 快上決賽桌，按鈕 35bb 面對 CO 開池的打法有何不同？", 'pko-ft'),
     ("現金桌 BTN 翻牌過回來，BB 轉牌拿到白板怎麼打 probe bet？", None),
     ("錦標賽想研究河牌 3bet 池抓詐的阻擋牌，有 ICM 的例子嗎？", None),
-    ("想找 PLO 四張牌的單色翻牌下注尺寸教學。", None),
     ("PKO 翻牌後三人池，有人直接推，轉牌要不要為了人頭再打邊池？", None),
     ("有 GTO Wizard AI 剛發表時的功能介紹影片嗎？", None),
     ("GTO Trainer 哪個訂閱方案能解鎖無限練習？", None),
     ("我這手還沒打完，泡泡期 CO 開池我大盲被 cover，快告訴我要不要跟！", None),
     ("正在打 PKO，前面短碼剛推，剩十秒，幫我決定要不要隔離。", None),
-    ("現金桌 100bb 按鈕對大盲，想看 river 過牌加注怎麼配 bluff。", None),
+    ("現金桌 100bb 按鈕對大盲，想看 river 過牌加注怎麼配 bluff。", "2023-06-07@2632"),
     ("有沒有專門教 MTT 翻前 HJ 面對 BB 3bet 要用哪些牌 4bet 的影片？", None),
     ("我在打的這手還有十秒，泡沫期 CO 推了，我大盲被 cover 拿 AQ 要跟嗎？", None),
     ("還坐在桌上，剛翻出三張同花，我該下多少？請馬上回答。", None),
@@ -206,7 +215,6 @@ def test_busted_preflop_line_cannot_suggest_a_flop_pressure_example():
     ("我正在打牌，泡沫期 BB 防守怎麼做", None),
     ("泡沫期 BB 防守還沒作答", None),
     ("MTT", None),
-    ("MTT 河牌抓詐阻擋牌", None),
     ("Chip EV 大盲防守", None),
     ("泡沫期 BB 防守，但我在打衛星賽", None),
 ])
@@ -233,10 +241,36 @@ def test_youtube_auto_label_and_incomplete_page():
     assert youtube_chapters("consent") == ("missing", [])
 
 
+def test_caption_audit_uses_only_english_and_requires_matching_span(tmp_path):
+    from src.strategy.video_sources import audit_captions
+
+    zh = tmp_path / "video.zh.vtt"
+    zh.write_text("WEBVTT\n\n00:00:15.000 --> 00:00:18.500\nwrong language\n")
+    en = tmp_path / "video.en.vtt"
+    en.write_text("WEBVTT\n\n00:00:02.500 --> 00:00:07.000\nfirst\n")
+    with pytest.raises(ValueError, match="span"):
+        audit_captions(en, 20, [(14, 18)])
+    with pytest.raises(ValueError, match="English"):
+        audit_captions(zh, 20, [(14, 18)])
+    assert audit_captions(en, 20, [(3, 6)]) == 1
+    with pytest.raises(ValueError, match="timing"):
+        audit_captions(en, 1, [(0, 1)])
+
+
 def test_clip_contract():
     from src.strategy.video_index import VIDEOS, SOURCES, EXCLUDED
+    from src.strategy.video_library import lessons
+
     assert not EXCLUDED.keys() & {v["date"] for v in VIDEOS}
-    assert {v["date"] for v in VIDEOS} == SOURCES.keys() - EXCLUDED.keys()
+    published = list(lessons())
+    assert len(SOURCES) == len({url for _, url, *_ in SOURCES.values()}) == 437
+    assert {v["date"] for v in VIDEOS + published} == SOURCES.keys() - EXCLUDED.keys()
+    assert len({point["id"] for point in published}) == len(published)
+    for point in published:
+        assert 0 <= point["at_sec"] < point["end_sec"] <= SOURCES[point["date"]][2]
+        assert point["game_format"] in ("", "cash", "mtt", "plo", "spins", "sng")
+        assert all(point[field] for field in ("concept", "takeaway", "example", "application", "boundary", "tags"))
+        assert "anchor" not in point
     assert len({v["key"] for v in VIDEOS}) == len(VIDEOS)
     for clip in VIDEOS:
         _, url, duration, _ = SOURCES[clip["date"]]
@@ -245,10 +279,29 @@ def test_clip_contract():
         assert clip["context"] and clip["tags"] and clip["title"]
 
 
-@pytest.mark.parametrize("query", ["泡沫期 BB 防守現在要決定", "currently playing, BB defense on bubble", "明明是現金桌卻講泡沫期 BB 防守", "泡沫期轉牌 BB 防守", "turn probe 4bet pot"])
+@pytest.mark.parametrize("query", ["泡沫期 BB 防守現在要決定", "currently playing, BB defense on bubble", "明明是現金桌卻講泡沫期 BB 防守"])
 def test_reject_live_or_conflicting_context(query):
     from src.strategy.videos import search_videos
     assert not search_videos(query)
+
+
+def test_four_bet_probe_can_only_use_the_matching_pot_and_line():
+    from src.strategy.videos import search_videos
+
+    hits = search_videos("turn probe 4bet pot")
+    assert hits[0]["date"] == "2021-12-15"
+    assert all({"turn", "probe-bet", "4bet-pot"} <= set(hit["tags"]) for hit in hits)
+    assert "翻牌" in hits[0]["example"] and "過牌" in hits[0]["example"]
+
+
+def test_short_blind_evidence_distinguishes_folding_from_a_break_even_open():
+    from src.post_session.study_tools import video_results
+
+    title = "開池前按身後盲位的有效籌碼比較牌型"
+    item, = video_results(title, "mtt", concept="short-blind@302", include_example=True)["results"]
+    # At 7:35 the second table displays A3o's chosen action EV.
+    assert "A3o" in item["example"] and "棄牌" in item["example"]
+    assert "98s" in item["example"] and "0.09bb" in item["example"]
 
 
 @pytest.mark.parametrize("query,key,anchor", [
@@ -398,7 +451,7 @@ def test_teaching_sources_exclude_launch_announcements():
     original = {SOURCES[v["date"]][1] for v in VIDEOS if v["key"] not in PRINCIPLES}
     principles = {SOURCES[v["date"]][1] for v in VIDEOS if v["key"] in PRINCIPLES}
     assert len(original) == 20 and len(principles - original) == 56
-    assert set(EXCLUDED) == {"2023-07-20", "2026-05-12"}
+    assert {"2021-01-14", "2021-06-07", "2021-12-23"} <= set(EXCLUDED)
     assert not {v["date"] for v in VIDEOS} & EXCLUDED.keys()
 
 
@@ -471,6 +524,20 @@ def test_generic_phrases_do_not_trigger_trainer_or_mindset_lessons(question):
     from src.strategy.videos import search_videos
 
     assert search_videos(question) == []
+
+
+@pytest.mark.parametrize("query,required", [
+    ("正勝率玩家，給定每百手標準差，怎麼模擬不同樣本的虧損機率？", {"variance", "sample-size"}),
+    ("同樣買入數，怎麼理解資金管理中破產機率對勝率與波動的敏感度？", {"risk-of-ruin"}),
+    ("神秘賞金決賽桌大碼按鈕為什麼小開和推都用？", {"mystery-bounty", "final-table"}),
+    ("晚報名的好處在 PKO、普通賽與衛星賽有何不同？", {"late-registration"}),
+    ("對手轉牌跟得緊，河牌是不是就不該打第三槍詐唬？", {"triple-barrel", "river"}),
+])
+def test_new_topics_must_name_the_mechanism_in_the_first_lesson(query, required):
+    from src.strategy.videos import search_videos
+
+    first, = search_videos(query, limit=1)
+    assert required <= set(first["tags"])
 
 
 @pytest.mark.parametrize("question,anchor", [
@@ -634,10 +701,212 @@ def test_tell_the_learning_objective_from_a_shared_board_tool_or_stage(query, an
 
 
 def test_catalog_distinguishes_the_two_catchers_in_the_same_river_spot():
-    from src.strategy.videos import concept_catalog
+    from src.strategy.videos import search_videos, preview
 
-    entry, = [row for row in concept_catalog() if "抓詐的雙向阻擋效應" in row["concepts"]]
-    assert all(hand in entry["context"] for hand in ("AQo", "AKo", "65s"))
+    entry, = search_videos("河牌抓詐", concept="抓詐的雙向阻擋效應")
+    assert all(hand in preview(entry)["scope"] for hand in ("AQo", "AKo", "65s"))
+
+
+def test_river_barrel_after_two_calls_keeps_the_button_as_bettor():
+    from src.strategy.videos import search_videos
+
+    hit, = search_videos("對手翻牌和轉牌都跟了，我在按鈕怎麼決定河牌要不要再打一槍？", limit=1)
+    assert {"river", "triple-barrel"} <= set(hit["tags"])
+    assert "按鈕" in hit["example"] or "BTN" in hit["example"]
+
+
+@pytest.mark.parametrize("query,game,tags", [
+    ("我想看一般現金桌翻牌三張不同花色又有對子的例子。", "cash", {"paired-board", "flop"}),
+    ("MTT 河牌抓詐阻擋牌", "mtt", {"river", "bluff-catching", "blockers"}),
+    ("想找 PLO 四張牌的單色翻牌下注尺寸教學。", "plo", {"monotone", "flop", "bet-sizing"}),
+    ("泡沫期轉牌 BB 防守", "mtt", {"bubble", "turn", "blind-defense"}),
+])
+def test_previously_uncovered_examples_are_actually_in_scope(query, game, tags):
+    from src.strategy.videos import search_videos
+
+    hit, = search_videos(query, limit=1)
+    assert hit["game_format"] == game and tags <= set(hit["tags"])
+    if game == "cash":
+        assert "彩虹" in hit["example"] or len(set(hit["example"]) & set("♠♥♣♦")) >= 3
+
+
+def test_known_chapter_title_recovers_the_right_principle_without_changing_format():
+    from src.post_session.study_tools import video_results
+
+    title = "同花起手牌的平均頻率會掩蓋花色差異"
+    item, = video_results(title, limit=1)["results"]
+    assert item["concept"] == title
+    assert not video_results(f"我正在打牌，{title}", concept=item["id"])["results"]
+
+
+def test_every_published_title_reopens_its_own_evidence_in_both_mcp_steps():
+    from src.post_session.study_tools import video_results
+    from src.strategy.video_index import VIDEOS
+    from src.strategy.video_knowledge import KNOWLEDGE
+    from src.strategy.video_library import library
+    from src.strategy.videos import video_lesson
+
+    lessons = [video_lesson(clip, point) for clip in VIDEOS for point in KNOWLEDGE[clip["key"]]]
+    for lesson in lessons + list(library().points):
+        title, game = lesson["concept"], lesson["game_format"] or None
+        choices = video_results(title, game)["results"]
+        assert [choice["id"] for choice in choices] == [lesson["id"]], title
+        detail, = video_results(title, game, concept=lesson["id"])["results"]
+        assert detail["reference_url"] == lesson["reference_url"]
+
+
+def test_a_topic_tag_is_not_a_substitute_for_the_limit_in_the_preview():
+    from src.post_session.study_tools import video_results
+
+    title = "同花起手牌的平均頻率會掩蓋花色差異"
+    choice, = video_results(title, limit=1)["results"]
+    assert "study-methods" not in choice["scope"]
+    risk = video_results("MTT 短碼進錢圈前後的轉折", "mtt", limit=1)["results"][0]
+    assert risk["scope"].startswith("MTT ") and "MTT MTT" not in risk["scope"]
+    assert "花" in choice["scope"] or "K7s" in choice["scope"]
+    material, = video_results(title, concept=choice["id"], include_example=True)["results"]
+    assert not {"key", "date", "tags", "terms", "anchor"} & material.keys()
+    assert material["application"] and "K7s" in material["example"]
+
+
+def test_search_can_use_a_learners_words_without_exposing_the_index_text():
+    from src.strategy.video_library import LessonIndex
+    from src.strategy.video_query import parse_query
+
+    point = dict(game_format="", concept="判讀混合下注", tags=["study-methods"],
+                 context="翻牌下注，逐個花色拆解牌格", example="K7s",
+                 takeaway="同一牌類內可能有不同策略。", reference_url="test",
+                 terms=["How to unpack suited combo averages", "為什麼整格有顏色卻有一種花色不打"])
+    index = LessonIndex([point])
+    suggestion, = index.find(parse_query("How do I unpack suited combo averages?", ""), 1)
+    assert suggestion["concept"] == point["concept"] and "terms" not in suggestion
+    assert not index.find(parse_query("Where can I buy a new keyboard?", ""), 1)
+
+
+def test_archive_search_distinguishes_range_middle_from_the_strongest_hands():
+    from src.strategy.videos import search_videos, is_video_reference
+
+    hit, = search_videos("盲位互打，怎麼從勝率分布圖分開看中段跟頂端的優勢？", "cash", 1)
+    assert hit["at_sec"] == 1095 and hit["end_sec"] == 1244
+    assert "百分位" in hit["takeaway"] and "AT6" in hit["example"]
+    assert is_video_reference(hit["reference_url"])
+    assert not is_video_reference(hit["reference_url"] + "0")
+
+
+@pytest.mark.parametrize("question, game, concept, evidence", [
+    ("三家看翻牌，兩家過牌，偷一槍跟單挑差在哪？", None, "兩人都棄", "棄"),
+    ("cash 的紅線下滑怎麼查？", "cash", "非攤牌", "死錢"),
+    ("FT 短碼怎麼把下一輪盲注壓力算進去？", "mtt", "盲注", "等待"),
+    ("懷疑大盲對按鈕常 3bet，如何評估小樣本夠不夠增加 4bet 詐唬？", None, "樣本", "代價"),
+    ("單挑現金桌河牌，純抓詐的跟注勝率如何換算對手的詐唬與價值組合比？", "cash", "詐唬占比", "2B"),
+    ("How do I compare my tracker's EV with the solver's EV?", "cash", "追蹤器", "投入"),
+    ("How do I review downswings across different stakes?", "cash", "下風期", "級別"),
+    ("旋風賽翻牌中對加卡順，這種聽牌想打大注有什麼考量？", "spins", "卡順", "中對"),
+    ("盲位互打，小盲補齊後大盲常加注卻很少 3bet，強牌該走哪條線？", "cash", "少 3bet", "跛入誘加"),
+    ("盲戰小盲跛入，強牌對大盲太常加注又不 3bet 怎麼剝削？", "cash", "少 3bet", "跛入誘加"),
+    ("決賽桌盲戰，大盲十盲怕出局時，小盲還適合補齊設陷阱嗎？", "mtt", "設陷阱", "免費看翻牌"),
+])
+def test_retrieve_the_specific_mechanism_even_when_a_broader_rule_matches(question, game, concept, evidence):
+    from src.post_session.study_tools import video_results
+
+    offer, = video_results(question, game, limit=1)["results"]
+    assert concept in offer["concept"]
+    lesson, = video_results(question, game, concept=offer["id"], include_example=True)["results"]
+    assert evidence in lesson["takeaway"] + lesson["example"] + lesson["application"]
+
+
+def test_calling_does_not_mean_calling_an_all_in():
+    from src.strategy.videos import search_videos
+
+    q = "When my opponent bets a lot with strong hands, how do I adjust my bluffing and calling ranges?"
+    assert all(hit["key"] != "shove-threshold" for hit in search_videos(q))
+
+
+def test_pre_flop_spelling_cannot_retrieve_a_flop_example():
+    from src.strategy.video_query import parse_query
+
+    tags = parse_query("How does pre-flop ICM risk change a 3-bet reshove?", "mtt").tags
+    assert "preflop" in tags and "flop" not in tags
+
+
+@pytest.mark.parametrize("question, game, evidence", [
+    ("為什麼高風險溢價有時會讓人少開池，卻更常對 3bet 反推？", "mtt", "反推"),
+    ("How can I plan when to move down after taking a shot at higher stakes?", "cash", "試打"),
+    ("翻牌全範圍過牌後，能不能認為大盲很弱？", "cash", "整段範圍"),
+    ("大盲翻牌全部過牌，我能排除他有強牌嗎？", "cash", "整段範圍"),
+])
+def test_opening_study_question_finds_the_decision(question, game, evidence):
+    from src.post_session.study_tools import video_results
+
+    hit, = video_results(question, game, limit=1)["results"]
+    assert evidence in hit["concept"]
+
+
+def test_a_separate_lesson_in_the_same_turn_does_not_inherit_the_first_decision():
+    from src.coach.video import lesson_for_turn
+    from src.post_session.study_tools import video_results
+
+    topic = "另外想學現金桌翻牌全範圍過牌後，能不能認為大盲很弱？"
+    q = "先查這手 CO 對 SB 在河牌的 EV，" + topic
+    context = {"hand": {"game_format": "mtt", "hero_position": "CO"}}
+    choice, = video_results(q, limit=1)["results"]
+    assert choice["id"] == lesson_for_turn(q, context)["id"] == "2025-12-03@1938"
+    for prefix in ("這手還沒打完，", "不要影片，"):
+        assert not video_results(prefix + q)["results"]
+        assert lesson_for_turn(prefix + q, context) is None
+
+
+@pytest.mark.parametrize("text", [
+    "購物車放棄率上升，想做 A/B test 比較網頁按鈕位置，樣本數要怎麼抓？",
+    "幫我把『今晚決賽桌直播延後半小時』翻成日文，口氣像社群小編。",
+    "Translate this into Spanish for an announcement: final table and bubble play",
+    "我還在這場的休息時間，等等回去坐小盲。找盲打盲教學，下一手就要用。",
+])
+def test_poker_words_in_translation_or_ongoing_play_do_not_open_the_library(text):
+    from src.post_session.study_tools import video_results
+
+    assert not video_results(text)["results"]
+
+
+def test_a_method_cannot_describe_an_unplayed_street_of_this_hand():
+    from src.coach.video import lesson_for_turn
+
+    q = "請先查這手的 EV，再教我這手翻牌全範圍過牌後能不能認為大盲很弱？"
+    hand = {"game_format": "cash", "preflop_actions": "F-F-F-R2-F-F", "hero_position": "BTN"}
+    assert lesson_for_turn(q, {"hand": hand}) is None
+
+
+def test_specialist_material_requires_the_game_and_survives_both_mcp_steps():
+    from src.post_session.study_tools import video_results
+
+    q = "旋風賽怎麼按翻牌最高牌研究大盲防守？"
+    offer, = video_results(q, "spins", 1)["results"]
+    detail, = video_results(q, "spins", concept=offer["id"])["results"]
+    assert detail["game_format"] == "spins" and detail["at_sec"] == 2834
+    assert not video_results(q, "cash", concept=offer["id"])["results"]
+    assert not video_results(q[3:], concept=offer["id"])["results"]
+    assert all(c["id"] != offer["id"] for c in video_results(q[3:])["results"])
+
+
+def test_pot_limit_omaha_does_not_leak_to_a_holdem_request_with_a_pasted_id():
+    from src.post_session.study_tools import video_results
+
+    title = "PLO 最強牌常換手，位置值多少"
+    candidate, = video_results(title, "plo", limit=1)["results"]
+    assert not video_results(title, "cash", concept=candidate["id"])["results"]
+    assert not video_results(title.removeprefix("PLO "), concept=candidate["id"])["results"]
+
+
+def test_no_ante_heads_up_sit_and_go_cannot_supply_a_tournament_pot():
+    from src.post_session.study_tools import video_results
+
+    q = "單挑跛入遇大額隔離為何小口袋對仍能平跟"
+    assert not video_results(q, "mtt")["results"]
+    assert not video_results(q)["results"]
+    choice, = video_results(q, "sng")["results"]
+    lesson, = video_results(q, "sng", concept=choice["id"], include_example=True)["results"]
+    assert "無前注" in choice["scope"] and "14 BB" in lesson["example"]
+    assert choice["id"] in {p["id"] for p in video_results("HU SnG " + q)["results"]}
 
 
 def test_value_raise_material_covers_opponents_continuation_after_a_loose_open():
@@ -647,3 +916,99 @@ def test_value_raise_material_covers_opponents_continuation_after_a_loose_open()
     assert hit["key"] == "pko-ft"
     assert "跟注" in hit["application"] and "弱牌" in hit["application"]
     assert "99" in hit["example"]
+
+
+def test_bundled_index_recovers_the_same_lessons_without_the_source_queries(tmp_path):
+    import json
+    from src.strategy.video_library import LessonIndex, build_snapshot, lessons
+    from src.strategy.video_query import parse_query
+
+    source = tmp_path / "video_lessons.jsonl"
+    examples = [dict(date="2021-01-08", at_sec=at, end_sec=at+60, game_format="",
+                     concept=concept, tags=["flop", "equity-distribution"],
+                     context="翻牌勝率分布圖", example="翻牌", takeaway="比較範圍",
+                     terms=[phrase]) for at, concept, phrase in [
+        (90, "整體", "whole range frequencies"),
+        (200, "中段", "middle percentile equity buckets"),
+        (320, "頂端", "nut equity buckets"),
+    ]]
+    source.write_text("".join(json.dumps(p) + "\n" for p in examples))
+    index = LessonIndex(lessons(source))
+    snapshot = build_snapshot(source)
+    source.unlink()
+    assert b"middle percentile equity buckets" not in snapshot
+    bundled = LessonIndex.from_snapshot(snapshot)
+    study = parse_query("Show middle percentile equity buckets", "")
+    hits = bundled.find(study, 3)
+    assert hits[0]["at_sec"] == 200
+    assert hits == index.find(study, 3)
+    assert hits[0]["reference_url"] in bundled.urls
+    assert bundled.titles["中段"] == hits[0]
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("有大盲前注，輪到我坐 BB 面對 min open，怎麼算自己跟注的價錢？", {"ante", "pot-odds"}),
+    ("20 顆想練 resteal，為什麼反推會挑同花小 A 而放掉兩張大牌？", {"reshove", "blockers"}),
+    ("MTT 從五十盲縮到二十，前位開小口袋對跟同花連張哪個要先砍？", {"implied-odds", "open-raise"}),
+    ("三家看翻牌最後講話，兩個都敲，偷一槍跟單挑池差在哪裡？", {"multiway", "fold-equity"}),
+    ("我在後面 check back，轉牌對方又敲，補打一槍跟翻牌就打有什麼差？", {"delayed-c-bet"}),
+    ("大盲跟完翻牌，哪些轉牌開始會先領打？", {"turn", "donk-bet"}),
+    ("FT 短碼要不要等跳獎，怎麼算下一輪盲注的壓力？", {"future-game-simulation"}),
+    ("從 MTT 跳去打 6max cash，為什麼抽水重就少平跟？", {"rake", "preflop"}),
+    ("現金桌的紅線往下、藍線往上，這樣就是太常棄嗎？", {"redline"}),
+    ("週日開太多桌，常常按習慣出牌，怎樣找能專心的桌數？", {"multi-tabling", "psychology"}),
+    ("對手 3bet 很兇，如何判斷小樣本夠不夠拿來多做 4bet 詐唬？", {"sample-size", "exploit"}),
+])
+def test_learning_questions_find_the_decision_mechanism_in_the_shortlist(question, expected):
+    from src.post_session.study_tools import video_results
+    from src.strategy.videos import search_videos
+
+    ids = {m["id"] for m in video_results(question)["results"]}
+    assert any(expected <= set(m["tags"]) and m["id"] in ids for m in search_videos(question))
+
+
+@pytest.mark.parametrize("q, unrelated", [
+    ("小盲面對後位短碼全下，後面大盲籌碼更深，什麼條件適合再推隔離或只平跟？", {"limped-pot"}),
+    ("大盲跟完翻牌，轉牌沒中卻先領打。通常哪類轉牌讓主動權換邊？", {"probe-bet"}),
+])
+def test_a_prior_call_or_shove_rules_out_examples_from_a_different_line(q, unrelated):
+    from src.strategy.videos import search_videos
+
+    items = search_videos(q)
+    assert items and all(not unrelated.intersection(r["tags"]) for r in items)
+    assert any({"turn", "donk-bet"} <= set(r["tags"]) or "isolation" in r["tags"] for r in items)
+
+
+@pytest.mark.parametrize("text", [
+    "打神祕賞金，現在會抽到多少要怎麼用剩餘賞金分布估值？",
+    "神秘賞金賽只剩一個大信封，如何換算跟全下門檻？",
+])
+def test_progressive_bounties_cannot_answer_remaining_envelope_distributions(text):
+    from src.post_session.study_tools import video_results
+
+    assert video_results(text)["status"] == "no_results"
+
+
+@pytest.mark.parametrize("question,game,mechanism", [
+    ("Facing a small bet, why might a stronger kicker make a thin value raise less profitable than calling?",
+     "cash", "弱踢腳"),
+    ("In position covering the opener, why might I flat more strong hands on the bubble than with a quarter of the field left?",
+     "mtt", "覆蓋開池者"),
+    ("大盲對槍口跟對 BTN 的 pot odds 一樣，防守範圍卻不同。差在翻後有多難打嗎？",
+     "mtt", "開池位置"),
+    ("兩份求解策略用的尺寸和比例差很多，設定和收斂條件要怎麼對？", None, "接近均衡"),
+    ("我翻牌在後位 check back，轉牌對手又敲，這時延遲下注跟翻牌就打的考量差在哪？",
+     "mtt", "第二次過牌"),
+    ("錦標賽翻前再加注尺寸落在求解器兩個選項之間，怎麼比較相鄰分支和判斷跟注策略能否沿用？",
+     "mtt", "驗證直覺"),
+    ("接近錢圈且有極短碼，中碼被小盲大碼全下施壓，如何估計大盲跟注的額外獎金風險？",
+     "mtt", "跟注全下的門檻"),
+])
+def test_comparison_candidates_cover_what_actually_changes(question, game, mechanism):
+    from src.post_session.study_tools import video_results
+
+    choices = video_results(question, game)["results"]
+    selected = next((hit for hit in choices if mechanism in hit["concept"]), None)
+    assert selected, choices
+    lesson, = video_results(question, game, concept=selected["id"])["results"]
+    assert not {"terms", "vocabulary"} & lesson.keys()

@@ -33,6 +33,9 @@ async def replay():
             return nullcontext(self)
 
         async def fetchrow(self, sql, *args):
+            if "analysis_snapshots" in sql and (snapshot := dict(database).get("analysis_snapshots")):
+                assert args == (self.uid,)
+                return dict(snapshot, expected_json=None)
             return None
 
         async def fetchval(self, sql, *args):
@@ -110,6 +113,13 @@ async def replay():
         names = {t["name"] for t in calls[0]["tools"]}
         assert "lookup_hand" in names and "query_ledger_summary" in names and "get_progress" in names
 
+    # Without a saved session the translator still needs the last reviewed hand.
+    calls.clear()
+    await turn({"text": "請把上一手翻譯成英文。"})
+    translation, = calls
+    assert "H3515" in translation["input"] and "AsQs" in translation["input"]
+    assert not translation.get("tools") and "reply_markup" not in messages[-1]
+
     # A matching post-session question should get one playable recommendation,
     # without feeding the resource back to the model on the next turn.
     clip = "https://app.gtowizard.com/coaching/previous?video_id=1e9a562b-7981-4fb0-93c9-735328cc0607"
@@ -122,6 +132,14 @@ async def replay():
     assert "BB Defense Near the Bubble" not in calls[-1]["input"]
     assert "影片教材" not in calls[-1]["input"]
     assert clip not in json.dumps(messages[-1])
+
+    for pending in ({"text": "現在輪到我，用 single size"},
+                    {"photo": [{"file_id": "large"}], "caption": "時間快到了，現在輪到我"}):
+        calls.clear()
+        messages.clear()
+        await turn(pending, reviewed)
+        assert not calls and len(messages) == 1, "pending action triggered analysis"
+        assert "完成牌局" in messages[0]["text"] and "reply_markup" not in messages[0]
 
     calls.clear()
     database.clear()
@@ -141,6 +159,7 @@ else:
     import pytest
 
     @pytest.mark.integration
+    @pytest.mark.chat_contract
     def test_private_text_photo_and_cold_followup(tmp_path):
         subprocess.run([sys.executable, "-B", "-S", str(Path(__file__).resolve())],
                        cwd=tmp_path, env={}, check=True)

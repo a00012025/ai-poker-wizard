@@ -100,7 +100,7 @@ _TOOLS = (
                 "include_range": {
                     "description": "問題在問完整 range、哪些牌或哪些 combos 時設為 true。即使同時傳 "
                     "hand 以保留 Hero exact combo，也會一併回傳完整 "
-                    "action-by-action range 並產生 13x13 range 圖。",
+                    "action-by-action range。只有 Telegram 支援傳送 13×13 範圍圖。",
                     "type": "boolean",
                 },
                 "effective_bb": {

@@ -7,8 +7,9 @@ from mcp.shared.version import SUPPORTED_PROTOCOL_VERSIONS
 
 from src.post_session.live_gtow import LiveGTOW
 from src.post_session.worker_nodes import TOOLS
-from src.post_session.study_tools import RESOURCE_WORKFLOWS
-from src.post_session_mcp import _coaching_guide, build_server, search_strategy_articles, search_strategy_videos
+from src.post_session.guide import guide_pages
+from src.post_session.eligibility import IN_PLAY
+from src.post_session_mcp import build_server, search_strategy_articles, search_strategy_videos
 
 
 class _OfflineVerifier(TokenVerifier):
@@ -40,14 +41,15 @@ async def _metadata():
     video_search = tools.pop(search_strategy_videos.__name__)
     return {
         "instructions": options.instructions,
+        "inPlay": IN_PLAY,
         "serverInfo": {"name": options.server_name, "version": options.server_version},
         "protocolVersions": sorted(SUPPORTED_PROTOCOL_VERSIONS, reverse=True),
         "tools": list(tools.values()),
-        "strategy": {"tool": article_search, "video": video_search, "workflows": RESOURCE_WORKFLOWS},
+        "strategy": {"tool": article_search, "video": video_search},
         "nodeTools": sorted(TOOLS),
         "resources": serialize(resources),
         "contents": contents,
-        "guide": _coaching_guide(),
+        "guide": guide_pages(),
     }
 
 

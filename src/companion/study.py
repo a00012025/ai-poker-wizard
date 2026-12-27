@@ -9,6 +9,7 @@ from src.gtow.api import current_identity, has_scoped_transport, run_with_user_t
 from src.gtow.solution_url import build_last_node_url
 from src.hands.parsing import new_review_hand
 from src.poker_session import PokerSession
+from src.post_session.eligibility import FINISH_HAND, in_play
 from src.solver.decision import DecisionReader
 from src.solver.gto_formatter import _action_label
 from src.solver.strategy import (
@@ -69,6 +70,8 @@ async def handle(pool, uid, path, body, *, client=None, db=None, coach_mcp=None)
     text = _field(body, "text", 12000)
     answer = _field(body, "answer", 1000)
     question = _field(body, "question", 2000) if path == "/study/followup" else None
+    if any(in_play(field) for field in (text, answer, question)):
+        raise InputError(FINISH_HAND)
     if client is None:
         from src.database import Database
         db = Database(pool)
@@ -104,8 +107,10 @@ async def handle(pool, uid, path, body, *, client=None, db=None, coach_mcp=None)
         if any(card["actions"] for card in cards):
             prompt = f"我當時的判斷是 {answer}"
             if question:
+                # Recall is evidence from this exercise. Only the follow-up selects tools.
+                session.histories[uid] = [("user", prompt)]
                 reply = await session._run_followup_chat(
-                    uid, f"{prompt}\n{question}", user_id=uid, refresh_token=token, usage_acc=usage)
+                    uid, question, user_id=uid, refresh_token=token, usage_acc=usage)
             else:
                 reply = await session.coach_parsed_hand(
                     uid, context, hand_description=text, user_text=prompt,

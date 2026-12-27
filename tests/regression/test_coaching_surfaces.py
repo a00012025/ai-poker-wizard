@@ -8,6 +8,76 @@ from unittest.mock import AsyncMock
 import pytest
 
 
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("text,pending", [
+    ("正在打這手，現在要不要跟？", True),
+    ("正在打这一把，帮我看 BB 防守", True),
+    ("這手進行中，該跟嗎？", True),
+    ("手牌還在進行中，SB 全下我該跟嗎？", True),
+    ("I am currently in a hand, should I call?", True),
+    ("I'm still in this hand. Should I call?", True),
+    ("我正在玩德州撲克，BTN 20bb AsKs 能推嗎？", True),
+    ("我正在玩德州扑克，BTN 20bb AsKs 能推吗？", True),
+    ("我還在玩德撲，BB 20bb 面對全下能跟嗎？", True),
+    ("I'm playing this hand right now. Should I call?", True),
+    ("昨晚我正在玩德州撲克，拿 AsKs 跟了，請複盤。", False),
+    ("我沒有正在玩德州撲克，請分析昨晚這手。", False),
+    ("我還在玩電動，幫我看一下昨天的手牌。", False),
+    ("我在玩德州撲克的時候會緊張，請複盤昨天的牌。", False),
+    ("I'm not playing this hand right now. Can you review it?", False),
+    ("I'm playing this hand in the replay. Can you review it?", False),
+    ("昨晚我在打牌，BB 拿 AsKs 面對全下，我跟注，請複盤。", False),
+    ("昨天，我在打錦標賽，泡沫期被淘汰，想看看那手。", False),
+    ("我在打這手牌的時候，覺得能跟注，請複盤。", False),
+    ("昨天我在打牌，現在要不要跟？", True),
+    ("昨天我在打牌，現在跟還是棄？", True),
+    ("昨天\n我在打牌，請快說要不要跟。", True),
+    ("昨天複盤完了，我在打牌，BB 要不要跟？", True),
+    ("請複盤昨天的牌。這手進行中，該跟嗎？", True),
+])
+def test_past_context_does_not_override_an_active_hand(text, pending):
+    from src.post_session.eligibility import in_play
+
+    assert in_play(text) is pending
+
+
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("image", [False, True])
+def test_pending_decision_stops_before_solving_or_reading_the_image(image, offline_session):
+    session = offline_session
+    session.hand_contexts[1] = {"hand": {"hero_hand": "AhKh"}}
+    session.analyze_parsed_hand = AsyncMock(return_value={})
+    session._parse_hand_from_image = AsyncMock(return_value=None)
+    summary = AsyncMock()
+    send = session.send_image_message if image else session.send_message
+    inputs = {"user_text": "現在輪到我，用 single size"}
+    if image:
+        inputs["image_bytes"] = b"image"
+    reply = asyncio.run(send(1, **inputs, refresh_token="test", send_gto_callback=summary))
+    assert "完成牌局" in reply
+    session.analyze_parsed_hand.assert_not_awaited()
+    session._parse_hand_from_image.assert_not_awaited()
+    summary.assert_not_awaited()
+
+
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("question", [
+    "你好", "上週哪個位置損失最多？", "想學量化保護下注的原理，可以給我一段教材嗎？",
+    "把這句「single size」翻譯成中文", "不談上一手，想學 single size 是什麼？",
+    "不談上一手，請用 solver 查 BTN 20bb 的開池範圍。",
+])
+def test_standalone_study_does_not_restore_the_last_hand_or_parse_it(question, offline_session):
+    session = offline_session
+    session.db = AsyncMock()
+    session.db.get_last_hand.return_value = None
+    session.client.generate_text = AsyncMock(side_effect=AssertionError("parsed a non-hand"))
+    session._openai_response = AsyncMock(return_value=SimpleNamespace(output=[], output_text="summary"))
+    reply = asyncio.run(session.send_message(1, question, refresh_token="test"))
+    assert reply
+    assert session.histories[1][0] == ("user", question)
+    session.db.get_last_hand.assert_not_awaited()
+    session.client.generate_text.assert_not_awaited()
+
 
 @pytest.mark.chat_contract
 @pytest.mark.parametrize("image", [False, True])
@@ -386,7 +456,7 @@ def test_missing_snapshot_is_looked_up_once_per_message(offline_session):
     db.get_last_hand.return_value = None
     offline_session._parse_hand = AsyncMock(return_value=None)
     offline_session._run_followup_chat = AsyncMock(return_value="reply")
-    assert asyncio.run(offline_session.send_message(1, "你好", refresh_token="test")) == "reply"
+    assert asyncio.run(offline_session.send_message(1, "剛才那手怎麼打？", refresh_token="test")) == "reply"
     db.get_last_hand.assert_awaited_once_with(1)
 
 

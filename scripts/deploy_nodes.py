@@ -77,6 +77,7 @@ def database(edge, binding, key, rows):
 def services(edge, root, key, db_key, db_id, owner, catalog, username):
     import os
     from src.solver.mode_catalog import split_catalog
+    from src.strategy.video_library import build_snapshot
     index, rows = split_catalog(root / ".game_modes_cache.json")
     db = database(edge, db_id, db_key, rows)
     ranges = python_bundle(edge, root, "worker_ranges", key, [])
@@ -91,9 +92,14 @@ def services(edge, root, key, db_key, db_id, owner, catalog, username):
     ]) | vendor()
     for name in ("src/training/daily_topics.json","src/telegram_bot/onboarding.json"):
         hands[name]=ranges[name]=(name,(root/name).read_bytes(),"application/octet-stream")
+    name = "src/strategy/video_sources.json"
+    hands[name] = (name, (root / name).read_bytes(), "application/octet-stream")
+    name = "src/strategy/video_search.json"
+    snapshot = build_snapshot(root / "src/strategy/video_lessons.jsonl")
+    hands[name] = (name, snapshot, "application/octet-stream")
     name="src/solver/_catalog.py"
     hands[name]=(name,f"INDEX={index!r}\nfrom src.solver.worker_catalog import ROWS\n","text/x-python")
     ranges[name]=(name,f"INDEX={index!r}\nROWS={rows!r}\n","text/x-python")
     hands["_handler.py"]=("_handler.py", "from src.worker_hands import dispatch\nimport src.worker_nodes, src.worker_telegram, src.ledger.worker_ingest, src.ledger.worker_weekly\n", "text/x-python")
-    hands["_tools.py"]=("_tools.py",f"TOOLS={catalog['tools']!r}\nGUIDE={catalog['guide']!r}\n","text/x-python")
+    hands["_tools.py"]=("_tools.py",f"TOOLS={catalog['tools']!r}\n","text/x-python")
     return [("apw-db",db),("apw-ranges",ranges),("apw-hands",hands)]

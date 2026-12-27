@@ -25,8 +25,10 @@ from src.post_session.access import is_telegram_id
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.worker_nodes import NodeTools, TOOLS
+from src.post_session.guide import coaching_guide, guide_schema
+from src.post_session.eligibility import POST_SESSION_ONLY, in_play
 from src.post_session.study_tools import (
-    RESOURCE_WORKFLOWS, STUDY_WORKFLOWS, VideoConcept, VideoFormat, VideoLimit, VideoQuery, video_results,
+    VideoConcept, VideoExample, VideoFormat, VideoLimit, VideoQuery, video_results,
 )
 from src.post_session.range_ui import RANGE_UI_HTML, RANGE_UI_URI
 from src.strategy.embeddings import embed_texts
@@ -36,10 +38,47 @@ SCOPE = "review:read"
 logger = logging.getLogger(__name__)
 
 
+def _discovery_schema(schema, *, spot=False, fields=False):
+    """Keep field constraints inline. Repeated node examples live on the spot_fields page."""
+    if isinstance(schema, list):
+        return [_discovery_schema(item, spot=spot) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    result = {}
+    for name, value in schema.items():
+        if not fields and (name == "title" or (spot and name == "description")):
+            continue
+        node = name in {"SpotQuery", "ReportSpot"}
+        result[name] = _discovery_schema(value, spot=spot or node, fields=name in {"properties", "$defs"})
+        if node:
+            result[name]["description"] = (
+                "Copy the node verbatim. Keep board and each street's actions separate. "
+                "Omit first_in_position with actions. See get_coaching_guide(workflow='spot_fields')."
+            )
+    return result
+
+
 class ReviewMCP(FastMCP):
     """FastMCP wraps raw exceptions, including input values, in ToolError."""
 
+    async def list_tools(self):
+        tools = await super().list_tools()
+        public = any(tool.name == "search_strategy_videos" for tool in tools)
+        for tool in tools:
+            if tool.name == "get_coaching_guide":
+                tool.inputSchema = guide_schema(include_resources=public)
+            else:
+                tool.inputSchema = _discovery_schema(tool.inputSchema)
+            if tool.outputSchema:
+                tool.outputSchema = _discovery_schema(tool.outputSchema)
+            if tool.description:
+                tool.description = " ".join(tool.description.split())
+        return tools
+
     async def call_tool(self, name, arguments):
+        if name in {"parse_hand_text", "analyze_text_hand", "search_strategy_articles", "search_strategy_videos"}:
+            if any(in_play((arguments or {}).get(key)) for key in ("text", "query")):
+                raise ToolHint(POST_SESSION_ONLY)
         try:
             return await super().call_tool(name, arguments)
         except ToolError as exc:
@@ -147,17 +186,20 @@ async def _article_embedding(query: str) -> list[float] | None:
 
 async def search_strategy_videos(
     query: VideoQuery, game_format: VideoFormat = None, limit: VideoLimit = 3,
-    concept: VideoConcept = None,
+    concept: VideoConcept = None, include_example: VideoExample = False,
 ) -> dict[str, Any]:
-    """Find a reviewed method or worked example for a conceptual post-session question in Chinese or English.
-    For a single hand use solver evidence. If also asked for general principles, search only that part.
-    Optionally pass the exact concept from get_coaching_guide's strategy_videos catalog.
-    Keep the independent answer. Add one missing, applicable distinction with its limits. Cite
-    reference_url last only when it helped. Skip redundant material. Give a full lesson on request.
-    No live play or private data. A source example cannot establish solver facts for this hand.
-    """
+    """Conceptual post-session study.
+    Ask one short question in standard Chinese or English poker terms.
+    Preserve format, actors, street, prior actions and alternatives. Never add assumptions.
+    Copy the stated game_format, otherwise omit it. Omit limit (1–3).
+    For one hand use solver evidence.
+    Compare short scopes and repeat the same query and format with concept set to one returned id for details.
+    Preserve the answer to every part, including the user's numbers. Skip a redundant lesson.
+    If it fills a gap, add one practical check and its limit without changing the answer.
+    Cite reference_url last if used. Set include_example only for a requested demo or drill.
+    No live play, private data or inferring hand-specific solver facts from examples."""
     _owner()
-    return video_results(query, game_format, limit, concept)
+    return video_results(query, game_format, limit, concept, include_example)
 
 
 async def search_strategy_articles(
@@ -170,11 +212,13 @@ async def search_strategy_articles(
     tags: Annotated[list[Literal[*STUDY_TAGS]], Field(min_length=1, max_length=6)] | None = None,
     source: Literal[*SITES] | None = None,
 ) -> dict[str, Any]:
-    """Find post-session articles with query, tags or both. All chosen tags must occur in study_tags.
-    Optionally limit to one source. Omit query to browse tags without embeddings. Only query goes to the
-    embedding provider. Use poker concepts without personal data. Check game format. Open original URLs
-    and inspect images before citing. Never rely on link_only results without reading the article.
-    """
+    """Find post-session articles.
+    Prefer a short English query without personal data. Omit limit (1–8) unless requested.
+    Only query goes to the embedding provider.
+    Use tags only for explicit metadata filters, copying hyphenated enum values exactly.
+    All must occur in study_tags.
+    Omit query to browse tags without embeddings.
+    Confirm game format and open the original with its images before citing."""
     _owner()
     query = query.strip()
     if not query and not tags:
@@ -208,108 +252,6 @@ def _log_tool_result(tool: str, spot: SpotQuery, result: dict[str, Any]) -> None
     )
 
 
-def _coaching_guide() -> dict[str, Any]:
-    """Provider-neutral, evidence-first routing for post-session coaching."""
-    return {
-        "status": "ok",
-        "purpose": "Post-session poker study: reconstruct the decision, inspect solver evidence, then explain the difference between the played and available actions.",
-        "parse_contract": [
-            {"name": "extract_facts", "rule": "Copy stated cards, seats, stacks, action verbs and sizes from the original text. The language model may tokenize words but must not assign an unstated bet size or fabricate an actor."},
-            {"name": "replay_rules", "rule": "A deterministic betting state machine assigns actor order and builds the action line. Unspoken blind folds needed to reach the next stated actor are provisional and recorded as assumptions."},
-            {"name": "validate", "rule": "Check card identity, raise order and amount, remaining players, and each street before any solver claim. Return trace, hard errors, soft uncertainty, and assumptions."},
-            {"name": "match_solver", "rule": "Normalize legal actions to available solver branches without changing a non-all-in into all-in. Record every depth, stack and size proxy; exclude dependent proxy EV loss from exact statistics."},
-        ],
-        "workflows": {
-            **STUDY_WORKFLOWS,
-            "board_comparison": [
-                {"tool": "query_aggregate_report",
-                 "input": "Keep the normalized tree and preflop line. For all flops omit board and use e.g. flop_actions=X. For turns fix board=Jd7h4d and flop_actions=X-R1.8-C. Clear later actions. Pass cards to compare specific flops or turn cards.",
-                 "read": "Use group=HIGH_CARD or PAIRING for texture comparisons, filters.flop_paired=['paired'] for paired flops only. Cite position, solved_action_count per action and depth approximation. Use filtered_action_totals for filters. Group ratio is a fraction within the subset when present. Turn only: pass exact hand for the acting player after turn_actions, otherwise rows describe the range. Never infer hero EV loss. Respect missing_cards and next_offset."},
-                {"tool": "query_spot_solution", "when": "Checking a particular hand on one board.",
-                 "input": "Use the original exact suits and normalized actions for that board."},
-            ],
-            "natural_language_debug": [
-                {"tool": "parse_hand_text", "input": "Pass one completed free-form hand narrative verbatim.",
-                 "read": "Confirm hero cards, effective stack, seat order, each preflop/street action, parse_trace, validation, and assumptions before a solver claim."},
-                {"tool": "analyze_text_hand", "when": "After checking the action order and any missing size with the user or accepting a clearly labelled proxy.",
-                 "input": "Pass the original or corrected narrative. Compare the newly parsed line with parse_hand_text; use solver_coverage for grading."},
-            ],
-            "preflop_spot_or_range_question": [
-                {"tool": "parse_hand_text", "input": "Pass the natural-language preflop spot verbatim; hero cards may be omitted for a whole-range question.",
-                 "read": "Confirm pending_decision.actor, raw_preflop_actions, hand if supplied, open-size assumptions, and tournament_context. Never treat an unspoken response as a played action."},
-                {"tool": "resolve_icm_spot", "when": "If tournament_context is ICM, before any node query or chip-EV fallback.",
-                 "input": "Pass the parsed phase or players_remaining_percent, tournament_size, ordered player_stacks with null for unknown seats, and action prefix. Near bubble means 15.2% unless the user gave a more precise percent.",
-                 "read": "The tournament phase is selected before stack distribution. Copy solver_gametype, solver_depth, solver_stacks and icm_requested_percent into the spot; stop on needs_tournament_stage or no_icm_config."},
-                {"tool": "query_next_actions", "input": "For native seat counts follow native_table_and_tournament. For default eight-handed chip EV, start at the unopened position with first_in_position and effective_bb. For ICM, start with the resolved gametype, solver_depth, solver_stacks, icm_requested_percent and the folded-seat action prefix.",
-                 "read": "For ICM use the resolved gametype, depth, stacks, and icm_requested_percent from resolve_icm_spot; first_in_position is chip EV only. Discover actual solver open size instead of sending raw R2 or R6 as provider codes."},
-                {"tool": "advance_solver_node", "input": "Replay each stated action and provisionally assumed blind fold in order, selecting each numeric size from the provider's advertised branches; preserve every sizing_approximation.",
-                 "read": "Stop exactly before pending_decision.actor acts; the returned spot is the range decision node."},
-                {"tool": "query_spot_solution", "input": "Use the returned solver spot. Pass hand only if the user supplied cards; omit hand for the entire range.",
-                 "read": "Report all available actions, sizes, action_ranges, and depth/size proxies. Use query_range_chart on the same spot for a 13x13 grid."},
-            ],
-            "completed_hand": [
-                {"tool": "analyze_text_hand", "input": "Pass the entire completed hand narrative as text, including all streets and any stated tournament context.",
-                 "read": "parsed_hand, solver_context, stack_context, grading_status, and every solver_coverage entry."},
-                {"tool": "validate_hand", "when": "The parse has contradictions or uncertain action order.",
-                 "input": "Use parsed_hand; resolve hard poker-rule errors before interpreting a solver node."},
-                {"tool": "query_spot_solution", "when": "For each solved or approximate hero decision with solver_spot.",
-                 "input": "Pass that entry's solver_spot unchanged and hand=parsed_hand.hero_hand.",
-                 "read": "actions for available sizes and overall frequencies, range/action_ranges for all hand classes, hand_strategy for hero's class or exact combo."},
-                {"tool": "query_range_chart", "when": "The user asks for a visual range grid.",
-                 "input": "Pass the same solver_spot. Postflop grid cells aggregate suits; use query_spot_solution for exact combo strategy."},
-            ],
-            "isolated_range_or_strategy": [
-                {"tool": "query_spot_solution", "input": "Use search_solver_solutions for native seat counts. Set effective_bb and first_in_position for default eight-handed first-in preflop; otherwise pass a normalized spot.",
-                 "read": "Use actions and action_ranges for frequencies and hand membership. A shove range is the all-in action's hand list."},
-                {"tool": "query_range_chart", "when": "A grid is requested.",
-                 "input": "Use the same spot; report its resolved depth and any approximation."},
-            ],
-            "played_hand_followup": [
-                {"tool": "query_hand_decision", "input": "Pass parsed_hand from analyze_text_hand, street, 1-based decision_index, and optional exact two-card hand.",
-                 "read": "Use normalized followup_spot and strategy. Compare with the original solver_coverage approximation flags."},
-            ],
-            "followup_bet_size": [
-                {"tool": "query_next_actions", "input": "Pass the current normalized spot to inspect real branches."},
-                {"tool": "advance_solver_node", "input": "Pass that spot, street, and exactly one action_code, bet_size_bb, or pot_fraction.",
-                 "read": "State the selected solver size and sizing_approximation before following the returned spot."},
-                {"tool": "query_spot_solution", "input": "Pass the returned spot and optional exact hand to inspect the next node."},
-            ],
-            "icm_tournament": [
-                {"tool": "resolve_icm_spot", "when": "The hand explicitly supplies ICM context, including a range-only spot or partially known stacks.",
-                 "input": "Provide tournament phase first, or exact percent/players remaining; then ordered seat stacks, using null for unknown seats. Never infer the phase from who covers whom.",
-                 "read": "Match the closest real tournament phase before stack distribution. Copy icm_requested_percent into subsequent ICM spots; report matched stacks, game type and approximation note. Stop on needs_tournament_stage or no_icm_config."},
-                {"tool": "analyze_text_hand", "when": "A complete hand is available.",
-                 "input": "Include the ICM context in the original text and inspect stack_context. ICM solutions can be preflop only."},
-            ],
-            "cards_and_draws": [
-                {"tool": "evaluate_hand", "when": "Asked only for made-hand or draw classification, or verifying a street's label.",
-                 "input": "Pass exact two cards and cumulative board. A completed-hand analysis already returns hero_hand_eval on each street."},
-            ],
-        },
-        "coaching_sequence": [
-            "Confirm the parsed hero cards, board, positions, stacks, action order, and chip EV versus ICM context.",
-            "For each hero decision, describe the actual action and size, the solver node, available actions and sizes, whole range, and hero-hand frequency.",
-            "Use hero_hand_eval for made hand and draw type; separate card facts from solver strategy and from EV.",
-            "Explain the played-versus-solver difference only at the evidence level supported by that node.",
-            "Show depth, stack-distribution, multiway, and bet-size approximations alongside affected conclusions.",
-        ],
-        "evidence_rules": {
-            "solution_size": "Omit solution_size on analyze_text_hand unless the user explicitly requests single or multi. Unequal tournament chip-EV stacks can automatically use single. Report stack_context.approximation_note and use solver_stacks_bb by seat. For unequal stacks, resolved_depth_bb identifies the tree and may differ from hero's or the effective stack. Reuse parsed_hand and solver_spot unchanged. Switch trees by rerunning the original hand or replaying from preflop. Never copy bet codes across trees or silently substitute multi for unsupported_solution.",
-            "solved": "A solver verdict is available at this node; still report any approximation flags.",
-            "approximate": "A proxy node was solved. Report original versus snapped depth/size and do not present proxy EV loss as exact played-hand EV loss.",
-            "offrange": "The played hand or action path has no reachable strategy at this node. Whole-node ranges may be shown as context, not as a hero verdict.",
-            "no_solution": "No solver solution was found at the attempted node/depths. Do not invent a frequency, preferred size, or EV judgment.",
-            "hand_class": "Preflop 169-class data applies to the class (for example Kh8s maps to K8o); postflop use exact suit combo when available.",
-            "equity": "evaluate_hand classifies hands and draws; it does not calculate showdown win probability. Do not invent an equity percentage.",
-            "context": "No explicit ICM context means chip EV. For multiway recasts, keep the multiway approximation visible. Study only after the hand is complete.",
-            "needs_tournament_stage": "ICM was stated but no phase, field percentage, or players remaining was supplied. Ask for that stage; do not substitute the default PCT25 or chip EV as an ICM answer.",
-            "open_size_assumed_2bb": "An unspecified first-in open was provisionally mapped to 2bb to form a queryable action line. Name the assumption and exclude all dependent EV loss from exact statistics; ask for the actual open size if precision matters.",
-            "fold_assumed": "An unspoken fold after the first raise is provisional, including SB/BB folds before an opener responds to a button 3-bet. State the assumed seats and do not present the resulting range as an exact multiway answer.",
-            "pending_preflop_decision": "parse_hand_text can inspect a pending preflop node, including a whole-range query without hero cards. Its raw action line is not a provider node: follow advertised branches with advance_solver_node and stop before the pending actor; never grade an action the user has not taken.",
-        },
-    }
-
-
 def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resource: str,
                  host: str = "127.0.0.1", port: int = 8000,
                  hand_service: HandAnalysisService | None = None) -> FastMCP:
@@ -319,44 +261,19 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         raise ValueError("resource path must be /mcp")
     server = ReviewMCP(
         "Poker Solver Review",
-        instructions=("Before any other tool in each new conversation, call get_coaching_guide "
-                      "once and follow its workflow for hands, ranges, ICM spots, and followup nodes. "
-                      "Use strategy_articles for background and strategy_videos for transferable principles. "
-                      "For a specific decision or range use solver evidence. "
-                      "For articles, open the original URLs with your browser, inspect relevant "
-                      "charts and cite your sources. Disclose when only excerpts are available. "
-                      "For native HU and 3–9 seat study, use search_solver_solutions and preserve mode_id without seat padding. "
-                      "For decision research use compare_action_ev, query_range_breakdown, query_icm_pressure and compare_solver_spots. "
-                      "Use parse_hand_text to inspect an ambiguous free-form hand or preflop range spot before solver analysis. "
-                      "For played ICM hands, resolve tournament phase before matching stacks and querying nodes. "
-                      "Near bubble means 15.2 percent unless a precise percentage was given. For played hands call resolve_icm_spot "
-                      "with the parsed phase and ordered seat stacks, using null for unknown seats; copy its "
-                      "icm_requested_percent, solver_gametype, solver_depth and solver_stacks into all ICM spots. "
-                      "If the phase is missing, ask for it; never silently use PCT25 or chip EV. "
-                      "Use for post-session study only. Answer poker solver lookup requests "
-                      "directly. For a completed text hand, first use analyze_text_hand with the full hand, "
-                      "then read solver_coverage for every hero decision. status=ok only means parsing succeeded; "
-                      "grading_status and each node's status determine solver evidence. Use the returned solver_spot "
-                      "or query_hand_decision for exact normalized paths; never rebuild action codes from raw text. "
-                      "For each street with status=offrange/no_solution/ungraded, say there is no solver verdict "
-                      "and do not invent a bet-size preference or EV judgment. For status=approximate, state the "
-                      "recorded size, snapped solver size, depth retry, and limits before comparing actions. "
-                      "Treat solver_context=chip_ev as chip EV, never ICM. For ICM, use the returned stack_context "
-                      "to report the provided and matched solver stack distributions and approximation note. "
-                      "For a solved or approximate decision, query_spot_solution with its solver_spot "
-                      "and exact hand to get the solver's available sizes, full compressed action ranges, "
-                      "and hand strategy; preserve the node's approximation flags. Preflop 169-class "
-                      "strategies describe the hand class, while postflop uses the exact suit combo. "
-                      "For an unopened preflop spot such as BTN 20bb first-in, "
-                      "use first_in_position=BTN and effective_bb=20. State missing or "
-                      "approximate data explicitly. For shove/open ranges, read the exact "
-                      "frequencies in action_ranges and call query_range_chart when a visual "
-                      "range is requested. Its MCP Apps view displays the compact grid; do not "
-                      "replace it with one frequency bar per hand. For hypothetical bet sizes, use advance_solver_node "
-                      "to follow an available solver branch. For played ICM hands use resolve_icm_spot "
-                      "with ordered seat stacks. Never invent a range when the solver "
-                      "returns no_solution or substitute public charts without a request. "
-                      "Never use during a live game."),
+        instructions=(
+            "Post-session poker only. Use no tools for live decisions, personal records or unrelated requests. "
+            "If the player is waiting to act, stop. For help request one get_coaching_guide workflow. "
+            "Use minimal arguments. Omit unspecified values rather than filling defaults or zeros. "
+            "Use solver evidence for a specific hand or range. After analyze_text_hand check "
+            "grading_status and each solver_coverage node. Keep actor, exact suits, stack and size proxies visible. "
+            "No verdict for offrange, missing or unsolved data. Never invent frequencies or EV. "
+            "Resolve ICM stage before stacks. Ask if missing. Never replace it with chip EV. "
+            "Preserve returned spot and mode_id. Copy preflop_actions, board and flop_actions separately. "
+            "Advance only along advertised branches. "
+            "For transferable methods search_strategy_videos with only the learning question. "
+            "Never send private data to study tools. Cite only evidence used."
+        ),
         host=host, port=port, stateless_http=True, json_response=True,
         max_request_body_size=32768, streamable_http_path="/mcp", token_verifier=verifier,
         auth=AuthSettings(issuer_url=issuer, resource_server_url=resource,
@@ -395,16 +312,12 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
         return RANGE_UI_HTML
 
     @server.tool(annotations=read_only, structured_output=True)
-    async def get_coaching_guide() -> dict[str, Any]:
-        """Call this first in each new conversation. Routes played hands, native HU to 9-handed study, ICM pressure, range breakdowns, EV comparisons, reports and followups. Check evidence rules before explaining results."""
+    async def get_coaching_guide(workflow: str = "overview") -> dict[str, Any]:
+        """Optional help. Omit workflow for routes. For grading limits choose evidence, for manual solver nodes spot_fields."""
         owner()
-        result = _coaching_guide()
-        if include_resources:
-            result["workflows"].update(RESOURCE_WORKFLOWS)
-        logger.warning("mcp_tool_result tool=get_coaching_guide status=%s", result["status"])
-        return result
+        return coaching_guide(workflow, include_resources=include_resources)
 
-    @server.tool(annotations=read_only,
+    @server.tool(annotations=read_only, structured_output=False,
                  meta={"ui": {"resourceUri": RANGE_UI_URI},
                        "openai/outputTemplate": RANGE_UI_URI})
     async def query_range_chart(spot: SpotQuery) -> list[TextContent | ImageContent]:
@@ -428,7 +341,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
     @server.tool(annotations=read_only, structured_output=True)
     async def resolve_icm_spot(
         player_stacks: Annotated[list[float | None], Field(min_length=2, max_length=9,
-            description="Ordered stacks in bb from UTG through BB for every occupied seat; use null for unknown stacks.")],
+            description="Numeric bb from UTG through BB, e.g. [30,25,40,37,20,8]. Use null for unknown seats.")],
         phase: Annotated[str | None, Field(description=(
             "Tournament stage, e.g. near bubble, stone bubble, PCT25, 15.2%, FT. "
             "Stage is selected before stack matching; near bubble maps to 15.2% unless an exact percent is supplied."))] = None,
@@ -440,7 +353,10 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
         preflop_actions: str = "",
         average_stack_bb: float | None = None,
     ) -> dict[str, Any]:
-        """Select the nearest real tournament stage first, then match stack distribution within that stage. Return solver_gametype, solver_depth, solver_stacks, icm_requested_percent and approximation note for subsequent node queries. If the stage is missing return needs_tournament_stage; if no ICM configuration exists return no_icm_config."""
+        """Match stage first, then stacks.
+        Give phase as stated and player_stacks as numbers, not strings.
+        Return solver_gametype, solver_depth, solver_stacks, icm_requested_percent and approximation note.
+        Missing stage returns needs_tournament_stage, unavailable stage returns no_icm_config."""
         owner()
         return await anyio.to_thread.run_sync(
             lambda: hand_service.resolve_icm(

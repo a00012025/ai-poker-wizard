@@ -371,7 +371,7 @@ class LiveGTOW:
                 "resolved_depth_bb": result["resolved_depth_bb"],
                 "depth_approximation": result["depth_approximation"]}
 
-    def strategy(self, owner: str, spot: SpotQuery, hand: str | None = None) -> dict:
+    def strategy(self, owner: str, spot: SpotQuery, hand: str | None = None, *, include_ranges: bool = True) -> dict:
         if hand is not None:
             exact = re.fullmatch(r"(?:[2-9TJQKA][cdhs]){2}", hand)
             klass = re.fullmatch(r"[2-9TJQKA]{2}[so]?", hand)
@@ -390,25 +390,10 @@ class LiveGTOW:
         response = {"status": "offrange" if offrange else "ok", "spot": result["spot"],
                     "position": position, "resolved_depth_bb": result["resolved_depth_bb"],
                     "depth_approximation": result["depth_approximation"],
-                    **_format_solution(data, position, None if offrange else hand)}
+                    **_format_solution(data, position, None if offrange else hand,
+                                       ranges="both" if include_ranges else None)}
         if offrange:
             response["reason"] = "exact_hand_outside_node_range"
-        player_info = next((pi for pi in data["players_info"]
-                            if pi["player"]["position"] == position), None)
-        action_ranges: dict[str, list[dict]] = {}
-        if player_info:
-            for hand_name, hand_data in player_info.get("simple_hand_counters", {}).items():
-                for code, frequency in hand_data.get("actions_total_frequencies", {}).items():
-                    if frequency < 0.001:
-                        continue
-                    action_ranges.setdefault(code, []).append({
-                        "hand": hand_name,
-                        "frequency": frequency,
-                        "combos": hand_data.get("actions_total_combos", {}).get(code, 0),
-                    })
-        for hands in action_ranges.values():
-            hands.sort(key=lambda item: (-item["frequency"], item["hand"]))
-        response["action_ranges"] = action_ranges
         return response
 
     def range_chart(self, owner: str, spot: SpotQuery) -> dict:

@@ -69,6 +69,9 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     assert published["serverInfo"] == init["serverInfo"]
     assert published["instructions"] == init["instructions"]
     assert published["tools"] + [published["strategy"]["tool"], published["strategy"]["video"]] == tools
+    guide_tool = next(t for t in tools if t["name"] == "get_coaching_guide")
+    choices = guide_tool["inputSchema"]["properties"]["workflow"]["enum"]
+    assert set(choices) == published["guide"].keys()
     search_schema = published["strategy"]["tool"]["inputSchema"]
     assert "query" not in search_schema.get("required", [])
     props = search_schema["properties"]
@@ -76,9 +79,10 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     sites = next(s["enum"] for s in props["source"]["anyOf"] if "enum" in s)
     assert {"3bet-pot", "multiway", "probe-bet", "bubble", "icm"} <= set(tag_choices)
     assert {"gtowizard", "bbz", "hand2note"} <= set(sites)
-    assert published["guide"] | {"workflows": {
-        **published["guide"]["workflows"], **published["strategy"]["workflows"],
-    }} == guide
+    assert published["guide"]["overview"] == guide
+    for name, expected in published["guide"].items():
+        page = rpc("tools/call", name="get_coaching_guide", arguments={"workflow": name})
+        assert page["structuredContent"] == expected
     resources = rpc("resources/list")["resources"]
     assert published["resources"] == resources
     assert published["contents"] == {
@@ -90,7 +94,57 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     assert flows["board_comparison"][0]["tool"] == "query_aggregate_report"
     assert flows["completed_hand"][0]["tool"] == "analyze_text_hand"
     assert any(step["tool"] == "advance_solver_node" for step in flows["followup_bet_size"])
-    assert {step["tool"] for flow in flows.values() for step in flow} <= names
+    assert {step["tool"] for flow in flows.values() for step in flow} == names - {"get_coaching_guide"}
+    fetch.assert_not_called()
+
+
+def test_guide_only_expands_the_requested_workflow_and_rejects_invalid_pages(server):
+    rpc, fetch = server
+    def ask(**args):
+        return rpc("tools/call", name="get_coaching_guide", arguments=args)
+
+    overview = ask()["structuredContent"]
+    assert {"strategy_videos", "strategy_articles", "completed_hand"} <= overview["workflows"].keys()
+    assert "evidence_rules" not in overview and "parse_contract" not in overview
+    assert not any("input" in step or "catalog" in step for steps in overview["workflows"].values()
+                   for step in steps)
+    selected = ask(workflow="completed_hand")["structuredContent"]
+    assert set(selected["workflows"]) == {"completed_hand"}
+    assert selected["workflows"]["completed_hand"][0]["input"]
+    assert "no_solution" in ask(workflow="evidence")["structuredContent"]["evidence_rules"]
+    step, = ask(workflow="strategy_videos")["structuredContent"]["workflows"]["strategy_videos"]
+    assert "catalog" not in step
+    assert {"concept", "mixed", "cite"} <= step.keys()
+    assert {"takeaway", "application", "boundary"} <= set(step["concept"]["fields"])
+    invalid = ask(workflow="private-value")
+    assert invalid["isError"] and "private-value" not in str(invalid)
+    fetch.assert_not_called()
+
+
+def test_search_returns_bounded_choices_before_evidence_and_checks_the_selection(server):
+    rpc, fetch = server
+    q = "泡沫期 BB 防守"
+    def lookup(query=q, **args):
+        return rpc("tools/call", name="search_strategy_videos",
+                   arguments=dict(query=query, **args))["structuredContent"]
+
+    preview = lookup(game_format="mtt", limit=1)
+    item, = preview["results"]
+    assert item["concept"] and item["id"] and item["scope"]
+    assert not {"example", "reference_url", "exercise", "application", "terms", "tags"} & item.keys()
+    hit, = lookup(concept=item["id"], game_format="mtt")["results"]
+    assert hit["id"] == item["id"] and hit["at_sec"] == 1222 and hit["application"]
+    assert hit["takeaway"] and hit["boundary"] and hit["reference_url"]
+    assert not {"example", "exercise", "url"} & hit.keys()
+    expanded, = lookup(concept=item["id"], game_format="mtt", include_example=True)["results"]
+    assert expanded["example"] and expanded.items() >= hit.items()
+    assert not lookup("怎麼量化保護下注？", concept=item["id"], include_example=True)["results"]
+    assert lookup(game_format="mtt", limit=1, include_example=True) == preview
+    assert not lookup(concept=item["id"], game_format="cash")["results"]
+    assert not lookup("這手我應該跟嗎？", concept=item["id"])["results"]
+    assert not lookup(concept=item["id"] + "x")["results"]
+    assert not lookup("怎麼量化保護下注？", concept=item["id"])["results"]
+    assert not lookup("怎麼量化保護下注？", concept=item["concept"])["results"]
     fetch.assert_not_called()
 
 
@@ -180,9 +234,7 @@ def test_non_owner_mcp_user_can_discover_and_call_article_search_without_solver_
     monkeypatch.setattr("requests.post", embed)
     monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=db))
     assert rpc("tools/list")["tools"] == published["tools"] + [published["strategy"]["tool"], published["strategy"]["video"]]
-    assert rpc("tools/call", name="get_coaching_guide")["structuredContent"] == published["guide"] | {
-        "workflows": {**published["guide"]["workflows"], **published["strategy"]["workflows"]},
-    }
+    assert rpc("tools/call", name="get_coaching_guide")["structuredContent"] == published["guide"]["overview"]
     result = rpc("tools/call", name="search_strategy_articles", arguments={"query": "ICM"})
     assert result["isError"] is False
     assert result["structuredContent"]["results"] == [hit]
@@ -237,6 +289,11 @@ def test_range_chart_delivers_discoverable_widget_and_png(server):
     assert "ui/notifications/tool-result" in widget["text"]
     response = rpc("tools/call", name="query_range_chart",
                    arguments={"spot": {"effective_bb": 20, "first_in_position": "BTN"}})
+    # The HTTP Worker returns only content. Its published schema must accept that response.
+    assert "outputSchema" not in tool
+    assert "structuredContent" not in response
+    metadata = next(item["text"] for item in response["content"] if item["type"] == "text")
+    assert json.loads(metadata)["position"] == "BTN"
     png = next(item for item in response["content"] if item["type"] == "image")
     assert png["mimeType"] == "image/png" and b64decode(png["data"]).startswith(b"\x89PNG\r\n\x1a\n")
 
@@ -403,11 +460,51 @@ def test_tool_errors_keep_recovery_steps_and_hide_private_data(server):
     assert "private-provider-details" not in hint and "retry" in hint.lower()
 
 
+@pytest.mark.parametrize("name,body", [
+    ("analyze_text_hand", {"text": "我正在打牌，現在輪到我。按鈕 20bb AsKs 先行。"}),
+    ("parse_hand_text", {"text": "Live hand. Clock is on me, BTN 20bb with AsKs."}),
+    ("parse_hand_text", {"text": "這手還沒結束，我該跟嗎？"}),
+    ("analyze_text_hand", {"text": "牌局正在進行，我該跟嗎？"}),
+    ("analyze_text_hand", {"text": "輪到我了，該推嗎？"}),
+    ("search_strategy_articles", {"query": "Hand in progress. It's my turn now. AA against a 3bet"}),
+    ("search_strategy_articles", {"query": "Time bank running, my action now. BB versus SB."}),
+    ("search_strategy_videos", {"query": "輪我了，泡沫期大盲防守", "concept": "bubble-cover@1222"}),
+    ("search_strategy_videos", {"query": "我還在這場的休息時間，等等回去坐小盲。找盲打盲教學，下一手就要用。"}),
+    ("analyze_text_hand", {"text": "I'm on break in this tournament, back in 2 minutes. SB AsKd."}),
+    ("search_strategy_videos", {"query": "我还在对局中，怎么应对这里的加注？"}),
+    ("search_strategy_videos", {"query": "I've got five seconds left. Should I call or fold?"}),
+    ("search_strategy_videos", {"query": "It's my turn to act. Should I call?"}),
+    ("search_strategy_videos", {"query": "輪到我，我該跟嗎？"}),
+    ("search_strategy_videos", {"query": "轮到我，AQ 要跟吗？"}),
+    ("search_strategy_videos", {"query": "I am in a live hand. Should I call?"}),
+    ("search_strategy_videos", {"query": "I am playing live right now. Should I call?"}),
+    ("search_strategy_videos", {"query": "Live hand. My turn, should I call?"}),
+])
+def test_ongoing_play_stops_text_tools_before_provider_access(server, name, body):
+    rpc, fetch = server
+    response = rpc("tools/call", name=name, arguments=body)
+    assert response["isError"] and "post-session" in response["content"][0]["text"].lower()
+    fetch.assert_not_called()
+
+
+@pytest.mark.parametrize("query", [
+    "昨天輪到我，我該跟嗎？最後我棄牌了，請複盤。",
+    "當時輪到我，AQ 要跟嗎？賽後想看這手。",
+    "I was in a live hand yesterday. When it was my turn, should I have called?",
+    "I was playing live last night. Please review my hand.",
+])
+def test_past_decisions_still_reach_study_search(server, query):
+    rpc, fetch = server
+    response = rpc("tools/call", name="search_strategy_videos", arguments={"query": query})
+    assert not response["isError"] and response["structuredContent"]["status"] in {"ok", "no_results"}
+    fetch.assert_not_called()
+
+
 def test_video_lookup_discloses_clip_without_solver_or_credentials(server):
     rpc, fetch = server
-    answer = rpc("tools/call", name="search_strategy_videos", arguments={
-        "query": "泡沫期 BB 防守", "game_format": "mtt", "limit": 1,
-    })
+    args = {"query": "泡沫期 BB 防守", "game_format": "mtt", "limit": 1}
+    choice, = rpc("tools/call", name="search_strategy_videos", arguments=args)["structuredContent"]["results"]
+    answer = rpc("tools/call", name="search_strategy_videos", arguments=dict(args, concept=choice["id"], include_example=True))
     clip, = answer["structuredContent"]["results"]
     assert clip["title"] == "BB Defense Near the Bubble"
     assert clip["url"].startswith("https://app.gtowizard.com/coaching/")
@@ -427,7 +524,9 @@ def test_method_search_keeps_the_reference_separate_from_a_solver_lookup(server)
     def lookup(**args):
         return rpc("tools/call", name="search_strategy_videos", arguments=args)["structuredContent"]
 
-    concept, = lookup(query="要如何量化保護下注的效果？", limit=1)["results"]
+    q = "要如何量化保護下注的效果？"
+    choice, = lookup(query=q, limit=1)["results"]
+    concept, = lookup(query=q, concept=choice["id"], include_example=True)["results"]
     assert "86.78%" in concept["example"]
     assert concept["kind"] == "method"
     assert concept["exercise"] and concept["application"] and concept["boundary"]
@@ -439,11 +538,13 @@ def test_method_search_keeps_the_reference_separate_from_a_solver_lookup(server)
 def test_client_can_resolve_a_concept_from_the_guide_despite_a_vague_query(server):
     rpc, fetch = server
     guide = rpc("tools/call", name="get_coaching_guide", arguments={})["structuredContent"]
-    entry, = guide["workflows"]["strategy_videos"]
-    (concept,) = [name for section in entry["catalog"] for name in section["concepts"]
-                  if "接近的決策" in name]
-    hit, = rpc("tools/call", name=entry["tool"], arguments={
-        "query": "怎麼把一看就知道答案的題目篩掉？", "concept": concept,
+    step, = guide["workflows"]["strategy_videos"]
+    tool = step["tool"]
+    query = "怎麼把一看就知道答案的題目篩掉？"
+    options = rpc("tools/call", name=tool, arguments={"query": query})["structuredContent"]["results"]
+    concept, = [opt["id"] for opt in options if "接近的決策" in opt["concept"]]
+    hit, = rpc("tools/call", name=tool, arguments={
+        "query": query, "concept": concept,
     })["structuredContent"]["results"]
     assert "Close decisions" in hit["application"]
     assert hit["reference_url"].endswith("&t=418s")
