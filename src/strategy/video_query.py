@@ -6,13 +6,15 @@ from typing import Literal, get_args
 
 from src.post_session.eligibility import in_play
 from src.strategy.topics import mentioned_tags
-from src.strategy.video_intent import classify_decisions, mechanisms
+from src.strategy.video_intent import classify_decisions, decision_topics, mechanisms
 
 VideoGame = Literal["cash", "mtt", "spins", "plo", "sng"]
 VIDEO_GAMES = frozenset(get_args(VideoGame))
 _SPECIAL_GAMES = VIDEO_GAMES - {"cash", "mtt"}
 
 _TERMS = {
+    "delayed-c-bet": r"延遲(?:持續)?下注|delayed c.?bet",
+    "slowplay": r"慢[打玩]|設陷阱|slow.?play|trapping",
     "late-registration": r"晚(?:報名|進場|註冊)|延遲(?:報名|註冊)|關報名|報名(?:截止|快關)|late reg",
     "mystery-bounty": r"神[秘祕](?:賞|獎)金",
     "triple-barrel": r"三[槍發砲炮]|第三[槍發砲炮]|河牌.{0,10}再打|triple.?barrel",
@@ -24,7 +26,7 @@ _TERMS = {
     "covered": r"被.{0,8}(?:蓋|cover)|covered|對手.*比我多|(?:大盲|bb|對手).{0,4}多我|比我多|被[小微]幅|多我.{1,4}盲|(?:碼|籌碼)比我(?:深|多)",
     "covering": r"我(?:能|有)?(?:蓋住|cover)|covering",
     "short-stack": r"十幾個盲|(?<!他)只剩.{0,4}(?:大盲|bb)|幾個大盲|短[碼籌]|小[碼籌]|短[棧疊]|小碼量|最短",
-    "multiway": r"(?<!好)(?<!很)多人(?!都?說|桌)|[三四五3-5][四五六]?\s*個人(?:一起)?(?:看|進|跟)|(?:開|加).{0,8}(?:有人|一家|一個人)(?:平|冷)?跟|兩家跟|多家|三家|四家|一開一跟|擠壓|(?<!差)(?<!剩)三人|兩個盲(?:都)?跟|multi.?way|(?:three|four).way pot|(?:btn|按鈕) *(?:平|只|冷)?(?:跟(?! *(?:bb|大盲|我))|flat)",
+    "multiway": r"(?<!好)(?<!很)多人(?!都?說|桌)|[三四五3-5][四五六]?\s*個人(?:一起)?(?:看|進|跟)|(?:開|加).{0,8}(?:有人|一家|一個人)(?:平|冷)?跟|兩家跟|多[了一]+個人(?:平?跟|入池|進來)|多家|三家|四家|一開一跟|擠壓|(?<!差)(?<!剩)三人|兩個盲(?:都)?跟|multi.?way|(?:three|four).way pot|(?:btn|按鈕) *(?:平|只|冷)?(?:跟(?! *(?:bb|大盲|我))|flat)",
     "final-table": r"決賽桌|最終桌|最後一桌|\bft\b",
     "pko": r"賞金|獵人賽|人頭|兩(?:顆|個)頭|獵人頭|淘汰.{0,5}(?:領|拿|給|有).{0,2}錢|bount(?:y|ies)",
     "bounty-power": r"bounty power|(?:賞金|人頭|bounty|pko|頭上的?(?:錢|金額)).*(?:換算|換成|折成|折算|算進去|值多少|底池|(?:換|比|跟).*籌碼|美元.*(?:大盲|bb)|折.*大盲|值幾|換幾|(?:多少|幾個).{0,2}大盲)|美元賞金|兩(?:顆|個|份)(?:人?頭|賞金)",
@@ -40,7 +42,8 @@ _TERMS = {
     "double-barrel": r"第二[槍發砲炮]|兩槍|二槍|轉牌.*(?:又打|再打|繼續下注|再開(?!始))|double.?barrel|turn c.?bet",
     "check-raise": r"過牌.{0,18}加注|過加|反加|\bx/?r\b|check.?raise",
     "bluff-catching": r"抓[詐雞]|抓唬|該抓|要抓他|抓.*詐唬|接詐|接.*bluff|跟.*抓(?:詐|雞|唬)|抓.*bluff",
-    "blockers": r"阻[擋隔斷]|擋牌|擋到|擋住",
+    "block-bet": r"阻[擋斷]下?注|擋注|block.?bet",
+    "blockers": r"阻[擋隔斷](?!下?注)|擋牌|擋到|擋住",
     "off-tree": r"非標|(?:尺寸|金額).{0,18}(?:之間|中間|相鄰)|沒對上.*siz|(?:軟體|solver|解裡|解中|解樹).{0,8}只(?:給|提供)|解樹.*沒|樹[上裡中].*沒|樹[上裡中].*找不到|solver.*沒.*尺|不常見.*尺|怪尺寸|錯誤尺寸|奇怪.*尺寸|不在樹|樹外|沒[有這].*尺寸|off.?tree|wrong bet",
     "monotone": r"單色|(?<!第)(?:[三3]張(?:都(?:是)?)?|全是|全都|全)(?:黑桃|紅[心桃]|梅花|方[塊片]|同一.*花色)|同花面|(?<!第)三張同花|三同花|全同花|monotone",
     "tilt": r"tilt|上頭|暴怒|心態崩|衝動|冷靜|(?:錢|急著|想|想要|輸了).{0,6}打回來|追回來|追輸|失去理智|情緒|心態|失控|暴躁|很火|惱火|急躁|很急|會急|按得.{0,3}快|(?<!不)想打回去|討回來|急著打(?:回來|下去|下一手)|爆氣|生氣|怒氣|亂按|不服氣|想翻本|贏回來|報仇|煩躁",
@@ -50,13 +53,13 @@ _TERMS = {
     "leakage": r"外溢|溢出|別人打光|獎金.{0,6}跑去哪|籌碼翻倍.*獎金|獎金.*(?:差額|差距)|(?:贏家|輸家|出局者).{0,36}(?:期望獎金|獎金期望|獎金 ev)|(?:得獎|獎金|獎勵).*(?:贏家|輸家|其他玩家)|等人出局|沒有入池|沒打這手|沒下場|別人互撞|對手互撞|(?:棄牌|棄掉|沒進池).{0,10}(?:獎金|ev|受益)|沒參與|旁觀|leakage",
     "node-locking": r"節點鎖定|鎖定範圍|(?:棄牌率|下注率|頻率).{0,6}鎖|(?:鎖|固定).{0,20}(?:尺寸|重算|下注範圍|改線)|node.?lock",
     "4bet-pot": r"4[ -]?bet\s*(?:池|pot)",
-    "3bet-pot": r"(?:3.?bet|三注|再加注)\s*(?:池|pot)",
+    "3bet-pot": r"(?:3.?bet|三注|再加注)\s*(?:底?池|pot)",
     "satellite": r"衛星(?:賽|剩|牌|只剩)|[發送].{0,5}張票|門票|拿票|一樣的票|資格賽|satellite",
     "chip-ev": r"chip.?ev|純籌碼|純算籌碼|只算籌碼|不算獎金|不考慮獎金|\bcev\b",
     "limped-pot": r"limp|跛入",
     "srp": r"單次加注池|單加注池",
     "geometry": r"幾何|等比例|同一比例|固定(?:底池)?比例|相同(?:比例|百分比)|同樣比例|same pot fraction|equal (?:bet )?fractions?|每街.*(?:比例|打光|防守)|(?:打|分)兩街.*(?:河牌|倍池)|(?:兩|三|2|3|多)街.*(?:打光|打完|推光|推完|幾成池|全下|防守)|碼池比|geometric|pot geometry|j66|q44",
-    "pot-odds": r"底池賠率|賠率門檻|(?:被推|全下|jam).{0,8}(?:差額|補多少|賠率)|幾趴能跟|被推到|全下加到|(?:補|跟).{0,8}(?:夠|值得|勝率)|pot odds|required equity|打平|回本|(?:所需|需要|夠不夠|多少|最低|至少|幾趴|幾成).{0,8}(?:勝率|權益|equity)|(?:勝率|權益).{0,6}(?:門檻|幾成|多少)|(?:跟注|跟了).{0,8}(?:划算|幾成|比例|賠率|夠不夠)",
+    "pot-odds": r"底池賠率|賠率門檻|(?:被推|全下|jam).{0,8}(?:差額|補多少|賠率)|幾趴能跟|被推到|全下加到|(?:補|跟)[^,。.!?]{0,8}(?:夠|值得|勝率)|pot odds|required equity|打平|回本|(?:所需|需要|夠不夠|多少|最低|至少|幾趴|幾成).{0,8}(?:勝率|權益|equity)|(?:勝率|權益).{0,6}(?:門檻|幾成|多少)|(?:跟注|跟了).{0,8}(?:划算|幾成|比例|賠率|夠不夠)",
     "equity-realization": r"權益實現|勝率實現|都過了?.{0,6}(?:門檻|賠率)|賠率夠.*棄|有勝率.*實現|實現.*(?:權益|勝率)|隱含賠率|隱含勝率|反向隱含|(?:超過|過了|過得了).{0,5}(?:跟注|賠率)門檻|(?:權益|勝率).{0,8}(?:夠|高|卻).{0,10}(?:棄|丟)|k96",
     "bluff-ratio": r"(?:詐唬|bluff).{0,6}(?:比例|占比|比率|平衡|幾組|組合比)|(?:價值牌?|value).{0,6}(?:詐唬|bluff)|幾組(?:詐唬|純?空氣)|跟棄.*一樣|詐唬.*抓詐牌.*打平|bluff frequency|value to bluff",
 }
@@ -95,7 +98,7 @@ def _card_label(match):
 
 # Fold common Simplified poker vocabulary for search only. Keep user text intact.
 _POKER_GLYPHS = str.maketrans({a: b for a, b in """
-买買 点點 册冊 万萬 与與 严嚴 个個 为為 么麼 从從 们們 价價 优優 会會 体體 关關 冲衝 决決 净淨 减減 几幾
+槛檻 筛篩 赔賠 宽寬 亚亞 仅僅 买買 点點 册冊 万萬 与與 严嚴 个個 为為 么麼 从從 们們 价價 优優 会會 体體 关關 冲衝 决決 净淨 减減 几幾
 击擊 则則 刚剛 别別 动動 势勢 单單 参參 双雙 发發 变變 号號 后後 吗嗎 听聽 围圍 场場 坚堅
 处處 复復 够夠 头頭 奖獎 学學 实實 对對 导導 层層 帐帳 帮幫 庄莊 应應 开開 弃棄 张張 强強
 归歸 当當 录錄 态態 总總 恶惡 扑撲 择擇 挡擋 换換 据據 数數 旧舊 时時 术術 机機 权權 条條
@@ -105,7 +108,7 @@ _POKER_GLYPHS = str.maketrans({a: b for a, b in """
 赛賽 赢贏 转轉 较較 辑輯 输輸 边邊 过過 还還 这這 进進 远遠 连連 适適 选選 逻邏 里裡 钱錢
 锁鎖 错錯 锦錦 门門 问問 阅閱 险險 随隨 难難 顺順 顾顧 领領 频頻 额額 风風 验驗 骗騙
 抢搶 钮鈕 蓝藍 红紅 虽雖 试試 尔爾 轮輪 习習 题題 间間 两兩 紧緊 误誤 挂掛 叠疊 称稱 图圖 摊攤 产產 话話 带帶 软軟 压壓
-没沒 挤擠 纪紀 犹猶 顶頂 并並 础礎 块塊 护護 齐齊 满滿 惯慣 储儲 绪緒 摆擺 烦煩 断斷 鸡雞 欢歡 爱愛 汇彙 报報 浅淺 赚賺 运運 准準 备備
+枪槍 没沒 挤擠 纪紀 犹猶 顶頂 并並 础礎 块塊 护護 齐齊 满滿 惯慣 储儲 绪緒 摆擺 烦煩 断斷 鸡雞 欢歡 爱愛 汇彙 报報 浅淺 赚賺 运運 准準 备備
 """.split()})
 
 
@@ -126,6 +129,7 @@ class StudyQuery:
     game_format: str
     tags: set[str]
     required: set[str]
+    decisions: set[str]
     focus: str | None
 
 
@@ -350,7 +354,7 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
             and not re.search(r"翻牌(?!前)|\bflop\b", text)):
         tags.difference_update({"flop", "pot-odds"})
         tags.update({"opener-position", "preflop"})
-    if "squeeze" in tags and "flat-cost" not in tags:
+    if "squeeze" in tags and not tags & {"flat-cost", "closing-action"}:
         tags.update(("multiway", "preflop"))
     if tags & {"icm", "bubble", "final-table", "multiway"} and re.search(
         r"(?:全下|反推|jam|shove).*(?:棄牌率|fold equity)", text,
@@ -365,7 +369,7 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         return None
     if re.search(r"同步發牌|手對手發牌|hand.for.hand|攤牌.*(?:怎麼排|比大小|平分|誰贏)|團體錦標賽|團隊積分|隊伍積分|對照組|成效研究|按籌碼比例分|談.{0,6}(?:deal|分獎)|chip chop|(?:有機會|有加注機會).{0,16}(?:加|手|次).*?(?:分母|幾[%成趴])", text):
         return None
-    if "trainer" in tags and re.search(r"犯錯|打錯|算錯|評分|怎麼判分", text):
+    if "trainer" in tags and "practice-scoring" not in tags and re.search(r"犯錯|打錯|算錯|評分|怎麼判分", text):
         return None
     # Equal multi-street sizing does not say whether an immediate shove is profitable.
     if tags & {"flop", "geometry"} and re.search(r"直接推|直接全下|一次打完|jam (?:the )?flop", text) and not re.search(
@@ -402,11 +406,15 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         tags.add("icm")
     if ("q95" in text or re.search(r"固定翻前範圍.*(?:大注|小注|下注|尺寸)", text)) and "mtt" in formats and "chip-ev" not in tags:
         tags.update(("flop", "icm"))
-    if "turn" in tags and re.search("領打|先打|驢打|donk", text) and re.search(
-        r"跟完翻牌|跟過翻牌|(?:翻牌|過牌).{0,18}(?:跟注|被跟|我跟|我付|跟了|跟過|跟住|跟完|call)", text,
+    if "turn" in tags and re.search("領打|先打|搶先下注|搶先打|領先下注|驢打|donk", text) and re.search(
+        r"跟完翻牌|跟過翻牌|(?:翻牌|過牌).{0,18}(?:跟注|被跟|我跟|我付|跟了|跟過|跟住|跟一槍|跟完|call)", text,
     ):
         tags.discard("probe-bet")
         tags.add("donk-bet")
+    if "turn" in tags and tags & {"donk-bet", "probe-bet"} and re.search(
+        r"轉牌.{0,6}(?:[大小]對子|配對|成對)|paired turn|turn pairs", text,
+    ):
+        tags.add("paired-board")
     if "donk-bet" in tags:
         tags.discard("probe-bet")
         if "turn" in tags and re.search("底張.{0,4}配對|配對.{0,3}底張|bottom card pairs", text):
@@ -437,7 +445,7 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         tags.discard("probe-bet")
     if "turn" in tags and re.search(r"面對.{0,4}(?:全下|all.?in|shove|jam)", text):
         return None
-    if "turn" in tags and "probe-bet" not in tags and re.search(
+    if "turn" in tags and not tags & {"probe-bet", "donk-bet"} and re.search(
         r"翻牌.*(?:跟注|跟了|跟一|call).*轉牌.*(?:下注|他打|又打|barrel)|轉牌.*第二對.*(?:打|下注)|轉牌.*(?:過牌全下|過牌加注|xr)|(?:第二對|中小?對).*(?:全過|都過|(?:改|鎖).*過牌)", text
     ):
         tags.add("double-barrel")
@@ -465,9 +473,9 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
     if "monotone" in tags and tags & {"3bet", "3bet-pot", "4bet-pot"} and "straight-value" not in tags:
         # The report's worked example is the opener's decision after BB checks in a SRP.
         return None
-    if re.search(r"我(?:是|坐|在|站)?(?:小盲| *sb\b)", text) and tags & {"co", "hj", "btn", "blind-defense"}:
+    if re.search(r"我(?:是|坐|在|站)?(?:小盲| *sb\b)", text) and tags & {"co", "hj", "btn", "blind-defense"} and "closing-action" not in tags:
         return None
-    return StudyQuery(text, next(iter(formats), ""), tags, _required(tags), _focus(tags, text))
+    return StudyQuery(text, next(iter(formats), ""), tags, _required(tags), decision_topics(tags), _focus(tags, text))
 
 
 def _required(tags):

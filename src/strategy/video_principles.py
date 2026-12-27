@@ -70,7 +70,7 @@ PRINCIPLES = {
     ),
     "review-loss": dict(
         date="2025-01-24", start=848, end=988, game_format="",
-        tags="study-methods ev leak-cost", context="同一手牌既下錯尺寸，又跟錯加注，先修哪個判斷？",
+        tags="study-methods ev leak-cost review-bias", context="同一手牌既下錯尺寸，又跟錯加注，先修哪個判斷？",
         point=dict(
             concept="按決策的期望值損失分組安排複盤",
             takeaway="要找出值得先修的習慣，先遮掉底池輸贏。逐步算當時最佳行動的期望值（EV）減去你實際行動的 EV。",

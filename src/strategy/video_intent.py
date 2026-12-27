@@ -9,9 +9,19 @@ _MECHANISMS = {
     "future-game-simulation": r"\bfgs\b|future game|升盲|漲盲|(?:下一輪|下一手|接下來|馬上|即將|快要).{0,9}(?:盲注|[付交繳]大?盲|輪到大盲)",
     "multi-tabling": r"多桌(?!賽|錦標)|桌數|開.{0,4}桌(?!賽|錦標)|自動駕駛|multi.?tabl(?:e(?! tour)|ing)|autopilot|table count",
     "sample-size": r"樣本(?!權重|加權)|sample size|(?:萬|千|一樣多|同樣多|相同)手.{0,25}勝率",
-    "milestone": r"達標賽|(?:達到|湊到|湊滿|集滿).{0,8}籌碼.{0,9}(?:門票|拿票|席位|離桌)|(?:landmark|milestone) satellite",
+    "milestone": r"達標賽|(?:達到|湊到|湊滿|集滿|累積到).{0,8}籌碼.{0,9}(?:門票|拿票|席位|離桌)|(?:landmark|milestone) satellite",
     "omaha-rules": r"(?=.*(?:奧馬哈|omaha|\bplo\b))(?:[一兩二四]張(?:底牌|[黑紅][桃心]|[梅方][花塊])|攤牌.*同花|hole cards?|four.flush)",
     "spaced-practice": r"(?:重練|[複復]習|錯題).{0,20}(?:間隔|隔[一週天]|又忘)|(?:一週|每週|平日).{0,25}(?:練題|安排練習|重練)|遺忘曲線|spaced (?:repetition|practice)|forgetting curve",
+    "practice-scoring": (
+        r"混合|混頻|mixed strateg|mixing", r"練習|練題|訓練|trainer|practice", r"評分|計分|打分|scor",
+    ),
+    "showdown-sample": (
+        r"翻前|開池|pre.?flop|opening", r"攤牌|亮牌|showdowns?", r"估|多鬆|多寬|能否推|推算|estimate|how wide",
+    ),
+    "limp-vs-isolation": (
+        r"小盲|small blind|\bsb\b", r"跛入|補齊|limp", r"大盲.{0,8}(?:常|愛|頻繁).{0,5}(?:加注|隔離)|"
+        r"(?:big blind|\bbb\b).{0,12}(?:raises? most|often raises?|raises? a lot|isolates? most)",
+    ),
     "training-score": (r"練習|刷題|練題|訓練|trainer|drill", r"分數|成績|score"),
     "practice-mix": (r"混合頻率|混頻|%.*%|mixed strateg", r"記得住|好記|背|簡化|怎麼練|memorize|simplify"),
     "raise-fold": r"(?:小開|小加注|最小加注|小額開池).{0,8}(?:再棄|棄牌|棄掉)|(?:min.?raise|open).?fold\b",
@@ -20,6 +30,10 @@ _MECHANISMS = {
     "passive-bb": (r"跛入|補齊|limp", r"大盲|\bbb\b|big blind", r"很少加|少隔離|都過牌|不加注|passive|rarely raise"),
     "suit-frequency": r"換(?:了|個)?花色(?=.*(?:答案|推薦|重要|選|練))|(?=.*(?:花色|同花))(?=.*(?:那格|格子|整格|牌格|點開))|(?:combo|suit).specific frequenc",
     "steal-frequency": r"偷盲(?:成功)?率|偷盲.*(?:各家|連乘|相乘)|steal (?:success |frequency|rate)|steal.*overfold",
+    "blind-discount": (
+        r"大盲|big blind|\bbb\b", r"平跟|跟注|防守|defen|call",
+        r"(?:已經?|原本).{0,6}(?:放|投|付|下|繳).{0,6}(?:一盲|一個盲|大盲)|那一盲|already (?:paid|posted|put in)",
+    ),
     "ante-credit": (r"前注|\bante\b", r"抵|補多少|還要補|credit|count toward"),
     "steal-threshold": (r"偷盲|steal", r"打平|保本|回本|前注|ante|break.?even"),
     "chasing-losses": r"追[損輸]|chasing losses",
@@ -28,8 +42,21 @@ _MECHANISMS = {
     "flat-traps": (r"擠壓|squeeze", r"埋伏|陷阱|藏.{0,4}強牌|trap"),
     "tight-open": (r"開(?:得|池|局).{0,4}緊|緊.{0,3}開池|tight open", r"3.?bet|反打|再加注"),
     "equal-stacks": (r"決賽桌|final table|\bft\b", r"全桌|每[人位家]|大家|所有人|全員|all", r"等碼|一樣多|相同|equal stacks"),
+    "risk-premium-baseline": (
+        r"風險溢[價酬]|risk premium", r"意思|什麼是|是什麼|定義|怎麼理解|what is|mean|defin",
+    ),
+    "icm-timing": (
+        r"icm|獎金壓力", r"何時|什麼時候|哪個階段|多早|when|how early",
+        r"開始|改用|切換|納入|start|switch|factor in",
+    ),
     "bounty-split": (r"賞金|pko|bounty", r"掛|加到|一半|half", r"我頭上|自己頭|自己的頭|my head|own bounty"),
-    "bounty-eligibility": (r"賞金|人頭|pko|bounty", r"比我多|多我|多半|蓋過|蓋住|覆蓋|covers? me", r"領|跟贏|能拿|能算|算進|collect"),
+    "bounty-eligibility": (r"賞金|人頭|pko|bounty", r"比我多|多我|多半|蓋得?過|蓋住|覆蓋|covers? me", r"領|跟贏|能拿|能算|算進|賞金怎麼算|collect"),
+    "heads-up-payout": (
+        r"最後兩人|(?:剩下?|剩最後)\s*[兩二2]\s*個?[人位]|(?:進入|打到|最後|爭冠)單挑|單挑(?:階段|.{0,10}冠亞)|"
+        r"final two(?! (?:tables?|seats?))\b|two players (?:left|remain)|(?:once|down to).{0,12}heads?.?up|heads?.?up (?:stage|match)|"
+        r"heads?.?up.{0,30}(?:first (?:and|vs) second|prize gap)",
+        r"溢價|跳獎|獎金|冠亞|icm|risk premium|pay(?:out)?[ -]?jump|payout|first (?:and|vs) second",
+    ),
     "payout-structure": (r"獎金|payout", r"亞軍|(?<!籌碼)第二(?:名|的|[?，。]|$)|second place", r"冠軍|第三名|季軍|first|third"),
     "bare-ace": r"裸\s*a\b|bare ace|naked ace|一張(?:黑桃|紅[心桃]|梅花|方[塊片]|同花色)\s*a\b",
     "free-card": (r"聽牌|聽花|聽順|draw", r"免費看河|河牌.{0,3}免費|free river|free card on the turn"),
@@ -44,7 +71,7 @@ _MECHANISMS = {
         r"誰|對手|換.{0,3}條件|施壓|who|which (?:seat|opponent|player)",
     ),
     "shove-incentive": (
-        r"泡沫|錢圈|進圈|bubble", r"(?:主動|自己)(?:全下|推)|推得?出去|開推|shoving|open.?jam",
+        r"泡沫|錢圈|進圈|bubble", r"(?:主動|自己)(?:先)?(?:全下|推)|推得?出去|開推|shoving|open.?jam",
         r"(?:接|跟).{0,4}(?:推|全下)|接得?回|不能接|calling|call off",
     ),
     "check-protection": (
@@ -171,7 +198,7 @@ _MECHANISMS = {
     ),
     "opening-position": (
         r"[四五六七八九4-9]\s*人|幾人桌|人數|短桌|shorthanded|[4-9].?handed",
-        r"第一[家個]|第一位|率先|開池|首位|槍口|rfi|first to act|utg", r"對照|位置|按鈕|算哪|position|equivalent",
+        r"第一[家個]|第一位|率先|開池|首位|槍口|rfi|first to act|utg", r"對照|位置|按鈕|算哪|換到|position|equivalent",
     ),
     "weak-kicker": (
         r"頂對|最大那對|top pair", r"弱踢腳|小踢腳|踢腳.{0,5}[小弱差]|另一張.{0,5}小|weak kicker",
@@ -221,13 +248,144 @@ def mechanisms(text: str):
 # Many words name a setting rather than the decision. Qualify a mechanism
 # only when the question includes both the actor and the relevant choice.
 _DECISIONS = {
+    "delayed-c-bet", "slowplay-vs-size", "slowplay-after-size", "sizing-vs-traps", "set", "flush", "full-house", "block-bet", "raise-risk", "infrequent-raises",
     "joint-folds", "barrel-composition", "format-comparison", "draw-choice", "facing-block-bet", "facing-raise", "outs", "call-off", "shared-defense", "stack-commitment", "medium-stack",
     "satellite-equity", "sb-completion", "bvb-flop-call", "heads-up-limp", "river-flush", "paired-turn-lead",
+    "geometric-sizing", "second-pair", "closing-action", "chip-leader",
     "nut-draw", "underpair", "river-polarization", "bet-opportunity", "zero-reach", "pair-height",
 }
 
 
+def _slowplay_sizing(tags: set[str], text: str) -> None:
+    if not re.search(
+        r"尺寸|注碼|下注大小|下多大|下得大|大注.{0,6}小注|小注.{0,6}大注|大小注|bet siz|sizing|size of (?:the |a )?bet", text,
+    ):
+        return
+    # Distinguish a trap in the other range, our own earlier sizing and
+    # the size we are facing. A caller mentioned in the setup isn't the bettor.
+    if re.search(r"(?:對手|對方)(?:很|有時|經常|喜歡|會|常|愛){0,3}慢打|(?:villain|opponent) (?:often )?slow.?play", text):
+        tags.add("sizing-vs-traps")
+        return
+    if "flop" in tags and re.search(r"轉牌|\bturn(?:ed)?\b", text) and re.search(
+        r"(?:我|自己)(?:在|的)?(?:翻牌)?(?:先|已經|選擇)?(?:下注|下[過了得大小]|打[過了得大小])|"
+        r"\bmy flop (?:bet|siz)|\bi (?:bet|c.?bet)\b", text,
+    ):
+        tags.add("slowplay-after-size")
+    elif re.search(r"(?:對手|對方|面對|遇到).{0,8}(?:下注|大小|大注|小注|尺寸|打多大)|villain|opponent|i face|facing", text):
+        tags.add("slowplay-vs-size")
+    else:
+        return
+    if re.search(r"暗三|\bsets?\b", text):
+        tags.add("set")
+    if re.search(r"(?<!聽)同花(?!聽|順)|成花|\bflush(?:es)?\b(?! draw)", text):
+        tags.add("flush")
+    if re.search(r"葫蘆|full house", text):
+        tags.add("full-house")
+
+
+def _river_raises(tags: set[str], text: str) -> None:
+    # Once the bet was raised the choice is call/fold, even against a
+    # frequent raiser. Before betting, that tendency changes thin value.
+    if re.search(r"被.{0,5}加注.{0,15}(?:跟|棄)|facing (?:a )?raise", text):
+        tags.discard("block-bet")
+        tags.add("facing-raise")
+        return
+    if "block-bet" in tags and re.search(
+        r"(?:不太?[常愛]|很少|鮮少|幾乎不).{0,4}(?:加注|反加)|(?:rarely|seldom|hardly|not often) raises?", text,
+    ):
+        tags.add("infrequent-raises")
+        return
+    if "block-bet" in tags and re.search(
+        r"(?:對手|他|對方).{0,5}(?:常|愛|不停|一直|動不動|頻繁).{0,3}(?:加注|反加)|"
+        r"(?:常|容易|老是|頻繁).{0,2}被.{0,3}加注|(?:raises?|raised) (?:me )?(?:a lot|often|frequently)", text,
+    ):
+        tags.add("raise-risk")
+        return
+    if re.search(r"對手|對面|人家|他|面對|facing|villain|i (?:keep )?see", text) and re.search(
+        r"只點|點一點|下很小|超小|小阻擋|block.?bet|tiny (?:river )?bet", text,
+    ) and re.search(r"加|反打|raise", text):
+        tags.discard("block-bet")
+        tags.add("facing-block-bet")
+    elif re.search(r"被.{0,6}加注|遇到?加注|(?:被動|只會跟|先下|先打).{0,18}加", text):
+        tags.discard("block-bet")
+        tags.add("facing-raise")
+
+
+def _postflop_decision(tags: set[str], text: str) -> None:
+    if {"blind-defense", "flop"} <= tags and re.search(r"怎麼練|練習|練.{0,6}(?:防守|小注)|drill|practi[cs]e", text):
+        tags.add("trainer")
+    # A future street can be the target of a sizing plan. It's not a
+    # request for the action on that street with an unrelated hand.
+    if "check-raise" in tags and "river" in tags and re.search(
+        r"尺寸|大小|幾倍|siz(?:e|ing)", text,
+    ) and re.search(r"河牌.{0,8}(?:推|打光|全下)|(?:shove|jam).*river|river (?:shove|jam)", text):
+        tags.add("geometric-sizing")
+    if "river" in tags and re.search(
+        r"安排|規劃|分配|只剩|plan|set up", text,
+    ) and re.search(r"三條?街.{0,10}(?:大小|尺寸|下注)|siz(?:e|ing).*three streets", text):
+        tags.add("geometric-sizing")
+    if "flop" in tags and not tags & {"turn", "river"}:
+        if re.search(r"暗三|\bsets?\b", text) and re.search(r"慢打|留他|誘|先跟|只跟|slow.?play|trap", text):
+            tags.discard("triple-barrel")
+            tags.update({"slowplay", "set"})
+            if re.search(r"繼續唬|繼續詐唬|[二三]槍|續打|barrel|bluff", text):
+                tags.add("double-barrel")
+        if re.search(r"第二對|次對|中對|(?:second|middle) pair", text) and re.search(
+            r"過回|過牌|check.?back", text,
+        ):
+            tags.add("second-pair")
+        if re.search(r"小注|四分之一|quarter.?pot|small bet", text) and re.search(
+            r"高頻|全範圍|這麼多牌|so many hands|(?:whole|entire) range|so often", text,
+        ):
+            tags.update({"range-bet", "bet-sizing"})
+    if "river" in tags and re.search(r"third (?:spade|heart|diamond|club)|第三張同花", text) and re.search(
+        r"詐唬|偷雞|bluff", text,
+    ):
+        tags.add("river-flush")
+        tags.discard("bare-ace")
+    if re.search(r"flush draw|聽花|同花聽牌", text) and re.search(
+        r"\bmissed\b|落空|沒中", text,
+    ) and re.search(r"fire again|bluff again|再開一槍", text):
+        tags.update({"river", "missed-flush-bluff", "blockers", "bluff"})
+    if "river" in tags and re.search("薄價值|打薄|thin value", text) and re.search(
+        r"擋[一下住]|(?:自己|先行|先說話).{0,8}(?:打小|打一點|小注)|set my own price", text,
+    ):
+        tags.add("block-bet")
+
+
+def _opening_decision(tags: set[str], text: str) -> None:
+    if "3bet" in tags and not tags & {"flop", "turn", "river", "bb"} and re.search(
+        r"在小盲|我(?:是|坐)小盲|from (?:the )?small blind|in (?:the )?sb\b", text,
+    ) and re.search(r"平跟|冷跟|flat|cold.?call", text):
+        tags.add("small-blind")
+    if "multiway" in tags and "bb" in tags and re.search(
+        r"小頂對|弱頂對|頂對弱踢腳|弱踢腳|weak (?:top pair|kicker)", text,
+    ):
+        tags.add("domination")
+    if "pko" in tags and re.search(r"頭上|人頭|his bounty|their bounty", text) and re.search(
+        r"跟寬|跟鬆|放寬|call wider|widen my call", text,
+    ):
+        tags.add("bounty-eligibility")
+    if "final-table" in tags and re.search(r"開池|開寬|偷盲|\bopen(?:ing|s)?\b|steal", text):
+        if re.search(r"(?:other player|opponent|villain|he|she) (?:has|had) the chip lead\b", text):
+            tags.add("covered")
+        if "covered" not in tags and re.search(
+            r"我(?:是)?(?:領先|籌碼王|籌碼第一)|\bi (?:have|had) the chip lead\b|"
+            r"(?:as|i am|i[’']m) (?:the )?chip leader", text,
+        ):
+            tags.update({"chip-leader", "open-raise"})
+    if "bb" in tags and re.search(r"小盲|\bsb\b|small blind", text) and re.search(
+        r"平跟|冷跟|flat|cold call", text,
+    ) and re.search(r"大盲.{0,6}(?:還沒|未行動|還能加)|big blind.{0,12}(?:behind|to act)", text):
+        tags.discard("blind-vs-blind")
+        tags.update({"squeeze", "closing-action"})
+
+
 def classify_decisions(tags: set[str], text: str) -> None:
+    _opening_decision(tags, text)
+    _postflop_decision(tags, text)
+    if "slowplay" in tags:
+        _slowplay_sizing(tags, text)
     if re.search(r"(?<!不)同花|suited", text) and re.search(r"\ba[2-9][so]?\b", text) and re.search(
         r"再加回|反加|3.?bet|bluff", text,
     ) and re.search(r"不同花|阻擋|擋著|off.?suit|blocker", text):
@@ -276,13 +434,8 @@ def classify_decisions(tags: set[str], text: str) -> None:
         r"九張|9 張|乘[二四24]|(兩|一)張牌|張能中|\bouts\b|rule of", text,
     ):
         tags.add("outs")
-    if "river" in tags and re.search(r"對手|對面|人家|他|面對|facing|villain|i (?:keep )?see", text):
-        if re.search(r"只點|點一點|下很小|超小|小阻擋|block.?bet|tiny (?:river )?bet", text) and re.search(r"加|反打|raise", text):
-            tags.add("facing-block-bet")
-    if "river" in tags and re.search(
-        r"被.{0,6}加注|遇到?加注|(?:被動|只會跟|先下|先打).{0,18}加|facing (?:a )?raise", text,
-    ) and "facing-block-bet" not in tags:
-        tags.add("facing-raise")
+    if "river" in tags:
+        _river_raises(tags, text)
     if re.search(
         r"(?:中位|中間|middle position).{0,30}(?:跟|平跟|call)|(?:跟|平跟|call).{0,6}(?:前位|第一家|utg)", text,
     ) and re.search(r"不同花|踢腳|[akq][qjt]o|offsuit|dominat", text):
@@ -325,8 +478,25 @@ def classify_decisions(tags: set[str], text: str) -> None:
             tags.add("dry-board")
     if "river" in tags and re.search(r"前一?半.{0,6}跟|守一半|defend half", text):
         tags.add("mdf")
+    if "practice-scoring" in tags:
+        tags.discard("training-score")
+        tags.add("trainer")
+    # Two contestants in a pot can still have other players to outlast.
+    if re.search(
+        r"(?:底池|鍋裡|這[手局把]).{0,6}剩|(?:剩下?|還有)\s*(?:[三四五六七八九十]|[3-9]|\d\d+)\s*個?[人位]|"
+        r"(?:[3-9]|\d\d+|three|four|five|six|seven|eight|nine) players (?:left|remain)|in the (?:pot|hand)", text,
+    ):
+        tags.discard("heads-up-payout")
+    if "heads-up-payout" in tags:
+        tags.update({"payout-structure", "heads-up", "icm"})
+    if "icm-timing" in tags:
+        tags.discard("final-table")
+    elif re.search(r"\bpayout jumps?\b", text) and re.search(r"late|tournament|all.in", text):
+        tags.add("payout-structure")
     if "payout-structure" in tags:
         tags.discard("multiway")
+    if "ante-credit" in tags:
+        tags.discard("blind-discount")
     if "steal-threshold" in tags:
         tags.difference_update({"bb", "blind-defense", "pot-odds", "steal-frequency"})
     if "squeeze" in tags and not tags & {"bubble", "icm", "final-table", "squeeze-review"} and re.search(
@@ -381,3 +551,17 @@ def classify_decisions(tags: set[str], text: str) -> None:
 
 
 REQUIRED_TOPICS = _DECISIONS | set(_MECHANISMS) | {"donk-bet", "paired-board", "dry-board", "domination"}
+
+
+def decision_topics(tags: set[str]) -> set[str]:
+    """Require a specific combination only when all parts of the decision are explicit."""
+    required = tags & REQUIRED_TOPICS
+    for combination in (
+        {"blind-defense", "flop", "trainer"}, {"slowplay", "set", "double-barrel"},
+        {"chip-leader", "open-raise"}, {"small-blind", "3bet"},
+    ):
+        if combination <= tags:
+            required.update(combination)
+    if {"range-bet", "bet-sizing"} <= tags:
+        required.update({"c-bet", "bet-sizing"})
+    return required

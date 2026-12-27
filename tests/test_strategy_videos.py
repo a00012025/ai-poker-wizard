@@ -336,6 +336,8 @@ def test_find_the_explanation_inside_a_clip(query, key, anchor):
     "MTT 翻牌過過，轉牌 BB 再過牌，怎麼面對 BTN 的延遲持續下注？",
     "正在決策，現金桌河牌抓詐阻擋牌",
     "還在打這手牌，幫我選 QJs 在 K95r 要不要過牌加注",
+    "轉牌拿到暗三，面對大注跟小注，要不要慢打？",
+    "對手下注尺寸會改變慢打同花的時機嗎？",
 ])
 def test_nearby_concept_must_not_answer_the_wrong_decision(query):
     from src.strategy.videos import search_videos
@@ -507,11 +509,60 @@ def test_context_or_metric_mismatch_prevents_a_false_hit(query):
     ("如果每次只鎖他面對加注的反應，重算後就跑去下別的尺寸怎麼辦？", 830),
     ("我想下週重練報表裡那批翻牌，除了打法還要把哪些篩選條件抄下來？", 1670),
     ("只有開池跟平跟的兩家先行動，決賽桌面對一開一跟，為什麼選 A5s 擠壓？", 879),
+    ("大盲位單挑碰到翻牌持續下注，只有兩張比牌面大的高牌時，怎樣才值得跟？", 348),
 ])
 def test_prioritize_what_the_learner_wants_to_do(question, anchor):
     from src.strategy.videos import search_videos
 
     assert [r["at_sec"] for r in search_videos(question, limit=1)] == [anchor]
+
+
+@pytest.mark.parametrize("q", [
+    "決賽桌還有五人，兩家單挑時 ICM 怎麼算？",
+    "錦標賽剩下九人，冠亞軍獎金差很大，ICM 壓力該怎麼看？",
+    "How do payout jumps affect all-in decisions at the final two tables?",
+    "錦標賽底池只剩兩人，還有 ICM 的風險溢價嗎？",
+    "How does ICM affect a heads-up all-in with four players left at the final table?",
+])
+def test_two_players_in_the_pot_is_not_two_players_left_in_the_tournament(q):
+    from src.strategy.videos import search_videos
+
+    assert all("heads-up-payout" not in r["tags"] for r in search_videos(q))
+
+
+def test_an_opponent_who_rarely_raises_does_not_often_raise():
+    from src.strategy.videos import search_videos
+
+    hits = search_videos("對手不常加注時，河牌打阻擋注的範圍可以怎麼調整？")
+    assert hits and "block-bet" in hits[0]["tags"]
+    assert all("raise-risk" not in hit["tags"] for hit in hits)
+
+
+def test_unqualified_pay_jumps_cannot_assume_every_remaining_player_is_guaranteed_second():
+    from src.strategy.videos import search_videos
+
+    hits = search_videos("How do payout jumps affect all-in decisions late in a tournament?")
+    assert hits and {"icm", "payout-structure"} <= set(hits[0]["tags"])
+    assert all("heads-up" not in hit["tags"] for hit in hits)
+
+
+@pytest.mark.parametrize("question,lesson_id", [
+    ("拿到暗三條要不要慢打，對手的下注尺寸有影響嗎？", "2023-02-08@195"),
+    ("翻牌我拿到兩對，面對大注或小注時如何用轉牌續打率決定是否慢打？", "2023-02-08@195"),
+    ("翻牌對手打了大注還是小注，轉牌繼續開槍的頻率怎麼影響暗三條是否慢打？", "2023-02-08@195"),
+    ("對手的下注尺寸會改變慢打的時機嗎？", "2023-02-08@195"),
+    ("How does the size of the bet I face affect whether to slowplay a set?", "2023-02-08@195"),
+    ("翻牌我先下過大注還是小注，轉牌暗三條慢打有何差異？", "2026-01-22@274"),
+    ("我在翻牌下了小注，對手跟注。翻牌的下注尺寸會影響轉牌要不要慢打暗三條嗎？", "2026-01-22@274"),
+    ("Does my flop bet size affect slowplaying sets on the turn?", "2026-01-22@274"),
+    ("翻牌我下得大還是小，轉牌中了同花要不要慢打？", "2021-07-28@1586"),
+    ("對手有時喜歡慢打，我的下注尺寸要怎麼調整？", "2022-06-29@911"),
+])
+def test_slowplay_depends_on_whose_bet_we_are_comparing(question, lesson_id):
+    from src.strategy.videos import search_videos
+
+    first, = search_videos(question, limit=1)
+    assert first["id"] == lesson_id
 
 
 @pytest.mark.parametrize("question", [
@@ -532,6 +583,15 @@ def test_generic_phrases_do_not_trigger_trainer_or_mindset_lessons(question):
     ("神秘賞金決賽桌大碼按鈕為什麼小開和推都用？", {"mystery-bounty", "final-table"}),
     ("晚報名的好處在 PKO、普通賽與衛星賽有何不同？", {"late-registration"}),
     ("對手轉牌跟得緊，河牌是不是就不該打第三槍詐唬？", {"triple-barrel", "river"}),
+    ("河牌沒位置，怎麼判斷一手中等成牌值不值得主動下一個小阻擋注？", {"block-bet", "river"}),
+    ("大盲位在翻牌過牌跟注後，哪些轉牌值得搶先下注，怎麼分析？", {"donk-bet", "turn"}),
+    ("复盘锦标赛时，怎么判断河牌抓诈唬的跟注到底合不合理？", {"bluff-catching", "river"}),
+    ("Once it's heads-up, how does the gap between first and second affect all-in decisions?", {"heads-up", "icm"}),
+    ("錦標賽最後只剩兩個人，還有 ICM 的風險溢價嗎？", {"heads-up", "risk-premium"}),
+    ("對手很常加注河牌的小注，沒位置拿中等成牌時，要怎麼評估阻擋注還划不划算？", {"block-bet", "raise-risk"}),
+    ("河牌對手打了一個小阻擋注，我想加注，怎麼判斷能不能加？", {"facing-block-bet", "raise"}),
+    ("河牌對手常加注，我先下阻擋注被加注，怎麼決定跟注？", {"facing-raise", "bluff-catching"}),
+    ("How does the trainer score mixed strategies?", {"trainer", "mixed-strategy", "rng"}),
 ])
 def test_new_topics_must_name_the_mechanism_in_the_first_lesson(query, required):
     from src.strategy.videos import search_videos
@@ -1012,3 +1072,83 @@ def test_comparison_candidates_cover_what_actually_changes(question, game, mecha
     assert selected, choices
     lesson, = video_results(question, game, concept=selected["id"])["results"]
     assert not {"terms", "vocabulary"} & lesson.keys()
+
+
+@pytest.mark.parametrize("question,required", [
+    ("決賽桌剩兩個人，獎金級距很大，跟全下還要多加風險溢價嗎？", {"heads-up-payout"}),
+    ("賞金賽他頭上很貴，對手推了我能為了人頭跟寬嗎？", {"bounty-eligibility"}),
+    ("復盤按鈕開池，我在小盲平跟，大盲還沒動有什麼風險？", {"squeeze", "blind-defense"}),
+    ("At a final table I have the chip lead. Which stacks can I attack with wider opens?", {"chip-leader", "open-raise"}),
+    ("翻牌暗三條，對手常打三槍，先跟留他繼續唬有什麼好處？", {"slowplay", "flop"}),
+    ("翻牌過牌加注尺寸怎麼選，才能讓河牌還能推？", {"geometric-sizing", "check-raise"}),
+    ("翻牌大盲跟了一槍，轉牌出小對子可以搶先打嗎？", {"turn", "donk-bet", "paired-board"}),
+    ("翻牌按鈕過回來，轉牌出小對子，大盲該怎麼選搶先打的牌？", {"turn", "probe-bet", "paired-board"}),
+    ("翻牌在按鈕位有第二對，對方過給我，什麼時候也過回去？", {"flop", "second-pair"}),
+    ("转牌我有同花听牌，看赔率不够跟，河牌命中再赚钱能算进去吗？", {"pot-odds", "draws"}),
+    ("转牌听花，想直接推让他把一对扔了，怎么估值不值？", {"fold-equity", "calculation"}),
+    ("I had a flush draw and got called twice. I missed. Does holding the ace of that suit matter if I fire again?", {"river", "bluff", "blockers"}),
+    ("The river puts a third spade on board. With the ace of spades, can I turn my hand into a bluff?", {"river-flush"}),
+    ("I opened the button and the big blind called. Why bet just a quarter pot on a dry king-high flop with so many hands?", {"c-bet", "bet-sizing"}),
+    ("After two bets, what would justify betting more than pot on a blank river?", {"river", "overbet"}),
+])
+def test_questions_about_an_action_retrieve_the_decision_being_made(question, required):
+    from src.strategy.videos import search_videos
+
+    results = search_videos(question)
+    assert results and required <= set(results[0]["tags"]), [item["concept"] for item in results]
+
+
+@pytest.mark.parametrize("question,mechanism", [
+    ("河牌過牌後被打大注，哪種抓唬牌要擋掉什麼、留下什麼？", {"bluff-catching"}),
+    ("轉牌同花聽牌賠率不夠，河牌命中再多賺一筆怎麼算？", {"pot-odds"}),
+    ("轉牌聽花直接推讓人棄牌，怎麼算需要多少棄牌率才打平？", {"fold-equity"}),
+    ("大盲的翻牌防守我想專門練小注，怎麼練才知道哪些牌丟太多？", {"trainer", "blind-defense"}),
+])
+def test_explicit_mechanism_survives_beyond_the_first_preview(question, mechanism):
+    from src.strategy.videos import search_videos
+
+    candidates = search_videos(question)
+    assert candidates
+    for result in candidates:
+        assert mechanism <= set(result["tags"]), result["concept"]
+
+
+@pytest.mark.parametrize("query,wrong", [
+    ("河牌我先過牌，被對手打很大。拿來抓唬的牌要擋到什麼、又最好別擋到什麼？", "2021-09-08@3161"),
+    ("I’m reviewing a final table where I had the chip lead. Which middle stacks should I target with wider opens, and when should I back off?", "2024-06-27@521"),
+    ("按鈕翻牌過回來，轉牌是小對子，大盲可以搶先打嗎？", "2021-10-27@1227"),
+    ("按鈕開池，小盲棄了，我在大盲想平跟，已經放的那一盲怎麼影響防守？", "2021-12-15@881"),
+])
+def test_reject_references_for_the_other_role_or_texture(query, wrong):
+    from src.strategy.videos import search_videos
+
+    hits = search_videos(query)
+    assert hits and wrong not in {hit["id"] for hit in hits}
+    assert not search_videos(query, concept=wrong)
+
+
+@pytest.mark.parametrize("query", [
+    "The other player has the chip lead at our final table. Can I still open wider against him?",
+    "決賽桌我是大碼，後面盲位比我多，開池要擔心什麼？",
+])
+def test_a_big_stack_facing_the_chip_leader_cannot_use_the_leaders_opening_lesson(query):
+    from src.strategy.videos import search_videos
+
+    assert all(not {"chip-leader", "open-raise"} <= set(hit["tags"]) for hit in search_videos(query))
+
+
+@pytest.mark.parametrize("question,mechanism", [
+    ("為什麼有些牌在小盲適合拿來 3bet，平跟反而很難打？", {"3bet", "small-blind"}),
+    ("转牌来了比翻牌都大的一张，怎么判断适不适合再开一枪？", {"turn", "overcard"}),
+    ("單挑可以整個範圍小打的翻牌，多一個人跟進來要怎麼調整？", {"multiway", "flop"}),
+    ("練 3bet 底池，拿超對翻牌轉牌都打一半，河牌只剩一點。怎麼安排三條街的大小？", {"geometric-sizing", "3bet-pot"}),
+    ("两家跟注后，我在大盲补注，看赔率很划算但小顶对老输大池子。怎么筛牌？", {"multiway", "domination"}),
+    ("比赛里说的风险溢价是什么意思？它是怎么改变跟注门槛的？", {"risk-premium", "pot-odds"}),
+    ("為什麼快進錢圈時，跟別人全下跟自己先推要分開學？", {"shove-incentive", "fold-equity"}),
+    ("I made the final two tables, when should I start using ICM in my reviews?", {"icm", "chip-ev"}),
+])
+def test_the_betting_or_review_decision_takes_precedence_over_hand_class(question, mechanism):
+    from src.strategy.videos import search_videos
+
+    choices = search_videos(question)
+    assert choices and mechanism <= set(choices[0]["tags"]), [hit["concept"] for hit in choices]

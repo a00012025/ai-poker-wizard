@@ -5,7 +5,6 @@ from collections import Counter
 from src.strategy.learning_goal import learning_goal
 from src.strategy.video_cues import CUES
 from src.strategy.video_index import VIDEOS
-from src.strategy.video_intent import REQUIRED_TOPICS
 from src.strategy.video_knowledge import KNOWLEDGE
 from src.strategy.video_library import library
 from src.strategy.video_principles import PRINCIPLES
@@ -107,7 +106,7 @@ def _compatible(clip, study):
     available, tags = set(clip["tags"]), study.tags
     if {"pko", "isolation"} <= tags and "isolation" not in available:
         return False
-    if (tags & (REQUIRED_TOPICS | {"satellite", "pko", "chip-ev", "squeeze"})) - available:
+    if not study.decisions <= available or (tags & {"satellite", "pko", "chip-ev", "squeeze"}) - available:
         return False
     key = clip["key"]
     if {"leakage", "final-table"} <= tags and "satellite" not in tags and not {"leakage", "final-table"} <= available:
@@ -164,8 +163,6 @@ def _compatible(clip, study):
         return False
     if "facing-block-bet" in tags and "raise" not in available:
         return False
-    if "probe-bet" in available and "delayed-c-bet" in tags:
-        return False
     if key == "delayed-bet" and "probe-bet" in tags:
         return False
     if "probe-bet" in available and re.search(r"轉牌過牌範圍|turn 過牌範圍|我 check.?back 後河牌", study.text):
@@ -179,7 +176,7 @@ def _compatible(clip, study):
     ):
         return False
     if key == "turn-xr" and re.search(
-        r"繼續開|我.*打第[二2]槍|(?:我|先看)的?第二槍|第二槍(?:怎麼|要)打|should i barrel|雙花|兩門同花|two flush", study.text
+        r"繼續開|再開一槍|我.*打第[二2]槍|(?:我|先看)的?第二槍|第二槍(?:怎麼|要)打|should i barrel|雙花|兩門同花|two flush", study.text
     ):
         return False
     if "bluff-catching" in available and "bluff-catching" not in tags and re.search(
@@ -275,6 +272,8 @@ def _principles(study: StudyQuery):
 
 def _diagnostic(key, text):
     """Specific questions take precedence over other topics in the same request."""
+    if key == "implied-odds" and re.search(r"賠率不夠|隱含賠率|implied odds", text):
+        return 2
     if key == "sandwich":
         return 2 if re.search("夾|(?:後面|後位|身後).{0,7}(?:還|沒|能)", text) else 0
     if key == "mix-coverage":
@@ -315,6 +314,8 @@ _DEMONSTRATIONS = {
 
 
 def _specific_example(study, method, example):
+    if method == "catch-removal" and re.search(r"擋掉誰|擋什麼|擋哪|what (?:do|should) i block", study.text):
+        return False
     if method == "overbet" and example == "pot-odds-river":
         return bool(study.tags & {"bluff-catching", "bluff-ratio"})
     if method == "stage-pressure" and example == "risk":
@@ -369,7 +370,11 @@ def search_videos(
     # trust the caller to carry over the original subject or game format.
     count = 3 if concept is not None else limit
     choices = [video_lesson(clip, point) for _, clip, point in ranked[:count]]
-    if len(choices) < count:
+    # Supplementary examples must not turn a price calculation into a
+    # decision about firing again after a missed draw.
+    if choices and choices[0]["key"] in {"implied-odds", "shove-folds"}:
+        choices = choices[:1]
+    elif len(choices) < count:
         choices.extend(library().find(study, count - len(choices)))
     if concept is not None:
         return [match for match in choices if match["id"] == concept]
