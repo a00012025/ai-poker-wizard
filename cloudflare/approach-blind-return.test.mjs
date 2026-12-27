@@ -122,7 +122,10 @@ test('54s and 53s select different parts of the blind range despite sharing a fi
 });
 
 test('A5o and A6o have comparable equity versus the 3-bet, not comparable 4-bets',()=>{
-  const [push,eq,kept,reply,small]=figures('aces');
+  const [push,eq,kept,folds,removal,called,reply,small]=figures('aces');
+  assert.equal(folds.length,4);
+  assert.ok(removal[0]<removal[2]&&removal[1]<removal[3]);
+  assert.ok(called[0]>called[2]&&called[1]>called[3]);
   assert.deepEqual(push,[97.07,87.43,1.93,.94]);
   assert.deepEqual(eq,[42.8,42.66,42.78,42.76]);
   assert.deepEqual(kept,[6.26,6.26,6.4,4.98]);

@@ -68,29 +68,47 @@ def test_unknown_solver_lines_are_unchanged_for_the_existing_strict_validator(ch
     assert replay_reviewed(raw, PARAMS | change, pytest.fail) is raw
 
 
-@pytest.mark.parametrize("board,upstream,expected", [
+@pytest.mark.parametrize("board,price,upstream,expected", [
     (
         "KhTd5h",
+        {"flop_actions": "X-R1.8"},
         {"BB": 0.394985746, "BTN": 0.605015727},
         {"BB": 0.39498424224897327, "BTN": 0.6050157577510262},
     ),
     (
         "Ah6d4h",
+        {"flop_actions": "X-R1.8"},
         {"BB": 0.48407797, "BTN": 0.515909799},
         {"BB": 0.48407795223872757, "BTN": 0.5159220477612715},
     ),
     (
         "QhQd6h",
+        {"flop_actions": "X-R1.8"},
         {"BB": 0.39302475, "BTN": 0.606975949},
         {"BB": 0.3930247570389588, "BTN": 0.6069752429610407},
     ),
+    (
+        "QhTd4h",
+        {"depth": 35.125, "preflop_actions": "F-F-F-R2.2-C-F-F-F", "flop_actions": "R1.4"},
+        {"HJ": 0.557689928, "CO": 0.442307814},
+        {"HJ": 0.5576899051197516, "CO": 0.4423100948802492},
+    ),
+    # Independent eval7, 142,053 compatible LJ/BB pairs × 44 rivers.
+    (
+        "9h7h3dQd",
+        {"depth": 35.125, "preflop_actions": "F-F-R2.2-F-F-F-F-C",
+         "flop_actions": "X-R1.95-C", "turn_actions": "X-R5.4"},
+        {"LJ": 0.59256219, "BB": 0.407438862},
+        {"LJ": 0.5925622006379336, "BB": 0.40743779936206637},
+    ),
 ])
-def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, upstream, expected):
+def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, price, upstream, expected):
     raw = snapshot()
-    raw["game"].update(board=board, active_position="BB")
-    params = PARAMS | {"board": board, "flop_actions": "X-R1.8"}
-    for player in raw["players_info"]:
-        player["total_eq"] = upstream[player["player"]["position"]]
+    raw["game"].update(board=board, active_position="BB" if "BB" in upstream else "CO")
+    params = PARAMS | {"board": board} | price
+    for player, (seat, value) in zip(raw["players_info"], upstream.items(), strict=True):
+        player["player"]["position"] = seat
+        player["total_eq"] = value
     raw["action_solutions"][0]["action"]["code"] = "C"
 
     def counted(query):
@@ -104,6 +122,7 @@ def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, upstrea
     assert {p["player"]["position"]: p["total_eq"] for p in checked["players_info"]} == expected
     assert checked["action_solutions"] == raw["action_solutions"]
     assert replay_reviewed(raw, params | {"flop_actions": "X-R4.5"}, pytest.fail) is raw
+    assert replay_reviewed(raw, params | {"turn_actions": "X-R8.15"}, pytest.fail) is raw
     raw["players_info"][0]["total_eq"] += 1e-9
     assert replay_reviewed(raw, params, pytest.fail) is raw
 

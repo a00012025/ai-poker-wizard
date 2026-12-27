@@ -275,7 +275,7 @@ function compareCalls(){
 const calls={
   id:'third-short-calls',title:'面對小盲推 10bb，為什麼 BTN 拿 T9o 會跟注，拿 Q9o、J9o 卻棄牌？',
   thirdStudy:'third/8026/BTN-back/T9o/model/11601',focus:'T9o',
-  tags:[...tags,'跟注全下','跟注全下','20bb','T9o','Q8s'],
+  tags:[...tags,'跟注全下','20bb','T9o','Q8s'],
   nodeIds:[buttonBack,branch(11601,'BTN','back'),chip+'-BTN',against('BTN',8026),branch(8026,'BTN','BB'),
     cutoffBack,chip+'-CO',against('CO',8026),branch(8026,'CO','BB'),bubble+'-BTN'],
   intro:'8 人桌，棄牌到 20bb 的 BTN。你開到 2bb，小盲推到 10bb，15bb 的大盲棄牌。先看只算籌碼的 Chip EV 解。手上是 K9o，跟。換成 Q9o 或 J9o，棄牌。再往下換成 T9o，又可以跟了。',

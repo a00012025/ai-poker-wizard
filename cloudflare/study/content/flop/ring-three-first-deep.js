@@ -9,7 +9,7 @@ const sb=study(80,'UTG','SB','small','AsKh','Th','AhQh 9s9c 8s8c','oop');
 const bb=study(80,'UTG','BB','small','QsQh','Th','AhKh 9s9c 8s8c','oop');
 
 export const firstDeep=[
-  king.lesson('ace-queen-six','AQ6 拿 AK，轉牌 T 給你的卡順有幾張能贏？',['AKo','多高張','後門花'],
+  king.lesson('ace-queen-six','AQ6 拿 AK，轉牌 T 給你的卡順有幾張能贏？',['AKo','後門花'],
     '80bb，UTG 開到 2.3bb，你在 UTG+1 拿 A♠️K🔷 加到 8bb。其他人棄牌，UTG 跟注。底池 18.5bb，後手 72bb。A❤️Q🔷6☘️，UTG 過牌。',
     '假設你打小注，對方跟，轉牌 T☘️。J 讓你做出最大的順子。為什麼對方拿 KJ 和 QQ，你能贏的 J 不一樣？',
     '對 QQ 有四張，對 KJ 一張都沒有。差的不只是一張被拿走的 J，還有對方手裡同樣能用的 K。',

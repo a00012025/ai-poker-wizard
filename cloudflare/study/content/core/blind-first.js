@@ -84,7 +84,7 @@ export const blindStarts=[
       'c4-SB','c5-SB','c6-SB','c7-SB','br-c7-SB-R2','br-c7-SB-R2-RAI'
     ],tags:['2bb','3bb','4bb','5bb','6bb','7bb','底池賠率','跟注全下'],
     title:'只剩 3bb，65o 可以跟注全下，自己卻不能推？',
-    aim:'從兩家已付的盲注算出跟注全下門檻，分清楚短碼推牌和接牌的差別',
+    aim:'從兩家已付的盲注算出跟注全下的門檻，分清短碼主動全下與跟注全下的差別',
     focusByNode:{'c7-SB':'T2s','br-c7-SB-R2':'54s','br-c7-SB-R2-RAI':'T2s'},
     intro:'兩家各有 3bb。SB 直接推，BB 拿 65o 跟注能賺 0.272bb。換個位置，前面都蓋牌，SB 自己拿 65o 推進去反而虧 0.020bb。能主動讓對手棄牌，怎麼結果還更差？',
     question:'先把已經在桌上的籌碼分出來',

@@ -139,6 +139,14 @@ test('on the king the missed backdoor and two-ended draw have very different opp
   assert.deepEqual(rivers(jt[1],'Kd6d',['Ac4c','6s4s']),[3,1.5]);
   assert.deepEqual(live,heroes.map(h=>remaining(id,h,x=>x.includes('4')||x.includes('6'))[1]));
   assert.deepEqual(live,[30.88,24.29]);
+  const {chart,paragraphs}=find('diamond').sections[2];
+  assert.equal(chart.unit,'%');
+  assert.match(chart.label,/占|比例|百分比/);
+  const counts=[...paragraphs.join('').matchAll(/([\d.]+) ÷ ([\d.]+)/g)].map(([,part,total])=>[+part,+total]);
+  assert.deepEqual(counts,heroes.map(h=>{
+    const range=raw(id,'BB').filter(([c])=>legal(c,h));
+    return [round(weight(range.filter(([c])=>/[46]/.test(c)))),round(weight(range))];
+  }));
   assert.deepEqual(check,heroes.flatMap(c=>[
     round(8*raw(id,'BTN').find(r=>r[0]===c)[2],3),round(action(id,c,'X').ev,3),
   ]));

@@ -68,7 +68,7 @@ export const fourbetPositionLessons=[
         '若把幾乎都推的 KK 和 AKs 一起拿去平跟，這份解裡單次代價較高的是 AKs。這只算對手維持原策略時的差值。',null,'bb')},
       {title:'AA 和 KK 希望對方留下什麼？',paragraphs:[
         '換到 UTG+1 那邊，他用全部六組 AA、約四組半 KK 和六組多 AK 加到 20.9bb。現在假設 CO 拿 A♠️A❤️，光是那六組 AA 就只剩一組。四組 AKs 也只剩兩組，KK 卻一組都沒少。',
-        '換成 K♠️K❤️，AKs 同樣剩兩組，對方六組 AA 卻都還在。更值得注意的是 UTG+1 還會拿約六組 AQo 加到這裡。手裡兩張 K 一張 AQo 都沒擋，讓這些牌看翻牌時，一張 A 就有機會超車。',
+        '換成 K♠️K❤️，AKs 同樣剩兩組，對方六組 AA 卻都還在。更值得注意的是 UTG+1 還會拿約六組 AQo 加到這裡。你拿 KK，連一組 AQo 都沒擋掉。讓這些牌看翻牌，一張 A 就有機會反超。',
         '假設 AQo 遇到推會棄牌，KK 能讓這些牌放棄追到 A 的機會。AA 反而希望它留下來中一對 A。這是兩手牌考慮慢打時不同的誘因。AQo 實際跟注全下多少，還得另外查全下後的決策。'
       ],chart:chart('UTG+1 加到 20.9bb，尚未扣 CO 底牌',()=>['AA','KK','AKs','AKo'].map(h=>[h,raise(plusCo,h)]),
         '把 A 換成 K，擋到的 AKs 數量一樣，留下的口袋對卻完全不同。判斷慢打的好處時，還得看對方能用什麼較差的牌繼續。','raise',' 組')},
@@ -86,7 +86,7 @@ export const fourbetPositionLessons=[
     rule:'有位置跟 4bet 的範圍可以留下 AA，卻把幾乎所有 KK 拿去推。估對手的強牌，先把每一對分開追到翻牌，再扣手裡的牌。'
   }),
   lesson('connectors',plusBtn,'76s',{
-    title:'76s 都會跟 4bet，為什麼 BTN 多了五倍？',
+    title:'76s 都跟 4bet，為什麼 BTN 帶到翻牌的組數約是 CO 的五倍？',
     tags:['CO','同花連張','三連','三條'],
     nodeIds:[decision(plusCo),decision(plusBtn,2),decision(plusCo,2)],
     intro:'UTG+1 開到 2.3bb，後面一家 3bet 到 8bb，UTG+1 回到 20.9bb。有效籌碼 80bb，雙方單挑。翻出 7🔷6☘️5☘️，手上的 AA 還是超對，可是跟進來的人會不會有 76s？',
@@ -101,7 +101,7 @@ export const fourbetPositionLessons=[
         m.defender+' '+h,pct(decision(m,2),a=>a.code==='R8',h)
       ])),'把 76s 的位置差套到 87s，連方向都會估錯。若要知道翻牌可能撞到哪些兩對，得把那兩個點數挑出來看。','raise')},
       {title:'再過一關，98s 反而從另一邊消失',paragraphs:[
-        '當 UTG+1 加到 20.9bb，兩人都得再拿出 12.9bb。76s 在 CO 這邊只剩 0.208 組，BTN 還有 1.048 組。這些數字是把原本四種花色各自走到這裡的機率加起來。兩人都跟，所以原來的差距完整保留。',
+        'UTG+1 再加到 20.9bb，CO 和 BTN 在各自那桌都得再補 12.9bb 才能看翻牌。76s 在 CO 這邊只剩 0.208 組，BTN 還有 1.048 組。這些數字是把原本四種花色各自走到這裡的機率加起來。兩桌的 76s 都跟，所以 3bet 時相差的倍數也保留到翻牌。',
         '同樣算一次 98s，故事又不一樣。CO 已經有 0.448 組做到 8bb，比 BTN 的 0.312 組還多。結果 CO 全部棄牌，BTN 卻跟了約八成二。多數牌在哪一輪離開，會直接改變我們對順子的估計。',
         'BTN 拿 98s 跟注比棄牌只多約 0.006bb，CO 跟注則少約 0.10bb。前一個差距很靠近混合邊界，換解或提高收斂精度都有可能改變比例。複盤真正該留意的是自己有沒有把兩邊的 98s 都排除。'
       ],chart:chart('跟完 20.9bb，還沒扣公共牌的組數',()=>['76s','98s'].flatMap(h=>[plusCo,plusBtn].map(m=>[

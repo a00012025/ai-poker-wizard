@@ -1,3 +1,4 @@
+import {fieldOpeningTopics} from './opening-field-topics.js';
 import {prizeOpenings} from './prize-openings.js';
 import {prizeLimp} from './prize-limp.js';
 import {movedBlinds} from './moved-blinds.js';
@@ -16,10 +17,14 @@ import {middleSeats} from './seat-middle.js';
 import {cutoffSeats} from './seat-cutoff.js';
 import {blindSeats} from './seat-blinds.js';
 import {finalDuelLessons} from './final-duel-lessons.js';
+import {twoLeft} from './two-left.js';
 import {coverageLessons} from './coverage-lessons.js';
 import {finalLessons} from './final-lessons.js';
 import {returnFinal} from './return-final.js';
 import {rotationLessons} from './rotation-lessons.js';
+import {cutoffForty} from './cutoff-forty.js';
+import {cutoffFortyReplies} from './cutoff-forty-replies.js';
+import {cutoffFortyICM} from './cutoff-forty-icm.js';
 import {shortFinal} from './short-final.js';
 import {thirdFinalEven} from './third-final-even.js';
 import {thirdFinalLessons} from './third-final-lessons.js';
@@ -38,6 +43,7 @@ export const seats=[
     name:'200 人賽和千人賽的決賽桌',summary:'同樣八家對稱碼量，追蹤 15bb BTN 的 Q5s、HJ 留下的 5bb，以及小盲從 15bb 到 30bb 的兩條分界。'},
   {key:'ft-depth-wheel',list:[...earlyFields,...lateFields,...buttonFields,...deepFields,...smallBlindFields,...blindDepth],
     name:'對稱碼量決賽桌，從前位一路看到大盲',summary:'從 UTG+1 的 A5s 出發，走過 LJ 和 CO 變深後重新選牌的過程。再看 BTN 的 4bet、53s 多出來的聽順機會、小盲的 22、兩盲的平手率，以及一段只在 40bb 出現的全下範圍。'},
+  ...fieldOpeningTopics,
   {key:'third-final-even-king',list:thirdFinalEven,
     name:'決賽桌八人都拿 30bb，誰先承擔淘汰風險？',summary:'從 UTG 開到 2bb，看小盲為什麼把全下集中在 AK。接著換 CO 開池，先看大盲拿 AQo 的冷 4b，再找出小盲加到 6bb 時，CO 為什麼推 TT 和 QQ，卻留下 JJ。'},
   {key:'third-final-near-nine',list:thirdFinalLessons,
@@ -50,10 +56,12 @@ export const seats=[
     name:'誰的籌碼能淘汰誰',summary:'讓 40 組決賽桌各打三次。同樣的位置和籌碼，從 Chip EV 換成一般賽、再加上賞金，哪些手牌值得改打？'},
   {key:'final-duel-last-blind',list:finalDuelLessons,
     name:'決賽桌，換回 Chip EV 會怎麼打？',summary:'跟著 BTN 手上的 22 看留下最後 1bb 有什麼用。再換到兩個大碼、能 cover 全桌的 BB 和對稱碼量盲位，對照同一桌、同一個價錢下的選擇。'},
+  {key:'ft-two-left',list:twoLeft,
+    name:'大盲只比最短碼多 2bb',summary:'15bb 開池對上 17bb 大盲。從 QJs、A9s 和 AQs 的反轉，找出哪些牌適合打光，哪些想先加到 5bb。'},
   {key:'seat-wheel',list:[...equalSeats,...shortSeats,...middleSeats,...cutoffSeats,...blindSeats],
     name:'換了座位，原本會推的牌去哪了？',summary:'從對稱碼量的 A2s 和 A9s 出發，追蹤最大碼與短碼換座後，哪些牌改開池、哪些直接棄牌。最後固定小盲 10bb，換兩個大盲，拆開看 87o、AQs 和 88。'},
   ...movedBlinds,
-  {key:'rotation-lojack',list:rotationLessons,
+  {key:'rotation-lojack',list:[...rotationLessons,...cutoffForty,...cutoffFortyReplies,...cutoffFortyICM],
     name:'決賽桌換座位',summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
   {key:'ft-prize-ten',list:prizeDuels,
     name:'有賞金的決賽桌，誰想打光？',summary:'小盲推 10bb，大盲拿 T9s 為什麼願意跟注全下？換小盲有 36bb，看兩種 3bet 分別找誰。再回到 BTN，把第一次推和被加注以後才推的範圍拆開來看。'},

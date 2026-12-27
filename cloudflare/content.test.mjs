@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
-import {articleById,readingTracks} from './study/catalog.js';
+import {articleById,library,readingTracks} from './study/catalog.js';
+
+test('each lesson lists each tag only once',()=>{
+  const repeated=library.flatMap(({id,tags})=>tags.filter((tag,i)=>tags.indexOf(tag)!==i).map(tag=>[id,tag]));
+  assert.deepEqual(repeated,[]);
+});
 
 // Check both directions. An article left out of its index will never reach
 // the normal catalog, navigation or generated Markdown tests.

@@ -33,6 +33,26 @@ test('an 8bb BB can fold Q3o versus an open shove and shove it versus a limp',()
   assert.ok(line.includes('0.006bb'));
 });
 
+test('8bb 96o can flat the 2.5bb isolation and still has chips behind',()=>{
+  const id='bc8-C-R2.5',n=nodes[id];
+  assert.equal(n.actions.find(a=>a.code==='C').jam,false);
+  assert.equal(gap(id,'96o','C','F'),0);
+  assert.equal(gap(id,'96o','RAI','F'),-.084);
+  const paragraph=blinds.find(l=>l.id==='blind-entry').sections[1].paragraphs.find(p=>p.includes('96o'));
+  const call=paragraph.split('3.5bb')[0];
+  assert.doesNotMatch(call,/跟注全下/);
+  assert.match(call,/補 1\.5bb|平跟/);
+});
+
+test('only AA limping removes the SB folds against Q3o, whereas calling only AA would add folds',()=>{
+  const n=nodes['bc8-C-RAI'];
+  assert.equal(n.hands.AA.freq[1],1);
+  assert.ok(n.hands['97o'].reach>0 && n.hands['97o'].freq[1]===1);
+  assert.ok(n.actions[0].freq>.64 && n.actions[0].freq<.65);
+  const trap=blinds.find(l=>l.id==='blind-entry').sections[3].paragraphs.at(-1);
+  assert.match(trap,/只[^。]{0,6}AA[^。]{0,4}(?:補盲|limp)/);
+});
+
 test('25bb T9s gets a free flop after most completes but also faces a close call versus a direct shove',()=>{
   compare('blind-switch','T9s',[['c25-BB-limp','X'],['bc25-RAI','C'],['bc25-RAI','C','F']],[96,41.5,-.002]);
 });
@@ -51,6 +71,15 @@ test('leaving a 20bb BB the last raise allows QJo to attack the small raise but 
 test('30bb deuces can shove over 3.5bb but lose to a direct all-in isolation',()=>{
   compare('limp-shove','22',[['bc30-C-R3.5','RAI'],['bc30-C-RAI','C','F']],[100,-6.677]);
   compare('limp-shove','KQo',[['bc30-C-R3.5-RAI','C','F']],[.134]);
+});
+
+test('50bb SB deuces still shove more often than flatting despite a tiny EV edge for calling',()=>{
+  const id='bc50-C-R3.5',article=blinds.find(l=>l.id==='limp-shove');
+  assert.equal(gap(id,'22','RAI','C'),-.001);
+  const share=pct(id,a=>a.code==='RAI','22');
+  assert.equal(share,53.5);
+  assert.doesNotMatch(article.sections[3].title,/偶爾/);
+  assert.ok(article.resolution.includes(share+'%'));
 });
 
 test('at 50bb ATo stays marginal as the BB while the SB call reverses after committing 15bb',()=>{

@@ -93,12 +93,23 @@ function decode(value,mass,code){
 export function weightReply(codes,opponents,values,keptValue){
   if(values.length!==codes.length)throw new Error('Wrong reply equity count');
   const sums=tally(codes,opponents);
+  return aggregate(sums,opponents,({mass,code},i)=>decode(values[i],mass,code),keptValue);
+}
+
+// A counterfactual subset is computed locally, so keep its exact equity
+// through the conversion back to chips. Only saved rows use the wire scale.
+export function weightShowdowns(codes,opponents,rates){
+  return aggregate(tally(codes,opponents,rates),opponents,
+    ({mass,points})=>mass?points/mass:null);
+}
+
+function aggregate(sums,opponents,equity,keptValue){
   // Published frequencies are rounded independently. Normalise shares by
   // actual action mass, not by assuming each rounded row sums to exactly 1.
   const total=sums.reduce((sum,row)=>sum+row.mass,0);
   const share=mass=>total?mass/total:0;
   const actions=sums.map(({code,mass},i)=>({
-    code,mass,share:share(mass),equity:decode(values[i],mass,code),
+    code,mass,share:share(mass),equity:equity(sums[i],i),
   }));
   function merge(rows){
     let mass=0,points=0;

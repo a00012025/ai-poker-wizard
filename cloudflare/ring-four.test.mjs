@@ -636,3 +636,18 @@ test('the only 17bb HJ hand can face KTo on KTT and QTT, but cannot face it on K
   assert.deepEqual(riversFor(red,1),['9h','Ah']);
   assert.ok(black.every(r=>r[1]===-1));
 });
+
+test('for AQs, a second gap reverses the order of family rates and contributions per ten thousand matched flops',()=>{
+  const slug='two-missing';
+  const lesson=blindLesson(slug,40,'gap2');
+  assert.equal(lesson.flopLead.board,'AhQhTd');
+  assert.equal(lesson.holding,'AsQs');
+  assert.deepEqual(values(slug,0),[8.17,7.12,7.97,6.44,3.17]);
+  assert.deepEqual(values(slug,1),[588,1212,1680,1132,4164]);
+  assert.deepEqual(values(slug,2),[22.44,40.32,62.6,34.09,61.6]);
+  assert.deepEqual(values(slug,3),[16.39,25.1,47.14,18.71,19.04]);
+  assert.deepEqual(values(slug,4),[2.92,1.06,.84,25.05]);
+  assert.deepEqual(values(slug,5),[.136,0,1.122,2.091,.936]);
+  assert.deepEqual(values(slug,6),[77.91,75.72,53.14,64.04]);
+  for(const i of [1,2,3])assert.ok(lesson.sections[i].chart.unit!=='%');
+});

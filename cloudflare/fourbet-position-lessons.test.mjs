@@ -53,6 +53,9 @@ test('AA really arrives through a flat and the EV comparison excludes the earlie
 });
 
 test('equal 4bet calls start with different weights, even after removing the flop',()=>{
+  const title=lesson('connectors').title;
+  assert.doesNotMatch(title,/多了五倍/);
+  assert.match(title,/BTN.*CO.*五倍/);
   assert.deepEqual(values('connectors',0),[5.2,26.2,15.2,12.6]);
   assert.deepEqual(values('connectors',1),[.21,1.05,0,.26]);
   assert.deepEqual(values('connectors',2),[.104,.524,.252,.378]);

@@ -150,7 +150,7 @@ const sbEight='f80-lj-sb-Th8d7c-X-vs-R4p6',coEight='f80-co-btn-Th8d7c-X-vs-R11p1
 const blackAces='AsAc',nine=r=>r.key.includes('9');
 const missingNines=priced('missing-nines',blackAces,[sbNine,ljNine,sbEight,coEight],{
   title:'翻牌 AA 遇到 4.6bb，先找下注的人有幾張 9',
-  tags:['AA','99','超對','兩頭順','暗三條'],
+  tags:['AA','99','超對','雙頭順','暗三條'],
   extra:[before(before(sbEight)),before(before(coEight))],
   focusByNode:{[before(ljNine)]:'99',[before(coEight)]:'99'},
   intro:'80bb，LJ 開到 2.3bb，你在小盲拿 A♠️A☘️ 加到 10.3bb，他加到 22bb，你跟。翻牌 J❤️9🔷7☘️，底池 46bb，後手 58bb。你先過牌，LJ 打 4.6bb。你能不能把他的 99 算成三組暗三條？',

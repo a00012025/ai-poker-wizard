@@ -40,6 +40,17 @@ test('BB pays no more to check and SB must still decide when the size changes',(
   assert.deepEqual(values('reopen',1),[.795,-1.314,1.119,-.992]);
 });
 
+test('QTo faces two non-all-in limp raises before SB can shove over the 25bb raise',()=>{
+  const {title,nodeIds}=lesson('reopen');
+  const r='bc80-C-R3.5-R11',other='bc80-C-R3.5-R18',jam=r+'-R25-RAI';
+  for(const id of [r,other,jam])assert.ok(nodeIds.includes(id));
+  assert.equal(nodes[r].hands.QTo.freq[nodes[r].actions.findIndex(a=>a.code==='R25')],.9863);
+  for(const id of [r,other])assert.equal(nodes[id].actions.find(a=>a.code==='C').jam,false);
+  assert.equal(nodes[other].hands.QTo.freq[0],1);
+  assert.equal(nodes[jam].actions.find(a=>a.code==='C').jam,true);
+  assert.doesNotMatch(title,/跟注全下/);
+});
+
 test('14bb Q2o can fold, call or raise to six at break-even, but shoving loses EV',()=>{
   assert.deepEqual(values('limp-back',1),[38.5,29,32.5,0]);
   assert.deepEqual(nodes['bc14-C-R2.5'].hands.Q2o.ev,[0,0,0,-.018]);

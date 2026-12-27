@@ -33,6 +33,17 @@ function article(slug){
 const values=(slug,i)=>article(slug).sections[i].chart.rows.map(([,v])=>v);
 const lab=slug=>readerData(article(slug)).rivers[0];
 
+test('UTG folds actual 44 through 66 to the ace turn overbet. Moving a fifth of a combo to a checkdown flips 33',()=>{
+  const id=bet+'Ac-X-vs-R14p75',slug='king-second-button';
+  assert.ok(article(slug).nodeIds.includes(id));
+  const parent=nodes[id].parent,rows=JSON.parse(choices[parent].rows);
+  const amount=choices[parent].actions.indexOf('R14.75');
+  assert.equal(nodes[id].pot,26.55);
+  assert.deepEqual(['3h3d','6h6d'].map(h=>rows.find(([c])=>c===h)[3+amount]),[82100,0]);
+  assert.deepEqual(values(slug,4),[4.457,10.418,3.789,2.718]);
+  assert.deepEqual(values(slug,5),[.0725,.0221,-.0283,-.1794]);
+});
+
 for(const [slug,id,peer,combo,topic,price] of lines){
   test(slug+' links the original decision, same player on the other card, and legal rivers',()=>{
     const l=article(slug),entry=articleById.get(slug);

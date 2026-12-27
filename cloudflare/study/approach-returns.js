@@ -1,6 +1,8 @@
 // The prize-pressure screen can follow a wager past the first defence.
 // Keep only verified parents and group by amount paid, including all-ins.
 import {events,seatOrder} from './notation.js';
+import {planReplay} from './replay-motion.js';
+import {potLayers} from './pot-layers.js';
 import {decisionKey} from './strategy-profile.js';
 
 const round=x=>+x.toFixed(5);
@@ -97,14 +99,23 @@ export function* returnsAt(index,tables,steps){
 }
 
 export function priceToContinue(node){
-  const moves=events(node).filter(e=>e.code!=='F');
-  const bet=moves.at(-1),size=amount(node,bet),actor=node.actor;
-  const first=moves.length===1;
-  const behind=first?node.positions.slice(node.positions.indexOf(actor)+1):[];
-  const paid=first?(actor==='SB'?.5:0):amount(node,moves.at(-2));
-  const cost=round(Math.min(size,node.depth)-paid);
-  const refund=round(Math.max(0,size-node.depth));
-  return {cost,refund,final:round(node.pot+cost-refund),behind,closed:bet.jam||size>=node.depth};
+  const {actor}=node;
+  const {seats}=planReplay(node).steps.at(-1);
+  const i=seats.findIndex(s=>s.name===actor),hero=seats[i];
+  const size=Math.max(...seats.map(s=>s.paid));
+  const cost=round(Math.min(size,hero.stack)-hero.paid);
+  const behind=seats.slice(i+1).concat(seats.slice(0,i))
+    .filter(s=>!s.out&&s.behind>0&&s.paid<size).map(s=>s.name);
+  const closed=size>=hero.stack||seats.some(s=>s.paid===size&&s.action?.jam);
+  if(size<=hero.stack)return {cost,refund:0,final:round(node.pot+cost),behind,closed};
+
+  // Assume the players yet to respond fold. A short caller can win neither
+  // the unmatched raise nor a side pot that two deeper players matched.
+  const {pots,refund}=potLayers(seats.map(s=>({
+    seat:s.name,paid:s===hero?hero.stack:s.paid,folded:s.out||behind.includes(s.name)
+  })));
+  const final=round(pots.reduce((sum,p)=>p.eligible.includes(actor)?sum+p.amount:sum,0));
+  return {cost,refund:refund?.amount??0,final,behind,closed};
 }
 
 // Cross only to a different opener at this exact stage. Do not mix a

@@ -40,8 +40,8 @@ function kings(m,card){
 function compareChecks(family){
   const two=[earlierAt(nines),nines];
   const high=two.map(m=>boards({...m,role:'ip',family}).rows.high);
-  return [...two.map((m,i)=>['BB 對 '+m.opener,round(high[i].other)]),
-    ...two.map((m,i)=>[m.opener+' 接過牌',high[i].bet])];
+  return [...two.map((m,i)=>['BB 對 '+m.opener+' 先下',round(high[i].other)]),
+    ...two.map((m,i)=>[m.opener+' 下注',high[i].bet])];
 }
 
 function lesson(slug,matchup,focus,{tags,extra=[],...body}){
@@ -79,7 +79,7 @@ export const ljThreebetLessons=[
         return [['T95 小注',t.small],['T52 小注',l.small],['T95 大注',larger(t)],['T52 大注',larger(l)]];
       },'不超過 40% 底池算小注。四列的分母都包含過牌，所以 T95 的 52% 是每次輪到 HJ 有多常打大。','raise')},
       {title:'同樣準備打光，早一街下注有什麼差？',paragraphs:[
-        '底池 12.5bb，雙方各剩 15bb。假設第一筆打 25% 底池，LJ 要跟 3.125bb。跟完後底池 18.75bb，還有 11.875bb。若改打 60% 底池，LJ 立刻得付 7.5bb，跟完轉牌只剩 7.5bb 可以推。',
+        '底池 12.5bb，雙方各剩 15bb。假設第一筆打 25% 底池，LJ 要跟 3.125bb。跟完後底池 18.75bb，還有 11.875bb。若改打 60% 底池，LJ 跟注要補 7.5bb，到了轉牌只剩 7.5bb 可以推。',
         '拿 8♠️7♠️，最想要的是便宜看下一張。轉牌補 6 願意繼續，補 2 卻可以選擇放棄。兩條線如果都跟注全下，總共都要投入 15bb。翻牌多出的 4.375bb，是在還不知道下一張好不好的時候就得投入的。',
         '下面把每一次跟注金額除以跟完的底池。轉牌面對全下，可以直接拿攤牌勝率比較。翻牌後面還有錢，這個比值只能先拿來比較價格，不能用八張勝張的機率直接判斷跟棄。'
       ],chart:chart('假設轉牌全下，兩街各付跟完底池的幾成？',()=>{
@@ -90,7 +90,7 @@ export const ljThreebetLessons=[
       },'圖裡用兩個假設尺寸試算。翻牌先下注較多，轉牌跟注全下所需的底池賠率反而較低。對手如果早早就能決定是否跟注全下，兩種下注方式的差別也會變小。',null,'%',2)},
       {title:'換一張看似很普通的 J high 面再試一次',paragraphs:[
         '同一份報表裡，單 J 或 T high 這一家族有 2,820 種實體翻牌。按組合數加權，HJ 平均下注 97.8%。其中 J❤️9❤️6🔷 就很接近這個數字，整體打 97.75%。',
-        '可是拿 8♠️7♠️，現在等 5 或 T 都能成順。Q♠️J♠️ 則從聽雙頭順變成頂對。HJ 還能找到一群沒中對卻有理由追，和一群中對但很難放心付兩街的牌。報表裡這次甚至有近七成打大。'
+        '可是拿 8♠️7♠️，現在等 5 或 T 都能成順。Q♠️J♠️ 則從聽雙頭順變成頂對。對手有些牌雖然還沒中對，卻有理由跟注追順。另一些已經中對，面對 HJ 連打兩街也很難放心跟到底。報表裡這次甚至有近七成打大。'
       ],chart:chart('同一家族，HJ 超過 40% 底池的頻率',()=>{
         const {peer,item,rows}=boards(draws);
         return [['T95',larger(peer)],['J96',larger(rows.mean)],['T52',larger(item)]];
@@ -138,10 +138,10 @@ export const ljThreebetLessons=[
       {title:'如果 LJ 過牌，後面那一家呢？',paragraphs:[
         '換回 CO，把下面兩張換成 8🔷7❤️。K❤️8🔷7❤️ 上 LJ 約三成先下，Q❤️8🔷7❤️ 卻幾乎每次都過。到 CO 真正有機會動作時，在 K high 打約三分之二，Q high 則幾乎全打。',
         '想像 CO 拿 A♠️T☘️。這手牌確實會拿一小部分加到 5bb。LJ 在 K high 先下時，AT 要考慮自己拿什麼去跟。換到 Q high，常常是接到一個過牌，輪到 AT 決定有沒有理由讓 66、55 這類沒中暗三條的小對子棄牌。誰先下注，會改變同一手牌需要回答的問題。'
-      ],chart:chart('K87 和 Q87，分別輪到兩家時多常下注',()=>{
+      ],chart:chart('K87 和 Q87，LJ 先下注、LJ 過牌後 CO 下注，各有多常？',()=>{
         const {peer:k,item:q}=boards({...top,role:'ip'});
         return [['K87 LJ 先下',round(k.other)],['Q87 LJ 先下',round(q.other)],
-          ['K87 CO 接過牌',k.bet],['Q87 CO 接過牌',q.bet]];
+          ['K87 CO 下注',k.bet],['Q87 CO 下注',q.bet]];
       },'前兩列看 LJ 還沒行動的時候，後兩列只看 LJ 過牌之後。沒有 CO 面對領打的逐手回應，不能用後兩列判斷 AT 會不會跟。','raise')}
     ],
     transfer:'如果對手把所有 KK 都拿去直接推，Q high 還能照這份報表少打嗎？',
@@ -278,12 +278,12 @@ export const ljThreebetLessons=[
         '回到手上的 9♠️8♠️。BB 會拿一些 AJo、A7o、A2o 加到 6bb。面對前面這批頂對，兩對目前領先。若轉牌又來一張 A，對方可以升成三條。若來一張 J，AJ 直接變成更大的兩對。',
         '要不要主動下注拿價值，會看 BB 會不會把那些 A 放進過牌裡。如果只把最弱的高牌留下，打大也找不到多少跟注。報表沒有把他的過牌逐手攤開，但可以先看 LJ 在收到過牌後整體怎麼打。',
         '有意思的是，BB 對 UTG+1 較常先下，過到開池方時，兩個位置卻都打約 64%。這不是說 UTG+1 拿到兩對的機會追上了 LJ，而是每次有機會動作時，兩家用各自的範圍下注的比例很接近。'
-      ],chart:chart('同一張 A❤️9🔷8☘️，兩次輪到誰？',()=>compareChecks('aceDry'),
+      ],chart:chart('A❤️9🔷8☘️，大盲先下注、過牌後開池方下注，各有多常？',()=>compareChecks('aceDry'),
         '對 LJ 時，BB 每百次多過牌約十八次。即使兩個位置等到過牌後都常下注，LJ 真正有機會主動拿價值的次數還是更多。','raise')},
       {title:'把 A 換成 T，這個差別還在嗎？',paragraphs:[
         '固定 9🔷8☘️，改發 T❤️。這次 98s 還是兩對，桌上卻可以有 QJ 成順了。需要擔心這一手的是 BB，因為 LJ 的 QJs 全部跟注，BB 自己的 QJs 和 QJo 卻都沒加到 6bb。BB 拿 AJ 則從頂對變成兩張高牌加雙頭順。願意往底池放錢的理由換了。',
         'BB 對 LJ 先打的頻率仍然比對 UTG+1 少 20% 以上。兩家等到過牌後，這次都提高到八成多。想從 A98 的經驗往外推，能帶走的是先看誰會讓自己有機會下注。要打多少，還得重新算拿一對和聽牌的對手有哪些。'
-      ],chart:chart('同一張 T❤️9🔷8☘️，分開看兩個決定',()=>compareChecks('run'),
+      ],chart:chart('T❤️9🔷8☘️，大盲先下注、過牌後開池方下注，各有多常？',()=>compareChecks('run'),
         '輪到開池方時只差 0.04%，不值得細分。反而是 BB 原本打六成多，換對手後只打四成多，會改變你常碰到的決定。','raise')}
     ],
     transfer:'看到 A85 上 BB 過牌，能把 A98 的 64% 直接搬過來嗎？',

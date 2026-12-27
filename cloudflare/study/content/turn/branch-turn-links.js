@@ -282,7 +282,7 @@ export const branchTurnLinks=[
         riverStudy:{board:nodes[four].board,seats:['BTN','BB'],hands:[['Th8h','QsTs'],['KsTc','KdTd','QcTd']],initial:'Qd'}},
       {title:'最需要保留下注的，是哪一段？',paragraphs:[
         '固定打 4.4bb。Q♠️T♠️ 如果 check back，平均少賺約 0.18bb。換成 TT，這一槍的額外收益只剩約 0.03bb。T8 打出去和過牌又更接近了。',
-        '回到 T8。打 2.65bb 約兩成，打 4.4bb 也約兩成，兩個尺寸的 EV 都和過牌只差約 0.01bb，可能有收斂誤差。遇到會把所有小兩對都棄牌的對手，少掉那一批能收費的牌，這時有位置過牌更值得考慮。',
+        '回到 T8。打 2.65bb 約兩成，打 4.4bb 也約兩成，兩個尺寸的 EV 都和過牌只差約 0.01bb，可能有收斂誤差。遇到會棄掉所有小兩對的對手，少掉那一批能收費的牌，這時有位置過牌更值得考慮。',
       ],chart:chart('轉 8🔷，打 4.4bb 相對過牌的 EV 差',()=>cards(['Th8h','ThTd','QsTs'],h=>gain(four,h,4.4)),
         'TT 和 QT 都幾乎全打，漏掉一槍的代價卻不同。先確認能不能向更小的順子收費，比先決定有順一律打幾% 底池重要。',null,'bb')},
       {title:'翻牌雙過，T8 為什麼更常等？',paragraphs:[

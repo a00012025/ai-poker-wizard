@@ -10,6 +10,31 @@ const state=s=>approachState(('approach/far/'+s).split('/'));
 const steps=['chip','250','180','160','152'];
 const tables=[8026,9572,9524,11588,11601];
 
+test('the big blind calls only the difference, including when a covering raise is refunded or a player has flatted',()=>{
+  for(const [id,cost,refund,final,closed] of [
+    ['br-as20-HJ-R16-F-F-F',3,12,9.5,true],
+    ['c30-BB-CO',1.1,0,5.7,false],
+    ['sq20-BTN-SB-BB',1,0,7,false],
+    ['sq30-LJ-HJ-BTN-raise-F',5.3,0,19.4,false],
+    ['i25-BB-limp',0,0,3,false]
+  ]){
+    assert.deepEqual(priceToContinue(nodes[id]),{cost,refund,final,behind:[],closed},id);
+  }
+});
+
+test('an all-in opener cannot act behind, and a short caller cannot win the other two players’ side pot',()=>{
+  assert.deepEqual(priceToContinue(nodes['br-t11618-CO-R4-R12']),
+    {cost:11.5,refund:0,final:30,behind:['BB'],closed:true});
+  // BTN put in 11 of 12, SB raised to 12. If BTN folds to that last chip,
+  // BB still plays for just 3×4 plus the ante. Only 1 is unmatched.
+  assert.deepEqual(priceToContinue(nodes['ft-17530-BTN-SB-R11-R12-BB']),
+    {cost:3,refund:1,final:13,behind:['BTN'],closed:true});
+  // Both 14bb contributions are matched. The 4bb big blind cannot win
+  // their 20bb side pot even though nothing gets refunded.
+  assert.deepEqual(priceToContinue(nodes['br-ai20-CO-R14-F-C']),
+    {cost:3,refund:0,final:13,behind:[],closed:true});
+});
+
 test('a direct shove follows the same wager across the five payment stages and records the players behind',()=>{
   for(const [spot,source,hero,opponent,cost,refund,final,behind] of [
     ['BTN-vs-CO-20-jam','CO-R20-BTN','BTN','CO',20,0,42.5,['SB','BB']],

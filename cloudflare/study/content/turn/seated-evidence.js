@@ -3,7 +3,7 @@ import {jointDeal} from '../../deal-mass.js';
 import {handClass} from '../../hand-classes.js';
 import {boardText} from '../../notation.js';
 import {legalReplies} from '../../reply-weights.js';
-import {showdownRates} from '../../runout.js';
+import {riverOutcomes,showdownRates} from '../../runout.js';
 import {suitDecision} from '../../suit-decisions.js';
 
 export const round=(value,d=2)=>+value.toFixed(d);
@@ -50,17 +50,40 @@ export function weightedEquity(rows,denominator=rows){
   return rows.reduce((sum,r)=>sum+r.reach*r.points,0)/(44*mass(denominator));
 }
 
+// Group each legal river by rank after fixing Hero's two cards. A holding
+// that blocks a river contributes fewer outcomes to that rank's denominator.
+export function equityByRiverRank(id,hero,ranks){
+  const tally=new Map(ranks.map(rank=>[rank,{points:0,mass:0}]));
+  for(const {combo,reach} of range(id,hero)){
+    for(const {card,result} of riverOutcomes(nodes[id].board,hero,combo)){
+      const row=tally.get(card[0]);
+      if(!row)continue;
+      row.mass+=reach;
+      row.points+=reach*(1+result)/2;
+    }
+  }
+  return ranks.map(rank=>{
+    const {mass,points}=tally.get(rank);
+    if(!mass)throw new RangeError('No legal river '+rank+' at '+id);
+    return [boardText(hero)+' 河牌 '+rank,pct(points/mass)];
+  });
+}
+
 export function rivers(id,hero,opponents){
   const scores=showdownRates(nodes[id].board,hero,opponents);
   return opponents.map((c,i)=>[boardText(c),round(44*scores[i])]);
 }
 
-// Only the two initial turn bets in these examples. This is a check-down
-// counterfactual when chips remain, not an estimate of future river play.
+// In a heads-up pot each raise first matches the previous bet. Only the
+// excess is due. Stop at the deal, when contributions reset to zero.
 export function price(id){
-  const {parent,pot}=nodes[id];
-  const due=pot-nodes[parent].pot;
-  return {due,final:pot+due};
+  const {pot,street}=nodes[id];
+  let due=0;
+  for(let node=nodes[id];nodes[node.parent]?.street===street;node=nodes[node.parent]){
+    const chips=node.pot-nodes[node.parent].pot;
+    due+=node.actor===nodes[id].actor?chips:-chips;
+  }
+  return {due:round(due,8),final:round(pot+due,8)};
 }
 
 export function checkDown(ids,combo){

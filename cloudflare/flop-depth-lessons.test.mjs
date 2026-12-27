@@ -25,7 +25,11 @@ const anchors=[
 
 test('the series compares all thirteen exact boards, both seats and three SRP depths',()=>{
   assert.equal(flopDepthLessons.length,anchors.length);
-  const ids=new Set();
+  const ids=new Set(),replies={
+    'c30-BTN-Ks7s2s-XB':['BB',7.6,'X-R1.9'],
+    'c30-BTN-Jh9d7c-X-vs-R1p15':['BB',6.85,'X-R1.15'],
+    'c20-BTN-7d6c5c-vs-RAI':['BTN',23.5,'RAI'],
+  };
   assert.deepEqual(depths.map(d=>familySpots.find(s=>s.id==='c'+d+'-BTN').behind),[18,27.9,47.7]);
   for(const [k,family,board,hand,combo] of anchors){
     const l=lesson(k);
@@ -49,11 +53,13 @@ test('the series compares all thirteen exact boards, both seats and three SRP de
       assert.equal(n.mode,'ChipEV');
       assert.deepEqual(n.stacks,Array(8).fill(n.depth),key);
       assert.equal(n.line[0],'F-F-F-F-F-R'+[2,2.1,2.3][d]+'-F-C',key);
-      assert.equal(n.pot,key==='c30-BTN-Ks7s2s-XB'?7.6:[5.5,5.7,6.1][d]);
-      if(['','X'].includes(n.line[1])){
+      if(replies[key])assert.deepEqual([n.actor,n.pot,n.line[1]],replies[key],key);
+      else{
+        assert.ok(['','X'].includes(n.line[1]),key);
+        assert.equal(n.pot,[5.5,5.7,6.1][d],key);
         assert.equal(n.actor,n.line[1]==='X'?'BTN':'BB');
-        ids.add(key);
-      }else assert.equal(key,'c30-BTN-Ks7s2s-XB');
+      }
+      ids.add(key);
     }
     for(const {chart,paragraphs} of l.sections){
       assert.ok(chart.insight&&paragraphs[chart.after]);
@@ -63,7 +69,7 @@ test('the series compares all thirteen exact boards, both seats and three SRP de
   }
   const expected=familyBoards.flatMap(b=>depths.flatMap(d=>['','-X'].map(s=>'c'+d+'-BTN-'+b.board+s)));
   assert.equal(expected.length,78);
-  assert.deepEqual(ids,new Set(expected));
+  assert.deepEqual(ids,new Set([...expected,...Object.keys(replies)]));
 });
 
 test('tens: above 40% pot, BB checked Ax versus lone sixes, and EV relative to checking',()=>{

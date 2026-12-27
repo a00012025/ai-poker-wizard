@@ -11,6 +11,7 @@ import {approachBoundaries} from './study/content/icm/approach-boundaries.js';
 import {approachLastTenth} from './study/content/icm/approach-last-tenth.js';
 import {approachShove} from './study/content/icm/approach-shove.js';
 import {approachBlindReturn} from './study/content/icm/approach-blind-return.js';
+import {blindFiveBet} from './study/content/icm/blind-five-bet.js';
 import {cutoffReturn} from './study/content/icm/cutoff-return.js';
 import {thirdFourbetLessons} from './study/content/icm/third-fourbet-lessons.js';
 
@@ -32,7 +33,8 @@ test('an extra tenth of a blind keeps the article, the three-way route and Markd
 });
 
 test('each topic has one learning path with the featured decision accessible in text and on the table',()=>{
-  for(const series of [hijackCutoff,approachBoundaries,approachLastTenth,approachShove,approachBlindReturn,cutoffReturn,thirdFourbetLessons]){
+  const blindResponses=[...approachBlindReturn,...blindFiveBet];
+  for(const series of [hijackCutoff,approachBoundaries,approachLastTenth,approachShove,blindResponses,cutoffReturn,thirdFourbetLessons]){
     const first=series[0],route=series===hijackCutoff?'preflop':'icm';
     assert.ok(advanced(route).includes('#advanced/'+first.id),first.id);
     assert.deepEqual(neighbors(first).chapter.list.map(l=>l.id),series.map(l=>l.id));

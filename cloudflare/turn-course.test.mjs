@@ -2,6 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {turnCourse} from './study/content/turn/turn-course.js';
+import {suitDecision} from './study/suit-decisions.js';
+import {riverOutcomes} from './study/runout.js';
+
+test('the straight never pushes. A club changes which AK clears 17.3 into 61.5 against the BTN shove',()=>{
+  const l=turnCourse.find(x=>x.id==='turn-redraw'),id='c30-BB3-7d6c5c9c-X-vs-RAI';
+  assert.ok(l.nodeIds.includes(id));
+  const n=nodes[id],menu=nodes[n.parent].actions,ix=menu.findIndex(a=>a.code==='RAI');
+  assert.equal(n.pot,44.2);
+  assert.equal(nodes[n.parent].hands['88'].freq[ix],0);
+  assert.equal(suitDecision(n.parent,'KcJh').freq[ix],.99);
+  const hands=['AcKd','AsKd'];
+  const [, , , ,shares,testRange]=l.sections.map(s=>s.chart?.rows.map(([,v])=>v));
+  assert.deepEqual(shares,hands.map(h=>+(100*(17.3+suitDecision(id,h).ev[1])/61.5).toFixed(2)));
+  assert.deepEqual(shares,[39.56,23.97]);
+  assert.deepEqual(testRange,[39.56,28.82,23.97,11.51]);
+  const outcomes=riverOutcomes(n.board,'AcKd','KcJh');
+  assert.deepEqual([1,0,-1].map(v=>outcomes.filter(o=>o.result===v).length),[39,3,2]);
+});
 
 for(const [id,branch,values] of [
   ['turn-punt','remove 77, then 55 and 88 from the raise to 26.5bb only',

@@ -41,6 +41,7 @@ test('K9o crosses the fold boundary when the size increases but Q9o rarely conti
   assert.deepEqual(values('jack-high',4),[22.74,24.23,82.88,41.66]);
   assert.deepEqual(values('jack-high',5),[.926,1.171,1.431,.561,.78,1.015]);
   assert.deepEqual(values('jack-high',6),[.65,38.41,.63,39.04]);
+  assert.equal(find('jack-high').sections[6].chart.unit,'%');
 });
 
 test('same raise different backdoors, same hand different opponents',()=>{

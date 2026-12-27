@@ -1,5 +1,6 @@
 // Replay canonical histories in seat order. A hand that folded is never asked again.
 export const seatOrder=['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'];
+export const postedBlind=seat=>seat==='BB'?1:seat==='SB'?.5:0;
 export const suits={s:'♠️',d:'🔷',h:'❤️',c:'☘️'};
 export const boardText=(cards='')=>cards.replace(/[shdc]/g,s=>suits[s]);
 

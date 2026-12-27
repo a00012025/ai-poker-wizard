@@ -1,11 +1,11 @@
 import {stackDrop} from './chip-stack.js';
-import {boardText,replay} from './notation.js';
+import {boardText,postedBlind,replay} from './notation.js';
 import {actionColor} from './action-colors.js';
 
 const amount=value=>+value.toFixed(5);
 
 function post(name,stack){
-  const paid=name==='SB'?.5:name==='BB'?1:0;
+  const paid=postedBlind(name);
   return {name,stack,paid,behind:amount(stack-paid),out:false};
 }
 

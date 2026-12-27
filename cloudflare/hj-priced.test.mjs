@@ -15,7 +15,7 @@ const low=b=>'hj-'+b+'-vs-R1p35',third=b=>'hj-'+b+'-vs-R2p2';
 const checked=b=>'hj-'+b+'-X-vs-R1p35';
 const nines=third(flop),fours='hj-'+flop+'-X-vs-R2p2-vs-R5p85';
 const draws=[
-  ['nines','9s9h',[nines],['raise',null,null,'raise',null]],
+  ['nines','9s9h',[nines],['raise',null,null,'raise',null,null,['fold','raise','fold','raise']]],
   ['fours','4s4c',[fours,nines],['raise','jam',null,null,null]],
   ['wheel','5s4s',[low('Ad6s2h'),low('Ah6d4h')],['raise',null,null,null,null]],
   ['deuce','Ah2h',[low('Jd5h3h'),low(paired)],['raise',null,null,'fold',null]],
@@ -70,6 +70,21 @@ test('88 has more equity but raises less, and the board straight may chop or los
   assert.deepEqual(counts,[[[[6,4,34],[33,4,7]],[[42,2,0],[42,0,2]]]]);
   assert.deepEqual(values[3],[8.1,37.4,72.7,81.2]);
   assert.deepEqual(values[4],[.0753,-.0063,-.0178,-.0161,-.0128]);
+});
+
+test('after the BTN raise, HJ owes only 3.65 and folds AsKd but calls AdKd',()=>{
+  const id=nines+'-vs-R5p85',n=nodes[id],l=lesson('nines');
+  assert.ok(l.nodeIds.includes(id));
+  assert.deepEqual(l.replyStudy,{id,combo:'9s9h'});
+  assert.equal(n.actor,'HJ');
+  assert.equal(n.line[1],'R2.2-R5.85');
+  assert.equal(n.pot,14.75);
+  const ix=nodes[nines].actions.findIndex(a=>a.code==='R5.85');
+  assert.deepEqual(['9s9h','8s8h'].map(h=>suitDecision(nines,h).freq[ix]),[1,.081]);
+  assert.deepEqual(['AsKd','AdKd','AcKc'].map(h=>suitDecision(id,h).freq[1]),[0,1,1]);
+  const rows=examples('nines').values;
+  assert.deepEqual(rows[5],[-.51409,.4028,8.04795]);
+  assert.deepEqual(rows[6],[27.06,19.21,29.99,16.55]);
 });
 
 test('44 is reweighted by the BTN bet before the check-raise, and only the club can beat 99 on 8c',()=>{

@@ -37,6 +37,20 @@ function matchup(n,code,hero,filter=()=>true){
   return [round(weight),weight?pct(won/weight):null];
 }
 
+test('LJ with A9o can raise to 10bb or call the shove at 160 left, but folds to the shove at 152',()=>{
+  const l=lesson('small'),text=l.sections[3].paragraphs.join(' ');
+  const ids=['fu-11588-LJ-R9.9-back','fu-11588-LJ-back','fu-11601-LJ-back'];
+  for(const id of ids){
+    assert.ok(l.nodeIds.includes(id),id);
+    assert.equal(nodes[id].hands.KJo.freq[0],1);
+  }
+  const [short,full,late]=ids.map(id=>nodes[id].hands.A9o);
+  assert.ok(text.includes(pct(handFrequency('A9o',short)[2])+'%'));
+  assert.ok(text.includes(pct(full.freq[1])+'%'));
+  assert.equal(late.freq[0],1);
+  assert.ok(text.includes(Math.abs(late.ev[1]-late.ev[0]).toFixed(5)));
+});
+
 test('all four seats open the right pressure direction and hand at the selected stage, including in Markdown',()=>{
   assert.equal(approachLojack.length,4);
   for(const [slug,track,who,seat,h,metric,step,ref,prices] of [

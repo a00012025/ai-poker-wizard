@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {thirdColdLessons as lessons} from './study/content/preflop/third-cold-lessons.js';
 import nodes from './study/data.js';
+import {opposition} from './study/opposition.js';
 import slots from './study/third.json' with {type:'json'};
 import {thirdIds} from './study/third.js';
 import {handClass,ranks} from './study/hand-classes.js';
@@ -17,6 +18,20 @@ function values(name){
   assert.ok(lesson,name);
   return lesson.sections.map(s=>s.chart.rows.map(([,v])=>v));
 }
+
+test('K4o removes real KJo folds to 9bb, yet the overall fraction of folds rises',()=>{
+  const l=lessons.find(x=>x.id==='third-cold-opener'),id='fu-11601-cold-BTN-R9';
+  assert.ok(l.nodeIds.includes(id));
+  const n=nodes[id],k=n.hands.KJo,text=l.sections[4].paragraphs.join(' ');
+  assert.equal(l.focusByNode?.[id]??l.focus,'KJo');
+  assert.equal(k.freq[0],1);
+  assert.ok(text.includes((k.reach/4).toFixed(2)+' 組'));
+  for(const hero of ['K4o','43s']){
+    const folds=opposition(n,hero).find(g=>g.code==='F');
+    assert.ok(text.includes(folds.weight.toFixed(2)+' 組'));
+    assert.ok(text.includes((100*folds.share).toFixed(2)+'%'));
+  }
+});
 
 test('frequency, tournament utility, weighted combinations and risk premium keep distinct units',()=>{
   const ev=' GTOW EV';

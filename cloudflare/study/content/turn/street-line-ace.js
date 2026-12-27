@@ -130,7 +130,7 @@ export const aceDefence=[
     rule:'疊牌面遇到第二槍，先還原自己原本有多常領打。選擇過牌後，再逐手檢查哪些兩對或葫蘆真的能反超。',
   }),
   trace('six-free','6d5d',[changes[1],changes[0],six,missed],{
-    title:'大盲轉牌有三條 6，少跟一注怎麼反而多過牌？',
+    title:'翻牌雙方過牌，大盲轉牌拿到三條 6，怎麼反而更常過牌？',
     tags:['BB','BTN','三條','領打'],turnAgainst:six,
     holding:'6d5d',
     intro:'30bb，BTN 開到 2.1bb，大盲拿 6🔷5🔷 跟。翻牌 A🔷6♠️2❤️，你過牌。一次 BTN 過牌，一次他打 1.9bb，你跟。轉牌 6☘️，兩次都是你先決定。',

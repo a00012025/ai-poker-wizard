@@ -6,11 +6,11 @@ import {caller} from './short-report-study.js';
 export function reraiseLesson(slug,matchup,focus,{seat,also=[],extra=[],tags,...body}){
   const call=caller(matchup),parent=nodes[call].parent;
   const path=[call,parent,...also.map(caller).flatMap(k=>[k,nodes[k].parent]),...extra];
+  const depths=new Set([matchup,...also].map(m=>m.depth+'bb'));
   if(nodes[call].actor!==seat&&nodes[parent].actor!==seat)throw Error('Unseated player in '+slug);
   return {
     id:'reraise-depth-'+slug,matchup,focus,nodeIds:path,
-    tags:['Chip EV',matchup.pot,matchup.opener,matchup.defender,
-      ...[matchup,...also].map(m=>m.depth+'bb'),...tags],
+    tags:['Chip EV',matchup.pot,matchup.opener,matchup.defender,...depths,...tags],
     ...(seat===nodes[call].actor?{}:{replayFrom:parent}),...body
   };
 }

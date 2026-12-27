@@ -45,8 +45,13 @@ test('the opening lesson hands reach their own replay, chart and comparison tree
 });
 
 test('87s gains over folding to the BTN, loses against the BB, despite similar showdown equity',()=>{
-  const {sections}=lesson('rfi-early');
+  const {feedback,sections}=lesson('rfi-early');
   assert.deepEqual(sections[0].chart.rows,[['UTG',3],['UTG+1',100],['LJ',100]]);
+  const hand=nodes['c30-UTG+1'].hands['87s'];
+  const perOpen=+(hand.ev[1]-hand.ev[0]).toFixed(3);
+  assert.equal(perOpen,.002);
+  assert.equal(sections[1].chart.rows[0][1],perOpen);
+  assert.equal(Number(feedback.match(/(\d+\.\d+)bb/)[1]),perOpen);
   assert.deepEqual(sections[3].chart.rows,[['BTN · 87s',.194],['BTN · ATo',-.039],['BB · 87s',-.224],['BB · ATo',0]]);
   assert.deepEqual(['d30-UTG+1-BTN-2','c30-BB-UTG+1'].map((id,i)=>equity(id,'87s',i?'R8.2':'R6.3')),[33.38,33.75]);
 });

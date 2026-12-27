@@ -18,6 +18,20 @@ const lesson=key=>{
   return article;
 };
 
+test('JTs faces the CO calls after the shove, separately from the hypothetical 56 combinations',()=>{
+  const l=lesson('jack-ten'),text=l.sections[3].paragraphs.join(' ');
+  for(const table of [10246,11623,11617]){
+    const id='fu-'+table+'-CO-BB-R24',n=nodes[id];
+    assert.ok(l.nodeIds.includes(id));
+    assert.equal(l.focusByNode?.[id]??l.focus,'AQo');
+    const call=opposition(n,'JTs').find(a=>a.code==='C');
+    assert.ok(text.includes((100*call.eq).toFixed(2)+'%'));
+    const rate=n.hands.AQo.freq[1];
+    if(rate<1)assert.ok(text.includes((100*rate).toFixed(2)+'%'));
+    for(const h of ['QTo','KJo'])assert.equal(n.hands[h].freq[0],1);
+  }
+});
+
 test('same seats and minraise paths, with the actual smaller 3bet sizes and effective caps',()=>{
   for(const [key,pos,raises,cap] of [
     ['hijack','HJ',[8,8,10,10,8],34],
@@ -26,7 +40,8 @@ test('same seats and minraise paths, with the actual smaller 3bet sizes and effe
   ]){
     const l=lesson(key),chair=seats.indexOf(pos);
     const actions=seats.slice(0,7).map(p=>p===pos?'R2':'F');
-    assert.deepEqual([...l.nodeIds].sort(),[...line(pos),...line('BB-'+pos)].sort());
+    const replies=pos==='CO'?[10246,11623,11617].map(t=>'fu-'+t+'-CO-BB-R24'):[];
+    assert.deepEqual([...l.nodeIds].sort(),[...line(pos),...line('BB-'+pos),...replies].sort());
     for(const [i,id] of line('BB-'+pos).entries()){
       const n=nodes[id],open=nodes[line(pos)[i]];
       assert.deepEqual(n.stacks,[22,26,28,38,24,32,36,34]);

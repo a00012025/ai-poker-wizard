@@ -48,7 +48,7 @@ export const middleNines=middleLesson('nines',early,'AKs',{
       '換成 982，中 J、中 T 以外，還多了八張能直接成順的牌。即使你拿的還是最高的 A high，攤牌權益已經掉到五成左右。大盲再換成 J❤️T❤️，現在反而輪到他有接近七成權益。',
       '假設打 33% 底池，大盲只要投入一份籌碼，就能爭最後的五份。就算不再打後面兩街，這兩組 JT 都很容易達到兩成的跟注門檻。真正決定能不能讓它棄牌，還要看後續壓力和整段下注範圍。'
     ],chart:chart('A♠️K♠️ 對上兩種 JT，發完轉河牌有多少權益？',()=>[
-      ...compare('對雜色 JT',r=>showdown(r.board,high,'JdTc')),
+      ...compare('對不同花 JT',r=>showdown(r.board,high,'JdTc')),
       ...compare('對紅心 JT',r=>showdown(r.board,high,'JhTh'))
     ],'固定兩家底牌後，各算 990 種轉河牌，平分各拿一半。這個練習只拿來量追牌的機會。')},
     {title:'同一格 AKs，換成紅心再看一次',paragraphs:[
@@ -70,7 +70,7 @@ export const middleNines=middleLesson('nines',early,'AKs',{
     {title:'如果對手再早一個位置開池呢？',paragraphs:[
       '同樣 35bb、開到 2.2bb，現在換 UTG。還是這兩張翻牌，從 942 換成 982，下注裡面超過 40% 底池的比例也會從約兩成變成九成。這個現象在兩桌都成立。',
       '下次遇到類似的九高面，先看看中間那張牌讓大盲的 JT、T7、76 多了哪些機會。接著把手上的高張依照有沒有聽花分開。最後再問想用哪些超對向較弱的牌拿價值，對方又有哪些較差的牌願意跟注。',
-      '這裡可以確認的是兩個位置的範圍策略。35bb 的 LJ 和 HJ 對大盲缺少翻牌解，單手 AK 或 TT 真正用哪個尺寸，也不能從整體下注頻率讀出來。'
+      '這裡比較的是 UTG 和 UTG+1 的整體策略。只看範圍下注率，還不知道拿 AK 或 TT 會打多大。35bb 換成 LJ 或 HJ 對大盲，兩桌都能在 K❤️7🔷3☘️ 逐手查，但要重做這一題，還得有同樣的 942 和 982。'
     ],chart:chart('已經決定下注，超過四成底池的比例是多少？',()=>[utg,early].flatMap(m=>
       compare(m.opener,r=>round(100*larger(r)/r.bet),m)),
     '和第一張圖的分母不同。這次只算有下注的部分，過牌已經拿掉。','raise')},

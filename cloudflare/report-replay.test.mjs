@@ -7,6 +7,7 @@ import {readingPage,readerData} from './study/reader.js';
 import {sceneAt} from './study/table.js';
 import {lookup} from './study/matchups.js';
 import matches from './study/matchups.json' with {type:'json'};
+import priced from './study/priced-replies.json' with {type:'json'};
 import {exampleRows} from './study/opening.js';
 import {handClass} from './study/hand-classes.js';
 import {range} from './study/content/flop/short-report-study.js';
@@ -92,10 +93,54 @@ test('the opening scene uses the actual decision street and matches the two-play
       assert.equal(exact.gametype,report.gametype,id);
       assert.equal(exact.depth,depth,id);
       assert.equal(exact.line[0],report.line,id);
-      assert.equal(exact.line[1],exact.actor===report.oop.actor?'':'X',id);
       assert.equal(exact.line[2],'',id);
       assert.equal(replay(exact).next,exact.actor,id);
-      assert.equal(sceneAt(exact).pot,report.potBb,id);
+      const final=priced[l.dealStudy.id];
+      const reply=final&&(priced[final.parent]??final);
+      if(reply){
+        // The report starts before the OOP bet. Verify that first price
+        // even for lessons whose opening scene goes on to a shove.
+        const start=nodes[reply.parent],bet=reply.line[1];
+        assert.deepEqual(start.line,[report.line,'',''],id);
+        assert.equal(start.actor,report.oop.actor,id);
+        assert.equal(start.pot,report.potBb,id);
+        assert.equal(start.board,exact.board,id);
+        assert.equal(reply.board,exact.board,id);
+        assert.equal(reply.actor,report.ip.actor,id);
+        assert.equal(exact.actor,final.actor,id);
+        assert.deepEqual(exact.line,final.line,id);
+        assert.ok(start.actions.some(a=>a.code===bet&&a.freq>0),id);
+        const before=sceneAt(start).seats.find(s=>s.name===start.actor);
+        const amount=reply.pot-report.potBb;
+        assert.ok(amount>0&&amount<=before.behind,id);
+        assert.equal(bet,amount===before.behind?'RAI':'R'+Number(amount.toFixed(8)),id);
+        const scene=sceneAt(reply),paid=scene.seats.find(s=>s.name===start.actor);
+        assert.equal(scene.pot,reply.pot,id);
+        assert.equal(paid.action.code,bet,id);
+        assert.equal(paid.paid,Number(amount.toFixed(8)),id);
+        assert.equal(paid.behind,Number((before.behind-amount).toFixed(8)),id);
+        const raiser=scene.seats.find(s=>s.name===reply.actor);
+        assert.equal(raiser.paid,0,id);
+        if(final!==reply){
+          assert.equal(final.board,reply.board,id);
+          assert.equal(final.actor,start.actor,id);
+          assert.equal(final.line[1],bet+'-RAI',id);
+          assert.ok(reply.actions.some(a=>a.code==='RAI'&&a.freq>0),id);
+          const facing=sceneAt(exact);
+          const shove=facing.seats.find(s=>s.name===raiser.name);
+          const caller=facing.seats.find(s=>s.name===start.actor);
+          assert.equal(shove.action.code,'RAI',id);
+          assert.equal(shove.paid,raiser.behind,id);
+          assert.equal(shove.behind,0,id);
+          assert.equal(caller.paid,paid.paid,id);
+          assert.equal(caller.behind,shove.paid-paid.paid,id);
+          assert.equal(facing.pot,reply.pot+raiser.behind,id);
+        }
+        assert.equal(sceneAt(exact).pot,final.pot,id);
+      }else{
+        assert.equal(exact.line[1],exact.actor===report.oop.actor?'':'X',id);
+        assert.equal(sceneAt(exact).pot,report.potBb,id);
+      }
       assert.ok(l.intro.includes(boardText(exact.board)),id);
       continue;
     }

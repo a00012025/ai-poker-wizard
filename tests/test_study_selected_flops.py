@@ -39,6 +39,9 @@ def base():
         ("d50-UTG-BTN-2", 50, "R2.3-F-F-F-F-C-F-F", "UTG", "BTN", 7.1),
         ("d80-UTG-BTN-2", 80, "R2.3-F-F-F-F-C-F-F", "UTG", "BTN", 7.1),
         ("d35-HJ-BTN-2", 35, "F-F-F-R2.2-F-C-F-F", "HJ", "BTN", 6.9),
+        ("d35-LJ-HJ-2", 35, "F-F-R2.2-C-F-F-F-F", "LJ", "HJ", 6.9),
+        ("d40-LJ-CO-2", 40, "F-F-R2.3-F-C-F-F-F", "LJ", "CO", 7.1),
+        ("d60-HJ-CO-2", 60, "F-F-F-R2.3-C-F-F-F", "HJ", "CO", 7.1),
         ("d35-HJ-SB-2", 35, "F-F-F-R2.2-F-F-C-F", "SB", "HJ", 6.4),
         ("d60-CO-SB-2", 60, "F-F-F-F-R2.3-F-C-F", "SB", "CO", 6.6),
     ],
@@ -97,6 +100,22 @@ def test_an_open_flat_needs_two_reachable_blind_folds_in_the_same_tree(
         next(a for a in node["actions"] if a["code"] == "C")["jam"] = True
     with pytest.raises(ValueError):
         selected_plan({**base, key: node}, ["d50-UTG-BTN-2=Ks7d2h"])
+
+
+@pytest.mark.parametrize("seat", ["CO","BTN","SB","BB"])
+def test_middle_position_flat_requires_every_remaining_seat_to_fold(base, seat):
+    from src.study.selected_flops import selected_plan
+
+    parent = "d35-LJ-HJ-2"
+    key, node = next(
+        (key, node) for key, node in base.items()
+        if node.get("parent") == parent and node["actor"] == seat
+        and node["line"][0] == "F-F-R2.2-C" + "-F" * (POSITION_ORDER.index(seat) - 4)
+    )
+    change = deepcopy(node)
+    next(a for a in change["actions"] if a["code"] == "F")["freq"] = 0
+    with pytest.raises(ValueError, match=f"Unverified {seat} fold"):
+        selected_plan({**base, key: change}, [parent + "=QhTd4h"])
 
 
 @pytest.mark.parametrize("calling_seat,closing", [

@@ -13,7 +13,7 @@ const almost=back+'-R33.9',lastCall=almost+'-R34';
 export const bountyResponses=[
   {
     slug:'reraise',focus:'ATo',tags:['SB','UTG','CO','再加注','3bet','4bet','跟注全下','22bb','24bb','36bb','ATo','A9o'],
-    title:'小盲拿 ATo，為什麼能跟注 CO 的 24bb 全下，反而要棄牌給 UTG 的 22bb？',
+    title:'小盲拿 ATo，為什麼能跟注 CO 的 24bb 全下，遇到 UTG 推 22bb 卻要棄牌？',
     aim:'從小盲 3bet 追到開池方 4bet jam，算清楚哪些更便宜的跟注反而比較差',
     nodeIds:[utg+'SB',co+'SB','p25-UTG','p25-CO',utg+'BB',co+'BB',utg+'back',co+'back',utg+'catch',co+'catch',
       'cold-9765-UTG-SB'],
@@ -193,7 +193,7 @@ export const bountyResponses=[
       }
     ],
     transfer:'若 BB 只加到 8.5bb，BTN 棄牌，小盲拿 55 還需要放棄嗎？',
-    resolution:'這次小盲約一半直接推 34bb，另一半幾乎都加到 33.9bb 留一點。原本不願意跟進去攤牌，現在能讓大盲棄牌一批有兩張高牌的組合，整個選擇就變了。',
+    resolution:'這次小盲約一半直接推 34bb，另一半幾乎都加到 33.9bb 留一點。原本不願意跟進去攤牌，現在卻能打掉大盲不少兩張高牌的組合，整個選擇就變了。',
     rule:'遇到擠壓，依順序列出誰還能跟、誰能再加、誰能被淘汰。把關閉行動的那家留到最後算，才不會把單挑勝率錯用在三人池。'
   },
 

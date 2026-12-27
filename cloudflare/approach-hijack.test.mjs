@@ -70,6 +70,26 @@ test('a king removes the same strongest combinations with different kickers but 
   assert.equal(nodes['od-11617-HJ-BTN'].hands.K3s.ev[1],-.04755);
 });
 
+test('HJ calls both reached pairs after a 10bb shove, but typically raises after 9.9bb',()=>{
+  const tenth='fu-11588-HJ-R9.9-back',full='fu-11588-HJ-back',l=page('small');
+  for(const [id,amount] of [[tenth,'9.9'],[full,'10']]){
+    const n=nodes[id];
+    assert.equal(n.line[0],'F-F-F-R2-F-F-R'+amount+'-F');
+    assert.equal(n.actor,'HJ');
+    assert.deepEqual([n.hands['55'].reach,n.hands['66'].reach],[2.457,6]);
+    assert.ok(l.nodeIds.includes(id));
+    assert.equal(l.focusByNode[id],'66');
+  }
+  assert.deepEqual(['55','66'].map(h=>nodes[full].hands[h].freq[1]),[1,1]);
+  assert.equal(nodes[full].hands.A5o.freq[0],1);
+  assert.equal(nodes[full].hands.A6o.freq[0],1);
+  assert.equal(nodes[tenth].actions[2].code,'R10');
+  assert.deepEqual(['55','66'].map(h=>nodes[tenth].hands[h].freq[2]),[.9939,.9943]);
+  const text=l.sections[3].paragraphs.join(' ');
+  assert.match(text,/55[^。]*66[^。]*跟注全下/);
+  assert.match(text,/9\.9bb[^。]*99\.39%[^。]*99\.43%/);
+});
+
 test('10bb excludes the 9.9bb branch and the AT or better comparison is a subset of the opening',()=>{
   assert.deepEqual(figures('small'),[
     [100,81.01,100,41.19,0],[58.81,41.19,.63,1.19],

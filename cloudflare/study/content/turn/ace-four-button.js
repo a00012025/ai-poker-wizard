@@ -2,6 +2,9 @@ import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {dealLesson} from '../../lesson-study.js';
 import {replyEquity} from '../../reply-equity.js';
+import {handClass} from '../../hand-classes.js';
+import {suitDecision} from '../../suit-decisions.js';
+import {fixedReply} from './turn-responses.js';
 import {pct as frequency} from '../../frequency.js';
 import {faces,gain,mass,pct,range,rate,round} from './seated-evidence.js';
 import {barrels,buttonFlops,buttonPrices,secondPrice,stabs} from './ace-four-lines.js';
@@ -58,10 +61,12 @@ const barrel=dealLesson(deep,aces[0],[secondPrice,short,...buttonFlops,...button
 const [checked50,checked80]=stabs;
 const seven='8s7s',eights='8h8d',set='4d4c',top='AcKs';
 const big=(id,c)=>rate(id,c,'R23.6');
-const afterCheck=dealLesson(checked80,seven,[checked50,...barrels,...buttonPrices],{
+const twice=checked80+'-vs-R23p6';
+const afterCheck=dealLesson(checked80,seven,[checked50,twice,...barrels,...buttonPrices],{
   id:'ace-four-check',title:'UTG 過牌，BTN 的 87 為什麼會打兩倍池？',
   tags:['Chip EV','50bb','80bb','UTG','BTN','SRP','轉牌','超池下注','87s','88','阻擋'],
-  focusByNode:{[short]:'AKo',[deep]:'AKo'},
+  replyStudy:{id:twice,combo:seven},
+  focusByNode:{[short]:'AKo',[deep]:'AKo',[twice]:'99'},
   intro:'BTN 拿 8♠️7♠️，跟 UTG 開到 2.3bb。翻牌 A♠️7🔷2☘️，跟了 2.35bb。轉牌 4❤️，這次 UTG 過牌。底池 11.8bb。',
   question:'你現在有一對 7。打 23.6bb 想拿哪手牌的錢？換成一對 8，還要不要用同樣的大小？',
   feedback:'80bb，這組 87 約三成打兩倍池。8❤️8🔷 卻幾乎都過牌。先找出真的想打兩倍池收費的手牌，再回來看這一對 7 能替你做什麼。',
@@ -96,7 +101,24 @@ const afterCheck=dealLesson(checked80,seven,[checked50,...barrels,...buttonPrice
       '80bb，這組 87 打兩倍池跟過牌的 EV 差不到 0.01bb。換成 88，用同一個尺寸會少拿約 0.75bb。過牌時兩手都有機會贏，真正把它們拉開的是底池放大以後的結果。',
       '50bb 時，這組 87 仍有約 19% 打 14.75bb，卻幾乎從不用兩倍池。深度改變時，先回頭找剛才 44 想收費的大小，再決定要拿哪些還能追的牌一起打。'
     ],chart:chart('80bb，打兩倍池的 EV 減去過牌 EV',()=>faces([set,top,seven,eights],c=>gain(checked80,c,'R23.6','X')),
-      '遇到這筆錢，UTG 的 99 會棄多少，現有解沒有這個回應。能確定的是這兩手用同一種打法的代價不同。','raise','bb')}
+      '8❤️8🔷 沒有選 23.6bb，這一列用來檢查改打大注的代價。輪到 UTG 面對這個尺寸，不能再把這手 88 放進對手的下注範圍。','raise','bb')},
+    {title:'打兩倍池，UTG 從哪一對開始捨得跟？',paragraphs:[
+      '回到 80bb。你拿 8♠️7♠️ 打 23.6bb。UTG 眼前有 35.4bb，若跟就有 59bb。單看價格要拿回四成，下一街你還能推 51.75bb。',
+      '先看 99。UTG 打過翻牌又在轉牌過牌，大約有 3.69 組 99 留到這裡，遇到兩倍池棄掉約 3.66 組。從 88 算到 QQ，約 13.19 組裡有 13.15 組會棄。光是這批牌，你現在就一手都贏不了。',
+      '換成 KK，棄牌率才降到約 61%。AK 則連百分之一都棄不到。這是你用一對 7 下注能打掉的牌和還得追的牌之間，最明顯的一段落差。'
+    ],chart:chart('扣掉 8♠️7♠️，UTG 面對 23.6bb 各有多常棄牌？',()=>['99','QQ','KK','AK'].map(k=>
+      [k,pct(fixedReply(twice,seven,c=>handClass(c).startsWith(k)).fold.share)]),
+      '只看各手牌已經走到這一步的花色組合。第一次下注 2.35bb 和轉牌過牌的頻率都算在裡面。','fold')},
+    {title:'能讓七成的牌棄掉，為什麼還要過牌？',paragraphs:[
+      '固定這手 87，UTG 約 72.73% 棄牌。假設對手只要繼續你就輸掉這次的下注。棄牌時贏 11.8bb，其他時候虧 23.6bb，平均還能賺約 2.15bb。看起來很值得打。',
+      '但你有位置，過牌就能看河牌。把之後還能贏的籌碼算進去，過牌已經值 4.75bb。若只靠他棄牌就要贏過這個選擇，棄牌率得超過 80%。',
+      '好在有人跟也沒讓你每次都輸。只留 UTG 願意跟 23.6bb 的牌，直接發完河牌，87 平均還能分到約 9.36%。原解連河牌再下注也算進去，打兩倍池只比過牌多約 0.006bb。兩個動作都常用，不必靠這點差距決定每次都打。'
+    ],chart:chart('8♠️7♠️ 從轉牌開始，各種算法平均能拿回幾 bb？',()=>{
+      const n=nodes[checked80],f=replyEquity(twice,seven).fold.share,bet=nodes[twice].pot-n.pot;
+      const {ev}=suitDecision(checked80,seven);
+      return [['只靠棄牌',round(f*n.pot-(1-f)*bet,4)],...['X','R23.6'].map((code,i)=>
+        [i?'原解打兩倍池':'原解過牌',round(ev[n.actions.findIndex(a=>a.code===code)],4)])];
+    },'第一列假設對手一繼續你就虧 23.6bb，先看單靠對方棄牌能賺多少。後兩列才是同一手牌在原解的收益。',null,'bb')}
   ],
   transfer:'如果對手拿 77 翻牌就一定過，87 還能靠擋住 77 來解釋嗎？',
   resolution:'不能。翻牌他已經打了 2.35bb，照這個假設，剩下三張 7 也湊不出一組走到這裡的 77。不過，對上一樣的 A❤️J🔷，87 那五張可以反超的河牌仍然成立。',

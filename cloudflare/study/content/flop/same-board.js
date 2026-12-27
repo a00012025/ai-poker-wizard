@@ -1,18 +1,17 @@
 import nodes from '../../data.js';
 import {showdownRates} from '../../runout.js';
 import {chart} from '../../lesson-chart.js';
-import {dealLesson} from '../../lesson-study.js';
-import {equity,gain,pct,round} from '../turn/seated-evidence.js';
-import {against,left} from './ring-four-spot.js';
+import {spot} from './same-board-study.js';
+import {redJack,foldABoat} from './same-board-full.js';
+import {oneRoyal,aceNine,lastAces,fourthQueen} from './same-board-queen-price.js';
+import {bothSevens} from './same-board-king-price.js';
+import {leadNine,oppositeAces} from './same-board-blind-lead.js';
+import {whichAce,oneLastEight} from './same-board-ace.js';
+import {threeBlackHands,fifthClub,sevenOrTen} from './same-board-ace-price.js';
+import {twoMoreQueens,twoBigHearts,redTen} from './same-board-queen.js';
+import {equity,gain,pct,round,range,mass as weight} from '../turn/seated-evidence.js';
+import {against,fraction,left} from './ring-four-spot.js';
 import {chips,mass,share} from './ring-four-table.js';
-
-// Each comparison starts at one observed board. The same ranks in a
-// neighbouring preflop line do not imply coverage of a board family.
-function spot(slug,id,hero,refs,{tags,...text}){
-  return dealLesson(id,hero,refs,{
-    id:'same-board-'+slug,holding:hero,tags:['Chip EV','翻牌',nodes[id].depth+'bb',...tags],...text,
-  });
-}
 
 const ljKing='srp35-lj-bb-Kh7d3c';
 const threes=['Ks3s','Kd3d'];
@@ -68,7 +67,80 @@ export const missingSeven=spot('missing-seven',ljKing,threes[0],['c35-BB-LJ','c3
   ],
 });
 
+const hjKing='srp35-hj-bb-Kh7d3c',kings=[ljKing,hjKing];
+const openers=read=>kings.map((id,i)=>[i?'HJ':'LJ',read(id)]);
+const beatsK3=r=>['33','77','KK','K7s'].includes(r.key);
+const groupOf=(...keys)=>r=>keys.includes(r.key);
+// On this one board HJ includes every part of LJ's opening range.
+// Subtract each legal combo's unnormalised reach, preserving partial opens.
+function hjExtra(){
+  const prior=new Map(range(ljKing,threes[0]).map(r=>[r.combo,r.reach]));
+  const added=range(hjKing,threes[0]).map(row=>{
+    const reach=row.reach-(prior.get(row.combo)??0);
+    if(reach<0)throw Error('HJ opened less '+row.combo);
+    prior.delete(row.combo);
+    return {...row,reach};
+  });
+  if(prior.size)throw Error('HJ omitted an LJ open');
+  return added.filter(r=>r.reach);
+}
+function extraEquity(rows){
+  const rates=showdownRates(nodes[hjKing].board,threes[0],rows.map(r=>r.combo));
+  return pct(rows.reduce((n,r,i)=>n+r.reach*rates[i],0)/weight(rows));
+}
+
+export const moreThrees=spot('more-threes',hjKing,threes[0],[ljKing,'c35-BB-HJ','c35-BB-LJ','c35-HJ','c35-LJ'],{
+  title:'K73 上對手多了一組暗三條，你的兩對怎麼還多贏一點？',
+  tags:['SRP','BB','LJ','HJ','K3s','K3o','33','暗三條','開池範圍'],
+  focusByNode:{'c35-LJ':'33','c35-HJ':'33','c35-BB-HJ':'K3o','c35-BB-LJ':'K3o'},
+  intro:'8 人桌 35bb，HJ 開到 2.2bb，其他人棄牌。你在大盲拿 K♠️3♠️ 跟注。翻牌 K❤️7🔷3☘️，底池 5.9bb，後手 32.8bb。你有兩對。對手有沒有可能拿到 3❤️3🔷？',
+  question:'如果開池的人往前移一位，改成 LJ，同樣的 3❤️3🔷 就很少進來。你這手兩對更想遇到 LJ 嗎？',
+  feedback:'只比攤牌權益，遇到 HJ 還略高一點。HJ 確實多開了將近一組暗三條 3，不過他同時帶進來將近 49 組現在落後你的牌。算完全部牌，兩桌都只有約 1.86% 會遇到已經贏你的牌。',
+  transfer:'對手是 3❤️3🔷。轉牌 7☘️，河牌 7♠️。你們都有葫蘆，誰贏？要是對手是 7❤️7♠️，轉牌同樣發 7☘️，你還能追幾張？',
+  resolution:'發出第三張 7，你用三張 7 帶一對 K，對方只能用三張 7 帶一對 3。換成對方拿 77，轉牌他已經有四條。最後一張 7 在他手上，你沒有河牌可以反超。',
+  rule:'換一個人開池，數完多出來的強牌，還要數同時多出的其他牌。要算這個差額，固定同一張翻牌、同一副底牌，按兩個位置各自開池的頻率去扣。',
+  sections:[
+    {title:'最後兩張 3，他多常一起拿進來？',paragraphs:[
+      '桌上有 3☘️，手裡有 3♠️，留下來的只有 3❤️3🔷。HJ 拿 33 都會開池。LJ 拿 33 約 7.5% 開池。從這張翻牌的實際組合看，前者留下整組，後者剩約 0.076 組。',
+      '還有誰已經贏你？三種 77、一種 KK、還有 K☘️7☘️。兩個位置的 K7o 都不開池。這五種牌在兩桌都有，同一種花色的數量也一樣。',
+      '把這些已經領先的牌加起來，LJ 有 5.076 組，HJ 有六組。下次拿到這手牌，看到 33 多了將近一組，先把這個數記住。'
+    ],chart:mass('大盲拿黑桃 K3，開池方翻牌就贏你的各有幾組？',()=>['33','77','KK','K7s'].flatMap(k=>
+      openers(id=>left(id,threes[0],groupOf(k))).map(([seat,n])=>[seat+' '+k,n])),
+      '已經扣掉三張公共牌和兩張手牌。數量用這張翻牌逐組記錄的權重，和翻前表格顯示的百分比有些取整差異。')},
+    {title:'六組比五組多，怎麼都有 1.86%？',paragraphs:[
+      'LJ 手上可能的牌，加權後一共約 273.52 組。5.076 除以 273.52，約 1.86%。換成 HJ，分母已經增至 323.20 組。六組除以 323.20，顯示到小數第二位還是 1.86%。',
+      '這只算誰在翻牌領先。比如兩家都遇到 3❤️3🔷。轉牌來 7☘️，對手用三張 3 帶一對 7，你只剩 K 和 7 兩對。河牌兩張 K 和兩張 7 都能幫你改用更大的葫蘆。',
+      '若對手換成 7❤️7♠️，這張轉牌卻讓他補到四條。即使翻牌落後的比例一樣，落後哪幾手，仍會影響最後能贏多少。'
+    ],chart:chart('只發完翻牌，對手已經領先黑桃 K3 的比例',()=>openers(id=>pct(fraction(id,threes[0],beatsK3))),
+      '下方把轉牌固定為 7☘️，先發 K🔷，再換對手的底牌。兩次你都有葫蘆，只有一次能贏。'),
+      riverStudy:{board:'Kh7d3c7c',seats:['BB','HJ'],hands:[[threes[0]],['3h3d','7h7s']],initial:'Kd'}},
+    {title:'把 HJ 多帶進來的 49.68 組單獨攤開',paragraphs:[
+      '這張翻牌剛好可以把 LJ 的牌，一組一組從 HJ 的牌裡扣掉。兩家都會用 K☘️7☘️ 開池，這手扣完就沒了。3❤️3🔷 則只扣掉 0.076，留下 0.924。你只能把這部分算成 HJ 多出來的暗三條。',
+      '再看 K4s、K5s 和 K9o。它們全都有一對 K，現在輸你的兩對。光這三手就多出約 5.78 組。不過它們都能靠另一張底牌配成更大的兩對，你對這群頂對只有約 74% 權益。',
+      'A7o、A8o 多約 13.26 組，你對這兩手能分到約 95%。其他增加的牌還包括 22、54s、T9o、QTo。合起來，多出來的 49.68 組裡，只有那 0.924 組現在就贏你。'
+    ],chart:mass('開池的人從 LJ 換成 HJ，增加哪些牌？',()=>{
+      const rows=hjExtra(),groups=[groupOf('33'),groupOf('K4s','K5s','K9o'),groupOf('A7o','A8o')];
+      return [...groups,r=>!groups.some(f=>f(r))].map((f,i)=>[['33','三種 Kx','A7o 和 A8o','其他'][i],round(weight(rows.filter(f)),3)]);
+    },'同一組牌若從偶爾開池變成經常開池，只算增加的部分。數量相加前先扣掉公共牌和大盲的手牌。')},
+    {title:'把多出的牌放回整桌，還差多少？',paragraphs:[
+      '先算 HJ 比 LJ 多出的牌，暫時拿掉新增的 33。你對剩下 48.756 組能分到 90.59%。把 33 補回去，這一小群的權益降到 89.08%，仍高於對 LJ 的 88.11%。',
+      '全部放回去。原來的 273.516 組占大多數，新增的 49.68 組只占約 15%。最後對 HJ 是 88.26%，只多 0.15 個百分點。輪你先動，兩桌這手都過牌。',
+      '回頭看看翻前。如果拿的是 K♠️3🔷，面對 HJ 原解全跟，面對 LJ 全棄。跟注比棄牌的 EV，前者多 0.012bb，後者少 0.005bb。差額都在可能的收斂誤差內。要像剛才一樣拿原解的兩桌手牌做比較，才特別挑兩邊都會跟的 K♠️3♠️。'
+    ],chart:chart('大盲黑桃 K3 對四群牌的攤牌權益',()=>{
+      const rows=hjExtra(),without=rows.filter(r=>r.key!=='33');
+      return [['原有的牌',pct(equity(ljKing,threes[0]))],['新增先去掉 33',extraEquity(without)],
+        ['新增全部',extraEquity(rows)],['HJ 全部',pct(equity(hjKing,threes[0]))]];
+    },'首尾兩列用各桌全部開池的牌。中間兩列才是只看增加的部分。每一列都假設後續不再下注。')},
+  ],
+});
+
 export const sameBoardGroups=[
-  {key:missingSeven.id,list:[missingSeven],name:'K73 上，擋住對手的強牌值多少？',
-    summary:'大盲拿同花 K3 跟注。從 K❤️7🔷3☘️ 的兩對看起，換個花色算一次後門花能追回幾個底池。'},
+  {key:whichAce.id,list:[whichAce,oneLastEight,leadNine,oppositeAces,threeBlackHands,fifthClub,sevenOrTen],name:'60bb，AJ8 上哪一組兩對還在？',
+    summary:'CO 和 BTN 開池，小盲各會留下幾種 AJ？看看小盲拿 T9 什麼時候自己先打，再換到面對下注的那一邊，拿聽牌和小對子試算一次。'},
+  {key:twoMoreQueens.id,list:[twoMoreQueens,twoBigHearts,redTen,oneRoyal,fourthQueen,aceNine,lastAces],name:'35bb，同一張 QT4 的三個位置',
+    summary:'LJ 和 HJ 都有超對，BTN 會留下幾組 AA？再讓 BTN 和小盲各遇到一筆下注，看哪些聽牌能跟、哪些強牌值得加注。'},
+  {key:redJack.id,list:[redJack,foldABoat],name:'40bb，KTT 追得贏葫蘆嗎？',
+    summary:'在這手罕見的 4bet 底池裡，HJ 只帶進三種 KK。大盲拿 AJ 還有哪些贏法？換成 KT 有葫蘆，能跟多大？'},
+  {key:missingSeven.id,list:[missingSeven,moreThrees,bothSevens],name:'K73 上，擋住對手的強牌值多少？',
+    summary:'大盲拿同花 K3 跟注。從 K❤️7🔷3☘️ 的兩對看起，換個花色算一次後門花能追回幾個底池，再看 HJ 開池多了幾組暗三條。'},
 ];

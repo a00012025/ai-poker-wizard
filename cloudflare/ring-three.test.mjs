@@ -12,6 +12,14 @@ import {actionColors} from './study/action-colors.js';
 const lessons=topics.flatMap(g=>g.list);
 const chartValues=(l,i)=>l.sections.at(i).chart.rows.map(r=>r[1]);
 
+test('hypothetical raises on 953 use a single heart combo and all three sets',()=>{
+  const l=lessons.find(l=>l.id==='ring-three-red-seven');
+  const [,suited,,,,sets]=chartValues(l,0);
+  assert.equal(suited/4,.03);
+  assert.equal(sets,3);
+  assert.match(l.sections[0].paragraphs.at(-1),/十分之一/);
+});
+
 test('40bb BvB both missing-rank families retain checks, conditional bets and first bets per deal',()=>{
   const l=lessons.find(l=>l.id==='ring-three-gaps');
   assert.ok(l);
@@ -41,7 +49,12 @@ test('after a BTN call, a pair of nines removes half the T9s and running fives b
 
 test('each worked showdown uses two reachable hands, the correct report actor and legal rivers',()=>{
   assert.equal(new Set(lessons.map(l=>l.id)).size,lessons.length);
-  assert.equal(new Set(lessons.map(l=>caller(l.matchup))).size,lessons.length);
+  const sides=lessons.map(l=>[caller(l.matchup),l.matchup.role]);
+  assert.equal(new Set(sides.map(pair=>pair.join('/'))).size,lessons.length);
+  const both=Object.entries(Object.groupBy(sides,([call])=>call)).filter(([,rows])=>rows.length>1);
+  assert.deepEqual(both.map(([call,rows])=>[call,rows.map(([,role])=>role).sort()]),[
+    ['br-c17-BB-UTG-R5.5',['ip','oop']]
+  ]);
   for(const l of lessons){
     assert.equal(l.nodeIds[0],caller(l.matchup));
     for(const s of l.sections){

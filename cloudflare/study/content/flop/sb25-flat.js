@@ -259,7 +259,7 @@ const jackLead=lesson('jack-lead',lowPair,'TT',{
       [['有 8',madeEight],['有 J 沒 8',jackOnly]].flatMap(([name,keep])=>
         eights('SB','TsTd',keep).map(([label,value])=>[name+' · '+label,value])),
       'J88，只對有 J 沒 8 的牌，TT 的權益約 11%，跟對上三條以上差不多。換到 883，同一類手牌現在能讓 TT 贏回約 77%。')},
-    {title:'只拿掉有 J 沒 8 的牌， 13% 還剩多少？',paragraphs:[
+    {title:'只拿掉有 J 沒 8 的牌，13% 還剩多少？',paragraphs:[
       '在兩張翻牌都做同一件事。保留小盲所有的 8，只拿掉 KJ、QJ、JT、J9。然後用剩下的手牌當分母，再跑一次轉河。',
       '如果差距主要來自小盲手上的 J，拿掉以後應該會很接近。倘若還差很多，就要回去找還有哪些牌在兩張翻牌上的強弱改變了。'
     ],chart:chart('三條都留著，只拿掉第二批牌後，CO 口袋對的權益',()=>
@@ -267,7 +267,7 @@ const jackLead=lesson('jack-lead',lowPair,'TT',{
       '現在 TT 在兩張牌面只差不到 1%，還是 J88 略高。這個試算只換了攤牌對象。它能幫你找到權益差距的來源，對手拿哪些牌去下注，還得另外看。')},
     {title:'如果你坐小盲，拿 QJo 打小注想打誰？',paragraphs:[
       'J❤️8🔷8☘️。把自己換到小盲，拿 Q♠️J🔷。CO 如果拿 TT、99，跟一個小注，你很樂意。CO 如果拿 AK，翻牌兩張高牌都沒中，但轉牌還有三張 A 跟三張 K 有機會超過你。',
-      '如果過牌，AK 也過牌，這六張就能免費看。打小注，對手蓋牌會放棄這些機會，跟注就得先跟注。當然，對手也能拿 AJ、KJ 跟你繼續，那才是 QJ 比較麻煩的地方。'
+      '如果你過牌，CO 拿 AK 也過牌，他就能免費看一張轉牌。你打小注，他若棄牌就放棄了這六張反超的機會，若跟注，你就向兩張高牌拿到一筆價值。不過他也能用 AJ、KJ 繼續，這兩手都贏你的 QJ。'
     ],chart:chart('小盲拿 Q♠️J🔷，分別對 CO 的兩種牌',()=>
       [['99、TT',['99','TT']],['AK',['AKo','AKs']]].flatMap(([name,hands])=>
         eights('CO','QsJd',k=>hands.includes(k.hand)).map(([label,value])=>[name+' · '+label,value])),

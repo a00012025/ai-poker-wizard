@@ -100,6 +100,42 @@ def test_subthreshold_response_keeps_real_combo_weights_off_the_public_grid():
         reader.rare_response(task, response)
 
 
+def test_excerpt_can_explain_fold_mass_missing_from_an_existing_grid_without_replacing_it():
+    from src.solver.strategy import HAND_TO_169
+    from src.study.lesson_actions import LessonActions
+
+    base, raw, catalogue = _line()
+    base.pop("back")
+    reader = LessonActions(base, catalogue)
+    task = reader.quote("back", "bb", "R7")
+    response = raw["back"][1]
+    actor = response["players_info"][0]
+    actor["range"] = [0.0] * 169
+    actor["range"][HAND_TO_169["AKs"]] = 0.005
+    for hand in ("ATo", "K9o", "KQo"):
+        actor["range"][HAND_TO_169[hand]] = 0.001
+    actor["total_combos"] = 0.056
+    for i, row in enumerate(response["action_solutions"]):
+        row["action"]["code"] = ("F", "C")[i]
+        row["total_frequency"] = (0.642857, 0.357143)[i]
+        row["strategy"][HAND_TO_169["AKs"]] = i
+        for hand in ("ATo", "K9o", "KQo"):
+            row["strategy"][HAND_TO_169[hand]] = 1 - i
+    published = reader.accept(task, response)
+    assert set(published["hands"]) == {"AKs"}
+    with pytest.raises(ValueError, match="Duplicate"):
+        reader.quote("other", "bb", "R7", excerpt=True)
+    quoted = reader.quote("back", "bb", "R7", excerpt=True)
+    excerpt = reader.rare_response(quoted, response)
+    assert {k: v["reach"] for k, v in excerpt["hands"].items()} == {
+        "AKs": .020, "ATo": .012, "K9o": .012, "KQo": .012,
+    }
+    assert set(published["hands"]) == {"AKs"}
+    response["action_solutions"][1]["evs"][HAND_TO_169["AKs"]] += 1
+    with pytest.raises(ValueError):
+        reader.rare_response(quoted, response)
+
+
 @pytest.mark.integration
 def test_offline_batch_cannot_publish_only_a_parent_or_a_different_cached_price(
     tmp_path, monkeypatch

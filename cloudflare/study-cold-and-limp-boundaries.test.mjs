@@ -6,6 +6,7 @@ import rare from './study/content/preflop/rare-responses.json' with {type:'json'
 import {planReplay} from './study/replay-motion.js';
 import {chartColor} from './study/chart-color.js';
 import {actionColors} from './study/action-colors.js';
+import {versus,percent} from './study/content/core/defence-ranges.js';
 
 function lesson(id){
   const entry=articleById.get(id);
@@ -66,6 +67,55 @@ test('limp-raise articles distinguish the actor and do not round away the rare 1
   assert.deepEqual(rows('limp-tiny-ten',0),[.0136,.0407,.0027]);
 });
 
+test('at 8bb the BB folds more combinations to T9s but less often after the bigger raise',()=>{
+  const folds=[2.5,3.5].map(q=>versus('bc8-C-R'+q+'-RAI','T9s','F'));
+  const mass=folds.map(g=>+g.weight.toFixed(2));
+  assert.deepEqual(mass,[28.32,66.39]);
+  assert.deepEqual(folds.map(g=>percent(g.share)),[40.9,20.75]);
+  const p=lesson('limp-eight-price').sections[2].paragraphs.at(-1);
+  assert.deepEqual([...p.matchAll(/([\d.]+) 組/g)].map(m=>+m[1]),mass);
+});
+
+test('after the 8bb BB isolates to 3.5bb the better of calling or jamming J4o still loses',()=>{
+  const n=nodes['bc8-C-R3.5'];
+  const [fold,call,jam]=n.hands.J4o.ev;
+  assert.ok(fold>call&&call>jam);
+  const pct=percent(n.hands.J4o.freq[n.actions.findIndex(a=>a.code==='F')]);
+  assert.ok(lesson('limp-eight-price').sections[4].paragraphs.some(p=>p.includes(pct+'%')&&p.includes('棄牌')));
+});
+
+test('25bb 73o and 62o folds against A2s use the approximate grid rather than individual replies',()=>{
+  const id='br-bc25-C-R7-RAI',group=versus(id,'A2s','F');
+  const hands=['73o','62o'];
+  assert.ok(hands.every(h=>!nodes[id].hands[h]));
+  assert.deepEqual(hands.map(h=>+group.kept.find(k=>k.name===h).w.toFixed(2)),[1.08,.9]);
+  const section=lesson('limp-suited-wheel').sections[2];
+  assert.match(section.chart.insight,/範圍圖|概算|概略/);
+});
+
+test('50bb ATo in BB faces a smaller share of reraises to 10bb than to 15bb',()=>{
+  const id='bc50-C-R3.5';
+  const rates=['R10','R15'].map(code=>percent(versus(id,'ATo',code).share));
+  assert.deepEqual(rates,[3.52,4.35]);
+  const p=lesson('limp-fifty-jack').sections[4].paragraphs.join('');
+  assert.deepEqual([...p.matchAll(/([\d.]+)%/g)].map(m=>+m[1]),rates);
+});
+
+for(const [id,i,node,size] of [
+  ['limp-fifty-jack',3,'bc50-C-R6-R14',14],
+  ['limp-six-half',2,'br-c100-SB-C-R3.5-R18',18]
+]){
+  test(id+' SB reraise leaves chips behind until the BB shoves',()=>{
+    const bb=nodes[node],sb=nodes[node+'-RAI'];
+    assert.equal(bb.actor,'BB');
+    assert.equal(sb.actor,'SB');
+    assert.equal(sb.pot,bb.depth+size+1);
+    const p=lesson(id).sections[i].paragraphs.join('');
+    assert.doesNotMatch(p,new RegExp('遇到 '+size+'bb 全下|面對 '+size+'bb 推'));
+    assert.ok(p.includes('推 '+bb.depth+'bb'));
+  });
+}
+
 test('the same AJo changes roles, including a limp-raise and a BB facing it',()=>{
   assert.deepEqual(rows('limp-fifty-jack',0),[11.28,11.28,.72]);
   assert.deepEqual(rows('limp-fifty-jack',1),[22.31,21.61]);
@@ -79,6 +129,18 @@ test('deeper blind routes keep the original iso, limp-raise and all-in alternati
   assert.deepEqual(rows('limp-final-price',0),[13.07,68.03]);
   assert.deepEqual(rows('limp-thirty-four',0),[61.82,9.03]);
   assert.deepEqual(rows('limp-forty-response',0),[90.05,6.45,0]);
+});
+
+test('the 60bb BB also raises QQ to 26bb even though only AKs has individual call details',()=>{
+  const id='br-c60-SB-C-R6-R15',bb=nodes[id],reply=nodes[id+'-R26-RAI'];
+  const raise=bb.actions.findIndex(a=>a.code==='R26');
+  assert.deepEqual(Object.keys(reply.hands),['AKs']);
+  assert.equal(reply.actions.find(a=>a.code==='C').freq,1);
+  const queens=bb.hands.QQ;
+  const combos=+(queens.reach*queens.freq[raise]).toFixed(3);
+  assert.equal(combos,.012);
+  const section=lesson('limp-tens-return').sections[1];
+  assert.ok(section.paragraphs.some(p=>p.includes('QQ')&&p.includes(combos+' 組')));
 });
 
 test('cold and limp comparisons render on their named Chip EV branches, including zero-frequency holdings',()=>{
@@ -177,17 +239,36 @@ test('the opening replay uses the size and stack described before the first char
   assert.deepEqual(rows('limp-tiny-ten',3),[2.5394,.009,0]);
 });
 
-test('the 100bb all-in responses retain all sub-threshold hands and link to the preceding replay',()=>{
-  const id='limp-rare-jack';
-  const parentIds=lesson(id).nodeIds;
+test('all sub-threshold excerpts retain the seat, price and conditional share of the linked decision',()=>{
+  const cases={
+    'br-c100-SB-C-R10-R25-R40-RAI':['limp-rare-jack','BB',4],
+    'br-c100-SB-C-R6.5-R19-R34-RAI':['limp-rare-jack','BB',10],
+    'br-d20-HJ-BTN-3-RAI':['short-return-five-rare','BTN',1],
+    'br-c100-SB-R4-R12-R27-R43-RAI':['blind-rare-forty-three','BB',4]
+  };
+  assert.deepEqual(Object.keys(rare).sort(),Object.keys(cases).sort());
   for(const [key,info] of Object.entries(rare)){
+    const [id,actor,count]=cases[key],parentIds=lesson(id).nodeIds;
     const parent=nodes[info.parent];
-    assert.ok(parentIds.includes(info.parent));
-    assert.ok(!parentIds.includes(key));
+    assert.ok(parentIds.includes(info.parent),id);
+    assert.equal(parentIds.includes(key),Boolean(nodes[key]),key);
     assert.equal(info.line[0],parent.line[0]+'-RAI');
-    assert.equal(info.actor,'BB');
+    assert.equal(info.actor,actor);
     assert.equal(new URL(info.url).searchParams.get('preflop_actions'),info.line[0]);
+    const hands=Object.values(info.hands);
+    assert.equal(hands.length,count);
+    const total=hands.reduce((sum,h)=>sum+h.reach,0);
+    const call=hands.reduce((sum,h)=>sum+h.reach*h.freq[1],0)/total;
+    assert.ok(Math.abs(call-info.actions[1].freq)<1e-6);
+    if(nodes[key]){
+      assert.deepEqual(Object.keys(nodes[key].hands),['AKs']);
+      assert.equal(nodes[key].actions[1].freq,info.actions[1].freq);
+    }
   }
+});
+
+test('the 100bb limp raises retain both rare prices and their exact call EVs',()=>{
+  const id='limp-rare-jack';
   assert.deepEqual(rows(id,0),[2.4,.012,.072,.012]);
   assert.deepEqual(rows(id,1),[.06,.054,.024,.018]);
   assert.deepEqual(rows(id,2),[32.84,28.95,29.85,29.48]);
@@ -225,6 +306,19 @@ test('A9o faces a different shove after the SB and BB each raise once',()=>{
   assert.deepEqual(rows(id,0),[44.26,35.66]);
   assert.deepEqual(rows(id,1),[42.56,2.73]);
   assert.deepEqual(rows(id,3),[44.25,35.31]);
+});
+
+test('the 30bb SB A9o reach before facing the isolation is distinct from its subsequent jam mass',()=>{
+  const ids=['fu-7979-SB-C-R3','bc30-C-R3.5'];
+  const jams=ids.map(id=>{
+    const n=nodes[id];
+    return n.hands.A9o.freq[n.actions.findIndex(a=>a.code==='RAI')];
+  });
+  assert.deepEqual(jams.map(percent),[.01,85.65]);
+  assert.deepEqual(jams.map((f,i)=>+(nodes[ids[i]].hands.A9o.reach*f*7/12).toFixed(5)),[.00003,2.842]);
+  const p=lesson('limp-single-nine').sections[4].paragraphs.at(-1);
+  assert.deepEqual([...p.matchAll(/([\d.]+)%/g)].map(m=>+m[1]),jams.map(percent));
+  assert.match(p,/2\.84 組/);
 });
 
 test('40bb JJ in LJ sees a worse price but more small pairs when the shove comes from SB',()=>{

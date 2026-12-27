@@ -114,6 +114,15 @@ import {cutoffReturn} from './cutoff-return.js';
 - 翻後手牌矩陣的行動頻率與 EV 使用每個花色在原解的權重合併。手機和桌機的手牌範圍一律保留 13×13 格。選一個點數，可比較含這個點數的牌與全範圍，其餘手牌仍留在原位。單一點數涵蓋所有含該點數的牌型，不同組之間有重疊。沒有取樣的格子留空。阻擋效果先算物理組合數，再用對手到達權重估計實際留下的組合數。
 - 實戰復盤附原文。作者當時使用的近似解與實際牌局可能有不同尺寸、碼量或人數。文章中對動機的推論須能與數據分辨。
 
+## 2026-12-27 教材預覽版
+
+這批共 2,655 篇，包含 276 篇基礎課、2,374 篇進階課與 5 篇舊版選讀。比前一版增加 833 篇。課程目錄沿用現行分類，資訊架構另見 [IA 討論稿](MTT_IA_TODO.md)。
+
+- [LJ 平跟後的擠壓](https://ai-poker-wizard.app/study/lesson/squeeze-lojack-king) 對照同一張桌上 AQs、KQs 的三種選擇。切換開池位置後，重新比較放棄平跟的代價。
+- [最後兩桌的 4bet](https://ai-poker-wizard.app/study/lesson/core-stage-ace) 追到大盲面對 16bb 願意再推、卻不願跟注全下的牌，再看 BTN 能用哪些牌跟注。
+- [誰能贏主池和邊池](https://ai-poker-wizard.app/study/lesson/cutoff-three-side) 將三人打光和 CO 棄牌分開看。用 `uv run python -m scripts.study_button_three --cutoff --verify` 離線重播四桌，每個條件 400 萬次。模擬估計分池比例，錦標賽 EV 保留原解。兩桌 PKO 各有 0.004 組 K4s、0.0124 組 87s 未列 CO 回應，兩者均排除。
+- 460 組翻牌對抗和 630 個轉牌決策在頁內都有入口。缺少的牌面、翻前回應和未收錄的手牌不得當成零頻率。牌面標示的解庫覆蓋與同一行動線的單一牌面分析須分開核對。
+
 ## 資料更新
 
 單挑翻牌報表依[限流紀錄與原始清單](handoffs/2026-12-20-mtt-flop-reports.md)逐份核驗。一次只執行一批，每份報表完成後至少隔兩分鐘，遇到 HTTP 429 立即停。HTTP 204 不補成零頻率。單牌面的解與整批報表分開核對。
@@ -160,5 +169,7 @@ uv run python scripts/agent_change_guard.py --base origin/main
 6. 單挑勝率表由 `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt --with eval7==0.1.11 python -m scripts.study_showdown` 離線產生。有固定種子，每對不同牌型取 25 萬次，不必隨報表更新重跑。
    - 六家棄牌後大盲面對 CO 全下的試算，用 `scripts.study_bunching --bubble --verify` 離線重建。原解提供各座位的翻前策略與行動 EV。試算先枚舉單挑的公共牌，再估計依各家棄牌範圍扣牌後的贏、平分及輸牌機率。試算的誤差和原解的收斂誤差要分開說明。勝率能用來估計底池份額，不能代替獎金 EV。
    - `scripts.study_bunching --button-return --verify` 在相同籌碼下核對 BTN 對大盲全下的兩組估計。保留 Chip EV 和獎金 EV 原本的單位。
+   - `uv run --offline python -m scripts.study_bunching --equal-return --verify` 重播 200 人賽剩 33 人的兩桌。BTN 開 2bb，小盲棄，大盲加到 6bb，BTN 推 20bb。先乘上 BTN 開到 2bb 的權重，再按他推回來的範圍計算。缺少回應的組數另列。逐一計入前五家和小盲的棄牌後，分別估計大盲獨贏、平分和輸掉的機率。這是攤牌試算，兩桌跟棄的獎金 EV 使用各自的原解。
+   - `uv run --offline python -m scripts.study_jam_small --depth 6 --verify` 用本機 C++20 編譯器重播八人桌大盲跟注全下。省略 `--depth` 或指定 `4` 時重建 HJ 推 4bb 的原始案例。指定 `6` 比較 UTG、UTG+1、CO、BTN，指定 `9` 比較 CO 和 BTN。這三種深度先枚舉兩家攤牌，再依實際行動順序計入四家、六家棄牌。6bb 和 9bb 另列對手底牌占比與公牌機率分別造成的差異。指定 `2` 或 `3` 比較 UTG+1 和 CO 全下後，小盲棄牌或跟注。每手每種情況先抽樣 200 萬次三家底牌和公牌，再按其他五家棄牌頻率另抽 200 萬次。小盲棄牌仍扣底牌，兩人或三人並列第一按人數平分。加 `--output <本人暫存檔>` 即可比對結果而不覆寫教材。
    - `scripts.study_button_three --verify` 用四手 BB 底牌重播 BTN 開到 11.9bb 或推 12bb、小盲只跟或推 14bb。每個比較各有忽略與計入前五家棄牌的版本。假設 BTN 補到 12bb，盲位依指定金額跟到 12bb 或 14bb，再發完五張公共牌。小盲只跟時沒有邊池，不能把兩個盲位的單獨比牌結果當成實際籌碼。抽樣用固定種子，檔案只保留各結果的機率與估計誤差。
 7. 更新後核對文章的參考數字、親子節點、報表涵蓋率和公開連結。執行離線驗證，透過既有 Cloudflare site Worker 部署。打包入口為 `cloudflare/bundle-site.mjs`，瀏覽器和伺服器共用同一份資料。

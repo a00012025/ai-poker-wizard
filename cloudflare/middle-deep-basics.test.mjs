@@ -48,6 +48,18 @@ test('TT and AA face nearly equal calling equity but the folded share retained b
   assert.deepEqual(positions,[50.52,50.72,50.66,43.16,44.79,46.38]);
 });
 
+test('the same 973 flop at 35bb preserves the large bet with TT when the opener moves to HJ',()=>{
+  const lesson=article('overpair').lesson;
+  for(const seat of ['lj','hj']){
+    const id='srp35-'+seat+'-bb-9h7h3d';
+    assert.ok(lesson.nodeIds.includes(id)&&lesson.nodeIds.includes(id+'-X'));
+    assert.equal(nodes[id+'-X'].pot,5.9);
+  }
+  const [, , , , , , , sizes,change]=values('overpair');
+  assert.deepEqual(sizes,[75.1,72,71.5,48.3,46.6,58.1]);
+  assert.deepEqual(change,[.457,.678,.002,.002]);
+});
+
 test('the big blind raises A9 and flats 97 while a diamond turn gives Ad9d nine extra winning rivers',()=>{
   const [actions,range,equity,suits,hearts,price,ev,depth]=values('trap');
   assert.deepEqual(actions,[0,39.9,50.6,100]);
@@ -124,4 +136,20 @@ test('each middle-seat foundation links its worked extension in both reading for
       assert.ok(text.includes(target),from+' → '+to);
     }
   }
+});
+
+test('two overcards with free-showdown odds can fold, and even KdQd calls only the small raise',()=>{
+  const l=article('trap').lesson,small=reply+'-vs-R9p75',jam=reply+'-vs-RAI';
+  assert.ok(l.nodeIds.includes(small)&&l.nodeIds.includes(jam));
+  const s=values('trap');
+  assert.deepEqual(s[8],[-.659,.675,9.533]);
+  assert.deepEqual(s[9],[100,100,.5,28.2,71.3]);
+  assert.deepEqual(s[10],[-3.716,-.414,8.372]);
+});
+
+test('35bb blind responses match both opening positions for As9s versus 97 on a nine-high flop',()=>{
+  const s=values('trap'),{nodeIds}=article('trap').lesson;
+  for(const a of ['lj','hj'])assert.ok(nodeIds.includes('srp35-'+a+'-bb-9h7h3d-X-vs-R4p9'));
+  assert.deepEqual(s[11],[94,74.2,100,100]);
+  assert.deepEqual(s[12],[.475,.478,-1.337,-1.521]);
 });

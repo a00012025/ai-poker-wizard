@@ -37,6 +37,11 @@ test('a blocker comparison shows both the call equity when the jam gets called a
 
 test('a depth-specific response distinguishes the two 30bb openers, even though both open to 2bb',()=>{
   const rows=chartRows('ko-equal-thirty');
+  const l=library.find(l=>l.id==='ko-equal-thirty'),n=nodes['k3185-BTN'];
+  assert.equal(n.actions[n.hands.KQo.freq.indexOf(1)].code,'R2');
+  assert.equal(nodes['k3185-BTN-BB3-jam'].hands.KQo.freq[0],1);
+  assert.doesNotMatch(l.feedback,/跟注 2bb/);
+  assert.match(l.feedback,/開.{0,5}2bb/);
   assert.deepEqual(rows[0],[16.6,46.4]);
   assert.deepEqual(rows[1],[5.6,0,13.6,4.5]);
   assert.deepEqual(rows[2],[97.6,0,86.8,0]);

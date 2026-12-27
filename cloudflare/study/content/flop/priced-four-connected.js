@@ -55,7 +55,7 @@ const black=['TsTc','JsJc'];
 const pairRows=(ids,read)=>ids.flatMap(id=>black.map((h,i)=>[nodes[id].actor+(i?' JJ':' TT'),read(id,h)]));
 const theSix=priced('the-six',black[0],[ljRun,hjHigh],{
   title:'987 上 TT 比 JJ 強，輪到你加注，換哪手？',
-  tags:['TT','JJ','超對','兩頭順','卡順'],
+  tags:['TT','JJ','超對','雙頭順','卡順'],
   extra:[before(before(ljRun)),before(before(hjHigh))],
   focusByNode:{[before(ljRun)]:'AA',[before(hjHigh)]:'AA'},
   intro:'80bb，你在 LJ 拿 T♠️T☘️ 開到 2.3bb，BTN 加到 8bb，你加到 21bb，他跟。翻牌 9❤️8🔷7❤️，底池 44.5bb，剩 59bb。你過牌，BTN 打 4.45bb。你有超對，來 6 或 J 又能成順。',

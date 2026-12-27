@@ -17,6 +17,34 @@ const lessons=topics.flatMap(t=>t.list).filter(l=>l.id.startsWith('street-line-'
 const byId=slug=>lessons.find(l=>l.id==='street-line-'+slug);
 const values=(slug,i)=>byId(slug).sections[i].chart.rows.map(([,value])=>value);
 
+test('both HJ leads are on the turn after distinct flop actions',()=>{
+  const l=byId('hijack-ace');
+  const bets=l.nodeIds.map(id=>nodes[id]).filter(n=>n.actor==='BTN'&&n.board==='Ad6s2h9c');
+  assert.deepEqual(bets.map(n=>n.line.slice(1)),[['X-X','R2.2'],['X-R1.5-C','R2.7']]);
+  assert.match(l.title,/轉[^，]*9/);
+});
+
+test('spade-price conditions made flushes on BB leading after KhQs is removed',()=>{
+  const slug='spade-price';
+  assert.deepEqual(values(slug,0),[2.64,1.66,.97]);
+  assert.deepEqual(values(slug,1),[11.79,8.91,7.75]);
+  assert.match(byId(slug).sections[1].paragraphs[0],/領打[^。]*12%/);
+});
+
+test('KhQs can shove one pot or less after the two shorter raises get called',()=>{
+  const slug='spade-price';
+  assert.deepEqual(values(slug,2),[.8,.6,53.9]);
+  assert.deepEqual(values(slug,3),[.472,.267,-.025]);
+  const l=byId(slug),body=l.sections[2].paragraphs.join('');
+  for(const [i,raise] of [7.5,7.75,8.25].entries()){
+    const n=nodes[l.nodeIds[i]],pot=nodes[n.parent].pot+2*raise;
+    const stack=n.depth-(pot-1.5)/2; // 1bb ante plus the folded small blind
+    assert.ok(n.actions.some(a=>a.code==='R'+raise));
+    const ratio=Math.round(stack/pot*100);
+    assert.ok(body.includes(ratio+'%'),n.depth+'bb river shove at '+ratio+'%');
+  }
+});
+
 test('BvB check-call on A62 leaves a thin SB range, even top set checks again',()=>{
   const id='c30-SB-Ad6s2h9c',l=lessons.find(l=>l.spectrum===id);
   assert.ok(l,'missing SB decision after calling the flop');

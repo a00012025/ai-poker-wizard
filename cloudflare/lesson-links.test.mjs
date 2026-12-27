@@ -18,6 +18,11 @@ test('each foundation has a short, distinct set of optional comparisons outside 
 test('individual lessons on the same street or format point to their own comparison, after the primary next link',()=>{
   const targets={
     'rfi-sizing':'open-price','rfi-deep':'deep-width',
+    'short-rfi-split':'jam-early-sixes','short-rfi-micro':'jam-small-eight',
+    'field-cold-jack':'third-conditions-third-ace','field-four':'deep-reply-ace-king',
+    'cold-button':'cold-quarter-kings','field-squeeze-eight':'third-conditions-eight',
+    'field-squeeze-back':'squeeze-return-king-eight','defence-squeeze-cutoff':'squeeze-return-nines',
+    'bvb-limp-kq':'limp-suited-wheel','bvb-reopen':'limp-six-half',
     'icm-bvb-preflop':'approach-blind-return-tens','bubble-short-blind':'approach-blind-return-short',
     'stage-fours':'jam-button-fours','bubble-pair-ladder':'approach-four-jacks',
     'final-four':'ft-four','final-blinds':'ft-blinds','final-short':'seat-threes',

@@ -1,0 +1,22 @@
+import nodes from '../../data.js';
+import {gap} from '../../frequency.js';
+import {rate} from '../../third-weights.js';
+import {versus} from '../core/defence-ranges.js';
+import {round} from './field-squeeze-evidence.js';
+
+export const hero=id=>nodes[id].actor;
+export const prior=id=>nodes[id].parent;
+export const rival=id=>hero(prior(id));
+export const price=id=>nodes[id].line[0].split('-')[nodes[id].positions.indexOf(rival(id))];
+export const entered=(id,h)=>versus(prior(id),h,price(id));
+export const offered=id=>nodes[prior(id)].actions.find(a=>a.code===price(id));
+export const change=(id,h,code='C',other='F')=>gap(id,h,code,other);
+export const byOpen=(ids,read)=>ids.map(id=>[hero(id),read(id)]);
+export const byRaiser=(ids,read)=>ids.map(id=>[rival(id),read(id)]);
+export const combinations=(group,h)=>round(group.kept.find(g=>g.name===h)?.w??0);
+export const raiserNodes=ids=>ids.map(prior);
+export const raiseReply=(id,code)=>(id.startsWith('br-')?id:'br-'+id)+'-'+code;
+export const shoveReply=id=>raiseReply(id,'RAI');
+export const afterPush=(id,h)=>versus(shoveReply(id),h,'C');
+export const callBack=(id,h)=>rate(shoveReply(id),'C',h);
+export const focus=(ids,h)=>Object.fromEntries(ids.map(id=>[id,h]));

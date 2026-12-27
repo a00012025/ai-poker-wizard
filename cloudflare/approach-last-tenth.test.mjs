@@ -80,7 +80,8 @@ test('each lesson starts at the correct actor with a real 9.9bb raise and separa
       if(Array.isArray(chart.colors))assert.equal(chart.colors.length,chart.rows.length);
     }
   }
-  assert.equal(lines.size,12);
+  assert.equal(lines.size,13);
+  assert.ok(lines.has('fu-11588-HJ-back'));
   for(const seat of seats){
     const bb=fresh(seat)+'BB',back=fresh(seat)+'back';
     assert.ok(lines.has(bb)&&lines.has(back));
@@ -169,7 +170,20 @@ test('KTs wins more often against the HJ-facing small blind but the 25bb opener 
   assert.deepEqual(pressure,front.map((_,i)=>pct(table.rp[i*8+6])));
   assert.deepEqual(pressure,[1.16,1.01,1.68,3.26]);
   assert.deepEqual(edge,[.00435,.08696,-.03625,.07362]);
+  const hj=nodes[fresh('HJ')+'back'],raise=hj.actions.findIndex(a=>a.code==='R10');
+  assert.deepEqual(edge.slice(2),['KTs','KJs'].map(h=>hj.hands[h].ev[raise]-hj.hands[h].ev[0]));
+  assert.match(lesson('king').sections[4].chart.insight,/10bb[^。]*[蓋棄]/);
   assert.deepEqual(nodes[fresh('LJ')+'back'].hands.KTs.freq,[.0745,.4264,.4991]);
+  const id='fu-11588-HJ-back',atTen=nodes[id];
+  assert.equal(atTen.line[0],'F-F-F-R2-F-F-R10-F');
+  assert.equal(atTen.pot+8,22);
+  assert.deepEqual(atTen.actions.map(a=>a.code),['F','C']);
+  assert.deepEqual(atTen.hands.KTs.freq,[1,0]);
+  assert.deepEqual(atTen.hands.KTs.ev,[0,-.06693]);
+  assert.equal(atTen.hands.KJs.freq[1],.9999);
+  assert.ok(lesson('king').nodeIds.includes(id));
+  assert.match(lesson('king').resolution,/KTs[^。]*棄牌[^。]*0\.06693/);
+  assert.match(lesson('king').resolution,/KJs[^。]*99\.99%/);
 });
 
 test('button A7o separates a true call of 10 from continuing for the last tenth, keeping thin A6s weighted',()=>{
