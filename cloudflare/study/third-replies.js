@@ -1,4 +1,4 @@
-import {replay,seatOrder} from './notation.js';
+import {postedBlind,replay,seatOrder} from './notation.js';
 
 // Preserve the default peers of existing opener URLs.
 const additional=seatOrder.slice(1,4);
@@ -60,7 +60,7 @@ function advanceIn(rows,nodes,index){
     const {events:moves,next}=replay(n),move=moves[from.moves.length];
     if(next!==actor||move?.seat!==source.actor||move.jam!==action.jam)return;
     const earlier=from.moves.find(m=>m.seat===source.actor&&raises(m));
-    const paid=earlier?chips(source,earlier):source.actor==='SB'?0.5:0;
+    const paid=earlier?chips(source,earlier):postedBlind(source.actor);
     const added=raises(action)?amount(action.code,source.depth)-paid:0;
     if(!(Math.abs(n.pot-source.pot-added)<1e-6))return;
     const row=existing||{key,slot,id,n,moves};

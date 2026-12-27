@@ -117,10 +117,17 @@ def combine(parts):
 
 def study(nodes, *, batches=128, per_batch=80000, seed=11618500, verify=False):
     cases = {k: profile(nodes, k) for k in HANDS}
+    return reply_study(
+        nodes, cases, HANDS, batches=batches, per_batch=per_batch, seed=seed, verify=verify
+    )
+
+
+def reply_study(nodes, cases, holdings, *, batches, per_batch, seed, verify, track_composition=False):
+    """Condition each reply stratum on the observed folds and the shover's cards."""
     folds = {k: [_strategy(nodes[i], "F") for i in p.folds] for k, p in cases.items()}
     jobs = [
         (k, h, weights)
-        for k, hands in HANDS.items()
+        for k, hands in holdings.items()
         for h in hands
         for weights in cases[k].ranges
     ]
@@ -147,9 +154,12 @@ def study(nodes, *, batches=128, per_batch=80000, seed=11618500, verify=False):
                 exe=exe,
                 track_mass=True,
                 track_splits=True,
+                track_composition=track_composition,
             )
             reach = sample["reach"]
             end = sample["steps"][-1]
+            if track_composition:
+                end["baseVsCalls"] = sample["base"]
             part = allowed, reach["rate"], reach["margin"], end["equity"], end["margin"]
             return part, end
 
@@ -164,6 +174,11 @@ def study(nodes, *, batches=128, per_batch=80000, seed=11618500, verify=False):
         # The second stratum conditions on the known calls. A split earns
         # half the pot but has its own stack outcome when prize EV matters.
         calls = runs[i + 1][1]
+        if track_composition:
+            row["baseVsCalls"] = calls["baseVsCalls"]
+            for name in ("composition", "runout"):
+                row[name] = calls[name]
+                row["margin95"][name] = calls[name + "Margin"]
         for outcome in ("win", "split", "loss"):
             row[outcome + "VsCalls"] = calls[outcome]
             row["margin95"][outcome + "VsCalls"] = calls[outcome + "Margin"]

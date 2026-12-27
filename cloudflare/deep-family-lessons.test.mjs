@@ -84,6 +84,12 @@ test('when nine replaces six, 99 overtakes the overpair and the small bet replac
   assert.deepEqual(values('three-kings',1),[3,2.628,2.052,1.368]);
   assert.deepEqual(values('three-kings',2),[90,10.51,95.25,76.16]);
   assert.deepEqual(values('three-kings',3),[4.5,68.87,73.5,25.52]);
+  const exercise=entry('three-kings').lesson.sections[4];
+  assert.match(exercise.paragraphs[0],/雙卡順/);
+  assert.match(exercise.paragraphs[1],/雙頭順/);
+  const pot=reportFor('d80-UTG+1-BTN-3').potBb,call=pot/2,total=pot+2*call;
+  for(const amount of [call,total])assert.ok(exercise.paragraphs[2].includes(amount+'bb'));
+  assert.deepEqual(values('three-kings',4).map(v=>v>=100*call/total),[true,true,false,false]);
   assert.deepEqual(values('three-kings',5),[8.38,35.78,51.08]);
 });
 

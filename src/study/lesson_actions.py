@@ -19,7 +19,7 @@ class LessonActions:
         self.catalogue = catalogue
         self.tables = {}
 
-    def quote(self, key, parent, edge):
+    def quote(self, key, parent, edge, *, excerpt=False):
         source = self.routes.nodes[parent]
         signature = source["gametype"], tuple(source["stacks"])
         if signature not in self.tables:
@@ -30,8 +30,11 @@ class LessonActions:
         task = published_task(
             self.tables[signature], key, {"line": [line], "parent": parent}, source
         )
-        if task.path in self.routes.index or key in self.routes.nodes:
-            raise ValueError(f"Duplicate lesson decision {key}")
+        prior = self.routes.nodes.get(key)
+        at_path = self.routes.index.get(task.path)
+        if prior is not None or at_path is not None:
+            if not (excerpt and prior is at_path and prior["parent"] == parent):
+                raise ValueError(f"Duplicate lesson decision {key}")
         if not self.routes._reachable(task):
             raise ValueError(f"Impossible fold before {key}")
         return task
@@ -42,7 +45,9 @@ class LessonActions:
         if not raw or raw.get("warning"):
             raise ValueError(f"No exact solution at {task.id}")
         if task.tree in MULTI:
-            node = extract(raw, task.params, task.parent)
+            # An excerpt may explain a published grid. Replay against that
+            # exact export, including its visible classes and their EVs.
+            node = self.routes.nodes.get(task.id) or extract(raw, task.params, task.parent)
             full = _multi(task, table, node, raw)
         else:
             rows = [r["strategy"] for r in raw["action_solutions"]]
@@ -61,11 +66,11 @@ class LessonActions:
         return full
 
     def rare_response(self, task, raw):
-        """Keep a fold/call excerpt where every Multi class is below grid precision."""
+        """Keep a fold/call excerpt where the grid omits some or all of the range."""
         node = self._read(task, raw)
         if (
             task.tree not in MULTI
-            or any(node["mass"])
+            or (any(node["mass"]) and task.id not in self.routes.nodes)
             or [a["code"] for a in node["actions"]] != ["F", "C"]
         ):
             raise ValueError(f"Expected a subthreshold Multi response at {task.id}")
@@ -84,6 +89,8 @@ class LessonActions:
                 "freq": frequencies,
                 "ev": [a["evs"][i] for a in actions],
             }
+        if not hands.keys() - node["hands"].keys():
+            raise ValueError(f"No subthreshold hands at {task.id}")
         total = fsum(h["reach"] for h in hands.values())
         if not total or not isclose(total, actor["total_combos"], abs_tol=1e-9):
             raise ValueError(f"Incorrect combo count at {task.id}")

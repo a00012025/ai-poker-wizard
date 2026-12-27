@@ -7,6 +7,12 @@ From the project root with a C++20 compiler:
   uv run python -m scripts.study_button_three --cold --verify
   uv run python -m scripts.study_button_three --button
   uv run python -m scripts.study_button_three --button --verify
+  uv run python -m scripts.study_button_three --cutoff
+  uv run python -m scripts.study_button_three --cutoff --verify
+  uv run python -m scripts.study_button_three --short
+  uv run python -m scripts.study_button_three --short --verify
+  uv run python -m scripts.study_button_three --blinds
+  uv run python -m scripts.study_button_three --blinds --verify
 The --verify mode checks a fresh, deterministic run without writing.
 """
 
@@ -14,12 +20,22 @@ import argparse
 import json
 from pathlib import Path
 
-from src.study import blind_cold, button_overcall, button_three
+from src.study import (
+    blind_cold,
+    blind_overcall,
+    button_overcall,
+    button_three,
+    cutoff_three,
+    short_showdown,
+)
 
 ROOT = Path("cloudflare/study")
 OUTPUT = ROOT / "content/icm/button-three-equity.json"
 COLD_OUTPUT = ROOT / "content/icm/blind-cold-equity.json"
 BUTTON_OUTPUT = ROOT / "content/icm/button-overcall-equity.json"
+CUTOFF_OUTPUT = ROOT / "content/pko/cutoff-three-equity.json"
+SHORT_OUTPUT = ROOT / "content/preflop/short-showdown-equity.json"
+BLINDS_OUTPUT = ROOT / "content/icm/blind-overcall-equity.json"
 
 
 def main():
@@ -34,9 +50,26 @@ def main():
     variants.add_argument(
         "--button", action="store_true", help="Fix BTN after the small blind shoves"
     )
+    variants.add_argument(
+        "--cutoff",
+        action="store_true",
+        help="Compare CO and BB after the 34bb SB shove",
+    )
+    variants.add_argument(
+        "--short", action="store_true", help="Replay 8bb and 9bb three-way chip EV"
+    )
+    variants.add_argument(
+        "--blinds", action="store_true", help="Fix BB after BTN shoves and SB calls 10bb"
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    if args.button:
+    if args.blinds:
+        variant, default = blind_overcall, BLINDS_OUTPUT
+    elif args.short:
+        variant, default = short_showdown, SHORT_OUTPUT
+    elif args.cutoff:
+        variant, default = cutoff_three, CUTOFF_OUTPUT
+    elif args.button:
         variant, default = button_overcall, BUTTON_OUTPUT
     elif args.cold:
         variant, default = blind_cold, COLD_OUTPUT
@@ -45,9 +78,26 @@ def main():
     output = args.output or default
     prefix = "br-t11618-BTN-R1" if variant is button_three else "br-t11618-BTN-R2"
     nodes = {}
-    for filename in ("tournament.json", "lesson-actions.json"):
+    files = ["tournament.json", "lesson-actions.json"]
+    ids = None
+    if args.blinds:
+        files.append("further-actions.json")
+        ids = {k for table in blind_overcall.TABLES for k in blind_overcall.keys(table)}
+    elif args.short:
+        files = ["depths.json", "continuations.json", "lesson-actions.json"]
+        ids = {k for d in short_showdown.OPENERS for k in short_showdown.keys(d)}
+    elif args.cutoff:
+        files += [
+            "nodes.json",
+            "knockouts.json",
+            "open-defences.json",
+            "foundations.json",
+            "cold-actions.json",
+        ]
+        ids = {k for table in cutoff_three.PROFILES for k in cutoff_three.keys(table)}
+    for filename in files:
         for key, node in json.loads((ROOT / filename).read_bytes()).items():
-            if key.startswith(("t11618-", prefix)):
+            if key in ids if ids is not None else key.startswith(("t11618-", prefix)):
                 if key in nodes:
                     raise ValueError(f"Duplicate node {key}")
                 nodes[key] = node

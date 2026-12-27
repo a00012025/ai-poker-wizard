@@ -58,8 +58,8 @@ def _source(base, key):
         raise ValueError(f"Expected one to three live raises at {key}")
     op = POSITION_ORDER[indices[0]]
     df = POSITION_ORDER[indices[1]] if n > 1 else parent["actor"]
-    if n == 1 and (op not in POSITION_ORDER[:-2] or df not in ("BTN", "SB", "BB")):
-        raise ValueError(f"Expected a single raise to BTN, SB or BB at {key}")
+    if n == 1 and op not in POSITION_ORDER[:-2]:
+        raise ValueError(f"Expected an open outside the blinds at {key}")
     depth = parent["depth"]
     if POSITION_ORDER.index(op) >= POSITION_ORDER.index(df):
         raise ValueError("Invalid opening seats")

@@ -59,7 +59,7 @@ function insight(rows,d){
   const active=k==='fold'?other:k;
   const why=active==='jam'?'先看全下能打掉哪些有機會反超的牌，再看被跟注時還領先哪些牌。':
     active==='raise'?'先算加完還剩幾個大盲，再看遇到反推要補多少，哪些牌還能棄。':
-    a.node.actor==='SB'?'平跟只要補 1.5bb，還得考慮大盲會不會再加。':'平跟仍要付 2bb，還得考慮身後的擠壓。';
+    a.node.actor==='SB'?'平跟只要補 1.5bb，還得考慮大盲會不會再加。':'平跟仍要投入 2bb，還得考慮身後的擠壓。';
   return main+second+'。'+why;
 }
 

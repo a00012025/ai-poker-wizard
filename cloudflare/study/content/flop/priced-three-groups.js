@@ -1,4 +1,5 @@
 import {tenEight,checkDraw} from './priced-three-draw.js';
+import {fourFacing,sixFacing} from './priced-three-tens.js';
 import {straight,jackTen} from './priced-three-pairs.js';
 import {fourthKing,spadeQueen} from './priced-three-kings.js';
 import {rareCheck} from './priced-three-rare.js';
@@ -10,7 +11,7 @@ import {halfPot,smallPair} from './priced-three-ace.js';
 import {redQueen,wheel} from './priced-three-red.js';
 
 export const pricedThreeGroups=[
-  {key:'priced-three-button',list:[tenEight,checkDraw,straight,jackTen],
+  {key:'priced-three-button',list:[tenEight,fourFacing,sixFacing,checkDraw,straight,jackTen],
     name:'大盲 3bet，BTN 的 T8 和 JT 怎麼打？',
     summary:'30bb 的 T8 從聽花、雙頭順一路打到最大順。遇到全下，先查對手會推哪些 AK。到了 J88，一對 J 比三條 8 還常加注。'},
   {key:'priced-three-check',list:[spadeQueen,fourthKing,rareCheck],

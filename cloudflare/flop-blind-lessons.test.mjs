@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {flopBlindLessons} from './study/content/flop/flop-blind-lessons.js';
 import {actorChart,equityPath,lessonEquity} from './study/equity-lines.js';
 import {familyBoards,familyCompare} from './study/family-compare.js';
-import {focusHand} from './study/learning.js';
+import {focusHand,lessonExample,lessonSequence} from './study/learning.js';
+import {suitDecision} from './study/suit-decisions.js';
 import nodes from './study/data.js';
 
 const lesson=key=>flopBlindLessons.find(l=>l.id==='blind-flop-'+key);
@@ -45,7 +46,8 @@ test('the first table and both comparison tools use the actual hand, seat and pr
   }
   const ids=familyBoards.flatMap(({board})=>['limp','iso','c30-SB']
     .flatMap(k=>[k+'-'+board,k+'-'+board+'-X']));
-  assert.deepEqual(all,new Set(ids));
+  assert.deepEqual(all,new Set([...ids,'c30-SB-Ad6s2h-B','c30-SB-Ah6d4h-vs-R2',
+    'iso-KhTd5h-X-vs-R2','c30-SB-KhTd5h-X-vs-R2']));
 });
 
 test('the hand on A62 has different incentives to lead into equal pots, and BB rates require a check',()=>{
@@ -54,7 +56,29 @@ test('the hand on A62 has different incentives to lead into equal pots, and BB r
     [3.97,0,0,10.31,6.67,1.13],
     [52.75,99.98,35.28,48.79,96.66,47.42],
     [-.1249,.1608,-.0693,.0249],
+    [98.8,99.6,4,50.1],
   ]);
+});
+
+test('A3o checks the isolation line. Only the direct open yields a 2bb bet and BB response',()=>{
+  const l=lesson('ace');
+  const example=lessonExample(l,lessonSequence(l).map(k=>nodes[k]));
+  for(const [id,board,rate,hand] of [['c30-SB-Ad6s2h-B','Ad6s2h',.21,'QJo'],['c30-SB-Ah6d4h-vs-R2','Ah6d4h',.589,'87s']]){
+    assert.ok(l.nodeIds.includes(id),id);
+    assert.deepEqual(nodes[id].line,['F-F-F-F-F-F-R3.5-C','R2','']);
+    assert.equal(nodes[id].actor,'BB');
+    assert.equal(nodes[id].board,board);
+    assert.equal(example(nodes[id]),hand);
+    for(const [spot,p] of [[nodes[id].parent,rate],['iso-'+board,0]]){
+      const j=nodes[spot].actions.findIndex(a=>a.code==='R2');
+      assert.equal(suitDecision(spot,'As3c').freq[j],p);
+    }
+  }
+  const chart=l.sections[4].chart;
+  assert.deepEqual(chart.colors,['call','call','raise','raise']);
+  assert.match(chart.rows[2][0],/8♠️7♠️/);
+  assert.match(chart.rows[3][0],/8❤️7❤️/);
+  assert.doesNotMatch(l.rule,/過牌後先跟注/);
 });
 
 test('an ace of spades blocks both made flushes and draws on K72, without counting the same hand twice',()=>{
@@ -108,5 +132,21 @@ test('full houses require pocket pairs on KKK and fixing AA removes different SB
     [10.29,15.66,7.54,7.58],
     [-1.0664,.9687,.0111,-.0562],
     [15.1,100,88.5,46.2],
+    [87.45,69.73,.36,0,97.41,98.54],
   ]);
+});
+
+test('AA on KT5 uses direct SB responses after check and a quarter pot, not a lead',()=>{
+  const l=lesson('kings');
+  const focus=lessonExample(l,lessonSequence(l).map(k=>nodes[k]));
+  for(const [table,rate,suited] of [['iso',.544,2.364],['c30-SB',.702,0]]){
+    const id=table+'-KhTd5h-X',reply=id+'-vs-R2';
+    assert.ok(l.nodeIds.includes(reply));
+    assert.equal(nodes[reply].actor,'SB');
+    assert.equal(nodes[reply].line[1],'X-R2');
+    assert.equal(focus(nodes[reply]),'QJo');
+    assert.equal(nodes[reply].hands.QJs?.reach??0,suited);
+    const i=nodes[id].actions.findIndex(a=>a.code==='R2');
+    assert.equal(suitDecision(id,'AhAd').freq[i],rate);
+  }
 });

@@ -10,10 +10,11 @@ import {readerData} from './study/reader.js';
 import {studyText} from './study/documents.js';
 import {turnContext} from './study/turn-context.js';
 import {showdownRates} from './study/runout.js';
+import {riverData} from './study/river-study.js';
 
 const price='c30-BTN-Ad6s2h-X-vs-R3p15';
 const bb=['9c','6c','Kd','4h'].map(c=>price+'-C-'+c),btn=bb.map(id=>id+'-X');
-const reply=btn[0]+'-vs-R6p6';
+const reply=btn[0]+'-vs-R6p6',diamondReply=btn[2]+'-vs-R6p6';
 const find=key=>branchTurnWheel.find(l=>l.id==='branch-turn-wheel-'+key);
 const values=key=>find(key).sections.map(s=>s.chart.rows.map(([,v])=>v));
 const round=(x,d=2)=>+x.toFixed(d),pct=x=>round(x*100);
@@ -66,6 +67,7 @@ test('each turn comparison keeps the paid 3.15bb line, acting seat and physical 
     assert.deepEqual(l.sections.flatMap(s=>s.followCombo||[]),[combo]);
     const equity=[ids[i],hand,'80','curve',who==='BB'?'1':'0',combo];
     if(key==='club')equity.push(reply);
+    if(key==='diamond')equity.push(diamondReply);
     assert.deepEqual(lessonEquity(l),equity);
     for(const id of ids){
       assert.ok(l.nodeIds.includes(id),id);
@@ -158,9 +160,12 @@ test('one diamond removes a draw without making one, while the two-diamond gutsh
 
 // Re-evaluate each response over all 44 legal rivers instead of relying on
 // the precomputed per-action equity table used in the reader.
+function liveReplies(id){
+  const published=JSON.parse(actions[id].rows).map(([c,w,,...v])=>[c,w,...v.slice(0,4).map(x=>x/1e5)]);
+  return published.concat(thin[id].rows);
+}
 function replyTo(held){
-  const published=JSON.parse(actions[reply].rows).map(([c,w,,...v])=>[c,w,...v.slice(0,4).map(x=>x/1e5)]);
-  const live=published.concat(thin[reply].rows).filter(([c])=>legal(c,held));
+  const live=liveReplies(reply).filter(([c])=>legal(c,held));
   const results=showdownRates('Ad6s2h9c',held,live.map(([c])=>c));
   let fold=0,call=0,raise=0,won=0,raised=0;
   for(const [i,[,w,f,c,r,j]] of live.entries()){
@@ -177,6 +182,98 @@ function replyTo(held){
     round((12*fold+25.2*call*round(won/call,5)-6.6*(call+raise))/total,3),
     round((12*fold+25.2*won-6.6*(call+raise))/total,6)];
 }
+
+test('on the king, two high diamonds block the flats far more than the raises to 6.6bb',()=>{
+  const l=find('diamond'),id=diamondReply,source=btn[2];
+  assert.equal(nodes[id].parent,source);
+  assert.deepEqual([nodes[id].board,nodes[id].actor,nodes[id].pot,nodes[id].line[2]],['Ad6s2hKd','BB',18.6,'X-R6.6']);
+  assert.deepEqual(actions[id].actions,['F','C','R14.9','RAI']);
+  assert.deepEqual(l.replyStudy,{id,combo:'QdJd'});
+  assert.ok(l.nodeIds.includes(id));
+  const {lesson}=readerData(l);
+  assert.equal(lesson.examples[lesson.nodeIds.indexOf(id)],'54s');
+  const text=l.sections.flatMap(s=>s.paragraphs).join(' ');
+  assert.doesNotMatch(text,/沒有它們面對 6\.6bb/);
+  const [q,j]=['QdJd','Jd8h'].map(c=>['R3.95','R6.6'].map(code=>action(source,c,code)));
+  assert.deepEqual([q,j].map(([small,big])=>[round(small.pct),round(big.pct),round(big.ev-small.ev,3)]),
+    [[20.68,79.22,-.004],[6.4,80.8,.079]]);
+  assert.deepEqual(['Qd6d','JdTd','Jd6d','6d5d','5d4d'].map(c=>action(id,c,'C').pct),[99.9,99.9,99.4,99.4,14]);
+  assert.deepEqual(['R14.9','RAI'].map(code=>action(id,'5d4d',code).pct),[45.4,40.6]);
+  assert.deepEqual(['F','C'].map(code=>action(id,'6c5s',code).pct),[46.2,49.8]);
+  assert.deepEqual(['R14.9','RAI'].map(code=>action(id,'As8c',code).pct),[86.3,13.3]);
+  const physical=liveReplies(id);
+  assert.deepEqual(['Qd6d','JdTd'].map(h=>round(physical.find(([c])=>c===h)[1])),[.98,.06]);
+  assert.ok(text.includes('86.3%')&&text.includes('13.3%'));
+  for(const [h,fold,callEquity] of [['Jc8h',36.40,6.12],['Jd8h',37.10,6.46],['QdJd',37.54,33.13]]){
+    const legalRows=physical.filter(([c])=>legal(c,h));
+    const rates=showdownRates(nodes[id].board,h,legalRows.map(([c])=>c));
+    let total=0,folded=0,called=0,won=0;
+    for(const [i,[,w,f,c]] of legalRows.entries()){
+      total+=w;folded+=w*f;called+=w*c;won+=w*c*rates[i];
+    }
+    assert.deepEqual([pct(folded/total),pct(won/called)],[fold,callEquity],h);
+  }
+  assert.ok(text.includes('6.46%'));
+  const blocked=['QhJh','QdJd'].map(h=>{
+    const draws=physical.filter(([c])=>legal(c,h)&&c[1]==='d'&&c[3]==='d');
+    return [1,2].map(k=>round(draws.reduce((s,[,w,f,c,r,j])=>s+w*(k===1?c:r+j),0)));
+  });
+  const chart=l.sections[6].chart;
+  assert.deepEqual(blocked,[[20.07,3.62],[13.39,3.61]]);
+  assert.deepEqual(chart.rows.map(r=>r[1]),blocked.flat());
+  assert.deepEqual(chart.colors,['call','raise','call','raise']);
+});
+
+test('after a 6.6bb barrel, unpaired BB hands reverse QJ equity between calls and raises',()=>{
+  const {chart,riverStudy}=find('diamond').sections[7];
+  const {hands,games,board,initial}=riverData(riverStudy);
+  assert.deepEqual([board,initial],['Ad6s2hKd','3d']);
+  assert.deepEqual(hands,[['QdJd','Jd8h'],['5d4d','As8c','6d5d']]);
+  assert.deepEqual(games.map(a=>a.map(g=>g.filter(r=>r[1]===1).length)),[[35,12,16],[27,0,5]]);
+  assert.deepEqual(games.map(a=>a[0].find(r=>r[0]==='3d')[1]),[1,-1]);
+  for(const h of hands[1])assert.ok(action(diamondReply,h,'C').pct>0);
+  const live=liveReplies(diamondReply).filter(([c])=>legal(c,'QdJd'));
+  // There is no made straight or flush on this board. A pair requires
+  // matching the board or holding a pocket pair.
+  const pair=c=>c[0]===c[2]||/[AK62]/.test(c);
+  const rates=showdownRates(board,'QdJd',live.map(([c])=>c));
+  const rows=[false,true].map(raised=>{
+    let total=0,won=0,paired=0,pairedWins=0;
+    for(const [i,[combo,w,,c,r,j]] of live.entries()){
+      const amount=w*(raised?r+j:c);
+      total+=amount;
+      won+=rates[i]*amount;
+      if(pair(combo)){paired+=amount;pairedWins+=rates[i]*amount}
+    }
+    return [pct(won/total),pct(pairedWins/paired),pct(1-paired/total)];
+  });
+  assert.deepEqual(rows,[[33.13,32.3,2.08],[36.77,27.51,17.08]]);
+  assert.deepEqual(chart.rows.map(([,x])=>x),rows.flatMap(v=>v.slice(0,2)));
+});
+
+test('calling the 24.75bb shove has a different price and range from a raise to 14.9bb',()=>{
+  const {chart}=find('diamond').sections[8];
+  const live=liveReplies(diamondReply);
+  const eq=['QdJd','Jd8h'].flatMap(h=>{
+    const vs=live.filter(([c])=>legal(c,h));
+    const rates=showdownRates(nodes[diamondReply].board,h,vs.map(([c])=>c));
+    return [4,5].map(i=>{
+      const mass=vs.reduce((s,r)=>s+r[1]*r[i],0);
+      return pct(vs.reduce((s,r,k)=>s+r[1]*r[i]*rates[k],0)/mass);
+    });
+  });
+  assert.deepEqual(eq,[36.45,38.6,13.44,15.36]);
+  assert.deepEqual(chart.rows.map(([,x])=>x),eq);
+  assert.deepEqual(chart.colors,['raise','jam','raise','jam']);
+  const threshold=pct((24.75-6.6)/(12+2*24.75));
+  assert.equal(threshold,29.51);
+  assert.ok(eq[1]>threshold&&eq[3]<threshold);
+  const figures=find('diamond').sections[8].paragraphs.join(' ');
+  for(const v of eq.filter((_,i)=>i%2===1)){
+    const ev=61.5*v/100-18.15;
+    assert.ok(figures.includes(Math.abs(ev).toFixed(2)+'bb'));
+  }
+});
 
 test('the actual 6.6bb reply separates folds, calls and raises from the hypothetical no-river-bet EV',()=>{
   const [line,outs,split,defend,eq,trial]=values('club');

@@ -7,6 +7,8 @@ import {approachPath,stepName,stageLabel} from './approach-model.js';
 import {pathStyle} from './path-style.js';
 import {pad} from './content/core/index.js';
 import {lessonSequence} from './learning.js';
+import {handClass} from './hand-classes.js';
+import {searchText} from './notation.js';
 import {searchNode} from './spot-search.js';
 
 const routes=[...routeByKey.values()];
@@ -52,13 +54,23 @@ export function advanced(key){
   </section>`;
 }
 
+// The replay may name a suit or class absent from the introduction. Keep
+// the visible labels in order, and don't infer cards from the chart focus.
+function searchTags({tags,intro,flopLead,spectrum,holding}){
+  if(!flopLead&&!spectrum)return tags;
+  const text=searchText(intro);
+  const terms=[flopLead?.board.replace(/[cdhs]/g,''),holding,holding&&handClass(holding)];
+  return tags.concat(terms.filter(t=>t&&!tags.includes(t)&&!text.includes(t.toLowerCase())));
+}
+
 // Search covers the same visible courses and filters as the full program.
 // A node must keep actor, depth and mode together to support joint filters.
 export function searchData(){
   const lessons=[...articleById.values()].filter(e=>e.kind!=='history').map(({lesson:l,kind})=>({
     id:l.id,title:l.title,aim:l.aim,intro:l.intro,question:l.question,rule:l.rule,
-    tags:l.tags,nodeIds:lessonSequence(l),core:kind==='core',
-    matchup:l.matchup&&{opener:l.matchup.opener,defender:l.matchup.defender,depth:l.matchup.depth,pot:l.matchup.pot},
+    tags:searchTags(l),nodeIds:lessonSequence(l),core:kind==='core',
+    matchup:l.matchup&&{opener:l.matchup.opener,defender:l.matchup.defender,depth:l.matchup.depth,pot:l.matchup.pot,
+      board:l.flopLead?.board},
     family:!!l.family,pressurePreset:!!l.pressurePreset
   }));
   const ids=new Set(lessons.flatMap(l=>l.nodeIds||[]));

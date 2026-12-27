@@ -92,7 +92,7 @@ function noNine(m){
 
 const aceNine=lesson('ace-nine',[ace,...aceDepths.filter(m=>m.depth!==60)].map(m=>
   [m,m.depth<80?'A9o':'A9s','A9o']),{
-  title:'A65 換成 A96，兩家都可能有 A9，為什麼 HJ 多打了 25%？',
+  title:'A65 換成 A96，兩家都有 A9，為什麼 HJ 從打 31% 變成打 56%？',
   tags:['單 A 彩虹','不同花','兩對','頂對'],
   intro:'60bb，HJ 拿 A♠️9🔷 開到 2.3bb，BTN 平跟，SB、BB 棄牌。翻出 A❤️6🔷5☘️，頂對加一個 9。再看 A❤️9☘️6🔷，現在有頂兩對。兩張翻牌，HJ 平均能分到的底池都稍微超過一半。',
   question:'一手 A9 從頂對升級到兩對，真的會影響整個範圍嗎？BTN 也能拿 A9，會不會兩家剛好抵銷？',
@@ -111,7 +111,7 @@ const aceNine=lesson('ace-nine',[ace,...aceDepths.filter(m=>m.depth!==60)].map(m
       '到 80bb、100bb，BTN 拿 A9o 在這組解裡已經沒有平跟。40bb 和 60bb 仍然有，跟注和其他選項的 EV 很接近，比例可能受解算收斂誤差影響。'
     ],chart:chart('HJ 都開 2.3bb，BTN 拿 A9o 的平跟率',()=>aceDepths.map(m=>
       [m.depth+'bb',flat(m,'A9o')]),
-      '這四個深度都有翻牌報表。35bb 目前只有翻前資料，沒有把缺的翻牌結果算成零。','call')},
+      '圖裡固定 HJ 開到 2.3bb。35bb 那桌開到 2.2bb，BTN 拿 A9o 約 31% 平跟，開池尺寸不同就另外比較。那桌有 Q❤️T🔷4❤️ 這張翻牌的解，不能用它推算 A65 或 A96 上的下注率。','call')},
     {title:'發出 9☘️，兩家分別多了幾組兩對？',paragraphs:[
       '在 A❤️9☘️6🔷 上，A 和 9 各有三張剩下，可以配成九組。其中 A♠️9♠️、A🔷9🔷 同花，所以不同花還有七組。',
       '這七組在 HJ 都能進來。BTN 的七組乘上翻前平跟的比重，大約只剩 0.95 組。拿掉這七組以後就會發現，光靠同花 A9，兩邊都只能各拿到兩組。',
@@ -134,7 +134,7 @@ const aceNine=lesson('ace-nine',[ace,...aceDepths.filter(m=>m.depth!==60)].map(m
       '每次先扣掉 HJ 手裡兩張牌，再發完合法轉河牌。報表沒有逐手下注解，約九成權益不等於約九成下注。')},
     {title:'四十到八十個大盲，同樣三張牌都能比',paragraphs:[
       '剛才只看 60bb。現在把位置、開池尺寸、跟注方、三張公共牌和花色全都固定，先回到 40bb，再加深到 80bb。',
-      '兩個深度都是 A96 比 A65 多打。40bb 的差距約 17%，60bb 約 25%，80bb 約二十四個。方向穩定，差距卻沒有隨著碼量一直增加。',
+      '兩個深度都是 A96 比 A65 多打。假設兩張翻牌各碰到一百次，40bb 時約多打十七次，60bb 多二十五次，80bb 又回到二十四次。方向穩定，差距卻沒有隨著碼量一直增加。',
       '回頭看第二張圖。80bb BTN 已經沒有 A9o 平跟，但 HJ 也只用約三分之一的 65s 開池。A65 上 HJ 少掉一些兩對，兩張牌面都得重新看。'
     ],chart:chart('40bb 和 80bb，HJ 在同一組翻牌的下注頻率',()=>[aceDepths[0],aceDepths[2]].flatMap(m=>
       boards(m).map(r=>[m.depth+'bb · '+r.label,r.bet])),

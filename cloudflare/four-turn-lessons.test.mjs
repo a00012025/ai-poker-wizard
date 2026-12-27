@@ -111,6 +111,13 @@ test('on a river eight, KT can win outright while KQ must share, and 8 of clubs 
   }));
   assert.deepEqual(river,eights);
   assert.deepEqual(river,[91.22,43.32,58.36,27.85]);
+  const king=(await lessons()).find(l=>l.id==='four-turn-king-high');
+  // On 8s, KQ can never win outright. All its equity comes from splits.
+  const rows=range(id,'LJ','KdQd8s');
+  const ties=share(rows,c=>!c.includes('T')&&c.split('c').length<=2);
+  assert.equal(ties,86.63);
+  assert.match(king.sections[1].paragraphs.join(''),new RegExp(ties.toFixed(2).replace('.','\\.')+'% 平分'));
+  assert.match(king.sections[4].chart.label,/權益/);
   assert.deepEqual(duels,[round(700/44),50,round(1000/44),round(500/44)]);
   const weighted=fn=>kings.map(k=>share(range(k,'LJ','KdTd'),fn));
   const over=weighted(c=>c[0]===c[2]&&'AKQJT'.includes(c[0]));
@@ -151,5 +158,7 @@ test('every head-to-head illustration is present in the specified live opponent 
       return round(100*showdownRates(deals[id].board,h,[c])[0]);
     }));
     assert.deepEqual((await values(key))[2],pairs);
+    const {chart}=(await lessons()).find(l=>l.id==='four-turn-'+key).sections[2];
+    assert.match(chart.label,/權益/,key+' includes half the split pots');
   }
 });

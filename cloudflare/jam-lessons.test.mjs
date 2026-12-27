@@ -39,6 +39,10 @@ test('the two sides of the trap do not include QJs when BTN jams',()=>{
   assert.deepEqual(['AJo','ATo','AJs'].map(h=>round(call(answer.hands[h]),3)),rows('jack',3));
 });
 test('the two seats continue nearly as often but split their ranges differently',()=>{
+  const chart=lesson('seats').sections[0].chart;
+  assert.equal(node(30,'CO','SB').line[0],node(30,'CO','BTN').line[0]+'-F');
+  assert.match(chart.label,/面對 CO/);
+  assert.match(chart.insight,/BTN 棄牌/);
   assert.deepEqual(rows('seats',0),[20.8,12.66,2.77,8.09,2.95,6.7]);
   assert.deepEqual(rows('seats',1),[100,100,0,100,31,28]);
   assert.deepEqual(rows('seats',2),[.736,.73,.515,.577,1.006,1.006]);

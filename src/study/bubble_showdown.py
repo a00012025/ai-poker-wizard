@@ -1,8 +1,9 @@
-"""Showdown estimates after six folds with the 4bb stack in either CO or BB."""
+"""Showdown estimates with actual folds at the bubble, including uncalled chips."""
 
 from src.hands.position_constants import POSITION_ORDER
 from src.study.bunching import (
     BUBBLE_GAME,
+    BUBBLE_PKO_GAME,
     Profile,
     _check,
     _seat_study,
@@ -19,6 +20,9 @@ COVERED_EARLY = ["t11618-" + seat for seat in POSITION_ORDER[:4]]
 COVERED_HANDS = ("65s", "54s", "K9o", "T8o", "Q5s", "Q4s", "98o", "96s", "64s", "76s")
 COVERED_STACKS = [24, 18, 22, 50, 4, 12, 14, 16]
 BUTTON_RETURN_HANDS = ("K9o", "K9s", "AKo", "88", "A8s")
+SHORT_BLIND_STACKS = [45, 50, 35, 25, 40, 20, 10, 15]
+SHORT_BLIND_HANDS = ("66", "77", "88", "A7s", "A9o", "KJs", "QJs")
+SHORT_BOUNTY_HANDS = ("44", "55", "66", "KTs", "QJs", "KJs")
 
 
 def button_return_profile(nodes, icm):
@@ -61,21 +65,60 @@ def button_return_study(nodes, *, batches=128, per_batch=80000, seed=20261230, v
     return result
 
 
-def _bubble_line(nodes, size, *, early=BUBBLE_EARLY, opener="ai20-CO", stacks=BUBBLE_STACKS, bb=None):
-    btn = f"br-{opener}-R{size}"
-    late = [btn, btn + "-F"]
+def _bubble_line(
+    nodes, size, *, early=BUBBLE_EARLY, opener="ai20-CO", stacks=BUBBLE_STACKS,
+    late=None, bb=None, game=BUBBLE_GAME,
+):
+    if late is None:
+        btn = f"br-{opener}-R{size}"
+        late = [btn, btn + "-F"]
     decision = bb or late[-1] + "-F"
-    actions = ["F"] * 4 + [f"R{size}", "F", "F"]
+    actions = ["F"] * len(early) + [f"R{size}"] + ["F"] * len(late)
+    if len(actions) != len(POSITION_ORDER) - 1:
+        raise ValueError("Every earlier seat must have a strategy before BB acts")
     for i, key in enumerate([*early, opener, *late, decision]):
         _check(
             nodes[key], POSITION_ORDER[i], "-".join(actions[:i]),
-            2.5 if i < 5 else 2.5 + size, BUBBLE_GAME, stacks,
+            2.5 if i <= len(early) else 2.5 + size, game, stacks,
         )
-        parent = early[i - 1] if 0 < i <= 4 else opener if i > 4 else None
+        parent = early[i - 1] if 0 < i <= len(early) else opener if i > len(early) else None
         if nodes[key]["parent"] != parent:
             raise ValueError(f"Wrong fold or open at {key}")
     folds = [_strategy(nodes[key], "F") for key in [*early, *late]]
     return opener, late, decision, folds
+
+
+def short_blind_profile(nodes, *, pko=False):
+    """The 15bb blind is covered by BTN in ICM or by CO in the bounty event."""
+    if pko:
+        prefix, seat, size = "k11969-", "CO", 20
+        game, hands = BUBBLE_PKO_GAME, SHORT_BOUNTY_HANDS
+        late = ["response-11969-jam-BTN", "response-11969-jam-SB"]
+    else:
+        prefix, seat, size = "t11601-", "BTN", 15
+        game, hands = BUBBLE_GAME, SHORT_BLIND_HANDS
+        late = ["fu-11601-BTN-R15-SB"]
+    early = [prefix + s for s in POSITION_ORDER[:POSITION_ORDER.index(seat)]]
+    jam, late, decision, folds = _bubble_line(
+        nodes, size, early=early, opener=prefix + seat, stacks=SHORT_BLIND_STACKS,
+        late=late, bb=f"{prefix}BB-{seat}-jam", game=game,
+    )
+    _validate_jam(nodes, jam, decision, hands, f"R{size}")
+    shoves = _strategy(nodes[jam], f"R{size}", include_reach=True)
+    # A short blind cannot win the extra five posted to cover the button.
+    pot = nodes[decision]["pot"] + 14 - (size - SHORT_BLIND_STACKS[-1])
+    return Profile(seat, jam, decision, pot, late, [], shoves, folds)
+
+
+def short_blind_study(nodes, *, pko=False, batches=128, per_batch=80000, seed=20261227, verify=False):
+    spot = short_blind_profile(nodes, pko=pko)
+    prefix = spot.jam.removesuffix(spot.seat)
+    folds = [prefix + s for s in POSITION_ORDER[:POSITION_ORDER.index(spot.seat)]] + spot.late
+    hands = SHORT_BOUNTY_HANDS if pko else SHORT_BLIND_HANDS
+    return _seat_study(
+        spot, hands, folds, 14, batches, per_batch, seed, verify,
+        track_splits=True, track_composition=True,
+    )
 
 
 def bubble_profile(nodes):

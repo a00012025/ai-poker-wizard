@@ -5,6 +5,7 @@ import tables from './study/icm.json' with {type:'json'};
 import {approachBlind as lessons} from './study/content/icm/approach-blind.js';
 import {approachState} from './study/approach-model.js';
 import {classSize} from './study/hand-classes.js';
+import {opposition} from './study/opposition.js';
 
 const stages=['c30','i25','t10237','t11594','i15'];
 const cases=[
@@ -18,6 +19,48 @@ const hand=(id,h,code,key='freq')=>{
   const n=nodes[id];
   return n.hands[h][key][n.actions.findIndex(a=>a.code===code)];
 };
+
+test('KJo never folds to 9bb here but folds to 30bb, while KQo opens fewer combinations at 160',()=>{
+  const l=lesson('queens'),small='fu-11594-SB-R4.5-R9',last=l.sections[4].paragraphs.join(' ');
+  assert.equal(hand(small,'KJo','F'),0);
+  assert.ok(last.includes((100*hand(small,'KJo','R30')).toFixed(2)+'%'));
+  for(const h of ['K8o','Q9o']){
+    const folds=opposition(nodes[small],h).find(g=>g.code==='F');
+    assert.ok(last.includes((100*folds.share).toFixed(2)+'%'));
+  }
+  for(const table of [10237,11594]){
+    const id='fu-'+table+'-SB-R4.5-R30';
+    assert.ok(l.nodeIds.includes(id));
+    for(const h of ['KJo','KQo'])assert.equal(hand(id,h,'F'),1);
+    assert.ok(l.sections[3].paragraphs.some(p=>p.includes(nodes[id].hands.KQo.reach.toFixed(2)+' 組')));
+  }
+});
+
+test('CO responds differently to an 8bb 3bet and a 30bb shove after the same open',()=>{
+  const l=lesson('shove'),text=l.sections.flatMap(s=>s.paragraphs).join(' ');
+  for(const table of [10237,11594]){
+    const prefix='fu-'+table+'-CO-BB-R',small=prefix+8,jam=prefix+30;
+    assert.ok(l.nodeIds.includes(small)&&l.nodeIds.includes(jam));
+    assert.deepEqual([small,jam].map(id=>l.focusByNode?.[id]??l.focus),['KQo','AQo']);
+    assert.equal(hand(jam,'KQo','F'),1);
+    const blocked=opposition(nodes[jam],'AKo').find(g=>g.code==='F').share;
+    for(const p of [hand(small,'KQo','C'),hand(jam,'AQo','C'),nodes[jam].actions[0].freq,blocked]){
+      assert.ok(text.includes((100*p).toFixed(2)+'%'));
+    }
+  }
+});
+
+test('an SB open with 65o almost never survives the 9bb reraise',()=>{
+  const l=lesson('queens'),text=l.sections[2].paragraphs.join(' ');
+  for(const table of [10237,11594]){
+    const id='fu-'+table+'-SB-R4.5-R9';
+    assert.ok(l.nodeIds.includes(id));
+    assert.equal(l.focusByNode?.[id]??l.focus,'65o');
+    assert.equal(nodes[id].actor,'SB');
+    assert.equal(hand(id,'65o','F'),table===10237?1:.9957);
+  }
+  assert.match(text,/65o.*99\.57%.*0\.43%/);
+});
 
 test('each timeline starts at the same open and 7.5bb 3bet as the 25% table, retaining Multi as a separate price',()=>{
   for(const [key,,,,seat] of cases){

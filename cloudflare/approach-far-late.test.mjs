@@ -11,6 +11,19 @@ const figures=key=>read(key)?.sections.map(s=>s.chart.rows.map(r=>r[1]));
 const round=(v,d=2)=>+v.toFixed(d);
 const ids=key=>read(key).nodeIds.map(id=>nodes[id]);
 
+test('both weak aces fold after CO shoves over 4.5bb, despite the equity ordering',()=>{
+  const l=read('nine'),text=l.sections.at(-1).paragraphs.join(' ');
+  const id='fu-11601-cold-BTN-R20',n=nodes[id];
+  assert.ok(l.nodeIds.includes(id));
+  assert.equal(n.pot,27);
+  assert.equal(n.line[0],'F-F-F-F-R2-R4.5-F-F-R20');
+  for(const h of ['A9o','A8o']){
+    const r=n.hands[h];
+    assert.equal(r.freq[0],1);
+    assert.ok(text.includes((r.ev[0]-r.ev[1]).toFixed(5)));
+  }
+});
+
 test('far first responses in the reader and pressure panel use the same opponent and all five two-blind opens',()=>{
   assert.equal(approachFarLate.length,5);
   for(const [key,spot,hero,villain,stage,hand,metric,ref] of [
@@ -139,7 +152,9 @@ test('the two 160-player sizes are separate, and the weak kings only leave after
 test('A2o leads the four-blind reraise at 18 percent, but its 86 percent use does not describe that range',()=>{
   assert.deepEqual(figures('ace'),[
     [0,4.37,86.38,57.52,10.12],[.00648,-.00358,-.01203,-.00393],
-    [10.37,.05,5.99,6],[27.44,35.71,35.59,30.88],[-.00911,.00343,.01985,-.02784],
+    [10.37,.05,5.99,6],[27.44,35.71,35.59,30.88],[.03725,.03862,.09844,-.01567],
+    [9.15,8.75,48.67,55.44,8.74,42.59],
+    [-.06099,.30641,.86749,3.67609,5.39253],[-.00911,.00343,.01985,-.02784],
   ]);
   const sb=nodes['od-9524-BTN-SB'];
   assert.equal(sb.actions[2].code,'R4');

@@ -16,6 +16,7 @@ const small=sizing.map((s,i)=>path(i,s));
 const shove=positions.map((_,i)=>path(i,'RAI'));
 const sb=positions.map(p=>'d25-'+p+'-SB-2');
 const ljReply=third+'-F',coReply='br-'+ljReply+'-RAI';
+const afterBlind=[third+'-RAI',third+'-RAI-F'];
 const earlyReply=sb.slice(0,2).map(id=>'br-'+id+'-RAI-F');
 const buttonSmall=small[5]+'-F',buttonJam=shove[5]+'-F';
 const blindReply='br-'+buttonSmall+'-RAI';
@@ -44,14 +45,14 @@ const method='這裡只移除已知的兩張底牌，保留對方原來各手牌
 
 export const coldCourse=[
   {
-    id:'cold-cutoff',focus:'AQo',tags:tag40,nodeIds:[co,single,third,'c40-LJ',ljReply],
+    id:'cold-cutoff',focus:'AQo',tags:tag40,nodeIds:[co,single,third,'c40-LJ',ljReply,...afterBlind],
     title:'40bb 對 LJ，AQo 在 CO 可以 3bet，怎麼坐到 BB 卻不想玩了？',
     intro:'8 人桌對稱碼量 40bb，LJ 開 2.3bb，HJ 棄牌。固定 AQo，先看 CO 能怎麼回應，再換到 BB，比較前面一路棄牌過來和 CO 已經加到 6.9bb 這兩種情況。',
     question:'CO 加到 6.9bb，BTN 跟 SB 都棄牌。BB 拿 AQo 把剩下 39bb 推進去，能比棄牌多賺嗎？',
     feedback:'推比棄牌少 0.426bb，跟只少 0.027bb。要看懂這個落差，先回到 CO 的位置，看哪些牌會加到 6.9bb。',
     sections:[
       {title:'第一個位置，CO 要不要先把後面三家趕走？',paragraphs:[
-        'CO 有位置對 LJ，可是 BTN、SB、BB 都還沒說話。跟要付 2.3bb，現在加到 6.9bb，除了有機會讓 LJ 棄牌，還可以讓 BTN 沒那麼容易跟進來把位置拿走。',
+        'CO 有位置對 LJ，可是 BTN、SB、BB 都還沒說話。平跟要投入 2.3bb，現在加到 6.9bb，除了有機會讓 LJ 棄牌，還可以讓 BTN 沒那麼容易跟進來把位置拿走。',
         '解裡 CO 拿 AQo 有 75% 平跟、25% 加到 6.9。兩個 EV 差 0.001bb。換成 AKo 也有 41% 平跟，QQ 有約三成平跟。LJ 開了以後看到 CO 跟，不能先把這些牌都扣掉。',
         '再看 CO 的 3bet。AA 全部加到 6.9bb，JTs 約三成加、ATo 約四成七加。這些牌合起來，才是 BB 看到 CO 加注後要面對的範圍。CO 整體只有 6.1% 走這個尺寸。',
       ],chart:actions(co,'AQo')},
@@ -62,11 +63,12 @@ export const coldCourse=[
       {title:'仍然在 BB，這次 CO 已經 3bet',paragraphs:[
         '現在底池多了 CO 的 6.9bb，來到 11.7bb。第一次自願入池就跟這個 3bet，叫 cold call。BB 得再放 5.9bb。假設 LJ 一定棄牌，兩家跟完就攤牌，打平要 5.9 ÷ 17.6 ≈ 33.5%。更麻煩的是，LJ 看到 BB 跟以後還可以再加。',
         '這棵樹 BB 可以棄牌、跟、直接推，沒有非全下 4bet。整段範圍只有約 0.18% 跟，約 5% 推。AQo 落在棄牌那邊。不能拿第一個情境 CO 的 25% 加注頻率，當成第三家也該有四分之一的 AQo 再加回去。',
-        '如果 BB 推，先輪到 LJ，再輪到 CO。這裡有 BB 三個選項的 EV，沒有兩人面對這次 Cold 4b 的完整回應。LJ 單獨面對 BB 3bet 時的跟注範圍不能直接套用。',
+        '如果 BB 推到 40bb，先輪到 LJ。他已經放了 2.3bb，要再補 37.7bb，後面還有 CO。LJ 整體跟注 11.78%，AQo、AQs 都棄牌。',
+        '這次讓 LJ 棄牌。輪到 CO，只要補 33.1bb，跟了就確定單挑。CO 在這條線上跟注 42.18%，AQo 仍然棄牌，先前加到 6.9bb 的 AQs 卻全部跟注。若 LJ 先跟了，CO 面對的是三人池，這個比例就不能套用。',
       ],chart:actions(third,'AQo')},
       {title:'讓 BB 棄牌，換 LJ 拿 AQo，跟注就能賺了嗎？',paragraphs:[
         'CO 同樣加到 6.9bb。現在換 LJ 拿 AQo，補 4.6bb 就能看翻牌，跟注能多賺 1.292bb。CO 的 3bet 裡有 AJo、ATo，甚至一部分 KQo。翻出 A、8、2，前兩手有機會跟注。翻出 Q、8、2，換 KQo 被壓著打。',
-        '這些較差踢腳，大盲拿 AQo 也會遇到。關鍵是大盲多付了 1.3bb，還可能被 LJ 推回來，連翻牌都看不到。若實戰開池方很少 4bet，冷跟的風險的確會降低，卻也可能更常打到三人池。只調低一個加注率，還不足以斷言 AQo 應該改跟。'
+        '這些較差踢腳，大盲拿 AQo 也會遇到。關鍵是大盲跟注要多補 1.3bb，還可能被 LJ 推回來，連翻牌都看不到。若實戰開池方很少 4bet，冷跟的風險的確會降低，卻也可能更常打到三人池。只調低一個加注率，還不足以斷言 AQo 應該改跟。'
       ],chart:{
         label:'面對 CO 加到 6.9bb，BB 冷跟或 LJ 關門跟注，相對棄牌',unit:'bb',colors:null,
         rows:['AQo','AJo','KJs'].flatMap(h=>[third,ljReply].map(id=>[
@@ -88,7 +90,8 @@ export const coldCourse=[
     resolution:'AKo 平跟有 2.736bb，推有 3.868bb。這次把兩手合併成一起棄牌，AKo 每次就少拿 3.868bb。',
   },
   {
-    id:'cold-wheel',focus:'A5s',tags:tag40,nodeIds:[third,co,'c40-LJ',single,ljReply,coReply],
+    id:'cold-wheel',focus:'A5s',tags:tag40,nodeIds:[third,co,'c40-LJ',single,ljReply,coReply,...afterBlind],
+    focusByNode:{[afterBlind[0]]:'AQo',[afterBlind[1]]:'AJo'},
     title:'AQo 都棄牌了，A5s 怎麼敢 Cold 4b 推 40bb？',
     intro:'40bb，LJ 開 2.3bb，CO 加到 6.9bb，其他人棄牌到大盲。解裡 AQo 全部棄牌，A5s 卻全部直接推。兩手都擋到 AA，AQo 還多擋 QQ，光看這兩張阻擋牌怎麼解釋得通？',
     question:'如果只把 CO 加到 6.9bb 的所有牌拿來攤牌，先不管 LJ，哪一手對這段牌勝率比較高？',
@@ -96,29 +99,30 @@ export const coldCourse=[
     sections:[
       {title:'推可以打掉哪些原本打不贏的牌？',paragraphs:[
         '先看原解，A5s 跟少 0.478bb，推卻多 0.129bb。AQo 跟只少 0.027bb，推反而少 0.426bb。兩手都拿著 A，讓同一手牌棄牌的價值差在哪裡？',
-        '假設 CO 拿 AJo 面對這一推會棄牌。BB 拿 A5s 能讓一手壓制自己的牌棄牌，因為兩家一起中 A，通常是 AJo 領先。換成 AQo，領先的一方變成 BB；若讓 AJo 棄牌，也等於放棄一個有利的對抗。',
-        '反過來，假設對方只用 AK 和大對跟注全下，A5s 至少還有同花和 A2345 的機會。不過 A4s 也有這些好處，推卻只有負 0.009bb，解裡仍有 27% 會推。這是一手接近打平的邊緣牌，僅憑這些例子還不能斷定對手實際上怎麼挑牌。',
+        '大盲推到 40bb，LJ 棄牌。CO 拿 AJo 也全部棄牌。BB 拿 A5s 能逼走一手壓制自己的牌，因為兩家一起中 A，通常是 AJo 領先。換成 AQo，領先的一方變成 BB。這次除了直接收池，也別忘了放棄平跟會少一次有利的對抗。',
+        '反過來，碰到願意跟注的 AK 和大對子，A5s 至少還有同花和 A2345 的機會。不過 A4s 也有這些好處，推卻只有負 0.009bb，解裡仍有 27% 會推。這手接近打平，不能把所有同花小 A 一起推。',
       ],chart:chart('BB 直接推到 40bb，相對棄牌',['A5s','A4s','AQo','AKo'].map(h=>[h,ev(third,h,'RAI')]))},
       {title:'拿 Q 還會擋掉自己想打掉的牌',paragraphs:[
         '大盲拿 A5s，扣掉衝突的組合，CO 加到 6.9bb 的牌還有 69.15 組。換成 AQo 剩 64.34 組。多擋一張 Q，光是 QQ 就從原本加注的 4.23 組減少一半。',
         '再看 Q9s。四組裡有 54% 加注，算起來有 2.16 組。大盲拿走一張 Q，只剩三組可以加注，乘上 54% 剩 1.62 組。反而是牌力更好的 QJs，在 CO 全部平跟，一組都沒進這段 3bet 範圍。',
-        '如果 CO 會拿 Q9s 面對全下棄牌，擋住它對大盲就沒好處。要判斷兩手誰更容易讓 CO 棄牌，還得看他面對大盲推的回應。光看原本的 3bet，不能把少掉的 4.81 組都當成跟注全下的牌。別忘了，LJ 還保留 AA 跟 KK。',method,
+        '大盲推、LJ 棄牌後，CO 拿 Q9s 也全部棄牌。光是這一手，拿 AQo 就比拿 A5s 少遇到 0.54 組原本會棄牌的對手。所以前面兩個 3bet 範圍相差 4.81 組，不能全算成少遇到的跟注。',method,
       ],chart:chart('只對 CO 原本的 3bet 範圍攤牌',['A5s','AQo'].map(h=>[h,equity(co,h,'R6.9')]),'%')},
       {title:'要有幾成機會讓兩家都棄牌才划算？',paragraphs:[
         '先做一個簡化題。兩家都棄牌，BB 賺 11.7bb。其他時候假設只有 CO 跟注全下，LJ 棄牌，最後底池兩人各 40，加上 LJ 的 2.3、SB 的 0.5、ante 的 1，共 83.8bb。BB 要再投入 39bb。',
         '假設 BB 對 CO 跟注全下的範圍有 30% 勝率，被跟注一次平均 83.8 × 30% − 39 = 負 13.86bb。兩家都棄牌要 13.86 ÷ (13.86 + 11.7) ≈ 54.2% 才打平。把勝率改成 35%，門檻就降到約 45.3%。',
-        '如果改成只有 LJ 跟注全下，CO 的 6.9 留在池裡，最後是 88.4bb。還有兩家一起跟注全下的第四種結果。只看 CO 的 3bet 範圍，沒辦法把這四個機率都填完。這組解裡 A5s 推有賺。如果實戰對手的 3bet 比這裡緊很多，就得重新估算兩家都棄牌的機會和被跟注時的勝率。',
+        '用 LJ、CO 各自面對大盲全下時的到達組數，把兩人的底牌逐組配對。這裡直接讀原解的組數，和前面拿開池、3bet 比例回推的結果有些微差距。先去掉彼此或和大盲撞牌的組合，再算每組牌 LJ 先棄、CO 也棄的機會，按各組的權重取平均。大盲拿 A5s，估計兩家都棄牌約 53.84%。換成 AQo，反而略高，約 54.69%。這次沒推估另外五家蓋了什麼。',
+        '那為什麼 A5s 推有賺，AQo 卻虧？先檢查被跟以後的差別。單看 LJ 棄牌後 CO 願意跟的牌，只扣大盲兩張底牌，A5s 估計有 30.50% 權益，AQo 只有 29.45%。改成 LJ 跟、CO 棄，底池就變成 88.4bb。還有兩家一起跟的可能。原解沒列出 LJ 跟注後 CO 的回應，不能拿剛算出的兩家都棄牌率配上單挑勝率，就當成完整的 EV。',
       ],chart:chart('假設只有 CO 可能跟注全下，兩家都棄牌的打平門檻',[.25,.30,.35,.40].map(q=>{
         const cost=39-83.8*q;
         return ['被跟注有 '+q*100+'%',+(100*cost/(cost+11.7)).toFixed(1)];
       }),'%')},
-      {title:'能找到一條真的把 AJo 讓對手棄牌的線嗎？',paragraphs:[
-        '可以，但得先換人推。大盲棄牌，輪到 LJ 面對 CO 的 6.9bb。LJ 的 A5s 全部直接推，AQo 卻全部跟注。這次 CO 的 AJo、ATo 和 KQo 都會棄牌，到了 AQo 才接近打平。',
+      {title:'改成 LJ 全下，CO 會放棄哪些牌？',paragraphs:[
+        '現在讓大盲棄牌，輪到 LJ 面對 CO 的 6.9bb。LJ 的 A5s 全部直接推，AQo 卻全部跟注。這次 CO 的 AJo、ATo 和 KQo 一樣都會棄牌。差別在 AQo，大盲推、LJ 棄牌時，CO 拿 AQo 跟注少賺 0.25bb。換成 LJ 推，跟注卻多賺 0.009bb，接近打平。',
         'LJ 拿 A5s，CO 原本加注的約 6.36 組 AJo 還有四分之三，約 4.77 組，這些都是可以推走的較好 A。這些牌值得留意，卻不能據此估算大盲冷推能拿到多少棄牌。LJ 推時背後只剩 CO，而且自己已經開到 2.3bb，和大盲相比還少付了 1.3bb。'
       ],chart:{
         label:'大盲棄牌後改由 LJ 推 40bb，CO 跟注全下比棄牌多賺多少',unit:'bb',colors:null,
         rows:['AJo','ATo','KQo','AQo'].map(h=>[h,ev(coReply,h,'C')]),
-        insight:'確定會被 LJ 讓對手棄牌的 AJo，遇到 BB 冷推未必照做。即使最後都推到 40bb，發動全下的人和前面還有誰都會改變跟注全下的條件。'
+        insight:'兩次都推到 40bb，CO 也都得補 33.1bb。大盲推、LJ 棄牌，池裡留了 LJ 的 2.3bb。LJ 推、大盲棄牌，這筆死錢只剩大盲的 1bb，對手的推牌範圍也換了。'
       }},
       {title:'CO 真的跟了，兩手牌還差 10% 嗎？',paragraphs:[
         '繼續讓大盲棄牌。假設 LJ 拿這兩手都推，再用 CO 原本會跟注 LJ 全下的牌來比。剛才面對所有 3bet，AQo 有約 51%、A5s 約 41%。現在只看跟進來的牌，兩手都剩三成左右。',
@@ -192,7 +196,7 @@ export const coldCourse=[
     nodeIds:[small[5],small[0],small[2],small[3],sb[5],sb[0],'c25-BB-BTN',buttonSmall,blindReply],
     title:'BTN 開、SB 加到 6bb，BB 的 AA 有必要冷跟嗎？',
     intro:'8 人桌對稱碼量 25bb，BTN 開 2.1bb，SB 加到 6bb，BB 拿 AA。前面已經有兩家放錢，BB 要直接推，還是先跟，讓 BTN 有機會再推回來？',
-    question:'BB 整個範圍只有約 0.31% cold call，單獨抽出 AA 有多常跟注全下？',
+    question:'BB 整個範圍只有約 0.31% 冷跟。單獨抽出 AA，有多常只跟到 6bb？',
     feedback:'AA 有 14.5% 跟，85.5% 推。這兩個比例跟剛才整體的 0.31% 用的是不同分母，不能直接說慢打很少，所以拿 AA 一定也很少跟。',
     sections:[
       {title:'先算跟完剩下幾個盲',paragraphs:[
@@ -265,7 +269,7 @@ export const coldCourse=[
         ['SB 加 · 跟',ev(small[5],'A5s','C')],['SB 加 · 推',ev(small[5],'A5s','RAI')]
       ])},
       {title:'拿 A5s 跟注小盲的全下，換成 BTN 就夠了嗎？',paragraphs:[
-        '把 A5s 換到 BTN，等大盲棄牌。小盲若加到 6bb，BTN 跟注能賺 1.083bb，推多一點。若小盲直接推，這次再付 22.9bb 就能關門，跟注全下能多賺 0.294bb。換算底池份額約 (22.9 + 0.294) ÷ 52，只有 44.6%，換成大盲剛才的單挑價格還不夠。',
+        '把 A5s 換到 BTN，等大盲棄牌。小盲若加到 6bb，BTN 跟注能賺 1.083bb，推多一點。若小盲直接推，這次再跟 22.9bb 就能關門，跟注全下能多賺 0.294bb。換算底池份額約 (22.9 + 0.294) ÷ 52，只有 44.6%，換成大盲剛才的單挑價格還不夠。',
         '大盲推的時候，開池方還能先選擇是否跟注全下，小盲才做最後決定。BTN 反推就只剩小盲能跟注全下。兩家都願意拿 A5s 主動推，卻只有開池方願意用 A5s 跟注全下。'
       ],chart:{
         label:'小盲先加到 6bb 或先推，A5s 採取圖中行動比棄牌多賺多少',unit:'bb',

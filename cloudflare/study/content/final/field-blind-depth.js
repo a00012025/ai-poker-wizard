@@ -24,7 +24,7 @@ const wins=x=>x.six-x.tie/2;
 const losses=x=>100-x.six-x.tie/2;
 
 const split={
-  id:'ft-depth-split',title:'大盲拿 66 有六成勝率，為什麼還比 A8s 更該蓋？',
+  id:'ft-depth-split',title:'大盲拿 66 有六成權益，為什麼反而比 A8s 更常棄牌？',
   focus:'A8s',tags:['決賽桌','翻前','對稱碼量','ICM','千人賽','25bb','SB','BB','66','A8s','平手','bunching effect','跟注全下'],
   nodeIds:[catch25,push],focusByNode:{[push]:'A2o'},
   rotation:{id:'t17574',hero:7,villain:6,metric:'rp'},
@@ -34,14 +34,14 @@ const split={
   feedback:'第一，之所以輪到小盲推，是因為前面六家都蓋牌。第二，算攤牌勝率時，平手通常算贏一半。但平分底池之後，你還坐在決賽桌上。先把這兩件事分開算。',
   sections:[
     {
-      title:'先固定要付的錢',
+      title:'先固定跟注成本',
       paragraphs:[
         '小盲一共放了 25bb。你已經放了 1bb，還有全桌前注 1bb。現在底池是 27bb，再補 24bb，兩家打 51bb。只算籌碼，24 除以 51，約有 47.06% 勝率就能跟。',
         '打到決賽桌，這次輸掉就沒機會拿更高的名次。先看原解的跟注範圍。口袋對從 66 往上移一格，幾乎整手都改成跟。同花 A 從 A8s 往上移一格，也改成全部跟注。'
       ],
       chart:chart('八人各 25bb，大盲面對小盲全下的跟注率',()=>['66','77','A8s','A9s'].map(h=>[
         h,rate(catch25,'C',h)
-      ]),'這裡先問 66 和 A8s，因為兩手都很靠近跟與蓋的分界。','call')
+      ]),'這裡先問 66 和 A8s，因為兩手都很靠近跟注全下和棄牌的分界。','call')
     },
     {
       title:'小盲拿什麼推 25bb？',

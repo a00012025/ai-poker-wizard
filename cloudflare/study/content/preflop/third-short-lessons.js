@@ -99,7 +99,7 @@ const connectors={
   ],
   transfer:'要是對手把 KJo、QJo 從直接推改成開 2bb，JTs 還要照推嗎？',
   resolution:'先查這兩手加進來以後會不會跟注全下。若都開池後棄牌，推牌多了直接收池的機會。若連跟注全下也增加，JTs 被跟注時會碰到更多壓制自己的 J。還要把大盲的回應一起放回來，才知道推和平跟的差距往哪裡變。',
-  rule:'從實際開池尺寸重建範圍。先看平跟中一對時常輸給誰，再把推牌能讓對手棄牌的牌和願意跟注全下的牌分開。最後看後面是否還有一家能改變價格。',
+  rule:'從實際開池尺寸重建範圍。先看平跟中一對時常輸給誰，再分清楚全下能打掉哪些牌、哪些牌會跟注全下。最後看後面是否還有一家能改變價格。',
 };
 
 const smallThree=a=>a.code==='R4';
@@ -275,7 +275,7 @@ function compareCalls(){
 const calls={
   id:'third-short-calls',title:'面對小盲推 10bb，為什麼 BTN 拿 T9o 會跟注，拿 Q9o、J9o 卻棄牌？',
   thirdStudy:'third/8026/BTN-back/T9o/model/11601',focus:'T9o',
-  tags:[...tags,'跟注全下','跟注全下','20bb','T9o','Q8s'],
+  tags:[...tags,'跟注全下','20bb','T9o','Q8s'],
   nodeIds:[buttonBack,branch(11601,'BTN','back'),chip+'-BTN',against('BTN',8026),branch(8026,'BTN','BB'),
     cutoffBack,chip+'-CO',against('CO',8026),branch(8026,'CO','BB'),bubble+'-BTN'],
   intro:'8 人桌，棄牌到 20bb 的 BTN。你開到 2bb，小盲推到 10bb，15bb 的大盲棄牌。先看只算籌碼的 Chip EV 解。手上是 K9o，跟。換成 Q9o 或 J9o，棄牌。再往下換成 T9o，又可以跟了。',

@@ -222,7 +222,7 @@ const behind=hands=>hands.flatMap(h=>pairsWith(({board,label},pair)=>[
 const missed=r=>r.category===1&&!(r.combo[1]==='h'&&r.combo[3]==='h');
 
 const freeCard=lesson('free-card',[[sixes,'KQo','AJs']],{
-  title:'UTG 在 A66 很少下注，免費給一張牌到底有多貴？',
+  title:'UTG 在 A66 很少下注，讓對手免費看轉牌，代價有多大？',
   tags:['疊牌面','權益否定','超對','三條','免費看牌的機會'],
   intro:'100bb，UTG 開到 2.3bb，BTN 平跟，兩盲棄牌。底池 7.1bb，還有 97.7bb。先看 A❤️6❤️6🔷，再換成 9❤️6❤️6🔷。',
   question:'UTG 有全部的 AA，BTN 的 AA 卻已經在翻前再加注了。照這樣看，A66 應該很適合 UTG 主動打。那為什麼實際下注的比例只有 1.4%？',
@@ -278,7 +278,7 @@ const freeCard=lesson('free-card',[[sixes,'KQo','AJs']],{
     {title:'最後才看有多少次真的能免費看轉牌',paragraphs:[
       'UTG 過牌，還有 BTN 可以下注。A66 上，UTG 先過約 99%，BTN 這時大約 22% 會打。兩家都過的機會約是 99% 乘以 78%，接近 77%。',
       '966 上，UTG 只過約 59%，BTN 輪到時大約 43% 會打。整體兩家都過的機會只剩約 34%。',
-      '牌桌上要不要為了保護而下注，可以從自己想讓對手棄牌的牌開始想。那些牌有多少張能在下一張反超？會不會跟注？自己過牌以後，它們又有多常也選擇過牌？'
+      '想下注保護自己的牌，先問這一注想打掉哪些牌。對手有幾張轉牌能反超你？他會跟注嗎？你如果過牌，他又有多常跟著過牌？'
     ],chart:chart('每一百次翻到這張牌，多少次 BTN 先下注，多少次雙方都過？',()=>[
       ...boards(sixes).map(r=>[r.label+' BTN 打',flow(sixes,r).second]),
       ...boards(sixes).map(r=>[r.label+' 都過',flow(sixes,r).checked])

@@ -58,7 +58,7 @@ def main(argv=None):
     for parent, edge, key in jobs:
         if key in results or (args.append and key in known):
             raise ValueError(f"Duplicate lesson decision {key}")
-        task = queue.quote(key, parent, edge)
+        task = queue.quote(key, parent, edge, excerpt=args.rare)
         path = _cache_path(args.cache_dir, task.params)
         data = json.loads(path.read_bytes())
         if data.get("is_null") is not False or data.get("params") != task.params:

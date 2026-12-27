@@ -1,3 +1,4 @@
+import {ninesDiamonds} from './nines-diamonds.js';
 import {sevenPathGroups} from './seven-path-groups.js';
 import {streetLineGroups} from './street-line-groups.js';
 import {aceFourButton} from './ace-four-button.js';
@@ -27,6 +28,18 @@ import {positionTurnLessons} from './position-turn-lessons.js';
 import {raisedButton} from './raised-button.js';
 import {raisedDepth} from './raised-depth.js';
 import {raisedHijack} from './raised-hijack.js';
+import {blindNineReplies} from './blind-nine-replies.js';
+import {blindTenCalls} from './blind-ten-calls.js';
+import {blindJackTen} from './blind-ten-jack.js';
+import {tenPrices} from './blind-ten-price.js';
+import {blindJack} from './blind-jack-turn.js';
+import {eightActions} from './blind-jack-eight.js';
+import {lowStraights} from './blind-jack-low.js';
+import {jackShoves} from './blind-jack-shoves.js';
+import {openedAces} from './blind-jack-opened.js';
+import {aceReturns} from './blind-jack-ace-returns.js';
+import {deuceReplies} from './blind-jack-deuce.js';
+import {blindTen} from './blind-ten-turn.js';
 import {raisedIsolation} from './raised-isolation.js';
 import {raisedSeats} from './raised-seats.js';
 import {seatedAce} from './seated-ace.js';
@@ -59,12 +72,14 @@ export const topics=[
     name:'K high 牌面，擋住了誰的同花？',summary:'K72 四張黑桃上，兩手最大同花卻選擇不同的下注大小。換到 KT5，看看紅心和一對 5 如何影響第二槍。'},
   {key:'branch-turn-ace-lead',list:branchTurnAce,
     name:'A64，同一手 6❤️5❤️ 成花或成三條',summary:'從大盲的第一筆下注一路讀到 BTN 的選擇。最後用一手同花順，檢查極少走到的分支能相信多少。'},
+  {key:'nines-diamond-six',list:ninesDiamonds,
+    name:'973 跟了小注，方塊真的來了',summary:'35bb，先看大盲的 A🔷5🔷 還有幾張河牌能贏，再換到 LJ。從 Q 到 8，哪一手會想多打一槍？'},
   {key:'branch-turn-draws-jacks',list:branchTurnDraws,
     name:'J53 和 973，強牌為什麼想多等一街？',summary:'先比較暗三條和超對，再換紅心與順子到達的轉牌，找出能繼續收費的對象。'},
   {key:'branch-turn-movement-flush',heading:'比較整體與逐手策略',list:branchTurnMovement,
     name:'下注頻率差不多，手牌都打得一樣嗎？',summary:'逐組固定花色與比重，對照中對、順子、頂對與詐唬。看清兩手牌反向改變時，整體數字會藏住什麼。'},
   {key:'turn-depth-price',heading:'換碼量與位置',list:depthTurnLessons,
-    name:'20、30、50bb，轉牌還要付多少？',summary:'同樣拿 K high，算完底池賠率，還得想哪些河牌能攤牌。再換成 765，看翻牌雙過或有人先打，分別留下什麼牌。'},
+    name:'20、30、50bb，轉牌跟注還要補多少？',summary:'同樣拿 K high，算完底池賠率，還得想哪些河牌能攤牌。再換成 765，看翻牌雙過或有人先打，分別留下什麼牌。'},
   {key:'blind-turn-king-nine',list:blindTurnLessons,
     name:'兩盲的轉牌攻防',summary:'先看 BvB 裡兩個翻牌尺寸怎麼改變 K9 的價值，再到大盲 3bet 的底池，比較 JJ 和 AA 誰更急著全下。'},
   {key:'four-turn-aces',list:fourTurnLessons,
@@ -119,6 +134,24 @@ export const topics=[
     name:'30bb，BTN 跟完加注，哪些牌還願意再跟一街？',summary:'9☘️ 上拿 JT、QT 和 86 分別面對兩種尺寸。7☘️ 上用 AQ 試一筆小注，再到 A☘️ 看大盲的 KQ 怎麼抓詐。'},
   {key:'raised-turn-depth',list:raisedDepth,
     name:'20bb 和 50bb，換邊算同一張 9☘️',summary:'先用 AA、AK 和 K8 比較平跟、加注和全下。再坐回大盲，用 A7、Q7 和 87 看第三對還能拿幾張牌反超。'},
+  {key:'blind-ten-seven',heading:'兩盲在 T87 打到轉牌',list:blindTen,
+    name:'底池 20bb，兩家還有 20.5bb',summary:'小盲拿 76 從一對打到順子和三條。先數對手有幾張河牌能反超，再看哪些牌願意下注或跟注。'},
+  {key:'blind-ten-ace-nine',list:[...tenPrices,...blindJackTen],
+    name:'大盲會出多少，誰願意跟？',summary:'從 2bb 的小注看到全下。換一張轉牌，追蹤哪些牌先棄牌、哪些牌能加注，再用實際回應核對價格。'},
+  {key:'blind-ten-nine-two',list:blindTenCalls,
+    name:'轉牌打完小注，小盲推回來',summary:'從 92、93 和 A7 的補牌開始，再換成 A high。明明只有一張 2，為什麼讓一手雙頭順反而比一對 7 好跟？'},
+  {key:'blind-nine-queen',list:blindNineReplies,
+    name:'轉牌 9♠️，大盲的順子怎麼打？',summary:'小盲開到 3.5bb，翻牌打 6bb，轉牌只打 2bb。看看哪些順子會跟注，哪些會再加到 9.9bb。'},
+  {key:'blind-jack-straight',heading:'兩盲在 J97 打到轉牌',list:[...blindJack,...eightActions],
+    name:'同一手 T8，轉牌發 A 和 8 差在哪？',summary:'小盲過牌跟了 2bb，轉牌再過牌。大盲有時拿一對打大，有時拿順子過牌。從對手會留下的組合找原因。'},
+  {key:'blind-jack-king-call',list:[...aceReturns,...openedAces],
+    name:'A🔷 發下來，誰願意打光？',summary:'先算一對 J 遇到全下要有多少權益，再看最大順遇到小額加注，要不要馬上推。'},
+  {key:'blind-jack-bottom-two',list:lowStraights,
+    name:'8♠️ 讓誰想過牌加注？',summary:'先看 87 的薄價值，再看 65 和 QT。把轉牌加注後能留下的牌，和等到河牌才有機會賺的價值放在一起比。'},
+  {key:'blind-jack-jam-sets',list:jackShoves,
+    name:'過牌加注又被推回來，最後幾個大盲怎麼算？',summary:'從大盲拿暗三條全下開始，再換到小盲。Q6 能靠哪些河牌反超？把兩家剩下的籌碼跟對方的範圍放在一起看。'},
+  {key:'blind-deuce-queen-three',list:deuceReplies,
+    name:'2☘️ 讓哪些牌想繼續打？',summary:'小盲拿 Q 高同花聽牌，面對 9bb 經常棄牌，對手改打滿池卻幾乎每次跟。把下注範圍一起換掉，才看得懂這一手。'},
   ...sevenPathGroups,
   ...streetLineGroups,
 ];

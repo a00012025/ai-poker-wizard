@@ -28,12 +28,12 @@ const pressurePreset={track:'near',remaining:180,hero:5,villain:7};
 
 export const approachFive=[
   {
-    id:'approach-five-ace-ten',title:'ATo 對全下多了 4% 勝率，怎麼還是要蓋？',
+    id:'approach-five-ace-ten',title:'ATo 面對全下，權益多了 4%，怎麼還是得棄牌？',
     approachStudy:'approach/near/BTN-BB5-jam/180/ATo/call/250',
     focus:'ATo',tags:['ICM','非對稱碼量','泡沫','BTN','BB','5bet','ATo','ATs'],pressurePreset,
     nodeIds:[after[1],after[0],chip,...before,...shove,equal,'i25-BTN-BB3','ap-9648-BTN-BB-R2-R7.5-R15'],
     intro:'你在 BTN 有 32bb，拿 ATo 開到 2bb。小盲蓋牌，34bb 的大盲加到 8bb。你決定加到 16bb，他再把你推到全下。現在底池有 49.5bb，跟注要再放 16bb。你覺得自己還能蓋牌嗎？',
-    question:'如果連三成勝率都有，跟完能爭 65.5bb，為什麼 solver 還會把牌棄牌？',
+    question:'如果連三成勝率都有，跟完能爭 65.5bb，為什麼原解仍選擇棄牌？',
     feedback:'先把已經放進去的 16bb 留在桌上。真正要比較的是手上剩下的 16bb，和跟注後可能得到的兩個結果。先算牌力，再來看離錢圈多遠。',
     sections:[
       {title:'先退回一步，ATo 為什麼還有 16bb？',paragraphs:[
@@ -43,7 +43,7 @@ export const approachFive=[
       ],chart:chart('BTN 拿 ATo 面對 8bb，選擇加到 16bb 的頻率',()=>small('ATo'),
         '剩 250 人約有 5.09 組 ATo 走到下一步。這些牌是從原本 12 組裡分出來的，不能拿 12 組去估計遇到反推會蓋多少。','raise')},
       {title:'光算籌碼，這次跟注要多少權益？',paragraphs:[
-        '前面放進去的 16bb 已算在底池裡，現在要付的只有剩下的 16bb。跟完總池 65.5bb。只算籌碼，16 除以 65.5 約等於 24.43%。如果實際能分到的底池比這多，這個價格就夠好。',
+        '前面放進去的 16bb 已算在底池裡，現在跟注只要補剩下的 16bb。跟完總池 65.5bb。只算籌碼，16 除以 65.5 約等於 24.43%。如果實際能分到的底池比這多，這個價格就夠好。',
         '拿已知兩張牌，扣掉大盲不能有的組合。再把每一手對 ATo 的單挑結果，按他從 8bb 反推到 32bb 的組數加權。平分底池算一半，就得到下面兩個權益估計。',
         '兩次都超過 24.43%。這個試算回答的是，如果大盲照這兩套獎金解推，而你只計算籌碼，跟注能不能賺。真正把整桌換回 Chip EV，大盲自己也會改策略。'
       ],chart:chart('ATo 對 BB 反推範圍的估計攤牌權益',()=>compare(i=>percent(push(i,'ATo').eq)),
@@ -76,7 +76,7 @@ export const approachFive=[
         '同桌、同價的比較。ATs 面對 7.5bb 有約 76% 平跟，約 23% 直接推，只有約 1% 走這次的小 4bet。',null,ev,2)},
     ],
     rule:'考慮跟注全下，先算棄牌能留下多少碼，再看真的推回來的範圍。只算底池賠率會漏掉出局的代價。',
-    transfer:'回到 32bb 那桌，剩 180 人。大盲反推時，ATo 有約 34% 權益還是蓋。那前一步面對 8bb，是不是也應該直接蓋？',
+    transfer:'回到 32bb 那桌，剩 180 人。大盲反推時，ATo 有約 34% 權益還是得棄牌。那前一步面對 8bb，是不是也該直接棄牌？',
     resolution:'平跟和加到 16bb 的 EV 都略高於蓋牌。加到 16bb 時仍能讓對手棄牌，遇到反推還能留下 16bb。兩個決定要分開算。'
   },
   {
@@ -110,7 +110,7 @@ export const approachFive=[
       })),'逐手加總可能漏掉極低頻組合。這兩個階段的結果都能核對回前一張圖的整體棄牌率。',
         ['fold','fold','call','call'],' 組',2)},
       {title:'原本用來小幅加注後棄牌的 A9o 跑去哪了？',paragraphs:[
-        'A9o 到剩 180 人，只剩約四組加到 16bb。少掉的牌主要在大盲加到 8bb 時就蓋，因為這手平跟容易遇到更大踢腳。拿 A 擋住 AA 和 AK，還不代表付完 6bb 能打得好。',
+        'A9o 到剩 180 人，只剩約四組加到 16bb。少掉的牌主要在大盲加到 8bb 時就蓋，因為這手平跟容易遇到更大踢腳。拿 A 擋住 AA 和 AK，不代表再跟 6bb 就好打。',
         'ATo 很不一樣。剩 180 人還有超過一半平跟，又保留將近五組小 4bet。兩手都能擋 AK，但翻到一張 T，ATo 能做出比 99 大的一對。A9o 翻到一張 9，卻還落後 TT。',
         'A9o 減少了將近三組，總棄牌只少一組，因為也有新牌進來。剩 180 人，KJo 和 KQo 合計約 2.58 組走小 4bet 再蓋。它們各有一張 K 會擋 KK 跟 AK，遇到反推又很難再補 16bb。'
       ],chart:chart('有多少組弱踢腳 Ax 先加到 16bb？',()=>hands(['A9o','ATo'],remaining),
@@ -124,6 +124,6 @@ export const approachFive=[
     ],
     rule:'看到棄牌率增加，把棄牌和跟注各數一次。兩邊一起縮，只要跟注縮得更快，對手就會更常放棄。',
     transfer:'再往前走到剩 160 人，還能照這個比例估大盲推到 32bb 的棄牌率嗎？',
-    resolution:'大盲已經改加到 10bb。從 2bb 加到 10bb，最小的完整再加注是 18bb。原來的 16bb 選項消失，這份解的 BTN 只剩蓋、跟、推。大盲沒有機會再用 5bet 爭取棄牌。'
+    resolution:'大盲已經改加到 10bb。從 2bb 加到 10bb，最小的完整再加注是 18bb。原來的 16bb 選項消失，這份解裡 BTN 只能棄牌、跟注或全下。大盲沒有機會再用 5bet 爭取棄牌。'
   },
 ];

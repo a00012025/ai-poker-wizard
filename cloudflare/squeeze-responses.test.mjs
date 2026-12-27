@@ -59,6 +59,21 @@ test('a blind shove changes the dead money, which hands dominate KT, and sensiti
   assert.deepEqual(reweight,[.084,-1.205,1.471]);
 });
 
+test('KJs flats the CO open but folds to either 50bb shove after CO folds',()=>{
+  const {resolution}=squeezeResponses.find(l=>l.id==='core-squeeze-king-ten');
+  const open=nodes['d50-CO-BTN-2'],call=open.actions.findIndex(a=>a.code==='C');
+  assert.equal(open.hands.KJs.freq[call],1);
+  for(const blind of ['SB','BB']){
+    const n=nodes['sq50-CO-BTN-'+blind+'-jam-F'];
+    assert.equal(n.actor,'BTN');
+    assert.deepEqual(n.actions.map(a=>a.code),['F','C']);
+    assert.deepEqual(n.hands.KJs.freq,[1,0]);
+    const [fold,take]=n.hands.KJs.ev;
+    assert.equal(+(take-fold).toFixed(3),blind==='BB'?-.091:-.328);
+  }
+  assert.match(resolution,/KJs[^。]*2\.3bb[^。]*[。！].*大盲[^。]*棄牌/);
+});
+
 test('nine blinds keep tiny upstream actions distinct from absent branches and from ordinary 14bb play',()=>{
   const [push,open,flat,blocked,deeper,ordinary]=charts('traces');
   assert.deepEqual(push,[.453,-.642]);

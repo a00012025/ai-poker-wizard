@@ -68,9 +68,20 @@ test('the 100bb early pair exception separates simulated matchups from the call 
     [6,0,2.55,5.1,2.02],
     [-1.974,.262,.009,-.001],
     [55.24,56.88,52.69,54.19],
-    [-1.38,-.009,4.117,4.614],
+    [-1.38,-.628,-.009,4.117,4.253,4.614],
     [.262,-.294,-.001,.739],
   ]);
+});
+
+test('HJ facing the 100bb UTG shove has a nonzero fold baseline in the call comparison',()=>{
+  const {chart}=lesson('deep-early-tens').sections[3];
+  const {hands,actions}=nodes['br-x-MTTGeneral-100.0-R2.3-F-F-R8-F-F-F-F-RAI'];
+  assert.deepEqual(actions.map(a=>a.code),['F','C']);
+  const [fold,call]=hands.AKo.ev;
+  assert.deepEqual([fold,call],[.033,-.595]);
+  const loss=+(fold-call).toFixed(3);
+  assert.ok(chart.insight.includes(loss+'bb'));
+  assert.equal(chart.rows.find(([label])=>label==='HJ AKo')[1],-loss);
 });
 
 test('a 100bb five-bet to 40bb has a different price and reach from a shove',()=>{

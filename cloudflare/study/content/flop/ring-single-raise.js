@@ -1,8 +1,7 @@
 import {reportFor} from '../../links.js';
-import {spr} from '../../matchups.js';
 import {showdownRates} from '../../runout.js';
 import {caller,range,round} from './short-report-study.js';
-import {shovePrice} from './ring-single-study.js';
+import {shovePrice,validateRaise} from './ring-single-study.js';
 
 // Given a hypothetical flop bet, compare a flat call and a raise to 'to'.
 // Remaining choices are fold, call or shove by the bettor. There is a single
@@ -12,8 +11,7 @@ export function raiseNow(m,opponent,board,hero,bet,to,response,first){
   const rows=range(m,opponent,board,hero).filter(first);
   if(!rows.length)throw new RangeError('Empty betting range');
   const report=reportFor(caller(m)),pot=report.potBb;
-  const behind=spr(report)*pot;
-  if(!(bet>0&&to>=2*bet&&to<behind))throw new RangeError('Invalid raise size');
+  const behind=validateRaise(report,bet,to);
   const rates=showdownRates(board,hero,rows.map(r=>r.combo));
   let total=0,flat=0,fold=0,call=0,called=0,jam=0,jammed=0;
   for(const [i,row] of rows.entries()){
@@ -22,7 +20,11 @@ export function raiseNow(m,opponent,board,hero,bet,to,response,first){
     switch(response(row)){
       case 'fold':fold+=w;break;
       case 'call':call+=w;called+=share;break;
-      case 'jam':jam+=w;jammed+=share;break;
+      case 'jam':
+        if(to===behind)throw new RangeError('No chips left to re-raise');
+        jam+=w;
+        jammed+=share;
+        break;
       default:throw new Error('Unknown response');
     }
   }

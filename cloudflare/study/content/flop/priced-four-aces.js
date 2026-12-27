@@ -25,7 +25,7 @@ const jacks=priced('two-jacks',low[0],[sb,btn],{
       '你在小盲拿 JJ 跟完 22bb，還剩 2.496 組。翻牌約 99% 過牌，走到面對 4.6bb 這一步，算進翻前和翻牌的頻率，還有 2.47 組。',
       '換到 BTN。CO 開到 2.3bb，你加到 8bb，他再加到 21bb。你有 5.7 組 JJ 走到這裡，其中約四成跟注，留下 2.26 組。翻牌底池 44.5bb，CO 先打 4.45bb，你還有 59bb。',
       '兩桌你都拿 JJ 跟完 4bet，也都遇到開池的人打一成底池。小盲約有八成棄牌，BTN 卻完全不棄。兩邊的加注合計各自都不到 2%。'
-    ],chart:chart('面對這一注，六種花色的 JJ 合在一起怎麼打？',()=>[sb,btn].flatMap(id=>
+    ],chart:chart('面對這一注，JJ 的六種花色搭配合起來怎麼打？',()=>[sb,btn].flatMap(id=>
       ['F','C'].map((code,i)=>[nodes[id].actor+(i?' 跟注':' 棄牌'),rate(id,code,'JJ')])),
       '小盲算到過牌後遇到 LJ 下注，BTN 算到 CO 直接下注。兩桌各用自己走到這一步的 JJ 當分母。',['fold','call','fold','call'])},
     {title:'一成底池，跟注只要 8.33% 嗎？',paragraphs:[

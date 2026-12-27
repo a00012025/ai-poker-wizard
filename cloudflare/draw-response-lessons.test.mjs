@@ -52,6 +52,10 @@ test('A64 filters the bet range by BB’s two actual cards before counting stron
   const btn=raw(priced[big].parent,'AdKd');
   const ev=btn.slice(3+choices[priced[big].parent].actions.length);
   assert.ok(Math.abs(ev[3]-ev[4])<100);
+  const prose=article('aces').sections[0].paragraphs.join('');
+  const price=priced[big].pot-priced[ace].pot;
+  assert.equal(+prose.match(/下注額多\s*([\d.]+)bb/)?.[1],rounded(price));
+  assert.equal(+prose.match(/EV 相差\s*([\d.]+)bb/)?.[1],Math.abs(ev[3]-ev[4])/1e5);
   assert.deepEqual([ace,big].map(id=>{
     const source=outcomes[id],i=source.combos.match(/..../g).indexOf('AdKd');
     return source.rows[i][1];

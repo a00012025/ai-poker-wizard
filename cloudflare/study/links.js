@@ -1,6 +1,6 @@
 import nodes from './data.js';
 import matches from './matchups.json' with {type:'json'};
-import {families} from './flops.js';
+import {families} from './board-preview.js';
 import {callerIndex,spreadId} from './report-routes.js';
 import {thinRaise} from './report-arrivals.js';
 import spreads from './report-spread.json' with {type:'json'};

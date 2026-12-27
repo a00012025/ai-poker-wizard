@@ -8,6 +8,7 @@ import {replay} from './study/notation.js';
 import {chartColor} from './study/chart-color.js';
 import {actionColors} from './study/action-colors.js';
 import {riverData} from './study/river-study.js';
+import {price} from './study/content/turn/seated-evidence.js';
 
 function read(slug,first,combo){
   const article=articleById.get('blind-connected-'+slug)?.lesson;
@@ -120,4 +121,128 @@ test('J53 separates the ace of hearts from a low heart, and retains hands with n
   assert.deepEqual(rows[2],[2.78,1.95,2.78]);
   assert.deepEqual(rows[3],[0,0,15.91]);
   assert.deepEqual(rows[4],[100,42.7,0]);
+});
+
+test('J53 keeps only unblocked J6s and counts river outs with the entire 87s draw still in play',()=>{
+  const rows=read('sixes','iso-Jd5h3h-vs-R6','6s6c');
+  assert.deepEqual(rows[0],[55.6,0,.1,0,51.7,50.1]);
+  assert.deepEqual(rows[1],[.222,0,0,.589]);
+  assert.deepEqual(rows[2],[5.86,81.21,81.21]);
+  assert.deepEqual(rows[3],[70,45.25,91.21,61.92]);
+  assert.deepEqual(rows[4],[4.55,2.27,88.64,68.18]);
+  assert.deepEqual(rows[5],[-.053,.045,.126,-.203]);
+});
+
+test('973 KJo changes direction only after weighting each offsuit combo by the small blind check',()=>{
+  const rows=read('king-jack','c30-SB-9h7h3d-X-vs-R4','KhJs');
+  assert.deepEqual(rows[0],[49.02,33.54]);
+  assert.deepEqual(rows[1],[39.73,50,49.02,33.54]);
+  assert.deepEqual(rows[2],[79.8,46.07,50.62,91.27]);
+  assert.deepEqual(rows[3],[50,50,38.81,66.46]);
+  assert.deepEqual(rows[4],[13.64,31.82,31.82]);
+  assert.deepEqual(rows[5],[68.18,88.64,70.45]);
+  assert.deepEqual(rows[6],[.001,1.137,.979,-.323,.573,.385]);
+});
+
+test('973 prices a bare gutshot separately from diamond backdoors and removes the heart draws that chose a different size',()=>{
+  const rows=read('eight-five','iso-9h7h3d-X-vs-R6','8h5h');
+  assert.deepEqual(rows[0],[0,86.26,38.67]);
+  assert.deepEqual(rows[1],[26.77,25,27.78,30]);
+  assert.deepEqual(rows[2],[.211,.812,6.624,-.726,-.012,7.021]);
+  assert.deepEqual(rows[3],[5.82,26.59,7.35,0]);
+  assert.deepEqual(rows[4],[78.36,1.58,16.96,3.1,0,0]);
+  assert.deepEqual(rows[5],[48.28,47.78,29.9]);
+  assert.deepEqual(rows[6],[100,0,0]);
+  assert.deepEqual(rows[7],[7.021,7.038,7.036]);
+});
+
+test('973 grades the gutshot against T8, Q9 and a flush draw after the lead, retaining the 8h redraw',()=>{
+  const rows=read('four-heart','iso-9h7h3d-vs-R6','5s4h');
+  assert.deepEqual(rows[0],[.01,84.13]);
+  assert.deepEqual(rows[1],[13.73,44.82,6.19,0]);
+  assert.deepEqual(rows[2],[.382,.542,.531,-.465,-.056,.001]);
+  assert.deepEqual(rows[3],[100,0,81.82]);
+  assert.deepEqual(rows[4],[100,20.45,0]);
+  assert.deepEqual(rows[5],[0,2.27]);
+  assert.deepEqual(rows[6],[4.61,3.364,2.419]);
+  assert.deepEqual(rows[7],[0,95.2,0]);
+});
+
+test('765 two-tone straight comparison follows both actual redraws and counts them as splits',()=>{
+  const rows=read('short-end','iso-7d6c5c-X-vs-R8','4s3s');
+  assert.deepEqual(rows[0],[100,0,8.15]);
+  assert.deepEqual(rows[1],[87.1,90.6,93.33]);
+  assert.deepEqual(rows[2],[95.3,96.11,96.72]);
+  assert.deepEqual(rows[3],[3.41,50,96.59]);
+  assert.deepEqual(rows[4],[3.41,3.41,50]);
+  assert.deepEqual(rows[5],[3.859,3.429,3.429,10.263,10.28,7.804]);
+  assert.deepEqual(rows[6],[68.86,81.47,89.08,78.77,83.22,88.91]);
+  assert.deepEqual(rows[7],[.15934,-.06677,-.0015]);
+});
+
+test('765 held A4 and A8 cross the same outs with distinct overcard and higher-straight effects',()=>{
+  const rows=read('top-end','iso-7d6c5c-X-vs-R8','As8h');
+  assert.deepEqual(rows[0],[0,99.52]);
+  assert.deepEqual(rows[1],[41.01,41.82,37.93,46.06,25.86,36.72]);
+  assert.deepEqual(rows[2],[20.45,20.45,20.45,79.55]);
+  assert.deepEqual(rows[3],[92.05,92.05,3.41]);
+  assert.deepEqual(rows[4],[93.18,87.5]);
+  assert.deepEqual(rows[5],[38.17,39.51,34.97,44.25,62.3,68.9]);
+  assert.deepEqual(rows[6],[-.63,.269,-.578,.266]);
+});
+
+test('a river eight after the four makes 95 a higher straight than the board, not a chop',()=>{
+  const spot=articleById.get('blind-connected-top-end').lesson.sections[4];
+  assert.equal(spot.riverStudy?.board,'7d6c5c4s');
+  const {games,initial}=riverData(spot.riverStudy),outcomes=games[0][0];
+  assert.equal(initial,'8c');
+  assert.deepEqual(outcomes.filter(([c])=>c[0]==='8').map(([,r])=>r),[-1,-1,-1]);
+  assert.equal(outcomes.filter(([,r])=>r===1).length,41);
+  assert.doesNotMatch(spot.chart.insight,/三張 8 追平/);
+});
+
+test('heads-up re-raises charge only the balance at the current street, including a shove over a lead',()=>{
+  assert.deepEqual(price('limp-Jh9d7c-vs-R1-vs-R3p5'),{due:2.5,final:10});
+  assert.deepEqual(price('iso-Th8d7c-vs-R6-vs-RAI'),{due:20.5,final:61});
+  assert.deepEqual(price('iso-Th8d7c-vs-R6-C-9s-X'),{due:0,final:20});
+});
+
+test('Shoving with the active overpair changes the call range and isolates the equity after a call',()=>{
+  const a=articleById.get('blind-connected-overpairs').lesson;
+  assert.equal(a.replyStudy.id,'c30-SB-Th8d7c-vs-R6-vs-RAI');
+  assert.deepEqual(read('overpairs','c30-SB-Th8d7c-vs-R6','JsJd')[5],[38.93,36.48,54.69,59.7]);
+});
+
+test('A8 has the bigger pair but an ace cannot win against AT when 76 can still make the straight',()=>{
+  const r=read('low-pair','iso-Th8d7c-vs-R6-vs-RAI','7h6h');
+  assert.deepEqual(r[0],[92.2,30,11]);
+  assert.deepEqual(r[1],[100,0,0]);
+  assert.deepEqual(r[2],[36.52,10,20.91,36.46,21.01,21.01]);
+  assert.deepEqual(r[3],[27.29,22.01,29.22,36.78,9.87,20.67]);
+  assert.deepEqual(r[4],[2.925,-5.615,-4.582]);
+});
+
+test('A8 at the same all-in price separates the original 98 from the fraction subsequently pushed',()=>{
+  const r=read('ace-eight','c30-SB-Th8d7c-vs-R6-vs-RAI','As8h');
+  assert.deepEqual(r[0],[30,2.5,0,100]);
+  assert.deepEqual(r[1],[2.34,10.47,0,7.34,1.31,12]);
+  assert.deepEqual(r[2],[2.34,7.89,0,4.95,1.31,11.21]);
+  assert.deepEqual(r[3],[14.7,44.52,52.05,53.51]);
+  assert.deepEqual(r[4],[-5.615,.876]);
+});
+
+test('A8 crosses the price after dropping 97o, 98o and T9o only if the suited draws shove often enough',()=>{
+  const r=read('ace-eight','c30-SB-Th8d7c-vs-R6-vs-RAI','As8h');
+  // All available 97, 98 and T9 shove. The BB retains 50.575, 37.765
+  // and 28.765 weighted combos respectively, including other original jams.
+  assert.deepEqual(r[5],[36.62,30.29,34.33,33.61]);
+  // In each pair compare keeping the solved flop mix against forcing all
+  // three draws to jam. The price is still 20.5bb to win a 61bb pot.
+  assert.deepEqual(r[6],[-3.064,-2.024,-.592,.44]);
+});
+
+test('calling a shove keeps 98 and JJ in these blind ranges while K6s and QJ fold',()=>{
+  const r=read('overpairs','c30-SB-Th8d7c-vs-R6','JsJd');
+  assert.deepEqual(r[6],[100,0,100,0]);
+  assert.deepEqual(r[7],[31.52,17.73]);
 });

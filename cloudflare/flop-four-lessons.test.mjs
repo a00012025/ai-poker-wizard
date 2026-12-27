@@ -102,6 +102,12 @@ test('TT after checks: the similar share of higher pairs on 765 hides quite diff
 });
 
 test('AJ removes nut draws on J53 but has just a gutshot on KT5 and cannot use the same half-pot price',()=>{
+  const {chart,paragraphs}=article('jack').sections[1];
+  assert.equal(chart.unit,'%');
+  assert.match(chart.label,/占|比例|百分比/);
+  const pairs=[...paragraphs.join('').matchAll(/([\d.]+) ÷ ([\d.]+)/g)].map(([,h,n])=>[+h,+n]);
+  assert.deepEqual(pairs,[[7.116,50.848],[4.394,51.18]]);
+  assert.deepEqual(pairs.map(([h,n])=>+(100*h/n).toFixed(2)),figures('jack')[1].slice(0,2));
   assert.deepEqual(figures('jack'),[
     [71.5,.1,.8,.2],
     [13.99,8.59,14.31,8.66],
@@ -137,7 +143,9 @@ test('the seven lesson links preserve physical cards, seat, price and all 52 dec
     }
   }
   assert.equal(expected.size,52);
-  assert.deepEqual(ids,new Set([...expected,'f80-co-btn-Ad6s2h-B','f80-lj-sb-Ad6s2h-B']));
+  assert.deepEqual(ids,new Set([...expected,'f80-co-btn-Ad6s2h-B','f80-lj-sb-Ad6s2h-B',
+    'f80-co-btn-Ah6d4h-vs-R4p45','f80-lj-sb-Ah6d4h-X-vs-R4p6',
+    'f80-co-btn-9h7h3d-X-vs-R11p1','f80-lj-sb-9h7h3d-X-vs-R4p6']));
   assert.equal(flopFourLessons.length,anchors.length);
   for(const [key,line,family,role,combo,hand] of anchors){
     const l=article(key);

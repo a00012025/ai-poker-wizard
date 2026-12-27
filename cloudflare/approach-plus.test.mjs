@@ -40,6 +40,18 @@ function deal(id,hero,include=()=>true){
   return {mass,total,eq:won/mass};
 }
 
+test('UTG+1 can still put SB in for 0.1bb, while a full shove ends betting',()=>{
+  const l=lesson('small'),text=l.sections.flatMap(s=>s.paragraphs).join(' ');
+  const ids=['fu-11588-UTG+1-R9.9-back','fu-11588-UTG+1-back','fu-11601-UTG+1-back'];
+  for(const id of ids)assert.ok(l.nodeIds.includes(id),id);
+  const [short,full,late]=ids.map(id=>nodes[id]);
+  assert.deepEqual(ids.map(id=>l.focusByNode?.[id]??l.focus),['A9o','A9o','66']);
+  assert.deepEqual([short,full].map(n=>n.actions[n.hands.A9o.freq.indexOf(1)].code),['R10','C']);
+  for(const n of [short,full])assert.ok(text.includes((100*n.hands.A4s.freq[0]).toFixed(2)+'%'));
+  assert.deepEqual(['66','KQo','A5o'].map(h=>late.hands[h].freq[1]),[1,1,0]);
+  assert.ok(text.includes(late.hands['66'].ev[1].toFixed(5)));
+});
+
 test('each replay, pressure pair and comparison begin with the same UTG+1 open, seat and example',()=>{
   assert.equal(approachPlus.length,plan.length);
   for(const [i,[key,seat,track,step,h,move,ref,depth,first]] of plan.entries()){

@@ -1,9 +1,11 @@
 import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
 import {handCombos} from '../../frequency.js';
+import {handClass} from '../../hand-classes.js';
 import {dealLesson} from '../../lesson-study.js';
 import {replyEquity} from '../../reply-equity.js';
-import {equity,faces,gain,mass,pct,range,rate,round} from './seated-evidence.js';
+import {equity,faces,gain,mass,pct,price,range,rate,round} from './seated-evidence.js';
+import {replyMass} from './turn-responses.js';
 import {barrels,buttonCalls,buttonFlops,buttonPrices,byCard,byDepth,stabs} from './king-bet-lines.js';
 
 const [,shortAce,nine,ace]=barrels;
@@ -49,7 +51,7 @@ const aces=dealLesson(ace,sets[0],[nine,shortAce,barrels[0],...buttonFlops,check
       'A♠️A❤️ 在 50bb 約 99% 過牌，80bb 也有 85%。看 EV 比只看頻率更清楚。拿 AA 硬打 14.75bb，兩桌都比過牌少兩個大盲以上。換成 77，同樣兩個選項其實只差幾個百分之一 bb。'
     ],chart:chart('A☘️，打 14.75bb 比過牌多賺幾 bb？',()=>sets.flatMap(h=>[shortAce,ace].map(id=>
       [nodes[id].depth+'bb '+(h===sets[0]?'AA':'77'),gain(id,h,'R14.75','X',3)])),
-      '77 的小差距可能包含收斂誤差。比較有把握的是拿走兩張 A 之後，主動打大變得很貴。','raise','bb')}
+      '77 的小差距可能包含收斂誤差。拿 AA 擋掉兩張 A 後，主動打大注就明顯比過牌少賺。','raise','bb')}
   ],
   transfer:'如果 BTN 翻牌拿 A 高幾乎都棄，哪一段推理最需要重算？',
   resolution:'先重算跟到轉牌的 AJ、AQ 還有幾組。對手本來就很少有 A，77 相較於 AA 多留下的頂對也會變少。至於過牌有沒有機會收到 33 的下注，還得看他會不會主動詐唬。',
@@ -106,10 +108,22 @@ const seven=dealLesson(smallNine,sevens[0],[ace,nine,smallAce,buttonCalls[1]],{
 });
 
 const buttonHands=['As3s','JsTs'];
-const button=dealLesson(checkedNine,buttonHands[0],[checkedAce,stabs[0],checkedShortAce,...buttonCalls],{
+const aceOverbet=checkedAce+'-vs-R14p75',threes='3h3d';
+
+// Move a fraction of the 44–66 folds to a call with no river betting.
+// Each changed matchup replaces a won pot with a two-out showdown.
+function extraCalls(){
+  const before=nodes[checkedAce].pot,{due,final}=price(aceOverbet);
+  const gainNow=gain(checkedAce,threes,'R14.75','X',5);
+  const replies=replyEquity(aceOverbet,threes);
+  const change=before-(final*2/44-due);
+  return [0,.1,.2,.5].map(w=>[w?'多跟 '+w+' 組':'原解',round(gainNow-change*w/replies.total.mass,4)]);
+}
+
+const button=dealLesson(checkedNine,buttonHands[0],[checkedAce,aceOverbet,stabs[0],checkedShortAce,...buttonCalls],{
   id:'king-second-button',title:'UTG 過牌，A3 和 JT 哪一手更想免費看河牌？',
   tags:['Chip EV','50bb','80bb','SRP','BTN','UTG','轉牌過牌','A3s','JTs'],
-  turnAgainst:checkedAce,
+  turnAgainst:checkedAce,focusByNode:{[aceOverbet]:'66'},
   intro:'8 人桌 80bb，UTG 開到 2.3bb，BTN 跟，兩個盲位都棄。K♠️7🔷2❤️，UTG 打 2.35bb，BTN 跟。轉牌 9☘️，底池 11.8bb，UTG 過牌。',
   question:'BTN 拿 J♠️T♠️ 已經有雙頭順，拿 A♠️3♠️ 卻只剩 A high。要選一手下注，哪一手比較捨不得被加注？',
   feedback:'後手有一個優勢，過牌就確定能看河牌。在決定要不要詐唬之前，先算這張免費的河牌對兩手各有多值錢。',
@@ -136,9 +150,23 @@ const button=dealLesson(checkedNine,buttonHands[0],[checkedAce,stabs[0],checkedS
     {title:'兩手都過了，換誰在 A☘️ 詐唬？',paragraphs:[
       '拿 3❤️3🔷。在 9☘️ 面對 UTG 過牌，還有約 31% 權益，自己也有 98% 過牌。A☘️ 出來只剩 12% 權益，對手原本的 A high 很多都升級成頂對了。',
       '這時候 33 反而開始打大，約 82% 打 14.75bb。假設對手願意棄掉 44 到 66，你可以逼走比自己更大的對子。自己拿 66，逼走同一批小對子的好處就少了很多。',
-      '這是一個比較兩手的方法。這桌有 BTN 下注的選擇，沒有 UTG 對這筆超池下注的逐手回應。實戰真要用這個理由下注，要先判斷對方會把哪些口袋對放下。'
+      '先把 6❤️6🔷 收回來。它在 A☘️ 上沒有打 14.75bb。接下來只看 3❤️3🔷 真的打了這一注，UTG 留下哪些牌。'
     ],chart:chart('80bb，口袋對過牌的比例',()=>byCard(['3h3d','6h6d'],[checkedNine,checkedAce],(id,h)=>rate(id,h,'X')),
       '多一張高牌，兩個小對子都變弱了。真正明顯增加下注的，只有這組 33。','call')},
+    {title:'你想打掉的 44 到 66，真的會棄多少？',paragraphs:[
+      'UTG 在 11.8bb 的底池過牌，你打 14.75bb。輪回他時已經有 26.55bb，跟完是 41.3bb。他這次要放的錢占了約 35.71%，而且你在河牌還能再打一注。',
+      '扣掉你的 3❤️3🔷，他過牌的 44 到 66 約有 4.49 組。44、55 全部棄牌，66 也只跟約 1.45%。合計約 4.46 組比你大的對子真的被打掉。',
+      '再往上看，88 到 TT 還有約 10.42 組會棄牌。甚至輪到 KQ，翻牌時的頂對也有約 2.72 組放棄。轉牌這張 A，讓你的下注能威脅到比 66 強得多的牌。'
+    ],chart:chart('UTG 遇到 14.75bb，原本領先 33 的牌各有幾組棄牌？',()=>[
+      ['44 到 66',['44','55','66']],['88 到 TT',['88','99','TT']],['JJ、QQ',['JJ','QQ']],['KQ',['KQs','KQo']]
+    ].map(([label,keys])=>[label,round(replyMass(aceOverbet,threes,'F',c=>keys.includes(handClass(c))),3)]),
+      '只算 UTG 翻牌先打 2.35bb、轉牌過牌、遇到這個尺寸又棄牌的部分。77 已是暗三條，另外算。','fold',' 組')},
+    {title:'他只多跟五分之一組，還要打嗎？',paragraphs:[
+      '原解拿這手 33 打 14.75bb，比過牌多賺約 0.072bb。假設剛才那批 44 到 66 裡有 0.2 組改成跟注，只有這些新跟注約好河牌都過，其他決定照舊。',
+      '他棄牌時你直接贏 11.8bb。他改跟時，只有兩張 3 能讓你獨贏。拿 41.3bb 乘上 2 除以 44，再扣你打的 14.75bb，平均虧約 12.87bb。每遇到一次改跟的牌，前後差約 24.67bb。',
+      '他過牌後一共有約 48.99 組。把 24.67bb 乘上 0.2，再除以 48.99，這點改變平均就要少賺約 0.10bb。原本小幅領先的下注，現在反而輸給過牌。這個練習提醒你，有些對手只要多跟一點，拿小對子打大注的理由就會變弱。'
+    ],chart:chart('從原本棄牌的 44 到 66 挪幾組來跟，33 下注比過牌多賺多少？',extraCalls,
+      '第一列沿用原解。其餘各列只改一部分棄牌的結果，保留原先的過牌收益，沒有重算雙方的河牌策略。',null,'bb')},
     {title:'少 30bb，拿 33 還要打那麼大嗎？',paragraphs:[
       '50bb 的 A☘️，底池還是 11.8bb。3❤️3🔷 有約 54% 打 9.8bb，約 42% 打 14.75bb。兩種尺寸都常用，過牌只剩不到 1%。',
       '80bb 則把更多比例放到 14.75bb。假設這筆被跟，河牌底池會有 41.3bb，後手還有 60.6bb。UTG 就算這一街跟得起，下一張牌還可能要面對一筆比底池大的下注。',

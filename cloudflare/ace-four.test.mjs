@@ -28,7 +28,7 @@ test('the eight A72 turn lessons replay the right seat, suit pair and selected p
     ['ace-four-pairs',null,delay+'-X','8h8d',second],
     ['ace-four-gutshot',null,second,'8d6d'],
     ['ace-four-barrel',null,barrel,'AhJd',facing],
-    ['ace-four-check',null,barrel+'-X','8s7s'],
+    ['ace-four-check',null,barrel+'-X','8s7s',barrel+'-X-vs-R23p6'],
     ['ace-four-raise',null,raised.replace('50','80'),'5s3s'],
     ['ace-four-trap',null,raised+'-X','Ac5c',stopped],
   ]){
@@ -124,6 +124,17 @@ test('when UTG checks a 7 blocks two set combinations and carries five winning r
   assert.deepEqual(rows(key,4),[1.78,-.02,.01,-.75]);
   const {board,hands}=read(key).sections.find(s=>s.riverStudy).riverStudy;
   assert.deepEqual(hands[0].map(h=>riverOutcomes(board,h,'AhJd').filter(o=>o.result>0).length),[5,2]);
+});
+
+test('UTG keeps more kings than queens against a double pot bet. BTN must also compare against checking back',()=>{
+  const id=barrel+'-X-vs-R23p6',key='ace-four-check';
+  assert.ok(read(key).nodeIds.includes(id));
+  assert.equal(nodes[id].pot,35.4);
+  const n=decisions[barrel+'-X'],ix=n.actions.indexOf('R23.6');
+  const hands=JSON.parse(n.rows);
+  assert.deepEqual(['8s7s','8h8d'].map(h=>hands.find(([c])=>c===h)[3+ix]),[29000,0]);
+  assert.deepEqual(rows(key,5),[99.19,99.83,61.26,.69]);
+  assert.deepEqual(rows(key,6),[2.1451,4.7461,4.7523]);
 });
 
 test('the BB turn comparison uses the same 7.55bb check-raise at both depths, even when a different size dominates',()=>{

@@ -268,6 +268,7 @@ test('entering either street first loads only that menu and reuses its code and 
     assert.deepEqual(menus(),[first==='ranges'?'meta':'meta-boards']);
     assert.deepEqual(seen.filter(path=>/\/(solutions|partition)\//.test(path)),[]);
     const weight=[...bytes.values()].reduce((a,b)=>a+b,0);
+    t.diagnostic(first+' cost '+weight+' gzip bytes');
     assert.ok(weight<340000,first+' cost '+weight+' gzip bytes');
     await visit(first==='ranges'?'equity':'ranges');
     assert.deepEqual(menus().sort(),['meta','meta-boards']);

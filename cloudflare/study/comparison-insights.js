@@ -92,7 +92,7 @@ function sizingNote(a,b){
   if(a.price&&b.price&&a.price!==b.price){
     if(!a.rates.open&&!b.rates.open)return `兩邊可選的開池尺寸不同（${a.price}bb、${b.price}bb），這手牌在兩邊都沒有開池。`;
     const threshold=({price,posted,pot})=>100*(price-posted)/(price-posted+pot);
-    const blind=a.posted?'SB 已投入 0.5bb，只計算再付的籌碼。':'';
+    const blind=a.posted?'SB 已投入 0.5bb，只計算開池還要投入的籌碼。':'';
     return `開池也從 ${a.price}bb 改成 ${b.price}bb。${blind}假設只要有人繼續就賠掉這筆投入，偷盲的打平門檻是 ${ratePair(threshold(a),threshold(b))}。實際還要算被跟注和再加注後的 EV。`;
   }
   if(a.menu!==b.menu)return `入池選項也有變化。${a.depth}bb 能${a.menu}，${b.depth}bb 能${b.menu}。`;

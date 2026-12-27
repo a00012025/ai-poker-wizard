@@ -241,6 +241,9 @@ test('the caller pays only the difference after the opener folds, even when the 
   assert.deepEqual(earlier,[82.5,70.6,56]);
   assert.deepEqual(price,[20.69,27.32,27.62]);
   assert.deepEqual(edge,[.006,-.177,.148]);
+  const n=nodes['sq30-LJ-HJ-BTN-raise-F'],i=n.actions.findIndex(a=>a.code==='C');
+  assert.equal(n.hands.JTs.freq[i],0);
+  assert.match(lessonFor('squeeze-hijack').sections[2].chart.insight,/30bb[^。]*0\.177bb/);
 });
 
 test('the 50bb flush draw illustration uses a BTN hand that actually squeezes to 8.1bb',()=>{

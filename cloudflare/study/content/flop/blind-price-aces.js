@@ -61,7 +61,7 @@ const wheel=['srp50-lj-bb-Ah6d3c-X-vs-R1p2','srp50-lj-bb-Ah6d3c-X-vs-R2'];
 const redEight='8h4h',blackEight='8s4s';
 
 const eightFour=decision('eight-four',wheel,redEight,['A63','84s','63s','後門花'],{
-  title:'A63 拿 8 high，LJ 多打 0.8bb，三組能跟的 84s 都要蓋了嗎？',
+  title:'A63 拿 8 high，LJ 多打 0.8bb，三組原本能跟的 84s 都得棄牌嗎？',
   intro:'50bb，LJ 開到 2.3bb，你在大盲拿 8❤️4❤️ 跟注。翻牌 A❤️6🔷3☘️，底池 6.1bb。你過牌，LJ 下 1.2bb。除了補一張 8 或 4，你還想看到哪一張轉牌？',
   question:'如果轉牌願望清單裡有 5，代表你現在就有卡順嗎？',
   feedback:'補到 5，你才有兩頭聽順。要花多少錢才值得買到這次機會，得先看能不能同時聽花。',
@@ -157,7 +157,7 @@ const jackNine=decision('jack-nine',[middle,early,late],'Jh9h',['A63','J9s','後
     ],'J❤️9❤️ 跟注比棄牌多拿多少？',()=>table(positions,id=>gain(id,'Jh9h','C','F',4)),
     '這次直接比較原解的行動收益，包含翻牌跟注後的所有決定。','call','bb'),
     step('HJ 這桌只有黑桃跟注會虧',[
-      '把 HJ 那桌的四種 J9s 排在一起。方塊、梅花、紅心三組都有後門同花聽牌，跟注各自多拿約 0.025 到 0.034bb。黑桃在翻牌一張都沒有，跟注少約 0.132bb。',
+      '把 HJ 那桌的四種 J9s 排在一起。方塊、梅花、紅心三組都有後門花，跟注各自多拿約 0.025 到 0.034bb。黑桃在翻牌一張都沒有，跟注少約 0.132bb。',
       '這一組的損失比另外三組合計的好處還大。所以只看整格都跟的平均收益，會誤以為四種 J9s 都不值得跟。'
     ],'80bb 對 HJ，四組 J9s 跟注相對於棄牌的收益',()=>
       faces(jacks,h=>gain(middle,h,'C','F',4)),

@@ -1,4 +1,11 @@
-import {smallestKing,weakestAce} from './ring-single-cutoff-kicker.js';
+import {eightOrSeven,lowerTwo,quadsWait,rareJackTen} from './ring-single-button-blind.js';
+import {tinyAces,onlyTwoHearts,fourAcesJack} from './ring-single-rare-raise.js';
+import {twoTripEights,nineteenStraights,heartOrClub} from './ring-single-blind-eight.js';
+import {freeRiver,jackAgain,oneMorePair} from './ring-single-probe.js';
+import {setToTen,priceOfJackTen,missingNine} from './ring-single-middle-pairs.js';
+import {jackToJam,exchangeNine,sameThirtyEight,weakerDraw} from './ring-single-blind-check.js';
+import {redSwitcher,littleHearts,thirdHeart,twoChecks} from './ring-single-button-flush.js';
+import {smallestKing,weakestAce,pairOrNuts,fiveOfDiamonds} from './ring-single-cutoff-kicker.js';
 import {tenGoodTurns,redBroadway,nineChecks,oneFewerChop} from './ring-single-high-connectors.js';
 import {kingIntoAce,nineHearts,lowDrawBet,redSevenPush} from './ring-single-flat-bet.js';
 import {leadSeven,smallFlush,extraJack,sixClub} from './ring-single-blind-lead.js';
@@ -115,8 +122,22 @@ export const ringSingleGroups=[
     name:'UTG+1 對 LJ，什麼時候值得多跟一注？',summary:'876 全紅心上，沒紅心的 AJ 能不能跟？997 比較兩種 T9 加注後被推的決定。再看 65 聽雙頭順時，對手願不願意棄掉 JT。最後拿紅心 KQ，算一算補完翻牌 20bb 還有幾張轉牌跟得起。'},
   {key:'ring-single-high-connectors',list:[tenGoodTurns,redBroadway,nineChecks,oneFewerChop],
     name:'UTG+1 對 HJ，高牌接在一起，哪些牌還能贏？',summary:'拿 JJ 或 QQ 聽雙頭順，先看對方哪種大順能進來。手裡換成同花順，竟可能比 A 高同花更容易輸。再試算 AQT 面對極少見的過牌，最後看看拿到最大順也能棄牌的極端例子。'},
-  {key:'ring-single-cutoff-kicker',list:[smallestKing,weakestAce],
-    name:'UTG+1 對 CO，踢腳小還能加注嗎？',summary:'KKJ 拿 K6，開池的人沒有一手比你小的 K。先確認他會拿哪些牌跟注，再算讓兩對棄牌可以保護多少底池。'},
+  {key:'ring-single-cutoff-kicker',list:[smallestKing,weakestAce,pairOrNuts,fiveOfDiamonds],
+    name:'UTG+1 對 CO，小踢腳和小順能打幾注？',summary:'先拿 KKJ 的 K6 加注，再用 A92 的 A3 算第二槍。到了低張連在一起的翻牌，76 有時想留一注等轉牌，A5 遇到大加注卻要先看自己的花色。'},
+  {key:'ring-single-button-flush',list:[redSwitcher,littleHearts,thirdHeart,twoChecks],
+    name:'UTG+1 對 BTN，手上的兩張紅心',summary:'先把 T 和 6 對調，看看誰能補成更大的同花順。995 上的 76 該不該跟過牌加注？AK8 自己最小的同花能再加嗎？最後用紅心 96，比較下注時想打掉還是留下 88。'},
+  {key:'ring-single-middle-pairs',list:[setToTen,priceOfJackTen,missingNine],
+    name:'LJ 對 HJ，口袋對翻到三條或葫蘆',summary:'最小暗三條加注後遇到全下，要算從哪個尺寸開始能跟。再拿 QQ 看 HJ 的 JT 願不願意跟一池，最後拿 TT9 的葫蘆，算算九成轉牌跟得起，翻牌為什麼還會棄。'},
+  {key:'ring-single-probe',list:[freeRiver,jackAgain,oneMorePair],
+    name:'LJ 對 CO，下一注會改變你的選擇嗎？',summary:'982 的 AK 跟著過牌，未必能免費看河牌。J94 的 TT 有時值得跟翻牌，卻不能跟第二張 J。最後在 642 再加注，算一算對手只多跟一組 33 的差別。'},
+  {key:'ring-single-rare-raise',list:[tinyAces,onlyTwoHearts,fourAcesJack],
+    name:'HJ 對 CO，一手牌怎麼改變整段加注？',summary:'A88 只剩 0.005 組 AA，算算跟錯一次和平常能差多少。652 拿最小同花，希望對手多加注一組暗三條。最後在 A76 用頂對過牌加注，試算對方如果連 AJ 都跟還值不值。'},
   {key:'ring-single-blind-lead',heading:'單加注池，小盲平跟',list:[leadSeven,smallFlush,extraJack,sixClub],
-    name:'小盲平跟 UTG，哪些牌想自己先打？',summary:'35bb 拿 97 比較領打讓對手棄牌和跟注的收益。40bb 換到 UTG，拿 K 高同花遇到小盲領打後全下。60bb 拿葫蘆等對方打，100bb 的暗三條 6 則差一組梅花就要棄牌。'}
+    name:'小盲平跟 UTG，哪些牌想自己先打？',summary:'35bb 拿 97 比較領打讓對手棄牌和跟注的收益。40bb 換到 UTG，拿 K 高同花遇到小盲領打後全下。60bb 拿葫蘆等對方打，100bb 的暗三條 6 則差一組梅花就要棄牌。'},
+  {key:'ring-single-blind-check',list:[jackToJam,exchangeNine,sameThirtyEight,weakerDraw],
+    name:'小盲平跟 UTG+1，哪些少見的牌能跟下一注？',summary:'QJJ 的 KJ 要看翻前哪種花色留得下來。KJT 拿 KT，對手改四組牌就能改變你的決定。再到 874 比較兩種超對，最後看 766 上最怕加注的聽花為什麼還想先打。'},
+  {key:'ring-single-blind-eight',list:[twoTripEights,nineteenStraights,heartOrClub],
+    name:'小盲平跟 LJ，差一張牌能不能跟？',summary:'882 的兩手三條領打收益一樣，遇到加注得看踢腳。JT9 拿 87 先看哪一種花色沒有後門花。A73 換掉 3 的花色，整體領打幾乎不變，紅心 54 卻可能得棄。'},
+  {key:'ring-single-button-blind',list:[eightOrSeven,lowerTwo,quadsWait,rareJackTen],
+    name:'小盲平跟 BTN，哪一手肯跟？',summary:'Q96 的 88 擋住更多半詐唬，卻比 77 更能跟注全下。換小盲拿 QJ 領打，追查較小的兩對會不會加注。再用四條 K 算小口袋對能等幾街，最後試一次 14bb 極少見的平跟。'}
 ];

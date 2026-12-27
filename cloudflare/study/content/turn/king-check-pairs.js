@@ -30,7 +30,7 @@ const pocket=dealLesson(cutoffNine,tens,[cutoffAce,cutoff,blindNine,blindAce,...
     {title:'知道一手有多少 outs，也要知道遇得到幾次',paragraphs:[
       '拿 TT 時，對手能拿到的 JT 少了一部分。拿 QQ，這次被擋掉的變成 QJ。再加上這些牌在轉牌本來就可能自己先打，等大盲過牌時，兩種聽牌合計都只占約 1%。',
       '所以不能拿一手 QJ 就解釋整個下注頻率。把範圍再往外看，還有像 A❤️J☘️ 這種連一張成順機會都沒有的牌。對上 TT，三張 A 和三張 J 都能贏。對上 QQ，只剩三張 A。',
-      '如果對手會棄牌這些牌，讓他失去免費反超的機會，這部分就叫拒絕權益。如果對手願意跟注，你領先時也能拿到價值。拿 TT 時，兩個理由比較容易同時成立。'
+      '你下注，對手若棄掉這些牌，就失去了免費看河牌反超的機會。這就是拒絕權益。如果對手願意跟注，你領先時也能拿到價值。拿 TT 時，兩個理由比較容易同時成立。'
     ],chart:chart('大盲過牌後，QJ、JT 合計占他多少範圍？',()=>faces(pockets,c=>
       share(range(cutoffNine,c),r=>['QJ','JT'].includes(r.key.slice(0,2)))),
       '同花和不同花都算進來。想判斷實際能逼走哪些牌，還需要大盲面對這筆下注的回應。')},
@@ -43,7 +43,7 @@ const pocket=dealLesson(cutoffNine,tens,[cutoffAce,cutoff,blindNine,blindAce,...
     {title:'什麼時候不該繼續拿 TT 收費？',paragraphs:[
       '回到 CO，把 9☘️ 換成 A☘️。剛才想趕走的 AJ 現在已經領先。98 也從一對 9 變回沒對的牌。剛剛能同時找到的兩個理由，現在各少了一個好例子。',
       '兩手都改成幾乎全過。硬把 7.6bb 搬過來，TT 和 QQ 都要比過牌少賺一個大盲以上。對照 9☘️，常被拿來下注的 TT，用這個大小也只比過牌高約 0.03bb。',
-      '小數點附近的差異會受收斂影響。最值得練的是認出哪一張牌讓原本可以收費的對象消失，繼續用原價下注才真的貴。'
+      '小數點附近的差異會受收斂影響。最值得練的是辨認哪一張轉牌會讓原本願意跟注的弱牌消失。這時仍用原來的尺寸下注，損失才會明顯。'
     ],chart:chart('CO 打 7.6bb，EV 比過牌多多少？',()=>sameCards([cutoffNine,cutoffAce],pockets,(id,c)=>
       gain(id,c,'R7.6','X')),'原本常過的 QQ，9☘️ 上打這筆也沒有少賺多少。換成 A☘️ 才出現明顯損失。','raise','bb')}
   ],
@@ -61,7 +61,7 @@ const answer=dealLesson(button,tens,[overbet,short,smallStack,middle,smallBet],{
   replyStudy:{id:overbet,combo:tens},
   focusByNode:{[overbet]:'QJo',[smallStack]:'QJo',[smallBet]:'QJo'},
   intro:'50bb，BTN 開 2.3bb，大盲跟。翻牌 K♠️7🔷2❤️ 雙方過，轉牌 9☘️ 大盲再過。BTN 拿 T🔷T☘️，這次打 7.6bb 進 6.1bb。',
-  question:'這一注希望大盲棄牌兩張高牌，還是更想要他跟？如果大盲拿 A❤️6❤️ 或 Q🔷J❤️，哪一手比較適合跟注？',
+  question:'大盲若拿兩張高牌，這一注希望他棄牌，還是更想要他跟？如果大盲拿 A❤️6❤️ 或 Q🔷J❤️，哪一手比較適合跟注？',
   feedback:'從 BTN 的角度看，TT 可以讓一部分牌放棄反超的機會，也能讓一對 9 付出不小的價錢。換到大盲那邊，還得解釋為什麼看似夠賠率的 A high 會全棄。',
   sections:[
     {title:'先把下注前後的價格算出來',paragraphs:[

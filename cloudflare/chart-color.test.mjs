@@ -58,3 +58,10 @@ test('an inserted comparison keeps its own row colors and neutral numbers',()=>{
   const chart={rows:[['3bet',4.2],['全下',9.8],['權益',52]],colors:['raise','jam',null]};
   assert.deepEqual(chart.rows.map((_,i)=>chartColor(chart,i)),[raise,jam,null]);
 });
+
+for(const [id,index] of [
+  ['three-boundary-king',3],['draw-heart',3],['ace-jack-high',3],['ace-nine-under',3],
+  ['raise-last-king',1],['same-board-fourth-queen',4],
+])test(id+' labels a response branch but measures equity, not action frequency',()=>{
+  assert.deepEqual([...new Set(Object.values(bars(id,index)))],[null]);
+});

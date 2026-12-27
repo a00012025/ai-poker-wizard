@@ -137,7 +137,7 @@ export const deepReplyLessons=[
         '換個角度，把所有會棄牌的牌都發完河牌，算對手原本有多少權益。小盲只棄牌約 0.89 組，卻是原本四組左右的兩成多，而且這一小群平均能分走近 90% 底池。',
         '同一個尺寸裡，KJ 和 AK 的分量差很多。A❤️K❤️ 到這一步還有約 0.46 組，K🔷J♠️ 只剩約 0.017 組。拿口袋對抓詐，得先問還有幾種沒中的高牌真能走到這裡。若把翻前很少拿來 4bet 的每種 KJ 都算滿，會高估自己能抓到的詐唬。',
         '如果把 J 換成 Q，CO 本來就比較常贏過 BTN 會棄牌的牌。小盲那邊仍有許多口袋對要趕走，KQ 也還是落後。這就是為什麼要把對手的棄牌拿出來比一次。',
-      ],chart:chart('若讓棄牌看到攤牌，對手平均能分多少底池？',()=>['KdJs','KdQc'].flatMap(c=>
+      ],chart:chart('假設把對手原本會棄掉的牌發到攤牌，他平均能分多少底池？',()=>['KdJs','KdQc'].flatMap(c=>
         [nine,nineIP].map(id=>[nodes[id].actor+' 對 '+handClass(c).slice(0,2),percent(1-replyEquity(id,c).fold.equity)])),
         '這張圖看防守者的權益。小盲對 KJ 有 88.8%，意思是小盲願意棄牌的牌多半還贏 KJ。小盲的棄牌率仍然是 21.8%。')},
       {title:'最後才比較下注和過牌',paragraphs:[
@@ -246,7 +246,7 @@ export const deepReplyLessons=[
     ...evidence(shove,'KhKc',connected),
     intro:'80bb，CO 4bet 到 21bb，BTN 跟。7🔷6☘️5☘️，CO 打 11.1bb，BTN 再跟。轉牌 9☘️，CO 往 66.7bb 的底池全下 47.9bb。這次輪到 BTN 決定怎麼防守。',
     question:'BTN 拿 A❤️Q☘️，看到自己的攤牌權益是 29.5%。如果把 Q 換成 J，這手還能跟注全下嗎？',
-    feedback:'先把這一跟要付的錢算清楚。跟完底池 162.5bb，跟注需要 47.9bb，打平的權益約 29.48%。一個顯示到小數第一位的 29.5%，可能剛好落在門檻的任何一邊。',
+    feedback:'先算跟注的成本。跟完底池 162.5bb，跟注需要 47.9bb，打平的權益約 29.48%。一個顯示到小數第一位的 29.5%，可能剛好落在門檻的任何一邊。',
     sections:[
       {title:'先讓 CO 亮出一手 K❤️K☘️',followCombo:'KhKc',paragraphs:[
         '這組 KK 在轉牌約一半會全下。先假設真的碰到它，拿 BTN 的三種 AQ 來比較。翻牌時，這三手面對 11.1bb 都有九成八以上跟注，所以走到同一張轉牌相當合理。',

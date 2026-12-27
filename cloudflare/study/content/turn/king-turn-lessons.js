@@ -128,7 +128,7 @@ export const kingTurnLessons=[
   },
   {
     id:'king-turn-value',title:'20bb 慢打 77、快打 K3，50bb 為什麼反過來？',
-    aim:'用 SPR 和對手能跟注的牌，決定暗三條該收幾街。',
+    aim:'從 SPR 和對手願意跟注的牌，判斷拿暗三條能打幾街價值注。',
     ...lesson('7h7c',dry.barrel[2],...dry.barrel,...dry.delay,...dry.paid,...dry.free,large),
     intro:'BTN 開池，BB 跟注。翻牌 K♠️7🔷2❤️，BB 過牌跟了約 20% 底池。轉牌 9☘️，BB 再過。現在換到 BTN，分別拿 7❤️7☘️ 和 K☘️3☘️。',
     question:'兩手牌都想跟比較差的牌收費。哪一手可以先讓對手免費看河牌，哪一手更需要趁現在收？',
@@ -155,7 +155,7 @@ export const kingTurnLessons=[
       ],chart:chart('扣掉 BTN 兩張牌，BB 剛好一對的占比',()=>{
         const targets=(id,r)=>['Kc3c','7h7c'].map(c=>[handClass(c)+' 對 '+r,share(opponent(id,c),pair(r))]);
         return [...targets(dry.barrel[0],'7'),...targets(dry.barrel[2],'K')];
-      },'前兩列數 20bb 的一對 7，後兩列數 50bb 的一對 K。這些是已跟翻牌、轉牌過牌的候選組合，還要看你出什麼價格，才知道能收幾街。',null,'%',0),
+      },'前兩列數 20bb 的一對 7，後兩列數 50bb 的一對 K。這些是已跟翻牌、轉牌過牌的候選組合，對手願意再跟幾街，還取決於你打多大。',null,'%',0),
         riverStudy:{board:nodes[dry.barrel[2]].board,seats:['BTN','BB'],hands:[['Kc3c','KcQc','7h7c'],['Kd4h','Kh3d','Ah9h']],initial:'Qh'}},
       {title:'固定打八成三，直接看打錯要付多少',paragraphs:[
         '20bb 打 6.4bb，50bb 打 7.05bb，兩個價格都約八成三池。各自拿下注的 EV 減掉同一手牌在同一桌過牌的 EV。正數代表多打這一筆有利。',
@@ -171,12 +171,12 @@ export const kingTurnLessons=[
       ],chart:chart('K❤️K🔷 翻牌雙過或打小注被跟，轉牌下注頻率',()=>[
         ...dry.delay.map(id=>[nodes[id].depth+' 雙過',bet(id,'KhKd')]),['30 小注',bet(dry.barrel[1],'KhKd')],
       ],'先看 30bb 兩列。都擋了兩張 K，卻因為前一街收過一筆或還沒收過，下注時機完全不同。阻擋效應能解釋一部分，不能只靠它排出慢打順序。','raise')},
-      {title:'50bb，K4 願意跟大注，K3 能從這手牌收到錢嗎？',paragraphs:[
+      {title:'50bb，大盲拿 K4 願意跟大注，BTN 拿 K3 能向他拿價值嗎？',paragraphs:[
         '拿 50bb 那桌的 10.6bb 來看。BB 拿 K🔷4❤️ 有 99.9% 平跟，K❤️3🔷 也有 99.8%。它們願意跟注，接下來才是 BTN 自己拿什麼牌的問題。',
-        '在前面那張河牌圖選 K☘️3☘️ 對 K🔷4❤️。只要發一張 Q，兩家最好的五張牌都是一對 K 加 Q、9、7。河牌補到 3，我們兩對贏。補到 4，換對手贏。其他 38 張全都平分。轉牌明明輸踢腳，攤牌勝率剛好一半。',
+        '在前面那張河牌圖選 K☘️3☘️ 對 K🔷4❤️。只要發一張 Q，兩家最好的五張牌都是一對 K 加 Q、9、7。河牌補到 3，我們兩對贏。補到 4，換對手贏。其他 38 張全都平分。轉牌明明輸踢腳，算上平分後，你剛好能拿回一半底池。',
         '換成 K☘️Q☘️，對這手 K4 除了三張 4，其他 41 張都能拿走整池。再把對方換成所有會跟 10.6bb 的一對 K，弱 K 只能分到約四成，KQ 卻能分到九成多。暗三條 77 更是一張都不怕。',
         '原解 K☘️3☘️ 沒打這個價格。把它放進來試算，正好可以看出為什麼弱 K 有攤牌價值，卻未必適合跟 77 一起打大。看見 BB 願意拿小 K 跟大注，要先確認自己的踢腳到了河牌還算不算數。',
-      ],chart:chart('只看 BB 平跟 10.6bb 的一對 K，BTN 有多少攤牌勝率？',()=>['Kc3c','KcQc','7h7c'].map(c=>[
+      ],chart:chart('只看 BB 平跟 10.6bb 的一對 K，BTN 有多少攤牌權益？',()=>['Kc3c','KcQc','7h7c'].map(c=>[
         boardText(c),againstTopPair(c)
       ]),'每次都扣掉 BTN 的兩張牌，再按 BB 每手牌的平跟比例加權。只算剛好一對 K 的牌，像 K9、K7 這些兩對另計。')},
     ],

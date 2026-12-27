@@ -44,7 +44,7 @@ for(const [id,values] of [
     assert.deepEqual(chart.rows.map(([,x])=>x),values);
     for(const key of nodeIds){
       const n=nodes[key];
-      const line=n.line[0]+(key==='c30-SB'?'-R3.5-C':'-C');
+      const line=n.board?n.line[0]:n.line[0]+(key==='c30-SB'?'-R3.5-C':'-C');
       assert.ok(matches.some(game=>game.pot===m.pot&&game.depth===n.depth&&
         game.gametype===n.gametype&&game.line.startsWith(line)&&
         /^(-F)*$/.test(game.line.slice(line.length))),key);
@@ -65,4 +65,43 @@ test('the hands in the lesson survive the specified preflop branch at the stated
     ['KK',['d80-UTG-BB-4','d80-CO-BB-4'],[2.55,0]],
     ['AA',['c30-BB-SB'],[6]]
   ]) assert.deepEqual(pair.map(id=>weight(id,hand)),counts,hand);
+});
+
+test('JT9 excludes all four suited Q8 combinations before looking at the board',()=>{
+  const {sections}=textureCourse.find(l=>l.id==='lj-connected');
+  const costs=sections.find(s=>s.chart?.unit==='bb')?.chart;
+  assert.ok(costs,'show the preflop call relative to folding');
+  const open=nodes['c50-LJ'];
+  assert.equal(open.hands.Q8o.freq[open.actions.findIndex(a=>a.code==='F')],1);
+  assert.equal(open.hands.Q8s.freq[open.actions.findIndex(a=>a.code==='R2.3')],1);
+  const values=[];
+  for(const h of ['KQs','Q8s','87s'])for(const seat of ['CO','HJ']){
+    const n=nodes['d50-LJ-'+seat+'-3'],detail=n.hands[h];
+    assert.equal(n.actor,'LJ');
+    assert.equal(detail.reach,4);
+    const action=code=>n.actions.findIndex(a=>a.code===code);
+    assert.equal(detail.freq[action('C')],h==='Q8s'?0:1);
+    values.push(+(detail.ev[action('C')]-detail.ev[action('F')]).toFixed(3));
+  }
+  assert.deepEqual(values,[1.317,1.23,-.152,-.197,.26,.215]);
+  assert.deepEqual(costs.rows.map(([,v])=>v),values);
+  assert.doesNotMatch(sections[0].paragraphs.join(''),/沒列出|不估跟進/);
+});
+
+test('on KKK, a 2bb lead from the opener keeps all QJ even though T9o trails QJ',()=>{
+  const {sections,nodeIds}=textureCourse.find(l=>l.id==='bvb-trips');
+  const lead='c30-SB-KhKdKc',reply=lead+'-vs-R2';
+  assert.ok(nodeIds.includes(lead)&&nodeIds.includes(reply));
+  const sb=nodes[lead],bb=nodes[reply];
+  assert.equal(sb.actor,'SB');
+  assert.equal(bb.actor,'BB');
+  assert.deepEqual(bb.line.slice(0,2),[sb.line[0],'R2']);
+  const pct=(n,h,code)=>+(100*n.hands[h].freq[n.actions.findIndex(a=>a.code===code)]).toFixed(1);
+  const first=['T9o','A9o','77','QQ'].map(h=>pct(sb,h,'R2'));
+  assert.deepEqual(first,[32.3,.3,23,72.7]);
+  const ev=code=>sb.hands.T9o.ev[sb.actions.findIndex(a=>a.code===code)];
+  assert.equal(+(ev('R2')-ev('X')).toFixed(4),.0055);
+  const over=['QJs','QJo','87s'].flatMap(h=>['F','C'].map(code=>pct(bb,h,code)));
+  assert.deepEqual(over,[0,67.9,0,74.9,21.5,69.8]);
+  assert.deepEqual(sections.slice(-2).map(s=>s.chart.rows.map(([,v])=>v)),[first,over]);
 });

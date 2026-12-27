@@ -1,5 +1,5 @@
 import nodes from './data.js';
-import {describe,events} from './notation.js';
+import {describe,events,postedBlind} from './notation.js';
 import {frequencies,percent,response,tone} from './comparison-insights.js';
 import {bar,keyItems} from './pair-grid.js';
 import {actionColors} from './action-colors.js';
@@ -18,7 +18,7 @@ export function sizeComparison(ids,hand){
   const rows=ids.map((id,i)=>{
     const n=nodes[id],path=paths[i],sizes=path.filter(differs);
     const last=path.findLast(a=>a.seat===n.actor);
-    const paid=last?total(last,n):n.actor==='SB'?.5:n.actor==='BB'?1:0;
+    const paid=last?total(last,n):postedBlind(n.actor);
     const call=+(total(path.at(-1),n)-paid).toFixed(3);
     return {id,label:sizes.map(describe).join(' → '),size:total(sizes[0],n),call,
       range:frequencies(n),hand:hand?frequencies(n,hand):null};

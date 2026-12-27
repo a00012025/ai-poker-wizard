@@ -125,7 +125,7 @@ const paused=dealLesson(stopped,aceFive,[short,checkedPrice,cutoffPrices[0],blin
       '回到牌桌，你只看得到自己手上的一對 7。不能因為文章一開始先把 A5 翻開給你看，就只對 A5 算跟注。'
     ],riverStudy:{board:'As7d2c4h',seats:['BB','CO'],hands:[[six,five],[aceFive,'AhJd','Ad7h']],initial:'3c'}},
     {title:'補 7bb，對整個下注範圍各值多少？',paragraphs:[
-      '把對方每組牌打 7bb 的機率放回來，再分別扣掉你手上的兩張牌。76 有約 31% 的攤牌權益，75 約 38%。如果付完就能攤牌，兩手都高過 7 除以 35.2 的門檻。',
+      '把對方每組牌打 7bb 的機率放回來，再分別扣掉你手上的兩張牌。76 有約 31% 的攤牌權益，75 約 38%。如果跟完就能攤牌，兩手都高過 7 除以 35.2 的門檻。',
       '實際上，跟完底池 35.2bb，雙方還有 33.15bb。你在大盲要先行動。河牌沒補到，CO 還能用接近一池的籌碼下注。76 的跟注 EV 已經略低於棄牌，75 則多拿約 2.38bb。',
       '再坐回 CO。A☘️5☘️ 在 50bb 打 7bb 和過牌的 EV 約為 16.02bb、16.23bb。打這筆錢確實能向 75 收到價值，對上其他牌卻未必更有利。尤其這條路很少出現，最高頻的大小也可能受求解收斂程度影響。'
     ],chart:chart('大盲跟 7bb 的 EV，比棄牌多多少？',()=>callValues(checkedPrice,[six,five]),

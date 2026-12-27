@@ -35,6 +35,9 @@ test('KQs on the button has more raw equity against the shove but loses prize EV
 test('the button uses A7o more often by weight at 5bb than AJs but keeps suited A7 in its jam',()=>{
   const id='bubble-resteal-seven';
   assert.deepEqual(rows(id,0),[-.09342,-.00084,-.14554]);
+  const n=nodes['br-ai20-CO-R2'];
+  for(const code of ['C','R12'])assert.equal(n.hands.A7o.freq[n.actions.findIndex(a=>a.code===code)],0);
+  assert.match(bubbleResteal.find(l=>l.id===id).sections[0].chart.insight,/A7o[^。]*0%/);
   assert.deepEqual(rows(id,1),[5.8,2.63,2.08,1.77,1.39,1.03]);
   assert.deepEqual(rows(id,2),[26.4,30.5,6.7,12]);
   assert.deepEqual(rows(id,3),[16.41,16.4,2.13]);

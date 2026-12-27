@@ -151,3 +151,14 @@ test("PKO 66 collects fewer uncontested pots but meets a weaker small-blind call
   assert.deepEqual(charts[4],[74.32,69.83]);
   assert.deepEqual(charts[5],[38.18,37.47,44.22,52.12]);
 });
+
+test("HJ rarely flats KK before a 50bb squeeze even though its last response is absent",()=>{
+  const l=squeeze.find(s=>s.id==="squeeze-depth");
+  const flat=all["sq50-LJ-HJ-BTN"].parent;
+  assert.ok(l.nodeIds.includes(flat));
+  const rows=l.sections.find(s=>s.chart?.unit===" 組")?.chart.rows;
+  assert.deepEqual(rows,[["AA",0],["KK",.024],["QQ",1.08],["JJ",1.704],["TT",4.212],["99",3.696]]);
+  const last=sq["sq50-LJ-HJ-BTN-jam-F"].hands;
+  const missing=Object.entries(all[flat].hands).filter(([h,v])=>v.freq[1]&&!last[h]);
+  assert.deepEqual(missing.map(([h])=>h),["KK"]);
+});
