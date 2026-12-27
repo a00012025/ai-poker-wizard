@@ -103,6 +103,8 @@ def _compatible(clip, study):
     if (tags & {"satellite", "pko", "chip-ev"}) - available:
         return False
     key = clip["key"]
+    if key == "read-ranges" and tags & {"preflop", "limped-pot"} and not tags & {"flop", "turn", "river"}:
+        return False
     if key in {"shove-folds", "shove-threshold", "split-sizes", "two-tone", "short-blind"} and tags & {
         "icm", "bubble", "final-table", "multiway",
     }:
@@ -145,11 +147,14 @@ def _compatible(clip, study):
         return False
     if clip["key"] in {"iso-size", "overlimp"} and "blind-vs-blind" in tags:
         return False
-    if clip["key"] in {"sb-limp", "bb-isolate"} and (
-        tags & {"icm", "bubble", "final-table"}
-        or re.search(r"\bitm\b(?!\s*很遠)|已進錢圈|進圈後|有獎金跳|單挑|最後兩(?:個)?人|heads.?up|\bhu\b", study.text)
-    ):
-        return False
+    if key in {"sb-limp", "bb-isolate"}:
+        if tags & {"icm", "bubble", "final-table"} or re.search(
+            r"\bitm\b(?!\s*很遠)|已進錢圈|進圈後|有獎金跳|單挑|最後兩(?:個)?人|heads.?up|\bhu\b", study.text
+        ):
+            return False
+        # The small blind's call after a shove is a third decision.
+        if re.search(r"(?:大盲|\bbb\b).{0,6}(?:全下|反推|all.?in|jam).{0,20}(?:跟注|跟推|接推|call)", study.text):
+            return False
     if clip["key"] == "delayed-bet" and re.search(r"面對|防守|facing|against|過牌範圍|check.?back 後河牌", study.text):
         return False
     if clip["key"] in {"high-card-call", "backdoor-raise", "dry-raise"} and (

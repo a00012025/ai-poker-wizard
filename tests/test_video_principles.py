@@ -145,6 +145,8 @@ def test_related_vocabulary_alone_does_not_justify_a_reference(question):
     ("想學下注者挑詐唬牌的原理，拿 A 會不會反而擋掉太多會棄的手牌？", "bluff-ranks"),
     ("頂對要不要轉牌開第二槍，不同踢腳怎樣影響保護的機會？", "second-barrel"),
     ("單挑，調整對手全下範圍會怎麼改變跟注的盈虧？", "shove-threshold"),
+    ("小盲跛入後，大盲全下，怎麼判斷小盲能跟注的範圍？", "shove-threshold"),
+    ("我在小盲補齊後面對大盲全下，要怎麼推估我跟推的範圍？", "shove-threshold"),
     ("複盤河牌，只贏對方詐唬，如何按對方下注的尺寸算出我跟注的門檻？", "pot-odds-river"),
     ("河牌怎麼估讓對手空氣牌沒辦法自動賺錢的整體防守率？", "mdf"),
     ("衛星賽，同額門票怎麼算接全下需要的勝率？", "ticket"),
@@ -322,6 +324,11 @@ def test_a_hand_remains_a_lookup_even_if_the_topic_is_supported(q):
     ("先看剛才三張梅花我跟得對嗎？然後像這種面，只有一張梅花要怎麼判斷能不能跟？", "one-suit"),
     ("這把先對照 FT 解和純籌碼解。一般怎麼估還有其他短碼時的出局壓力？", "stage-pressure"),
     ("大盲對小盲補進的深度差異，8bb 比 15bb 可以免費過牌，為什麼反而推？我想找比較基準。", "bb-isolate"),
+    ("小盲跛入後，怎麼推估從 18bb 變到 11bb 時，大盲全下範圍的變化？", "bb-isolate"),
+    ("翻牌雙方過牌。大盲怎麼從兩家範圍比較 Q6s 和 Q7s 在轉牌主動打的利弊？", "probe-range"),
+    ("同樣拿 TT，怎麼判斷有沒有紅心 T 對下注頻率的影響？", "two-draw-bluff"),
+    ("怎麼比較 JJ 有沒有黑桃 J 對翻牌過牌和下注的影響？", "two-draw-bluff"),
+    ("翻牌口袋對，怎麼分析梅花 J 擋住對手哪些組合，對下注有什麼影響？", "two-draw-value"),
     ("對面在我轉牌過回後常常猛打河牌，我要怎麼保護自己的轉牌過牌範圍？", "mix-coverage"),
     ("以後轉牌掉一張 A，我都可以像剛才那樣繼續嚇人嗎？", "overcard-turn"),
 ])
@@ -335,6 +342,12 @@ def test_separate_a_portable_question_from_the_hand_that_prompted_it(q, key):
     "PLO 當中，怎麼區分過牌範圍保護的原因？",
     "HT 當下這手等我決定，教我怎麼在盲戰快速判斷。",
     "盲戰已經 ITM，有獎金跳級，BB 免費過牌還是全下？",
+    "泡沫小盲跛入，怎麼推估大盲全下範圍隨籌碼變化？",
+    "為什麼這手 KK 有紅心 K 才高頻下注？",
+    "這手翻牌兩人過牌，為什麼大盲轉牌 K5s 要主動打？",
+    "小盲跛入，大盲 13bb 全下範圍長怎樣？",
+    "決賽桌小盲跛入後大盲全下，怎麼推估小盲跟注的範圍？",
+    "翻牌上有梅花 A 擋住對手哪些組合，會影響對手下注嗎？",
 ])
 def test_method_prompts_cannot_bypass_the_original_scope(q):
     assert lesson_for_turn(q, {}) is None

@@ -4,6 +4,8 @@ Each required cue has alternatives in poker terminology and everyday language.
 Keep this independent of the worked example's ranks, suits and numbers.
 """
 
+_NAMED_CARD = r"(?:黑桃|紅[桃心]|方[塊片]|梅花)\s*[2-9tjqka]\b"
+
 CUES = {
     "low-connected": (
         r"低張|低牌|三張小牌|小牌|低連|low (?:flop|board|connected)",
@@ -74,11 +76,13 @@ CUES = {
         r"尺寸|注碼|大小注|大注|小注|下注額|size|sizing",
     ),
     "two-draw-value": (
-        r"雙花|兩門|第二門花|兩個花色|兩種(?:花色|同花)|two flush|double flush|梅花.*方塊|方塊.*梅花",
-        r"強牌|價值|願意跟|頂對|收錢|付錢|留下|兩對|value|top pair|擋.*(?:聽花|聽牌)",
+        r"雙花|兩門|第二門花|兩個花色|兩種(?:花色|同花)|two flush|double flush|梅花.*方塊|方塊.*梅花|"
+        r"(?:翻牌|轉牌).*(?:口袋對|拿|手上|底牌|持有).*" + _NAMED_CARD + r".*擋.*下注",
+        r"強牌|價值|願意跟|頂對|收錢|付錢|留下|兩對|value|top pair|擋.*(?:聽花|聽牌|對手.*組合)",
     ),
     "two-draw-bluff": (
-        r"雙花|兩門|兩個花色|兩種(?:花色|同花)|two flush|double flush|梅花.*方塊|方塊.*梅花|兩種花|兩個同花|同點數.*花色|(?:換|只差).*花色.*(?:ev|期望值)|same ranks?.*suit",
+        r"雙花|兩門|兩個花色|兩種(?:花色|同花)|two flush|double flush|梅花.*方塊|方塊.*梅花|兩種花|兩個同花|同點數.*花色|(?:換|只差).*花色.*(?:ev|期望值)|same ranks?.*suit|"
+        r"有沒有(?:帶|拿到?|持有)?" + _NAMED_CARD + r".*(?:差|影響)",
         r"詐唬|聽花|半詐|繼續打|下注|過牌|第二槍|選.*花色|barrel|bluff|兩個花色|花色.*比",
     ),
     "read-ranges": (
@@ -352,9 +356,9 @@ CUES = {
     ),
     "bb-isolate": (
         r"小盲|\bsb\b|small blind",
-        r"補齊|補進|平跟|補了|limp|complete|補半",
+        r"補齊|補進|平跟|補了|跛入|limp|complete|補半",
         r"大盲|\bbb\b|big blind",
-        r"反推|免費|過牌|拿去推|什麼深度|free|check|isolate",
+        r"反推|免費|過牌|拿去推|什麼深度|(?:大盲|\bbb\b).{0,5}全下|free|check|isolate",
     ),
     "delayed-bet": (
         r"延遲|過回|check.?back|delayed|翻牌沒.{0,4}(?:打|下|c.?bet)",
