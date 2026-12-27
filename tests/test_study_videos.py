@@ -13,7 +13,15 @@ def test_published_lesson_clips_follow_search_index():
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("lesson,at_sec", [("bubble-blind-switch", 283), ("core-pko", 549)])
+@pytest.mark.parametrize(
+    "lesson,at_sec",
+    [
+        ("bubble-blind-switch", 283),
+        ("core-pko", 549),
+        ("core-rfi-lojack-fours", 848),
+        ("core-middle-deep-overpair", 2385),
+    ],
+)
 def test_youtube_reference_lands_on_explanation_not_chapter_intro(lesson, at_sec):
     from urllib.parse import parse_qs, urlsplit
 

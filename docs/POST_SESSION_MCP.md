@@ -44,15 +44,23 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 
 已驗證的使用者可透過 `search_strategy_videos` 研究賽後問題，無須 GTOW 登入。本機 FastMCP 與私有 Python Worker `apw-hands` 共用[概念搜尋](../src/strategy/videos.py)。這個工具本身只查本機索引，不讀取牌譜、資料庫或外部模型。
 
-先看 `get_coaching_guide.workflows.strategy_videos[0].catalog` 中的賽制、情境和概念。若有明確對應，客戶端將完整概念名放入 `concept`。省略時由本機按問句排序。`query` 限 1 至 160 字的非空白問題，只寫必要的情境，勿傳原始手牌、個資或憑證。可另填 `game_format`（`cash` 或 `mtt`）和 `limit`（整數 1 至 3，預設 3）。情境衝突或無適用素材就略過，收到 `no_results` 時不要猜來源。
+先分開使用者的兩種需求。查本手的策略、頻率、行動差值，或問為何這個組合這樣打，都直接用求解器。另問能移用到下次的判斷方法時，先保留本手答案，只查通用問題。局中、等待學員作答、只查個人統計或已拒絕教材時略過影片。
+
+客戶端讀 `get_coaching_guide.workflows.strategy_videos[0].catalog`。每筆有賽制、情境、概念名和 `kind`，`method` 是可套用的分析方法，`example` 是有特定行動者、街道與行動線的示例。核對條件後將完整名稱放入 `concept`。省略時由本機按問句排序。`query` 限 1 至 160 字的非空白問題，只寫必要的情境，勿傳原始手牌、個資或憑證。另可填 `game_format`（`cash` 或 `mtt`）和 `limit`（整數 1 至 3，預設 3）。情境衝突或無適用素材就略過，收到 `no_results` 時不要猜來源。
 
 ```json
 {"name":"search_strategy_videos","arguments":{"query":"怎麼只練兩個選項 EV 接近的題目？","concept":"練習期望值接近的決策","limit":1}}
 ```
 
-先按 `context` 確認條件。用 `takeaway` 解釋機制，依 `application` 套到使用者的條件與數字，以 `boundary` 說明限制。`example` 是片中實例。實際復盤與訓練須先取得玩家思路並核對求解器，不能用教材推斷本手的行動、頻率或 EV。
+另一例可問如何量化保護收益。
 
-只在真正用到教材時，於回答末尾附一段可選原片，使用 `title`、`at_sec` 至 `end_sec` 和 `reference_url`。上述例子跳到[06:58–07:34](https://www.youtube.com/watch?v=dJoqBaRrZxg&t=418s)。`start_sec` 與 `url` 指較長段落的起點，這題會提早到 04:04。`seek_supported=false` 時標記手動跳轉，原站可能需要登入。[20 支影片實驗與限制](evals/video-answers.md)
+```json
+{"name":"search_strategy_videos","arguments":{"query":"如何量化下注讓對手放棄多少反超機會？","concept":"棄牌帶來的權益剝奪","limit":1}}
+```
+
+先獨立回答。若仍缺一個直接有用的判準、對照或驗算，才按 `context` 核對條件，從 `takeaway` 和 `application` 補上至多 125 字，說明 `boundary`。原答已完整就不附。明確索取教學時可展開方法與 `example` 片中實例。`exercise` 是教練另擬的練習。實際複盤與訓練須先取得玩家思路並核對求解器，不能用教材推斷本手的行動、頻率或期望值。
+
+只在真正用到教材時，於回答末尾附一段可選原片，使用 `title`、`at_sec` 至 `end_sec` 和 `reference_url`。第一題跳到 [06:58–07:34](https://www.youtube.com/watch?v=dJoqBaRrZxg&t=418s)，第二題跳到 [39:45–41:19](https://www.youtube.com/watch?v=dVZ1CdESSTw&t=2385s)。`start_sec` 與 `url` 指較長段落的起點，第一題會提早到 04:04。`seek_supported=false` 時標記手動跳轉，原站可能需要登入。[分流、選材與回答實驗](evals/video-methods.md)
 
 ## 策略文章索引
 

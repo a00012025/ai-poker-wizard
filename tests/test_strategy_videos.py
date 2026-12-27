@@ -90,10 +90,11 @@ def test_squeeze_lesson_requires_one_button_flat(line, expected):
 
 @pytest.mark.parametrize("question,expected", [
     ("大盲防守，泡沫期 CO 開池，BB 防守範圍有哪些？", None),
-    ("泡沫期 CO 開池，BB 防守範圍有哪些？為什麼會這樣？", 1331),
+    ("泡沫期 CO 開池，BB 防守範圍有哪些？為什麼會這樣？", None),
+    ("泡沫期 CO 開池，BB 防守範圍有哪些？也想學背後的風險原理。", 1331),
     ("泡沫期 CO 開池，想看介紹 BB 防守範圍的教材", 1331),
-    ("SB 在 River all-in 的價值和詐唬範圍是什麼？", None),
-    ("HJ 在這個翻牌下注 83% pot 的範圍包含哪些牌型？", None),
+    ("BB 在 River all-in 的價值和詐唬範圍有哪些？", None),
+    ("CO 在這個翻牌下注 65% pot 的範圍包含哪些牌型？", None),
     ("這手如果用 ICM final table 要如何近似？", None),
 ])
 def test_range_lookups_need_the_solver_unless_the_user_asks_for_a_lesson(question, expected):
@@ -157,7 +158,7 @@ def test_busted_preflop_line_cannot_suggest_a_flop_pressure_example():
     ("進錢圈後剩 8bb 坐在 UTG，想背一張推牌表，有範圍可以看嗎？", None),
     ("大盲跟注，9 7 3 翻牌沒人打，轉牌來一張 2，我想學這種 blank 上的 probe。", 'probe'),
     ("實戰對手喜歡打 43% pot，軟體只給三成跟半池，這種沒對上的 sizing 要怎麼處理？", 'wrong-size'),
-    ("自己當翻前進攻方，想簡化翻牌持續下注，只留一種尺寸要怎麼挑？", None),
+    ("自己當翻前進攻方，想簡化翻牌持續下注，只留一種尺寸要怎麼挑？", 'simplify-sizes'),
     ("打牌一上頭就開始亂跟，尤其是剛輸大池的時候，有沒有講這個的？", 'tilt'),
     ("比賽遇到 ICM 壓力，想研究有效二十個大盲的 SB vs BB 翻前策略。", 'bvb'),
     ("決賽桌剩兩個人，單挑按鈕 limp 進來，翻牌後怎麼打？", None),
@@ -299,8 +300,10 @@ def test_clip_reference_is_secondary_to_a_standalone_explanation():
 
 
 def test_teaching_points_are_auditable_against_the_selected_excerpt():
+    from src.strategy.video_cues import CUES
     from src.strategy.video_index import VIDEOS
     from src.strategy.video_knowledge import KNOWLEDGE
+    from src.strategy.video_principles import PRINCIPLES
 
     assert {clip["key"] for clip in VIDEOS} == KNOWLEDGE.keys()
     for clip in VIDEOS:
@@ -308,7 +311,11 @@ def test_teaching_points_are_auditable_against_the_selected_excerpt():
         assert points and len({p["concept"] for p in points}) == len(points)
         for part in points:
             assert clip["start_sec"] <= part["at_sec"] < clip["end_sec"]
-            assert all(part[field] for field in ("concept", "terms", "takeaway", "example", "application", "boundary"))
+            assert all(part[field] for field in ("concept", "takeaway", "example", "application", "boundary"))
+            if clip["key"] in PRINCIPLES:
+                assert part["exercise"] and len(CUES[clip["key"]]) >= 2
+            else:
+                assert part["terms"]
 
 
 @pytest.mark.parametrize("query,anchor", [
@@ -384,11 +391,15 @@ def test_do_not_apply_another_actors_or_formats_math(question):
     assert search_videos(question) == []
 
 
-def test_twenty_teaching_sources_excluding_launch_announcements():
+def test_teaching_sources_exclude_launch_announcements():
     from src.strategy.video_index import VIDEOS, SOURCES, EXCLUDED
+    from src.strategy.video_principles import PRINCIPLES
 
-    assert len({SOURCES[v["date"]][1] for v in VIDEOS}) == 20
+    original = {SOURCES[v["date"]][1] for v in VIDEOS if v["key"] not in PRINCIPLES}
+    principles = {SOURCES[v["date"]][1] for v in VIDEOS if v["key"] in PRINCIPLES}
+    assert len(original) == 20 and len(principles - original) == 56
     assert set(EXCLUDED) == {"2023-07-20", "2026-05-12"}
+    assert not {v["date"] for v in VIDEOS} & EXCLUDED.keys()
 
 
 def test_concept_result_does_not_ask_an_unrelated_question_from_the_same_chapter():

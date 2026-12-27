@@ -117,8 +117,20 @@ async def run_evidence_chat(
     if ctx is not None:
         ctx.pop("_followup_node_street", None)
 
-    hand_context = deps.build_evidence_context(chat_id)
-    history_text = deps.history_for_evidence(chat_id)
+    lesson = await video.select_lesson(user_text, ctx, deps.study_response, usage_acc)
+    mode = video.response_mode(lesson, user_text)
+    if mode == "method" and video.wants_lesson(user_text, deps.study_response):
+        reply = video.teaching_reply(lesson, user_text)
+        deps.accept_history(chat_id, user_text, lesson["takeaway"])
+        return reply
+
+    if mode == "method":
+        # A fresh study question needs neither the last player's hand nor access to it.
+        hand_context, history_text = "", ""
+        ctx, user_id, tool_specs = None, None, None
+    else:
+        hand_context = deps.build_evidence_context(chat_id)
+        history_text = deps.history_for_evidence(chat_id)
     raw_hand = (ctx or {}).get("hand") or {}
     raw_hero = raw_hand.get("hero_hand") or (ctx or {}).get("hero_hand", "")
     hero_position = (
@@ -203,8 +215,7 @@ async def run_evidence_chat(
     # One coach can answer directly or ask for more evidence. Continue with
     # only the new tool results instead of sending the whole hand again.
     request = {"input": question + bounded_context(hand_context)}
-    lesson = await video.select_lesson(user_text, ctx, deps.study_response, usage_acc)
-    if lesson:
+    if mode == "example":
         answer_options["instructions"] += video.GUIDANCE
         request["input"] += video.lesson_evidence(lesson)
     rounds_left = deps.max_evidence_rounds
@@ -220,8 +231,10 @@ async def run_evidence_chat(
         ]
         if not calls:
             answer = display_exact_cards(_normalize_terms((response.output_text or "").strip()))
-            answer, reference = video.cited_answer(answer, lesson)
-            if reference and not ctx and not tools_called:
+            answer, reference = await video.finish_reply(
+                answer, lesson, mode, user_text, deps.study_response, usage_acc,
+            )
+            if reference and mode == "example" and not ctx and not tools_called:
                 answer = await video.check_application(
                     answer, lesson, user_text, deps.study_response, usage_acc,
                 )

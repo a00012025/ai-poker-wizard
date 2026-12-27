@@ -84,3 +84,32 @@ def test_unsupported_detail_gets_one_bounded_chance_to_apply_the_explanation(rep
         assert reply.startswith("Q 會讓 Qx")
     else:
         assert "AK、KQ" in reply
+
+
+def test_standalone_selector_can_resolve_a_colloquial_learning_gap():
+    from src.strategy.videos import concept_catalog
+
+    names = [name for row in concept_catalog() for name in row["concepts"]]
+    name = "跟注缺口與隱含賠率"
+    draft = "轉牌落後時，算出跟注成本超過你能分到底池的部分。"
+    extra = "若只有命中才贏，還要把差額除以命中率，才知道每次補到要多收多少。"
+    client = _client(str(names.index(name) + 1), draft, extra)
+    session = PokerSession(client=client)
+    q = "轉牌這筆錢眼前補不回來，後面再拿一點能補平嗎？怎麼算？"
+    reply = asyncio.run(run_evidence_chat(workflow_deps(session), 5, q))
+    assert draft in reply and extra in reply and "原片 · " in reply
+    assert name in client.responses.create.await_args_list[0].kwargs["instructions"]
+
+
+@pytest.mark.parametrize("q", [
+    "我拿 JJ 面對這手轉牌的過牌加注，求解器為什麼跟？",
+    "我在 flop 整體下注頻率如何，哪些牌高頻下注，為什麼？",
+    "轉牌我下注範圍要長怎樣？",
+    "BB turn 為什麼 check？哪些組合有下注？",
+    "翻前 raise range 長怎樣？為什麼開大？",
+])
+def test_one_hand_explanation_has_no_extra_model_request(q):
+    client = _client("先對齊這手的節點。")
+    session = PokerSession(client=client)
+    reply = asyncio.run(run_evidence_chat(workflow_deps(session), 5, q))
+    assert reply == "先對齊這手的節點。" and client.responses.create.await_count == 1

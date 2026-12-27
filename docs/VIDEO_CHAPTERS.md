@@ -1,6 +1,6 @@
 # 影片試點的長課導讀
 
-以下八堂課依英文字幕分段。點片名開啟原站，再手動跳至所列時間。每段到下一個起點為止，末段到片尾。章節供瀏覽，教練用[已核對的概念](../src/strategy/video_knowledge.py)解釋與應用，再附原片。可參考[逐題實驗](evals/video-answer-trials.md)。
+以下是第一批八堂長課，依英文字幕分段。點片名開啟原站，再手動跳至所列時間。每段到下一個起點為止，末段到片尾。章節供瀏覽，教練另依[核對過的例題](../src/strategy/video_knowledge.py)與[可移用的分析方法](../src/strategy/video_principles.py)選材。參考[最新分流與回答比較](evals/video-methods.md)及[早期逐題實驗](evals/video-answer-trials.md)。
 
 ## [BvB preflop play ICM vs cEV](https://app.gtowizard.com/coaching/previous?video_id=d8304b4f-d8a0-41d6-9372-0189af480354)
 

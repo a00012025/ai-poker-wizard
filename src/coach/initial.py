@@ -1,6 +1,7 @@
 """Coach a solved hand with optional MCP queries."""
 
 import json
+from functools import partial
 
 from src.coach import context as coach_context, video
 from src.coach.followups import extract_followups
@@ -69,6 +70,8 @@ async def coach_hand(
 
 
 async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user_id=None, usage_acc=None):
+    from src.coach.session_tools import study_response
+
     # Range queries already include solver data and have no played decision.
     nodes = [] if context.get("no_hero_hand") else coach_context.decision_evidence(context)
     narrator_system = INITIAL_COACH_SYSTEM if nodes else COACH_SYSTEM
@@ -82,7 +85,8 @@ async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user
             coaching_prompt += "\n" + note
 
     lesson = video.lesson_for_turn(user_text, context)
-    if lesson:
+    mode = video.response_mode(lesson, user_text, initial=True)
+    if mode == "example":
         narrator_system += video.GUIDANCE
         coaching_prompt += video.lesson_evidence(lesson)
     raw = await _generate_answer(
@@ -90,7 +94,9 @@ async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user
         user_id=user_id, hand_context=context,
     )
     answer, questions = extract_followups(display_exact_cards(_normalize_terms(raw)))
-    answer, reference = video.cited_answer(answer, lesson)
+    answer, reference = await video.finish_reply(
+        answer, lesson, mode, user_text, partial(study_response, session), usage_acc,
+    )
     if not answer.strip():
         raise RuntimeError("Coach returned an empty answer")
     context["followup_questions"] = questions

@@ -149,9 +149,11 @@ async def search_strategy_videos(
     query: VideoQuery, game_format: VideoFormat = None, limit: VideoLimit = 3,
     concept: VideoConcept = None,
 ) -> dict[str, Any]:
-    """Retrieve a reviewed poker concept by a short Chinese or English post-session question.
+    """Find a reviewed method or worked example for a conceptual post-session question in Chinese or English.
+    For a single hand use solver evidence. If also asked for general principles, search only that part.
     Optionally pass the exact concept from get_coaching_guide's strategy_videos catalog.
-    Answer with its mechanism, apply it to this situation, explain limits and cite reference_url last.
+    Keep the independent answer. Add one missing, applicable distinction with its limits. Cite
+    reference_url last only when it helped. Skip redundant material. Give a full lesson on request.
     No live play or private data. A source example cannot establish solver facts for this hand.
     """
     _owner()
@@ -319,7 +321,8 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         "Poker Solver Review",
         instructions=("Before any other tool in each new conversation, call get_coaching_guide "
                       "once and follow its workflow for hands, ranges, ICM spots, and followup nodes. "
-                      "Use the strategy_articles and strategy_videos workflows for relevant post-session questions. "
+                      "Use strategy_articles for background and strategy_videos for transferable principles. "
+                      "For a specific decision or range use solver evidence. "
                       "For articles, open the original URLs with your browser, inspect relevant "
                       "charts and cite your sources. Disclose when only excerpts are available. "
                       "For native HU and 3–9 seat study, use search_solver_solutions and preserve mode_id without seat padding. "

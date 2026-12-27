@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import Field, validate_call
 
 from src.post_session.argument_errors import ToolHint
+from src.strategy.learning_goal import learning_goal
 from src.strategy.videos import concept_catalog, search_videos
 
 
@@ -20,6 +21,8 @@ def video_results(
 ) -> dict:
     if not query.strip():
         raise ToolHint("Provide a short study topic or question.")
+    if learning_goal(query) == "solver":
+        return {"status": "no_results", "results": []}
     matches = search_videos(query.strip(), game_format or "", limit, concept=concept)
     return {"status": "ok" if matches else "no_results", "results": matches}
 
@@ -72,21 +75,26 @@ RESOURCE_WORKFLOWS = {
         "tool": "search_strategy_videos",
         "catalog": concept_catalog(),
         "when": (
-            "Look up a teaching concept before answering a post-session question. For hand review "
-            "and practice, elicit reasoning and check solver evidence first. Never use during play."
+            "Use videos for a transferable principle, analysis method, or comparison. A specific hand, "
+            "including why a combo takes an action, goes to the solver alone. For mixed requests check "
+            "the hand first and retrieve only the general question. In practice elicit reasoning first. "
+            "Skip personal statistics, opted-out requests, and play in progress."
         ),
         "input": (
-            "First choose one applicable concept from catalog. Skip if the actor, format or line contradicts "
-            "the example. Use its exact name as concept when known, otherwise omit concept for ranked search. "
-            "Send query as a short Chinese or English study question with position, street and action line. "
+            "Choose by the mechanism the player wants to understand. A method can transfer to another "
+            "board if its assumptions hold. An example requires the same actor, game, street and line. "
+            "Use the exact concept name from catalog when known, otherwise omit concept for ranked search. "
+            "Send only a short Chinese or English study question, including the constraints that matter. "
             "Set game_format to mtt or cash when known. Exclude private data, raw hands and credentials."
         ),
         "cite": (
-            "Check the actor, line, street, format and context. Skip weak matches. Answer the question "
-            "first using takeaway, connect the mechanism to the user's facts using application, and "
-            "explain the relevant boundary. Use one example, labeling its numbers as the video's "
-            "demonstration only. Never use a video to grade this hand or infer its strategy or EV. "
-            "When the facts differ or evidence is missing, explain what needs checking. End with one "
+            "Draft the answer independently. Add just one useful missing test or distinction from the "
+            "lesson (up to 125 Chinese characters). Connect application to the question and state the "
+            "boundary. If the draft is sufficient or the material changes the question, omit the note "
+            "and the citation. If the user asks for a lesson, explain takeaway and application in full. "
+            "Label the example as a separate demonstration. Exercise is an optional coach-designed "
+            "drill. Neither can establish this hand's strategy, frequency or EV. For missing evidence "
+            "say what to check. Only when using material, end with one "
             "optional reference [title · mm:ss–mm:ss](reference_url) from at_sec to end_sec. "
             "Use the exact reference_url, mention manual seeking when seek_supported is false. "
             "Do not ask the player to watch in order to get the answer."

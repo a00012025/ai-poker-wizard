@@ -127,6 +127,18 @@ def coach_mcp(session):
     return mcp
 
 
+async def study_response(session, instructions, question, usage_acc):
+    """Use the same narrator with no tools, stored response or linked conversation."""
+    response = await session._openai_coach_client.responses.create(
+        model=session.coach_narrator_model, instructions=instructions, input=question,
+        reasoning={"effort": "low"}, text={"verbosity": "low"},
+        max_output_tokens=480, store=False,
+    )
+    if usage_acc is not None:
+        accumulate_usage(usage_acc, response)
+    return (response.output_text or "").strip()
+
+
 def workflow_deps(session) -> WorkflowDeps:
     def record(*, chat_id, **payload):
         if db := getattr(session, "db", None):
@@ -134,20 +146,9 @@ def workflow_deps(session) -> WorkflowDeps:
                 chat_id=chat_id, hand_id=getattr(session, "last_hand_ids", {}).get(chat_id), **payload,
             )
 
-    async def study_response(instructions, question, usage_acc):
-        # The selector and a possible grounded rewrite have their own short deadline.
-        response = await session._openai_coach_client.responses.create(
-            model=session.coach_narrator_model, instructions=instructions, input=question,
-            reasoning={"effort": "low"}, text={"verbosity": "low"},
-            max_output_tokens=480, store=False,
-        )
-        if usage_acc is not None:
-            accumulate_usage(usage_acc, response)
-        return (response.output_text or "").strip()
-
     mcp = coach_mcp(session)
     return WorkflowDeps(
-        study_response=study_response,
+        study_response=partial(study_response, session),
         get_hand_context=session.hand_contexts.get,
         build_evidence_context=lambda chat_id: coach_context.compact_evidence(
             session.hand_contexts.get(chat_id), getattr(session, "last_hand_ids", {}).get(chat_id, "unknown"),

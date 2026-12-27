@@ -421,6 +421,21 @@ def test_video_lookup_discloses_clip_without_solver_or_credentials(server):
     fetch.assert_not_called()
 
 
+def test_method_search_keeps_the_reference_separate_from_a_solver_lookup(server):
+    rpc, fetch = server
+
+    def lookup(**args):
+        return rpc("tools/call", name="search_strategy_videos", arguments=args)["structuredContent"]
+
+    concept, = lookup(query="要如何量化保護下注的效果？", limit=1)["results"]
+    assert "86.78%" in concept["example"]
+    assert concept["kind"] == "method"
+    assert concept["exercise"] and concept["application"] and concept["boundary"]
+    specific = lookup(query="這手 99 小注的 EV 是多少？", concept=concept["concept"])
+    assert specific["status"] == "no_results" and not specific["results"]
+    fetch.assert_not_called()
+
+
 def test_client_can_resolve_a_concept_from_the_guide_despite_a_vague_query(server):
     rpc, fetch = server
     guide = rpc("tools/call", name="get_coaching_guide", arguments={})["structuredContent"]
