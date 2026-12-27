@@ -1,4 +1,5 @@
 import data from "../../squeeze.json" with {type:"json"};
+import {combinations,round} from "./field-squeeze-evidence.js";
 import {gap,handCombos,pct} from "../../frequency.js";
 import {opposition} from "../../opposition.js";
 import {chart} from "../../lesson-chart.js";
@@ -12,6 +13,7 @@ const blind = "CO-BTN-BB";
 const small = "CO-BTN-SB";
 const early = "UTG+1-CO-BB";
 const root = (spot, depth = 30) => "sq" + depth + "-" + spot;
+const hijackFlat=data[root(lj,50)].parent;
 const path = id => Object.keys(data).filter(k=>k===id || k.startsWith(id+"-"));
 const chips = (label,rows,unit="%") => ({label,rows,unit});
 const jam = a => a.jam;
@@ -38,7 +40,7 @@ export const squeeze = [
     id:"squeeze-depth", focus:"AQo", title:"LJ open、HJ 跟注，BTN 的 AQo 在多深時還會直接推？",
     intro:"LJ 開池，HJ 平跟，CO 棄牌。輪到 BTN 拿 AQo，這時再做 3bet 就叫 squeeze。把有效籌碼從 20bb 拉到 50bb，除了選擇加多少，還得考慮平跟能保留多少翻後價值。先固定兩盲還沒做決定，等確認誰願意跟注全下，再分別估算只剩一家對手的情況。",
     tags:["翻前","Chip EV","BTN","squeeze","20bb","30bb","50bb"],
-    nodeIds:depths.map(d=>root(lj,d)).concat([20,50].map(d=>root(lj,d)+"-jam"),root(lj,50)+"-jam-F"),
+    nodeIds:depths.map(d=>root(lj,d)).concat([20,50].map(d=>root(lj,d)+"-jam"),root(lj,50)+"-jam-F",hijackFlat),
     question:"只看 20、30、50bb 三個深度，哪一組的 AQo 主要靠平跟進翻牌？",
     feedback:"20bb 全部直接推。30bb 有 72.4% 推，其他加到 7.4bb。50bb 直接推的頻率歸零，53.4% 跟注，剩下加到 8.1bb。",
     sections:[
@@ -70,11 +72,17 @@ export const squeeze = [
         ])),
         insight:"TT 在兩家都能跟注全下，AQo 都不能，夾在中間的 99 才因為換了行動順序和範圍而改變。"
       }},
+      {title:"HJ 剛才平跟，手上還可能有 KK 嗎？",paragraphs:[
+        "把牌局倒回 HJ 第一次行動。LJ 開到 2.3bb，HJ 的 AA 全部 3bet。拿 KK 也幾乎每次加注，但有 0.4% 會平跟。六組 KK 乘完，還有 0.024 組。",
+        "再往下看，QQ 留下 1.08 組，JJ 約 1.7 組，TT 超過四組。所以 BTN 推出去，遇到 LJ 跟注，和 LJ 棄牌、換成 HJ 跟注，碰到大對子的機會會差很多。"
+      ],chart:chart("50bb，HJ 面對 LJ 開池，平跟範圍裡各有幾組？",
+        ()=>["AA","KK","QQ","JJ","TT","99"].map(h=>[h,round(combinations(hijackFlat,"C",[h]))]),
+        "先不指定 BTN 的牌。HJ 的 KK 平跟非常少，最後面對全下的明細沒有列出這 0.024 組，不能把它當成確定棄牌。","call"," 組")},
       {title:"假如都只剩一家跟注全下，遇到哪一家比較好？",paragraphs:[
         "固定 50bb，兩個盲位都棄牌。先把 LJ 願意跟注全下的牌拿出來，假設 HJ 也棄牌。BTN 拿 AQo，最怕的是 AK 和大對。LJ 的 AKo 還有九組、AKs 三組，KK 六組、AA 三組。這四手就占了願意跟注全下的 38 組裡的 21 組。",
-        "把 BTN 手牌換成 AKo，LJ 的 KK 只剩三組，QQ 卻從三組回到六組。這兩種手牌湊起來都還有九組，但是碰到 QQ 有兩張高牌，碰到 KK 只有 A 比它大。再看對方的 AK，原本中了 A 還輸踢腳，現在有不少會平分。這幾個差別加起來，兩手被 LJ 跟注全下時的估計勝率差了超過 11%。",
-        "改走另一條，LJ 棄牌，輪到 HJ。回頭數 HJ 當初平跟的牌，這個範圍裡找不到 AA、KK。他會拿來跟注全下的牌卻還有剛才見過的那 3.7 組 99。BTN 拿 AKo 遇到這段範圍，估計剛好有機會分回推進去的 50bb，拿 AQo 還差得遠。",
-        "試算把兩家的跟注範圍分開，扣除 BTN 底牌，按剩餘組合和跟注頻率加權，單挑模擬發完公共牌，平分各算一半。沒有還原其他人的棄牌。最接近 47.7% 的那一欄，跟門檻只差不到 0.5%，不能光憑這個差距斷定划算。"
+        "把 BTN 手牌換成 AKo，LJ 的 KK 只剩三組，QQ 卻從三組回到六組。這兩種手牌湊起來都還有九組，但是碰到 QQ 有兩張高牌，碰到 KK 只有 A 比它大。再看對方的 AK，原本中了 A 還輸踢腳，現在有不少會平分。這幾個差別加起來，兩手被 LJ 跟注全下時的估計權益差了超過 11 個百分點。",
+        "換成 LJ 棄牌，輪到 HJ。HJ 當初平跟的 99，約 3.7 組全都願意跟到底。AA 已經在前面加注，KK 極少平跟，以下試算只納入有跟注回應的牌。BTN 拿 AKo 遇到這段範圍，估計剛好有機會分回推進去的 50bb，拿 AQo 還差得遠。",
+        "試算把兩家的跟注範圍分開，扣除 BTN 底牌，按剩餘組合和跟注頻率加權，單挑模擬發完公共牌，平分各算一半。沒有還原其他人的棄牌。最接近 47.7% 的那一欄，跟門檻只差不到 0.5 個百分點，不能光憑這個差距斷定划算。"
       ],chart:chart("BTN 推 50bb，假設只有指定的一家跟注全下，攤牌能拿回幾成？",()=>
         ["","-F"].flatMap((suffix,i)=>["AQo","AKo"].map(h=>[
           h+(i?" 對 HJ":" 對 LJ"),percent(versus(root(lj,50)+"-jam"+suffix,h,"C").eq)
@@ -229,7 +237,7 @@ export const squeeze = [
         label:"兩位跟注方各自帶進來的牌，尚未扣除大盲底牌",unit:" 組",colors:"call",
         rows:["AA","KQo"].flatMap(h=>[["CO","d30-UTG+1-CO-2"],["BTN","d30-CO-BTN-2"]].map(([seat,id])=>
           [seat+" · "+h,handCombos(id,h,"C")])),
-        insight:"後位組的平跟範圍較寬，偏偏 AA 更多、KQo 更少。如果要用多了哪些能讓對手棄牌的牌解釋大盲的推牌，光拿 KQo 當例子就會看錯方向。"
+        insight:"後位組的平跟範圍較寬，偏偏 AA 更多、KQo 更少。要解釋大盲為什麼更常推，得看他能多打掉哪些牌。只挑 KQo 來看，反而會看錯方向。"
       }},
       {title:"同樣想用 A5s 讓較大的 A 棄牌，這次能讓 AJo 棄牌 嗎？",paragraphs:[
         "大盲推 30bb。前位那桌，UTG+1 拿 AJo 跟注要少賺 2.444bb。等他棄牌，原本跟進來的 CO 拿 AJo 也全部棄牌。換成後位那桌，CO 自己開到 2.1bb，拿 AJo 已經能跟注全下。若 CO 棄牌，BTN 拿 AJo 也會跟注。",
@@ -298,7 +306,7 @@ export const squeeze = [
       ],chart:{
         label:"大盲拿 K5o 加到 10.3bb 後，兩家還有哪些 K7",unit:" 組",colors:["fold","call","fold"],
         rows:kingSevenResponses(),
-        insight:"同一手 K7s，BTN 幾乎都跟，換到小盲卻幾乎全部棄牌。第三列只看 BTN 已經棄牌的情況，不能把三列相加當成一次加注能讓對手棄牌的牌。"
+        insight:"同一手 K7s，BTN 幾乎都跟，換到小盲卻幾乎全部棄牌。第三列只看 BTN 已經棄牌的情況，三列相加，算不出一次加注能打掉幾組 K7s。"
       }},
       {title:"沒有被趕走的 K，哪些還會加回來？",paragraphs:[
         "把 K7o 換成 KJo。BTN 全跟到 10.3bb。假如 BTN 棄牌，輪到先跟進來的 SB，KJo 約 58% 再跟一次。大盲的 K5o 和 K8o 一起中 K 時都可能輸給這些牌。拿 K 加注確實能擋到 KK，卻沒有讓較大的 K 全部棄牌。",

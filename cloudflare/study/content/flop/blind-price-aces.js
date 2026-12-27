@@ -61,7 +61,7 @@ const wheel=['srp50-lj-bb-Ah6d3c-X-vs-R1p2','srp50-lj-bb-Ah6d3c-X-vs-R2'];
 const redEight='8h4h',blackEight='8s4s';
 
 const eightFour=decision('eight-four',wheel,redEight,['A63','84s','63s','後門花'],{
-  title:'A63 拿 8 high，LJ 多打 0.8bb，三組能跟的 84s 都要蓋了嗎？',
+  title:'A63 拿 8 high，LJ 多打 0.8bb，三組原本能跟的 84s 都得棄牌嗎？',
   intro:'50bb，LJ 開到 2.3bb，你在大盲拿 8❤️4❤️ 跟注。翻牌 A❤️6🔷3☘️，底池 6.1bb。你過牌，LJ 下 1.2bb。除了補一張 8 或 4，你還想看到哪一張轉牌？',
   question:'如果轉牌願望清單裡有 5，代表你現在就有卡順嗎？',
   feedback:'補到 5，你才有兩頭聽順。要花多少錢才值得買到這次機會，得先看能不能同時聽花。',

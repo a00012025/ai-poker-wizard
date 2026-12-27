@@ -86,12 +86,12 @@ const button='ft-7992-UTG+1-BTN-RAI',sb='ft-7992-UTG+1-SB-RAI',bb='ft-7992-UTG+1
 
 const isolateEight={
   topic:'chip_open',id:'core-asym-isolate-eight',
-  title:'前位推 8bb，拿 55 要跟、再推，還是直接蓋？',
+  title:'前位推 8bb，拿 55 要跟注、再推，還是棄牌？',
   aim:'沿著同一張桌子看六個回應位置，分清搶主池和承擔邊池風險的代價',
   tags:[...tags,'LJ','HJ','CO','BTN','SB','BB','8bb','隔離','邊池'],
   focus:'55',nodeIds:[lj,hj,co,button,sb,bb,shoveEight],
   intro:'UTG 棄牌，UTG+1 剩 8bb 直接推。接下來的 LJ 有 29bb、HJ 26bb、CO 32bb、BTN 14bb、SB 23bb、BB 11bb。假設每次輪到你以前，中間的人都已經棄牌了。',
-  question:'同一手 55，面對同一個 8bb 的全下，為什麼在 LJ 該蓋，到了 BTN 卻很常再推？',
+  question:'同一手 55，面對同一個 8bb 的全下，為什麼在 LJ 該棄牌，到了 BTN 卻很常再推？',
   feedback:'跟短碼打，最多都只出 8bb。但你為了單獨跟他打，需要承擔的額外風險，每個位置都不同。',
   sections:[
     {
@@ -233,7 +233,7 @@ const bigBlindSplit={
     },
   ],
   rule:'短碼開池和全下並存時，先把另一個尺寸拿走的牌扣掉。弱牌端如果剛好壓制你的踢腳，便宜的跟注也可能不划算。',
-  transfer:'面對 BTN，97o 要蓋，那 86o 少一級是不是更糟？',
+  transfer:'面對 BTN，97o 得棄牌，那麼小一級的 86o 是不是更吃虧？',
   resolution:'86o 平跟約虧 0.001bb，反而比 97o 少虧將近 0.1bb。碰到 K9、Q9、J9，86o 中對的那張牌不會同時讓對手中一個比較好的對子。兩手最後都多半棄牌，接近可以跟的卻是 86o。',
 };
 
@@ -308,7 +308,7 @@ const bigBlindCap={
       chart:chart('換成兩手沒有 A 的牌，跟注 EV 怎麼變？',()=>[
         ['CO　T9s',value(vsCOJam,'T9s','C')],['BTN　T9s',value(vsBTNJam,'T9s','C')],
         ['CO　QTo',value(vsCOJam,'QTo','C')],['BTN　QTo',value(vsBTNJam,'QTo','C')],
-      ],'T9s 雖然改善了，還是略低於跟注門檻。QTo 則從一手該蓋的牌變成可以跟注全下。',null,'bb'),
+      ],'T9s 雖然改善了，還是略低於跟注門檻。QTo 則從棄牌變成可以跟注全下。',null,'bb'),
     },
   ],
   rule:'面對蓋過自己的全下，先扣掉對手一定會拿回去的錢。比較範圍時，從自己最怕的牌、最想遇到的牌各挑一組，看它們的占比怎麼變。',

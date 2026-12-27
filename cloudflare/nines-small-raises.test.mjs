@@ -136,6 +136,15 @@ test('the short 5.2bb raise leaves enough room for a third bet, but LJ rarely ar
     assert.deepEqual(rows[5+i],blocked(small,sets,c=>c.includes(r)&&!c.includes(r==='9'?'7':'9')&&!c.includes('3')&&c[0]!==c[2]));
   }
   assert.deepEqual(rows[7],blocked(small,sets,hearts));
+  const oneSeven=c=>c.includes('7')&&!c.includes('9')&&!c.includes('3')&&c[0]!==c[2];
+  for(const id of reraised){
+    assert.ok(l.nodeIds.includes(id));
+    assert.equal(nodes[id].actor,'BB');
+    assert.ok(sets.every(h=>read(parent(id),h,'R10.6')>0));
+  }
+  const called=across(reraised,sets,(id,h)=>reply(id,h,oneSeven,f=>f[suits[id].actions.indexOf('C')]));
+  assert.deepEqual(called,[9.867,3.403,9.867,6.903,2.152,6.903]);
+  assert.deepEqual(rows[8],called);
 });
 
 test('two ways to move kings all in differ when one king removes heart draws',()=>{

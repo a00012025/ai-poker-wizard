@@ -146,3 +146,14 @@ test('the combined SB raise total reconciles with the narrower shove, and holdin
     assert.equal(equities[1]>equities[0],i===0);
   }
 });
+
+test('on QQ6 the blind shoves and the preflop four-bettor is the one considering a call',()=>{
+  const lesson=lessons.find(l=>l.id==='four-boundary-queens');
+  const sb=nodes[queens[1]],lj=nodes[sb.parent];
+  assert.deepEqual([lj.actor,sb.actor],['LJ','SB']);
+  const text=lesson.sections[1].paragraphs.join(' ');
+  assert.ok(text.includes(lj.actor));
+  assert.doesNotMatch(text,/小盲(?:比較|更)?適合跟注/);
+  const [eq]=showdownRates(sb.board,'AsKs',['AcQc']);
+  assert.ok(text.includes(round(100*eq)+'%'));
+});

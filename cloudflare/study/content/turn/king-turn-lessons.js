@@ -128,7 +128,7 @@ export const kingTurnLessons=[
   },
   {
     id:'king-turn-value',title:'20bb 慢打 77、快打 K3，50bb 為什麼反過來？',
-    aim:'用 SPR 和對手能跟注的牌，決定暗三條該收幾街。',
+    aim:'從 SPR 和對手願意跟注的牌，判斷拿暗三條能打幾街價值注。',
     ...lesson('7h7c',dry.barrel[2],...dry.barrel,...dry.delay,...dry.paid,...dry.free,large),
     intro:'BTN 開池，BB 跟注。翻牌 K♠️7🔷2❤️，BB 過牌跟了約 20% 底池。轉牌 9☘️，BB 再過。現在換到 BTN，分別拿 7❤️7☘️ 和 K☘️3☘️。',
     question:'兩手牌都想跟比較差的牌收費。哪一手可以先讓對手免費看河牌，哪一手更需要趁現在收？',
@@ -155,7 +155,7 @@ export const kingTurnLessons=[
       ],chart:chart('扣掉 BTN 兩張牌，BB 剛好一對的占比',()=>{
         const targets=(id,r)=>['Kc3c','7h7c'].map(c=>[handClass(c)+' 對 '+r,share(opponent(id,c),pair(r))]);
         return [...targets(dry.barrel[0],'7'),...targets(dry.barrel[2],'K')];
-      },'前兩列數 20bb 的一對 7，後兩列數 50bb 的一對 K。這些是已跟翻牌、轉牌過牌的候選組合，還要看你出什麼價格，才知道能收幾街。',null,'%',0),
+      },'前兩列數 20bb 的一對 7，後兩列數 50bb 的一對 K。這些是已跟翻牌、轉牌過牌的候選組合，對手願意再跟幾街，還取決於你打多大。',null,'%',0),
         riverStudy:{board:nodes[dry.barrel[2]].board,seats:['BTN','BB'],hands:[['Kc3c','KcQc','7h7c'],['Kd4h','Kh3d','Ah9h']],initial:'Qh'}},
       {title:'固定打八成三，直接看打錯要付多少',paragraphs:[
         '20bb 打 6.4bb，50bb 打 7.05bb，兩個價格都約八成三池。各自拿下注的 EV 減掉同一手牌在同一桌過牌的 EV。正數代表多打這一筆有利。',

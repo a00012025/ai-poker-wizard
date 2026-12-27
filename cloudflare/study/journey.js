@@ -10,7 +10,7 @@ import {reportHash,reportFor} from './links.js';
 import {handFrequency} from './hand-classes.js';
 import nodes from './data.js';
 import {actionLabel,renderEvidence,strategyRows,pct as rate} from './evidence.js';
-import {preview} from './families.js';
+import {preview} from './board-preview.js';
 import {share} from './share.js';
 import {withDecisions} from './on-demand.js';
 

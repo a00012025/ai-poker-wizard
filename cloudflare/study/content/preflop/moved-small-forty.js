@@ -83,7 +83,7 @@ const jump=lesson('jump','QsJs',[shove,...min],[...short,'open jam','J9s','A8o',
     ],potStudy:{id:shove.id,calls:['BB'],holdings:{HJ:'AsTd',SB:'QsJs',BB:'9d9h'},boards:['AhQd7c4s2h','AhQd7c4s9s','AhQd7c4sQc']}},
     step('只差一級的 JTs，還有兩種動作可以混嗎？',[
       '同一桌 HJ 開到 2bb，JTs 推約賺 0.48bb。HJ 先推 15bb，你對他的全下牌只有約 42.78% 權益。就算大盲每次都棄，也不到 45.31%。',
-      '這回原解直接棄掉 JTs。你跟或推都要少賺約 0.98bb。把 QJs 的跟、推比例記反，代價很小。把 JTs 當成 QJs 跟到底，就貴得多。'
+      '這回原解直接棄掉 JTs。你跟或推都要少賺約 0.98bb。把 QJs 的跟、推比例記反，代價很小。把 JTs 當成 QJs 拿去跟注，損失就大多了。'
     ],'同一桌拿 JTs 和 QJs，推到 20bb 比棄牌多賺多少？',
     hands([min[1],shove],['HJ 開到 2','HJ 推 15'],['JTs','QJs'],(s,h)=>gap(s.id,h,jam(s),'F')),
     '對 2bb 推，HJ 還有機會棄牌。對 15bb 推，HJ 已經能攤牌。兩組都包含大盲後續行動。'),
@@ -108,7 +108,7 @@ const refund=lesson('refund','AsQd',d16,[...moved,'AQo','JTs','邊池','AA'],{
     rows(d16,blind,s=>[['小盲',price(s)],['前位',+(100*(alone(s).cap-2)/alone(s).pot).toFixed(2)]]),
     '前位已經放了 2bb，小盲放了 0.5bb。兩家用同一個 34bb 底池算，還要投入的籌碼不同。','%'),
     step('先跟加到 7bb、6bb 比，不要只看推的比例',[
-      '第一桌 AQo 加到 7bb 約賺 2.018bb，推到 34bb 賺 2.003bb，平跟只有 1.497bb。第二桌加到 6bb 賺 2.518bb，推到 22bb 賺 2.539bb，平跟只有 1.645bb。兩次最貴的錯誤都是放棄加注。',
+      '第一桌 AQo 加到 7bb 約賺 2.018bb，推到 34bb 賺 2.003bb，平跟只有 1.497bb。第二桌加到 6bb 賺 2.518bb，推到 22bb 賺 2.539bb，平跟只有 1.645bb。兩次若放棄加注、只選平跟，都會少賺至少半個大盲。',
       '換成 JTs。第一桌平跟和加到 7bb 都約賺 0.34bb，推只賺約 0.21bb。第二桌推約賺 0.40bb，加到 6bb 約賺 0.38bb。這回連同花連張也幾乎都改推了。'
     ],'前位 16bb 開到 2bb，小盲各有多常推到大盲的碼量？',
     hands(d16,blind,['AQo','JTs'],push),
@@ -136,7 +136,7 @@ const refund=lesson('refund','AsQd',d16,[...moved,'AQo','JTs','邊池','AA'],{
 const d58=[spot(8037,'UTG+1'),spot(8049,'UTG')],early=['UTG+1','UTG'];
 const earlyHands=['JTs','AQo','AA'];
 const deep=lesson('deep','JsTs',d58,[...moved,'58bb','JTs','AQo','AA','K9s'],{
-  title:'前位有 58bb，JTs 和 AA 都常加到 7.5bb，哪一手平跟比較貴？',
+  title:'前位有 58bb，JTs 和 AA 都常加到 7.5bb，哪一手改成平跟會少賺更多？',
   intro:'UTG 的 16bb 棄牌，換 58bb 的 UTG+1 開到 2bb，其他人棄到你。你在小盲有 52bb，拿 J♠️T♠️，大盲有 34bb。小盲這手有約 99% 加到 7.5bb。換另一桌，58bb 的人坐在 UTG，這次你多半只跟。',
   question:'兩桌都能加到 7.5bb。第一桌 JTs 幾乎每次都加，如果你每次都平跟，會少賺很多嗎？',
   feedback:'先算翻牌底池和後手，再把平跟的代價和 AA 比較。兩手同樣常加，選錯動作的代價可能差幾百倍。',

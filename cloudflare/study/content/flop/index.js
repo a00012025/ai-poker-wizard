@@ -261,7 +261,7 @@ export const topics=[
   {key:'reply-faces',heading:'下注後的回應',list:replyLessons,
     name:'下注後，哪些牌會留下來',summary:'把對手的範圍分成棄牌、跟注和加注。看這一注能讓哪些牌放棄勝率，被跟以後還贏哪些牌，碰到加注又剩下多少機會。'},
   {key:'boundary-tens',list:betBoundaryLessons,
-    name:'同一手牌，多打一些能趕走誰？',summary:'在 A64 拿 TT、在 J97 拿 QT，打大一點，對手多蓋哪些牌？再看被跟注或加注時，手上的勝率還剩多少。'},
+    name:'同一手牌，多打一些能趕走誰？',summary:'在 A64 拿 TT、在 J97 拿 QT，打大一點，能多打掉對手哪些牌？再看被跟注或加注時，手上的勝率還剩多少。'},
   {key:'open-boundary-k72',list:[openBoundaryLessons[0],threeBoundaryLessons[0],fourBoundaryLessons[0]],
     name:'K72 彩虹面，從開到 4bet',summary:'固定 K♠️7🔷2❤️，先看誰拿高牌跟注。再把底池換大，追到 QQ 碰上加注還能贏誰。'},
   {key:'open-boundary-qq6',list:[openBoundaryLessons[1],threeBoundaryLessons[1],fourBoundaryLessons[1]],

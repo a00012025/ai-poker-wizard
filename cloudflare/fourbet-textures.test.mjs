@@ -86,3 +86,22 @@ test('K9s compares the folds it actually sees with equity only against the hands
 test('the straight and combo draw face the same 11.1bb bet on 987 before the BTN chooses call or shove',()=>{
   assert.deepEqual(rows('run',4),[35.28,36.08,83.8,81.62]);
 });
+
+test('Q87 vs K87 compares CO responses at the observed quarter-pot bet, not at the opening hand’s half pot',()=>{
+  const lesson=fourbetTextures.find(l=>l.id==='fourbet-texture-queen');
+  const text=lesson.sections[2].paragraphs.join(' ');
+  for(const board of ['Qh8d7h','Kh8d7h']){
+    const id='f80-hj-co-'+board+'-vs-R11p5',n=nodes[id];
+    assert.ok(lesson.nodeIds.includes(id),id);
+    const c=n.actions.findIndex(a=>a.code==='C');
+    for(const hand of ['TT','99']){
+      const {freq,ev}=n.hands[hand];
+      assert.ok(text.includes(+(100*freq[c]).toFixed(1)+'%'),board+' '+hand+' call');
+      if(hand==='TT')assert.ok(text.includes(+ev[c].toFixed(2)+'bb'),board+' '+hand+' EV');
+    }
+  }
+});
+test('when CO shoves K9s only the HJ fold rates use action colors, never the two conditional equities',()=>{
+  const {chart}=fourbetTextures.find(l=>l.id==='fourbet-texture-nine').sections[4];
+  assert.deepEqual(chart.colors,['fold','fold',null,null]);
+});

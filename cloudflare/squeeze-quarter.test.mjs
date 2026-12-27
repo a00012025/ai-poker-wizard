@@ -78,3 +78,45 @@ test('both suited kings have identical BB shove EV, but KQs saves a better flat 
   assert.deepEqual(r[8],[57.2,83,.4,17]);
   assert.deepEqual(r[9],[.035,-.012,.04,-.01,.16,-.002,.088,-.25]);
 });
+
+test('calling the same cutoff shove costs less in the blinds but the opener and the first caller can still play',()=>{
+  const r=rows('behind','sq25-CO-RAI-BTN','AQs');
+  assert.deepEqual(r[0],[25,24.5,24,22.9]);
+  assert.deepEqual(r[1],[44.09,43.59,43.09,41.94]);
+  assert.deepEqual(r[2],[54.53,45.22,46.49,43.49]);
+  assert.deepEqual(r[3],[5.921,.638,1.358,-.339]);
+  assert.deepEqual(r[4],[3.122,-.962,-.261,-2.296]);
+  assert.deepEqual(r[5],[-.261,.109,.478,1.806]);
+  assert.deepEqual(r[6],[-.962,-.496,-.103,.773]);
+  assert.deepEqual(r[7],[87.5,95,0,0]);
+  assert.deepEqual(r[8],[6.57,6.2,5.43,5.43]);
+  assert.deepEqual(r[9],[0,100,100,100,0,0,0,76.5]);
+});
+
+test('TT calls a cutoff shove while suited AQ reshoves over 7.1, the price differs with two forced posts',()=>{
+  const r=rows('swap','sq25-CO-R7.1-BTN','TT');
+  assert.deepEqual(r[0],[100,0,0,100]);
+  assert.deepEqual(r[1],[3.122,-.116,-.261,.236]);
+  assert.deepEqual(r[2],[95,5,87.5,12.5,0,100,0,100]);
+  assert.deepEqual(r[3],[5.43,18.57,4.65,13.35]);
+  assert.deepEqual(r[4],[12.34,3.66,9.26,2.75]);
+  assert.deepEqual(r[5],[54.53,43.41,46.49,47.96]);
+  assert.deepEqual(r[6],[44.76,33.48]);
+  assert.deepEqual(r[7],[0,44,100,100,100,100]);
+  assert.deepEqual(r[8],[-.116,-.007,.194,.236,.378,.679]);
+  assert.deepEqual(r[9],[99,100,93,68.27]);
+});
+
+test('SB jamming or going to 7.1 splits big blind and opener even within the same deal',()=>{
+  const r=rows('sb-flat','sq25-SB-RAI-BB','AJs');
+  assert.deepEqual(r[0],[5.13,26.31,4.4,26.25]);
+  assert.deepEqual(r[1],[24,22.9]);
+  assert.deepEqual(r[2],[0,100,100,100,100,100,0,0]);
+  assert.deepEqual(r[3],[-.621,1.018,.19,2.379,2.014,3.912,-1.716,-.344]);
+  assert.deepEqual(r[4],[45.46,48.26,50.87]);
+  assert.deepEqual(r[5],[42,97,14.5,94,100,100,0,36]);
+  assert.deepEqual(r[6],[64,36]);
+  assert.deepEqual(r[7],[.257,.242]);
+  assert.deepEqual(r[8],[85,65.5,97.5]);
+  assert.deepEqual(r[9],[.017,.01,.015]);
+});

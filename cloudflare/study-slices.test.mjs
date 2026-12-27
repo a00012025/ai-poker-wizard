@@ -281,9 +281,16 @@ test('every published decision and all exact rows survive the independent slices
   const boards=part(bundle,'meta-boards');
   assert.ok(Object.values(groups).every(key=>key.startsWith('p-')));
   assert.ok(Object.values(boards.$chunks).every(key=>key.startsWith('b-')));
+  // Every turn or new price adds one more decision to the board directory.
+  // Keep immutable URLs and the independently growing report index separate.
+  const boardBytes=gzipSync(data.slice(...index['meta-boards'])).length;
+  const boardDirectory=gzipSync(JSON.stringify([boards.$paths,boards['matchups.json'].$boardRoutes])).length;
+  const perBoardDecision=(boardBytes-boardDirectory)/Object.keys(boards.$chunks).length;
+  assert.ok(perBoardDecision<60,'board catalogue gzip bytes per decision '+perBoardDecision);
   assert.deepEqual(meta.$related,{});
   assert.deepEqual(meta.$dealKeys,{});
   assert.ok(Object.keys(boards.$related).length>0);
+  assert.deepEqual(boards.$related,bundle.related);
   applySlice(meta,boards);
   assert.equal(matches,meta['matchups.json']);
   assert.equal(matches.$routes,routes);

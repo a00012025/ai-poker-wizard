@@ -90,7 +90,7 @@ const thirdJack={
       title:'下一手碰到邊界的牌是 88',
       paragraphs:[
         '再坐回大盲。17bb 拿 AJs 已經棄牌，88 還能跟注。88 碰到小盲的 AQ、AK，大部分時候是兩張高牌來追自己，和 AJs 碰到更好踢腳的處境很不一樣。',
-        '到了 20bb，88 跟或蓋只差 0.002bb，這份解還有約四成跟注。再到 25bb，跟會少賺 1.191bb，連 AQo 也會棄牌。',
+        '到了 20bb，88 跟注和棄牌的 EV 只差 0.002bb，原解的跟注率仍有四成左右。再到 25bb，跟注會少賺 1.191bb，連 AQo 也會棄牌。',
         '所以從 10bb 往上學，先記住大盲那 78 組的出發點。17bb 先檢查 AJs，20bb 再檢查 88。到了這種接近零的分界，混合比例容易受收斂影響，實戰更值得確認小盲還有沒有在推那些弱 A 和比較小的對子。'
       ],
       chart:chart('大盲拿 88 跟注小盲全下，相對於棄牌',()=>byDepth([14,17,20,25],d=>callEV(big(d),'88')),
@@ -133,7 +133,7 @@ const thirdShove={
       paragraphs:[
         '小盲遇到 UTG 開池，有 8.06% 會直接推，只有 1.29% 會加到 5.5bb。這兩個範圍怎麼分配強牌？',
         '挑 AA 和 AKo 來看。AA 大部分都加到 5.5bb，AKo 卻全部推。再挑兩手較弱的 A，ATo 和 AJo 都有一部分會加到 5.5bb。',
-        '這個小尺寸有極化的特徵。一端有很想看到有人再加注的 AA，另一端有希望先拿下底池的弱 A。中間有些能靠兩張高牌攤牌、也很希望現在讓對手棄牌的牌，像 AKo，就大量放在全下。',
+        '這個小尺寸有極化的特徵。一端有很想看到有人再加注的 AA，另一端有希望先拿下底池的弱 A。中間的 AKo 在這裡全部推。對手棄牌就能直接拿下底池，被跟注了，兩張高牌也有贏面。',
         '這裡只看得到小盲先怎麼加。大盲推完之後，還要由 UTG 先回應。不能直接假設大盲全下後，圖裡的 ATo 和 AJo 一定會棄牌。'
       ],
       chart:chart('小盲拿到這一手，加到 5.5bb 的比例',()=>byHand(['AA','AKo','ATo','AJo'],h=>rate(atTwenty,'R5.5',h)),
@@ -215,7 +215,7 @@ const matchup=(id,hero,villain)=>percent(shoving(id,hero).kept.find(x=>x.name===
 
 const switches={
   slug:'cold-kings',topic:'threebet',focus:kingJack,
-  title:'大盲的 KJs 能跟注 BTN 全下，換成小盲推得更寬，反而要蓋？',
+  title:'大盲的 KJs 能跟注 BTN 全下，換成小盲推得更寬，反而得棄牌？',
   aim:'先把同一手牌換三個位置，再看誰在推，找出 KJs 和 AJo 的跟注順序為什麼會對調',
   tags:['翻前','Chip EV','第三人','CO','BTN','SB','BB','30bb','KJs','AJo','KQs'],
   nodeIds:[smallTurn,bigTurn,cutoffButton,jamButton,jamSmall,afterSmall,cutoffSmall],
@@ -307,7 +307,7 @@ const switches={
       title:'最後換回 CO，KJs 值得跟注嗎？',
       paragraphs:[
         '小盲推 30bb，大盲棄牌。CO 已經放了 2.1bb，只要補 27.9bb 就能保證單挑。這時 KJs 跟注的價值剛好回到棄牌附近。',
-        '原解有 96% 跟，跟和蓋只差 0.005bb。換成 AJo，兩個位置都跟，但 CO 比大盲多賺將近兩個大盲。',
+        '原解的跟注率有 96%，跟注和棄牌的 EV 卻只差 0.005bb。換成 AJo，兩個位置都跟，但 CO 比大盲多賺將近兩個大盲。',
         '這樣就能分出兩種調整。對手換人推，回去看哪些牌進入全下範圍。推的人沒換、自己換了位置，先扣掉已經投入的籌碼，再數身後還有誰。KJs 這手牌，光是改變其中一個條件，答案就可能不一樣。'
       ],
       chart:chart('小盲全下，跟注相對棄牌的 EV',()=>jackHands.flatMap(h=>[

@@ -25,7 +25,7 @@ const straight=lesson('straight',runs[0],'JTs',{
     {title:'小盲願意拿哪一種 JT 平跟？',paragraphs:[
       '40bb 面對 HJ 的 2.3bb，JTs 有 67% 平跟，另外三成多加到 7.8bb。JTo 十二組全部棄牌。所以如果你確定對方是 JT，連花色是不是一樣都可以先猜到了。',
       '60bb，還是開到 2.3bb。小盲拿 JTs 全部加到 9.8bb，反而是 JTo 留了三成多平跟。100bb 的跟注範圍又放回一點點 JTs。',
-      '這幾個位置離跟或蓋的分界很近。40bb 面對 HJ，JTo 跟注只比棄牌少 0.005bb。到了 60bb，JTs 加注比跟注多約 0.044bb。頻率看起來差很多，選錯一次的代價要另外算。'
+      '這幾個位置離跟注和棄牌的分界很近。40bb 面對 HJ，JTo 跟注只比棄牌少 0.005bb。到了 60bb，JTs 加注比跟注多約 0.044bb。頻率看起來差很多，選錯一次的代價要另外算。'
     ],chart:chart('HJ 開到 2.3bb，小盲拿同花和不同花的 JT 各跟多少？',()=>runs.flatMap(m=>
       ['JTs','JTo'].map(h=>[m.depth+'bb '+h,rate(caller(m),'C',h)])),
       '三桌都先看小盲整段翻前決定。這時還沒有指定開池方拿走哪兩張牌。','call')},

@@ -190,7 +190,11 @@ test('blind models and squeeze continuations retain the chosen hand across downl
   }finally{
     release();
   }
-  await ready('extra/b/bp25-C-R3.25/A5s','A5s');
+  // The two-table PKO solve now preserves the actual 3.5bb isolation size.
+  // The 25%-left table at 3.25bb was only a fallback before that line existed.
+  await ready('extra/b/contrast-12478-SB-F-F-F-F-F-F-C-R3p5/A5s','A5s');
+  assert.equal(await page.locator('[data-filter=model]').inputValue(),'PKO');
+  assert.equal(await page.locator('[data-filter=actor]').inputValue(),'SB');
   assert.ok(chunks.length>1);
   await page.locator('[data-cat=sq]').click();
   await page.locator('[data-id="sq30-CO-BTN-BB-jam"]').waitFor();

@@ -238,7 +238,16 @@ const aceLead=dealLesson(openAce,strongAce,[opened,stab,match,openedCheck,...rou
 const [eight,openEight]=eights,queenTen='QdTh';
 const straightHands=['Tc9c','KcTc','8d8c','QcTd'];
 const facing=(label,fn)=>lines(label,afterEight,id=>share(range(id,queenTen),r=>fn(r.key)));
-const queenHigh=dealLesson(afterEight[1],queenTen,[opened,stab,match,...eights,...routes.slice(0,3),afterEight[0]],{
+const quarterPot=afterEight.map(id=>id+'-vs-R3');
+function smallerStraightReplies(){
+  const straights=Object.fromEntries(quarterPot.map(id=>[id,fixedReply(id,queenTen,c=>c.includes('T')&&!c.includes('Q'))]));
+  return [
+    ...lines('跟注',quarterPot,id=>pct(straights[id].call.share)),
+    ...lines('加注',quarterPot,id=>pct(straights[id].raise.share)),
+    ...lines('占全部過牌',quarterPot,id=>pct(straights[id].raise.mass/fixedReply(id,queenTen).total.mass)),
+  ];
+}
+const queenHigh=dealLesson(afterEight[1],queenTen,[opened,stab,match,...eights,...routes.slice(0,3),afterEight[0],...quarterPot],{
   id:'blind-jack-queen-ten',title:'轉牌補到最大順，為什麼一桌過牌 99%，另一桌打 3bb 卻有 98%？',
   tags:['Chip EV','30bb','SB','BB','轉牌','J97','QTo','最大順','慢打'],
   intro:'30bb，小盲開到 3.5bb，你在大盲拿 Q🔷T❤️ 跟注。翻牌 J❤️9🔷7☘️，小盲過牌，你打 2bb，他跟注。轉牌 8♠️，底池 12bb，小盲過牌。現在你從 8 連到 Q，拿到最大順。',
@@ -280,12 +289,19 @@ const queenHigh=dealLesson(afterEight[1],queenTen,[opened,stab,match,...eights,.
       riverStudy:{board:nodes[eight].board,seats:['BB','SB'],hands:[[queenTen],straightHands],initial:'Qs'}},
     step('你拿走一張 Q 和一張 T，小盲的過牌範圍裡還剩多少順子？',[
       '剛才沒看手牌，第一桌小盲有 4% 左右的 QT。你手上確定拿走一張 Q 和一張 T 以後，小盲剩下的 QT 只占約 2.8%，第二桌還不到 2%。',
-      '拿 T 卻沒有 Q 的部分，第一桌約 12.6%，第二桌約 14.4%。還有一手容易漏掉。小盲開池那桌有接近一組 65s，靠 5、6、7、8、9 做成更小的順子，占了約 0.8%。換到第二桌，對手和你平分的順子變少，能向他拿價值的順子變多。這能解釋一部分為什麼第二桌更想下注。至於他實際會用哪些牌跟注或加注，要另外看打完 3bb 的回應。'
+      '拿 T 卻沒有 Q 的部分，第一桌約 12.6%，第二桌約 14.4%。還有一手容易漏掉。小盲開池那桌有接近一組 65s，靠 5、6、7、8、9 做成更小的順子，占了約 0.8%。換到第二桌，對手和你平分的順子變少，能向他拿價值的順子變多。現在只看拿 T 卻沒有 Q 的 J 高順，小盲會怎麼回應你的 3bb？'
     ],'固定大盲的兩張牌，三種順子各占小盲過牌範圍多少？',()=>[
       ...facing('QT',k=>k.startsWith('QT')),
       ...facing('有 T 沒有 Q',k=>k.includes('T')&&!k.includes('Q')),
       ...facing('65s',k=>k==='65s')
     ],'分母是小盲能拿到的所有過牌組合。不能再拿上一張圖的單手勝率當作跟注率。'),
+    step('打四分之一池，對手會自己把底池加大嗎？',[
+      '第一桌有個限制。你拿 Q🔷T❤️ 偶爾打 1.2bb，從不打 3bb。這裡假設你改打 3bb，小盲仍照原來面對這個尺寸的策略回應。第二桌你有 97.6% 會選 3bb。',
+      '扣掉你的 Q 和 T，小盲拿 J 高順時，兩桌都幾乎不棄牌。第一桌約 49% 會加注，第二桌提高到約 55%。算回小盲全部過牌的手牌，第二桌每一百次過牌，約有 14.4 次拿 J 高順，其中約 7.9 次會加注。',
+      '第一桌同樣算只有約 6.2 次。第二桌更常碰到小一級的順子，對方拿這種順子又更願意加注。你只打 3bb，就多了一些讓他主動放進更多籌碼的機會。'
+    ],'小盲過牌後遇到 3bb，手上有 T 卻沒有 Q 的順子怎麼打？',
+    smallerStraightReplies,
+    '前四列只看 J 高順。最後兩列改看小盲所有過牌的手牌，有多少是拿 J 高順加注。limp 和開池都指小盲翻前的動作。','%',['call','call','raise','raise','raise','raise']),
     step('接近百分之百的頻率差，等於多大的錯誤？',[
       '第一桌拿大盲的 Q🔷T❤️ 打 3bb，比過牌少約 0.12bb。第二桌過牌，則比打 3bb 少約 0.11bb。頻率看起來完全相反，真正選錯的代價都在 0.1bb 左右。',
       '再看第一桌。如果見到最大順就打半池，這手打 6bb 卻比過牌少約 0.69bb。你本來就很少走到這一步，真遇到了，先顧好下注尺寸，比精確分出要過牌 99% 還是 95% 更有幫助。'

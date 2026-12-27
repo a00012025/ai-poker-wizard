@@ -1,5 +1,7 @@
 import {blindFieldTopics} from './blind-field-topics.js';
 import {fieldDefenceTopics} from './field-defence-topics.js';
+import {fieldReturnTopics} from './field-return-topics.js';
+import {fieldColdTopics} from './field-cold-topics.js';
 import {stageOpeningTopics} from './opening-stage-topics.js';
 import {bubbleBlindReturn} from './bubble-blind-return.js';
 import {bubbleEarly} from './bubble-early.js';
@@ -23,6 +25,7 @@ import {bubbleAces} from './bubble-aces.js';
 import {bubbleResteal} from './bubble-resteal.js';
 import {approachBack} from './approach-back.js';
 import {approachBlindReturn} from './approach-blind-return.js';
+import {blindLastCall} from './blind-last-call.js';
 import {blindFiveBet} from './blind-five-bet.js';
 import {approachBlind} from './approach-blind.js';
 import {approachBoundaries} from './approach-boundaries.js';
@@ -31,6 +34,9 @@ import {approachEvenEarly} from './approach-even-early.js';
 import {bubbleColdJam} from './bubble-cold-jam.js';
 import {approachEvenLate} from './approach-even-late.js';
 import {approachFarEarly} from './approach-far-early.js';
+import {blindOvercall} from './blind-overcall.js';
+import {blindAceSeven} from './blind-ace-seven.js';
+import {blindFourLast} from './blind-four-last.js';
 import {approachFarLate} from './approach-far-late.js';
 import {approachFive} from './approach-five.js';
 import {approachFour} from './approach-four.js';
@@ -85,7 +91,7 @@ export const approach=[
   {key:'approach-far-early-cover',list:approachFarEarly,
     name:'盲位短碼對 UTG · 有人只剩 10bb',summary:'從 KJs 的兩個座位一路看到小盲推 ATo。被跟注時，把贏、輸和平分底池分開算。'},
   {key:'approach-plus-lj',list:approachPlus,
-    name:'UTG+1 開池 · 從 LJ 一路看到小盲',summary:'同樣拿 TT 面對 2bb，剩 18% 的三張桌分別偏向跟、蓋、加。換成 HJ 的 A9s，再查開池位置怎麼改變阻擋效應。'},
+    name:'UTG+1 開池 · 從 LJ 一路看到小盲',summary:'同樣拿 TT 面對 2bb，剩 18% 的三桌分別偏向平跟、棄牌和加注。換成 HJ 的 A9s，再查開池位置怎麼改變阻擋效應。'},
   {key:'approach-lojack-hijack',list:approachLojack,
     name:'LJ 開池 · 看懂一手牌的逆向變化',summary:'從 HJ 的 KJo 開始。換到 BTN 看 AJo 為什麼逆著整體趨勢增加全下，再到小盲拆開 9.9bb 和 10bb。'},
   {key:'approach-hijack-cutoff',list:approachHijack,
@@ -98,6 +104,8 @@ export const approach=[
     name:'非對稱碼量對 CO、BTN · 後面還有誰？',summary:'BTN 跟了 JTs 還要過兩盲。換到小盲拿 K9o，再看加到 7bb 能讓哪些更好的牌棄掉。'},
   {key:'approach-far-late-flat',list:approachFarLate,
     name:'盲位短碼對 CO、BTN · 小盲只剩 10bb',summary:'從 BTN 77 的平跟開始，再看小盲拿 22、QJo 和 A2o 時，全下與小加注各能換到什麼。'},
+  {key:'blind-four-nine',list:[...blindFourLast,blindAceSeven,...blindOvercall],
+    name:'BTN 20bb 對盲位 10bb 和 15bb',summary:'小盲用 K9s、44 加到 4bb，遇到全下能不能跟？換到大盲，先比 77 和 A7s，再看小盲一跟，為什麼連 AQs 都要棄牌。'},
   {key:'approach-boundaries-aq',list:approachBoundaries,
     name:'同一張桌，哪一手先改變打法？',summary:'從小盲的 AQs 到大盲的 K9o，固定手牌換位置，再看開池方多了哪些牌。'},
   {key:'approach-shove-pressure',heading:'全下、只留 0.1bb 與小盲再決策',list:approachShove,
@@ -107,6 +115,8 @@ export const approach=[
   ...blindFieldTopics,
   {key:'approach-blind-return-tens',list:[...approachBlindReturn,...blindFiveBet],
     name:'小盲 limp 或加注後，怎麼應付大盲反擊？',summary:'從 TT limp-jam，到 10bb 的 Q8s 跟注全下。先看大盲會把哪些牌拿去加注，再判斷小盲跟注能留住誰。'},
+  {key:'blind-last-pair',list:blindLastCall,
+    name:'盲位戰最後一次加注',summary:'小盲加注後會棄掉哪些牌？從大盲的 AA、QQ 開始，算算哪些牌最想保留對手的詐唬。'},
   {key:'bubble-blind-return',list:bubbleBlindReturn,
     name:'大盲加到 5bb，還剩 10bb',summary:'先從大盲的 AJs 與 ATo 算跟注全下的價格。再換到 HJ，看遇到同樣的 3bet，為什麼 T9s 推，KK 卻只跟。'},
   {key:'bubble-early-aces',list:bubbleEarly,
@@ -172,6 +182,8 @@ export const bubblePlay=[
     name:'LJ 和 HJ 再加一次，小盲跟還是推？',summary:'還差兩人進錢圈。小盲拿 A2s、76s 遇到小 4bet 常推，直接面對全下卻得棄牌。換成 AJo、AQo，再看小盲能淘汰 LJ、卻可能被 HJ 淘汰的差別。'},
   {key:'third-fourbet-cover',list:thirdFourbetLessons,
     name:'CO 4bet，BTN 怎麼回應？',summary:'固定 BTN 已經投入的籌碼，從 KQo、99、A4s 追到 AQo 和 A9s。看哪些牌碰到小 4bet 願意再推，遇到全下卻要棄。'},
+  ...fieldColdTopics,
+  ...fieldReturnTopics,
   {key:'return-cover-refund',list:[...returnCover,...underGunAceQueen],
     name:'小盲與開池方，誰在跟注全下？',summary:'小盲 cover 開池方，先算退回多少籌碼，再看大盲用 99、AQo 和 KQo 怎麼回應。最後換成 UTG 拿 AQs，對照小盲加到 4.5bb 和直接推到 34bb。'},
 ];

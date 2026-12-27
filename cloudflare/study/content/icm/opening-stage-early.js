@@ -34,7 +34,7 @@ export const firstKicker=opening('first-kicker','As9d',front,['UTG','UTG+1','30b
       '可是換成能贏你的 ATo，他也全跟。對稱桌大盲拿 ATo 則只跟 52%，其餘加到 7.5bb。比較跟進來的牌，不能只挑你剛好打得贏的那手。'
     ],chart:chart('前位開到 2bb，棄到大盲，他拿 A8o 平跟多少？',()=>across(front,x=>rate(x.bb,'C','A8o')),
       '非對稱桌面對 UTG 和 UTG+1，大盲的非全下再加注分別到 7bb 與 7.5bb。先看清楚他還有哪些選擇。','call')},
-    {title:'把其他五張公共牌的可能也算進去',paragraphs:[
+    {title:'換掉剛才的翻牌，把所有牌面放回來',paragraphs:[
       '將大盲整個平跟範圍，依他跟進來的頻率加權。扣掉你的牌，沒有根據其他人棄牌調整，假設之後一路過牌到攤牌。A9o 每一桌都能分到接近六成。',
       '回到剩 500 人，非對稱桌 UTG 的 A9o 權益比對稱桌高 1.13 個百分點。這裡沒讓其他六家做決定，也沒算你拿頂對時再跟幾次下注，不能把這個小差距直接換成開池收益。'
     ],chart:chart('A9o 對大盲平跟範圍，平分算一半的攤牌權益',()=>across(front,x=>called(x,'A9o')),
@@ -139,7 +139,7 @@ export const sixThree=opening('six-three','6s5s',cutoff,['CO','24bb','30bb','A4o
     ],chart:chart('剩 500 人，兩桌 CO 各開到 2bb 減棄牌的 EV',()=>compare(atHalf(cutoff),['65s','76s','Q4s','A4o'],difference),
       'A4o 兩桌都有開，EV 仍略低於棄牌。接近零時，原解頻率比小數最後幾位更能說明打法。','raise',prize)}
   ],
-  transfer:'最後一桌，把 Q4s 往上換成 K4s。大盲還是能推到 24bb，這手也要棄嗎？',
+  transfer:'剩 500 人的非對稱桌，把 Q4s 往上換成 K4s。大盲還是能推到 24bb，這手也要棄嗎？',
   resolution:'K4s 卻每次都開，開比棄多 0.01199。同樣帶一張 4，K 能做更大的頂對和同花，也改變你可能撞到的強牌。不要從 Q4s 全棄推到所有同花 4 都棄。',
   rule:'先看大盲會不會全下，再看全下後能不能跟。兩題都答完，開池決定還得回到整桌，尤其別漏掉 BTN 和小盲。'
 });

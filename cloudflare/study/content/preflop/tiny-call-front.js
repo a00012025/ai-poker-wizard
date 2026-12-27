@@ -192,7 +192,7 @@ const kingTen=tiny('king-ten','KsTh',[buttonFive[1],...firstFive,...nextFive],['
       '這裡比較的是兩種算法的落差。最後哪幾家跟、跟進來的牌怎麼改變雙方的攤牌結果，還有前面棄牌造成的牌張分布變化，都不能靠單挑圖還原。',
     ],'UTG+1 推 5bb，KTo 和 K9s 跟注相對棄牌的 EV',()=>compare(nextFive,['KTo','K9s']),
     'KTo 要看到 CO 棄牌，到 BTN 才值得跟。K9s 在四個位置都跟。'),
-    step('再換 UTG 推，K9s 還能一路跟回去嗎？',[
+    step('再換 UTG 推，K9s 還能跟注全下嗎？',[
       'K9s 在 BTN 和 CO 都能跟，分別多賺 0.028bb 和 0.007bb。回到 HJ 就得棄牌。再往前一席到 LJ，跟注從對 UTG+1 多賺 0.004bb，變成對 UTG 少賺 0.058bb。',
       'K9s 雖然同花，遇上 UTG 的 KTo 仍被踢腳壓制，單挑約有 31.91%。你擋了一張 K，UTG 還是會把九組 KTo 全推進去。別只挑 QTo 這種你喜歡看到的牌。',
     ],'UTG 推 5bb，K9s 在五個位置跟注相對棄牌的 EV',()=>compare(firstFive,['K9s']),

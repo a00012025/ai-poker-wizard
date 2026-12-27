@@ -86,12 +86,15 @@ import {shortOpen} from './short-open.js';
 import {tinyPriceTopics} from './tiny-price-topics.js';
 import {blindTwo} from './blind-two-prices.js';
 import {lastPriceTopics} from './last-price-topics.js';
+import {shortShowdown} from './short-showdown.js';
 import {shortFlat} from './short-flat.js';
 import {deepFieldTopics} from './squeeze-deep-field-topics.js';
 import {deepFiveReturn} from './deep-five-return.js';
 import {singleLevelTopics} from './single-level-topics.js';
 import {singleMovedTopics} from './single-moved-topics.js';
 import {lojackFlats} from './squeeze-lojack.js';
+import {squeezeMiddleTopics} from './squeeze-middle-topics.js';
+import {afterQuarter} from './squeeze-quarter-after.js';
 import {squeezeQuarter} from './squeeze-quarter.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
 import {thirdShortLessons} from './third-short-lessons.js';
@@ -188,6 +191,7 @@ export const topics=[
     name:'LJ 跟注後，從 HJ 移到 BTN',summary:'前面一開一跟，拿 AQs 平跟越賺怎麼越少跟？算完身後拿到大牌的機率，再看 35bb 到 50bb 的加注選擇。'},
   {key:'squeeze-inside-nines',list:insideSqueezes,
     name:'前位開池，中間跟了誰？',summary:'固定前面一開一跟，從 30bb 的 99 學怎麼比較對手拿到大口袋對的機率，再看換到 BTN 和加深籌碼的差別。'},
+  ...squeezeMiddleTopics,
   {key:'squeeze-cutoff-queen',list:cutoffFlats,
     name:'CO 跟了，50bb 的同花大牌要推嗎？',summary:'固定開池與跟注金額，從 QJs 碰到的兩段範圍開始。再把自己從 BTN 換到小盲，比較少一家在後面、翻後失去位置的差別。'},
   ...deepFieldTopics,
@@ -195,7 +199,9 @@ export const topics=[
   ...squeezeBigTopics,
   {key:'short-flat-fives',list:shortFlat,
     name:'只剩 8、9bb，前面已經一開一跟',summary:'多一個小盲跟進來，55 和 88 的調整為什麼相反？再從少見的平跟範圍，看看哪些數字適合拿到牌桌上用。'},
-  {key:'squeeze-quarter-price',list:squeezeQuarter,
+  {key:'short-showdown-over',list:shortShowdown,
+    name:'三家打光，自己算一次攤牌權益',summary:'從 8bb 的 JTs 開始，依照開池、平跟和全下範圍重新發牌。再把棄牌的人拿走的牌一起算進去，哪些決定會改變？'},
+  {key:'squeeze-quarter-price',list:[...squeezeQuarter,...afterQuarter],
     name:'25bb，有人先跟，輪到誰來 squeeze？',summary:'同樣面對 2.1bb 開池和一家跟注，先算 CO、小盲和大盲看到的價格。再用 AJo、KQs 和 99 對照，哪一手適合直接全下？'},
   {key:'squeeze-seventeen-king-queen',list:squeezeSeventeen,
     name:'17bb 和 20bb，BTN 跟了，換小盲決定',summary:'HJ 開到 2bb，先比 KQs 與 AJo 推或跟的差額，再看 44 和 55 為什麼分開打。到了 20bb，找出加到 6bb 的 AA 和小踢腳 A。'},

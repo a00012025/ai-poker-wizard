@@ -1,7 +1,7 @@
 import matches from '../../matchups.json' with {type:'json'};
 import {lookup} from '../../matchups.js';
 import {families} from '../../flops.js';
-import {handCombos} from '../../frequency.js';
+import {gap,handCombos,pct} from '../../frequency.js';
 
 const blind={depth:30,pot:'SRP',opener:'SB',defender:'BB',role:'oop',family:'trips'};
 const low={...blind,depth:80,opener:'UTG',role:'ip',family:'small'};
@@ -13,6 +13,7 @@ const four={...three,depth:80,opener:'UTG',pot:'4bet'};
 const lowCalls=['c80-BB-UTG','c80-BB-CO'];
 const runCalls=['d50-LJ-CO-3','d50-LJ-HJ-3'];
 const fourCalls=['d80-UTG-BB-4','d80-CO-BB-4'];
+const kings='c30-SB-KhKdKc',smallLead=kings+'-vs-R2';
 
 function calls(label,ids,seats,hands,insight){
   return {label,unit:' 組',colors:'call',insight,
@@ -31,7 +32,8 @@ function compare(base,field,values,label,metric='bet'){
 
 export const textureCourse=[
   {
-    id:'bvb-trips',matchup:blind,nodeIds:['c30-SB','c30-BB-SB'],focus:'QQ',tags:['Chip EV','30bb','SRP','SB','BB','三條'],
+    id:'bvb-trips',matchup:blind,nodeIds:['c30-SB','c30-BB-SB',kings,smallLead],focus:'QQ',
+    focusByNode:{[kings]:'T9o',[smallLead]:'QJo'},tags:['Chip EV','30bb','SRP','SB','BB','三條'],
     title:'BB 連 AA 都慢打，SB 在公共牌三條還敢打到 98%？',
     intro:'30bb，前面全部棄牌，小盲開到 3.5bb，大盲跟。翻牌底池 8bb，後手 26.5bb。同樣是盲位對盲位，如果小盲只 limp、大盲過牌，兩家帶進翻牌的牌會很不一樣。',
     question:'翻牌三張同點數，大盲有可能拿著第四張。小盲在這組牌面平均會下注幾成？',
@@ -43,13 +45,13 @@ export const textureCourse=[
       ],chart:compare(blind,'family',['trips','pairHigh','pairLow','run'],'30bb 小盲開池後的 c-bet')},
       {title:'同樣是葫蘆，77 和 AA 想讓 QJ 跟嗎？',paragraphs:[
         'KKK 上，SB 拿 77 對上 QJ，轉牌只要掉 Q 或 J，QJ 就會做出更大的葫蘆。77 下注可以讓對手跟注追這六張牌，或直接放棄。換成 AA，同樣的 Q 或 J 只會讓對方做出更差的葫蘆。這時反而希望把 QJ 留在底池裡，等對方中了再收費。',
-        '沿著同一張 KKK 再找一手沒成葫蘆的牌。SB 拿 T9o，確實有約 2.7 組會開到 3.5bb。假設小注能打掉大盲的 QJ，T high 直接贏下一個落後的池。換成 A9o，已經贏過 QJ，偶爾過牌還能讓它試著偷池。兩手都沒對，只有前一手特別需要對方棄牌更大的踢腳。這裡是比較下注的誘因，報表沒有指定哪手過牌。',
+        '沿著同一張 KKK 再找一手沒成葫蘆的牌。小盲拿 T9o，約有 2.7 組會開到 3.5bb。翻牌兩家都有三條，T 和 9 這兩張踢腳輸給大盲的 QJ。換成 A9o，光是第一張踢腳就已經贏了。小盲如果打 2bb，哪一手比較希望 QJ 棄牌？先記下你的答案，稍後再看 QJ 真的會不會棄牌。',
         '再看 5❤️4🔷3❤️。先不扣手牌，BB 有四組 76s 直接成順，SB 開到 3.5bb 的範圍一組都沒有。若 SB 拿 77，雖然擋掉其中兩組，也能靠 6 補順，但 BB 繼續時仍可能有順子、兩對、暗三條或強聽牌。從公共牌三條換成三連面，SB 整體平均 equity 從 55% 變成 52.46%，下注頻率卻從 98.13% 掉到 40.84%。這兩組數字都涵蓋整個範圍，77 本身要另外查。'
       ],chart:compare(blind,'family',['trips','pairHigh','pairLow','run'],'同一決策的 SB 整體 equity','eq')},
       {title:'大盲有六組 AA，小盲的 QQ 還能向哪些牌拿價值？',paragraphs:[
         '先把兩邊的位置換一次。拿 BB 的 AA 跟注，翻牌 KKK，確實很希望小盲拿 QQ、JJ 主動打。但你還有一整段拿 87s、76s 進來的牌。同一副牌，SB 拿 QQ，主要想讓較小的口袋對和想看轉牌的 A high 跟注。',
         '把兩邊翻前的行動攤開來看。AA 都有六組，輪到 QQ 就差很多。小盲的 QQ 全部開池，大盲的 QQ 卻有七成多在翻前就加回去了。若只盯著大盲還有 AA，就會低估小盲用第二、第三大的葫蘆下注的理由。',
-        '再固定小盲拿 Q❤️Q☘️，對手拿 A🔷9♠️。這手 A9o 約七成會跟。下一張只要是 A，對手就反超。若是 9，大盲反而做成能跟注的較小葫蘆。現在換成大盲拿 8❤️7❤️，轉牌無論中哪一張，都還是我們贏。這兩手都落後 QQ，讓它們免費看一張的代價卻不同。',
+        '再固定小盲拿 Q❤️Q☘️，對手拿 A🔷9♠️。大盲翻前拿 A9o 約七成會跟開池。下一張只要是 A，對手就反超。若是 9，大盲反而做成能跟注的較小葫蘆。現在換成大盲拿 8❤️7❤️，轉牌無論中哪一張，都還是我們贏。這兩手都落後 QQ，讓它們免費看一張的代價卻不同。',
         '還有一張容易漏算的 K♠️。它讓公共牌變成四條，A🔷9♠️ 能靠 A 踢腳贏 QQ，8❤️7❤️ 卻贏不了。保護的價值要連這種改比踢腳的轉牌一起看。',
         '實戰拿 QQ 打出去被加注，先把大盲翻前會慢打的 AA 和拿到最後一張 K 的組合補回來。這時再拿整組接近全打的頻率說服自己跟到底，就用錯了對手範圍。'
       ],chart:{label:'翻牌前，小盲開到 3.5bb 與大盲跟注的組數',unit:' 組',
@@ -57,6 +59,22 @@ export const textureCourse=[
         rows:['AA','QQ','87s'].flatMap(hand=>[
           ['SB · '+hand,handCombos('c30-SB',hand,'R3.5')],['BB · '+hand,handCombos('c30-BB-SB',hand,'C')]]),
         insight:'最強的口袋對兩邊都有，往下數一級，優勢就往小盲移。換成同花連張又反過來。公共牌三條和三連面，各自放大了其中一邊的優勢。'
+      }},
+      {title:'回到三張 K，哪手最常打 2bb？',paragraphs:[
+        '只看 K❤️K🔷K☘️ 這一張翻牌。底池 8bb，打 2bb 剛好四分之一池。小盲的 QQ 有約 73% 選這個尺寸，77 只有 23%。再看剛才的兩手三條，T9o 約三分之一打 2bb，A9o 只有 0.3%。',
+        '那 A9o 都在過牌嗎？它幾乎每次都打 4bb 或 6bb。拿 A 已經領先 QJ，對方還可能靠一張 Q 或 J 超車。要判斷打小能不能讓 QJ 放棄這個機會，得換到大盲的位置。'
+      ],chart:{label:'小盲開池，大盲跟注，KKK 上小盲打 2bb 的頻率',unit:'%',colors:'raise',
+        rows:['T9o','A9o','77','QQ'].map(h=>[h,pct(kings,a=>a.code==='R2',h)]),
+        insight:'每一列只看小盲拿這手牌時的選擇。沒打 2bb 的部分還包括其他尺寸。'
+      }},
+      {title:'T9 想讓 QJ 棄牌，打 2bb 夠不夠？',paragraphs:[
+        '不夠。面對這筆小注，大盲拿 QJs 跟約 68%，拿 QJo 跟約 75%，剩下的都加到 5.95bb。T9o 很希望打掉的兩張大踢腳，連一組都沒走。',
+        '反過來看 87s。這手原本輸給 T9o，卻有將近七成跟注。小盲拿 T9o 打 2bb 比過牌只多約 0.006bb，兩個選擇的收益很接近。下次拿到沒成葫蘆的牌，除了找能打掉的更大踢腳，也找一手會用更小踢腳跟注的牌。'
+      ],chart:{label:'面對小盲打 2bb，大盲拿這手牌會怎麼做？',unit:'%',colors:['fold','call','fold','call','fold','call'],
+        rows:['QJs','QJo','87s'].flatMap(h=>[
+          [h+' 棄牌',pct(smallLead,a=>a.code==='F',h)],[h+' 跟注',pct(smallLead,a=>a.code==='C',h)]
+        ]),
+        insight:'同一手牌的兩列合計不到 100% 的部分是加注。這裡只看 2bb，換成 6bb 要重新查。'
       }}
     ],
     rule:'盲位互打，先扣掉 SB 只會 limp 的牌。拿到成牌再想，對方下一張中對是反超，還是剛好能拿更差的牌跟注？',
@@ -161,7 +179,7 @@ export const textureCourse=[
     feedback:'三連 5.12%，單缺口 1.02%，低張散面只有 0.06%。但三組 equity 卻是 42.44%、42.59%、45.05%，順序剛好相反。',
     sections:[
       {title:'J❤️T🔷9❤️，LJ 有哪些底牌能成順？',paragraphs:[
-        'KQ 做 K high 順，Q8 做 Q high 順，87 做 J high 順。回頭查翻前，LJ 開池遇到 CO 3bet，KQs、87s 都會跟。公共牌沒有 K、Q、8、7，這兩種同花手牌各有四種花色可用。至於 Q8s，LJ 翻前會開到 2.3bb，但這份逐手資料沒列出它面對 3bet 的決策，這裡先不估跟進幾組。',
+        'KQ 做 K 高順，Q8 做 Q 高順，87 做 J 高順。這張翻牌沒擋到其中任何一張，每手同花牌都有四種花色。可是 LJ 開到 2.3bb，遇到 CO 加到 6.9bb，KQs、87s 各有四組跟注，Q8s 四組卻全部棄牌。不同花的 Q8o 連開池都沒有。三種順子裡，剛好少了中間那一種。',
         '再數暗三條。LJ 跟注時 JJ、TT、99 各約 0.97、2.11、5.39 組。公共牌各翻一張，六種口袋對組合只剩三種，假設各花色的跟注頻率相同，剛才的組合數各減半。雖然三種牌都能中暗三條，99 實際出現的機會卻比 JJ 高出好幾倍。',
         '相反地，8❤️6❤️3🔷 雖然能讓 99、TT 保持超對，兩張手牌卻做不出順子。LJ 拿 AA、KK、QQ 又都不會只跟這個 3bet。較高的平均 equity 未必代表能主動把池子打大的強牌也多。'
       ],chart:compare(run,'family',['run','gap1','small'],'LJ 面對 CO，先領打的比例')},
@@ -176,7 +194,14 @@ export const textureCourse=[
         '再看 LJ 的暗三條，對 CO 留的 JJ、TT 也都更多。可是換到最低的那一組 99，留下更多的反而是對 HJ。三種暗三條都能在公共牌成對時補葫蘆，遇到對手也中暗三條時，彼此的處境又不一樣。',
         '整組三連面還有 9、8、7 這樣的牌面。這時 KQ 連一對都沒有，99 卻成了最大的暗三條。比較兩份報表時，先指定一個翻牌，把能領打的理由說清楚，再換一個會讓理由失效的翻牌。只用 JT9 解釋全組，會漏掉這類反轉。'
       ],chart:calls('LJ 面對兩個 6.9bb 的 3bet，平跟留幾組？',runCalls,['CO','HJ'],['JJ','TT','99'],
-        'J、T、9 各翻一張時，三種口袋對都少一半組合。換到 987，只有 99 被扣，JJ 和 TT 都變成超對。把同一份翻前範圍套到不同翻牌，就能看出差別。')}
+        'J、T、9 各翻一張時，三種口袋對都少一半組合。換到 987，只有 99 被扣，JJ 和 TT 都變成超對。把同一份翻前範圍套到不同翻牌，就能看出差別。')},
+      {title:'Q8s 在 JT9 能贏 87s，為什麼翻前反而不跟？',paragraphs:[
+        '先把翻牌收起來。面對 CO 的 6.9bb，LJ 再補 4.6bb 去看翻牌，拿 Q8s 比棄牌少約 0.15bb，拿 87s 卻多約 0.26bb。改成 HJ 加注，兩手仍然一手棄、一手跟。',
+        '想想下一次發 6、5、4。這時 87 已經是最大順，Q8 卻還缺一張 7。翻前跟注要把所有可能的翻牌和後續打法一起算進去。到了 JT9，再把上一個決定已經棄掉的 Q8s 算進來，就會多算四組順子。'
+      ],chart:{label:'LJ 面對 6.9bb，跟注比棄牌多拿多少？',unit:'bb',
+        rows:['KQs','Q8s','87s'].flatMap(h=>runCalls.map((id,i)=>[h+' 對 '+['CO','HJ'][i],gap(id,h,'C','F')])),
+        insight:'從 LJ 面對 3bet 這一步比較。先前開池的 2.3bb 已經進了底池，兩個選擇都不用再扣一次。'
+      }}
     ],
     rule:'遇到低頻領打，先找哪些強牌容易被反超，值得搶先收費。接著查實際領打的組合，別把約 5% 的整體頻率套成所有順子都打。',
     transfer:'3b 的人改坐 HJ，尺寸一樣，LJ 的三連面領打會消失嗎？',

@@ -1,5 +1,5 @@
 import {deal,across,among,shift,size,compare} from './final-open-evidence.js';
-import {draw,step,both,one,tables,edge,jam,limp} from '../final/prize-open-evidence.js';
+import {draw,step,both,one,tables,edge,limp} from '../final/prize-open-evidence.js';
 import {ev,combos} from '../final/seat-evidence.js';
 
 const blinds=[17598,17608,17127,17139,17148,17146].map(n=>draw(n,'SB'));
@@ -144,7 +144,7 @@ export const deepOpeners=[
     ],
     transfer:'如果把第一桌 21bb 的 QTo 換成 QJo，會和 QTo 一樣幾乎全棄嗎？',
     resolution:'QJo 每次都開。T 改成 J 只換了一張牌，十二組開池就從約 0.36 組回到完整的十二組。',
-    rule:'範圍少了很多組，要分清楚這手本來組數多，還是真的每一組開錯都很貴。前者用花色數量核對，後者看動作 EV 差。',
+    rule:'範圍裡少了一手牌，先數它有幾種花色組合，再看開池比棄牌少多少 EV。少掉的組合多，未必表示每次開池的損失大。',
   }),
   deal('hundred','4c3c',[back[4],first[0],...back.slice(0,4),...first.slice(1)],{
     title:'最大碼有 100bb，43s 打不打，還要看誰已經棄牌？',
@@ -172,7 +172,7 @@ export const deepOpeners=[
       ],'第一桌這三席的 A9o 開到 2bb 都和棄牌差不到 0.0002，比例容易受收斂誤差影響。換桌也換了其他座位，不能全歸給最大碼。','%','raise'),
       step('拿到 44，跟著 50bb 那疊籌碼走',[
         '第一桌 50bb 的 UTG+1，身後只有 CO 的 100bb 比你深，44 全棄。第二桌輪到 50bb 的 LJ，身後沒有人比你深，44 每次開到 2bb。',
-        '開到 2bb 的 EV 從比棄牌低約 0.0031，變成高約 0.0006。這次頻率變化很大，拿錯動作卻不貴。再換成 100bb 的 UTG，44 一樣從一般賽全棄變成 PKO 每次打。',
+        '開到 2bb 的 EV 從比棄牌低約 0.0031，變成高約 0.0006。這次開池頻率相差很大，選錯動作的損失卻很小。再換成 100bb 的 UTG，44 一樣從一般賽全棄變成 PKO 每次打。',
       ],'這三席的 44，從一般賽到 PKO 的入池率',tables([back[1],first[2],first[0]],['前位 50','LJ 50','UTG 100'],undefined,'44'),'兩個 50bb 坐在不同位置。100bb 已棄牌的那一桌，50bb 是還能行動的人中最深的。','%','raise'),
       step('如果你手裡只剩最短那疊',[
         '第一桌 UTG 20bb，只有一個比你短的對手，就是小盲 15bb。第二桌那位 15bb 改坐 HJ，現在輪到他開池，誰都比他深。兩席的 JTs 在 PKO 都每次打，J9s 卻都不打。',

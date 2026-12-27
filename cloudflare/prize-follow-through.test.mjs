@@ -54,3 +54,48 @@ test('BB can reshove K6o/K7o over the 16bb sizing but folds both when the button
   assert.equal(nodes[last].hands.KJs,undefined);
   assert.equal(nodes[last].hands.AKo.ev[1],4.06517);
 });
+
+test('180 left, the 4bb route lets A2o stop for six more against the button unlike KJo',()=>{
+  const last='response-9524-four-last';
+  lesson('approach-far-late-ace','response-9524-R4-BB','response-9524-R4-BTN',
+    last,'cold-9524-BTN-BB','cold-9524-BTN-back');
+  const sb=nodes[last];
+  assert.equal(sb.pot,16);
+  assert.deepEqual(Object.keys(sb.hands).filter(h=>sb.hands[h].freq[0]>0),['A2o']);
+  assert.equal(sb.hands.A3o,undefined);
+});
+
+test('BB slowplays aces as the small blind raises a limp, despite shoving all the queens',()=>{
+  const row=lesson('blind-last-pair','response-10246-final','response-11623-final','response-11617-final');
+  assert.deepEqual(row(0),[100,0,100,0,100,0]);
+  assert.deepEqual(row(1),[.49455,.25785,.33265]);
+  assert.deepEqual(row(2),[68.94,66.98,67.45]);
+  assert.deepEqual(row(3),[7.76,2.03,7.77,5.25,8.44,5.33]);
+  assert.deepEqual(row(4),[-2.85209,-3.89251,-2.90681,-3.78189,-2.55528,-3.47147]);
+  assert.deepEqual(row(5),[25.25,26.6,26.22,29.44,26.59,28.54]);
+  assert.deepEqual(row(6),[84.13,41.79,89.68,75.21]);
+  assert.deepEqual(row(7),[50.95,49.1,49.74]);
+  assert.deepEqual(row(8),[1.22883,1.05991,1.30185]);
+});
+
+test('AJo and AKo use different card removal yet both put SB to the test for six more after BB folds',()=>{
+  const id='response-9524-R4-BTN';
+  const n=nodes[id],index=n.actions.findIndex(a=>a.code==='R10');
+  for(const h of ['AJo','AKo'])assert.equal(n.hands[h].freq[index],1,h);
+  assert.ok(n.hands['66'].freq[index]<.2);
+});
+
+test('a nine blind three-bet leaves a different all-in price than an iso to three even with the same blind stacks',()=>{
+  const row=lesson('blind-last-deuces','response-11617-eighteen','response-11617-eighteen-final','response-11617-ten','response-11617-final');
+  assert.deepEqual(row(0),[0,100,0,100,0,99.29]);
+  assert.deepEqual(row(1),[4.14,1.35,2.36,.58]);
+  assert.deepEqual(row(2),[31,25,14.5,28]);
+  assert.deepEqual(row(3),[65.05,39.94,68.5,48.2]);
+  assert.deepEqual(row(4),[34.51,38.86,25.1,22.27]);
+  assert.deepEqual(row(5),[6.92,12.27,5.62,8.5]);
+  assert.deepEqual(row(6),[-.07162,1.02261,-.16065,.40454]);
+  assert.deepEqual(row(7),[48.2,47.63,22.27,20.44]);
+  assert.deepEqual(row(8),[.40454,-.06319]);
+  assert.deepEqual(row(9),[23.5,16]);
+  assert.deepEqual(row(10),[-1.25481,-.36028,.58681,4.16183]);
+});

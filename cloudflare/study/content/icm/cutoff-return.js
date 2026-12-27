@@ -152,7 +152,7 @@ export const cutoffReturn=[
     resolution:'先重算 KQs 和 ATs 的差距。兩手碰到中對都還有兩張高牌，ATs 原本能靠大踢腳拿價值的機會卻少了。至於 KQs 能不能跟注全下，仍要看其餘推牌和當時的獎金風險。',
   },
   {
-    id:'cutoff-return-wheel',title:'同樣能擋 AA，A5s 還常推，A4s 怎麼有一半要蓋？',
+    id:'cutoff-return-wheel',title:'同樣能擋 AA，A5s 還常推，A4s 怎麼有一半會棄牌？',
     focus:'A4s',tags:[...tags,'非對稱碼量','24bb','A4s','A5s','阻擋牌'],
     approachStudy:'approach/near/CO-reply-2-6/152/A4s/call/180',
     pressurePreset:{track:'near',remaining:152,hero:4,villain:7},

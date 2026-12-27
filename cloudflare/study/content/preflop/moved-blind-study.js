@@ -119,7 +119,7 @@ const queen={
     ],chart:chart('拿著同一手 Q6，小盲直接推比補盲多賺多少？',()=>
       reordered(queens,pushOverLimp),
       '全下比例變化最大的 Q6s，推和補盲的 EV 最多只差 0.004bb。正負值靠近零時，順序也可能受收斂誤差影響。',null,'bb')},
-    {title:'大盲拿比你大的 Q，會跟到底嗎？',paragraphs:[
+    {title:'大盲拿踢腳比你大的 Q，會跟注全下嗎？',paragraphs:[
       '只看第二桌，這桌有大盲面對全下的回應。你推到 17bb，大盲還要跟 16bb，最後是 35bb。他需要約 45.71% 權益。原解裡，Q7s、Q8s 都棄牌，Q9s 卻每次跟。',
       '你拿 Q♠️6♠️，擋掉 Q♠️8♠️，對另外三組 Q8s 只有約 35.32% 權益。能讓這些踢腳更大的 Q 棄牌，對你很有利。對方拿 T9o 也會棄，但這次你原本就有約 57.62% 權益。',
       '大盲做決定時不知道你是 Q6s。他要對付的是你會推的整段牌，裡面還有每次都推的 ATo、22。大盲用 Q9s 跟注比棄牌多約 0.11bb，Q8s 卻少約 0.39bb。'
@@ -146,7 +146,7 @@ const queen={
 
 const fourLeft='br-as20-BTN-F-R2',allFour='br-as20-BTN-F-R4';
 const smallOpen=nodes[fourLeft].parent;
-const examples=['22','54s','AA'];
+const examples=['22','54s','AA','72s'];
 const million=(id,code)=>Math.round(1e6*nodes[id].actions.find(a=>a.code===code).freq);
 const weights=(id,h,code)=>versus(id,h,code).kept.map(({name,w})=>[name,round(w,4)]);
 
@@ -161,7 +161,7 @@ function flatPrices(){
 
 const deuces={
   id:'moved-blind-deuces',title:'大盲只剩 4bb，22 有六成半推回去，平跟怎麼還多賺一點？',
-  focus:'22',holding:'2s2d',tags:[...tags,'4bb','22','54s','3bet jam'],
+  focus:'22',holding:'2s2d',tags:[...tags,'4bb','22','54s','72s','3bet jam'],
   nodeIds:[fourLeft,allFour,smallOpen],focusByNode:{[smallOpen]:'43s'},
   intro:'8 人桌，你在大盲，起手 4bb，拿 2♠️2🔷。棄到有 14bb 的小盲，他開到 2bb。你可以補 1bb 看翻牌，也可以把最後 3bb 推進去。',
   question:'照原解的比例，22 約有 65% 推回去。實戰每三次只平跟一次，能把這手牌打好嗎？',
@@ -193,20 +193,20 @@ const deuces={
       '原解裡的 22 有三成多平跟，54s 幾乎都平跟，AA 才每次推。這條線有大盲的選擇，沒有小盲面對反推的跟注明細。剛才假設他全跟，不能倒過來當成實際反應。'
     ],chart:chart('小盲只開到 2bb，大盲平跟或推回去的比例',()=>
       examples.flatMap(h=>[[h+' 跟',rate(fourLeft,'C',h)],[h+' 推',rate(fourLeft,'RAI',h)]]),
-      '54s 還有 0.15% 棄牌。這個局面只有 45 類手牌有逐手明細，未列出的手牌不能當作都棄牌。',['call','jam','call','jam','call','jam'])},
+      '這裡只列跟注和推到 4bb。54s 還有 0.15% 棄牌，72s 則有 1.41% 棄牌。',examples.flatMap(()=>['call','jam']))},
     {title:'哪一手更值得留下最後 2bb？',paragraphs:[
       '22 平跟和推比棄牌分別多賺 0.50289bb 和 0.49940bb。平跟還多約 0.0035bb，反而用得較少。這條線極少出現，收斂誤差就可能影響兩個動作的排名。',
       '換成 5♠️4♠️，平跟比推多約 0.045bb。假設翻牌 A♠️3♠️2🔷，你已經有順子，還有機會做成同花順。若是 K❤️9🔷8☘️，連一對都沒有，也沒有機會在這手做成同花。兩張翻牌上，你剩下的 2bb 可以有不同用法。',
       '這兩張翻牌只示範有後手時還能選。實際哪一張貢獻多少 EV，不能從翻前這張表拆出來。要是小盲願意拿 TT、QQ 跟到底，拿 AA 的大盲直接推就能向這兩手牌拿滿價值。'
-    ],chart:chart('大盲從平跟改成推到 4bb，三手牌的 EV 各差多少？',()=>
+    ],chart:chart('大盲從平跟改成推到 4bb，四手牌的 EV 各差多少？',()=>
       examples.map(h=>[h,gap(fourLeft,h,'RAI','C')]),
-      '22 和 54s 都是平跟的數字略大，AA 的符號卻翻過來。比較的是兩個入池動作，零代表它們一樣賺。',null,'bb')},
+      '72s 平跟比推多約 0.104bb，差距比 22 和 54s 都大。四手裡只有 AA 推比跟更賺。',null,'bb')},
     {title:'回到更常見的直接全下',paragraphs:[
       '小盲如果一開始就推到 4bb，你在大盲拿 22 每次都跟，比棄牌多約 1.35bb。這次對方整段牌都換了。只扣掉兩家撞牌的組合，22 估計能分回的底池從剛才的約 38% 升到約 49%。',
       '拿 54s 也每次跟，多賺約 0.35bb。剛才對 2bb 幾乎不想推的那手牌，這次很樂意跟注全下。雖然你兩次都可以再投入 3bb，只有前一次能選擇先跟 1bb。'
     ],chart:chart('小盲直接推滿 4bb，大盲跟注全下比棄牌多賺多少？',()=>
       examples.map(h=>[h,gap(allFour,h,'C','F')]),
-      '這次大盲的三手牌全都跟注，數字只取原解。沒有把小盲先開到 2bb 的手牌混進來。','call','bb')}
+      '這次 72s 約 99.99% 跟，跟注卻只比棄牌多約 0.006bb。對上少見的 2bb 開池，平跟比棄牌多約 0.191bb。','call','bb')}
   ],
   transfer:'大盲只剩 4bb，拿 54s。兩次都把最後 3bb 打進去，為什麼只能有一次叫跟注全下？',
   resolution:'小盲開到 2bb，你再放 3bb 是加到 4bb，還要等他決定是否跟注。小盲自己先推到 4bb，你補 3bb 才是跟注全下，這次不用再等他行動。',

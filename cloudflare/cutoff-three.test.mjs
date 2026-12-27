@@ -57,3 +57,15 @@ test('with 99, beating the small blind much more often is mainly a side pot gain
   assert.deepEqual(r[6],[7.43,4.54,14.26]);
   assert.deepEqual(r[7],[19.89,23.19,21.25]);
 });
+
+test('next to the bubble, covered queens have more than the chip price at both tables but only call in PKO',()=>{
+  const r=read('queen','response-11943-last','QQ');
+  assert.deepEqual(r[0],[100,100,0,100]);
+  assert.deepEqual(r[1],[.1,.12,.77,.51]);
+  assert.deepEqual(r[2],[69.61,69.77,43.11,44.58]);
+  assert.deepEqual(r[3],[8.72,11.86,9.47,10.54]);
+  assert.deepEqual(r[4],[42.28,43.83,1.77,1.62,55.95,54.55]);
+  assert.deepEqual(r[5],[.83582,2.81759,-.64055,.99864]);
+  assert.deepEqual(r[6],[3.52,6,.97,2.23,.23,5.65]);
+  assert.deepEqual(r[7],[.99864,-.44991,-.44182,-1.14089]);
+});

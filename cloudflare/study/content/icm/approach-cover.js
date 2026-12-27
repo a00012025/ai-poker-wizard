@@ -94,7 +94,7 @@ export const approachCover=[
     tags:['翻前','ICM','泡沫','UTG','BB','3bet','QQ','K8o'],
     focus:'QQ',pressurePreset:{track:'near',remaining:152,hero:7,villain:0},
     nodeIds:[vsUTG[4],...vsUTG.slice(0,4),...utg],
-    intro:'大盲 34bb，UTG 只有 22bb。你看了一陣子，發現他進錢圈前越開越緊。現在他又開到 2bb，其他人都蓋了。直覺上，大盲應該跟著收緊，至少先把那些踢腳不夠大的 K 蓋一蓋。',
+    intro:'你在大盲有 34bb，UTG 只有 22bb。你看了一陣子，發現他進錢圈前越開越緊。現在他又開到 2bb，其他人都棄牌了。你可能會想跟著收緊，先放棄那些踢腳不夠大的 K。',
     question:'如果整桌最短的 UTG 已經只剩不到一成的牌會開，大盲還能靠什麼多跟？',
     feedback:'先把兩種平跟拆開。拿 K8o 最想知道的是多投 1bb 划不划算。拿 QQ 要比較的，則是多投到 6bb，還能讓哪些比自己差的牌繼續。',
     sections:[

@@ -152,7 +152,9 @@ test('the two 160-player sizes are separate, and the weak kings only leave after
 test('A2o leads the four-blind reraise at 18 percent, but its 86 percent use does not describe that range',()=>{
   assert.deepEqual(figures('ace'),[
     [0,4.37,86.38,57.52,10.12],[.00648,-.00358,-.01203,-.00393],
-    [10.37,.05,5.99,6],[27.44,35.71,35.59,30.88],[-.00911,.00343,.01985,-.02784],
+    [10.37,.05,5.99,6],[27.44,35.71,35.59,30.88],[.03725,.03862,.09844,-.01567],
+    [9.15,8.75,48.67,55.44,8.74,42.59],
+    [-.06099,.30641,.86749,3.67609,5.39253],[-.00911,.00343,.01985,-.02784],
   ]);
   const sb=nodes['od-9524-BTN-SB'];
   assert.equal(sb.actions[2].code,'R4');

@@ -11,6 +11,7 @@ import {replyMass} from '../turn/turn-responses.js';
 const roots=['lj','hj'].map(s=>'srp35-'+s+'-bb-9h7h3d-X');
 const line=tail=>roots.map(id=>id+'-vs-'+tail);
 const small=line('R1p95-vs-R5p2'),mid=line('R3p25-vs-R7p35');
+const reraised=small.map(id=>id+'-vs-R10p6');
 const parent=id=>nodes[id].parent;
 const seat=id=>nodes[id].actor==='BB'?nodes[parent(id)].actor:nodes[id].actor;
 const rows=(ids,hands,read)=>ids.flatMap(id=>hands.map(h=>[seat(id)+' '+boardText(h),read(id,h)]));
@@ -148,13 +149,13 @@ const seven=lesson('seven',mid[1],top[1],'73s',{
 
 const sets=['3s3c','7s7d','9s9c'];
 const back=lesson('return',small[0],sets[0],'J9s',{
-  tags:['33','77','99','暗三條','再加注'],more:[...mid,'c35-LJ','c35-HJ'],
+  tags:['33','77','99','暗三條','再加注'],more:[...mid,...reraised,'c35-LJ','c35-HJ'],
   title:'只打了 1.95bb 就被加注，暗三條現在要不要再加一次？',
   intro:'35bb，你在 LJ 拿 3♠️3☘️ 開到 2.2bb，大盲跟。翻牌 9❤️7❤️3🔷，大盲過牌，你往 5.9bb 的底池打 1.95bb，他加到 5.2bb。你翻到最小的暗三條，現在輪到你再做一次決定。',
   question:'底池有 13.05bb。你只補 3.25bb，還是加到 10.6bb？如果第一注多打了 1.3bb，答案會一樣嗎？',
   feedback:'這手 33 在 LJ 每次都再加到 10.6bb。改成先打 3.25bb、遇到 7.35bb，卻每次都跟。要看清楚其中的差別，先確認這手有多少次真的走到這個價格。',
   transfer:'只看 33 和 77，大盲用來加到 5.2bb 的頂對一樣多。那為什麼不能斷定兩手都該再加注？',
-  resolution:'換成 77，大盲少了許多一對 7，卻又能拿 33。他能跟上再加注的牌，和你慢打可以留下的牌一起變了。只數頂對，分不出兩手跟注的價值。',
+  resolution:'換成 77，大盲少了許多一對 7，卻又能拿 33。光看對 LJ 願意跟到 10.6bb 的一對 7，就從 9.87 組降到 3.40 組。要比較跟注和再加注，不能只數頂對。',
   rule:'當兩種跟注價格看似相近，先算跟完底池有多大、雙方各剩多少。接著從對手的加注裡找出會受你手牌影響的一對、兩對和暗三條。',
   sections:[
     step('先別把「每次再加注」記成暗三條的標準打法',[
@@ -196,13 +197,20 @@ const back=lesson('return',small[0],sets[0],'J9s',{
       '舉例來說，大盲拿 3♠️3☘️，遇到 LJ 這一注有近九成會加到 5.2bb。你若拿 77，他有暗三條，你有更大的暗三條。就算現在只跟，你仍有機會遇到願意繼續打大底池的強牌。',
       '現在願意加到 5.2bb 的一對，未必還肯跟到 10.6bb。要比較慢打和再加注，不能把剛才數過的頂對全部當成會再跟一注的牌。'
     ],'大盲加到 5.2bb，有多少手是一對 7？',()=>remaining(small,sets,onePair('7')),
-      '這裡只算大盲已做的過牌加注。哪些一對 7 會跟這 5.4bb，得看大盲面對 10.6bb 的回應。',' 組'),
-    step('最後檢查一個容易想到的理由',[
+      '這裡只算大盲已做的過牌加注。先記下 LJ 拿 33 時的 9.95 組，稍後再看有多少組會補 5.4bb。',' 組'),
+    step('如果是擋到同花聽牌，組數應該怎麼變？',[
       '「33 更怕被追成同花，所以要趕快加注。」拿這句話解釋這三手，有個可以馬上驗證的地方。你選的三組暗三條，手上都沒有紅心。',
       '對同一個位置，大盲能拿來加到 5.2bb 的兩張紅心組數完全沒變。這些聽牌在整個加注範圍裡所占的比例倒是不同，因為 99 擋掉了更多頂對。',
       '下次看到三手強牌採取不同打法，先數到底少了哪種牌。剛才真正被擋掉的，是許多已經有一對的對手。'
     ],'面對不同暗三條，大盲有多少兩張紅心加到 5.2bb？',()=>remaining(small,sets,hearts),
-      '比較同一位開池者的三列。換到 HJ，大盲的加注範圍本來就不同。',' 組')
+      '比較同一位開池者的三列。換到 HJ，大盲的加注範圍本來就不同。',' 組'),
+    step('加到 10.6bb，剛才的一對 7 還在嗎？',[
+      '你坐 LJ，拿 3♠️3☘️。大盲先前用來加注的一對 7 約有 9.95 組。現在他要多補 5.4bb，其中約 9.87 組選擇跟注。你改拿 7♠️7🔷，只剩 3.40 組會跟。少掉的六組多，幾乎全是願意再付這一注的對手。',
+      '換你坐 HJ，拿同樣的 33。大盲原本有 8.48 組一對 7，約 6.90 組跟注，還有 1.41 組棄牌，剩下的又加回來。兩桌補的金額一樣，不能把對 LJ 幾乎全跟的比例直接套給 HJ。',
+      '再看 99。你沒有拿走 7，大盲願意用第二對跟注的組數跟你拿 33 時完全相同。可是這次你擋掉了大批一對 9。只靠第二對的跟注，也解釋不了三組暗三條的全部差別。'
+    ],'大盲拿一對 7，多少組跟到 10.6bb？',
+    ()=>rows(reraised,sets,(id,h)=>round(replyMass(id,h,'C',onePair('7')),3)),
+      '先固定開池者手上的兩張牌，扣除撞牌後，再按大盲每個花色組合的跟注頻率加權。LJ 拿這組 99 只有 0.2% 加到這裡。',' 組','call')
   ]
 });
 
@@ -262,7 +270,7 @@ const kingHeart=lesson('kings',small[1],kings[1],'86s',{
   ]
 });
 
-const jams=mid.map(id=>id+'-vs-RAI'),reraised=small.map(id=>id+'-vs-R10p6');
+const jams=mid.map(id=>id+'-vs-RAI');
 function lastBet(slug,pair,h,focus,{tags,...body}){
   const openers=pair.map(parent),raises=openers.map(parent);
   const focusByNode=Object.fromEntries(openers.map(id=>[id,focus]));

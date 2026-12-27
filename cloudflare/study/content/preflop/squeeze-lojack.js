@@ -96,7 +96,7 @@ const compareQueens=f=>queens.map(h=>[h,f(h)]);
 const facing=(classes)=>compareQueens(h=>percent(holdingShares(flat(onButton),h[0]+'sQs',x=>classes.includes(x)).either));
 
 const king=withSqueezeStudy({
-  id:'squeeze-lojack-king',title:'AQs 推 40bb 比 KQs 更賺，怎麼全下的每次都是 KQs？',
+  id:'squeeze-lojack-king',title:'AQs 推 40bb 比 KQs 更賺，為什麼 AQs 平跟，KQs 卻每次都推？',
   nodeIds:focusIds(onButton,[40]),focus:'KQs',holding:'KsQs',
   tags:[...tags,'40bb','AQs','KQs','阻擋效應'],
   intro:'UTG 開到 2.3bb，LJ 跟注，其餘的人棄牌到 BTN。你在 BTN 拿 K♠️Q♠️，會想直接推 40bb 嗎？如果只把 K♠️ 換成 A♠️ 呢？',

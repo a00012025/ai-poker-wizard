@@ -4,6 +4,7 @@ import {familyBoards} from '../../family-compare.js';
 import {handClass} from '../../hand-classes.js';
 import {jointDeal} from '../../deal-mass.js';
 import {suitDecision} from '../../suit-decisions.js';
+import {fixedReply} from '../turn/turn-responses.js';
 
 const ace='Ad6s2h',hearts='Ah6d4h',rainbow='Ks7d2h',spades='Ks7s2s';
 const jack='Jd5h3h',nine='9h7h3d',queens='QhQd6h',eights='Jh8h8d';
@@ -13,6 +14,7 @@ const iso=board=>'iso-'+board;
 const open=board=>'c30-SB-'+board;
 const bb=id=>id+'-X';
 const aceReply=open(ace)+'-B',heartsReply=open(hearts)+'-vs-R2';
+const kingReplies=[iso(broad),open(broad)].map(id=>bb(id)+'-vs-R2');
 const round=(v,d=2)=>+v.toFixed(d);
 const pct=v=>round(100*v);
 const index=(id,code)=>nodes[id].actions.findIndex(a=>a.code===code);
@@ -310,7 +312,7 @@ export const flopBlindLessons=[
       ].flatMap(([label,match])=>[['T♠️T❤️','TsTh'],['T♠️T☘️','TsTc'],['9☘️8☘️','9c8c']].map(([name,c])=>
         [name+' · '+label,against(open(low),c,match)])),
         '小盲拿 TT 時，大盲的 9☘️8☘️ 同時算在兩張梅花和順子裡，兩段機率不能直接相加。')},
-      {title:'打滿池和全下，哪個錯誤更貴？',paragraphs:[
+      {title:'打滿池和全下，哪個錯誤比較嚴重？',paragraphs:[
         'T♠️T❤️ 推比過牌多賺約 0.14bb，但打 8bb 已經能多賺 0.135bb。T♠️T☘️ 幾乎都打 8bb，推仍然比過牌好，只比打滿池少約 0.022bb。這兩組想主動下注拿價值的理由很接近。',
         '拿 9☘️8☘️，打滿池就已經比過牌少賺約 1.4bb，直接推更少了約 2.66bb。小盲過牌後，大盲整體有約一半會下注。留給對手自己把錢放進來，是最大順不用急著收掉底池的一個理由。',
       ],chart:chart('小盲打滿池或全下，相對過牌的 EV',()=>[
@@ -324,6 +326,7 @@ export const flopBlindLessons=[
   }),
   lesson('iso',trips,broad,'ip','AhAd',{
     id:'blind-flop-kings',title:'KKK 上拿葫蘆大多過牌，只有三條的 AQ 卻每次都打？',
+    focusByNode:Object.fromEntries(kingReplies.map(id=>[id,'QJo'])),
     tags:['三條面','葫蘆','阻擋效應','隔離加注','AA'],
     intro:'30bb，小盲補，大盲拿 A❤️A🔷 加到 3.5bb，小盲跟。翻牌 K❤️K🔷K☘️，小盲過牌。現在底池 8bb，大盲有 K 帶 A 的葫蘆。只怕對手有最後一張 K♠️，卻有約 85% check back。',
     question:'如果對手拿 KQo，和拿一手小 A，哪一種牌比較怕你下注？',
@@ -353,15 +356,26 @@ export const flopBlindLessons=[
         '只留下第一張 K❤️，另兩張換成 T🔷5❤️，AA 和 AQ 用同一尺寸的優劣就對調了。',null,'bb')},
       {title:'讓 K 變回一張可能跟注的頂對',paragraphs:[
         '在 K❤️T🔷5❤️，小盲拿 KQ，現在輸給 AA，卻領先 AQ。固定大盲是 A❤️A🔷，小盲過牌以後，約 13% 只中一對 K，另有約 17% 只中一對 T。AA 終於有不少次好牌可以找。',
-        '小盲拿 QJ 則兩端都能成順，免費來一張 9，就能反超 AA。大盲打 2bb，除了向對子拿價值，也能讓聽牌跟注一點。這是可能的收益來源，對手會用哪些牌會跟注，還得看面對下注的解。',
+        '小盲拿 QJ 則兩端都能成順。你拿走兩張 A，還有兩張 A、四張 9 能讓他在轉牌反超。你若在 8bb 的底池打 2bb，他會怎麼選？再跟剛才的 KQ 比一比，哪手比較願意只跟注？',
         '若大盲翻前只跟開池，這手 AA 在 KT5 遇到小盲過牌也打到約 93%，換成 KKK 卻只打 8%。至於兩盲都只放 1bb 的那桌，翻牌換了，大盲仍然帶不進來任何一組 AA。',
       ],chart:chart('兩張翻牌都等到小盲過牌，大盲各打多少？',()=>[trips,broad].flatMap((b,i)=>[
         [(i?'KT5 ':'KKK ')+'A❤️A🔷',bet(bb(iso(b)),'AhAd')],
         [(i?'KT5 ':'KKK ')+'A♠️Q☘️',bet(bb(iso(b)),'AsQc')]]),
-        'KKK 上會讓 AA 輸掉整池的 K，到了 KT5 多半是 AA 的願意跟注的牌。這手 AA 的主要尺寸也改成 25% 底池。','raise')},
+        'KKK 上一張 K 就能贏 AA，到了 KT5，只有一對 K 的牌反而會讓 AA 拿到價值。這組 AA 在 KT5 最常打四分之一池。','raise')},
+      {title:'向頂對拿價值，為什麼幾乎看不到 KQ 跟注？',paragraphs:[
+        '你拿 A❤️A🔷，在翻前自己隔離加注的這桌，翻牌過到你有 54.4% 會打 2bb。小盲拿 QJ 約 87% 會跟，拿 KQ 卻連 1% 都不到。先別以為頂對這麼容易打掉。',
+        '小盲的 KQ 有約 56% 加到 5.95bb，還有約 44% 加到 8.6bb，棄牌不到 0.1%。你想留下的弱牌，有時候會自己加注。換成剛好一對 T，小盲有約 97% 只跟，這種牌反而很少加回來。',
+        '改成小盲開池、大盲平跟。你拿這組 AA 有 70.2% 打 2bb。這次小盲的 QJ 跟注降到約七成，其餘幾乎都加注。兩桌都是 QJ，花色組成卻不同。小盲跟隔離加注那桌，過牌範圍裡還有約 2.36 組 QJs。小盲開池這桌，走到這裡的 QJ 全是不同花。'
+      ],chart:chart('KT5 上小盲過牌，大盲拿 A❤️A🔷 打 2bb，小盲只跟的比例',()=>[
+        ['QJ',c=>handClass(c).startsWith('QJ')],
+        ['KQ',c=>handClass(c).startsWith('KQ')],
+        ['一對 T',c=>c.includes('T')&&!c.includes('K')&&!c.includes('5')&&c[0]!==c[2]]
+      ].flatMap(([label,keep])=>kingReplies.map((id,i)=>[
+        label+(i?' 小盲開池':' 大盲加注'),pct(fixedReply(id,'AhAd',keep).call.share)
+      ])),'每列只看小盲拿到指定手牌，已經過牌又遇到 2bb 的情況。先扣掉大盲的兩張 A，再按各組合走到這一步的分量加權。','call')},
     ],
     transfer:'KKK 拿 AQ，是不是一定要打到 6bb？',
-    resolution:'換成 4bb 比過牌多約 0.98bb，甚至略高於 6bb。兩種尺寸只差不到 0.01bb，可能受收斂誤差影響。真正昂貴的是拿 AQ 也跟著 AA 過牌。',
+    resolution:'換成 4bb 比過牌多約 0.98bb，甚至略高於 6bb。兩種尺寸只差不到 0.01bb，可能受收斂誤差影響。拿 AQ 也像 AA 那樣過牌，才會少賺將近 1bb。',
     rule:'手上有幾乎不怕被反超的強牌，先找對手第二強的那批牌。若它們翻前已經離開，反而可以等一張會幫對手改善的牌。',
   }),
 ];

@@ -3,6 +3,7 @@ import test from 'node:test';
 import {articleById} from './study/catalog.js';
 import {lessonStudy} from './study/lesson-study.js';
 import {riverData} from './study/river-study.js';
+import {suitDecision} from './study/suit-decisions.js';
 import nodes from './study/data.js';
 
 const iso='iso-Jh9d7c-X-vs-R2-C-',open='c30-SB-Jh9d7c-X-vs-R2-C-';
@@ -61,6 +62,21 @@ test('the same QTo checks back or bets a quarter, and a river queen can lose to 
   assert.deepEqual(r.map(rows=>rows.find(x=>x[0]==='Qs')[1]),[0,-1,1,0]);
   assert.deepEqual(values(s[4]),[2.82,1.97,12.62,14.39,0,.8]);
   assert.deepEqual(values(s.at(-1)),[-.117,.114]);
+});
+
+test('after betting 3bb with QT, distinguish raises by weaker Tx from raises per full checked range',()=>{
+  const lesson=articleById.get('blind-jack-queen-ten').lesson;
+  for(const [line,freq] of [[iso,0],[open,.976]]){
+    const id=line+'8s-X',price=id+'-vs-R3';
+    assert.ok(lesson.nodeIds.includes(price));
+    assert.equal(nodes[price].actor,'SB');
+    assert.equal(nodes[price].pot,15);
+    const i=nodes[id].actions.findIndex(a=>a.code==='R3');
+    assert.equal(suitDecision(id,'QdTh').freq[i],freq);
+  }
+  const s=lesson.sections.at(-2);
+  assert.deepEqual(values(s),[50.67,45.38,49.32,54.61,6.23,7.86]);
+  assert.match(s.paragraphs.join(''),/假設|假如/);
 });
 
 test('on a deuce the same KJ has similar raw equity but faces different sets, straights and sizes',()=>{
@@ -251,7 +267,9 @@ test('J9 blocks fewer calls from 87 than J7, and removing those calls makes a cl
   assert.deepEqual(values(s[4]),[86.36,90.91,90.91,86.36]);
   assert.deepEqual(values(s[5]),[10.28,-5.095,5.185,5.146]);
   assert.deepEqual(values(s[6]),[23.95,31.182]);
-  assert.deepEqual(values(s[7]),[5.185,4.822,5.146]);
+  // Keep the same check-raise range. Calling only Tx is a different
+  // adjustment from removing 87 alone, even though both favor a flat.
+  assert.deepEqual(values(s[7]),[5.185,4.822,4.637,5.146]);
   assert.deepEqual(values(s[8]),[-1.704,-.718,.039,-.043]);
 });
 

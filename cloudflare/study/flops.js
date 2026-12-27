@@ -1,3 +1,4 @@
+import {families} from './board-preview.js';
 import {flopCss} from './flop-style.js';
 import {share} from './share.js';
 import {boardText,inlineCards} from './notation.js';
@@ -5,11 +6,7 @@ import {percent as shortPct} from './comparison-insights.js';
 import {fineRate,rareRaiseNote} from './report-warning.js';
 import {depths,positions,get,captions,comparison,studyCaption,boardExamples,exampleNote,turnSizing} from './flop-comparison.js';
 
-export const families = {
-  trips:"三條", pairHigh:"高疊牌面", pairLow:"低疊牌面", mono:"同花面",
-  run:"三連", gap1:"單缺口", gap2:"雙缺口", broad:"多高張",
-  aceDry:"單 A 彩虹", aceWet:"單 A 聽花面", king:"單 K / Q", jack:"單 J / T", small:"低張散面",
-};
+export {families};
 export const textures = {
   all:"全牌面", rainbow:"彩虹", two:"聽花面", mono:"同花面",
   A:"A high", KQ:"K / Q high", JT:"J / T high", low:"9 高以下",

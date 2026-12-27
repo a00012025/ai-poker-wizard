@@ -116,7 +116,7 @@ export const coldCourse=[
         const cost=39-83.8*q;
         return ['被跟注有 '+q*100+'%',+(100*cost/(cost+11.7)).toFixed(1)];
       }),'%')},
-      {title:'改成 LJ 推，CO 還願意蓋掉哪些牌？',paragraphs:[
+      {title:'改成 LJ 全下，CO 會放棄哪些牌？',paragraphs:[
         '現在讓大盲棄牌，輪到 LJ 面對 CO 的 6.9bb。LJ 的 A5s 全部直接推，AQo 卻全部跟注。這次 CO 的 AJo、ATo 和 KQo 一樣都會棄牌。差別在 AQo，大盲推、LJ 棄牌時，CO 拿 AQo 跟注少賺 0.25bb。換成 LJ 推，跟注卻多賺 0.009bb，接近打平。',
         'LJ 拿 A5s，CO 原本加注的約 6.36 組 AJo 還有四分之三，約 4.77 組，這些都是可以推走的較好 A。這些牌值得留意，卻不能據此估算大盲冷推能拿到多少棄牌。LJ 推時背後只剩 CO，而且自己已經開到 2.3bb，和大盲相比還少付了 1.3bb。'
       ],chart:{

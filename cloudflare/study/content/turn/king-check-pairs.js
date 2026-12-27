@@ -43,7 +43,7 @@ const pocket=dealLesson(cutoffNine,tens,[cutoffAce,cutoff,blindNine,blindAce,...
     {title:'什麼時候不該繼續拿 TT 收費？',paragraphs:[
       '回到 CO，把 9☘️ 換成 A☘️。剛才想趕走的 AJ 現在已經領先。98 也從一對 9 變回沒對的牌。剛剛能同時找到的兩個理由，現在各少了一個好例子。',
       '兩手都改成幾乎全過。硬把 7.6bb 搬過來，TT 和 QQ 都要比過牌少賺一個大盲以上。對照 9☘️，常被拿來下注的 TT，用這個大小也只比過牌高約 0.03bb。',
-      '小數點附近的差異會受收斂影響。最值得練的是認出哪一張牌讓原本可以收費的對象消失，繼續用原價下注才真的貴。'
+      '小數點附近的差異會受收斂影響。最值得練的是辨認哪一張轉牌會讓原本願意跟注的弱牌消失。這時仍用原來的尺寸下注，損失才會明顯。'
     ],chart:chart('CO 打 7.6bb，EV 比過牌多多少？',()=>sameCards([cutoffNine,cutoffAce],pockets,(id,c)=>
       gain(id,c,'R7.6','X')),'原本常過的 QQ，9☘️ 上打這筆也沒有少賺多少。換成 A☘️ 才出現明顯損失。','raise','bb')}
   ],

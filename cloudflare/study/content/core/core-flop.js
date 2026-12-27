@@ -220,7 +220,7 @@ const fieldOpener={
   question:'能拿 AK 拿價值，也得替過牌留些好牌',
   feedback:'同一張 A high 牌面，上一組 BTN 遇到 BB 過牌幾乎都打。現在 HJ 就連拿到 AKo，頂對配最大的踢腳，也約有六成會過牌。兩者從翻前的跟注成本就有差別。',
   sections:[
-    {title:'同樣跟 HJ 的開池，BTN 比 BB 貴在哪裡？',paragraphs:[
+    {title:'同樣跟 HJ 的開池，BTN 比 BB 多冒了什麼風險？',paragraphs:[
       '如果 HJ 開池後，其他人都棄牌到 BB，BB 只要補 1.1bb，還能保證看到翻牌。BTN 要放足 2.1bb，跟完還得等兩個盲位表態。遇到 squeeze，平跟的玩家可能被迫棄牌。',
       '所以面對同一個 HJ 開池，BB 平跟約六成半，BTN 只跟約兩成。BTN 也把部分大對子留給平跟。光是 AA，BB 一組都不跟，BTN 卻有 58% 跟注。',
       '翻牌發出 A🔷，扣掉跟公共牌衝突的組合，BTN 的 AA 還有 3 × 58% = 1.74 組。再把 66 和各種 Ax 加進來，你會發現 BTN 在 A high 牌面可以繼續的牌比想像中多。'

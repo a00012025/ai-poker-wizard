@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {blindLessons} from './study/content/core/blind-lessons.js';
 import {lessonStudy} from './study/lesson-study.js';
 import nodes from './study/data.js';
+import {classes} from './study/hand-classes.js';
 
 function series(slug){
   const lesson=blindLessons.find(l=>l.id==='core-bvb-'+slug);
@@ -75,6 +76,13 @@ test('deep reraises separate the value of keeping AJs in a calling range from ra
 test('100bb AJs clears 81/201, but losing suitedness or removing just the A4s shoves reverses the call',()=>{
   const equity=series('deep-ace-jack')[7];
   assert.deepEqual(equity,[40.3,40.82,40.77,36.74,37.63]);
+  const {actions,mass,hands}=nodes['br-c100-SB-C-R6.5-R19'];
+  const reached=classes.filter((_,i)=>mass[i]>0);
+  const jam=actions.findIndex(a=>a.jam);
+  const shoving=reached.filter(h=>hands[h].freq[jam]>0);
+  assert.deepEqual(shoving.sort(),['99','A4s','A5s','A7s','AKo','AQo','JJ','QQ']);
+  const {chart}=blindLessons.find(l=>l.id==='core-bvb-deep-ace-jack').sections[7];
+  assert.ok(chart.insight.includes(shoving.length+' 種'),chart.insight);
 });
 
 test('a seat change in a blind price lesson opens the specified live holding at the correct decision',()=>{

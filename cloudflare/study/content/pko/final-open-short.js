@@ -1,5 +1,5 @@
 import {deal,across,among,size,risk,compare} from './final-open-evidence.js';
-import {draw,step,both,one,tables,options,enter,jam,raise,limp,edge} from '../final/prize-open-evidence.js';
+import {draw,step,both,one,tables,jam,raise,limp,edge} from '../final/prize-open-evidence.js';
 import {ev,points} from '../final/seat-evidence.js';
 
 const five=draw(17131,'BTN'),six=draw(17132,'BTN'),cut=draw(17132,'CO');
@@ -14,7 +14,7 @@ export const shortOpeners=[
     title:'BTN 只剩 5bb，PKO 少推了牌，怎麼還多了一手 K8o？',
     metric:'jam',
     intro:'你在千人賽決賽桌拿 K♠️8🔷。前面五家都棄牌，你在 BTN 剩 5bb，小盲 10bb、大盲 11bb。兩家都能淘汰你。一般賽這裡推 34.8%，累進賞金賽（PKO）只推 33.4%。',
-    question:'一般賽放掉的 K8o，到了 PKO 還值得再想一次嗎？如果換成 T9o 呢？',
+    question:'一般賽會放掉的 K8o，到了 PKO 還能推嗎？如果換成 T9o 呢？',
     feedback:'K8o 從全棄變成將近每次都推，T9o 從幾乎每次都推變成全棄。你能從總數知道少推了約十九組，卻很難猜到裡面換掉了哪兩手牌。',
     sections:[
       step('第一個問題是誰有機會拿賞金',[
@@ -105,7 +105,7 @@ export const shortOpeners=[
       step('只推 7bb，誰會出局？',[
         '先坐在有 14bb 的小盲，對面剩 7bb。你推到對方打光，贏了淘汰他，輸了還有 7bb。另一桌自己剛好有 7bb，大盲有 9bb。打光也是各出 7bb，這次只有大盲能拿賞金。',
         '兩桌整體全下率相差約 25 個百分點。可是 K4o 和 65s 在這兩桌全都推。看到全桌平均值改變時，先試著找一手兩邊都還願意打光的牌。',
-      ],'PKO 有效籌碼都是 7bb，小盲整體全下率',across([big,seven],['14 對 7','7 對 9'],null,jam),'這兩桌小盲都還能補盲或開到 2bb。兩桌其他人的籌碼也不同，不能把差距全歸給賞金。','%','jam'),
+      ],'PKO 有效籌碼都是 7bb，小盲整體全下率',across([big,seven],['14 對 7','7 對 9'],null,jam),'這兩桌小盲都還能補盲或開到 2bb。其他人的籌碼也不同，不能把差距全歸給賞金。','%','jam'),
       step('自己還有 14bb，大盲卻換成 16bb',[
         '現在 K4o 沒有棄。剛才是把大盲的 7bb 打光，現在改成約三分之一補盲、三分之二開到 2.5bb。另一桌小盲 11bb、大盲 26bb，開到 2.5bb 的比例更超過九成。',
         '後兩次 K4o 推出去都低於棄牌。補盲和開到 2.5bb 則都略高於棄牌。在 14bb 對 16bb 這桌，兩者的 EV 只差 0.00001，頻率可能受收斂誤差影響。實戰先把不該推的十二組找出來。',

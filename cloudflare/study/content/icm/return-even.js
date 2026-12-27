@@ -154,7 +154,7 @@ export const returnEven=[
     thirdStudy:'third/11564/BTN-jam-back/99/model/11594',
     nodeIds:[btn(11564,'jam-back'),btn(11594,'jam-back'),btn(7979,'jam-back'),btn(9648,'jam-back'),
       ...stages.map(t=>btn(t,'jam-BB')),btn(11594,'SB'),btn(11564,'SB'),'i15-BTN'],
-    intro:'千人賽剩 152 人，八家一樣深，都是 30bb。BTN 開到 2bb，小盲直接推。你在大盲拿 9♠️9❤️，十次有八次該蓋。重發一次，換成你拿同一手牌在 BTN 開池，小盲推，大盲棄。這次你幾乎都跟注全下。',
+    intro:'千人賽剩 152 人，八家一樣深，都是 30bb。BTN 開到 2bb，小盲直接推。你在大盲拿 9♠️9❤️，約每十次有八次會棄牌。重發一次，換成你拿同一手牌在 BTN 開池，小盲推，大盲棄牌。這次你幾乎都跟注全下。',
     question:'兩次對手都是小盲，輸了都會出局。光是大盲比 BTN 多補 1bb，就足以讓跟注頻率差 76% 嗎？',
     feedback:'大盲跟了，還要等 BTN 表態。BTN 輪到跟注的時候，已經看見大盲棄牌。先把兩個決定拆開，看看這個差距是整段範圍的現象，還是集中在 99。',
     sections:[

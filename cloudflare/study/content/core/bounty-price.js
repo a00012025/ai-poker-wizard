@@ -205,7 +205,7 @@ export const bountyPrice=[
     bountyStudy:{id:small30,hand:'A5s',metric:'jam'},
     intro:'200 人 PKO 剩 33 人，八家對稱碼量各 20bb。前面棄牌到 BTN，你拿 A❤️5❤️ 開到 2bb，小盲蓋了。大盲加到 6bb，你幾乎每次都把 20bb 推回去。換成他先推，你的 A5s 卻一次也不跟。',
     question:'兩種情況你都還要放 18bb，差別在哪裡？',
-    feedback:'BB 先推，你只剩跟或蓋。BB 加到 6bb，你有機會讓他少看五張公共牌，也多了只補 4bb 看翻牌的選項。再仔細看，BB 分到這兩種尺寸的手牌相差很大。',
+    feedback:'BB 直接推，你只能跟注全下或棄牌。BB 加到 6bb，你可以再加注讓他棄牌，也可以只補 4bb 看翻牌。再仔細看，BB 分到這兩種尺寸的手牌相差很大。',
     sections:[
       {
         title:'先把兩批加注分開',

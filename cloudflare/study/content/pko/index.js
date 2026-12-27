@@ -13,6 +13,13 @@ import {thirdPkoLessons} from './third-pko-lessons.js';
 import {coldBountyLessons} from './cold-bounty-lessons.js';
 import {coldBountyReplies} from './cold-bounty-replies.js';
 import {cutoffLessons} from './cutoff-lessons.js';
+import {compactFieldTopics} from './compact-field-topics.js';
+import {bubbleHuntTopics} from './bubble-hunt-topics.js';
+import {coveringBlind} from './covering-blind.js';
+import {endgameTableTopics} from './endgame-table-topics.js';
+import {earlyPrizeTopics} from './early-prize-topics.js';
+import {latePrizeTopics} from './late-prize-topics.js';
+import {coveredFinalTopics} from './covered-final-topics.js';
 import {fieldFollowTopics} from './field-follow-topics.js';
 import {prizeOpeningTopics} from './final-open-topics.js';
 import {equalBlinds} from './equal-blinds.js';
@@ -35,11 +42,19 @@ export const formats=[
     name:'PKO 對稱碼量對抗',summary:'200 人賽，從開賽的 100bb 看到剩 33 人的 20bb 和 30bb。拿同一手牌，分別比較全下、跟注和小額加注的價值。'},
   {key:'ko-equal-return-kings',list:equalReturns,
     name:'20bb，按鈕遇到大盲加到 6bb',summary:'200 人賽剩 33 人，BTN 拿 KK，一般賽全推，PKO 每次平跟。先看 JJ 和 QQ 怎麼打，再追到 BTN 推回 20bb，大盲還肯拿哪些牌跟。'},
+  ...compactFieldTopics,
   {key:'ko-button-coverage',list:[...knockoutPatterns,...knockoutCourse],
     name:'PKO 的泡沫與決賽桌',summary:'固定八家籌碼，從賽事前段看到決賽桌。把賞金賽和一般錦標賽的範圍放在一起看。'},
   {key:'ko-cutoff-pairs',list:cutoffLessons,
     name:'最後三桌，CO 和大盲的攻防',summary:'CO 有 40bb，大盲只有 15bb。從剩百人走到決賽桌，分開看開池、反推和跟注全下。'},
   ...fieldFollowTopics,
+  ...bubbleHuntTopics,
+  {key:'covering-blind-jacks',list:coveringBlind,
+    name:'盲戰開到 5bb，從 10bb 再打到 34bb',summary:'小盲拿 QJo 可以反推，AA 卻每次平跟。換到大盲，拿 Q9o 和 ATs 算最後的 24bb 該不該跟。'},
+  ...endgameTableTopics,
+  ...earlyPrizeTopics,
+  ...latePrizeTopics,
+  ...coveredFinalTopics,
   ...prizeOpeningTopics,
   {key:'prize-comparisons-twos',list:[...bubbleComparisons,...neighborComparisons,...shoveComparisons],
     name:'從錢圈前到決賽桌，哪一方能拿賞金？',summary:'UTG+1 的 22 越開越多，15bb 大盲的 K8o 卻越來越常棄牌。換到大盲有 34bb 的一桌，96o 又能跟了。再看 A4s、KTs 和 55，進決賽桌要改推哪一手？'},
