@@ -1,3 +1,4 @@
+import {lessonVideo} from './video-lesson.js';
 import {growthData} from './growth-study.js';
 import {growthFigure} from './growth-display.js';
 import {potData} from './pot-study.js';
@@ -134,6 +135,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
       ${passage(l,opening)}
       <section class="transfer"><h2>${inlineCards(l.transfer)}</h2><p>${inlineCards(l.resolution)}</p></section>
       <section class="takeaway"><h2>帶回牌桌</h2><p>${inlineCards(l.rule)}</p></section>
+      ${lessonVideo(l.id)?.html??''}
       ${l.id==='core-rfi'?`<details class="depth-reading"><summary>逐段比較開池深度 · ${openingTrack.list.length} 篇延伸閱讀</summary>
         <p>想繼續看同一個問題，可以從自己最常打的碼量讀起。照課程順序閱讀，直接點下方的下一課。</p>
         ${openingTrack.list.map((a,i)=>articleLink(a,'<span>'+pad(i+1)+'</span><b>'+a.title+'</b>'+icon('next',16),'read-depth')).join('')}</details>`:''}

@@ -86,6 +86,13 @@ ${blindStyle}
 .takeaway{padding:22px 26px;border-radius:14px;background:var(--pale)}
 .takeaway h2{font-size:16px;color:var(--mint)}
 .reader .takeaway>p{font-weight:580;margin:8px 0 0}
+.lesson-video{margin-top:22px;padding:18px 22px;border:1px solid var(--stroke);border-radius:14px;background:var(--paper)}
+.lesson-video h2{font-size:19px;line-height:1.5;color:var(--gold)}
+.lesson-video p{margin-top:8px;font-size:17px}
+.lesson-video a{display:inline-block;padding:10px 0;color:var(--mint);font-size:15px;font-variant-numeric:tabular-nums}
+.lesson-video a:hover{text-decoration:underline;text-underline-offset:4px}
+.lesson-video a span{white-space:nowrap}
+.lesson-video small{display:block;color:var(--dim);font-size:14px}
 .lesson-origin{padding-top:24px;color:var(--dim);font-size:14px}
 .lesson-origin a{color:var(--mint)}
 #data{margin-top:24px}

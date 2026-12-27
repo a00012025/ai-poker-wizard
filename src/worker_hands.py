@@ -47,6 +47,17 @@ async def _dispatch(event, fetch, env, solver_fetch=None):
 
     try:
         async with asyncio.timeout(240):
+            if path == "mcp/search_strategy_videos":
+                from pydantic import ValidationError
+                from src.post_session.argument_errors import argument_error
+                from src.post_session.study_tools import video_results
+
+                if type(uid) is not int or uid <= 0 or not isinstance(body, dict):
+                    return 400, {}
+                try:
+                    return 200, {"result": video_results(**body)}
+                except ValidationError as exc:
+                    return 400, {"error": argument_error(exc)}
             if path == "mcp/strategy_embedding":
                 query = body.get("query")
                 if (type(uid) is not int or uid <= 0

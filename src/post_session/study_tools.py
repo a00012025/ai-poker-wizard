@@ -1,4 +1,31 @@
-"""Study workflows advertised by the post-session guide."""
+"""Read-only video lookup and study workflows advertised by the post-session guide."""
+from typing import Annotated, Literal
+
+from pydantic import Field, validate_call
+
+from src.post_session.argument_errors import ToolHint
+from src.strategy.learning_goal import learning_goal
+from src.strategy.videos import concept_catalog, search_videos
+
+
+VideoQuery = Annotated[str, Field(min_length=1, max_length=160)]
+VideoConcept = Annotated[str, Field(min_length=1, max_length=80)] | None
+VideoLimit = Annotated[int, Field(strict=True, ge=1, le=3)]
+VideoFormat = Literal["cash", "mtt"] | None
+
+
+@validate_call
+def video_results(
+    query: VideoQuery, game_format: VideoFormat = None, limit: VideoLimit = 3,
+    concept: VideoConcept = None,
+) -> dict:
+    if not query.strip():
+        raise ToolHint("Provide a short study topic or question.")
+    if learning_goal(query) == "solver":
+        return {"status": "no_results", "results": []}
+    matches = search_videos(query.strip(), game_format or "", limit, concept=concept)
+    return {"status": "ok" if matches else "no_results", "results": matches}
+
 
 ARTICLE_WORKFLOW = [
     {
@@ -41,6 +68,39 @@ ARTICLE_WORKFLOW = [
         ),
     },
 ]
+
+RESOURCE_WORKFLOWS = {
+    "strategy_articles": ARTICLE_WORKFLOW,
+    "strategy_videos": [{
+        "tool": "search_strategy_videos",
+        "catalog": concept_catalog(),
+        "when": (
+            "Use videos for a transferable principle, analysis method, or comparison. A specific hand, "
+            "including why a combo takes an action, goes to the solver alone. For mixed requests check "
+            "the hand first and retrieve only the general question. In practice elicit reasoning first. "
+            "Skip personal statistics, opted-out requests, and play in progress."
+        ),
+        "input": (
+            "Choose by the mechanism the player wants to understand. A method can transfer to another "
+            "board if its assumptions hold. An example requires the same actor, game, street and line. "
+            "Use the exact concept name from catalog when known, otherwise omit concept for ranked search. "
+            "Send only a short Chinese or English study question, including the constraints that matter. "
+            "Set game_format to mtt or cash when known. Exclude private data, raw hands and credentials."
+        ),
+        "cite": (
+            "Draft the answer independently. Add just one useful missing test or distinction from the "
+            "lesson (up to 125 Chinese characters). Connect application to the question and state the "
+            "boundary. If the draft is sufficient or the material changes the question, omit the note "
+            "and the citation. If the user asks for a lesson, explain takeaway and application in full. "
+            "Label the example as a separate demonstration. Exercise is an optional coach-designed "
+            "drill. Neither can establish this hand's strategy, frequency or EV. For missing evidence "
+            "say what to check. Only when using material, end with one "
+            "optional reference [title · mm:ss–mm:ss](reference_url) from at_sec to end_sec. "
+            "Use the exact reference_url, mention manual seeking when seek_supported is false. "
+            "Do not ask the player to watch in order to get the answer."
+        ),
+    }],
+}
 
 STUDY_WORKFLOWS = {
     "native_table_and_tournament": [

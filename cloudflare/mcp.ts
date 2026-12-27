@@ -22,13 +22,13 @@ type Catalog={
   resources:{uri:string,mimeType?:string}[];
   contents:Record<string,string>;
   guide:{workflows?:object};
-  strategy?:{tool:{name:string,inputSchema:{properties:ArticleFilters}},workflow:object[]};
+  strategy?:{tool:{name:string,inputSchema:{properties:ArticleFilters}},video:{name:string},workflows:object};
   nodeTools?:string[];
 };
 type Id=number|string;
 const limit=32768;
 const toolUnavailable='Tool unavailable. Retry later and do not infer a result.';
-const handTools=new Set(['evaluate_hand','validate_hand','resolve_icm_spot']);
+const localTools=new Set(['evaluate_hand','validate_hand','resolve_icm_spot','search_strategy_videos']);
 const headers={'Cache-Control':'no-store'};
 
 function object(value:unknown):value is Record<string,unknown> {
@@ -185,11 +185,15 @@ async function recordUsage(env:Env,uid:number,name:string,args:Record<string,unk
   console.warn('MCP usage write failed');
 }
 
+function toolList({tools,strategy}:Catalog) {
+  return strategy?[...tools,strategy.tool,strategy.video]:tools;
+}
+
 async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,catalog:Catalog,ctx?:Context) {
   const name=params.name;
   const args=params.arguments??{};
   if (typeof name!=='string' || !object(args)) return failure(id,-32602,'tools/call requires a string name and an arguments object. Check tools/list.');
-  if (catalog.strategy?.tool.name!==name && !catalog.tools.some(tool=>tool.name===name))
+  if (!toolList(catalog).some(tool=>tool.name===name))
     return success(id,toolOutput('Unknown tool. Choose a name from tools/list.'));
   let failed=true;
   try {
@@ -209,11 +213,11 @@ async function runTool(id:Id,name:string,args:Record<string,unknown>,uid:number,
   if (strategy?.tool.name===name)
     return searchArticles(id,args,env,uid,strategy.tool.inputSchema.properties);
   if (name==='get_coaching_guide') return toolOutput(strategy?
-    {...guide,workflows:{...guide.workflows,strategy_articles:strategy.workflow}}:guide);
+    {...guide,workflows:{...guide.workflows,...strategy.workflows}}:guide);
   let service=env.HANDS;
   let url='https://hands.internal/run';
   let access:Awaited<ReturnType<typeof current>>|''='';
-  if (!handTools.has(name)) {
+  if (!localTools.has(name)) {
     if (!env.NODES || !catalog.nodeTools?.includes(name)) return failure(id,-32603,toolUnavailable,503);
     if (name!=='normalize_preflop_node' && name!=='parse_hand_text') {
       access=await solverAccess(env,uid);
@@ -276,7 +280,7 @@ async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number,ctx?:
       });
     }
     case 'ping': return success(id,{});
-    case 'tools/list': return success(id,{tools:catalog.strategy?[...catalog.tools,catalog.strategy.tool]:catalog.tools});
+    case 'tools/list': return success(id,{tools:toolList(catalog)});
     case 'prompts/list': return success(id,{prompts:[]});
     case 'resources/list': return success(id,{resources:catalog.resources});
     case 'resources/templates/list': return success(id,{resourceTemplates:[]});

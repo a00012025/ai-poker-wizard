@@ -1,0 +1,110 @@
+{
+  "core-bubble-one-blind": {
+    "concept": "泡沫期被開池方淘汰的風險",
+    "takeaway": "泡沫期若大盲輸了會出局、CO 輸了仍有不少籌碼，兩家的風險溢價可能差很大。這時即使開池尺寸相同，大盲也可能少跟很多牌。",
+    "example": "CO 開到 2bb，全桌 20bb 時 BB 棄牌 34.9%。CO 約 36bb、BB 約 19bb 時，BB 對 CO 的風險溢價 14.8%，棄牌 48.6%。",
+    "boundary": "兩桌均碼與有效籌碼也不同，棄牌率差距不能全歸因於誰能淘汰誰。",
+    "title": "BB Defense Near the Bubble",
+    "reference_url": "https://app.gtowizard.com/coaching/previous?video_id=1e9a562b-7981-4fb0-93c9-735328cc0607",
+    "at_sec": 1222,
+    "end_sec": 1494,
+    "seek_supported": false,
+    "application": "這手 JTo 面對的是 HJ 開池。換個位置，先算兩家打光後各剩多少。全桌 30bb 時誰輸誰出局，換成 BB 15bb、HJ 25bb，HJ 輸了還有 10bb。"
+  },
+  "bubble-blind-switch": {
+    "concept": "短碼進錢圈前後的轉折",
+    "takeaway": "短碼在泡沫期出局會失去眼前的最低獎金，這筆錢相對短碼現有的獎金 EV 占比很大。剛進錢圈且下一次獎金跳級還遠時，打光的代價就小得多。",
+    "example": "300 人參賽、41 人有獎。面對籌碼領先者，短碼的風險溢價在泡沫即將破裂時高於中碼和籌碼第二名，進錢圈後跌到三者最低。",
+    "boundary": "三組都面對籌碼領先者。剛進錢圈就有大幅獎金跳級的賽制，風險未必降得這麼快。",
+    "title": "5 ICM Tips to Crush Poker Tournaments",
+    "reference_url": "https://www.youtube.com/watch?v=5hPtmftNxTg&t=283s",
+    "at_sec": 283,
+    "end_sec": 401,
+    "seek_supported": true,
+    "application": "本題固定在錢圈前，換的是全下的對手。BB 有 15bb，跟注 SB 的 10bb 全下輸了還有 5bb，跟注 BTN 的全下輸了就出局，連最低獎金也拿不到。"
+  },
+  "core-pko": {
+    "concept": "賞金換算與賽程",
+    "takeaway": "賞金要按當下賽程折成籌碼。越接近決賽桌，失去籌碼的獎金代價越高，同額賞金能折抵的大盲數通常越少。",
+    "example": "講師固定每 1 美元賞金來畫曲線，越到後期換到的大盲數整體越少，即使個別人頭的金額越滾越高。",
+    "boundary": "片段沒有提供通用匯率，也不能靠換算值單獨決定跟注範圍。",
+    "title": "5 Tips to Crush PKO Tournaments",
+    "reference_url": "https://www.youtube.com/watch?v=fvngjiZgZxY&t=549s",
+    "at_sec": 549,
+    "end_sec": 652,
+    "seek_supported": true,
+    "application": "回到大盲拿 54s 這手，跟注要補 9bb，贏了才領得到小盲的賞金。用籌碼等值試算，把折合的 5.951bb 加進贏牌時能拿到的 21bb。換到決賽桌，這筆賞金得重新換算。"
+  },
+  "core-bubble-short-blind": {
+    "concept": "盲位互打的雙向風險",
+    "takeaway": "同樣打 20bb，有人輸了還剩 10bb，有人輸了還有 55bb。兩位大碼承受的壓力不同，連短碼打光的代價也會變。",
+    "example": "20bb 大盲對 30bb 小盲，雙方風險溢價依序是 12.3% 和 7.6%。20bb 小盲對 75bb 大盲則是 15.4% 和 3.0%。",
+    "boundary": "兩桌的 20bb 玩家換了盲位，其他位置的碼量也不同，無法單獨量出對手多了籌碼的影響。",
+    "title": "BvB preflop play ICM vs cEV",
+    "reference_url": "https://app.gtowizard.com/coaching/previous?video_id=d8304b4f-d8a0-41d6-9372-0189af480354",
+    "at_sec": 1971,
+    "end_sec": 2069,
+    "seek_supported": false,
+    "application": "回到小盲 10bb、大盲 15bb 這桌。兩家打光時，小盲輸了就出局，大盲輸了還有 5bb。小盲考慮 limp 時，還得想到大盲可能直接推，讓自己面臨出局的風險。"
+  },
+  "core-rfi-lojack-fours": {
+    "concept": "按決策的期望值損失分組安排複盤",
+    "takeaway": "要找出值得先修的習慣，先遮掉底池輸贏。逐步算當時最佳行動的期望值（EV）減去你實際行動的 EV。",
+    "example": "現金桌大盲拿 99，牌面 7-4-4-J-4。河牌下大注比過牌少約 0.2 個大盲，被加注後跟注卻比棄牌少約 17 個大盲。",
+    "boundary": "只挑錯牌無法估算失誤率，若改掉前一步，後續決策也可能不再出現。",
+    "title": "How to Spot Your Biggest Leaks with GTO Wizard Analyzer 2.0",
+    "reference_url": "https://www.youtube.com/watch?v=2GghU5jzQys&t=848s",
+    "at_sec": 848,
+    "end_sec": 988,
+    "seek_supported": true,
+    "application": "全桌 30bb，LJ 拿 44 漏開一次少賺 0.067bb。開到 2.1bb 後，跟注大盲全下比棄牌少賺 3.882bb。跟錯一次相當於漏開幾次？復盤時把這兩種決策分開，記下各有幾次機會，再比較累積的 EV 損失。"
+  },
+  "core-bubble-nine": {
+    "concept": "獎金損益與跟注全下的門檻",
+    "takeaway": "中碼出局會失去等短碼先被淘汰的機會，翻倍卻未必能拿冠軍。即使輸贏的籌碼等量，落敗損失的獎金 EV 也可能大於獲勝的收益。",
+    "example": "三人獎金 500、300、200 美元。按影片示意圖的約數，小盲贏時多約 74 美元，輸時少約 148 美元。用這組讀值粗估，打平需 148 ÷ (74 + 148) ≈ 66.7% 勝率。",
+    "boundary": "有平手、邊池或後續下注時，須分別計算各種結果的獎金 EV。",
+    "title": "BB Defense Near the Bubble",
+    "reference_url": "https://app.gtowizard.com/coaching/previous?video_id=1e9a562b-7981-4fb0-93c9-735328cc0607",
+    "at_sec": 268,
+    "end_sec": 409,
+    "seek_supported": false,
+    "application": "回到錢圈前，BTN 推 15bb，大盲棄牌留 14bb，跟注後平手能分到 15.75bb。看課文每千次跟注的試算，A9o 比 77 多了幾次獨贏、幾次平手？再查原解，哪手跟注的獎金 EV 高於棄牌？"
+  },
+  "core-middle-deep-overpair": {
+    "concept": "棄牌帶來的權益剝奪",
+    "takeaway": "先分開看兩件事。你多容易被反超，要看目前落後的牌有多少機會追上。下注能保住多少，則只看你逼走的那一部分。權益實現率（EQR）無法直接量出這兩項。",
+    "example": "A❤️A🔷6♠️ 上，下注 125% 底池。面對大盲會棄掉的牌，TT 的權益為 86.78%，所以對手放棄 13.22%。換成 KK 是 100% − 96.24% = 3.76%。兩者都還沒乘棄牌率。",
+    "boundary": "更好的牌棄掉要另算詐唬收益。比較下注和過牌的期望值（EV），還須計入跟注、加注和後街。",
+    "title": "The Mechanics of Cbet Sizing",
+    "reference_url": "https://www.youtube.com/watch?v=dVZ1CdESSTw&t=2385s",
+    "at_sec": 2385,
+    "end_sec": 2479,
+    "seek_supported": true,
+    "application": "回到 30bb，LJ 在 9❤️7❤️3🔷 下 4.75bb。假設過牌就能攤牌，拿 T♠️T☘️ 時，光靠大盲棄牌能多拿多少？先算 5.7bb × 49.91% × 17.64%，再換成 A♠️A☘️ 重算。原解裡 AA 下注只比過牌多賺 0.004bb，剛才漏算了哪些結果？"
+  },
+  "ft-depth-six": {
+    "concept": "按自己的底牌重算反推能逼走多少牌",
+    "takeaway": "手中的 A 可能同時擋住對手的 AA 和準備棄牌的弱 Ax。若跟注組合減少的比例更大，這手牌的反推才會比平均更常逼走對手。",
+    "example": "決賽桌 CO 開到 2bb，BTN 再加到 8bb。CO 拿 A♠️6❤️ 時，BTN 能跟全下的 AA 從 6 組減為 3 組，會棄的 A4o 加權組合從 5.04 減為 3.78。講師另減少 BTN 的詐唬後，A6o 反推的獎金期望值由正轉負。",
+    "boundary": "若對手常用弱 Ax 再加注後棄牌，手中的 A 也可能拿掉大量棄牌。還有人待行動時，須另算他們跟注的機會。",
+    "title": "All-In Dynamics at the Final Table",
+    "reference_url": "https://app.gtowizard.com/coaching/previous?video_id=c92249fd-65bd-4b51-a6ef-d61b374aaf6d",
+    "at_sec": 623,
+    "end_sec": 922,
+    "seek_supported": false,
+    "application": "換成全桌 10bb，BTN 拿 A6o 開到 2bb，大盲加到 4bb。扣掉 A6o 後，大盲面對反推會棄 27.75 組、跟 15.85 組。先算棄牌率。假如大盲不再用 K6o 和 T9o 加注，少掉的 9.73 組要從分子、分母各扣多少？重算後還有六成嗎？"
+  },
+  "ft-raise-sixes": {
+    "concept": "短碼小額開池的誘推價值",
+    "takeaway": "短碼小額開池可能在等大盲用弱牌反推。能淘汰對手只說明誰承擔出局風險，還得看反推能逼走誰，以及平跟能保留多少價值。",
+    "example": "決賽桌小盲 10bb、大盲 45bb。小盲開到 2bb 的牌含 AA、KK，講師也用 QTs 說明誘推。大盲拿 77 時，畫面顯示平跟的期望值高於加到 4bb 或反推 10bb。",
+    "boundary": "原例是決賽桌。移到錢圈泡沫期或換對手時，須重建小額開池後願意跟注的範圍。講師對玩家少用弱牌反推的看法仍需樣本驗證。",
+    "title": "Blind vs Blind Battles 10-30bb Deep",
+    "reference_url": "https://app.gtowizard.com/coaching/previous?video_id=1344e4cc-23d9-41c9-b4be-bb20045bc92a",
+    "at_sec": 626,
+    "end_sec": 803,
+    "seek_supported": false,
+    "application": "回到小盲 14bb、大盲 16bb 這桌。先查小盲開到 2.5bb 的範圍，77 到 99、TT 到 AA 各有幾組？再看大盲拿 22 和 66，分別用推到 14bb 的獎金 EV 減去平跟的獎金 EV。哪手接近打平，哪手明顯吃虧？"
+  }
+}
