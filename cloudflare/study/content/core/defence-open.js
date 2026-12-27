@@ -84,7 +84,7 @@ export const openDefence=[
     tags:['30bb','SB','CO','UTG','3bet','4bet','阻擋效應'],focus:'AJs',
     nodeIds:[late,'d30-CO-SB-3jam','d30-CO-SB-3','d30-CO-SB-4jam',early,'d30-UTG-SB-4jam','d30-UTG-SB-3jam'],
     focusByNode:{'d30-CO-SB-3jam':'ATo','d30-CO-SB-3':'ATo','d30-UTG-SB-4jam':'AJo','d30-UTG-SB-3jam':'AJo'},
-    intro:'30bb，CO 開到 2.1bb，小盲拿 A♠️J🔷。假設打算加注，有兩個尺寸可以選。加到 7.5bb，CO 還有機會跟注、把 30bb 全推回來，或是直接棄牌。一次推完，CO 只剩跟和蓋。現在把 J🔷 換成 J♠️，想留給對手的選擇有沒有變？',
+    intro:'30bb，CO 開到 2.1bb，小盲拿 A♠️J🔷。假設打算加注，有兩個尺寸可以選。加到 7.5bb，CO 還有機會跟注、把 30bb 全推回來，或是直接棄牌。小盲直接推，CO 只能跟注全下或棄牌。現在把 J🔷 換成 J♠️，想留給對手的選擇有沒有變？',
     question:'同樣擋住一張 A 和一張 J，為什麼有些 AJ 想直接推，有些卻願意等對手推回來？',
     feedback:'可以先把 CO 會跟注全下的牌列出來，再拿完全相同的一手牌，試著面對小一點的加注。最有意思的是第二次有幾手會開始跟著看翻牌。',
     sections:[

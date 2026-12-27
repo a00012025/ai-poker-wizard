@@ -4,6 +4,30 @@ import nodes from './study/data.js';
 import {turnCourse} from './study/content/turn/turn-course.js';
 import {suitDecision} from './study/suit-decisions.js';
 import {riverOutcomes} from './study/runout.js';
+import {jointDeal} from './study/deal-mass.js';
+
+test('with AA against AK all four aces are spoken for before the river',()=>{
+  const {sections}=turnCourse.find(l=>l.id==='turn-trap');
+  const {board,hands:[[hero],[villain]]}=sections.find(s=>s.riverStudy).riverStudy;
+  const rivers=riverOutcomes(board,hero,villain);
+  assert.equal(rivers.length,44);
+  assert.ok(rivers.every(r=>r.result===1&&r.card[0]!=='A'));
+  const example=sections.flatMap(s=>s.paragraphs).find(p=>p.includes('66 對上 AA'));
+  const stated=[...example.matchAll(/河牌 ([AKQJT2-9])/g)].map(m=>m[1]);
+  assert.ok(stated.includes('K'));
+  for(const rank of stated)assert.ok(rivers.some(r=>r.card.startsWith(rank)),rank);
+});
+
+test('KcQc can still run into three ace-high flushes after LJ bets the turn',()=>{
+  const {nodeIds,resolution}=turnCourse.find(l=>l.id==='turn-club');
+  const {rows}=jointDeal(nodeIds[0]).find(p=>p.pos==='LJ');
+  const legal=rows.filter(r=>!/[KQ]c/.test(r.combo));
+  const strong=legal.filter(r=>/^Ac.c$/.test(r.combo));
+  const sum=xs=>xs.reduce((s,r)=>s+r.reach,0);
+  assert.deepEqual(strong.map(r=>r.combo).sort(),['Ac3c','Ac4c','Ac8c']);
+  const pct=(100*sum(strong)/sum(legal)).toFixed(3);
+  assert.ok(resolution.includes(pct+'%'),resolution);
+});
 
 test('the straight never pushes. A club changes which AK clears 17.3 into 61.5 against the BTN shove',()=>{
   const l=turnCourse.find(x=>x.id==='turn-redraw'),id='c30-BB3-7d6c5c9c-X-vs-RAI';

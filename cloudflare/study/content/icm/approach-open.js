@@ -181,7 +181,7 @@ export const approachOpen=[
     focus:'22',tags:[...tags,'BTN','22','98o','K5o','風險溢價'],
     replayFrom:'t11594-BTN',nodeIds:sources('BTN','i15'),
     pressurePreset:{track:'equal',remaining:152,hero:5,villain:7},
-    intro:'千人賽，8 人桌每家 30bb。剩 160 人到剩 152 人，BTN 的 22 從幾乎全部棄牌變成開兩次、蓋一次。你可能會想，越接近泡沫，盲位越不敢打，現在總算能多偷一點了。先去大盲那邊看一眼，結果剛好相反。',
+    intro:'千人賽，8 人桌每家 30bb。剩 160 人到剩 152 人，BTN 的 22 從幾乎全部棄牌變成每三次約有兩次開池。你可能會想，越接近泡沫，盲位越不敢打，現在總算能多偷一點了。先去大盲那邊看一眼，結果剛好相反。',
     question:'如果大盲越來越常入池，BTN 多開出來的三十幾組牌，靠什麼繼續打？',
     feedback:'大盲讓你花 2bb 拿著位置看翻牌，和他把價格抬到 10bb，要你再決定一次，對開池範圍最底下那幾手牌，差別很大。',
     sections:[

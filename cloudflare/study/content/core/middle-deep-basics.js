@@ -126,7 +126,7 @@ const trap=dealLesson(bb,top,[lj,...blindDepths.map(blindAt),raise,jam,...deeper
   id:'core-middle-deep-trap',topic:'blinds_ip',
   tags:['翻牌','Chip EV','SRP','LJ','BB',...blindDepths.map(d=>d+'bb'),'過牌加注','頂對','兩對','低張散面'],
   title:'大盲面對八成池，這手 A9s 全部加注，97 卻只跟？',
-  aim:'從下注範圍挑出加注最想讓對手棄牌的牌，再問有沒有理由把它留給下一街',
+  aim:'從下注範圍找出加注最想打掉的牌，再問有沒有理由讓它們看到下一街',
   intro:'30bb，LJ 開到 2.1bb，你在大盲跟。翻出 9❤️7❤️3🔷，你過牌，LJ 往 5.7bb 的底池打了 4.75bb。手裡是 A♠️9♠️，頂對頂踢腳。',
   question:'如果願意拿這手牌過牌加注，換成頂兩對 9♠️7♠️，應該更常加注嗎？',
   feedback:'加注很可能讓幾手你原本就贏的牌棄牌。想一想，拿 A9 和拿 97 的時候，會希望同一批牌留下來嗎？',
@@ -230,7 +230,7 @@ const trap=dealLesson(bb,top,[lj,...blindDepths.map(blindAt),raise,jam,...deeper
   ],
   transfer:'如果對手的大注裡幾乎沒有 QJ、KT 這類沒中的牌，主要是超對，你會先重新檢查哪一手的加注？',
   resolution:'先看 A9。能讓高牌棄牌的組合變少了，還願意跟你打大底池的超對又領先你。97 對超對正在領先，如果對方還特別愛跟加注，這手慢打的理由反而值得重新評估。',
-  rule:'遇到大注，先把對方的牌分成「加注想讓對手棄牌」和「跟注還想留著」兩群。換一張踢腳，兩群牌對你的價值就可能反過來。'
+  rule:'遇到大注，先想想自己加注能打掉哪些牌，跟注又能留下哪些牌。換一張踢腳，兩群牌對你的價值就可能反過來。'
 });
 
 export const middleDeepBasics=[overpair,trap];

@@ -158,7 +158,7 @@ export const returnCover=[
     resolution:'這桌 BTN 確實開了約 42.6%，裡面也有 AA 和 KK。只有開池方已經蓋牌，才能確定最後是單挑。無資料的三家跟注頻率要保留未知。'
   },
   {
-    id:'return-cover-price',title:'KQo 可以拿來 3bet，為什麼加完反而更該蓋？',
+    id:'return-cover-price',title:'KQo 可以拿來 3bet，為什麼遇到反推就該棄牌？',
     focus:'KQo',tags:['翻前','非對稱碼量','Chip EV','ICM','CO','SB','3bet','4bet','KQo','AQo'],
     thirdStudy:'third/11617/CO-catch/KQo/model/11623',
     nodeIds:refs(at(late,'CO-catch'),at(early,'CO-catch'),
@@ -169,7 +169,7 @@ export const returnCover=[
     sections:[
       {title:'第一次加注想賺的錢，不全靠最後攤牌',paragraphs:[
         '只看籌碼，小盲拿 KQo 對 CO 多半直接推到 34bb。加到 6.5bb 也很好，兩個選項只差約 0.002bb。改成剩 250 人，小盲的 KQo 已經不直接推了，主要在加到 6.5bb 和平跟之間選。',
-        '剩 152 人，小盲改加到 5bb。這手牌加到 5bb 的獎金 EV 是 0.05170，平跟是 0.05190，都比直接蓋好，彼此只差 0.00020。手上的 K 和 Q 能各減少一半的 KK 和 QQ，也拿掉部分 AK、AQ。',
+        '剩 152 人，小盲改加到 5bb。這手牌加到 5bb 的獎金 EV 是 0.05170，平跟是 0.05190，都比直接棄牌好，彼此只差 0.00020。手上的 K 和 Q 能各減少一半的 KK 和 QQ，也拿掉部分 AK、AQ。',
         '沿著大盲棄牌這條路，CO 的範圍約 47% 蓋，19% 平跟，少量加到 10bb，另有約三分之一直接推。前面已經有不必攤牌就拿到底池的機會。遇到全下要不要跟注，得另外算。'
       ],chart:chart('小盲拿 KQo 選非全下 3bet 的比例',()=>byStage(stages,t=>smallBet(t,'CO','KQo')),
         '前兩桌加到 6.5bb，後兩桌只加到 5bb。越接近泡沫也沒有一路少加。先看加注和跟注各自能賺多少，再決定哪些牌需要分開處理。','raise')},
@@ -195,14 +195,14 @@ export const returnCover=[
         '強 A 只算 AKo、AQo，同花 K 只算 KJs、KTs。換成 AQo，同時少遇到兩組不同花強 A，多遇到將近兩組較小的同花 K。',null,' 組')},
       {title:'真正該先記的是哪一次棄牌？',paragraphs:[
         '這桌小盲拿 KQo，第一次要不要加注，和直接平跟幾乎沒差。可是加完以後面對 24bb 的全下，勉強跟注就要少約 0.41 個獎金 EV 單位。如果要少犯一個錯，先練習在這一步棄牌，比調整第一次的加注比例有用得多。',
-        '小盲同樣加到 5bb，AJo 也全部棄牌，AQo 和 99 卻全部跟注。至於 KQs，這桌一開始大多平跟，其餘直接推，沒有走到加 5bb 再跟注全下的決策。不能看到表裡少一格，就說同花的 KQ 也要蓋。'
+        '小盲同樣加到 5bb，AJo 也全部棄牌，AQo 和 99 卻全部跟注。至於 KQs，這桌一開始大多平跟，其餘直接推，沒有走到加 5bb 再跟注全下的決策。不能看到表裡少一格，就認定 KQs 也該棄牌。'
       ],chart:chart('剩 152 人，小盲跟 CO 的 24bb 全下相對棄牌的 EV 差',()=>['KQo','AQo','AJo','99'].map(h=>
         [h,advantage(late,'CO-catch',h)]),
         '可以拿來加注的牌，裡面本來就會有準備放棄的一段。想知道哪些牌容易跟注過頭，把 KQo 和 AJo 放到被推的那一步看。',null,unit)},
     ],
     rule:'非全下 3bet 能不能賺，和被推以後能不能跟，要在各自的決策點比較。尤其改用較小的尺寸時，先重算遇到全下還要補多少。',
     transfer:'如果 CO 幾乎不拿 KJs 和 KTs 推，卻照樣推 AK 和 AQ，KQo 會變成比較好的跟注嗎？',
-    resolution:'少掉的正是 KQo 最希望對上的兩類牌。其他組合不變，KQo 對這段的攤牌權益會下降。至於第一步還要不要加注，得再看這些 KJs、KTs 改去跟，還是直接蓋。'
+    resolution:'少掉的正是 KQo 最希望對上的兩類牌。其他組合不變，KQo 對這段的攤牌權益會下降。至於第一步還要不要加注，得再看這些 KJs、KTs 改成平跟，還是直接棄牌。'
   },
   {
     id:'return-cover-ace-jack',title:'小盲的 AJo，怎麼從只有兩成會跟注全下變成幾乎每次都跟注全下？',

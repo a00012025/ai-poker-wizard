@@ -28,7 +28,7 @@ from pathlib import Path
 from src.study.blind_reraise import study as blind_reraise_study
 from src.study.blind_sixty import study as blind_sixty_study
 from src.study.blind_thirty import study as blind_thirty_study
-from src.study.bubble_showdown import bubble_study, button_return_study
+from src.study.bubble_showdown import bubble_study, button_return_study, short_blind_study
 from src.study.bunching import CHECKS, blind_study, button_study, study
 from src.study.button_reshove import study as reshove_study
 from src.study.five_jam import study as five_jam_study
@@ -63,6 +63,8 @@ def main(argv=None):
     variant.add_argument("--button-return", action="store_true", help="Compare calls of the BB shove at 12bb")
     variant.add_argument("--button-reshove", action="store_true", help="Who folds to a 12bb BTN shove?")
     variant.add_argument("--bubble", action="store_true", help="BTN, SB and BB vs CO at 152 left, including splits")
+    variant.add_argument("--short-blind", action="store_true", help="15bb BB calls the 20bb button at 152 left")
+    variant.add_argument("--short-bounty", action="store_true", help="15bb BB vs the 40bb cutoff in PKO at 152 left")
     variant.add_argument(
         "--button",
         action="store_true",
@@ -103,6 +105,10 @@ def main(argv=None):
         names = ("lesson-actions", "tournament")
     if args.bubble:
         names = ("foundations", "branches", "lesson-actions", "tournament")
+    if args.short_blind:
+        names = ("tournament", "further-actions")
+    if args.short_bounty:
+        names = ("knockouts", "lesson-actions")
     if args.button_return or args.button_reshove:
         names = ("field-tables", "final-actions", "tournament", "lesson-actions")
     for path in [FOLDER / f"{k}.json" for k in names] + args.extra:
@@ -151,6 +157,9 @@ def main(argv=None):
     elif args.button_return:
         data = button_return_study(nodes, verify=args.verify)
         name = "content/icm/button-return-folds.json"
+    elif args.short_blind or args.short_bounty:
+        data = short_blind_study(nodes, pko=args.short_bounty, verify=args.verify)
+        name = "content/pko/short-bounty-folds.json" if args.short_bounty else "content/icm/short-blind-folds.json"
     elif args.button or args.blind or args.blind_sixty or args.bubble:
         if args.bubble:
             study_seat, name = bubble_study, "bubble-folds.json"

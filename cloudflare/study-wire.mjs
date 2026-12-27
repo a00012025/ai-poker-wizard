@@ -250,18 +250,23 @@ function packCatalogue({files,decisions,chunks,deferred,ordered,...rest}){
   const shared=new Set(['mode','gametype','stage','stacks','positions','bounties','unit','street',
     ...deferred.filter(key=>key!=='hands')]);
   const packed={...files};
-  // Pool the preflop columns across imports so repeated seat patterns stay
+  // Pool each street's columns across imports so repeated seat patterns stay
   // adjacent, leaving each table's exclusive end in its original slot.
-  // The board catalogue has its own order and keeps independent tables.
-  const offsets=rest.positions?null:decisionOffsets(files,decisions);
+  const offsets=decisionOffsets(files,decisions);
   const book=offsets?.size?{prefixes:[],rows:[[],[],[],[]],units:[]}:undefined;
   for(const name of decisions){
     const rows=book?.rows??[[],[],[],[]];
     const [ids,layoutIds,shardIds,columns]=rows;
     for(const [id,node] of Object.entries(files[name])){
       const template={},fields=[],fixed=[],table=[],values=[];
+      // A shared solver link usually has the same board and actions. Verify
+      // both before omitting those columns from the decision's shape.
+      const chart=node.url===true&&files['equity.json']?.[id];
+      const same=chart&&node.board===chart.board&&Array.isArray(chart.line)&&Array.isArray(node.line)&&
+        node.line.length===chart.line.length&&node.line.every((s,i)=>typeof s==='string'&&s===chart.line[i]);
       for(const [key,value] of Object.entries(node)){
         template[key]=null;
+        if(same&&(key==='line'||key==='board'))continue;
         if((key==='board'&&value==='')||(key==='url'&&(value===null||value===true))){
           template[key]=value;
         }else if(shared.has(key)){
@@ -293,9 +298,24 @@ function packCatalogue({files,decisions,chunks,deferred,ordered,...rest}){
     packed[name]=book?ids.length:rows;
   }
   const orders=dictionary(),prefixes=dictionary(),charts=files['equity.json'];
+  // A deal, a curve and a reply can all use different orders, but they
+  // name the same decisions. Consecutive keys are usually one slot apart.
+  function order(ids){
+    if(!book||!ids.every(id=>offsets.has(id)))return orders.index(ids);
+    let last=0;
+    return orders.index(ids.map(id=>{
+      const slot=offsets.get(id),step=slot-last;
+      last=slot;
+      return step;
+    }));
+  }
   const keys=Object.keys(charts||{});
-  if(keys.length)packed['equity.json']=[orders.index(keys),keys.map(id=>packScene(charts[id],prefixes))];
-  for(const name of ordered)packed[name]=orders.index(files[name]);
+  if(keys.length)packed['equity.json']=[order(keys),keys.map(id=>packScene(charts[id],prefixes))];
+  for(const name of ordered)packed[name]=order(files[name]);
+  for(const name of ['related','dealKeys']){
+    const map=rest[name];
+    if(book&&map&&Object.keys(map).length)rest[name]=[order(Object.keys(map)),Object.values(map)];
+  }
   return {files:packed,decisions,deferred,ordered,...rest,book,shapes:shapes.values,layouts:layouts.values,
     menus:menus.values,menuUnits,shards:shards.values,orders:orders.values,prefixes:prefixes.values};
 }
@@ -459,6 +479,19 @@ export function unpackStudy(text,memo,pause){
     // Menu predicates are non-enumerable, outside the public solver schema.
     const {files,decisions,deferred,ordered,orders,prefixes,shapes,layouts,menus,menuUnits=1,shards,book}=meta;
     const scenes=files['equity.json'],chunks={};
+    if(book){
+      const ids=book.rows[0];
+      for(let i=0;i<ids.length;i++)ids[i]=book.prefixes[i]+ids[i];
+      for(const order of orders){
+        if(typeof order[0]!=='number')continue;
+        let slot=0;
+        for(let i=0;i<order.length;i++){
+          slot+=order[i];
+          if(ids[slot]===undefined)throw new Error('Invalid study menu order');
+          order[i]=ids[slot];
+        }
+      }
+    }
     if(Array.isArray(scenes)&&scenes.length){
       const charts=files['equity.json']={},keys=orders[scenes[0]];
       for(let i=0;i<keys.length;i++){
@@ -478,10 +511,6 @@ export function unpackStudy(text,memo,pause){
     }
     function* expand(){
       let count=0,offset=0,unit=0;
-      if(book){
-        const ids=book.rows[0];
-        for(let i=0;i<ids.length;i++)ids[i]=book.prefixes[i]+ids[i];
-      }
       for(const name of decisions){
         const [ids,layoutIds,shardIds,columns]=book?.rows??files[name];
         const end=book?files[name]:ids.length,nodes=files[name]={};
@@ -510,8 +539,14 @@ export function unpackStudy(text,memo,pause){
             n.grid=undefined;
           }
           n.hands=undefined;
-          if(!n.board&&Object.hasOwn(n,'url'))n.url=undefined;
-          if(n.url===true)n.url=charts[id].url;
+          if(n.url===true){
+            const chart=charts[id];
+            n.url=chart.url;
+            if(n.board===null){
+              n.board=chart.board;
+              n.line=chart.line.slice();
+            }
+          }else if(!n.board&&Object.hasOwn(n,'url'))n.url=undefined;
           if(pause&&++count===1024){count=0;yield;}
         }
         if(book)offset=end;
@@ -535,8 +570,13 @@ export function unpackStudy(text,memo,pause){
     if(meta.positions)Object.defineProperty(files,'$boardOrder',{value:{decisions,positions:meta.positions}});
     files.$chunks=chunks;
     if(meta.paths)files.$paths=meta.paths;
-    files.$related=meta.related;
-    files.$dealKeys=meta.dealKeys;
+    function links(map){
+      if(!Array.isArray(map))return map;
+      const [order,values]=map;
+      return Object.fromEntries(orders[order].map((id,i)=>[id,values[i]]));
+    }
+    files.$related=links(meta.related);
+    files.$dealKeys=links(meta.dealKeys);
     // A Worker drains the iterator synchronously. The browser can yield to
     // navigation and input between batches, keeping unfinished rows private.
     const iterator=expand();

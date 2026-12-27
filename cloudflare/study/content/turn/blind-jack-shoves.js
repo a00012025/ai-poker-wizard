@@ -190,6 +190,15 @@ function removeCalls(){
   return {pot,net,total,adjusted};
 }
 
+// Keep the original check-raises. At showdown a T on the board can
+// split the pot against KT but still loses to QT.
+function onlyTCalls(){
+  const rows=riverShares(iso,jackPairs[0]),calls=rows.filter(r=>ten(r.combo));
+  const chance=mass(calls)/mass(rows),pot=nodes[iso].pot;
+  const net=price(isoJam).final*weightedEquity(calls)-(nodes[isoJam].pot-pot);
+  return (1-chance)*pot+chance*net;
+}
+
 function isoBreakEven(h){
   const rows=riverShares(isoJam,h);
   const two=r=>holding('J9')(r.combo)||holding('J7')(r.combo);
@@ -206,8 +215,8 @@ const jackPush=dealLesson(iso,jackPairs[0],[...isoStart,isoBet,isoJam],{
   question:'你是大盲，手上有 J🔷9♠️。面前有一個 23.95bb 的底池，你可以補 5.95bb，或把剩下的 21.5bb 全推。要是你推，會想讓對手把 87 也棄掉嗎？',
   feedback:'有人會覺得兩對推回去當然希望對手棄牌，畢竟被跟常撞到順子。這次把跟注範圍裡的 87 單獨拿出來，看看少了這幾組，答案會怎麼變。',
   rule:'全下有機會直接贏走底池，但對手多棄一手牌，未必對你有利。要先比較他棄牌時你贏多少，以及他拿這手牌跟注時你平均能贏多少。',
-  transfer:'如果你認為對手加注後只肯拿 Tx 打光，還要照著原解拿 J9 全下嗎？',
-  resolution:'先調低推回去的頻率。這裡光把對方本來會跟的 87 改成棄牌，J9 就變得更想平跟。還要確認對方原本會不會拿這些兩對加注，兩種假設不能混在一起。',
+  transfer:'小盲仍用同一批牌加到 8.95bb，但遇到全下只拿有 T 的牌跟，其他都棄。大盲拿 J🔷9♠️ 還想推嗎？',
+  resolution:'改成平跟。扣掉你的 J 和 9，小盲加注的牌裡約 50.21% 有 T。就算另外將近一半都棄牌，全下也只賺約 4.64bb，低於平跟的 5.15bb。要是小盲連原本會加注的兩對也改成平跟，這兩個 EV 就都得重算。',
   sections:[
     step('先問平跟能得到什麼',[
       '底池 23.95bb，再跟 5.95bb，跟完是 29.9bb，兩家各剩 15.55bb。拿 KT 可以留下不少詐唬，拿 JJ 也有很多機會補到葫蘆。',
@@ -258,11 +267,11 @@ const jackPush=dealLesson(iso,jackPairs[0],[...isoStart,isoBet,isoJam],{
     },'對手拿到 87 只是其中一小部分，有多常發生也要算。','bb'),
     step('讓原本跟注的 87 全部棄牌',[
       '小盲其他牌都照原本的打法，只有原本跟注的 87 改成棄牌。你拿 J9 全下的 EV 下降了約 0.36bb。原本領先平跟的 0.04bb，抵不過這個變化。',
-      '這裡沒有改小盲第一次加到 8.95bb 的範圍。如果對手本來就不會拿 87 過牌加注，連平跟會遇到的牌都不同，就要另外算。'
+      '再試一次，讓小盲拿到有 T 的順子才跟全下。這回除了 87，連 98 也會棄牌。算被跟注時的權益，還要把不同的順子分開看。河牌來 T，你遇到 KT 能平分，遇到 QT 卻輸給 Q 高順。'
     ],'只改小盲最後一次跟注，J9 的選擇怎麼變？',()=>{
       const {total,adjusted}=removeCalls();
-      return [['原本全下',round(total,3)],['87 改棄牌',round(adjusted,3)],['原本平跟',gain(iso,jackPairs[0],'C','F',3)]];
-    },'這是固定其他策略的試算。小盲對 87 的調整會影響全下，沒有改到大盲選擇平跟的那條路。','bb'),
+      return [['原本全下',round(total,3)],['87 改棄牌',round(adjusted,3)],['只拿 Tx 跟',round(onlyTCalls(),3)],['原本平跟',gain(iso,jackPairs[0],'C','F',3)]];
+    },'兩次試算都保留小盲加到 8.95bb 的範圍，只改他面對全下的回應。大盲平跟後會遇到的牌和打法都不變。','bb'),
     step('回到桌上，先決定有哪些牌值得留在平跟裡',[
       'J9 幾乎每次都推，J7 只有三成多推。但這兩手全下跟平跟的差距都不到 0.05bb，可能受收斂誤差影響。真正要留意的反而是前面的 KT 跟 JJ。',
       'KT 平跟能留下小盲大量的詐唬，對手再打的時候也常能繼續。把 KT 當成順子就一律推，這一手平均要少賺約 1.70bb。'

@@ -191,3 +191,23 @@ test('SB 10bb: offsuited jack and suited nine jam in opposite directions despite
   assert.deepEqual(v(4,null),[35.66,40.37,35.44,40.33]);
   assert.deepEqual(v(5,'jam',prize),[.00019,-.00477,-.00031,.00004]);
 });
+
+test('33 left in the 200-player bubble: QJo enters before KTo despite having the smaller high card',()=>{
+  const v=rows('bubble-jack',['t3295-UTG','t3295-UTG+1','t3295-LJ','t3295-HJ'],'QJo');
+  assert.deepEqual(v(0),[15.98,17.19,18.9,20.35]);
+  assert.deepEqual(v(1),[0,31.51,82.87,100]);
+  assert.deepEqual(v(2),[0,.01,13.43,98.45]);
+  assert.deepEqual(v(3,'jam'),[92.98,44.37,.01,0]);
+  assert.deepEqual(v(4,'jam'),[58.29,64.59,2.68,.11]);
+  assert.deepEqual(v(5,'raise',prize),[-.00095,-.01317,.02791,.00388]);
+});
+
+test('When CO can open jam, AQo and AKo remove the same number of BB calls but split differently',()=>{
+  const v=rows('bubble-twin',['t3295-CO'],'AQo');
+  assert.deepEqual(v(0,'jam'),[63.19,38.96,66.54,88.92,100,7.87]);
+  assert.deepEqual(v(1,'call'),[0,.35,56.87,100,100,100]);
+  assert.deepEqual(v(2,'call',' 組'),[65.43,51.43,48.43,48.43]);
+  assert.deepEqual(v(3,'call'),[5.34,4.2,3.95,3.95]);
+  assert.deepEqual(v(4,null),[36.14,32.51,35.06,48.87]);
+  assert.deepEqual(v(5,'jam',prize),[.00215,-.00001,.02055,-.0052]);
+});

@@ -131,7 +131,7 @@ const blindRaise={
       chart:chart('SB 開到 3bb 再遇到 7.5bb，怎麼分配？',()=>[
         ['棄牌',rate(smallRaise,'F')],['跟注',rate(smallRaise,'C')],
         ['加到 15bb',rate(smallRaise,'R15')],['推到 34bb',rate(smallRaise,'R34')],
-      ],'小盲約一半平跟。想找小 4bet 的牌，先找到那些不太願意跟，直接推又嫌太貴的組合。',['fold','call','raise','jam']),
+      ],'小盲約一半平跟。想找小 4bet 的牌，先找平跟不划算、直接推又得冒太大風險的牌。',['fold','call','raise','jam']),
     },
     {
       title:'A2o 其實在第一步就分過一次了',
@@ -159,7 +159,7 @@ const blindRaise={
     },
   ],
   rule:'面對 3bet 先分尺寸。小加還能用阻擋牌反擊，對方已經推滿時，把棄牌獲利拿掉，只看這手牌攤牌能不能回本。',
-  transfer:'換回 10bb，SB 偶爾開到 2bb，拿 98s 遇到大盲推滿也要蓋嗎？',
+  transfer:'換回 10bb，SB 偶爾開到 2bb，拿 98s 遇到大盲推滿也得棄牌嗎？',
   resolution:'這條路只占少數。98s 一開始大多 limp，約 5% 開到 2bb。真的開了又遇到大盲推，補 8bb 打 21bb，這手接下來約賺 0.81bb。34bb 那桌開到 3bb 再跟注全下，同一手卻約虧 0.53bb。先算價格，再看兩個全下範圍的差異。',
 };
 

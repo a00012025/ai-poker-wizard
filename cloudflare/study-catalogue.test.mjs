@@ -105,6 +105,9 @@ test('board menus share repeated URL prefixes and ordered IDs without borrowing 
   }
   const ids=Object.keys(nodes),first=ids[0],last=ids.at(-1);
   charts[first].url='https://example.test/?a=&board=1&board=%2F&z=';
+  // The same link alone does not guarantee matching cards and actions.
+  charts[ids[2]].line=[decision.line[0],'X-R2-C',''];
+  charts[ids[3]].board='As6d2c';
   charts[last].reportedEquity={BB:-0};
   const deals=Object.fromEntries(ids.map(id=>[id,{players:{}}]));
   const thin=Object.fromEntries([...ids].reverse().map(id=>[id,{available:false}]));
@@ -119,6 +122,9 @@ test('board menus share repeated URL prefixes and ordered IDs without borrowing 
   assert.deepEqual(Object.keys(menu['thin-replies.json']),Object.keys(thin));
   for(const id of ids){
     assert.equal(menu[spots][id].url,nodes[id].url);
+    assert.equal(menu[spots][id].board,nodes[id].board);
+    assert.deepEqual(menu[spots][id].line,nodes[id].line);
+    assert.notEqual(menu[spots][id].line,menu[curves][id].line);
     assert.equal(menu[curves][id].url,charts[id].url);
     assert.equal(menu[curves][id].players.BB.thin,true);
     assert.equal(menu[curves][id].players.BTN.thin,false);

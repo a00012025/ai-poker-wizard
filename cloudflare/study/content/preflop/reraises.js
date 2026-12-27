@@ -40,7 +40,7 @@ export const reraises = [
     nodeIds: [...seats.map(seat => branch("UTG-" + seat, 2)),...behindCutoff],
     intro: "8 人桌全員 30bb，UTG 開到 2.1bb。從 UTG+1 到 BTN，輪流假設前面其他人都已棄牌。每往後坐一格，UTG 原先用哪些牌開池、要跟多少都不變，還能在後面加注的人卻少了一家。",
     question: "座位越靠後，多玩的牌會放在平跟，還是再加注？",
-    feedback: "從 UTG+1 換到 BTN，非全下 3bet 的比例還略降了一點。比較平跟多出來的牌，可以先看 66 付了 2.1bb 後，要多常面對後面那幾家的加注。",
+    feedback: "從 UTG+1 換到 BTN，非全下 3bet 的比例還略降了一點。要了解為什麼平跟的牌變多了，可以先拿 66 跟到 2.1bb，看看身後還有幾家可能再加注。",
     sections: [
       {
         title: "拿 66 再走一遍",
@@ -76,7 +76,7 @@ export const reraises = [
       {
         title:"有哪一對，三個位置都捨不得只跟？",paragraphs:[
           "把自己放到 BTN。UTG 開、CO 跟，拿 88 平跟，輪到兩盲。換成 99，接近九成都要加注。再往後看，輪到小盲和大盲時也有同一道分界，甚至連可以關門的大盲都很少拿 99 只跟。",
-          "試著翻出 9、5、2。大盲拿 88，連原本領先的 A9s、T9s 都超過它，拿 99 卻成了三條。更重要的是，如果 CO 拿 88，99 翻前還多壓住一整手會平跟的對子。回到 CO 的 66，若預設每次 squeeze 都是兩張高牌，會把自己被迫攤牌的勝率估得太高。"
+          "試著翻出 9、5、2。大盲拿 88，翻前領先的 A9s、T9s 現在都反超了。換成 99，大盲就有暗三條。再回到翻前看，CO 拿 88 有 78.5% 平跟，相當於 4.71 組。如果大盲拿 99，這些組合一組都沒擋到，而且每組都落後 99。回到 CO 的 66，若預設每次 squeeze 都是兩張高牌，會把自己被迫攤牌的勝率估得太高。"
         ],chart:{
           label:"UTG 開、CO 跟，依次棄牌到各席時只跟的比例",unit:"%",colors:"call",
           rows:behindCutoff.flatMap(id=>["99","88"].map(h=>[nodes[id].actor+" "+h,pct(id,"C",h)])),
@@ -440,7 +440,7 @@ export const reraises = [
     nodeIds: confrontations.flatMap(pair => [2,3,"4jam"].map(level => branch(pair,level))),
     intro: "全桌 30bb，開池尺寸都是 2.1bb。CO 對 UTG、BTN 對 HJ 都加到 6.3bb，SB 對 LJ 則加到 7.5bb。其他人棄牌，開池方推回來。現在輪到先前 3bet 的玩家。",
     question: "要補的籌碼相同，拿 AQo 面對 UTG 和 HJ 的全下都能跟注嗎？",
-    feedback: "兩筆 6.3bb 的加注都遇到全下。CO 拿 AQo 跟注全下 UTG 的推，幾乎打平。BTN 拿 AQo 跟注全下 HJ 的推，卻能多賺 3.3bb。先把跟注門檻算出來，才知道要從哪裡找這段差距。",
+    feedback: "兩筆 6.3bb 的加注都遇到全下。CO 拿 AQo 面對 UTG 推，跟注和棄牌幾乎打平。BTN 拿 AQo 面對 HJ 推，跟注卻比棄牌多賺 3.3bb。先把跟注門檻算出來，才知道要從哪裡找這段差距。",
     sections: [
       {
         title: "現在決定的只有剩下的錢",
@@ -463,7 +463,7 @@ export const reraises = [
         title:"AQo 沒擋到的中對，哪幾組換了位置？",paragraphs:[
           "只談 A 和 Q 會漏掉另一批重要的牌。拿 AQo 遇到 88，有兩張高牌可以反超。遇到 AK，即使翻牌中 A 也還落後。開池方把哪些中對從跟注移到全下，會改變 AQo 被迫攤牌時的勝率。",
           "固定剛才兩個位置的 6.3bb 3bet。UTG 拿 88 全部跟注，HJ 卻有約 81% 直接推。AQo 一張 8 都沒擋到，六組 88 乘上這個比例，HJ 的全下範圍多出約 4.87 組。換成 TT，兩人都會推三組多，差距就小很多。",
-          "回到 3bet 那一步。CO 拿 AQo 對 UTG 約有 29% 加到 6.3bb，忽略其他人的底牌，遇到 UTG 反推時，CO 原本十二組 AQo 還有 3.48 組走到這裡。BTN 對 HJ 卻只有 2.6% 小加注，大約 0.31 組。雖然後者跟注全下了很賺，實戰真正遇到這個決定的機會卻很少。"
+          "回到 3bet 那一步。CO 拿 AQo 對 UTG 約有 29% 加到 6.3bb，忽略其他人的底牌，遇到 UTG 反推時，CO 原本十二組 AQo 還有 3.48 組走到這裡。BTN 對 HJ 卻只有 2.6% 小加注，大約 0.31 組。BTN 在這裡跟注全下雖然很賺，實戰遇到這個決定的機會卻很少。"
         ],
         chart:{
           label:"對手 3bet 到 6.3bb，開池方會反推幾組中對？",unit:" 組",colors:"jam",

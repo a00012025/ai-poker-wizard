@@ -22,7 +22,7 @@ function smallWeight(t,hand,include){
 
 export const bubbleSmall=[
   {
-    id:'bubble-middle-wheel',title:'大盲沒有直接推。為什麼 A5s 要推回去，A9s 平跟，KQo 反而要蓋？',
+    id:'bubble-middle-wheel',title:'大盲沒有直接推。為什麼 A5s 要推回去，A9s 平跟，KQo 反而得棄牌？',
     tags:[...tags,'UTG+1','HJ','阻擋'],focus:'A5s',
     approachStudy:'approach/far/LJ-reply-2-4.5/160/A5s/jam/180',
     pressurePreset:{track:'far',hero:2,villain:7,remaining:160},
@@ -63,7 +63,7 @@ export const bubbleSmall=[
         suited.map(h=>[h,gap(late.small,h,'R15','C')]),
         '正值代表推回去較好。換一張踢腳，兩個選項的順序就可能對調。',null,' GTOW EV')},
       {title:'同樣擋不住 AA，KQs 怎麼還能跟？',paragraphs:[
-        'LJ 拿 KQo，只看補 2.5bb 之後的底池，2.5 除以 10.5 約是 23.81%。KQo 對 BB 這段範圍，攤牌勝率明明有 31.94%，為什麼還要蓋？',
+        'LJ 拿 KQo，只看補 2.5bb 之後的底池，2.5 除以 10.5 約是 23.81%。KQo 對 BB 這段範圍，攤牌權益明明有 31.94%，為什麼還得棄牌？',
         '23.81% 的前提，是補完就能攤牌，只用籌碼計算。現在 BB 後面還有整個底池能下。碰到 A 高的翻牌，KQo 落後很多本來拿來小加注的弱 A。沒有一對，也沒聽到順子的時候，還願意再放多少籌碼？',
         '換成 KQs，兩張同花多了聽花、成花的機會，翻牌只出一張同花也還有後門。兩手牌都沒擋住 AA，但 KQo 平跟的 EV 比棄牌低 0.01925，KQs 平跟卻多 0.09846，跟注率有 99.77%。'
       ],chart:chart('兩張大牌相同，對 BB 小加注範圍的攤牌勝率',()=>

@@ -110,7 +110,7 @@ export const deepReplies=[
     id:'deep-reply-sixes',title:'同樣加到 8bb，BTN 拿 66 為什麼更想跟注 100bb 的全下？',focus:'66',holding:'6s6c',
     tags:['Chip EV','HJ','BTN','4bet','口袋對','60bb','80bb','100bb'],
     nodeIds:decisions([button[1],button[2],button[0]]),focusByNode:Object.fromEntries(button.map(id=>[prior(id),'AKo'])),
-    intro:'80bb，HJ 開到 2.3bb，CO 棄牌。你在 BTN 拿 6♠️6☘️ 加到 8bb，兩盲棄牌，HJ 推 80bb。先把牌蓋掉。現在兩人都換成 100bb，前面同樣開到 2.3bb、加到 8bb，HJ 又把剩下的籌碼全推了。',
+    intro:'80bb，HJ 開到 2.3bb，CO 棄牌。你在 BTN 拿 6♠️6☘️ 加到 8bb，兩盲棄牌，HJ 推 80bb。這次你棄牌。現在兩人都換成 100bb，前面同樣開到 2.3bb、加到 8bb，HJ 又把剩下的籌碼全推了。',
     question:'這一次要補的錢更多，打平門檻也更高。66 怎麼反而有理由跟注？',
     feedback:'先把 HJ 會拿來推的牌攤開。兩桌都有 AKo，80bb 還有 JJ，100bb 換成 QQ。你拿 66 碰到哪一對都很難贏。真正值得算的是，十次裡有幾次會碰到對子。',
     sections:[

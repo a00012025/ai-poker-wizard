@@ -1,8 +1,9 @@
 import {boardPicker} from './board.js';
 import {familyExplorerPath} from './family-explorer.js';
 import reports from './flops-data.json' with {type:'json'};
-import {families} from './flops.js';
-import {boardText as face} from './notation.js';
+import {families,preview} from './board-preview.js';
+
+export {preview};
 
 // Board, opening hand and title shared with the article and its index tile.
 export const familyOpenings={
@@ -24,10 +25,6 @@ export const familyOpenings={
 export function compareLesson(l){
   if(l.flopStudy)return familyExplorerPath(l.flopStudy);
   return familyExplorerPath({family:l.family,hand:l.focus,combo:l.sections[0].followCombo});
-}
-
-export function preview(board){
-  return (board.match(/../g)||[]).map(([r,s],i)=>`<span class="ink-${s}" style="--tilt:${i-1}">${r}${face(s)}</span>`).join('');
 }
 
 export function familyIndex(el,initialBoard){

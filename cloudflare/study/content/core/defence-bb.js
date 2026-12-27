@@ -13,7 +13,7 @@ const bigBlind=d=>'c'+d+'-BB-BTN';
 
 export const blindDefence=[
   {
-    slug:'bb-realization',title:'大盲需要 21% 勝率，拿 A2o 有 39% 還要蓋？',
+    slug:'bb-realization',title:'大盲跟注門檻 21%，A2o 有 39% 權益還要棄牌？',
     aim:'把底池賠率、攤牌勝率和實際能收回的籌碼分開，重畫大盲的平跟邊界',
     tags:['50bb','BB','UTG','CO','BTN','底池賠率','勝率實現'],focus:'A2o',
     nodeIds:[early,'c50-BB-CO',late,'c50-UTG','c50-CO','c50-BTN'],

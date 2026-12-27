@@ -278,7 +278,7 @@ const kingTen=lesson('king-ten','KsTs',[...co,...coJam],[...short,'KTs','JTs','Q
     hands(co,cut,['KTs','JTs','QJs'],push),
     'QJs 在第一桌也全推，第二桌約 95% 平跟。第二桌 QJs 推和平跟只差約 0.001bb，這手的比例要留意收斂誤差。','%','jam'),
     step('同樣是反推，對方要拿多少來跟？',[
-      '第一桌若大盲棄牌，CO 補 9bb 打 24bb。第二桌他補 11bb 打 28bb。多這 2bb 可能讓一些牌不願跟，也讓你被跟時更貴。用兩桌都每次開到 2bb 的 AA 和 QJo 試算。',
+      '第一桌若大盲棄牌，CO 補 9bb 打 24bb。第二桌他補 11bb 打 28bb。多出的 2bb 可能讓對手多棄一些牌，你被跟注時也多冒了 2bb 的風險。用兩桌都每次開到 2bb 的 AA 和 QJo 試算。',
       '假設對手拿 QJo。你拿 KTs 翻前還能靠 K 高牌領先，拿 JTs 卻常輸給更好的 J。假如你推能讓 QJo 棄牌，拿 JTs 時尤其想看到這個結果。至於對方會不會棄牌，還需要他面對你推的策略。'
     ],'指定 CO 拿 QJo 或 AA，小盲兩手同花牌的翻前權益',
     ()=>['QJo','AA'].flatMap(k=>['KTs','JTs'].map(h=>[h+' 對 '+k,duel(co[0],h,k)])),

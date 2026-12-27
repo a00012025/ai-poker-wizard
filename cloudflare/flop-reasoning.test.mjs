@@ -13,8 +13,9 @@ import {equityCourse} from './study/content/flop/equity-course.js';
 import {familyLessons} from './study/content/flop/family-lessons.js';
 import {textureCourse} from './study/content/flop/texture-course.js';
 import {contrasts} from './study/content/flop/contrasts.js';
+import {pairedResponseLessons} from './study/content/flop/paired-response-lessons.js';
 
-const lessons = new Map([flopCourse,postflop,suits,equityCourse,textureCourse,contrasts,familyLessons].flat().map(l=>[l.id,l]));
+const lessons = new Map([flopCourse,postflop,suits,equityCourse,textureCourse,contrasts,familyLessons,pairedResponseLessons].flat().map(l=>[l.id,l]));
 
 // Keep the exact hand and its numbers together. Sentences, order and headings may change.
 function illustration(id,...facts) {
@@ -184,6 +185,24 @@ for(const [family,left,right] of [
   });
 }
 
+test('A64 keeps both 75s combinations legal when the king changes suit but their equities change',()=>{
+  const l=lessons.get('family-aceWet'),opponents=['7h5h','7c5c'];
+  const base=showdownRates(nodes[l.spectrum].board,'AsKc',opponents);
+  const withHeart=showdownRates(nodes[l.spectrum].board,'AsKh',opponents);
+  assert.ok(base.every((eq,i)=>eq<withHeart[i]));
+  for(const [holding,shares] of [['AsKh',withHeart],['AsKc',base]]){
+    illustration(l.id,boardText(holding),...opponents.flatMap((h,i)=>[boardText(h),pct(shares[i])]));
+  }
+});
+
+test('moving the ace off hearts keeps the BB nut draw inside the preflop flatting range',()=>{
+  const l=lessons.get('family-aceWet');
+  const bb=nodes[l.spectrum].parent;
+  assert.equal(handCombos(bb,'AQs','C'),0);
+  assert.equal(handCombos(bb,'A9s','C'),4);
+  assert.ok(l.resolution.includes(boardText('Ah9h')));
+});
+
 for(const [lesson,id,combo,action] of [
   ['post-turn-blinds','c30-SB-7d6c5c9c-X','KdQh','R6'],
   ['suit-cost','c30-BTN-7d6c5c-X','AcKc','X'],
@@ -198,3 +217,42 @@ for(const [lesson,id,combo,action] of [
     illustration(lesson,boardText(combo),pct(hand.freq[i]));
   });
 }
+
+test('A62 separates the equity of one folding QJo from the whole folding range versus the two BTN bets',()=>{
+  const n='c30-BTN-Ad6s2h-XB',b=nodes[n].parent,villain='QdJh';
+  const response=suitDecision(n,villain);
+  assert.equal(response.freq[nodes[n].actions.findIndex(a=>a.code==='F')],1);
+  for(const combo of ['KsQh','5h4h']){
+    assert.ok(suitDecision(b,combo).freq[nodes[b].actions.findIndex(a=>a.code==='R1.9')]>0);
+    const [share]=showdownRates(nodes[b].board,villain,[combo]);
+    illustration('post-price',boardText(villain),boardText(combo),pct(share));
+  }
+});
+
+test('A62 uses the same legal BB KQ combination when contrasting the vulnerability of two overcard blockers',()=>{
+  const id='c30-BTN-Ad6s2h-X',villain='KcQd',pockets=['7c7d','KhKd'];
+  assert.ok(suitDecision(id+'B',villain).reach>0);
+  for(const combo of pockets)assert.ok(suitDecision(id,combo).reach>0);
+  const shares=showdownRates(nodes[id].board,villain,pockets);
+  illustration('post-position',boardText(villain),...pockets.flatMap((c,i)=>[boardText(c),pct(shares[i])]));
+});
+
+test('K72 distinguishes flatting frequency from all continuations with the nut flush fixed',()=>{
+  const lesson=lessons.get('suit-nuts');
+  for(const id of ['c30-BTN-Ks7s2s-X-vs-R1p15','c30-BTN-Ks7s2s-XB']){
+    const n=nodes[id];
+    assert.ok(lesson.nodeIds.includes(id),id);
+    const bet=+(n.pot-nodes[n.parent].pot).toFixed(2)+'bb';
+    const {call,raise}=replyEquity(id,'AsQs');
+    illustration(lesson.id,bet,boardText('AsQs'),pct(call.share),pct(raise.share));
+    const qj=suitDecision(id,'QdJd');
+    illustration(lesson.id,boardText('QdJd'),bet,pct(qj.freq[n.actions.findIndex(a=>a.code==='F')]));
+  }
+});
+
+test('J88 distinguishes the currently worse J for thin value from the K overcard BB can deny',()=>{
+  const id='c20-BTN-Jh8h8d-X',opp=['JdTc','KdTs'];
+  for(const c of opp)assert.ok(suitDecision(id,c).freq[nodes[id].actions.findIndex(a=>a.code==='R1.1')]>.7);
+  const values=showdownRates(nodes[id].board,'QdJc',opp);
+  illustration('reply-jack-eights',boardText('QdJc'),boardText(opp[0]),pct(values[0]),boardText(opp[1]),pct(1-values[1]));
+});

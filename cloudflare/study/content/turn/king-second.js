@@ -51,7 +51,7 @@ const aces=dealLesson(ace,sets[0],[nine,shortAce,barrels[0],...buttonFlops,check
       'A♠️A❤️ 在 50bb 約 99% 過牌，80bb 也有 85%。看 EV 比只看頻率更清楚。拿 AA 硬打 14.75bb，兩桌都比過牌少兩個大盲以上。換成 77，同樣兩個選項其實只差幾個百分之一 bb。'
     ],chart:chart('A☘️，打 14.75bb 比過牌多賺幾 bb？',()=>sets.flatMap(h=>[shortAce,ace].map(id=>
       [nodes[id].depth+'bb '+(h===sets[0]?'AA':'77'),gain(id,h,'R14.75','X',3)])),
-      '77 的小差距可能包含收斂誤差。比較有把握的是拿走兩張 A 之後，主動打大變得很貴。','raise','bb')}
+      '77 的小差距可能包含收斂誤差。拿 AA 擋掉兩張 A 後，主動打大注就明顯比過牌少賺。','raise','bb')}
   ],
   transfer:'如果 BTN 翻牌拿 A 高幾乎都棄，哪一段推理最需要重算？',
   resolution:'先重算跟到轉牌的 AJ、AQ 還有幾組。對手本來就很少有 A，77 相較於 AA 多留下的頂對也會變少。至於過牌有沒有機會收到 33 的下注，還得看他會不會主動詐唬。',

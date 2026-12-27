@@ -1,3 +1,4 @@
+import {finalDefenceTopics} from './defence-field-topics.js';
 import {fieldOpeningTopics} from './opening-field-topics.js';
 import {prizeOpenings} from './prize-openings.js';
 import {prizeLimp} from './prize-limp.js';
@@ -44,6 +45,7 @@ export const seats=[
   {key:'ft-depth-wheel',list:[...earlyFields,...lateFields,...buttonFields,...deepFields,...smallBlindFields,...blindDepth],
     name:'對稱碼量決賽桌，從前位一路看到大盲',summary:'從 UTG+1 的 A5s 出發，走過 LJ 和 CO 變深後重新選牌的過程。再看 BTN 的 4bet、53s 多出來的聽順機會、小盲的 22、兩盲的平手率，以及一段只在 40bb 出現的全下範圍。'},
   ...fieldOpeningTopics,
+  ...finalDefenceTopics,
   {key:'third-final-even-king',list:thirdFinalEven,
     name:'決賽桌八人都拿 30bb，誰先承擔淘汰風險？',summary:'從 UTG 開到 2bb，看小盲為什麼把全下集中在 AK。接著換 CO 開池，先看大盲拿 AQo 的冷 4b，再找出小盲加到 6bb 時，CO 為什麼推 TT 和 QQ，卻留下 JJ。'},
   {key:'third-final-near-nine',list:thirdFinalLessons,

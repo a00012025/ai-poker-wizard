@@ -39,7 +39,7 @@ function lesson(slug,holding,ids,extras,body){
 const queens=lesson('queens','QsQd',front,['JJ','TT','88','AKs'],{
   title:'100bb，小盲全下，UTG 的 TT 每次都跟，QQ 怎麼只跟 35%？',
   intro:'你在 UTG 拿 Q♠️Q🔷，每人 100bb。你開到 2.3bb，小盲加到 11bb，大盲棄牌。這次你選擇再加到 23bb，小盲卻把剩下的籌碼全推進來。你還有 77bb。',
-  question:'同一桌的 TT 有多少會跟？你會因為拿著比它大兩級的對子，就覺得 QQ 更該跟到底嗎？',
+  question:'同一桌，TT 會多常跟注全下？拿到比 TT 大兩級的 QQ，你會覺得更該跟注嗎？',
   feedback:'已經加到 23bb 的 TT 每次都跟，QQ 只跟 35%。先看小盲願意一次推到 100bb 的牌。這些牌讓 TT 和 QQ 少了一個平常最重要的差別。',
   sections:[
     step('有多少 QQ 真的會走到這裡？',[

@@ -305,7 +305,7 @@ const alreadyAllIn=deepCO.prior+'-RAI';
 
 const aceKing={
   id:'deep-five-ace-king',focus:'AKo',holding:'AsKd',
-  title:'AKo 很少推 100bb，跟 JJ 一樣是因為推錯一次太貴嗎？',
+  title:'AKo 很少推 100bb，是因為跟 JJ 一樣，推錯一次就會少賺很多嗎？',
   tags:[...laterTags,'AKo','AKs','JJ','阻擋牌'],
   nodeIds:[...replay(deepCO,deepBTN,shortCO,shortBTN),alreadyAllIn],
   focusByNode:{[deepCO.prior]:'AKs',[deepBTN.prior]:'AA'},

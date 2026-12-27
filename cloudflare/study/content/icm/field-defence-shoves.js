@@ -7,7 +7,7 @@ const allIn=[10260,9704,9997,12046].map(t=>facing(t,'CO','BB',true));
 const aces=['A4s','A8o'];
 const aceFour=defend('ace-four','Ah4h',[allIn.at(-1),...allIn.slice(0,-1)],['15bb','A4s','A8o','跟注全下'],{
   title:'剩三桌，CO 推 20bb，大盲拿 A4s 跟，A8o 卻棄牌？',
-  intro:'千人賽剩 24 人，還有三桌。你在大盲有 15bb，拿 A❤️4❤️。CO 有 40bb，推到後面籌碼最多的 BTN 能跟的 20bb。BTN 和小盲棄牌。還要補 14bb，輸了就出局，你敢跟嗎？',
+  intro:'千人賽剩 24 人，還有三桌。你在大盲有 15bb，拿 A❤️4❤️。CO 有 40bb，他推到 20bb，正好是後面最深的 BTN 能跟的金額。BTN 和小盲棄牌。還要補 14bb，輸了就出局，你敢跟嗎？',
   question:'如果你在剩 500 人時寧可用 A8o 跟，現在為什麼反過來？',
   feedback:'原解真的反過來了。兩次價格一樣，跟注後都能直接攤牌。差別在 CO 留了哪些牌推，尤其是 JTs、KQo 和 QJs。',
   sections:[

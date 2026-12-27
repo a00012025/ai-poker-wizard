@@ -28,7 +28,7 @@ const pressurePreset={track:'near',remaining:180,hero:5,villain:7};
 
 export const approachFive=[
   {
-    id:'approach-five-ace-ten',title:'ATo 對全下多了 4% 勝率，怎麼還是要蓋？',
+    id:'approach-five-ace-ten',title:'ATo 面對全下，權益多了 4%，怎麼還是得棄牌？',
     approachStudy:'approach/near/BTN-BB5-jam/180/ATo/call/250',
     focus:'ATo',tags:['ICM','非對稱碼量','泡沫','BTN','BB','5bet','ATo','ATs'],pressurePreset,
     nodeIds:[after[1],after[0],chip,...before,...shove,equal,'i25-BTN-BB3','ap-9648-BTN-BB-R2-R7.5-R15'],
@@ -76,7 +76,7 @@ export const approachFive=[
         '同桌、同價的比較。ATs 面對 7.5bb 有約 76% 平跟，約 23% 直接推，只有約 1% 走這次的小 4bet。',null,ev,2)},
     ],
     rule:'考慮跟注全下，先算棄牌能留下多少碼，再看真的推回來的範圍。只算底池賠率會漏掉出局的代價。',
-    transfer:'回到 32bb 那桌，剩 180 人。大盲反推時，ATo 有約 34% 權益還是蓋。那前一步面對 8bb，是不是也應該直接蓋？',
+    transfer:'回到 32bb 那桌，剩 180 人。大盲反推時，ATo 有約 34% 權益還是得棄牌。那前一步面對 8bb，是不是也該直接棄牌？',
     resolution:'平跟和加到 16bb 的 EV 都略高於蓋牌。加到 16bb 時仍能讓對手棄牌，遇到反推還能留下 16bb。兩個決定要分開算。'
   },
   {
@@ -124,6 +124,6 @@ export const approachFive=[
     ],
     rule:'看到棄牌率增加，把棄牌和跟注各數一次。兩邊一起縮，只要跟注縮得更快，對手就會更常放棄。',
     transfer:'再往前走到剩 160 人，還能照這個比例估大盲推到 32bb 的棄牌率嗎？',
-    resolution:'大盲已經改加到 10bb。從 2bb 加到 10bb，最小的完整再加注是 18bb。原來的 16bb 選項消失，這份解的 BTN 只剩蓋、跟、推。大盲沒有機會再用 5bet 爭取棄牌。'
+    resolution:'大盲已經改加到 10bb。從 2bb 加到 10bb，最小的完整再加注是 18bb。原來的 16bb 選項消失，這份解裡 BTN 只能棄牌、跟注或全下。大盲沒有機會再用 5bet 爭取棄牌。'
   },
 ];

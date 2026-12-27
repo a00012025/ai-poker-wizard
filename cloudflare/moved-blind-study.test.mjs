@@ -49,9 +49,10 @@ test('4bb BB facing the rare 2bb raise can call or reraise, while against 4bb on
   assert.deepEqual(values(0,['raise','jam'],' 次'),[16,818996]);
   assert.deepEqual(values(1,null,'bb'),[1,5,2,3,9,0]);
   assert.deepEqual(values(2,null,' 組'),[.0072,.0054,.0036,.0024,.002,.0012]);
-  assert.deepEqual(values(3,['call','jam','call','jam','call','jam']),[34.87,65.13,99.49,.36,0,100]);
-  assert.deepEqual(values(4,null,'bb'),[-.00349,-.04454,.03185]);
-  assert.deepEqual(values(5,'call','bb'),[1.34689,.35067,4.74962]);
+  assert.equal(Object.keys(nodes['br-as20-BTN-F-R2'].hands).length,169);
+  assert.deepEqual(values(3,['call','jam','call','jam','call','jam','call','jam']),[34.87,65.13,99.49,.36,0,100,98.44,.15]);
+  assert.deepEqual(values(4,null,'bb'),[-.00349,-.04454,.03185,-.10372]);
+  assert.deepEqual(values(5,'call','bb'),[1.34689,.35067,4.74962,.00553]);
 });
 
 test('the 34bb capped shove leaves one KQo weighting and separates two-card estimates from final EV',()=>{

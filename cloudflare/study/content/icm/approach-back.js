@@ -141,7 +141,7 @@ export const approachBack=[
         [h+' 被跟注',percentage(opposition(nodes[full180],h).find(g=>g.code==='C').eq)],
       ]),'兩手對上反推的勝率都比較高，QQ 卻很少小尺寸加注。只看雙方打光時的勝率，還無法比較加到 16bb、直接推和平跟的 EV。',null,'%',2)},
       {title:'大盲加到 10bb，就不能再加到 16bb 了',paragraphs:[
-        '剩 160 跟 152 人，BB 從 2bb 加到 10bb，這次加了 8bb。要做一次完整再加注，至少得加到 18bb。這兩個解在 BTN 都只提供跟、蓋和推到 32bb。',
+        '剩 160 跟 152 人，BB 從 2bb 加到 10bb，這次加了 8bb。要做一次完整再加注，至少得加到 18bb。這兩個解在 BTN 都只提供跟注、棄牌和推到 32bb 三個選項。',
         '原本拿來小尺寸加注的 A9o 兩次都蓋了。KK 兩次都推，AA 兩次都跟。留在中間的 QQ 最值得看，推的頻率少了將近 30%，兩次全下和平跟的 EV 差距卻都不到 0.004。'
       ],chart:chart('面對 10bb，哪些口袋對改推到 32bb？',()=>[
         ['160 人 AA',rate(sixteen,'R32','AA')],['160 人 KK',rate(sixteen,'R32','KK')],

@@ -86,6 +86,27 @@ test('the cutoff keeps QTs in the range but not at the two blind price',()=>{
   assert.deepEqual(values('queen-ten',5),[100,0,0,100,99.97,100]);
 });
 
+test('the 14bb UTG+1 can knock out the 13bb CO as well as both other short stacks',()=>{
+  const l=lesson('queen-ten'),node=nodes[l.nodeIds.find(id=>id==='f17541-UTG+1')];
+  const after=seatOrder.slice(seatOrder.indexOf(node.actor)+1);
+  const shorter=after.filter(seat=>node.stacks[seatOrder.indexOf(seat)]<node.depth);
+  const comparison=l.sections[0].paragraphs[0].split(/[，。]/).find(s=>s.includes(node.actor));
+  assert.deepEqual(after.filter(seat=>comparison.includes(seat)),shorter);
+});
+
+test('the extra straight must use both cards of the connector and be unavailable to the one-gapper',()=>{
+  const ranks='A23456789TJQKA';
+  const straights=Array.from({length:10},(_,i)=>ranks.slice(i,i+5));
+  for(const [connected,gap,example] of [
+    ['98','T8',lesson('ten-eight').sections[3].paragraphs[0]],
+    ['T9','J9',lesson('sixteen-four').resolution],
+  ]){
+    const uses=(line,hand)=>[...hand].every(rank=>line.includes(rank));
+    const extra=straights.filter(line=>uses(line,connected)&&!uses(line,gap));
+    assert.deepEqual(example.match(/[2-9TJQKA]{5}/g),extra,connected);
+  }
+});
+
 test('the short stack moves to the big blind and changes who has to post',()=>{
   assert.deepEqual(values('four-left',1),[0,8.1,0,100]);
   assert.deepEqual(values('four-left',2),[2.27,11.81,11.81,2.27]);
