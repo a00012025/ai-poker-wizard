@@ -17,13 +17,12 @@ _CUES = {
     "reshove": r"反推|推回去|再推|回推|re.?(?:shove|jam|steal)",
     "cold-call": r"平跟|冷跟|只跟|cold.?call|flat.?call",
     "suited-connectors": r"同花連[張牌]|小連張|suited connectors?",
-    "blockers": r"阻擋|阻斷|擋掉|擋住|blockers?",
+    "blockers": r"擋掉|blockers?",
     "ace-high": r"\ba (?:高|high)|翻牌.{0,4}有 a\b|ace.high (?:flop|board)",
     "check-back": r"過回|過到我|雙方過牌|都過牌|check.?back|checked through",
     "solver": r"兩[棵份個套].{0,5}(?:樹|解)|不同.{0,5}(?:樹|解)|求解誤差|收斂|solver (?:settings|accuracy)",
     "ev-loss": r"ev 損失|損失.{0,4}ev|期望值?差|ev (?:loss|difference|gap)",
     "overcards": r"兩[張個]?.{0,3}高[張牌]|overcards?",
-    "delayed-c-bet": r"延遲(?:持續)?下注|delayed c.?bet",
     "paired-board": r"桌上就有一對|成對面|公對|有對子|成對翻牌|翻牌成對|轉牌(?:配對|成對)|paired (?:board|flop|turn|river)",
     "equity-distribution": r"勝率(?:圖|曲線|分[布佈])|權益分[布佈]|百分位|equity (?:graph|distribution|bucket)",
     "range-advantage": r"範圍優勢|整體優勢|範圍.{0,5}領先",
@@ -33,7 +32,6 @@ _CUES = {
     "c-bet": r"持續下注|續打|持續打|連續下注",
     "overbet": r"超池|超額下注|超過底池",
     "donk-bet": r"驢[打注]|反主動|領先下注|donk",
-    "slowplay": r"慢[打玩]|設陷阱|slow.?play|trapping",
     "mixed-strategy": r"混[合頻]|隨機化|亂數|mixing",
     "thin-value": r"薄價值|get (?:called|paid)|薄取[值價]|薄打|thin value",
     "bluff": r"詐唬|偷雞|bluff(?:s|ing)?\b",
@@ -70,7 +68,6 @@ _CUES = {
     "missed-draw": r"落空|沒中花|花沒到|沒聽中|missed .{0,10}draw",
     "indifference": r"無差異|無差別|indifferen",
     "simplification": r"簡化|合併尺寸|simplif",
-    "block-bet": r"阻擋注|擋注|阻斷注|小阻擋|block.?bet",
     "range-bet": r"全範圍(?:打|小注|下)|range.?bet",
     "mdf": r"最低防守|最小防守|最低防禦|\bmdf\b|minimum defen",
     "hand-reading": r"讀牌|讀出|(?:認為|代表|推論|排除|說明|能說).{0,8}(?:強|弱)|hand reading|read .{0,10}range",
@@ -218,7 +215,7 @@ def _topics(study: StudyQuery):
         topics.update({"blind-defense", "pot-odds"})
     if "river" in topics and "block-bet" in topics:
         topics.discard("probe-bet")
-    if "review-bias" in topics:
+    if topics & {"review-bias", "showdown-sample"}:
         # The street is part of the sampling bias, not a requested betting line.
         topics.difference_update(_STREETS)
     if "dry-board" in topics:
@@ -241,7 +238,7 @@ def _topics(study: StudyQuery):
 
 # These topics describe the mechanism, even if the question also names a
 # table size, stake, hand, or action. Do not replace them with a street match.
-_FOCUS = REQUIRED_TOPICS | {"solver", "delayed-c-bet", "opener-position", "size-comparison", "backdoor-call"}
+_FOCUS = REQUIRED_TOPICS | {"solver", "opener-position", "size-comparison", "backdoor-call"}
 
 
 def _compatible(study, topics, positions, point, tags):
@@ -263,7 +260,11 @@ def _compatible(study, topics, positions, point, tags):
         r"(?:落空|破滅|沒中|未中|錯過).{0,6}(?:花|聽牌)|(?:花|聽牌).{0,4}(?:落空|沒中|失敗)", point["concept"] + point["takeaway"],
     ):
         return False
-    if (topics & (_EXPLICIT | _FOCUS)) - tags:
+    if not study.decisions <= tags or (topics & (_EXPLICIT | _FOCUS)) - tags:
+        return False
+    if "covered" in topics and {"chip-leader", "open-raise"} <= tags:
+        return False
+    if "heads-up-payout" in tags and "heads-up-payout" not in topics:
         return False
     if (tags & _SPECIAL) - topics and not topics & {"late-registration", "before-bounties"}:
         return False
@@ -311,6 +312,8 @@ def _compatible(study, topics, positions, point, tags):
         return False
     if "backdoor" in topics and "backdoor" not in tags and "後門" not in point["concept"]:
         return False
+    if "top-card-pairs" in tags and re.search(r"小對子|底張|低張|最低張|bottom card|low pair", study.text):
+        return False
     if {"paired-board", "thin-value"} <= topics and "thin-value" not in tags:
         return False
     if "paired-board" in topics and re.search(r"踢腳|kicker", study.text):
@@ -323,13 +326,13 @@ def _compatible(study, topics, positions, point, tags):
     if "flush-draw" in topics and "flush-draw" not in tags:
         if not _CUES["flush-draw"].search(point["concept"] + point["takeaway"] + point["example"]):
             return False
-    if re.search(r"第三張同花|成花轉牌|轉牌.{0,4}成花", study.text):
+    if "river-flush" not in topics and re.search(r"第三張同花|成花轉牌|轉牌.{0,4}成花", study.text):
         if "four-flush" in tags or not re.search("成花|第三張|完成同花|同花完成|同花轉牌", point["concept"] + point["context"]):
             return False
     if "check-raise" in topics and topics & _STREETS:
         # A turn check-raise followed by a river bet does not cover a river check-raise.
         street = next(s for s in ("river", "turn", "flop", "preflop") if s in topics)
-        if street not in tags or (tags & _STREETS) - topics:
+        if street not in tags or ("geometric-sizing" not in topics and (tags & _STREETS) - topics):
             return False
     combos = re.findall(r"\b[2-9tjqka]{2}[so]\b", study.text)
     if len(combos) > 1 and "suited-ace-4bet" not in topics and not _TRANSFER.search(study.text):
@@ -341,7 +344,7 @@ def _compatible(study, topics, positions, point, tags):
     if (topics & _POTS) - tags:
         return False
     if topics & _STREETS and not topics & tags & _STREETS and not (
-        (not tags & _STREETS and topics & tags & {"fold-equity", "solver", "sample-size", "shared-defense", "zero-reach", "range-weights"})
+        (not tags & _STREETS and topics & tags & {"fold-equity", "solver", "sample-size", "shared-defense", "zero-reach", "range-weights", "geometric-sizing"})
         or topics & tags & {"rake", "ante", "ev-loss"}
     ):
         return False
@@ -417,6 +420,9 @@ class LessonIndex:
     def find(self, study: StudyQuery, limit: int):
         topics = _topics(study)
         seats = _positions(study.text)
+        # The small blind folding between the opener and BB ends its role.
+        if "bb" in seats and re.search(r"小盲棄了|(?:small blind|\bsb\b) folded", study.text):
+            seats.discard("sb")
         positions = seats if seats - {"bb"} and not _TRANSFER.search(study.text) else set()
         words = _tokens(study.text)
         scores = defaultdict(float)

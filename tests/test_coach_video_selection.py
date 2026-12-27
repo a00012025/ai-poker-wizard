@@ -250,3 +250,14 @@ def test_a_video_followup_resolves_the_last_concept_without_reopening_an_old_han
     assert "保護" in reply and "原片 · " in reply
     assert "AhAd" not in reply
     client.responses.create.assert_not_called()
+
+
+def test_a_definition_of_blockers_for_a_bluff_catcher_keeps_the_direction_of_removal():
+    from src.strategy.video_knowledge import KNOWLEDGE
+
+    q = "河牌想抓詐唬，大家都叫我看 blocker，我到底想擋掉誰的牌？"
+    client = _client("0", "擋住詐唬有利跟注。")
+    reply = asyncio.run(run_evidence_chat(workflow_deps(PokerSession(client=client)), 4, q))
+    assert KNOWLEDGE["catch-removal"][0]["takeaway"] in reply
+    assert "原片 ·" in reply
+    client.responses.create.assert_not_called()

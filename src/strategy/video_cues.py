@@ -22,9 +22,9 @@ CUES = {
         r"拆|分配|怎麼分|價值牌|收得到|跟得起|付得起|哪.*牌|價值.*詐唬|split|value|bluff",
     ),
     "shove-folds": (
-        r"全下|反推|推回|推光|shove|jam|\ball[ -]?in\b",
-        r"棄牌率|棄幾成|棄多少|要.*棄|逼棄|偷到|fold equity|folds?|folding",
-        r"所需|需要|得有|要多少|至少|才[能夠]|打平|門檻|保本|補得回|反算|追平|break.?even|need|require",
+        r"全下|反推|推回|推光|直接推|shove|jam|\ball[ -]?in\b",
+        r"棄牌率|棄幾成|棄多少|要.*棄|逼棄|偷到|讓.{0,10}(?:扔|棄|丟)|fold equity|folds?|folding",
+        r"所需|需要|得有|要多少|至少|才[能夠]|打平|門檻|保本|補得回|反算|追平|值不值|break.?even|need|require",
     ),
     "protection": (
         r"免費.{0,6}看一張|保護|權益剝奪|剝奪權益|反超|被超車|逼走.*權益|equity denial|den(?:y|ied|ying).*equity|equity den|protection|白送|送他.*一張|送他.*看|怕.*抽",
@@ -56,7 +56,7 @@ CUES = {
     "probe-range": (
         r"過回|過過|雙方過牌|沒[人有]下注|check(?:s|ed)?.?back|x.?x\b|check.?through|probe|兩邊.*過|翻牌.*都過|翻牌.*過過|(?:他|人家|對方|對手).*翻牌沒打",
         r"轉牌|下一張|turn|probe|先出手",
-        r"重建|強牌|弱牌|範圍|判斷|優勢|分析|極化|領打的原因|range|分辨|留給|哪些牌|先出手|主動打|主動|怎麼挑|如何挑|該打|偷一槍|stab|我先打",
+        r"重建|強牌|弱牌|範圍|判斷|優勢|分析|極化|何時|什麼時候|領打的原因|range|分辨|留給|哪些牌|先出手|主動打|主動|怎麼挑|如何挑|該打|stab|我先打",
     ),
     "turn-lead": (
         r"轉牌|turn",
@@ -200,12 +200,12 @@ CUES = {
     "overcard-turn": (
         r"(?:轉牌|turn)(?!.*(?:河牌|river))",
         r"高張|高牌|比.{0,8}都大|比.{0,5}更大|轉牌\s*[akq]|overcard|轉牌.{0,6}一張\s*[akq]",
-        r"被跟|跟注|跟了|範圍|優勢|加注者|誰|好牌|煞車|有利|call|advantage|range|繼續|續打|嚇|開槍",
+        r"被跟|跟注|跟了|範圍|優勢|加注者|誰|好牌|煞車|有利|call|advantage|range|繼續|續打|嚇|開槍|再開一槍",
     ),
     "multiway-flop": (
         r"多人|多家|兩個盲(?:都)?跟|第三[者人個]|三[人家]|[三四五六][四五六]?個人|多[了一]+個人|多一位|multi.?way|three.way|好幾個人|[兩二三四五][三四五]?個人跟",
         r"翻牌|flop|持續下注|c.?bet|一槍|彩虹|單色",
-        r"偷[池到]|想偷|下注|打小|整把範圍|打法|頂對|小對子|取值|c.?bet|bet|value|少打|多打|要不要打|怎麼打|怎樣打|照打",
+        r"偷[池到]|想偷|下注|打小|小打|整[把個]範圍|打法|頂對|小對子|取值|c.?bet|bet|value|少打|多打|要不要打|怎麼打|怎樣打|照打",
     ),
     "bet-purpose": (
         r"(?<!保護的)(?<!保護)價值|[取收]值|收錢|比我.*(?:弱|爛|差)|更差.*跟|更好.*棄|value",
@@ -225,7 +225,7 @@ CUES = {
         r"牌力|前一?半|都跟|通通跟|勝率|權益|跟注|才能跟|賠率|打平|門檻|區別|差別|call|equity|odds|自動|隨便偷|空氣|詐唬|偷池|賺錢|保本|bluff",
     ),
     "mixed-ev": (
-        r"頻率|混合|混頻|比例|紅綠各半|\d\s*%|有跟有加|兩個動作都佔|[一二兩三四五六七八九]成|mix|frequen",
+        r"頻率|很少出現|混合|混頻|比例|紅綠各半|\d\s*%|有跟有加|兩個動作都佔|[一二兩三四五六七八九]成|mix|frequen",
         r"\bev\b|期望值?|收益|固定做|格子怎麼讀|紅綠各半|expected value",
         r"一樣|相同|接近|沒差|一律|都[是顯]|多少錢|差不多|差很小|相等|相近|一個動作|固定做|怎麼讀|佔不少|equal|same|similar|identical|indiffer",
     ),
@@ -236,8 +236,8 @@ CUES = {
     ),
     "overbet": (
         r"河牌|river",
-        r"(?:河牌|river).{0,20}(?:超池|一倍半|兩倍池|兩倍底池|比底池大|over.?bet|larger than pot|比.{0,4}底池.{0,2}大)|超池(?:下注)?的?河牌|over.?bet.{0,18}river",
-        r"條件|機會|跟|極化|值得|要不要|什麼時候|時機|用|怎[樣麼]|如何|何時|頻率|when|why|choose|should|candidate",
+        r"(?:河牌|river).{0,20}(?:超池|一倍半|兩倍池|兩倍底池|比底池大|over.?bet|larger than pot|比.{0,4}底池.{0,2}大)|超池(?:下注)?的?河牌|(?:over.?bet|more than (?:the )?pot|larger than (?:the )?pot).{0,22}river",
+        r"條件|機會|跟|極化|值得|要不要|什麼時候|時機|用|怎[樣麼]|如何|何時|頻率|when|why|choose|should|candidate|justify",
     ),
     "bluff-suit": (
         r"河牌|river",
@@ -289,12 +289,12 @@ CUES = {
         r"跟注|跟推|勝率|夠跟|打平|門檻|跟得|call|equity|pot odds",
     ),
     "showdown-bias": (
-        r"一直跟|很黏|愛跟|太黏|什麼都跟|跟.{0,3}到底|跟太[鬆多寬]|跟得.{0,2}[多寬鬆]|跟注站|支付站|calling station|over.?call|never folds?|很少棄|攤牌樣本",
+        r"一直跟|很黏|愛跟|太黏|什麼都跟|跟到底|跟太[鬆多寬]|跟得.{0,2}[多寬鬆]|跟注站|支付站|calling station|over.?call|never folds?|很少棄|攤牌樣本",
         r"樣本|幾次|真的|確定|看出|分辨|辨別|確認|剛好|分清|筆記|攤牌|亮牌|亮出|判斷|檢查|猜|enough|tell|sample|verify",
     ),
     "flop-transfer": (
         r"練習|做題|練|學會|靠背|背.{0,4}答案|驗收|會分析|重[做練]|學到|有沒有學|memori[sz]|learn|practice|stud(y|ied)",
-        r"新題|變式|換.*(?:牌|底|花色)|沒看過|不是.{0,3}背|只背|死背|靠背|學會|學到|有沒有用|真的會|驗收|重做|不同.*牌面|memor[iy]|unseen|test|transfer|other (?:flops|hands)",
+        r"新題|變式|換.*(?:牌|底|花色)|沒看過|不是.{0,3}背|只背|死背|靠背|學會|學到|有沒有用|真的會|驗收|重做|不同.*牌面|memor[iy]|unseen|test|transfer|(?:new|unseen|other) (?:boards|flops|hands)",
     ),
     "defense-chart": (
         r"大盲|big blind|\bbb\b",
@@ -343,7 +343,7 @@ CUES = {
     "high-card-call": (
         r"翻牌|小注|小尺寸|打很小|只打|連兩張|flop|small bet|點[一二兩三]成|打[一二兩三]成|下一點點",
         r"沒中|沒配|沒成牌|高牌|未成牌|高張|兩張大|後門聽牌|空氣|high cards?|unpaired|overcards|一對都沒|一對也沒|沒有對|沒對子",
-        r"撐|防守|跟注|跟一槍|跟下|跟進|再跟|要跟|跟還是|棄[掉牌]|放棄|call|fold|defend|float|繼續|一直蓋|能蓋|能留",
+        r"撐|防守|值得跟|跟注|跟一槍|跟下|跟進|再跟|要跟|跟還是|棄[掉牌]|放棄|call|fold|defend|float|繼續|一直蓋|能蓋|能留",
     ),
     "dry-raise": (
         r"過牌加注|過加|反打|反加|check.?raise|x/?r\b",
@@ -364,7 +364,7 @@ CUES = {
     "delayed-bet": (
         r"延遲|過回|都過.*(?:補打|有位置|在位置上)|後面.{0,3}過牌|check.?back|delayed|翻牌沒.{0,4}(?:打|下|c.?bet)",
         r"轉牌|turn|延遲|delayed",
-        r"空氣|價值|取值|想挑|要怎麼挑|補打|開始偷|又敲|又過|check again|check twice|delayed|沒中|沒聽牌|a 高|k 高|詐唬|bluff|value",
+        r"延遲下注的?範圍|空氣|價值|取值|想挑|怎麼挑|補打|開始偷|又敲|又過|check again|check twice|delayed|沒中|沒聽牌|a 高|k 高|詐唬|bluff|value",
     ),
     "one-suit": (
         r"單色|同花面|三張(?:同花|黑桃|梅花|紅心|方塊)|三同花|monotone",

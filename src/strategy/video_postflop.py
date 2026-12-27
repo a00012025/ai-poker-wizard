@@ -483,7 +483,7 @@ POSTFLOP = {
     ),
     "delayed-bet": dict(
         date="2025-04-02", start=2299, end=2599, game_format="mtt",
-        tags="study-methods flop turn srp btn ip c-bet", context="我是翻前開池者，翻牌過回，大盲轉牌又過牌。手上的空氣牌該延遲下注嗎？只剩 A 高也能下價值注嗎？",
+        tags="study-methods flop turn srp btn ip c-bet delayed-c-bet", context="我是翻前開池者，翻牌過回，大盲轉牌又過牌。手上的空氣牌該延遲下注嗎？只剩 A 高也能下價值注嗎？",
         point=dict(
             concept="有位置延遲下注時，分辨高牌詐唬和薄價值",
             takeaway="翻牌過回後，大盲再過牌仍可能有很多中對、低對。這時用大注拿價值要挑強一點的牌，沒聽牌的 K 高也能偶爾詐唬。若大盲缺少對子，連更弱的高牌都得跟小注，A 高下注就能兼顧價值與保護。",

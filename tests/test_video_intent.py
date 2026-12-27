@@ -17,6 +17,7 @@ from src.post_session.study_tools import video_results
     "多桌撲克賽程表我要把第二個時區顯示在同一個格子裡，Excel 能辦到嗎？",
     "昨天 TM54672 我在小盲拿 A5s，跟注跟全下各幾趴？",
     "這手拿 KQ 平跟很常被支配嗎？幫我看我這手跟注的 EV。",
+    "翻牌圈我選的動作很少出現，可是它跟最常用動作的期望值很接近，這手該怎麼評估錯誤大小？",
     "How much did I lose to my all-in EV line over the last thousand hands?",
 ])
 def test_study_search_does_not_answer_a_private_metric_or_pending_action(question):
@@ -233,7 +234,27 @@ def test_do_not_change_the_action_to_fit_another_lesson(question, wrong_scope):
         assert wrong_scope not in item["scope"] + item["concept"]
 
 
+@pytest.mark.parametrize("q,decision,limit", [
+    ("累進賞金賽有兩個人全下，我的籌碼只蓋得過其中一個，跟注時這兩筆賞金怎麼算？", "淘汰", "多人"),
+    ("我以前只存輸得最大的幾手牌，靠這些牌譜怎麼排複盤優先順序，又有哪些結論下不了？", "最佳行動", "失誤率"),
+    ("我看到的牌全是一路打到攤牌才亮的，複盤時還能怎麼估這個人翻前開池有多鬆？", "攤牌", "提前棄掉"),
+])
+def test_the_requested_limit_is_in_the_core_explanation(q, decision, limit):
+    preview, = video_results(q, limit=1)["results"]
+    point, = video_results(q, concept=preview["id"])["results"]
+    assert decision in point["takeaway"]
+    assert limit in point["boundary"]
+
+
 @pytest.mark.parametrize("q, mechanic", [
+    ("翻前加注的人在後位，翻牌雙方都過牌，轉牌又被過到時怎麼挑延遲下注的牌？", ("有位置", "延遲")),
+    ("後位加注方在翻牌也會跟著過一些強牌，雙方過牌到轉牌後，他該怎麼安排延遲下注的範圍？", ("有位置", "延遲")),
+    ("如果衛星賽的規則是累積到指定籌碼就拿票離桌，後段跟全下的風險和收益要怎麼衡量？", ("目標籌碼", "達標")),
+    ("从九人桌换到六人桌后，两边都叫枪口位，怎么判断原来那套开池范围还能不能用？", ("九人", "身後")),
+    ("How would you build a small blind limping range if the big blind raises most limps?", ("隔離", "小盲", "反加")),
+    ("練短碼反推時，碰到同一手牌有時推有時棄的混合策略，怎麼設計練習跟評分才合理？", ("混合", "隨機數", "評分")),
+    ("如果一個很少出現的動作與常用打法期望值很接近，一般怎麼評估錯誤大小？", ("低頻", "期望值")),
+    ("I keep getting the same flops in practice. How can I tell if the skill carries over to new boards?", ("翻牌", "練習", "驗收")),
     ("我平跟開池後，後面常有人 squeeze。怎麼判斷小對是不是真的適合跟？", ("擠壓", "跟注費")),
     ("三個人看翻牌，小對子下一槍保護的想法還能用嗎？", ("小對", "保護", "兩家")),
     ("賽後要怎麼檢查自己是不是一急就開始追輸？", ("追損", "停損")),
