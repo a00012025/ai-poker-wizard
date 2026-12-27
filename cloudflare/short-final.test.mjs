@@ -11,6 +11,16 @@ test('A9o and ATo move across BB defense boundaries at distinct depths',()=>{
   assert.deepEqual(values('ft-catch',0),[100,0,0,100,100,0]);
   assert.deepEqual(values('ft-catch',1),[30.6,11.5]);
 });
+test('ATo removes an ace before counting both BTN jams and a 10bb win includes the dead chips',()=>{
+  const [atTwenty,atTen]=shortFinal.find(l=>l.id==='ft-catch').sections;
+  const btn=nodes['t17257-BTN'],bb=nodes['t17311-BB-BTN-jam'];
+  const jam=btn.actions.findIndex(a=>a.jam);
+  const combos=(h,kickers)=>+(3*kickers*btn.hands[h].freq[jam]).toFixed(2);
+  const amounts=Array.from(atTwenty.paragraphs.at(-1).matchAll(/(\d+\.\d+) 組/g),m=>+m[1]);
+  assert.deepEqual(amounts,[combos('A9s',1),combos('AJo',3)]);
+  const win=atTen.paragraphs.find(p=>p.includes('66')).match(/贏.{0,8}?(\d+\.\d+)bb/);
+  assert.equal(+win?.[1],bb.pot+bb.stacks[7]-1);
+});
 test('20bb BB vs R2 is compared with same-depth chip EV at identical stacks',()=>{
   assert.deepEqual(values('ft-resteal',0),[80,0,79.4]);
   assert.deepEqual(values('ft-resteal',1),[100,0,0,81.8]);

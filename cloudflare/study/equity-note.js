@@ -4,6 +4,7 @@ import {thinRange} from './insights.js';
 import {fraction} from './deal-story.js';
 import {jointDeal} from './deal-mass.js';
 import {fractionalRange} from './equity-weight.js';
+import {weightNote} from './hand-classes.js';
 
 export {fractionalRange};
 
@@ -47,7 +48,7 @@ export function equityNote(id,{inspectWeights=true}={}){
 
 export function decisionNote(id){
   const {replay,thin}=equityNote(id);
-  return replay+(thin||thinRange(nodes[id]));
+  return replay+(thin||thinRange(nodes[id]))+weightNote(nodes[id]);
 }
 
 export function curveCaution(id){

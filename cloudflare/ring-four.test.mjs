@@ -245,6 +245,17 @@ test('the same two tens are physically available on the representative and both 
   assert.equal(equity(m,'SB',initial,cards),49.46);
 });
 
+test('a checked AKT running out a jack leaves TT only ten winners against QQ but forty against 88',()=>{
+  const lesson=articleFor('both-check'),study=lesson.sections.at(-1).riverStudy;
+  assert.equal(study?.board,'AhKdTcJh');
+  assert.deepEqual(study.seats,['BB','SB']);
+  const [[eights,queens]]=riverData(study).games;
+  assert.equal(riversFor(eights,1).length,40);
+  assert.deepEqual(riversFor(eights,0),['Qc','Qd','Qh','Qs']);
+  assert.equal(riversFor(queens,1).length,10);
+  assert.deepEqual(riversFor(queens,0),['Qd','Qh']);
+});
+
 test('the report opens on KT9 with the BB, then T96 gives 87s a straight and two straight-flush outs',()=>{
   const l=articleFor('second-heart');
   const {hero,actor,board}=l.flopLead;

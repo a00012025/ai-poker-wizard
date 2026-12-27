@@ -44,7 +44,7 @@ const eightSeven={
       '每列固定大盲一手牌，抽樣不同的合法花色與公共牌，平手算一半。即使大盲拿的是 J6o，87o 也已經不到五成。')},
     {title:'就算對整段加注還有 46%，也不一定能跟',paragraphs:[
       '先忽略前六家棄掉哪些牌，87o 對大盲整段加到 3bb 的範圍，估計有 46.24% 的攤牌勝率。底池現在有 5bb，你再跟 2bb。假如跟完就能直接攤牌，只算籌碼需要約 28.57%。',
-      '可是跟完你還有 11bb，大盲還有 13bb，翻牌還是你先行動。假設翻牌來 K❤️5❤️2🔷。手裡的 8❤️7☘️ 沒中對，要連來兩張紅心才有同花。換成 8❤️7❤️，就多了一手同花聽牌，面對下注更有機會繼續。',
+      '假設你拿 87o 也跟到 3bb。你還有 11bb，大盲還有 13bb，翻牌是你先行動。假設翻牌來 K❤️5❤️2🔷。手裡的 8❤️7☘️ 沒中對，要連來兩張紅心才有同花。換成 8❤️7❤️，就多了一手同花聽牌，面對下注更有機會繼續。',
       '這個例子只能指出兩手牌打到河牌的難度不同。前六家棄牌會改變剩下的牌，原解還把泡沫前的獎金壓力算進去了。光靠 46.24% 和 28.57% 這兩個數字，沒辦法知道每個因素各影響多少。'
     ],chart:chart('先假設兩家都不再下注，小盲對大盲加到 3bb 的牌有多少勝率？',()=>
       each(connects,h=>versus(limp,h,'R3','eq')),
@@ -262,7 +262,7 @@ const foldContrast=(h,lines)=>()=>lines.flatMap(([label,line])=>[
 ]);
 
 const queens={
-  id:'bubble-blind-six',title:'小盲補盲後再加到 6bb，大盲拿 QQ 全推，為什麼 KK 只跟？',
+  id:'bubble-blind-six',title:'小盲補盲後再加到 6bb，大盲拿 QQ 每次都推，為什麼 KK 只跟？',
   tags:[...tags,'補盲','隔離加注','QQ','KK','K8o','4bet jam'],pressurePreset:blindPressure,
   focus:'QQ',holding:'QsQh',nodeIds:[six,limp,iso,open,overSix,...study.folds],foldedCards:true,
   focusByNode:{[limp]:'72o',[iso]:'K8o',[open]:'KK',[overSix]:'K8o'},
@@ -293,7 +293,7 @@ const queens={
       '依照小盲補盲後再加注的頻率加權，扣掉大盲手上的兩張牌，沒有推算前六家棄掉的底牌。',null,combos)},
     {title:'推到 14bb，哪一批牌被打走了？',paragraphs:[
       '你拿 QQ 推，扣掉兩張 Q，小盲約有 9.16 組會棄牌、7.79 組會跟。跟注的牌裡光是 KK 就有約 5.10 組。難怪真的被跟，你估計只分得到約 31% 的底池。',
-      '再看那 9.16 組。除了少量 Q7o，其他都是 K3o 到 K9o。就像前面看過的 K☘️8❤️，翻牌來 K，小盲就有機會超前。你推到 14bb，他們全棄，等於讓這批牌放棄約 28% 的攤牌權益。',
+      '再看那 9.16 組。除了少量 Q7o，其他都是 K3o 到 K9o。例如小盲拿 K☘️8❤️，翻牌來 K，就有機會超過你的 QQ。你推到 14bb，小盲拿這 9.16 組都會棄牌，放棄平均約 28% 的攤牌權益。',
       '拿 KK 推，對上會棄的牌你原本就有約 93% 的勝率。就算翻牌來 K，對方中頂對時你也中了三條。把這群牌留在底池裡，有機會再多贏他們一筆。'
     ],chart:chart('假設大盲推到 14bb，對小盲棄掉和跟注的牌各有多少攤牌勝率？',()=>
       pairs.slice(2).flatMap(h=>[[h+' 對棄牌',versus(overSix,h,'F','eq')],[h+' 被跟注',versus(overSix,h,'C','eq')]]),
@@ -327,7 +327,7 @@ function mixAfterEight(classes){
 }
 
 const acePrice={
-  id:'bubble-blind-ace-price',title:'大盲拿 A8o，要跟 13bb 就跟，只要跟 11bb 卻棄牌？',
+  id:'bubble-blind-ace-price',title:'大盲拿 A8o，為什麼願意跟 13bb，換成只差 11bb 卻棄牌？',
   tags:[...tags,'補盲','3bet jam','A8o','A9s','ATo','跟注全下'],pressurePreset:blindPressure,
   focus:'A8o',holding:'As8d',nodeIds:[overThree,limp,iso,open,facingJam,...study.folds],foldedCards:true,
   focusByNode:{[limp]:'A8o',[iso]:'AJs',[open]:'K7o',[facingJam]:'A8o'},

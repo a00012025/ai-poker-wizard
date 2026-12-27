@@ -1,4 +1,6 @@
 import {chart} from '../../lesson-chart.js';
+import {boardText} from '../../notation.js';
+import {rate} from '../core/board-measures.js';
 import {round} from './short-report-study.js';
 import {has,mass,share} from './ring-four-table.js';
 import {blinds} from './ring-four-checks.js';
@@ -8,12 +10,14 @@ const [short,long]=both;
 const [ace,jack]=short.examples.map(e=>e.board);
 const hero='KsKc';
 const straight=r=>r.category===4;
+const first='f40-sb-bb-JhTd9h',checked=first+'-X';
 
 export const missedQueen=short.lesson('missed-queen','TT','KK',{
   lead:{board:'AhKhQd'},
   title:'盲戰 35bb，AKQ 和 JT9，哪張三連真的有人拿到順子？',
   tags:['BvB','40bb','三連','暗三條','同花順'],compare:[long],
-  focusByNode:{[short.raise]:'KK',[long.raise]:'KK',[long.flat]:'Q8o'},
+  extra:[first,checked],
+  focusByNode:{[short.raise]:'KK',[long.raise]:'KK',[long.flat]:'Q8o',[first]:'KK',[checked]:'Q8o'},
   holding:'KsKc',
   intro:'35bb，你在小盲拿 K♠️K☘️ 開到 3.5bb。大盲加到 9bb，你再加到 15bb，他跟注。翻出 A❤️K❤️Q🔷，你有暗三條。改成 J❤️T🔷9❤️，剩下超對和一張 Q 就能補成的順子。你最擔心對手拿哪一種順子？',
   question:'如果你想到了 JT、KQ、Q8、87，這些牌在 35bb 都會先加到 9bb 再跟 15bb 嗎？',
@@ -52,12 +56,20 @@ export const missedQueen=short.lesson('missed-queen','TT','KK',{
       ['對 8🔷7♠️',share(jack+'Kh',hero,'8d7s')]],
       '平分算一半。下圖先固定河牌 T❤️，把紅心從大盲的 Q 換到 8，再試試 87。'),
       riverStudy:{board:jack+'Kh',seats:['SB','BB'],hands:[[hero],['Qh8s','Qc8h','8d7s']],initial:'Th'}},
-    {title:'最後回頭看，小盲有多常過牌？',paragraphs:[
+    {title:'AKQ 和 JT9，哪一張更常讓大盲決定打不打？',paragraphs:[
       '兩桌都有雙方行動的 1,699 類、21,400 種翻牌中，三連有 39 類、588 種。35bb 小盲在這些三連平均過牌 4.58%，40bb 增到 26.93%。雙方過牌從 2.20% 增到 8.17%。',
       '看 AKQ，結果反過來。小盲過牌從 18.88% 降到 2.19%。大盲面對過牌雖然從約 34% 增到約 65% 過牌，但很少有機會。兩家都過從約 6.36% 降到 1.43%。',
       '在 JT9，小盲過牌從 10.87% 增到 72.68%。40bb 大盲遇到過牌時，只有 36.04% 跟著過牌，兩家都過仍然達到 26.19%。所以你想研究小盲過牌以後，兩家手上的強牌怎麼打，這一張比 AKQ 更常讓你看到那個決定。'
     ],chart:chart('兩家都過牌，三連裡變化最大的兩端',()=>['AKQ','JT9'].flatMap((b,i)=>
       both.map(l=>[l.depth+'bb '+b,round(l.examples[i].through)])),
-      '這裡按完整手牌範圍算。你拿 KK 過牌後的處境，還得看大盲多常拿順子、暗三條和聽牌主動下注。','call')},
+      '這裡用兩家的整體過牌率估算。40bb 在 JT9 上，小盲整體約 73% 過牌，單看 K♠️K☘️ 卻只有 42.3%。','call')},
+    {title:'你拿 KK 過牌，碰上順子一定會挨一注嗎？',paragraphs:[
+      '回到 40bb 的 J❤️T🔷9❤️。你在小盲拿 K♠️K☘️ 過牌。大盲如果有 Q☘️8❤️，約 66% 跟著過牌。改成 8❤️7♠️，順子小了一級，卻只有 4.8% 跟著過牌，剩下 95.2% 都打 3.5bb。',
+      '大盲拿 T♠️T❤️ 有暗三條，約 73% 也過牌。換成 A❤️Q❤️，同時聽最大同花和雙頭順，過牌也超過九成。兩家都過牌，對手仍可能握著強牌。',
+      '如果他打了 3.5bb 呢？先扣掉你手上的兩張 K。能跟你同時拿到的 Q8o 和 87o 合計約 2.35 組，其中約 1.76 組會打 3.5bb。大盲所有打這個尺寸的牌有約 8.47 組，所以你遇到小注時，約 21% 會碰上順子。',
+      '換成大盲打 8.75bb，這兩種順子一手都沒有，反而是 AA 占了約 72%。你用 KK 對 AA 和順子都落後。轉牌補一張 K，能反超 AA，碰上順子卻還得等河牌再疊一張。'
+    ],chart:chart('40bb，JT9 上小盲過牌後，大盲拿哪一手最常跟著過牌',()=>
+      ['Qc8h','8h7s','TsTh','AhQh'].map(h=>[boardText(h),rate(checked,'X',h)]),
+      '每列只問大盲拿到這兩張牌時多常過牌。他看不到你的 KK。要從下注尺寸反推他拿到順子的機會，才把你的兩張 K 扣掉。','call')},
   ],
 });

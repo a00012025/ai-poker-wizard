@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {rate} from './study/third-weights.js';
+import {available,classSize,handFrequency,handClass,ranks} from './study/hand-classes.js';
 import tables from './study/icm.json' with {type:'json'};
 import {baseline,featuredStrategy,strategyLines,strategyTables} from './study/strategy-panel.js';
 import {lessonExample} from './study/learning.js';
@@ -111,6 +112,32 @@ test('A 65o five-bet has to reach the first raise and cannot be substituted for 
   assert.deepEqual(values('four',4),[.14466,-3.32984]);
 });
 
+test('the button who already made it 23bb faces the final 27bb, preserving the thin missing hands in the fold bounds',()=>{
+  const id='after17488-BB-BTN-50-BTN',n=nodes[id],l=lesson('four');
+  assert.ok(l.nodeIds.includes(id));
+  assert.deepEqual([n.actor,n.line[0],n.pot,n.pot+27],['BTN','F-F-F-F-F-R2.1-F-R11.5-R23-R50',74.5,101.5]);
+  assert.deepEqual(values('four',6),[5.99,4.56,5.3,4]);
+  assert.deepEqual([n.hands.A9o,n.hands.A8o,n.hands.AA,n.hands.AKs].map(r=>r.freq[0]),[1,1,0,0]);
+  const prev=nodes['t17488-BTN-BB3'],raise=prev.actions.findIndex(a=>a.code==='R23');
+  const bounds=hero=>{
+    let folds=0,calls=0,missing=0;
+    for(const [h,row] of Object.entries(prev.hands)){
+      const weight=row.reach*handFrequency(h,row)[raise]*available(hero,h)/classSize(h);
+      const reply=n.hands[h];
+      if(!reply){missing+=weight;continue;}
+      folds+=weight*reply.freq[0];
+      calls+=weight*reply.freq[1];
+    }
+    const total=calls+folds+missing;
+    assert.equal(+missing.toFixed(4),.0744);
+    return [folds,calls,100*folds/total,100*(folds+missing)/total].map(v=>+v.toFixed(2));
+  };
+  assert.deepEqual(bounds('65o'),[13.1,12.28,51.46,51.76]);
+  assert.deepEqual(bounds('A2o'),[9.83,7.92,55.13,55.55]);
+  assert.deepEqual(values('four',7),[51.61,55.36,28.45,18.98]);
+  assert.doesNotMatch(l.sections[2].chart.insight,/沒有.*後續/);
+});
+
 test('The SB faces a final 12.5bb decision after the limp and two raises',()=>{
   const n=nodes['bift-C-R7-R17.5-R30'];
   assert.ok(lesson('blinds').nodeIds.includes('bift-C-R7-R17.5-R30'));
@@ -123,6 +150,7 @@ test('The 250-player squeeze and the FT cold four-bet retain their own stage, pr
   const ids=lesson('squeeze').nodeIds;
   const examples=[
     ['sqi25a-BTN-SB-BB','PCT25','F-F-F-F-F-R2-C',6],
+    ['after17657-BTN-SB-flat-BB','FT','F-F-F-F-F-R2-C',6],
     ['cold-17657-BTN-BB','FT','F-F-F-F-F-R2-R7',11],
     ['cold-17657-BTN-jam-BB','FT','F-F-F-F-F-R2-R34',38]
   ];
@@ -134,6 +162,17 @@ test('The 250-player squeeze and the FT cold four-bet retain their own stage, pr
   }
   assert.deepEqual(values('squeeze',3),[.02263,.2036]);
   assert.deepEqual(values('squeeze',4),[1.46142,.9711,-2.87437]);
+});
+
+test('the FT squeeze after a flat keeps the EV of calling one blind and changes 99 from shove to call',()=>{
+  const key='after17657-BTN-SB-flat-BB',n=nodes[key];
+  assert.ok(lesson('squeeze').nodeIds.includes(key));
+  assert.deepEqual(n.actions.map(a=>a.code),['F','C','R7.5','R34']);
+  assert.deepEqual(n.hands.KQs.ev,[0,.25829,.08281,.26829]);
+  assert.deepEqual(values('squeeze',7),[3.71,0,96.29]);
+  assert.deepEqual(values('squeeze',8),[41.5,0,100,0]);
+  for(const h of ['KQo','99'])assert.equal(rate(key,'C',h),100);
+  assert.deepEqual(['sqi25a-BTN-SB','cold-17657-BTN-SB'].map(id=>rate(id,'C','99')),[0,100]);
 });
 
 test('The pressure tool opens the same decision as the replay, including the size of the opening raise',()=>{
@@ -271,7 +310,7 @@ test('BB facing SB 3bet keeps both value and near-indifferent AQo in its small c
   assert.deepEqual(hands.KJo.ev,[0,-.00291,-.08887]);
 });
 
-import {ranks,handClass} from './study/hand-classes.js';
+
 
 // Each four-card set has six partitions between two named seats. Sum the
 // second pair's fold weight by subset, then use inclusion-exclusion to

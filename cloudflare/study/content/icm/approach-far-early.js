@@ -87,7 +87,7 @@ export const approachFarEarly=[
       ],chart:chart('剩 160 人，只對兩種 K 和對整個開池範圍的估計權益',()=>[
         ['KJs 對兩種 K',kingEquity('KJs')],['KQs 對兩種 K',kingEquity('KQs')],
         ['KJs 對全部',pct(opened(3,'KJs').eq)],['KQs 對全部',pct(opened(3,'KQs').eq)],
-      ],'對 KJ、KQ 的差距超過 25%，對整個範圍卻不到 3%。踢腳的價值集中在哪一群對手，從總權益很難看出來。',null,'%',2)},
+      ],'對 KJ、KQ 的權益差距超過 25 個百分點，對整個範圍卻不到 3 個百分點。踢腳的價值集中在哪一群對手，從總權益很難看出來。',null,'%',2)},
       {title:'真正值得留在平跟裡的是哪一手？',paragraphs:[
         '回到剩 160 人的原解。KQs 在兩個位置全部跟注。假如原本會留在底池的 KJ 遇到加注就蓋了，KQs 少了從較差頂對身上拿價值的機會。剛才數的組合可以解釋這個取捨，實際會蓋多少還得另看 UTG 的回應。',
         '再看每手加到 6.5bb 相對於跟 2bb 的 EV 差。GTOW EV 是該獎金解的 EV 單位。UTG+1 的 KJs 加注約 86%，兩條路卻只差不到 0.001，這種小差距可能受求解收斂影響。',
@@ -203,7 +203,7 @@ export const approachFarEarly=[
     tags:[...tags,'BTN','20bb','AKs','AKo','同花','3bet','全下'],
     pressurePreset:{track:'far',remaining:152,hero:5,villain:0},
     nodeIds:[...first(btn,4,1),...open],
-    intro:'UTG 有 45bb，開到 2bb，蓋到你在 BTN 拿 AK。後面小盲 10bb、大盲 15bb。這三家裡，只有最先放錢進來的 UTG 能把你的 20bb 全拿走。',
+    intro:'UTG 有 45bb，開到 2bb，接著大家都棄牌。輪到你在 BTN 拿 AK。後面小盲 10bb、大盲 15bb。這三家裡，只有最先放錢進來的 UTG 能把你的 20bb 全拿走。',
     question:'還沒看花色之前，假設你打算直接推。發現兩張都是黑桃，有什麼好處值得你改成只加到 5bb？',
     feedback:'同花 AK 可以放在小加注裡，跟 AA 一起留下後手。要理解為什麼值得留，可以先問 UTG 花多少就能看翻牌，接著看雙方都沒中對時，哪一手還有機會繼續施壓。',
     sections:[
@@ -242,7 +242,7 @@ export const approachFarEarly=[
     ],
     rule:'想用全下剝奪對方的權益，先問小加會給他多便宜的翻牌，再問自己沒中對時還剩哪些能繼續打的牌面。',
     transfer:'如果你加到 5bb，小盲改推 10bb，大盲蓋，UTG 還是只要再補 3bb 嗎？',
-    resolution:'現在至少要補 8bb 才能跟上小盲，你在他後面也還能行動。原先兩家爭 12.5bb 的計算已經不適用。',
+    resolution:'UTG 已經放了 2bb，若要跟到小盲的 10bb，還得再補 8bb。就算他跟，你在 BTN 也還有一次行動機會。原先兩家爭 12.5bb 的計算已經不適用。',
   },
   {
     id:'approach-far-early-split',title:'小盲剩 10bb，ATo 不推了，KQo 怎麼還能推？',

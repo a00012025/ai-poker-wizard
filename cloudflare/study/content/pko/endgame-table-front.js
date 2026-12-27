@@ -2,6 +2,7 @@ import {lesson,view,matchup,frequency,margin,weight} from './endgame-table-evide
 import {afterBlock} from './early-prize-evidence.js';
 import {against} from '../core/bubble-charts.js';
 import {combos} from '../final/seat-evidence.js';
+import {hijackOpen,blindPush,hijackCalls} from './endgame-table-calls.js';
 
 const wheelTwoSpots=[
   ['k12063-UTG','UTG 三桌'],
@@ -162,18 +163,6 @@ const blindKing=lesson('blind-king','Kd5s',blindKingSpots,['BB','UTG','LJ','15bb
   rule:'先問全下誰能拿賞金，再看踢腳和花色是否值得跟。願意留下的手，才繼續比平跟和推的期望差。',
 });
 
-const hijackCalls=[
-  ['response-12063-HJ-R15','HJ 三桌'],
-  ['response-12471-HJ-R15','HJ 兩桌'],
-];
-const blindPush=[
-  ['k12063-BB-HJ','大盲三桌'],
-  ['k12471-BB-HJ','大盲兩桌'],
-];
-const hijackOpen=[
-  ['k12063-HJ','HJ 三桌'],
-  ['k12471-HJ','HJ 兩桌'],
-];
 const jackOrTenSpots=[
   ...blindPush,
   ...hijackOpen,
@@ -222,6 +211,13 @@ const jackOrTen=lesson('jack-or-ten','AsTs',jackOrTenSpots,['BB','HJ','15bb','25
       hijackCalls.map(([id],i)=>[id,blindPush[i][1]]),'ATs KJs',
       {unit:'%',read:(id,h)=>against(id,h,'C')},
       '估算涵蓋 HJ 此時能跟的整段範圍，平分各半，未重建另外六家棄牌。只看全下時能贏多少，會漏掉 ATs 平跟和加到 5bb 的價值。'),
+    view('若只補 1bb，會留下哪一批牌？',[
+      '先退回 HJ 剛開到 2bb。剩兩桌，你拿 ATs 時，HJ 有約 285.95 組開池牌。你若推滿，約 158.37 組棄，127.58 組跟，兩者相加回到同一個數字。若只平跟，就連你最想留下的 A9o 和 QJo 也都能看翻牌。',
+      '假設兩家從這裡一路攤牌，ATs 對那批本來會棄的牌有約 67.58% 權益，對會跟的牌有約 42.79%。分別按組數加權，約 56.52%。換 KJs，對全部開池牌只有約 49.13%。這次 ATs 保留下來的對手對自己更有利。',
+    ],'大盲兩手牌對 HJ 全部 2bb 開池牌的估計攤牌權益',
+      hijackOpen.map(([id],i)=>[id,blindPush[i][1]]),'ATs KJs',
+      {unit:'%',read:(id,h)=>against(id,h,'R2')},
+      '你平跟完底池 5.5bb，還有 13bb，翻牌後得先行。這張圖算的是假設沒人再下注，你可以分到多少。真正平跟的價值仍要看翻後行動。'),
     view('哪一個選錯的代價比較高？',[
       '剩三桌時，ATs 推比跟只多約 0.00044 GTOW EV，KJs 推則少約 0.00028。都可能受收斂精度影響。',
       '剩兩桌時，ATs 推比跟少約 0.0054，KJs 推比跟多約 0.0062。尤其 KJs，若不想推而改加到 5bb，還比平跟少約 0.046。你可以在賞金比較裡留在同一個大盲，把 ATs 換成 KJs，再從全下切到跟注，對照剩 24 人和 16 人時的走法。',
@@ -279,7 +275,7 @@ const twoTens=lesson('two-tens','JdTd',[...hijackCalls,...blindPush,...hijackOpe
       '兩手都完全沒擋到 QQ。剩三桌，六組 QQ 全推。剩兩桌，約 32% 先加到 5bb，還有約 4.10 組直接推。JTs 對 QQ 只約 18% 權益，KTs 卻有一張 K 能直接反超，約有 32%。少遇到 QQ 對 JTs 尤其有利。',
       '可是換成大盲的 55，JTs 有約 52% 權益，還略高於 KTs 的約 50%。大盲的 55 兩次都超過九成推。離開剛才那幾手高牌，你希望留下哪些對手，也會跟著變。',
     ],'剩兩桌，HJ 兩手同花 T 對大盲兩種口袋對的估計權益',hijackCalls[1],'JTs KTs',blindPush[1],'jam','QQ 55',
-      '少遇到 QQ 對 JTs 有利，卻沒有讓 JTs 更常跟。這正是不能只用一手對手牌去解釋整個跟注決定的例子。'),
+      '少遇到 QQ 對 JTs 有利，卻沒有讓 JTs 更常跟。下一課把全部推牌放回來，還有一手容易忽略的 K9s 會改變兩手同花 T 的差距。'),
     view('現在輪到你自己拿 KQo',[
       '回到 HJ。拿 KQo 同樣會開到 2bb。大盲多推 KJs，看起來是好消息，因為 KQo 對它約有 70% 權益。你拿一張 K，大盲能推的 KJs 仍從約 1.30 組增加到 2.99 組。',
       '結果你的 KQo 卻從約三分之一跟降到約一成。兩次跟比棄分別只少約 0.00016 和 0.00026 GTOW EV。若換成 KQs，每次都跟，跟比棄各多約 0.33 和 0.32。這才是實戰更值得分辨的差別。',

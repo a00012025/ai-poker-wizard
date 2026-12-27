@@ -6,7 +6,8 @@ const big=replies('BB',2),catchBig=replies('BB',18),small=replies('SB',2),catchS
 const aces=['A5s','A8o','A9o'],kings=['KTs','KJs','KQs','A9o'];
 const tags=['BTN','SB','BB','26bb','13bb','18bb','跟注全下'];
 
-const eightAce=finalHand('eight-ace','Ah8c',[big[1],catchBig[1],...opening,big[0],catchBig[0]],[...tags,'A5s','A9o'],{
+const eightAce=finalHand('eight-ace','Ah8c',[big[1],catchBig[1],...opening,big[0],catchBig[0],'return-17581-BTN-R2-F-R18','return-17581-BTN-R18-C'],[...tags,'A5s','A9o'],{
+  focusByNode:{'return-17581-BTN-R18-C':'A9o'},
   title:'大盲拿 A8o 不想對 BTN 的 2bb 開池反推，為什麼卻敢跟 18bb 全下？',
   intro:'千人 PKO 八人決賽桌。前五家棄牌，26bb 的 BTN 開到 2bb，13bb 的小盲棄牌。你在大盲有 18bb，拿 A❤️8☘️。這次原解每次都平跟，從來不反推。',
   question:'如果 BTN 改成直接推到 18bb，還會跟注全下嗎？換成同花的 A5s 或大一級的 A9o，答案一樣嗎？',
@@ -38,7 +39,7 @@ const eightAce=finalHand('eight-ace','Ah8c',[big[1],catchBig[1],...opening,big[0
     '看同一列的正負方向。兩個賽制用各自的獎金 EV 單位，不相減計算差了多少賞金。',ev,'call'),
     step('改成只開 2bb，A8o 和 A9o 分開了',[
       '回到開場。你在大盲補 1bb 就能看翻牌，還可以加到 6bb 或推回 18bb。這次 A8o 全跟，A5s 約 99.97% 跟，只有 A9o 全推。',
-      '剛才 BTN 推到 18bb 的牌裡沒有 A8o。現在他開到 2bb，A8o 十二組都在。你拿 A9o，對面還有九組 A8o 願意開小。如果他會拿較弱的 A 跟注全下，你有機會靠踢腳贏。若他棄牌，就直接收下 4.5bb。',
+      '剛才 BTN 推到 18bb 的牌裡沒有 A8o。現在他開到 2bb，A8o 十二組都在。你拿 A9o，對面還有九組 A8o 願意開小。不過這九組遇到 18bb 反推，只有約 0.06% 會跟。你幾乎每次都讓他的 A8o 棄牌，直接收下 4.5bb。',
     ],'BTN 只開到 2bb，小盲棄牌，大盲有多常反推 18bb？',
     rows(big,table,aces,freq('R18')),
     '一般賽大盲的小加注是 5bb，PKO 是 6bb。圖中三手在兩桌都沒用這個尺寸。','%','jam'),
@@ -50,7 +51,7 @@ const eightAce=finalHand('eight-ace','Ah8c',[big[1],catchBig[1],...opening,big[0
     '剛才是跟注和棄牌相比。這次是全下和平跟相比。兩張圖雖然都看獎金 EV，替代的動作不同。',ev,'jam'),
   ],
   transfer:'現在你在大盲拿 A9o，小盲已經跟了 BTN 的 18bb 全下。能不能直接用前面的全跟結論？',
-  resolution:'不能。小盲只出到 13bb，會一起爭 40bb 的主池，你還得和 BTN 單獨爭 10bb。你有機會淘汰小盲，也多一個人可能贏走主池。',
+  resolution:'不能。小盲只出到 13bb，會一起爭 40bb 的主池，你還得和 BTN 單獨爭 10bb。這時 A9o 在原解每次都棄。後面換你在大盲，再看小盲的哪些牌願意跟到 13bb。',
   rule:'先問自己是最後跟注，還是要主動推。BTN 先推和開小的牌不同，你放棄的替代選項也不同。',
 });
 
@@ -65,7 +66,7 @@ const tenKing=finalHand('ten-king','KhTh',[small[1],catchSmall[1],...opening,sma
       '一般賽 BTN 開到 2bb，KTs、KJs、KQs 都推 13bb。PKO 的 KJs、KQs 仍幾乎全推，KTs 推不到 5%。另外一手 A9o 更明顯，從約 84% 推降到不到 0.1%。',
     ],'BTN 開到 2bb，13bb 的小盲直接反推多少？',
     rows(small,table,kings,freq('R13')),
-    '一般賽小盲還能加到 4bb。PKO 除了 4bb，另有 7bb。這個選項會接走不少原本常推的牌。','%','jam'),
+    '一般賽小盲還能加到 4bb。PKO 除了 4bb，另有 7bb。像 KTs，原本在一般賽直接推，到了 PKO 多半加到 7bb。','%','jam'),
     step('加到 7bb，誰還能決定要不要玩？',[
       '你已經放了 0.5bb，還要再放 6.5bb。底池變成 11bb，先輪到大盲，接著才是 BTN。若大盲棄牌，BTN 再補 5bb 就能跟，兩人看翻牌時底池 16bb，你還有 6bb。',
       '同樣只加到 7bb，KTs 約 95%，A9o 約 97%。若直接推完，大盲還沒表態，BTN 想單挑跟注就得再補 11bb。兩個尺寸給對方的選擇並不相同。',

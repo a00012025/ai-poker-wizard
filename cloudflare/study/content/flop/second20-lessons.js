@@ -194,7 +194,7 @@ export const second20Lessons=[
       ],chart:chart('UTG+1 過牌給 LJ，同樣三連、不同尺寸',()=>{
         const {peer:a,item:b}=sample(spot('LJ','ip','run'));
         return [['654 小注',a.small],['543 小注',b.small],['654 大注',larger(a)],['543 大注',larger(b)]];
-      },'小注用 40% 底池以內劃分，四列的分母都包含過牌。少了約 47% 的小注，其中約 29% 換成大注。','raise')}
+      },'小注指不超過 40% 底池。每 100 次輪到 LJ，543 比 654 少約 47 次小注，多約 29 次大注和 18 次過牌。','raise')}
     ],
     transfer:'看到 543，對方會不會拿 A2s 翻到最小順子？',
     resolution:'這桌 UTG+1 沒有開 A2s，LJ 也沒有用它加到 5bb。換其他位置或更深的籌碼時，要從這兩個決策重新查起。',

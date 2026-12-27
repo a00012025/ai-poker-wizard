@@ -107,7 +107,7 @@ const ace=tiny('seven-ace','Ac7s',both,['A5o','A2o'],{
   replayFrom:lj[3].reply,
   focusByNode:Object.fromEntries(hj.flatMap(s=>[s.id,s.reply,openId(s)].map(id=>[id,'A2o']))),
   title:'LJ 的 A7o 跟小盲多賺 1.8bb，為什麼跟 CO 只多 0.746bb？',
-  intro:'7bb，你在 LJ 拿 A☘️7♠️，這次開到 2bb。HJ、CO 和 BTN 都棄牌，小盲全下，大盲棄牌。只用補 5bb 就能攤牌。要是 CO 先推，你多了半個大盲能爭，這桌卻賺得比較少。',
+  intro:'7bb，你在 LJ 拿 A☘️7♠️，這次開到 2bb。HJ、CO 和 BTN 都棄牌，小盲全下，大盲棄牌。只要再補 5bb 就能攤牌。要是 CO 先推，你多了半個大盲能爭，這桌卻賺得比較少。',
   question:'你喜歡小盲推，是因為他更常拿比你小的 A，還是比較少拿比你大的 A？',
   feedback:'兩桌有 54 組較大踢腳的不同花 A 完全沒變。小盲卻多出約二十四組 A6 到 A2，連大踢腳那批占的比例都小了。換成 A2o，就得重新看哪些牌還贏得了踢腳。',
   sections:[

@@ -189,7 +189,7 @@ const sevens=lesson('sevens','7s7d','jam',replies[2],[...replies,...leads,...bbC
   [...middle,'88','AJo','96o','3bet'],{
   title:'面對比較緊的 CO，大盲反而每次拿 77 推。換 HJ 為什麼不推？',
   intro:'千人 PKO 剩 50 人。你在大盲有 34bb，拿 7♠️7🔷。38bb 的 HJ 開到 2bb，CO、BTN 和小盲都棄牌。你補 1bb 就能看翻牌，也能加到 8bb 或直接推 34bb。',
-  question:'如果是 24bb 的 CO 開同樣的 2bb，他比 HJ 少開五個百分點左右。該用更少 77 推嗎？',
+  question:'換成 24bb 的 CO 開到 2bb。CO 的開池率比 HJ 低約 5%，你拿 77 也該少推嗎？',
   feedback:'對 HJ，77 完全不推。對 CO，卻每次推到 24bb。先把你打光後最差的結果寫下來，再看 77、88 和 AJo 能不能用同一條規則處理。',
   sections:[
     step('第一件事，兩桌推的金額不同',[

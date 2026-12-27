@@ -32,7 +32,7 @@ export const pairSwap=opening('pair-swap','3s3d',deep,['對稱碼量','30bb','SB
       '第二桌 33 補半盲有 96.21%，55 卻只有 42.12%。','call')},
     {title:'如果直接推，大盲還願意拿兩張高牌跟嗎？',paragraphs:[
       '大盲已放 1bb，面對 30bb 還要跟 29bb。跟完兩人各 30bb 加前注，總共 61bb。只看籌碼需要約 47.54% 權益，考慮獎金還要在意輸掉就出局。',
-      '大盲拿 KQo 第一桌跟 64.22%，第二桌只跟 32.91%。原來十二組平均有 7.71 組跟，現在約 3.95 組。ATo 卻仍是兩桌全跟。'
+      '大盲拿 KQo 第一桌跟 64.22%，第二桌只跟 32.91%。原來十二組平均有 7.71 組跟，現在約 3.95 組。大盲拿 ATo 卻兩桌都每次跟注。'
     ],chart:chart('面對小盲全下，大盲拿 KQo 跟注的比例',()=>across(deep,x=>rate(bb(x),'C','KQo')),
       '三手小對子都沒有擋住 K 或 Q。這手跟注的變化，三手都會遇到。','call')},
     {title:'扣掉自己兩張，還有多常被跟？',paragraphs:[
@@ -58,7 +58,7 @@ export const pairSwap=opening('pair-swap','3s3d',deep,['對稱碼量','30bb','SB
 
 export const tenFace=opening('ten-face','Js7d',short,['盲戰','10bb','15bb','SB','BB','98s'],{
   refs:short.map(bb),approachStudy:'approach/far/SB/750/J7o/jam/500',
-  title:'小盲 10bb，J7o 少推六成，98s 怎麼反而推了？',
+  title:'小盲 10bb，J7o 從推七成降到約 6%，98s 怎麼反而推了？',
   intro:'千人賽剩 750 人，前六家棄牌。你在小盲有 10bb，拿 J♠️7🔷，大盲有 15bb。你可以補半盲、加到 2bb 或直接推。',
   question:'把同一桌搬到剩 500 人，大盲面對全下的跟注率只從 43.22% 降到 42.36%。這兩張全下表是不是可以當成一張來記？',
   feedback:'J7o 從推 69.69% 降到 5.99%，98s 卻從只補半盲改成推接近一半。大盲的回應變化不大，還是得看你留下籌碼的其他選項。',

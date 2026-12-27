@@ -165,3 +165,25 @@ test('the final SB call uses current reach and the SB side of the risk premium',
   assert.deepEqual(tens[3],[48.63,39.66,55.62,43.58]);
   assert.deepEqual(tens[4],[.25448,-.43803,.34114,-.91835]);
 });
+
+test('blind rows distinguish SB depth from the amount SB actually opened to',()=>{
+  for(const slug of ['late-nine','seven-two','free-jack','ace-jack','nine-price']){
+    const l=all.find(l=>l.id==='defence-field-'+slug);
+    const rows=l.sections[0].chart.rows;
+    l.nodeIds.forEach((id,i)=>{
+      const n=nodes[id],[sb,bb]=n.stacks.slice(-2);
+      if(sb===bb&&slug!=='nine-price')return;
+      const [label]=rows[i];
+      assert.equal(+label.match(/BB (\d+)bb/)?.[1],bb,id+' '+label);
+      if(slug==='nine-price'){
+        const code=n.line[0].split('-').at(-1);
+        const action=nodes[n.parent].actions.find(a=>a.code===code);
+        const to=action.jam?Math.min(sb,bb):+code.slice(1);
+        const m=label.match(/SB (開|推) (\d+(?:\.\d+)?)bb/);
+        assert.deepEqual([m?.[1],+m?.[2]],[action.jam?'推':'開',to],id+' '+label);
+      }else{
+        assert.equal(+label.match(/SB (\d+)bb/)?.[1],sb,id+' '+label);
+      }
+    });
+  }
+});

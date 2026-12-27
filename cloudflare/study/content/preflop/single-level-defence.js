@@ -24,7 +24,7 @@ const queen=level('queen','AcQs',[...field,single('UTG+1',30)],['UTG+1','HJ','CO
       const p=nodes[id].actor;
       return [[p+' 跟',rate(id,'C')],[p+' 加到 '+size(id).slice(1)+'bb',openRate(id)]];
     }),'平跟與再加注的比例都以輪到該位置時的全部手牌為分母。','%',field.flatMap(()=>['call','raise'])),
-    step('AQo 拿到最後面，跟注後誰還能打你？',[
+    step('AQo 從 LJ 移到 BTN，平跟後誰還能再加注？',[
       '你拿 AQo。LJ 約 75% 加到 5bb，剩下平跟。你若跟 2bb，HJ、CO、BTN 和兩盲都還能再加注。即使只有 BTN 跟進來，翻牌你對這位對手也沒有位置。',
       '換到 HJ，3bet 已經不到一半。CO 再降到約 28%，BTN 只剩約 16%。在 BTN 跟 2bb，兩盲若都棄牌，你和 UTG+1 打 6.5bb 的底池。即使有盲位跟進來，你翻牌後也最後說話。',
       '換座位同時換了身後人數和翻後位置。先看同樣加到 5bb 的 LJ 和 HJ，或同樣加到 5.5bb 的 CO 和 BTN，這兩次都是越後面越常平跟 AQo。',
@@ -44,7 +44,7 @@ const queen=level('queen','AcQs',[...field,single('UTG+1',30)],['UTG+1','HJ','CO
     '表中還沒扣 UTG+1 的底牌。LJ 的 ATo 四捨五入到小數第二位顯示零。',' 組','raise'),
     step('平跟多出來的牌，先找小口袋對',[
       '22 在 LJ 和 HJ 都棄，CO 開始約一半跟，BTN 每次都跟。跟注要放的都是 2bb。LJ 放下去平均少賺約 0.070bb，BTN 卻多賺約 0.170bb。',
-      '44 在 HJ 就有約三成平跟，到了 CO 全跟，BTN 平跟約多賺 0.272bb。如果你習慣把 BTN 的 22 和 44 都跟進去，換到 LJ，先把 22 收起來。兩手都還有五家可以再加注。',
+      '44 在 HJ 就有約三成平跟，到了 CO 每次都平跟。在 BTN，平跟比棄牌多賺約 0.272bb。如果你習慣把 BTN 的 22 和 44 都跟進去，換到 LJ，先把 22 收起來。兩手都還有五家可以再加注。',
     ],'兩手小口袋對，平跟 2bb 相對棄牌的 EV',
     ()=>seatRows(field,['22','44'],callEV),'CO 的 22 和 HJ 的 44 接近打平。'),
     step('同樣平跟，76s 和 65s 也賺得到這麼多嗎？',[
@@ -103,7 +103,7 @@ const nines=level('nines','9s9d',[ninesLine[1],...ninesLine,...openers(ninesLine
     ()=>ninesLine.slice(2).flatMap(id=>['76s','AQo'].map(h=>[label(id)+' '+h,raiseOverCall(id,h)])),
     '50bb 加到 9bb，60bb 加到 9.5bb。'),
     step('能不能把深碼的 76s 往回帶？',[
-      '回到 20bb。UTG 開到 2bb，大盲 76s 全跟。假設你加到 6bb，UTG 跟了，底池是 13.5bb，剩 14bb。換成 60bb 的 9.5bb 被跟，底池是 20.5bb，剩 50.5bb。第二桌能留到翻牌後打的籌碼相對多很多。',
+      '回到 20bb。UTG 開到 2bb，大盲拿 76s 每次都平跟。假設你加到 6bb，UTG 跟了，底池是 13.5bb，剩 14bb。換成 60bb 的 9.5bb 被跟，底池是 20.5bb，剩 50.5bb。第二桌能留到翻牌後打的籌碼相對多很多。',
       '20bb 的 76s 加到 6bb，比只跟少賺約 0.287bb。30bb 換成 LJ 在開，這個差距只剩約 0.015bb。你要把深碼的加注習慣往回帶，先確認有效後手，再看對手的位置有沒有換。',
     ],'四桌都拿大盲的 76s，非全下 3bet 相對平跟的 EV',
     ()=>comparing(ninesLine,['76s'],raiseOverCall),'20bb 已經不是兩個動作差不多好。'),

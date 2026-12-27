@@ -3,6 +3,27 @@ export const classes=[...ranks].flatMap((a,i)=>[...ranks].map((b,j)=>i===j?a+b:i
 
 export const classSize=name=>name.length===2?6:name[2]==='s'?4:12;
 
+// Preserve the published reach. Some source strategies have excess weight
+// even when the action mix reconstructed from that weight looks correct.
+export function weightNote(node,key){
+  if(!node?.mass||node.street!=='preflop')return '';
+  const weight=(name,i)=>node.hands?.[name]?.reach??node.mass[i]/100;
+  const explain=(name,mass)=>name+' 實際只有 '+classSize(name)+' 組，原解加權後卻有 '+(+mass.toFixed(5))+' 組。';
+  if(key){
+    const mass=weight(key,classes.indexOf(key));
+    return mass>classSize(key)+1e-6?explain(key,mass)+'這個數字只能用來比較權重。':'';
+  }
+  let count=0,ratio=1,example='';
+  classes.forEach((name,i)=>{
+    const mass=weight(name,i),r=mass/classSize(name);
+    if(r>1+1e-6)count++;
+    if(r>ratio){ratio=r;example=explain(name,mass);}
+  });
+  if(ratio<=1.01+1e-8)return '';
+  return '這一局有 '+count+' 種起手牌的權重超過實際組數。例如 '+example+
+    '表中保留原解的行動頻率和 EV。比較範圍時，請把加權組數當作相對權重。';
+}
+
 export function available(hero,k){
   const [a,b]=k;
   const remaining=r=>4-Number(hero[0]===r)-Number(hero[1]===r);

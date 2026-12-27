@@ -14,6 +14,8 @@ const vsSB=(idx,size)=>{
 const jams=seats.map((_,i)=>vsSB(i,'RAI'));
 const small=seats.slice(0,4).map((_,i)=>vsSB(i,'R5.5'));
 const early=[small[0],jams[0]];
+const afterColdJam='after20-UTG-SB-BB-UTG';
+const smallDecides=['d20-UTG-SB-4jam','after20-UTG-SB-BB-F-SB','after20-UTG-SB-BB-C-SB'];
 const middle=seats.slice(2,5);
 const openerReply=middle.map(s=>'d20-'+s+'-SB-3jam');
 function comparison(ids,labels,hand,label){
@@ -54,7 +56,7 @@ export const cold=[
         label:'BTN 開 2bb、小盲推 10bb，各位置跟注全下比棄牌多賺多少',unit:'bb',colors:'call',
         rows:[['BB','JTs'],['BTN','JTs'],['BTN','T9s'],['BTN','Q9o']].map(([seat,h])=>
           [seat+' · '+h,gap(btn[1]+(seat==='BTN'?'-F':''),h,'C','F')]),
-        insight:'大盲拿 JTs 要棄牌，BTN 拿同一手卻能跟注全下。少付 1bb 是其中一個差別，另一個是 BTN 能確定只需要贏過小盲。'
+        insight:'大盲拿 JTs 要棄牌，BTN 拿同一手卻能跟注全下。BTN 要補的籌碼少了 1bb，也確定只需要贏過小盲。'
       }},
       {title:'大盲真的要把同花連張整段放掉嗎？',paragraphs:[
         '固定 BTN 開 2bb、小盲推。把大盲的 JTs 升到 QJs，還是不夠跟注全下。再換 KJs 就能跟注全下。試想小盲拿 KJo 或 KTs，這兩手遇到開池都會推。QJs 和 KJo 一起中 J，JTs 和 KTs 一起中 T，都輸踢腳。',
@@ -65,7 +67,7 @@ export const cold=[
         insight:'還有開池方沒表態，QJs 和 KJs 落在跟注邊界的兩邊。兩家一開始都已經打光時，這四手卻全都能跟。'
       }},
       {title:'如果 BTN 一開到 2bb 就保證會棄牌呢？',paragraphs:[
-        '保留小盲原本推 10bb 的牌。假設大盲一跟，BTN 就一定退出，桌上那 2bb 還是留下來。這時大盲付 9bb，最後有 23bb 可以分，打平需要 39.1%。',
+        '保留小盲原本推 10bb 的牌。假設大盲一跟，BTN 就一定退出，桌上那 2bb 還是留下來。這時大盲跟注再補 9bb，最後有 23bb 可以分，打平需要 39.1%。',
         '按小盲各手牌全下的比例，扣掉我們的兩張牌，JTs 單挑估計有 41.3% 權益，A4s 有 45.4%。拿 JTs 來算，23bb 乘上 41.3% 再扣 9bb，還有約半個大盲。'
       ],chart:chart('BTN 開池、小盲推，大盲跟注比棄牌多賺多少？',()=>{
         const hands=['JTs','A4s'];
@@ -82,8 +84,9 @@ export const cold=[
   {
     id:'cold-tens',title:'20bb 拿 TT，SB 只加到 5.5bb 為什麼反而更難打？',
     tags:['翻前','20bb','Chip EV','UTG','SB','BB','Cold 4b','3bet jam'],
-    nodeIds:[...early,'d20-UTG-SB-2','c20-UTG','d20-UTG-SB-3','d20-UTG-SB-4jam'],
-    intro:'UTG 開 2bb，其他人棄牌到 SB 加注，BB 拿 TT。假如 SB 只加到 5.5bb，BB 還可以再推。前面已經有 open 和 3bet，第三家第一次自願入池就再加注，這個動作叫 Cold 4b。換成 SB 直接推，BB 只剩跟注全下或棄牌。最後讓 BB 棄牌、UTG 反推，再看小盲的 AJo 能不能跟注全下。',
+    nodeIds:[...early,'d20-UTG-SB-2','c20-UTG','d20-UTG-SB-3',smallDecides[0],afterColdJam,...smallDecides.slice(1)],
+    focus:'TT',focusByNode:Object.fromEntries(smallDecides.map(id=>[id,'AJo'])),
+    intro:'UTG 開 2bb，其他人棄牌到 SB 加注，BB 拿 TT。假如 SB 只加到 5.5bb，BB 還可以再推。前面已經有人開池、有人 3bet，第三家第一次自願入池就再加注，這個動作叫 Cold 4b。換成 SB 直接推，BB 只剩跟注全下或棄牌。再換你坐回小盲拿 AJo，面對 UTG 推和大盲推，都值得跟嗎？',
     question:'大盲拿 TT，同樣要再放 19bb。跟注全下和推回去，哪一邊賺得多？',
     feedback:'跟現在棄牌比，面對非全下 3bet 推回去只多 0.037bb，直接跟注他的全下卻多了 3.466bb。兩種情況 TT 卻都有至少 99.5% 打光。只背行動根本看不出差這麼多。',
     sections:[
@@ -107,12 +110,13 @@ export const cold=[
         insight:'四手原本各有六組，AA 留在小尺寸的量卻是 KK 的六倍多。若把所有大對子都當作同樣常用小加注，連哪張底牌最能移除強牌都會估錯。'
       }},
       {title:'小盲用 5.5bb，真的有牌準備加了再棄牌嗎？',paragraphs:[
-        '先查有下一步的那條路。這次讓 BB 棄牌，UTG 拿 TT 有約 18.5% 推，其餘跟進去，兩個動作只差 0.001bb。換回小盲，他再跟 14.5bb 就能爭 42bb。拿 66 和 AJo 都跟注全下，換 ATo 或 KQo 卻都棄牌。',
-        '小盲原本加到 5.5bb 的 ATo 約有 1.75 組，AJo 只有約 0.67 組。可是一旦跟到全下，較少出現的那手反而留了下來。這裡推的人是 UTG。原先 BB 拿 TT 冷推，UTG 還可以先跟注全下，沒有收錄小盲接著怎麼選，不能照抄這份跟注全下的範圍。'
+        '先讓 BB 棄牌，UTG 拿 TT 有約 18.5% 推，其餘跟進去，兩個動作只差 0.001bb。換回小盲，他再跟 14.5bb 就能爭 42bb。拿 66 和 AJo 都跟注全下，換 ATo 或 KQo 卻都棄牌。',
+        '小盲拿 ATo 加到 5.5bb 的頻率是 14.5%，用十二組乘回去是 1.74 組。同樣估算 AJo，約有 0.66 組。輪回小盲面對 UTG 全下時，原解列出 1.752 組 ATo 和 0.672 組 AJo。前後兩步的數字略有差異，以下算跟棄都用後一步的組數。',
+        '較少出現的 AJo 反而跟了。等一下換成大盲推，UTG 要先決定跟不跟，才輪回小盲。'
       ],chart:{
         label:'大盲棄牌、UTG 推回 20bb，小盲跟注全下比棄牌多賺多少',unit:'bb',colors:null,
-        rows:['66','AJo','ATo','KQo'].map(h=>[h,gap('d20-UTG-SB-4jam',h,'C','F')]),
-        insight:'錢已經放到 5.5bb，小盲也還是會棄牌一些兩張高牌。看到對手常用這個尺寸，先分清楚多的是會跟注的 AJo，還是會棄牌的 ATo。'
+        rows:['66','AJo','ATo','KQo'].map(h=>[h,gap(smallDecides[0],h,'C','F')]),
+        insight:'小盲已經加到 5.5bb，拿著兩張高牌仍可能棄牌。看到對手常用這個尺寸，先分清楚多的是會跟注的 AJo，還是會棄牌的 ATo。'
       }},
       {title:'只拿掉 AA，兩個尺寸的順序就換了',paragraphs:[
         '坐回大盲。你拿 TT，小盲加到 5.5bb 的牌扣掉兩張 T 以後，還有約 15.92 組。剛才那 5.28 組 AA 全部都在，差不多每三次就有一次是 AA。遇到這手牌，TT 跑完五張公共牌只分得到約 19%。',
@@ -120,16 +124,24 @@ export const cold=[
       ],chart:chart('TT 只對小盲當下加注的牌，兩種尺寸各有多少權益？',()=>{
         const small=versus('d20-UTG-SB-2','TT','R5.5');
         return [['加到 5.5bb',percent(small.eq)],['直接推',percent(versus('d20-UTG-SB-2','TT','RAI').eq)],
-          ['小加拿掉 AA',equityWithout(small,['AA'])]];
-      },'直接推的牌裡沒有 AA。只動這一格，TT 對小尺寸的攤牌權益就從落後 8% 變成領先五個多。這裡看得出小盲兩種加注的牌力差在哪，還不能拿來決定大盲推回去會賺多少。')},
+          ['5.5bb 去掉 AA',equityWithout(small,['AA'])]];
+      },'以 TT 面對直接推的 55.59% 為準。對上 5.5bb 的牌，TT 的權益低了 8.41 個百分點。直接推的牌裡沒有 AA，試著也從 5.5bb 拿掉 AA，TT 的權益反而比 55.59% 高了 5.46 個百分點。這裡看得出小盲兩種加注的牌力差在哪，還不能拿來決定大盲推回去會賺多少。')},
       {title:'換成 UTG 拿 99，怎麼比 TT 更常推回去？',paragraphs:[
-        '現在大盲棄牌，小盲加到 5.5bb 之後，輪回 UTG。UTG 的 99 有 82.5% 直接推，TT 卻只有 18.5%。前面看過小盲會加了再棄牌的 ATo、A9o，這次一起數。',
+        '現在大盲棄牌，小盲加到 5.5bb 之後，輪回 UTG。UTG 的 99 有 82.5% 直接推，TT 卻只有 18.5%。小盲除了 ATo，還會拿 A9o 加到 5.5bb 再棄牌，這次一起數。',
         'UTG 拿 TT，小盲的 ATo 只剩約 0.88 組。拿 99，就留下約 1.75 組。反方向擋到的 A9o 比較少。再想一件事，對上 ATo，TT 本來就領先很多，99 卻還得躲 A 跟 T。'
-      ],chart:chart('UTG 推回 20bb，哪一手比較能打掉小盲？',()=>{
-        const hands=['99','TT'],id='d20-UTG-SB-4jam';
+      ],chart:chart('UTG 推回 20bb，哪一手更常讓小盲棄牌？',()=>{
+        const hands=['99','TT'],id=smallDecides[0];
         return [...hands.map(h=>[h+' 小盲棄牌',percent(versus(id,h,'F').share)]),
           ...hands.map(h=>[h+' 被跟權益',percent(versus(id,h,'C').eq)])];
-      },'扣掉 UTG 的底牌估算，99 讓小盲多棄牌約 2%，被跟注卻少贏一點。回到原解，99 推只比跟多 0.005bb，TT 少 0.001bb，差距也可能有收斂誤差。',['fold','fold',null,null])},
+      },'扣掉 UTG 的底牌估算，拿 99 時小盲的棄牌率高 1.75 個百分點，被跟注時的權益卻比 TT 低。回到原解，99 推只比跟多 0.005bb，TT 少 0.001bb，差距也可能有收斂誤差。',['fold','fold',null,null])},
+      {title:'換成大盲推，為什麼小盲拿 AJo 反而棄牌？',paragraphs:[
+        '回到開頭。你在小盲加到 5.5bb，大盲推 20bb。UTG 拿 TT 會棄牌，拿 JJ 才跟。開池的 AKo 也會棄，跟注比棄牌少賺 0.172bb。',
+        'UTG 棄牌，你再補 14.5bb 就能爭 43bb。剛才對 UTG 推只能爭 42bb，價格明明變好，AJo 跟注卻從多賺 0.130bb 變成少賺 0.269bb。小盲看不到大盲手上的 TT，得考慮他會推哪些牌。',
+        '先只扣掉你拿的 AJo。大盲棄牌時，UTG 拿 AA 都平跟，拿 KK 有 44% 推，這兩手合計只有 6 × 44% = 2.64 組推。換大盲先推，AA 和 KK 每次都推。你拿走一張 A，還剩三組 AA、六組 KK，共 9 組。光數這兩手就差了六組多，還得把兩家會推的其他牌一起算，才知道 AJo 夠不夠跟。',
+        '再看 66。UTG 棄牌時，跟大盲的全下還多賺 0.229bb。要是 UTG 跟了，補一樣的 14.5bb 可以爭 61bb，打平只要分到約 23.8%。可是新加入的對手只肯拿 JJ 以上和 AKs 跟，66 跟進去反而少賺約 3bb。'
+      ],chart:chart('小盲再補 14.5bb，跟注全下比棄牌多賺多少？',()=>['66','AJo'].flatMap(h=>
+        smallDecides.map((id,i)=>[h+' · '+['UTG 推','BB 推，UTG 棄','BB 推，UTG 跟'][i],gap(id,h,'C','F')])),
+        '每手第一列是大盲棄牌、UTG 反推。後兩列都是大盲推，分開看 UTG 先棄或先跟。只比較小盲已經加到 5.5bb 的那部分牌。','call','bb')},
     ],
     rule:'遇到罕見的非全下 3bet，先看哪些強牌被分配到這個尺寸。相同的打光頻率，對手一換範圍，犯錯空間可以差很多。',
     transfer:'SB 推、BB 拿 TT 跟注全下。能不能直接用 (19 + 3.466) ÷ 43 算出 TT 對 SB 的單挑勝率？',

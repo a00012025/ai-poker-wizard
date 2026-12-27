@@ -129,6 +129,9 @@ test('a covered 24bb CO can be eliminated, and the bounty is not chips in the po
   assert.deepEqual(n.stacks.slice(-4),[24,32,36,34]);
   assert.equal(n.bounties[4],3.638);
   for(const key of [near,pko])assert.deepEqual(price(at(key,'CO-catch')),{paid:5,cost:19,refund:0,final:50});
+  const explanation=article('bounty').sections[0].paragraphs.find(p=>p.includes(round(n.bounties[4])+'bb'));
+  assert.equal(+explanation.match(/底池\D{0,5}(\d+)bb/)?.[1],n.pot);
+  assert.equal(+explanation.match(/跟注後\D{0,6}(\d+)bb/)?.[1],price(n).final);
   assert.deepEqual(figure('bounty',0),[35.41,30,38.07,43.79]);
   assert.deepEqual(figure('bounty',1),[51.41,47.58,0,77.09]);
   assert.ok(!at(near,'CO-catch').hands['88']);

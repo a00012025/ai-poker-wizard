@@ -19,6 +19,13 @@ class OpeningGame:
 
 
 TINY_HANDS = ("82o", "52o", "32o", "87o")
+BUTTON_GAMES = {
+    depth: OpeningGame(
+        "MTTGeneral", ("BTN",), ("72o", "73o", "82o", "32o", "72s", "T8o", "87o"),
+        2026122700 + 100 * depth, per_batch=80_000,
+    )
+    for depth in range(2, 6)
+}
 GAMES = {
     2: OpeningGame("MTTGeneral", ("UTG+1", "CO"), TINY_HANDS, 202700),
     3: OpeningGame("MTTGeneral", ("UTG+1", "CO"), TINY_HANDS, 302700),
@@ -46,7 +53,8 @@ def _folders(depth, pusher):
 
 
 def profile(nodes, *, depth=4, pusher="HJ"):
-    game = GAMES.get(depth)
+    game = BUTTON_GAMES.get(depth) if pusher == "BTN" else None
+    game = game or GAMES.get(depth)
     if not game or pusher not in game.seats:
         raise ValueError("Unknown short-stack opening game")
     jam, decision = f"c{depth}-{pusher}", f"c{depth}-BB-{pusher}"
@@ -153,10 +161,7 @@ def _tiny_study(nodes, depth, game, verify, samples=2_000_000):
     return results
 
 
-def study(nodes, *, depth=4, verify=False):
-    game = GAMES[depth]
-    if depth in (2, 3):
-        return _tiny_study(nodes, depth, game, verify)
+def _heads_up(nodes, depth, game, verify, *, splits=False):
     results = {}
     for i, seat in enumerate(game.seats):
         spot = profile(nodes, depth=depth, pusher=seat)
@@ -171,11 +176,28 @@ def study(nodes, *, depth=4, verify=False):
             verify,
             fixed=game.fixed,
             max_workers=2,
+            track_splits=splits,
             track_composition=not game.fixed,
         )
+    return results
+
+
+def study(nodes, *, depth=4, verify=False):
+    game = GAMES[depth]
+    if depth in (2, 3):
+        return _tiny_study(nodes, depth, game, verify)
+    results = _heads_up(nodes, depth, game, verify)
     if depth == 4:
         # Preserve the original single-opener publication, including the AKo duel.
         data = results["c4-BB-HJ"]
         data["fixedOpponent"] = game.fixed[0][1]
         return data
+    return results
+
+
+def button_study(nodes, *, verify=False):
+    """Compare four early folds with all six folds at four different call prices."""
+    results = {}
+    for depth, game in BUTTON_GAMES.items():
+        results.update(_heads_up(nodes, depth, game, verify, splits=True))
     return results

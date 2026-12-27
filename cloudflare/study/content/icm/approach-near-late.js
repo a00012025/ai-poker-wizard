@@ -99,7 +99,7 @@ export const approachNearLate=[
         '同樣先跟進來，KQs 碰到擠壓時比 99 更常繼續。每列只看該手已經平跟的部分，沒有把最初加注的組合再算回來。','fold','%',2)},
       {title:'同樣怕被擠，QTs 怎麼自己先加了？',paragraphs:[
         '剩 152 人，QTs 有約 84% 先加到 4.5bb，JTs 則完全沒加。假設兩個盲位這次都棄牌，回頭看 CO。AQo 遇到這個尺寸全部直接推，AJo 卻約 96% 都蓋。手上拿 Q 會減少三組 AQo，拿 J 會減少三組 AJo。兩手都擋到大牌，擋掉的行動很不一樣。',
-        '把 CO 開池後每種回應的組數扣掉撞牌的部分，分別除以還能拿到的開池總量。拿 QTs 確實比較容易讓 CO 放手，但只多約 1.3%。盲位也能再加，這一段只能解釋其中一個好處。'
+        '把 CO 開池後每種回應的組數扣掉撞牌的部分，分別除以還能拿到的開池總量。BTN 拿 QTs 時，CO 的估計棄牌率比拿 JTs 時高約 1.3 個百分點。盲位也能再加，這一段只能解釋其中一個好處。'
       ],chart:chart('BTN 加到 4.5bb，兩盲蓋牌後，估計 CO 的回應',()=>['F','R24'].flatMap(code=>
         ['JTs','QTs'].map(h=>[h+(code==='F'?' · 蓋':' · 推'),percent(group(coReply,h,code).share)])),
         'JTs 這列是假設也加到 4.5bb，套用 CO 原有策略試算。只扣自己的兩張牌，沒有猜前面棄牌的牌。',['fold','fold','jam','jam'])},
@@ -128,7 +128,7 @@ export const approachNearLate=[
     sections:[
       {title:'先看這手 A 有沒有平跟的價值',paragraphs:[
         '只算籌碼時，這桌的 A6o 在 BTN 全部棄牌。到了剩 250 人，同樣可以加到 6bb，卻變成大約九成加。剩下那一成呢？還是蓋。平跟 2bb 的 EV 比直接棄牌低 0.11634 個獎金解單位，直接推 32bb 更差。',
-        '拿 A♠️6🔷，對手用 AT、AJ 開，翻牌來 A、8、3，兩家都中頂對。你雖然有位置，想拿頂對拿價值，卻可能是自己付得更多。若有些比你大的 A 遇到非全下 3bet 會放棄，這手加注就有額外的好處。',
+        '拿 A♠️6🔷，對手用 AT、AJ 開，翻牌來 A、8、3，兩家都中頂對。你雖然有位置，想靠頂對讓較差的 A 跟注，碰上這兩手卻是自己輸在踢腳。若有些比你大的 A 遇到非全下 3bet 會放棄，這手加注就有額外的好處。',
         '若把手牌換成 A♠️5♠️，平跟的代價就不一樣了。翻牌來 K♠️4♠️3❤️，除了有最大同花聽牌，還可以等一張 2 做順子。剩 250 人，A5s 接近九成都跟。這是拿它去做非全下 3bet 會放棄的另一種打法。'
       ],chart:chart('BTN 拿 A6o，選非全下 3bet 的比例',()=>across(button,id=>rate(id,raise(id),'A6o')),
         '前兩列同樣加到 6bb。從剩 18% 起改成 4.5bb，A6o 反而一度很少用。加注變便宜，沒有保證哪一手就加得更多。','raise')},
@@ -172,7 +172,7 @@ export const approachNearLate=[
       ],chart:chart('兩盲棄牌後，扣掉 BTN 底牌，CO 直接推回來的比例',()=>
         aceReplies.flatMap((id,i)=>['A5o','A6o'].map(h=>[(i?'非對稱碼量 ':'對稱碼量 ')+h,
           percent(group(id,h,i?'R24':'R30').share)])),
-        '把其他手牌放回去，非對稱碼量桌拿 A6o 碰到 CO 直接推的機率還高了 0.44%。只能說它會擋到一些反擊，不能靠這個理由就把 A6o 排在 A5o 前面。','jam')},
+        '把其他手牌放回去，非對稱碼量桌拿 A6o 碰到 CO 直接推的機率比拿 A5o 時還高 0.44 個百分點。只能說它會擋到一些反擊，不能靠這個理由就把 A6o 排在 A5o 前面。','jam')},
     ],
     rule:'找弱 A 做 3bet，先看平跟的價值，再比較它擋了哪些會反擊的組合，以及連帶少掉多少棄牌。',
     transfer:'如果只是希望能便宜點看翻牌，把 A6o 換成 A6s 夠不夠？',
@@ -243,7 +243,7 @@ export const approachNearLate=[
     resolution:'剩 250 人，QTo 幾乎也全加。到剩 180 人，QJo 仍全加，QTo 只加約兩成，其他都蓋。兩手都擋一張 Q，但只有 J 能同時拿掉部分 AJo 和 JJ。',
   },
   {
-    id:'approach-near-late-fours',title:'SB 拿 44 有時敢推 34bb，怎麼跟了 2bb 卻不敢跟注？',
+    id:'approach-near-late-fours',title:'小盲拿 44 有時敢推 34bb，為什麼先跟到 2bb，碰到大盲推就要棄牌？',
     tags:['翻前','ICM','非對稱碼量','SB','BTN','BB','全下','擠壓','44'],
     focus:'44',approachStudy:'approach/near/SB-BTN/250/44/jam/chip',
     pressurePreset:{track:'near',remaining:250,hero:6,villain:5},
@@ -366,6 +366,6 @@ export const approachNearLate=[
     ],
     rule:'3bet 用到範圍底端時，把希望逼走的牌說具體。能讓 KTo 蓋牌、卻老是遇到 KJo 反推，手裡的 K 就同時有好處和壞處。',
     transfer:'如果 BTN 遇到 7bb 連 KTo、A9o 都捨不得丟，哪一手先減少？',
-    resolution:'K9o 加注和棄牌的 EV 本來就接近，又常在 K high 或 9 高被這兩手壓住，值得優先收掉。K9s 原本靠平跟繼續，不需要為了同一個理由把它也一起拿掉。',
+    resolution:'先減少 K9o 的加注。這手加注和棄牌的 EV 本來就很接近，中了頂對也可能輸踢腳。翻牌 K 高怕 KTo，9 高怕 A9o。K9s 原本靠平跟繼續，不需要為了同一個理由把它也一起拿掉。',
   },
 ];

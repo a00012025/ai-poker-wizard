@@ -1,45 +1,64 @@
-"""Rebuild the 20bb BTN vs blind squeeze evidence without network access.
+"""Replay Chip EV openers calling a 20bb or 25bb squeeze without network access.
 
 uv run python -m scripts.study_squeeze_overcall
 uv run python -m scripts.study_squeeze_overcall --verify
+uv run python -m scripts.study_squeeze_overcall --quarter --verify
 """
 
 import argparse
 import json
 from pathlib import Path
 
-from src.study.squeeze_overcall import KEYS, study
+from src.study import squeeze_overcall, squeeze_quarter
 
 ROOT = Path("cloudflare/study")
-OUTPUT = ROOT / "content/preflop/squeeze-overcall.json"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true", help="Compare without writing")
+    parser.add_argument(
+        "--quarter", action="store_true", help="25bb opener vs CO, SB, BB"
+    )
     args = parser.parse_args()
+    module = squeeze_quarter if args.quarter else squeeze_overcall
+    name = "squeeze-quarter" if args.quarter else "squeeze-overcall"
+    output = ROOT / "content/preflop" / f"{name}.json"
     nodes = {}
-    for name in ("nodes", "duels", "squeeze", "lesson-actions"):
+    for name in (
+        "nodes",
+        "duels",
+        "depths",
+        "squeeze",
+        "continuations",
+        "lesson-actions",
+    ):
         source = json.loads((ROOT / f"{name}.json").read_bytes())
-        for key in KEYS:
+        for key in module.KEYS:
             if key not in source:
                 continue
             if key in nodes:
                 raise ValueError(f"Duplicate node {key}")
             nodes[key] = source[key]
-    data = study(nodes)
+    data = module.study(nodes)
     text = (
         json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         + "\n"
     )
     if args.verify:
-        if OUTPUT.read_text() != text:
-            raise SystemExit(f"{OUTPUT} differs from the fresh run")
+        if output.read_text() != text:
+            raise SystemExit(f"{output} differs from the fresh run")
     else:
-        OUTPUT.write_text(text)
+        output.write_text(text)
     print(
-        f"{OUTPUT} with {data['samples']:,} accepted deals per hand, reply and fold mode"
+        f"{output} with {data['samples']:,} accepted deals per hand, reply and fold mode"
     )
+    if args.quarter:
+        for seat, table in data["tables"].items():
+            print(f"Opener vs {seat} jam, reconstructed call values in bb")
+            for hand, ev in table["prices"].items():
+                print(f"{hand} {ev['known']:.4f} [{ev['low']:.4f}, {ev['high']:.4f}]")
+        return
     folded = data["foldedBlockers"]
     print(
         f"SB overcall after five folds: {folded['batches']} batches of "

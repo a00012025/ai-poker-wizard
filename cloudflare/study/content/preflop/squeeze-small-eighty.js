@@ -10,9 +10,9 @@ const first=h=>rows(early,({id,raise})=>gap(id,h,raise,'F'));
 const extra=(spots,h)=>rows(spots,({id,raise})=>gap(id,h,'RAI',raise));
 
 export const pairJacks=lesson('pair-jacks','JsJd',early,['UTG','QQ','99'],{
-  title:'80bb 的 JJ 五桌都擠壓，換成 QQ 怎麼反而偶爾推？',
+  title:'80bb 的 JJ 五桌都沒推，換成 QQ 怎麼反而偶爾推？',
   intro:'你在小盲拿 J♠️J🔷，UTG 開到 2.3bb，UTG+1 平跟，其他人棄到你。全桌 80bb。這桌小盲除了棄牌，還可以加到 10.7bb 或全下，大盲還能回應。',
-  question:'若只把兩張 J 都換成 Q，會不會更想加小一點，讓對方拿較弱的牌跟？從 UTG+1 換成 BTN 平跟，又會有什麼影響？',
+  question:'把 JJ 換成 QQ，會不會更想加到 10.7bb，讓對方拿較弱的牌跟注？從 UTG+1 換成 BTN 平跟，又會有什麼影響？',
   feedback:'五桌 JJ 都只選較小的擠壓，QQ 卻每桌都能找到一點直接推的比例。先看看到底哪幾組對手的大對子會平跟，再確認這些全下有沒有多賺。',
   sections:[
     {title:'同樣開到 2.3bb，哪兩桌的小盲不能平跟？',paragraphs:[
@@ -40,7 +40,7 @@ export const pairJacks=lesson('pair-jacks','JsJd',early,['UTG','QQ','99'],{
     ],chart:chart('小盲改拿 QQ，前面兩家至少一家有 KK 或 AA 的機會',()=>rows(early,t=>share(t,'QsQd',['KK','AA'])),
       '最後三列都在 6.1% 左右。拿掉 QQ 這一級，早位平跟者和後位平跟者之間的大對子差異就小多了。')},
     {title:'QQ 有推的比例，卻沒有一桌推比較賺',paragraphs:[
-      'UTG+1 先跟，QQ 有 10.5% 推，推比加到 10.7bb 少約 0.006bb。HJ 跟的那桌甚至有 12.5% 推，推比加到 11bb 少約 0.008bb。這種微小落差可能受求解收斂與取整影響。',
+      'UTG+1 先跟，QQ 有 10.5% 推，推比加到 10.7bb 少約 0.006bb。HJ 跟的那桌甚至有 12.5% 推，推比加到 11bb 少約 0.008bb。這種微小落差可能受求解收斂與四捨五入影響。',
       'BTN 跟的那桌，QQ 只剩 0.5% 推，推比加到 11bb 少約 0.14bb。這點少量全下不值得刻意模仿。',
       '如果你只想帶走一個實用選擇，這五桌 QQ 跟著 JJ 一起選較小的擠壓都有數字支持。'
     ],chart:chart('小盲拿 QQ 推 80bb，和較小的擠壓相比',()=>extra(early,'QQ'),

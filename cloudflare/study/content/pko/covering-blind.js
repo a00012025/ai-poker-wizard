@@ -1,4 +1,6 @@
 import nodes from '../../data.js';
+import {callFigure} from '../../fold-model.js';
+import study from './covering-blind-folds.json' with {type:'json'};
 import {available,classSize} from '../../hand-classes.js';
 import {comboWeight} from '../../third-weights.js';
 import {field,step,rows,freq,gain,reached,versus,ev,combos} from './field-follow-evidence.js';
@@ -196,6 +198,86 @@ const atLast=article('last','Qs9d',[back,ten,big,open],['K5o','K9o','A7o','ATs',
   rule:'每次行動都只算現在能選的替代打法。面對反推，把剩下的 24bb 當成可以保留的籌碼，再算跟到底值不值得。',
 });
 
+const pct=(x,digits=3)=>+(x*100).toFixed(digits);
+const qNine=study.hands.Q9o;
+const withFolds=h=>study.hands[h].steps.at(-1);
+const sixCards=article('folds','Qs9d',[back,open,big,ten,...study.folds],
+  ['bunching effect','跟注全下',...last],{
+  title:'大盲拿 Q9o，前六家棄牌怎麼讓權益跌破 34.78%？',
+  intro:'千人 PKO 剩 180 人，前六家都棄牌。36bb 的小盲開到 5bb，你在大盲有 34bb，拿 Q♠️9🔷 加到 10bb。小盲推到 34bb。再跟 24bb 就能爭 69bb，打平需要約 34.783% 權益。',
+  question:'只看兩家的底牌，Q9o 約有 34.8% 權益。六個人都把牌丟了，沒看到他們手上任何一張牌，這個估計還會變嗎？',
+  feedback:'如果前面的人拿到 AJo 一定開池，現在他棄牌了，至少可以排除他拿 AJo 的可能。六家各自排除一批牌，剩下的高牌和小牌就不一定維持原來的比例。',
+  sections:[
+    step('同樣是棄牌，HJ 和 CO 透露的資訊不一樣',[
+      '從 UTG 到 BTN，六家拿 AJo 都不棄牌。換成 A7o，前三家都會丟，38bb 的 HJ 每次都開。輪到 24bb 的 CO，A7o 約 87% 棄牌，32bb 的 BTN 又每次都開。',
+      '因此你可以排除 HJ 拿著 A7o，卻不能排除 CO 拿著 A7o。Q9o 也有類似差異。光是知道哪幾家棄牌，就能改變對剩餘牌張的估計，這就是 bunching effect。',
+    ],'輪到各位置第一個入池時，這三手各有多常棄牌？',
+    rows(study.folds,['UTG','UTG+1','LJ','HJ','CO','BTN'],['A7o','AJo','Q9o'],freq('F')),
+    '每列都假設前面全棄。HJ 拿 Q9o 只約 0.01% 棄牌，CO 拿同一手卻全部棄牌。試算用了六家各自的 169 類牌。','%','fold'),
+    {
+      title:'先算到 HJ，Q9o 就已經跌破門檻',
+      paragraphs:[
+        '先只看兩家。扣掉 Q♠️9🔷，小盲開到 5bb 又推到 34bb 的已知手牌還有約 122.50 組。小盲拿 A6o，棄、跟、推的公布比例合計 100.01%。這次先按比例調回 100%，這六手各自對到的反推組數跟上一題相差不到 0.001 組。',
+        '對每一組算完 1,712,304 種公共牌，按小盲這樣打的頻率加權。Q9o 得到 34.815%，比先前用抽樣估的 34.80% 稍高。',
+        '再計入 UTG 到 HJ 四家棄牌，權益降到 34.570%。加上 CO 和 BTN 後只剩 34.424%。從略高於打平門檻，變成跟注平均少約 0.248bb。換成 ATs 或 AJs，計入的棄牌越多，權益反而越高。',
+      ],
+      chart:callFigure(study,last,'大盲補 24bb，計入不同位置的棄牌後，估計權益有多少？',
+        '桌上的行動相同，切換的是試算採用的資訊。每手對已知反推範圍抽樣 1,024 萬次。平手算一半，盈虧只算籌碼。','BB','SB'),
+    },
+    step('小盲拿口袋對推的比重下降，Q9o 為什麼更難贏？',[
+      '先固定大盲拿 Q9o，分母只算小盲已經反推的牌。計入六家棄牌，口袋對從約 27% 降到 25%，AQ 和 AK 加起來卻從約 19% 升到 21%。小盲的打法沒換，換的是他拿到各種牌、又一路等到前六家都棄牌的機會。',
+      '碰到這些口袋對，Q9o 平均還有約 32.5% 權益。碰到 AQ 和 AK，平均只剩約 29.4%。尤其對上 AQ，兩家只中一對 Q，對方有 A 踢腳。少碰到口袋對，要看換來的是哪些牌。',
+    ],'大盲拿 Q9o，小盲的反推組成與大盲對各類牌的權益',
+    ()=>[['占比','baseShare','share'],['大盲權益','baseEquity','equity']].flatMap(([metric,a,b])=>
+      [['口袋對','pairs'],['AQ、AK','aqAk']].flatMap(([label,key])=>{
+        const group=qNine.groups[key];
+        return [['只看兩家',a],['計六家',b]].map(([level,field])=>
+          [[label,metric,level].join(' '),pct(group[field],2)]);
+      })),
+    '前四列是小盲反推裡各類牌的占比，後四列才是大盲對該類牌的權益。AQ 和 AK 都含同花、不同花。'),
+    step('小盲拿到什麼牌，和接下來會發什麼牌，分開算',[
+      '先保留原本每一組單挑的權益，只調整六家棄牌後小盲各組牌的比重。Q9o 的權益從 34.815% 降到 34.483%。再算哪些牌更可能已被前面六家丟掉，連帶改變五張公共牌的分布，才得到 34.424%。大部分差距來自第一步。',
+      'K5o 剛好相反，只換對手手牌的比重幾乎沒差，再換公共牌分布才從 32.294% 掉到 31.754%。ATs 更有意思，第一步從 48.737% 降到 48.220%，第二步卻升到 49.235%。',
+    ],'大盲每手先換小盲的手牌比重，再算公共牌分布，權益怎麼變？',
+    ()=>last.flatMap(h=>{
+      const {base}=study.hands[h],six=withFolds(h);
+      return [[h+' 只看兩家',pct(base)],[h+' 換手牌比重',pct(base+six.composition)],
+        [h+' 再換公共牌分布',pct(six.equity)]];
+    }),
+    '每手的第二列已經算進六家棄牌對小盲拿牌的影響，第三列才把棄牌對公共牌的影響一起算進去。這六手在第二列都變差，第三列卻有四手改善。'),
+    step('十類沒有逐手回應的牌，能把 Q9o 推回門檻上面嗎？',[
+      'Q2o、T4o 等十類牌極少開到 5bb，缺了小盲遇到 10bb 的回應明細。扣掉 Q♠️9🔷，這十類合計只剩 0.0865 組。就算全推，也只占全部反推約 0.071%。先不管六家棄牌，即使把這些底池全判給小盲，大盲仍有 34.790% 權益。',
+      '計入六家棄牌後，這十類若全推，占比估計約 0.0604%。這次反過來，即使遇上這十類時都由大盲贏下底池，Q9o 也只能到約 34.463%。',
+      '這是缺少明細造成的範圍。抽樣另有誤差，Q9o 對已知反推的權益約為 34.424% ± 0.0063%，未列手牌的占比誤差約 ± 0.000012%。兩項各往有利方向加一次誤差，上限約 34.470%，仍低於 34.783%。',
+    ],'大盲 Q9o 的權益上下限，假設未列手牌全推，大盲對它們全輸或全贏',
+    ()=>{
+      const {baseBounds,foldedBounds}=qNine.sensitivity;
+      return [['只看兩家　全輸',baseBounds[0]],['只看兩家　全贏',baseBounds[1]],
+        ['計六家　全輸',foldedBounds[0]],['計六家　全贏',foldedBounds[1]],
+        ['籌碼打平',study.call/study.pot]].map(([label,x])=>[label,pct(x,5)]);
+    },
+    '圖中上下限還沒加抽樣誤差。文中的誤差各取單項 95% 信賴區間的半寬，兩項同時調高只用來檢查結論是否改變。'),
+    step('A7o 有四成權益，獨贏卻不到 36%',[
+      '換成 A7o，計入六家棄牌後估計有 40.186% 權益。跟注後約 35.94% 獨贏、8.50% 平分，平手時只能拿回 34.5bb。權益比獨贏機率多出的約 4.25%，就來自這些平分的底池。',
+      '平分會怎麼發生？比如小盲拿 A♠️K🔷，你拿 A❤️7☘️，公共牌是 Q♠️ Q🔷 J❤️ J☘️ 2♠️。兩家都用牌面上的兩對和手裡的 A，K 踢腳沒有用上，誰都沒出局。',
+    ],'面對小盲反推，大盲跟注後獨贏、平分和出局的估計機率',
+    ()=>['Q9o','A7o','ATs'].flatMap(h=>{
+      const s=withFolds(h);
+      return [[h+' 獨贏',pct(s.win)],[h+' 平分',pct(s.split)],[h+' 出局',pct(s.loss)]];
+    }),
+    '前六家都已計入。即使大盲獨贏，小盲仍有 2bb。只有小盲能在這手淘汰對方，拿到對方身上的賞金。'),
+    step('算過六家棄牌，只看籌碼還是會多跟兩手',[
+      '跟注的籌碼盈虧等於 69bb 乘以權益，再減掉可以保留的 24bb。Q9o 由多約 0.022bb 變成少約 0.248bb，單看籌碼就不夠跟。K9o 和 A7o 跟注卻仍分別多約 1.09bb 和 3.73bb。',
+      '回到 PKO 原解，K9o 和 A7o 都棄牌，跟注會分別少約 1.65 和 0.58 的獎金 EV。計入六家棄牌只修正攤牌結果的估計，沒有算出局、保留 24bb 或拿到 69bb 繼續打各值多少獎金。',
+    ],'計入六家棄牌後，大盲跟注比棄牌多或少多少籌碼？',
+    ()=>last.map(h=>[h,+(study.pot*withFolds(h).equity-study.call).toFixed(3)]),
+    '以小盲有逐手回應的手牌試算。照正負號決定跟棄，六手中會多跟 K9o 和 A7o。籌碼盈虧和原解的獎金 EV 單位不同，不能直接相減。','bb','call'),
+  ],
+  transfer:'有人說，前面的人常把小牌丟掉，所以看到六家棄牌，盲戰跟注的權益一律往下修。ATs 能當反例嗎？',
+  resolution:'能。ATs 碰到的小盲範圍變得更難打，但公共牌分布的改變對它更有利。兩者合計，估計權益從 48.737% 升到 49.235%。',
+  rule:'拿到貼近門檻的牌，分開檢查對手更可能拿什麼、公共牌更可能發什麼。權益算好以後，還要分清楚跟注賺的是籌碼還是獎金。',
+});
+
 const tables=['t10246-SB',open],blinds=['t10246-BB-SB',big];
 const prices=['A9o','ATo','AJo','KQo','44','55'];
 const direct=article('direct','Ac9d',[jam,open,big,usualJam,tables[0],blinds[0]],
@@ -253,4 +335,4 @@ const direct=article('direct','Ac9d',[jam,open,big,usualJam,tables[0],blinds[0]]
   rule:'對手多推一批牌，先列出哪些牌壓住你，哪些牌由你領先，再比較保留籌碼和跟注全下各值多少。',
 });
 
-export const coveringBlind=[sameJack,aces,atLast,direct];
+export const coveringBlind=[sameJack,aces,atLast,sixCards,direct];

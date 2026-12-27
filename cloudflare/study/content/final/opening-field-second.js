@@ -123,7 +123,7 @@ export const threeQueens=opener('three-queens','QsJd',threeQueensTables,['ChipEV
     ],'第二家用 QJo 開池的比例',()=>series(threeQueensTables,'QJo'),
       '這三次分別開兩成、八成多和三成左右。同樣兩張大牌，出手次數相差好幾倍。'),
     panel('把兩張大牌換成同花連張',[
-      'T♠️9♠️ 遇到 J、8、3 已經兩頭聽順，還有可能靠兩張底牌做成同花。Q♠️J🔷 在同一張翻牌則有頂對，面對更強的 J 得留意踢腳。',
+      'T♠️9♠️ 在 J、8、3 聽雙頭順，來 Q 或 7 都能成順。Q♠️J🔷 在同一張翻牌則有頂對，面對更強的 J 得留意踢腳。',
       '17bb 的大盲平跟 2bb 後只剩 15bb，45bb 的大盲跟完，你也還有 33bb。後一桌多了空間，有機會讓同花連張做成大牌後多贏一些。',
     ],'T9s 在同樣九桌的開池率',()=>series(threeQueensTables,'T9s'),
       '不用把翻牌假設當作兩桌實際發生的結果。看最後一桌，T9s 超過九成、QJo 不到兩成，這才是要檢查的差異。'),
@@ -184,7 +184,7 @@ export const jackOrKing=opener('jack-or-king','Jc9c',jackOrKingTables,['ChipEV',
     ],'你對 LJ 打光的 RP',()=>series(jackOrKingTables,'LJ','risk'),
       '61bb 這桌從對大盲約 4 個百分點，換到對 LJ 變成約 20 個百分點。','risk'),
     panel('別忘了還有六組 55',[
-      '同花 J9 可以靠 T 和 8 兩頭聽順。55 已有攤牌價值，也能中暗三條，卻同樣不擋大口袋對。',
+      '同花 J9 翻出 T、8、3 就能聽雙頭順。55 已有攤牌價值，也能中暗三條。這兩手都不擋大口袋對。',
       '第二個 58bb 仍留過半 55。到 61bb 對 21bb，55 和 J9s 全棄，KTo 幾乎全開。到 66bb，身後最高只有大盲的 62bb，55 和 J9s 都回來了。',
     ],'55 的開池比例',()=>series(jackOrKingTables,'55'),
       '同樣是深碼，有沒有一位能讓自己出局的玩家尚未行動，對這兩手尤其值得先查。'),

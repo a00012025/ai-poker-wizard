@@ -246,12 +246,15 @@ class FinalQueue(ColdQueue):
             parent = prior.id
         if existing:
             node = self.nodes[key]
-            if (
-                prior
-                and (prior.task.line.strip("F-") or key in self._published)
-                and node["parent"] != prior.id
-            ):
-                raise ValueError(f"Wrong return parent at {key}")
+            if prior and (prior.task.line.strip("F-") or key in self._published):
+                parents = {prior.id}
+                # A lesson may link the opener back to the SB who raised.
+                # _returns has already verified the intervening BB fold.
+                # Native exports must keep that explicit BB parent.
+                if via and key in self._original and prior.task.actor == "BB" and edge == "F":
+                    parents.add(prior.task.parent)
+                if node["parent"] not in parents:
+                    raise ValueError(f"Wrong return parent at {key}")
             parent = self.nodes.get(node["parent"])
             task = published_task(t, key, node, parent)
             count = sum(bool(w) for w in node["mass"]) if via else 169

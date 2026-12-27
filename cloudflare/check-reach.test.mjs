@@ -4,12 +4,36 @@ import {matchups} from './study/matchups.js';
 import {visualText} from './study/visual-text.js';
 import {reportPreset} from './study/links.js';
 import matches from './study/matchups.json' with {type:'json'};
+import checks from './study/report-checks.json' with {type:'json'};
 
 function panel(path){
   const el={};
   matchups(el,reportPreset('matchups/'+path));
   return el.innerHTML;
 }
+
+test('excluded classes and physical flops remain distinct in scoped titles and copy',()=>{
+  for(const [key,family,classes,physical] of [
+    ['35/4bet/SB/BB','all',54,684],['35/4bet/SB/BB','run',9,132],
+    ['40/4bet/SB/BB','all',2,16],['40/4bet/SB/BB','trips',1,4],
+    ['40/4bet/SB/BB','broad',1,12],['50/3bet/HJ/SB','all',20,252],
+  ]){
+    const path=key+'/ip/'+family;
+    const view=panel(path).match(/<section data-checked-flops[^>]*>([\s\S]*?)<\/section>/)[1];
+    const md=visualText(['report',...path.split('/')]);
+    const title=view.match(/<h3>(.*?)<\/h3>/)[1];
+    assert.ok(title.includes(classes+' 類')&&title.includes(physical+' 種'),title);
+    assert.ok(md.includes('## '+title),path);
+    const details=view.match(/<details([^>]*)>([\s\S]*?)<\/details>/);
+    if(classes>1)assert.doesNotMatch(details[1],/\bopen\b/);
+    const omitted=checks[key].excluded.filter(e=>family==='all'||e.family===family);
+    assert.equal(omitted.length,classes);
+    for(const {url} of omitted){
+      assert.ok(details[2].includes(url),path);
+      assert.ok(md.includes(']('+url+')'),path);
+    }
+  }
+});
 
 test('The IP 4bet summary follows the actual zero-check flop and cannot enter a complete matrix',()=>{
   const path='50/4bet/UTG/LJ/ip/all',view=panel(path);

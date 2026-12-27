@@ -114,9 +114,13 @@ import {cutoffReturn} from './cutoff-return.js';
 - 翻後手牌矩陣的行動頻率與 EV 使用每個花色在原解的權重合併。手機和桌機的手牌範圍一律保留 13×13 格。選一個點數，可比較含這個點數的牌與全範圍，其餘手牌仍留在原位。單一點數涵蓋所有含該點數的牌型，不同組之間有重疊。沒有取樣的格子留空。阻擋效果先算物理組合數，再用對手到達權重估計實際留下的組合數。
 - 實戰復盤附原文。作者當時使用的近似解與實際牌局可能有不同尺寸、碼量或人數。文章中對動機的推論須能與數據分辨。
 
-## 2026-12-27 教材預覽版
+## 2026-12-27 教材與交接
 
-這版共 2,900 篇，包含 276 篇基礎課、2,619 篇進階課與 5 篇舊版選讀。比 2,655 篇的預覽版增加 245 篇。課程目錄沿用現行分類，資訊架構另見 [IA 討論稿](MTT_IA_TODO.md)。
+這版共 3,021 篇，包含 276 篇基礎課、2,740 篇進階課與 5 篇舊版選讀。比 2,900 篇的預覽版增加 121 篇。課程目錄沿用現行分類，資訊架構另見 [IA 討論稿](MTT_IA_TODO.md)。[這輪交接](handoffs/2026-12-27-mtt-scope.md)列有閱讀順序、未完課題與解庫限制。
+
+- [25bb squeeze](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-price) 共 38 篇。先看平跟和再加注的機會成本，換到身後與原先投入的玩家，再追到兩家或三家全下的跟注。各自計算合法底牌搭配、棄牌條件與分池。
+- [泡沫前 CO 對 BB](https://ai-poker-wizard.app/study/lesson/cutoff-even-half) 續寫 15 篇。從兩家各 30bb、CO 24bb 對 BB 34bb、CO 40bb 對 BB 15bb，比較剩 25%、18%、16%、15.2% 與同碼量的 Chip EV。新收錄 19 個大盲的決定與 4 個 CO 面對 5bet 的決定。
+- [盲戰 4bet 底池](https://ai-poker-wizard.app/study/lesson/ring-four-low-flush) 新增 8 篇。35bb 與 40bb 各用 AK8、AA8、875、765 說明翻前範圍、可用的花色、過牌與打光的考量。後兩張翻牌可再對照雙方實際面對下注的策略。
 
 - [25bb 面對 CO 的兩種 squeeze](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-swap) 固定 UTG+1 開池、HJ 跟注，從 BTN 的 TT 和 AQs 檢查不同加注範圍裡的 99、JJ 以上與 AK。面對 7.1bb 的原解沒有平跟選項。
 - [小盲跟注前後的 AQs](https://ai-poker-wizard.app/study/lesson/blind-four-over) 並列剩 25%、18%、16% 和 15.2% 的大盲跟注策略。下一篇將 TT、AQs 與 AKo 的三人主池和兩人邊池分開，對照原解的獎金 EV。
@@ -125,7 +129,7 @@ import {cutoffReturn} from './cutoff-return.js';
 - [LJ 平跟後的擠壓](https://ai-poker-wizard.app/study/lesson/squeeze-lojack-king) 對照同一張桌上 AQs、KQs 的三種選擇。切換開池位置後，重新比較放棄平跟的代價。
 - [最後兩桌的 4bet](https://ai-poker-wizard.app/study/lesson/core-stage-ace) 追到大盲面對 16bb 願意再推、卻不願跟注全下的牌，再看 BTN 能用哪些牌跟注。
 - [誰能贏主池和邊池](https://ai-poker-wizard.app/study/lesson/cutoff-three-side) 將三人打光和 CO 棄牌分開看。用 `uv run python -m scripts.study_button_three --cutoff --verify` 離線重播四桌，每個條件 400 萬次。模擬估計分池比例，錦標賽 EV 保留原解。兩桌 PKO 各有 0.004 組 K4s、0.0124 組 87s 未列 CO 回應，兩者均排除。
-- 460 組翻牌對抗和 630 個轉牌決策在頁內都有入口。缺少的牌面、翻前回應和未收錄的手牌不得當成零頻率。牌面標示的解庫覆蓋與同一行動線的單一牌面分析須分開核對。
+- 收錄 8,862 個決策，包括翻前 7,275 個、翻牌 957 個、轉牌 630 個。460 組翻牌對抗（243 組 SRP、155 組 3bet、62 組 4bet）和 630 個轉牌決策在頁內都有入口。缺少的牌面、翻前回應和未收錄的手牌不得當成零頻率。牌面標示的解庫覆蓋與同一行動線的單一牌面分析須分開核對。
 
 ## 資料更新
 
@@ -169,13 +173,23 @@ uv run python scripts/agent_change_guard.py --base origin/main
    - `scripts.study_turn_followups` 沿實際走到轉牌的路徑列出待補單挑解。`scripts.study_priced_replies` 查核每個下注尺寸對應的跟棄與加注。兩者預設只讀快取。補齊單一牌面後，用同一份快取依序重建 `scripts.study_equity`、`scripts.study_deals` 和 `node cloudflare/build-reply-equity.mjs`，比對下注前後的實體花色、權重、底池和行動者。
    - `scripts.study_turn_followups --cache-dir <本人快取目錄> --tier check-raise --details` 固定 `Ks7d2h9c`，核對六條翻牌過牌加注被跟的路徑。`--turn` 可重複指定其他轉牌。若顯示 `needs-price`，先將該列的 `PARENT=CODE` 交給 `scripts.study_priced_replies --street flop --price PARENT=CODE`，以同一快取離線匯出 `--output cloudflare/study/priced-replies.json` 再重播轉牌。兩個命令都只在另加 `--fill --limit N` 時補查，匯出轉牌用 `--output cloudflare/study/turn-followups.json`。比例以翻牌時兩家不撞牌的組合加權，`flop-wager` 算到待查的下注或加注，`flop-complete` 算到翻牌行動結束，兩者都未計入轉牌發牌率。
    - 泡沫前的桌外籌碼用 `scripts.study_icm --bubble-fields <本人賽事目錄>` 單獨匯出。先核對獎金表、總人數和本桌八人的順序。比較開打前的籌碼時，替各座位加回已繳的 ante。比較大盲棄牌時，須扣掉已下的盲注，並說明別桌的籌碼暫時視為不變。
-   - 兩份缺牌的 IP 報表要比較時，對同一批來源執行 `scripts.study_check_reach --coverage-ip 112 --coverage-ip 116 --compare`，另給上述來源與輸出參數。順序決定第一桌和第二桌。只保留兩桌都能過牌到 IP 的翻牌，逐一乘上雙方各自的過牌率，再按實體花色組合數加權。兩邊各算一次總平均再相乘，會失去同一張翻牌上兩個行動的關係。
+   - 先對同一份 `--coverage` 清單，以 `scripts.study_check_reach --coverage-ip 112 --coverage-ip 116 --coverage-ip 206 --require-complete` 和上述來源、輸出參數重播三個不完整的 IP 報表。保留 OOP 報表與 IP 未完整的狀態，條件統計另外匯入 `report-checks.json`。35bb 和 40bb 盲戰 4bet 底池分別有 54 類、2 類翻牌無人過牌給 BB。17bb UTG 對 BB 的 3bet 底池另有 17 類沒有過牌給 UTG。
+   - 比較兩份 IP 報表時，對同一批來源執行 `scripts.study_check_reach --coverage-ip 112 --coverage-ip 116 --compare`，另給上述來源與輸出參數。順序決定第一桌和第二桌。只保留兩桌都能過牌到 IP 的 1,699 類、21,400 種翻牌，逐一乘上雙方各自的過牌率，再按實體花色組合數加權。兩邊各算一次總平均再相乘，會失去同一張翻牌上兩個行動的關係。
 6. 單挑勝率表由 `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt --with eval7==0.1.11 python -m scripts.study_showdown` 離線產生。有固定種子，每對不同牌型取 25 萬次，不必隨報表更新重跑。
    - 六家棄牌後大盲面對 CO 全下的試算，用 `scripts.study_bunching --bubble --verify` 離線重建。原解提供各座位的翻前策略與行動 EV。試算先枚舉單挑的公共牌，再估計依各家棄牌範圍扣牌後的贏、平分及輸牌機率。試算的誤差和原解的收斂誤差要分開說明。勝率能用來估計底池份額，不能代替獎金 EV。
    - `scripts.study_bunching --button-return --verify` 在相同籌碼下核對 BTN 對大盲全下的兩組估計。保留 Chip EV 和獎金 EV 原本的單位。
    - `scripts.study_bunching --short-blind --verify` 重建[大盲的 77 和 A7s](https://ai-poker-wizard.app/study/lesson/blind-four-ace-seven)。`scripts.study_bunching --short-bounty --verify` 重建[PKO 大盲面對 CO 的 20bb](https://ai-poker-wizard.app/study/lesson/bubble-hunt-twenty)。兩桌都剩 152 人，大盲面對的開池位置和六家的棄牌範圍不同。一般賽 BTN 開到 15bb，PKO 的 CO 開到 20bb 後要退回 5bb。大盲兩次都是再補 14bb，跟完能爭 31.5bb。重播分開估計對手組合與牌堆改變的影響，保留獨贏、平手、出局三種結果。不要用這個試算替代原解的行動 EV。
    - `uv run --offline python -m scripts.study_bunching --equal-return --verify` 重播 200 人賽剩 33 人的兩桌。BTN 開 2bb，小盲棄，大盲加到 6bb，BTN 推 20bb。先乘上 BTN 開到 2bb 的權重，再按他推回來的範圍計算。缺少回應的組數另列。逐一計入前五家和小盲的棄牌後，分別估計大盲獨贏、平分和輸掉的機率。這是攤牌試算，兩桌跟棄的獎金 EV 使用各自的原解。
    - `uv run --offline python -m scripts.study_jam_small --depth 6 --verify` 用本機 C++20 編譯器重播八人桌大盲跟注全下。省略 `--depth` 或指定 `4` 時重建 HJ 推 4bb 的原始案例。指定 `6` 比較 UTG、UTG+1、CO、BTN，指定 `9` 比較 CO 和 BTN。這三種深度先枚舉兩家攤牌，再依實際行動順序計入四家、六家棄牌。6bb 和 9bb 另列對手底牌占比與公牌機率分別造成的差異。指定 `2` 或 `3` 比較 UTG+1 和 CO 全下後，小盲棄牌或跟注。每手每種情況先抽樣 200 萬次三家底牌和公牌，再按其他五家棄牌頻率另抽 200 萬次。小盲棄牌仍扣底牌，兩人或三人並列第一按人數平分。加 `--output <本人暫存檔>` 即可比對結果而不覆寫教材。
+   - `uv run --offline python -m scripts.study_jam_small --button --verify` 重建大盲面對 BTN 推 2、3、4、5bb，小盲棄牌的七手比較。兩家單挑按合法組合枚舉公牌。每手另按原局抽樣 128 批、每批 80,000 次，分開記錄前四家和六家棄牌後的組成、公牌、獨贏與平分變化，並用另一組種子獨立重跑。這是依公開策略試算，不能把試算誤差當成求解精度。
+   - `uv run --offline python -m scripts.study_button_cold --twenty --verify` 重播 [UTG 開池、小盲 3bet、大盲反推 20bb](https://ai-poker-wizard.app/study/lesson/cold-bb-ace-jack) 的 12 手牌。按五家棄牌各抽 256 萬次，枚舉兩位對手能同時拿到的底牌，分別套用 UTG 回應與小盲跟棄。每種攤牌另抽樣 400 萬次，保留已棄底牌並照實際分池。四條路徑一律使用原始加注組合數。敏感度比較只替換記載的起手組合權重，固定各條路徑攤牌權益，兩個版本都保留原始數值，不能視為重新求解。
+   - `uv run --offline python -m scripts.study_squeeze_overcall --verify` 重播 [BTN 拿 K9s 面對大盲推 20bb](https://ai-poker-wizard.app/study/lesson/squeeze-return-king-nine)。先固定兩家可以同時拿到的底牌，再抽樣前五家棄牌的十張牌。小盲棄牌時，跟到 20bb 的兩家分 43bb。小盲也跟時，三家分 61bb。前一次平跟已計入起手組數。缺少回應的組數另外算上下限，不能直接算成棄牌。
+   - `uv run --offline python -m scripts.study_squeeze_overcall --quarter --verify` 重播 [開池拿 99 跟到 25bb](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-nines)。先以 CO、小盲和大盲全下後的三種底池分開計算。原本平跟的人仍然可以跟注全下，他的兩張牌即使棄掉也不能再當成公共牌。試算保留先前五家的棄牌條件。大盲直接推的選擇另外區分沒人跟、只有開池者跟、只有平跟者跟、兩家都跟這四種結果。這些是依原解策略重建的估計，原解列出的 EV 另列。
+   - 同一條指令會核對 [大盲加到 8.1bb，UTG 跟注，HJ 全下](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-big-nines) 的 `backjam`。大盲還要跟 16.9bb，UTG 仍可跟注。僅採有手牌明細的部分，UTG 的 77 缺 0.024 組。以先前五家棄牌為條件，每手抽樣 400 萬次，99 跟注相對棄牌的估計約 +0.011bb，沒有重現原解約 −0.077bb。不要拿試算更新原解或直接推出跟注頻率。
+   - [改變 AK 花色的三家對抗](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-last-suits) 用 `cloudflare/study/runout.js` 的 `threeWayAllIn`，固定六張底牌，逐一比較其餘 46 張發出的 1,370,754 組五張公牌。平手依實際人數分池。這個練習沒有額外套用其他人的棄牌分布。
    - `uv run python -m scripts.study_button_three --blinds --verify` 重播[大盲 TT 和 AQs 的主池與邊池](https://ai-poker-wizard.app/study/lesson/blind-four-two-pots)，並追蹤[剩 250 到 152 人的 88](https://ai-poker-wizard.app/study/lesson/blind-four-eight)。固定 BTN 開到 15bb、小盲跟到 10bb、大盲補 14bb，排除開到 14.9bb 的分支。四個階段、11 種底牌，分計入與忽略前五家棄牌兩種情況，每組各抽四百萬手。主池 31bb 由三家爭，邊池 10bb 只比大盲與 BTN。分池先按平手人數分配。兩池都拿不到代表出局，不能單憑這個結果推算名次與獎金。文章比較各池的預期籌碼與原解跟注、棄牌的獎金 EV。
+   - `uv run python -m scripts.study_button_three --covered-final --verify` 重播 [BTN 推到 18bb、小盲跟 13bb、大盲拿 88 怎麼分池](https://ai-poker-wizard.app/study/lesson/covered-final-side-chance)。固定大盲六種底牌，三家爭 40bb 主池，BTN 和大盲另爭 10bb。對每手各抽四百萬次忽略前五家棄牌的牌局，再抽四百萬次計入棄牌的牌局，比對 `cloudflare/study/content/pko/covered-final-equity.json`。兩池都沒分到，大盲才會出局。
+   - `uv run python -m scripts.study_button_three --covered-hijack --verify` 核對 `cloudflare/study/content/pko/covered-hijack-equity.json`。同一桌 24bb HJ 分別遇到 [CO 和 BTN 推到 5、6bb](https://ai-poker-wizard.app/study/lesson/covered-final-small-pots) 或 [兩盲推到 10、11bb](https://ai-poker-wizard.app/study/lesson/covered-final-blind-pots)，再改成 [HJ 直接推 11bb、小盲跟 10bb](https://ai-poker-wizard.app/study/lesson/covered-final-blind-over)。另有 [CO 或 BTN 全下後，大盲都推 11bb](https://ai-poker-wizard.app/study/lesson/covered-final-isolate-sixes) 兩題。每題固定最後行動的六種底牌，假設跟注。分別忽略和計入五家在各自面對的價格下棄牌，每手每種條件抽四百萬次。最短碼無權分邊池，前三題邊池是 2bb，後兩題為 12bb 和 10bb，HJ 輸掉兩池仍有籌碼。兩項重播都按平手人數拆分各池，不推算獎金或賞金 EV。
+   - `uv run python -m scripts.study_bunching --covering-blind --verify` 重播[大盲的 Q9o](https://ai-poker-wizard.app/study/lesson/covering-blind-folds)。PKO 剩 180 人，小盲開到 5bb，大盲加到 10bb，小盲推到 34bb，大盲再補 24bb 爭 69bb。已知全下組合與缺少後續頻率的組合分開估計前六家棄牌後的到達率，再用後者的最大占比檢查結論。每種手牌用 128 批、每批八萬手。保守範圍反映缺漏，抽樣誤差另列。
    - `scripts.study_button_three --verify` 用四手 BB 底牌重播 BTN 開到 11.9bb 或推 12bb、小盲只跟或推 14bb。每個比較各有忽略與計入前五家棄牌的版本。假設 BTN 補到 12bb，盲位依指定金額跟到 12bb 或 14bb，再發完五張公共牌。小盲只跟時沒有邊池，不能把兩個盲位的單獨比牌結果當成實際籌碼。抽樣用固定種子，檔案只保留各結果的機率與估計誤差。
 7. 更新後核對文章的參考數字、親子節點、報表涵蓋率和公開連結。執行離線驗證，透過既有 Cloudflare site Worker 部署。打包入口為 `cloudflare/bundle-site.mjs`，瀏覽器和伺服器共用同一份資料。

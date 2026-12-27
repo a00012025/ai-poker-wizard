@@ -69,7 +69,7 @@ const eights={
 };
 
 const lastTwelve={
-  id:'bubble-last-twelve',title:'ATo 在 BTN 只跟兩成，換到小盲要多放 1.5bb，怎麼反而全跟？',
+  id:'bubble-last-twelve',title:'拿 ATo 在 BTN 只跟兩成，換到小盲要多補 1.5bb，怎麼反而每次都跟？',
   tags:[...tags,'Chip EV','ATo','A9s','KQs','12bb','14bb','風險溢價'],
   focus:'ATo',holding:'AdTs',nodeIds:[sb,...both.filter(k=>k!==sb)],
   focusByNode:{[co]:'QTo',[BTN.folds[4]]:'AKs',[SB.folds[5]]:'AKo'},
@@ -84,7 +84,7 @@ const lastTwelve={
     {title:'小盲多跟 1.5bb，贏了多拿多少？',paragraphs:[
       '先坐回 BTN。你跟 12bb，兩個盲位都棄牌。CO 推了 14bb，但沒人跟最後那 2bb，這部分會退給他。你能贏的是兩份 12bb、兩個盲注和 1bb 的 ante，一共 26.5bb。',
       '換成小盲。你已經放了 0.5bb，再跟 13.5bb。假設大盲棄牌，這次 CO 的 14bb 都算進去，最後是兩份 14bb、大盲的 1bb 和 1bb 的 ante，一共 30bb。',
-      '你多跟 1.5bb，打贏卻多拿回 3.5bb。換成所需勝率，兩個位置其實只差不到 0.3 個百分點。光看價格，很難解釋為什麼策略會差到八成。'
+      '假設後面的人都棄牌。你換到小盲多跟 1.5bb，贏下整池卻多拿回 3.5bb。換成所需勝率，兩個位置其實只差不到 0.3 個百分點。光看價格，很難解釋為什麼策略會差到八成。'
     ],chart:chart('假設只跟 CO 單挑，先算籌碼損益兩平的勝率',()=>[
       ['BTN · 12 ÷ 26.5',pct(BTN.call/BTN.pot)],['小盲 · 13.5 ÷ 30',pct(SB.call/SB.pot)]],
       '只算 Chip EV，兩個位置的 ATo 都會跟。上圖沒有把出局的代價算進去。')},

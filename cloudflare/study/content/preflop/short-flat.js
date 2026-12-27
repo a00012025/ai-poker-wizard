@@ -268,7 +268,7 @@ const aces=withSqueezeStudy({
       ()=>possibleHands.map(h=>[h,rate(overHijack,'RAI',h)]),
       '只看選到某個起手牌之後的行動頻率，讀不出這手牌有沒有機會出現。','jam')},
     {title:'換成發得出來的 KK，把推完的牌局走一次',paragraphs:[
-      'BTN 推 9bb，先輪到小盲。小盲棄牌才看大盲的這一欄。假設兩盲都棄牌，接下來輪到原本開池的 UTG+1。他剩下的 AA 全跟，HJ 的 A8s 看到他跟就全部棄牌。',
+      'BTN 推 9bb，先輪到小盲。小盲棄牌才看大盲的這一欄。假設兩盲都棄牌，接下來輪到原本開池的 UTG+1。UTG+1 拿 AA 每次都跟。輪到 HJ，A8s 看到他跟就每次都棄牌。',
       '現在 KK 要贏的是 UTG+1 的 AA。HJ 平跟的 2bb 留在底池。大小盲、前注、HJ 的 2bb，加上你們兩家各 9bb，一共 22.5bb。'
     ],chart:chart('BTN 推出後，照這條行動線各家有多常跟？',
       ()=>btnReplies.map((id,i)=>[['小盲','大盲','UTG+1','HJ'][i],rate(id,'C')]),

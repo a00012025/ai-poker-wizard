@@ -23,7 +23,7 @@ export const aceSeven=reply('ace-seven','As7s',stages,['BTN','CO','24bb','AA','J
       'CO 若直接全下，這些平跟後的翻牌決定就不存在。這裡只看他仍留籌碼的情況。','call')},
     {title:'手上擋掉三組 AA，還會多常碰到另外三組？',paragraphs:[
       '第一桌 CO 約 3.35 組 66、3.14 組 77 會加到 12bb。你拿 7♠️，77 可用的組數減半。後面三桌這兩手都不加到 9bb，AA 卻仍然每次加。',
-      '先忽略棄牌資訊，扣掉你手上的牌，再把 CO 每手怎麼開池、怎麼再加注乘回去。第一桌 AA 占約 15%，最後一桌卻占到約三分之一。你手上那張 A 一直都在。'
+      '先忽略棄牌資訊，扣掉你手上的牌，再把 CO 每手怎麼開池、怎麼再加注乘回去。剩 250 人時 AA 占約 15%，剩 152 人時卻占到約三分之一。你手上那張 A 一直都在。'
     ],chart:chart('BTN 拿 A7s，CO 選這個 4bet 尺寸的牌裡有多少是 AA？',()=>across(stages,x=>portion(x,'A7s',['AA'])),
       '剩 180 人，CO 還會拿約 3.52 組 A9s 加到 9bb。若都中一對 A，你的踢腳也常有麻煩。')},
     {title:'若跟注後不再下注，哪桌拿到的底池份額多？',paragraphs:[
@@ -37,7 +37,7 @@ export const aceSeven=reply('ace-seven','As7s',stages,['BTN','CO','24bb','AA','J
     ],chart:chart('BTN 拿 A7s 面對 CO 再加注，推到 24bb 的比例',()=>across(stages,x=>rate(x.id,'R24','A7s')),
       '剩 152 人雖然也推九成多，推比平跟只多 0.00301。不能把高頻率讀成平跟損失很大。','jam')},
     {title:'把 7♠️ 換成 A🔷，同一個價格有另一面',paragraphs:[
-      '第一桌 AA 全推，後三桌卻幾乎都跟。你拿 A♠️A🔷，CO 的 AA 只剩 A❤️A☘️ 一組。對手若拿較弱的同花 A，你平跟能讓他保留整個 4bet 範圍進翻牌。',
+      '剩 250 人時，BTN 拿 AA 每次都推，後三個階段卻幾乎都跟。你拿 A♠️A🔷，CO 的 AA 只剩 A❤️A☘️ 一組。對手若拿較弱的同花 A，你平跟能讓他保留整個 4bet 範圍進翻牌。',
       '剩 152 人，AA 平跟比推多 0.13352。A7s 和 AA 一起面對 9bb，兩手都能擋住 AA，但 AA 更不怕讓對方看翻牌。'
     ],chart:chart('同一條行動線，改拿 AA 的 BTN 只跟 4bet 的比例',()=>across(stages,x=>call(x,'AA')),
       '第一桌 AA 直接推反而比跟多 0.33539。價格、雙方範圍和比賽階段都要一起看。','call')}
@@ -51,7 +51,7 @@ export const twoNines=reply('two-nines','AsJs',switchSeats,['BTN','CO','24bb','2
   title:'CO 同樣加到 9bb，BTN 從 32bb 換成 20bb，AJs 要不要推？',
   intro:'千人賽剩 180 人，CO 有 24bb，開到 2bb。你在 BTN 有 32bb，拿 A♠️J♠️ 加到 4.5bb。兩盲棄牌，CO 加到 9bb。另一桌 CO 有 40bb，你只有 20bb，前面每次加注都一樣。',
   question:'兩桌都要再跟 4.5bb，哪桌你想把有效籌碼推進去？如果你認為有出局風險就一定少推，先看看 AJs 和 A6s 各怎麼打。',
-  feedback:'AJs 第一桌全跟，第二桌大多推。換成 A6s，反而從多半推變成幾乎全棄。價格沒動，換了誰能讓誰出局，也換了 CO 願意加到 9bb 的牌。',
+  feedback:'第一桌 BTN 拿 AJs 每次都跟，第二桌大多推。換成 A6s，反而從多半推變成幾乎每次都棄。價格沒動，換了誰能讓誰出局，也換了 CO 願意加到 9bb 的牌。',
   sections:[
     {title:'先把相同的部分圈出來',paragraphs:[
       '兩桌跟 4.5bb 都爭 20.5bb。第一桌你跟完有 23bb，CO 還有 15bb。第二桌你跟完只剩 11bb，CO 還有 31bb。你的位置不變，有效後手從 15bb 變 11bb。',
@@ -85,6 +85,6 @@ export const twoNines=reply('two-nines','AsJs',switchSeats,['BTN','CO','24bb','2
       '第二桌只剩 0.08% 平跟。這手的變化也提醒你，兩桌差別不只是哪個座位籌碼多。','jam')}
   ],
   transfer:'若換成 AKo，第二桌也會因為有出局風險而少推嗎？',
-  resolution:'兩桌都全推，但先加到 4.5bb 的 AKo 從十二組減到約 3.85 組。遇到 9bb 後推的比例一樣，前面走這條路的牌量仍差很多。',
+  resolution:'BTN 在兩桌拿 AKo 遇到 9bb 都每次推回去，但先加到 4.5bb 的 AKo 從十二組減到約 3.85 組。遇到 9bb 後推的比例一樣，前面走這條路的牌量仍差很多。',
   rule:'遇到同價的 4bet，先算雙方的有效後手。再檢查哪些強牌和弱牌一起換了，最後比較當下推與跟的 EV。'
 });

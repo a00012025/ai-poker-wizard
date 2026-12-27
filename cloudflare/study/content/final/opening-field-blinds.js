@@ -84,7 +84,7 @@ export const tenSix=opener('ten-six','Tc6d',tenSixTables,['ChipEV','盲戰','86o
     ],'86o 有多少直接棄掉？',()=>series(tenSixTables,'86o','fold'),
       '八人都 20bb 那桌仍然每次玩，約 67% 補盲、33% 開到 3bb。不要把有更多順子機會理解成一定能多開。','fold'),
     panel('留下同花牌另算',[
-      '5❤️2❤️ 高牌更小，但 3、4 都來的時候有兩頭聽順的機會，也能做同花。後三張桌幾乎都不棄，入池方法卻要細分。',
+      '5❤️2❤️ 高牌更小，但翻出 9、4、3 就能聽雙頭順，來 A 或 6 都能成順。兩張紅心也有機會一起做成同花。最後三桌幾乎都不棄 52s，但各自怎麼入池？',
       '18bb 對 30bb 和 20bb 對 45bb，這手幾乎一律補盲。全桌 20bb 時，卻有約 61% 提到 3bb，還有極少數直接推。',
     ],'52s 先補盲的比例',()=>series(tenSixTables,'52s','call'),
       '補盲和棄牌的比例要一起看。前三桌補盲為零，因為直接棄牌。','call'),
@@ -105,8 +105,8 @@ const tenFourTables=[
   ['f17684-SB','f8129-SB','26bb 對 17'],
   ['t1053-SB','','30bb 對 40'],
   ['ft-1334-SB','','30bb 對 45'],
-  ['t1560-SB','','80bb，UTG 70'],
-  ['t1377-SB','','80bb，UTG 30'],
+  ['t1560-SB','','80bb，UTG 70','UTG'],
+  ['t1377-SB','','80bb，UTG 30','UTG'],
   ['t1382-SB','','88bb 對 25'],
 ];
 export const tenFour=opener('ten-four','Td4s',tenFourTables,['ChipEV','盲戰','84o','83o'],{

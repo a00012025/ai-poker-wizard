@@ -4,7 +4,7 @@ import nodes from './study/data.js';
 import {boardText,pct} from './study/notation.js';
 import {handCombos,pct as actionPct} from './study/frequency.js';
 import {replyEquity} from './study/reply-equity.js';
-import {showdownRates} from './study/runout.js';
+import {riverOutcomes,showdownRates} from './study/runout.js';
 import {suitDecision} from './study/suit-decisions.js';
 import {flopCourse} from './study/content/core/core-flop.js';
 import {postflop} from './study/content/flop/postflop.js';
@@ -255,4 +255,31 @@ test('J88 distinguishes the currently worse J for thin value from the K overcard
   for(const c of opp)assert.ok(suitDecision(id,c).freq[nodes[id].actions.findIndex(a=>a.code==='R1.1')]>.7);
   const values=showdownRates(nodes[id].board,'QdJc',opp);
   illustration('reply-jack-eights',boardText('QdJc'),boardText(opp[0]),pct(values[0]),boardText(opp[1]),pct(1-values[1]));
+});
+
+test('in the blind battle the two-pair river exercise is legal but diamonds supply most 65s bets on 9c',()=>{
+  const l=lessons.get('post-turn-blinds');
+  const turn='c30-SB-7d6c5c9c-X',id=turn+'-vs-R3';
+  const b=nodes[turn].actions.findIndex(a=>a.code==='R3');
+  const mass=h=>{const d=suitDecision(turn,h);return d.reach*d.freq[b]};
+  const diamonds=mass('6d5d'),black=mass('6s5s'),red=mass('6h5h');
+  assert.ok(black>0&&black<.005);
+  assert.ok(diamonds/(diamonds+black+red)>.96);
+  illustration(l.id,boardText('6s5s'),boardText('6d5d'),...['6s5s','6d5d'].map(h=>pct(suitDecision(turn,h).freq[b])),pct(diamonds/(diamonds+black+red)));
+  assert.ok(l.nodeIds.includes(id));
+  const c=nodes[id].actions.findIndex(a=>a.code==='C');
+  const high=['Ts8c','Th8d'];
+  illustration(l.id,...high.flatMap(h=>[boardText(h),pct(suitDecision(id,h).freq[c])]));
+});
+
+test('7c makes 76 a boat but the club eight in T8 makes a straight flush',()=>{
+  const id='c30-SB-7d6c5c9c-X-vs-R3';
+  const hands=['Ts8c','Th8d'];
+  const exercise=lessons.get('post-turn-blinds').sections.find(s=>s.riverStudy).riverStudy;
+  assert.ok(hands.every(h=>exercise.hands[1].includes(h)));
+  assert.deepEqual(exercise.hands[0].map(hero=>hands.map(villain=>
+    riverOutcomes(exercise.board,hero,villain).filter(r=>r.result===1).length)),[[3,4],[4,4]]);
+  const outs=hands.map(h=>riverOutcomes(nodes[id].board,'7h6h',h).find(r=>r.card==='7c'));
+  assert.deepEqual(outs.map(o=>[o.hero.category,o.villain.category,o.result]),[[6,8,-1],[6,4,1]]);
+  illustration('post-turn-blinds',boardText('7h6h'),boardText('7c'),...hands.map(boardText),'同花順');
 });

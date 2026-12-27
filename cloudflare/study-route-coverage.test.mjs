@@ -44,6 +44,33 @@ test('the two 40bb flops on which SB never checks are not counted as BB checks',
   assert.equal(spreads[key(m)+'/ip'],undefined);
 });
 
+test('35bb blind 4bet separates a forced SB bet from a BB check on all 54 missing flops',()=>{
+  const m=matchups.find(m=>key(m)==='35/4bet/SB/BB');
+  assert.equal(m?.oop.groups.all.bet,97.52);
+  const full=Object.values(spreads[key(m)+'/oop']);
+  assert.equal(full.flatMap(f=>f.bins).reduce((n,c)=>n+c,0),22100);
+  assert.equal(m.ip.groups,undefined);
+  assert.equal(spreads[key(m)+'/ip'],undefined);
+  const scoped=checkedReport(m,'ip');
+  assert.ok(scoped);
+  const {excluded,groups}=scoped;
+  assert.equal(excluded.length,54);
+  assert.deepEqual([groups.all.n,groups.all.count],[1701,21416]);
+  assert.equal(groups.all.bet,37.31);
+  const missing=new Map(excluded.map(e=>[e.board,e.actions]));
+  assert.equal(missing.size,54);
+  assert.deepEqual(missing.get('7d6h5h'),[{bb:20,jam:true,freq:1}]);
+  assert.deepEqual(missing.get('AdAc8h'),[{bb:3.1,jam:false,freq:1}]);
+  assert.deepEqual(missing.get('8h7h5h').map(a=>[a.bb,+(100*a.freq).toFixed(2)]),[[7.75,22.86],[20,77.14]]);
+  const byFamily=Object.groupBy(excluded,r=>r.family);
+  assert.deepEqual(Object.fromEntries(Object.entries(byFamily).map(([family,rows])=>[
+    family,[rows.length,rows.reduce((n,e)=>n+e.count,0)]
+  ])),{
+    run:[9,132],mono:[3,12],trips:[3,12],gap1:[7,108],gap2:[8,120],pairLow:[5,60],
+    small:[1,12],king:[3,48],aceWet:[6,72],pairHigh:[7,84],broad:[2,24]
+  });
+});
+
 test('the two blind 4bet depths have a shared subset, independent of the crossed check frequencies',async()=>{
   const pair=(await import('./study/content/flop/blind-check-comparison.json',{with:{type:'json'}})).default;
   assert.deepEqual(pair.routes,['35/4bet/SB/BB','40/4bet/SB/BB']);
@@ -52,6 +79,9 @@ test('the two blind 4bet depths have a shared subset, independent of the crossed
   const {all,...families}=pair.groups;
   assert.equal(Object.keys(families).length,13);
   assert.deepEqual([all.n,all.count],[1699,21400]);
+  const skipped=[a,b].flatMap(t=>checkedReport(t,'ip').excluded);
+  assert.equal(new Set(skipped.map(e=>e.board)).size,1755-all.n);
+  assert.equal(skipped.reduce((n,e)=>n+e.count,0),22100-all.count);
   for(const key of ['n','count']){
     assert.equal(Object.values(families).reduce((n,f)=>n+f[key],0),all[key]);
   }

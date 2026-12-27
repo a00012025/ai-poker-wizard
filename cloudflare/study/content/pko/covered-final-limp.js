@@ -59,10 +59,10 @@ const afterLimp=finalHand('limp-pair','5s5d',[limpTen[1],limpWide[1],...tables,l
 const toTwo=ten('R2'),toTen=ten('R10'),kingHands=['A9s','K7o','Q2s','55'];
 const kingSeven=finalHand('king-seven','Ks7d',[toTwo[1],toTen[1],...openTen,toTwo[0],toTen[0]],
   [...tags,'45bb','10bb','A9s','Q2s','55'],{
-  title:'小盲開到 2bb，大盲用 K7o 推回去，怎麼拿 A9s 反而加小？',
+  title:'小盲開到 2bb，大盲拿 K7o 推回去，怎麼拿 A9s 只加到 4.5bb？',
   intro:'千人 PKO 八人決賽桌。前六家棄牌，最短的 10bb 小盲開到 2bb。你在大盲有 45bb，拿 K♠️7🔷。你只要補 1bb 就能看翻牌，原解卻幾乎每次都推到 10bb。',
   question:'換成 A9s，對上這批牌有更高權益，也更常推嗎？如果小盲先推了，K7o 還能跟嗎？',
-  feedback:'你可以把小盲剩下的 8bb 一次逼進來，也可以只加到 4.5bb，留給他平跟或再推的選擇。',
+  feedback:'推到 10bb，小盲得決定要棄牌還是跟完最後 8bb。只加到 4.5bb，他還能補 2.5bb 看翻牌，或是推回來。',
   sections:[
     step('先坐到小盲，看看 2bb 裡藏了什麼',[
       '從 UTG 到大盲八家有 15、20、50、35、40、25、10、45bb。一般賽小盲約 11% 開到 2bb，PKO 約 7%。兩桌的 AA 都幾乎全開小，A9s 和 K7o 卻全都直接推。',
@@ -127,7 +127,7 @@ const fourShove=finalHand('four-shove','4h4c',[toSmall[1],toAll[1],...openWide,t
     rows(toSmall,formats,choices,freq('R17')),
     'AJs 在 PKO 一次也不推。你擋掉三組會開小的 AA，卻還有加到 6.5bb 這個選擇。','%','jam'),
     step('AJs 不推，有比跟注更好的選擇',[
-      '一般賽拿 AJs，推比跟多約 0.033，推也比加到 5bb 多約 0.011。到了 PKO，推仍比跟多約 0.034，但加到 6.5bb 比推還多約 0.004，因此原解全部加小。',
+      '一般賽拿 AJs，推比跟多約 0.033，推也比加到 5bb 多約 0.011。到了 PKO，推仍比跟多約 0.034，但加到 6.5bb 比推還多約 0.004，所以大盲拿 AJs 每次都加到 6.5bb。',
       'PKO 的 55 反而不想用這個尺寸。加到 6.5bb 比跟少約 0.152，推和跟卻只差 0.0006。比起把反推率記成一半，更要避免隨手加到 6.5bb。',
     ],'小盲開到 2.5bb，大盲推回去減掉平跟的獎金 EV',
     rows(toSmall,formats,choices,gain('R17','C')),
@@ -149,7 +149,7 @@ const fourShove=finalHand('four-shove','4h4c',[toSmall[1],toAll[1],...openWide,t
       '如果小盲只開到 2.5bb，剛才這兩個條件只剩後一個。你能讓小盲棄牌，44 又可以主動推回去。',
     ],'小盲先推，大盲拿這四手跟注全下的比例',
     rows(toAll,formats,choices,freq('C')),
-    'PKO 大盲整體約 21% 跟，一般賽約 17%。跟注範圍變寬，仍有不少主動會推的牌接不了全下。','%','call'),
+    'PKO 大盲整體約 21% 跟，一般賽約 17%。跟注範圍變寬了，大盲拿 44 仍只願意主動推，不願意跟注全下。','%','call'),
   ],
   transfer:'一般賽拿 55，看到小盲開到 2.5bb，你打算推。結果他把籌碼往前一放，直接開到 17bb。這手還打嗎？',
   resolution:'一般賽要棄。換成 PKO 才全跟。若先開小，你能逼他棄牌，面對的也是另一批起手牌。',

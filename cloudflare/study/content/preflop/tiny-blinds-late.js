@@ -12,7 +12,7 @@ const kingNine={
   ...start('king-nine','Ks9d',btn,[...small,...big],['K9s','KTo','K8o']),
   title:'BTN 推 9bb，小盲的 K9o 只跟 24%，每次棄牌會少賺多少？',
   intro:'每人 9bb，前五家棄到 BTN，他推。你在小盲拿 K♠️9🔷，大盲還沒行動。上次打 8bb，你拿這手每次都跟。這次原解只跟約四分之一。',
-  question:'BTN 少推哪些牌，讓你越來越難跟？如果這手乾脆全棄，會錯過很大的優勢嗎？',
+  question:'BTN 少推哪些牌，讓你越來越難跟？如果拿到 K9o 都棄牌，會少賺很多嗎？',
   feedback:'先比較跟注和棄牌相差幾個盲注，再找 BTN 願意推、又會跟你一起中對的牌。',
   sections:[
     step('跟注率一口氣從 100% 降到 24%',[

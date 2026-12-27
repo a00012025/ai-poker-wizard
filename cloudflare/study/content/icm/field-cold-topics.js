@@ -15,7 +15,7 @@ export const fieldColdTopics=[
   {key:'field-cold-ace-jack',list:middleCold,
     name:'大盲面對小盲再加注，誰開池有多重要？',summary:'全桌 30bb，先把開池位置從 UTG+1 換到 LJ。再用 TT 和 JJ 看小盲加到 7bb 時，大盲該推還是加到 14bb。'},
   {key:'field-cold-cover-king',list:riskCold,
-    name:'大盲有 34bb，誰能讓你出局？',summary:'比較小盲面對不同位置的再加注。先看 KQs 為什麼敢對長碼推，再用 A3s 和 A5s 查阻擋效果能解釋多少。'},
+    name:'大盲有 34bb，誰能讓你出局？',summary:'開池的位置變了，小盲用哪些牌再加注？先看大盲拿 KQs 為什麼敢對長碼推，再用 A3s 和 A5s 查阻擋效果能解釋多少。'},
   {key:'field-cold-nines',list:jamCold,
     name:'小盲先推，大盲要算幾個底池？',summary:'用 88 和 99 比較大盲與原開池者的跟注。再看哪些極少見的全下不能照搬，最後固定三家手牌，換河牌練分池。'},
 ];

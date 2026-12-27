@@ -104,14 +104,14 @@ def test_public_squeeze_keeps_initial_weights_and_only_conditional_replies(parti
 
     spot = ranges(partial)
     assert len(spot.folds) == 5
-    assert spot.big["KTs"] == pytest.approx(0.18)
-    assert spot.big["AA"] == 0
-    assert spot.big["A5o"] == 1
-    assert spot.small["C"]["K9s"] == pytest.approx(0.85 * 0.25)
-    assert spot.small["F"]["K9s"] == pytest.approx(0.85 * 0.75)
-    assert spot.small["C"]["AA"] == pytest.approx(0.48)
-    assert spot.small["F"]["QJo"] == pytest.approx(0.235)
-    assert spot.small["C"]["K8s"] == spot.small["F"]["K8s"] == 0
+    assert spot.jam["KTs"] == pytest.approx(0.18)
+    assert spot.jam["AA"] == 0
+    assert spot.jam["A5o"] == 1
+    assert spot.reply["C"]["K9s"] == pytest.approx(0.85 * 0.25)
+    assert spot.reply["F"]["K9s"] == pytest.approx(0.85 * 0.75)
+    assert spot.reply["C"]["AA"] == pytest.approx(0.48)
+    assert spot.reply["F"]["QJo"] == pytest.approx(0.235)
+    assert spot.reply["C"]["K8s"] == spot.reply["F"]["K8s"] == 0
     assert spot.unknown["K8s"] == 1
     missing = fsum(len(_CLASS_INDICES[h]) * p for h, p in spot.unknown.items())
     assert missing == pytest.approx(62.18 - 2.88 - 3.4 - 2.82)

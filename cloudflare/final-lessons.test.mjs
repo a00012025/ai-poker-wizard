@@ -19,6 +19,17 @@ test('4bet shove is conditional on the tiny AQo open range',()=>{
   assert.deepEqual(chart('ft-four',0),[100,100,72.9,26.3,0]);
   assert.deepEqual(chart('ft-four',1),[.289,10.598,6,6,6]);
 });
+test('hands that the 4bet forces out can outflop both pairs or only TT',()=>{
+  const example=finalLessons.find(l=>l.id==='ft-four').sections[5].paragraphs.join('');
+  // A single J on the board beats tens but is still below both queens.
+  const lower=example.match(/J[2-9]o/)?.[0];
+  assert.ok(lower&&example.includes('A6o'));
+  const bb=nodes['t17636-BB-BTN'],reply=nodes['t17636-BB-BTN4-jam'];
+  for(const hand of ['A6o',lower]){
+    assert.ok(bb.hands[hand].freq[bb.actions.findIndex(a=>a.code==='R4')]>0);
+    assert.equal(reply.hands[hand].freq[reply.actions.findIndex(a=>a.code==='F')],1);
+  }
+});
 test('risk premium on the shorter small blind is lower and flatting is not a shove',()=>{
   assert.deepEqual(chart('ft-short',0),[4.89,9.18]);
   assert.deepEqual(chart('ft-short',1),[39.9,9.5,22.5]);

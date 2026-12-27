@@ -159,14 +159,14 @@ def _diagnostics(rows, seats):
     return {"overOne": over, "maxOther": worst}
 
 
+def _has_ev(row):
+    # Some reports retain action rows after a zero-frequency OOP check.
+    # Keep them for footer verification only, never for a teaching sample.
+    return all(p["ev"] is not None for p in row["player_solutions"])
+
+
 def _priced_rows(raw, seats, codes):
-    # After a zero check, some trees omit the orbit and some keep an action row
-    # with null metrics on both sides. Neither may enter the teaching sample.
-    absent = {
-        row["name"]
-        for row in raw["solutions"]
-        if any(p["ev"] is None for p in row["player_solutions"])
-    }
+    absent = {row["name"] for row in raw["solutions"] if not _has_ev(row)}
     seen, count = verified_rows(raw, seats, codes, empty_metrics=absent)
     priced = [r for r in raw["solutions"] if r["name"] not in absent]
     return seen, count, dict(raw, solutions=priced)
@@ -222,6 +222,7 @@ def _checks(proof):
     return {
         row["name"]: action["frequency"]
         for row in proof["response"]["solutions"]
+        if _has_ev(row)
         for action in row["action_solutions"]
         if action["action_code"] == "X"
     }

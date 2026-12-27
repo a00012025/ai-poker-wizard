@@ -3,7 +3,8 @@ import {chart} from '../../lesson-chart.js';
 import {handCombos} from '../../frequency.js';
 import {larger,round} from './short-report-study.js';
 import {has,mass} from './ring-four-table.js';
-import {blinds} from './ring-four-checks.js';
+import {blinds,checkedAKT} from './ring-four-checks.js';
+import {facingCheck} from './ring-four-spot.js';
 
 const lines=blinds('all');
 const [short,long]=lines;
@@ -67,9 +68,9 @@ export const bothCheck=long.lesson('both-check','TT','AKs',{
   holding:'TsTd',
   lead:{hero:'BB'},
   title:'盲戰 40bb，大盲比較少跟著過牌，怎麼兩家反而更常過牌？',
-  tags:['BvB','35bb','過牌','過牌後下注','加權平均'],compare:[short],
+  tags:['BvB','35bb','過牌','過牌後下注','加權平均'],compare:[short],extra:checkedAKT,
   focusByNode:{[short.raise]:'AKs',[long.raise]:'AKs'},
-  intro:'你在大盲拿 T♠️T🔷，小盲開到 3.5bb，你加到 9bb，再跟他的 4bet。35bb 跟到 15bb，40bb 跟到 17bb。先從 40bb 的 J🔷9❤️3❤️ 看起，再把兩桌都能比較的翻牌放在一起看。小盲一旦過牌，40bb 的大盲更常主動下注。從翻牌開始算，兩家都過牌卻從約 1.27% 增到 3.48%。',
+  intro:'你在大盲拿 T♠️T🔷，小盲開到 3.5bb，你加到 9bb，再跟他的 4bet。35bb 跟到 15bb，40bb 跟到 17bb。先從 40bb 的 J🔷9❤️3❤️ 看起，再比較兩桌共同的 21,400 種翻牌。小盲一旦過牌，40bb 的大盲更常主動下注。從發出翻牌開始算，兩家都過牌卻從約 1.27% 增到 3.48%。',
   question:'如果要估下一張轉牌有多常免費發出來，你會把哪兩個數字相乘？',
   feedback:'要從整體報表估算，先在同一張翻牌把小盲的過牌率乘上大盲跟著過牌的比例。換了翻牌要重算。直接把兩個平均相乘，會讓小盲幾乎不過牌的牌面和他常過牌的牌面，對大盲的平均回應有一樣的影響。',
   transfer:'在 A❤️K🔷T☘️，小盲過牌約 55%，大盲遇到過牌打約 54%。每一百次 40bb 的這張翻牌，有多少次是大盲先打？',
@@ -78,8 +79,10 @@ export const bothCheck=long.lesson('both-check','TT','AKs',{
   sections:[
     {title:'先決定這次要比哪些牌面',paragraphs:[
       '40bb 翻出 J🔷9❤️3❤️。你拿 TT，比桌上最高的 J 小，壓住小盲約 2.38 組 A9o，卻落後他的 6.79 組 KK、QQ。對他全部翻前加到 17bb 的牌，你發完轉河能分到 49.46%。',
-      '這張牌小盲打 90.81%，不到一成會讓你先下注。看小盲第一個動作，兩桌都有完整的 1,755 類、22,100 種翻牌。現在要比較你面對過牌的決定，只看兩桌都有雙方數字的 1,699 類、21,400 種。',
-      '少掉的牌面沒有兩桌可比的回應，不能猜成大盲每次都過牌。每種實體翻牌給相同權重，兩家各用報表上自己的整體頻率。你拿 TT，既會擋掉一些公共牌，也會擋掉小盲一部分願意過牌的組合。兩段報表相乘，只能估算整體機會。'
+      '這張牌小盲打 90.81%，不到一成會讓你先下注。看小盲第一個動作，兩桌都有完整的 1,755 類、22,100 種翻牌。輪到大盲，為什麼兩桌能比較的只剩 21,400 種？',
+      '先看 35bb。翻出 7🔷6❤️5❤️，小盲每次都推 20bb。換成 A🔷A☘️8❤️，小盲每次都只打 3.1bb。你面對的價格差很多，卻有一件事完全相同。兩次你都要面對下注，沒有機會跟著過牌。',
+      '35bb 有 54 類、684 種翻牌是這種情況。40bb 只有 5❤️5🔷5☘️ 和 Q❤️J❤️2🔷 這兩類，共 16 種。兩桌要扣掉的牌面沒有重疊，所以從 22,100 種減掉 684 種，再減 16 種，剩下 1,699 類、21,400 種能一張一張比較。',
+      '接下來每種實體翻牌各算一次，兩家都用報表上的整體頻率。等你指定大盲拿哪兩張 T，還得把跟這兩張牌衝突的翻牌和小盲底牌扣掉。'
     ],chart:chart('小盲先打的頻率，完整報表和兩桌共同牌面',()=>[
       ...lines.map(l=>[l.depth+'bb 全部',l.g().bet]),
       ...lines.map(l=>[l.depth+'bb 共同',round(l.common.lead)])],
@@ -110,9 +113,20 @@ export const bothCheck=long.lesson('both-check','TT','AKs',{
     {title:'同樣拿 TT 中暗三條，先看 A 高翻牌的兩個極端',paragraphs:[
       'A❤️T❤️5🔷，35bb 小盲過牌 38.62%，大盲遇到過牌約 43% 跟著過牌。兩者相乘，約 16.42% 兩家都過。40bb 小盲只過牌 10.31%，即使大盲更願意過牌，乘起來也只剩約 5%。',
       '換成 A❤️K🔷T☘️。35bb 小盲過牌 1.26%，大盲面對過牌有 66.54% 過牌。40bb 小盲過牌增到 54.57%，大盲只跟著過牌 45.90%，兩家都過卻從 0.84% 增到 25.05%。',
-      '這兩張是共同牌面裡，從 35bb 換到 40bb，兩段過牌率相乘的結果降最多、升最多的例子。你拿 TT 都是暗三條，但在第二張要多考慮對方有多少 KK。要決定自己拿 TT 打不打，還得再看這手牌遇到的過牌範圍。'
+      '這兩張是共同牌面裡，從 35bb 換到 40bb，兩家都過牌的比例降最多和升最多的例子。兩張都能讓你的 TT 中暗三條。現在只看 AKT，換成你手上的兩張 T，還會得到剛才的 25.05% 嗎？'
     ],chart:chart('兩家都過牌，哪一張隨著籌碼變深反而減少',()=>['AT5','AKT'].flatMap((b,i)=>
       lines.map(l=>[l.depth+'bb '+b,round(l.examples[i].through)])),
       '兩張翻牌都能配上你的黑桃 T 和方塊 T。每一列是該翻牌的整體策略。','call')},
+    {title:'小盲過牌，最常留下的是 88 還是 QQ？',paragraphs:[
+      '固定 A❤️K🔷T☘️，你在大盲拿 T♠️T🔷。35bb 這條 4bet 本來就少見，扣掉你的牌以後，小盲約有 1.39 組牌能到翻牌。過牌只留下約 0.019 組，其中 88 就占了約 56%。',
+      '你只有 1.35% 遇到小盲過牌，一旦遇到，99% 也過。用未四捨五入的組數計算，雙方過牌約 1.33%。到了 40bb，小盲過牌的機會增到 54.07%。你有 42.8% 跟著過牌，兩家都過的機會是 23.14%。',
+      '40bb 小盲過牌後，88 只占約 1.4%，最常拿的是 QQ，約占三分之一。你都領先這兩手，但過牌讓他免費看到一張 J，結果差很多。',
+      '假設兩家都過牌，轉牌發 J❤️。對 8♠️8☘️，河牌四張 Q 讓兩家平分，其他四十張你都贏。對 Q♠️Q☘️，你已經落後順子。剩下的兩張 Q 只能平分，能贏的剩三張 A、三張 K、三張 J 和最後一張 T。'
+    ],chart:chart('AKT，大盲拿黑桃 T 和方塊 T，從翻牌算起有多常過牌',()=>checkedAKT.flatMap(id=>{
+      const {chance,through}=facingCheck(id,'TsTd');
+      const depth=nodes[id].depth+'bb ';
+      return [[depth+'小盲過牌',chance],[depth+'雙方過牌',through]];
+    }),'前兩列很接近，因為 35bb 小盲一過牌，大盲幾乎也都過。下圖固定 40bb，試著把小盲的 88 換成 QQ，再發一次河牌。','call'),
+      riverStudy:{board:'AhKdTcJh',seats:['BB','SB'],hands:[['TsTd'],['8s8c','QsQc']],initial:'2d'}},
   ],
 });

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {shortBountyLessons} from './study/content/pko/short-bounty-lessons.js';
+import {versus} from './study/content/core/defence-ranges.js';
 import {bountyPath,bountyView} from './study/knockout-lab.js';
 import {seatRotations} from './study/seat-rotation.js';
 import pressure from './study/icm.json' with {type:'json'};
@@ -102,6 +103,18 @@ test('near-jams change trees in opposite directions, so both entries and the siz
     ['f17258-CO',['F','R2','R12','R14']],['f17570-CO',['F','R2','R14']],
     ['f17470-BTN',['F','R7']],['f17562-BTN',['F','R4','R7']],
   ])assert.deepEqual(nodes[id].actions.map(a=>a.code),codes);
+});
+
+test('KJo removes one JTs suit but leaves positive mass at both 12bb and 14bb',()=>{
+  const [id]=find('sizes').nodeIds;
+  const numbers=find('sizes').sections[1].paragraphs.flatMap(s=>(s.match(/\d+\.\d+/g)||[]).map(Number));
+  for(const [code,expected] of [['R12',2.9994],['R14',.0006]]){
+    const range=versus(id,'KJo',code);
+    const reached=range.kept.find(row=>row.name==='JTs').w;
+    assert.equal(+reached.toFixed(4),expected);
+    assert.ok(numbers.includes(expected),code+' JTs after blocking');
+    assert.ok(numbers.includes(+(100*range.eq).toFixed(2)),code+' KJo equity');
+  }
 });
 
 test('the suited connector displaces some offsuit ace combinations even while total entries grow',()=>{

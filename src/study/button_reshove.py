@@ -16,7 +16,14 @@ from math import fsum, hypot, isclose
 from src.hands.position_constants import POSITION_ORDER
 from src.solver.strategy import _CLASS_INDICES, _COMBO_HANDS, _COMBO_INDEX
 from src.study.bubble_showdown import COVERED_STACKS
-from src.study.bunching import BUBBLE_GAME, _check, _replay, _strategy, compiled
+from src.study.bunching import (
+    BUBBLE_GAME,
+    _check,
+    _observed_reach,
+    _replay,
+    _strategy,
+    compiled,
+)
 
 HANDS = {"sb": ("K5s", "A9o"), "bb": ("K5s", "A9o", "A8s"), "bbChip": ("A8s",)}
 
@@ -81,6 +88,28 @@ def reply_ranges(initial, action, end):
         for part, share in zip(ranges, shares, strict=True):
             part[h] = weight * share
     return ranges
+
+
+def chip_reply_ranges(initial, action, final):
+    """Use the initial action mass once, then the final conditional F/C mix.
+
+    The 20bb action percentages are on a 0.005 grid. The final node reports
+    reach separately (e.g. 0.376 for J9s versus four times 0.095). Check
+    the two measurements within half a grid unit per combination and keep
+    the differences for audit. No final frequencies are changed or filled.
+    """
+    prior = _strategy(initial, action, include_reach=True)
+    rows, differences = {}, {}
+    for hand, row in final["hands"].items():
+        _observed_reach(final, hand, prior.get(hand))
+        size = len(_CLASS_INDICES[hand])
+        expected, observed = prior[hand] * size, row["reach"]
+        if abs(observed - expected) > 1e-8:
+            differences[hand] = [round(expected, 8), observed]
+        # reply_ranges checks and partitions mass in the initial node's units.
+        rows[hand] = row | {"reach": expected}
+    fold, call, missing = reply_ranges(initial, action, final | {"hands": rows})
+    return {"F": fold, "C": call}, missing, differences
 
 
 def combine(parts):

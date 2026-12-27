@@ -26,7 +26,7 @@ export const twelveFours={
   focusByNode:Object.fromEntries(prices.map(id=>[id,'33'])),
   intro:'甲桌，前面三家棄牌，HJ 有 24bb，加到 16bb，已經是有效全下。CO 有 16bb，棄牌。你坐 BTN 有 12bb，拿 4❤️4☘️。小盲 14bb，大盲只有 4bb。',
   question:'把 CO 和大盲的 16、4bb 對調，HJ 換成 50bb，還是推 16bb。CO 又棄牌。你要跟的錢沒變，答案也一樣嗎？',
-  feedback:'甲桌全棄，乙桌每次都跟。你可以先把 44 收起來，光看 HJ 拿什麼牌推 16bb，就會發現兩次看起來一樣的開池，裡面藏的牌很不一樣。',
+  feedback:'甲桌拿 44 每次都棄，乙桌每次都跟注全下。你可以先把 44 收起來，光看 HJ 拿什麼牌推 16bb，就會發現兩次看起來一樣的開池，裡面藏的牌很不一樣。',
   sections:[
     {title:'你跟不滿 16bb，只能爭到哪裡？',paragraphs:[
       '兩桌都先假設兩盲棄牌。你只有 12bb，對方多推的 4bb 會退回去。你能爭的是兩份 12bb，加上盲注和前注 2.5bb。跟 12bb 爭 26.5bb，需要約 45.28% 權益。',
@@ -118,7 +118,7 @@ export const halfStack={
       ['AKo','AQo','AA','KQs'].map(v=>['對 '+v,percent(versus(opener,'98s','R2').kept.find(x=>x.name===v).eq)]),
       '每列都算翻前發到攤牌。對方是 AKo 還是 AA，98s 能分到的底池已經差了將近十八個百分點。')},
     {title:'手上的牌升級，反而不一定都留下後手',paragraphs:[
-      '回到 LJ 開到 2bb。把你手上的 9☘️8☘️ 改成 Q☘️J☘️，原解還是全跟。換成 4☘️4🔷，才變成每次全下。',
+      '回到 LJ 開到 2bb。把你手上的 9☘️8☘️ 改成 Q☘️J☘️，原解還是每次跟到 2bb。換成 4☘️4🔷，才變成每次全下。',
       '假如 LJ 拿 AKo，44 已經是領先的一對。QJs 和 98s 都得靠後面五張公共牌改善。碰到同一個很可能願意補 2bb 的對手，原本有沒有一對會影響現在就打光的價值。'
     ],chart:chart('固定 4bb 的 CO 面對 LJ，三手牌跟或推的頻率',()=>
       blindHands.flatMap(h=>[[h+' 跟',rate(fromLJ,'C',h)],[h+' 推',shove(fromLJ,h)]]),
@@ -136,7 +136,7 @@ export const halfStack={
       both(middle,id=>percent(versus(nodes[id].parent,'98s','R2').eq)),
       '先扣掉 98s 撞到的牌，不計其他人的棄牌資訊與後續動作。甲桌 CO 16bb，乙桌 CO 4bb。')},
     {title:'籌碼變多，你連 2bb 都不跟了',paragraphs:[
-      '真的換成甲桌的 CO，面對四家開到 2bb，98s 全棄。遇到 LJ，若你跟了 2bb 其他人全棄，底池一樣 6.5bb，後續卻還有 14bb 可以打。',
+      '換到甲桌的 CO，前面不管哪一家開到 2bb，98s 都棄牌。遇到 LJ，若你跟了 2bb 其他人全棄，底池一樣 6.5bb，後續卻還有 14bb 可以打。',
       '一對 8 在某些翻牌願意跟一注 2bb，卻未必要在剩下三條街一路跟滿 14bb。後面有人再加注時，這次你還有更多籌碼要決定怎麼處理。兩桌其他人的籌碼和範圍也有改動，把這些差異一起帶回原解，才知道平跟值不值得。'
     ],chart:chart('甲桌換成 16bb 的 CO，拿 98s 跟 2bb 比棄牌多賺多少？',()=>
       byOpen(middle[0],id=>gap(id,'98s','C','F')),

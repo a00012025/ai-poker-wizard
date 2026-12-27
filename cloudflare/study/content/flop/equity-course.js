@@ -109,8 +109,8 @@ export const equityCourse=[
   {
     id:'equity-cold',title:'對 HJ 冷跟或 3bet，KQ 在 A high 牌面怎麼打',
     tags:['Chip EV','30bb','BTN','HJ','冷跟','3bet','KQo'],
-    spectrum:three,focus:'KQo',nodeIds:[three,flat,connected,'hj-Ad6s2h','hj3-Ad6s2h'],
-    intro:'30bb，HJ 開到 2.1bb，BTN 拿 K🔷Q❤️。兩個盲位都棄牌。翻牌 A🔷6♠️2❤️，HJ 過牌。BTN 翻前若只跟注，KQo 多半 check back。加到 6.3bb 被跟後，卻近九成都下注。',
+    spectrum:three,focus:'KQo',nodeIds:[three,flat,connected,'hj-Ad6s2h','hj3-Ad6s2h','hj3-7d6c5c'],
+    intro:'30bb，HJ 開到 2.1bb，你在 BTN 拿 K🔷Q❤️。第一手只跟，第二手加到 6.3bb，HJ 跟注。兩次盲位都棄牌，都翻出 A🔷6♠️2❤️，HJ 過牌。冷跟那桌，KQo 多半跟著過牌。加到 6.3bb 那桌，KQo 卻有近九成下注。',
     question:'先確認翻前有多少 KQ 會走到這裡',
     feedback:'前面有人開池，自己還沒投入籌碼就直接跟注，稱為冷跟。KQo 大多冷跟，只有一小部分做 3bet。',
     sections:[
@@ -136,9 +136,11 @@ export const equityCourse=[
         ['冷跟',bet(flat,'KQo')],['3bet',bet(three,'KQo')]
       ],'回頭乘上第一張圖的組合數，冷跟後約有 2.39 組 KQo 下注，3bet 後反而只有 0.99 組。頻率高的那條路，起初分到的牌就少。','raise')},
       {title:'保留 3bet，只把翻牌換成低連張',paragraphs:[
-        '翻成 7🔷6☘️5☘️，HJ 過牌。HJ 的 9♠️8♠️現在直接成順，8♠️7♠️ 有頂對加雙頭順聽牌。K🔷Q❤️ 連後門花都沒有，權益只剩約 34%。',
-        '同在 BTN 範圍裡，88 已經是超對，來 4 或 9 還有機會成順。兩種牌在 A high 牌面都很常用小注，換到這個翻牌，88 仍然積極，KQo 卻大多 check back。',
-        '這裡一樣可以打 1.5bb，只是 KQo 用它反而比過牌少約 0.042bb。便宜的尺寸還在，對手能用來抵抗的牌已經變了。'
+        '還是你拿 K🔷Q❤️，翻前加到 6.3bb，這次翻出 7🔷6☘️5☘️。HJ 拿 9♠️8♠️ 翻成最大順，97.1% 過牌。拿 8♠️7♠️ 有頂對加雙頭順，也有 92% 過牌。',
+        '對 9♠️8♠️，轉牌和河牌各來一張 K、Q 都救不了你。你只能等一張 8 加一張 9，靠桌上的順子平分。兩種點數各剩三張，990 種轉河只有 3 × 3 = 9 種能平分，權益約 0.45%。',
+        '換成 8♠️7♠️，補到 K 或 Q 就有機會反超，你有 18.48% 權益。再把 HJ 其餘過牌的組合都算回去，K🔷Q❤️ 的權益約 34%。這三個數字各自回答不同的問題，輪到你下注時，對手的底牌還沒翻開。',
+        '同在 BTN 範圍裡，88 已經是超對，來 4 或 9 還有機會成順。兩種牌在 A high 牌面都很常用小注，換到這個翻牌，88 仍然積極，KQo 卻大多跟著過牌。',
+        '這裡一樣可以打 1.5bb，只是 KQo 用它反而比過牌少約 0.042bb。同樣的尺寸，這次 HJ 過牌後，連剛才的最大順和頂對加雙頭順都在等你。'
       ],chart:chart('3bet 後 HJ 過牌，BTN 兩類手牌的下注頻率',['KQo','88'].flatMap(h=>[three,connected].map((id,i)=>[h+' · '+(i?'765':'A62'),bet(id,h)])),
         '這次把翻前的牌量固定。在 765 上，BTN 整體仍會下注約五成七，輪到沒有直接聽牌的 KQo，保留免費看轉牌的機會更常見。','raise')}
     ],

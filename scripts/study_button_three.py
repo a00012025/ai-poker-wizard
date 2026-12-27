@@ -13,6 +13,10 @@ From the project root with a C++20 compiler:
   uv run python -m scripts.study_button_three --short --verify
   uv run python -m scripts.study_button_three --blinds
   uv run python -m scripts.study_button_three --blinds --verify
+  uv run python -m scripts.study_button_three --covered-final
+  uv run python -m scripts.study_button_three --covered-final --verify
+  uv run python -m scripts.study_button_three --covered-hijack
+  uv run python -m scripts.study_button_three --covered-hijack --verify
 The --verify mode checks a fresh, deterministic run without writing.
 """
 
@@ -25,6 +29,8 @@ from src.study import (
     blind_overcall,
     button_overcall,
     button_three,
+    covered_final,
+    covered_hijack,
     cutoff_three,
     short_showdown,
 )
@@ -36,6 +42,8 @@ BUTTON_OUTPUT = ROOT / "content/icm/button-overcall-equity.json"
 CUTOFF_OUTPUT = ROOT / "content/pko/cutoff-three-equity.json"
 SHORT_OUTPUT = ROOT / "content/preflop/short-showdown-equity.json"
 BLINDS_OUTPUT = ROOT / "content/icm/blind-overcall-equity.json"
+FINAL_OUTPUT = ROOT / "content/pko/covered-final-equity.json"
+HIJACK_OUTPUT = ROOT / "content/pko/covered-hijack-equity.json"
 
 
 def main():
@@ -61,9 +69,19 @@ def main():
     variants.add_argument(
         "--blinds", action="store_true", help="Fix BB after BTN shoves and SB calls 10bb"
     )
+    variants.add_argument(
+        "--covered-final", action="store_true", help="Fix BB at the 26/13/18 PKO final"
+    )
+    variants.add_argument(
+        "--covered-hijack", action="store_true", help="Replay three-way 24bb HJ PKO finals"
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    if args.blinds:
+    if args.covered_hijack:
+        variant, default = covered_hijack, HIJACK_OUTPUT
+    elif args.covered_final:
+        variant, default = covered_final, FINAL_OUTPUT
+    elif args.blinds:
         variant, default = blind_overcall, BLINDS_OUTPUT
     elif args.short:
         variant, default = short_showdown, SHORT_OUTPUT
@@ -80,7 +98,10 @@ def main():
     nodes = {}
     files = ["tournament.json", "lesson-actions.json"]
     ids = None
-    if args.blinds:
+    if args.covered_final or args.covered_hijack:
+        files = ["field-tables.json", "final-actions.json", "lesson-actions.json"]
+        ids = set(variant.KEYS)
+    elif args.blinds:
         files.append("further-actions.json")
         ids = {k for table in blind_overcall.TABLES for k in blind_overcall.keys(table)}
     elif args.short:

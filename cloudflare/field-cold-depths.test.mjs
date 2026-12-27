@@ -32,12 +32,21 @@ test('three identical cold-calling ranges then lose exactly four suited ace-jack
 });
 
 test('20bb BB AJs prefers to cold shove over a 5.5bb raise yet cannot call a direct SB shove',()=>{
-  const [price,raise,behind,versus,all,positions,other]=values('shove');
+  const [price,raise,behind,versus,all,open,selected,change,positions,other]=values('shove');
   assert.deepEqual(price,[.244,-.472,-.014,.144]);
   assert.deepEqual(raise,[88,0,14.5,5.51]);
   assert.deepEqual(behind,[2.64,2.64,5.28]);
   assert.deepEqual(versus,[12.94,7.28,32.22,28.02]);
   assert.deepEqual(all,[46.84,47.19,45.48,47.73]);
+  const reply='after20-UTG-SB-BB-UTG';
+  const sb=['after20-UTG-SB-BB-F-SB','after20-UTG-SB-BB-C-SB'];
+  for(const id of [reply,...sb])assert.ok(entry('shove').lesson.nodeIds.includes(id));
+  assert.deepEqual(Object.entries(nodes[reply].hands).filter(([,h])=>h.freq[1]).map(([h])=>h).sort(),['AA','AKs','JJ','KK','QQ']);
+  assert.deepEqual(sb.map(id=>nodes[id].pot+14.5),[43,61]);
+  assert.deepEqual(sb.map(id=>nodes[id].hands.AJo.freq[1]),[0,0]);
+  assert.deepEqual(open,[-1.162,1.064,-.172,1.522]);
+  assert.deepEqual(selected,[46.84,47.19,31.53,29.15]);
+  assert.deepEqual(change,[2.636,-3.004,3.224,-.008]);
   assert.deepEqual(positions,[.244,-.472,.702,.785]);
   assert.deepEqual(other,[.06,.244,-.248]);
 });
@@ -80,7 +89,14 @@ test('the blind can still face an overcall while the opener acts after a fold',(
       assert.equal(n.gametype,'MTTMRonlyGeneral');
       assert.ok(n.hands[examples[i]]?.reach>0,id+' '+examples[i]);
       if(n.actor==='BB')assert.match(n.line[0],/-(?:R5\.5|R7\.1|RAI)$/);
-      if(n.actor==='UTG')assert.match(n.line[0],/^R2(?:\.1)?-F-F-F-F-F-RAI-F$/);
+      if(id==='after20-UTG-SB-BB-UTG'){
+        assert.equal(n.actor,'UTG');
+        assert.equal(n.line[0],'R2-F-F-F-F-F-R5.5-RAI');
+      }else if(id.startsWith('after20-')){
+        assert.equal(n.actor,'SB');
+        const action=id==='after20-UTG-SB-BB-F-SB'?'F':'C';
+        assert.equal(n.line[0],'R2-F-F-F-F-F-R5.5-RAI-'+action);
+      }else if(n.actor==='UTG')assert.match(n.line[0],/^R2(?:\.1)?-F-F-F-F-F-RAI-F$/);
     }
   }
 });

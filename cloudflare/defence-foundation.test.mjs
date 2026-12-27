@@ -144,7 +144,7 @@ test('the button trap accounts for the aces already out and the CO folding to th
   assert.deepEqual(after,[.636,.197,.235,-.752]);
 });
 
-test('after CO folds to 8.8bb, BTN can deny equity to BB’s actual suited and offsuit bluffs, not small pairs',()=>{
+test('when BTN reshoves over 8.8bb, BB calls T9s and folds J9o despite both being behind AQs',()=>{
   const lesson=lessonFor('button-trap');
   assert.equal(lesson.focusByNode['sq30-CO-BTN-BB-raise'],'66');
   const bb=nodes['sq30-CO-BTN-BB'];
@@ -152,6 +152,15 @@ test('after CO folds to 8.8bb, BTN can deny equity to BB’s actual suited and o
   const pairs=Object.entries(bb.hands).filter(([h,x])=>h.length===2&&x.freq[small]>0);
   assert.deepEqual(pairs.map(([h])=>h).sort(),['AA','KK','QQ']);
   assert.deepEqual(figures('button-trap')[3],[22.15,37.63,16.86,33.62]);
+  const after='after30-CO-BTN-BB';
+  assert.ok(lesson.nodeIds.includes(after));
+  const n=nodes[after];
+  assert.equal(n.parent,'sq30-CO-BTN-BB-raise-F');
+  assert.equal(n.pot,42.4);
+  assert.deepEqual([n.hands.T9s.reach,n.hands.J9o.reach],[2.6,4.032]);
+  assert.deepEqual([n.hands.T9s.freq[1],n.hands.J9o.freq[1]],[1,0]);
+  assert.deepEqual(figures('button-trap')[4],[2.009,-1.512]);
+  assert.doesNotMatch(lesson.sections.flatMap(s=>s.paragraphs).join(''),/遇到反推會棄牌，BTN/);
 });
 
 test('a depth trend in jams does not substitute an unavailable small 3bet at 20bb',()=>{

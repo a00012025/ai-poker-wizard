@@ -5,13 +5,14 @@ uv run --offline python -m scripts.study_jam_small --depth 2 --verify
 uv run --offline python -m scripts.study_jam_small --depth 3 --verify
 uv run --offline python -m scripts.study_jam_small --depth 6 --verify
 uv run --offline python -m scripts.study_jam_small --depth 9 --verify
+uv run --offline python -m scripts.study_jam_small --button --verify
 """
 
 import argparse
 import json
 from pathlib import Path
 
-from src.study.jam_small import GAMES, study
+from src.study.jam_small import GAMES, button_study, study
 
 FOLDER = Path("cloudflare/study")
 FILES = {
@@ -26,8 +27,12 @@ FILES = {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
-    parser.add_argument(
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument(
         "--depth", type=int, choices=GAMES, default=4, help="Chips in bb (default 4)"
+    )
+    choice.add_argument(
+        "--button", action="store_true", help="BB against BTN after SB folds at 2–5bb"
     )
     parser.add_argument(
         "--verify",
@@ -36,8 +41,13 @@ def main():
     )
     args = parser.parse_args()
     nodes = json.loads((FOLDER / "depths.json").read_bytes())
-    data = study(nodes, depth=args.depth, verify=args.verify)
-    target = args.output or FOLDER / "content/preflop" / FILES[args.depth]
+    if args.button:
+        data = button_study(nodes, verify=args.verify)
+        name = "tiny-blinds-button.json"
+    else:
+        data = study(nodes, depth=args.depth, verify=args.verify)
+        name = FILES[args.depth]
+    target = args.output or FOLDER / "content/preflop" / name
     target.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False) + "\n")
 
 

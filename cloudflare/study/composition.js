@@ -1,7 +1,7 @@
 import {actionColor} from './action-colors.js';
 import {actionLabel,approximate,matrixCells} from './evidence.js';
 
-import {ranks,handFrequency} from './hand-classes.js';
+import {ranks,handFrequency,weightNote} from './hand-classes.js';
 const guides={
   top:['QQ+','拿 QQ 全下，讓 A5o 棄牌有什麼好處？翻牌就算來 A，也不用怕被 A5o 反超。換成 AA，反而希望 A5o 留下來。決定加注尺寸前，先看對手有哪些牌願意跟小尺寸，甚至再加注詐唬，面對全下卻會棄牌。'],
   middle:['77–JJ','同樣是 KT 跟注，拿 77 和 JJ 有什麼差別？對上 77，K 和 T 都是高牌。對上 JJ，只剩 K。讓 KT 棄牌能保護多少權益，取決於你拿的是哪一對。'],
@@ -116,7 +116,7 @@ export function renderComposition(el,node,key,onPick){
       ${summary(family,stats,index,action)}
       ${examples(family,index,key)}
       ${table(stats,family,index)}
-      <small>按到達權重換算，共約 ${count(stats.total)} 組。未列精細 EV 的牌按 5% 一格估算。顯示 0% 仍可能有極少數組合選擇這個行動。</small>
+      <small>${weightNote(node,key)}按到達權重換算，共約 ${count(stats.total)} 組。未列精細 EV 的牌按 5% 一格估算。顯示 0% 仍可能有極少數組合選擇這個行動。</small>
     </section>`;
   }
   el.onclick=e=>{

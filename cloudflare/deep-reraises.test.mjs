@@ -91,6 +91,8 @@ test('a 100bb five-bet to 40bb has a different price and reach from a shove',()=
     [3.8,1.36,.61,8.58],
     [-.876,-7.134,.582,-3.725],
     [22.26,30.01,29.69,31.24],
+    [-14.324,-.563,-1.351,3.638,4.908,17.478],
+    [30.88,29.11,29.69,55.39,19.01,31.8],
   ]);
   const responses=lesson('deep-blind-forty').nodeIds.map(id=>nodes[id])
     .filter(n=>n.line[0].endsWith('R24-R40'));
@@ -98,6 +100,33 @@ test('a 100bb five-bet to 40bb has a different price and reach from a shove',()=
     const g=opposition(n,'KTs');
     return [n.actor,...[g.find(a=>a.code==='F').share,g.find(a=>a.code==='C').eq].map(x=>Math.round(x*1000)/10)];
   }),[['UTG',29.5,27.6],['HJ',27.9,34.7]]);
+});
+
+test('at 24, 40 and 100bb the big blind can fold A5s after the five-bet while TT calls the last 60bb',()=>{
+  const l=lesson('deep-blind-forty'),id='after100-HJ-BB-jam-BB';
+  const n=nodes[id],hj=nodes[n.parent],bb=nodes[hj.parent];
+  assert.equal(n.line[0],'F-F-F-R2.3-F-F-F-R11.5-R24-R40-RAI');
+  assert.equal(n.actor,'BB');
+  assert.equal(n.pot,141.5);
+  assert.deepEqual(n.actions.map(a=>a.code),['F','C']);
+  assert.equal(n.actions[1].jam,true);
+  const hands=['KTs','A5s','A4s','TT','JJ','AKs'];
+  assert.deepEqual(hands.map(h=>n.hands[h].reach),[.84,.124,.2,.798,.648,2.1]);
+  const raise=bb.actions.findIndex(a=>a.code==='R40');
+  for(const h of hands)assert.ok(bb.hands[h].freq[raise]>0,h);
+  assert.deepEqual(hands.map(h=>n.hands[h].freq[1]),[0,0,0,1,1,1]);
+  assert.deepEqual(n.hands.A5s.ev,[.025,-.538]);
+  assert.equal(((60+n.hands.A5s.ev[1]-n.hands.A5s.ev[0])/201.5*100).toFixed(2),'29.50');
+  assert.deepEqual(opposition(hj,'TT').at(-1).kept.map(x=>x.name).sort(),['AA','AKo','AKs','JJ','KK']);
+  assert.ok(l.nodeIds.includes(id));
+  assert.equal(hj.hands[l.focusByNode[n.parent]]?.freq.at(-1),1);
+  assert.equal(l.focusByNode[id],'A5s');
+  const [ev,showdown]=l.sections.slice(-2).map(s=>s.chart);
+  assert.equal(ev.unit,'bb');
+  assert.equal(ev.colors,'call');
+  assert.deepEqual(ev.rows.map(([h])=>h),hands);
+  assert.equal(showdown.unit,'%');
+  assert.doesNotMatch(l.sections[4].chart.insight,/只算到 HJ 推完/);
 });
 
 test('at 100bb the response to a five-bet distinguishes a call from a six-bet',()=>{

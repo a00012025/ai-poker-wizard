@@ -9,7 +9,7 @@ const compareAces=read=>earlyDepths.flatMap(d=>seatRows(earlySeats(d).slice(0,2)
   .map(([label,v])=>[d+'bb '+label,v]));
 
 const nine=level('offsuit-nine','Ad9c',[single('LJ',40),...earlyDepths.flatMap(d=>earlySeats(d).slice(0,2)),...series('HJ',[40,50,60])],['UTG+1','HJ','A8o','ATo','A9s','RFI','25bb','35bb','45bb','50bb','60bb'],{
-  title:'40bb，UTG+1 的 A9o 已經全棄，LJ 怎麼還開 98%？',
+  title:'40bb，UTG+1 拿 A9o 每次都棄，LJ 怎麼還開 98%？',
   intro:'全桌八人都有 40bb，UTG 和 UTG+1 棄牌。你在 LJ 拿 A🔷9☘️，開到 2bb。下一圈 UTG 棄牌，你在 UTG+1 拿到一樣的牌，這次要棄。只多了一家在後面，兩個動作差很多嗎？',
   question:'如果決定簡化，哪一個錯誤比較嚴重？兩個位置都開，還是都棄？',
   feedback:'兩個位置都開，在 UTG+1 選錯一次少賺約 0.023bb。兩個位置都棄，在 LJ 少賺不到 0.001bb。把相同問題搬到 25bb，方向又會換過來。',
@@ -97,7 +97,7 @@ const jack=level('jack-ten','JsTh',[lojack[2],...lojack,...before],['UTG+1','QJo
       '160bb 的 K6s 又比 K5s 開得多。K4s 在兩個碼量都棄，錯開一次各少賺約 0.04bb。三手做成 K 高同花的條件都在，練習的第一件事卻是先避開踢腳最小的一手。',
     ],'UTG+1 都開到 2.1bb，三手同花 K 開池相對棄牌的 EV',
     ()=>stackRows(before.slice(1),kings,openEV),'每手同花牌都只有四組。'),
-    step('同樣三手移到 LJ，這次別再全棄',[
+    step('同樣三手移到 LJ，哪些該開池？',[
       '回到 130bb 的 LJ。開到 2.2bb，K5s 多賺約 0.040bb，K6s 約 0.042bb。兩手都每次開。K4s 開池卻少約 0.006bb，原解只開千分之一。',
       '160bb 時 K4s 開約 19%，和棄牌只差約 0.0004bb。這裡才適合像前面的 JTo 和 QJo 一樣處理，先把代價較大的錯誤排除，再看要不要追這不到一組的開池。',
     ],'LJ 都開到 2.2bb，三手同花 K 開池相對棄牌的 EV',

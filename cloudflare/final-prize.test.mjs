@@ -49,6 +49,11 @@ test('The two almost equal 3bet shares against 5bb have different hands and a no
 test('At 15bb, suited and offsuit KJ block the same calls but realize different equity when called',()=>{
   const id='k17128-BB-BTN4-jam';
   assert.deepEqual([nodes[id].pot,nodes[id].line[0]],[21.5,'F-F-F-F-F-R2-F-R5-R15']);
+  const [button,,big]=nodes[id].stacks.slice(-3);
+  const decision=lesson('suited').sections[4].paragraphs.join('');
+  const shove=decision.match(/推到 (\d+)bb[^。]*?(\d+)bb/);
+  assert.deepEqual(shove?.slice(1).map(Number),[big,big-2]);
+  assert.equal(+decision.match(/剩\D{0,3}(\d+)bb/)?.[1],button-big);
   assert.deepEqual(values('suited',2),[49.5,49.5,48.7,48.7]);
   assert.deepEqual(values('suited',3),[25.17,29.07,26.33,30.2]);
   assert.deepEqual(values('suited',4),[-.012,.01025,-.01987,.00416]);

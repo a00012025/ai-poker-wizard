@@ -99,7 +99,7 @@ const threeCalls=read=>()=>opponents.flatMap(({seat,decision,answers})=>answers.
   [seat+(i?' · PKO':' · 一般'),read(id,decision[i])]));
 
 const nines={
-  id:'pko-cold-nines',title:'拿 99 能贏過一半，小盲推 34bb，一般賽竟然很少跟？',
+  id:'pko-cold-nines',title:'小盲推 34bb，BTN 拿 99 有五成多權益，一般賽怎麼很少跟？',
   focus:'99',holding:'9c9d',tags:[...btnTags,'99','88','TT','風險溢價'],
   nodeIds:[facingSB[1],facingSB[0],...facingBB,...facingCO,...sb,...bb,...co,...button],
   bountyStudy:btnStudy(facingSB[1],'99'),
@@ -191,7 +191,7 @@ function onlyButton(id,hands){
 }
 
 const bigQueen={
-  id:'pko-cold-big-queen',title:'大盲推 32bb，BTN 拿 AQo 有五成多權益的那桌，怎麼每次都棄？',
+  id:'pko-cold-big-queen',title:'大盲推 32bb，BTN 拿 AQo 在一般賽有五成多權益，為什麼每次都棄？',
   focus:'AQo',holding:'AsQd',tags:[...btnTags,'AQo','AQs','A5s','阻擋牌'],
   nodeIds:[facingBB[1],facingBB[0],...bb,...button,...co],
   focusByNode:{[bb[0]]:'A5s',[bb[1]]:'AQo'},

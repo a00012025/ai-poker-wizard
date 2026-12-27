@@ -13,7 +13,7 @@ const [button,small]=study.folds.slice(-2);
 
 export const fivesOut=hunt('fives-out','5h5c',[study.decision,study.jam,...study.folds],
   ['CO','BB','15bb','20bb','KTs','QJs','棄牌效應','平手'],{
-  title:'PKO 大盲要不要跟 55？把六家棄掉的牌算進來',
+  title:'PKO 大盲拿 55 要不要跟注全下？把六家棄牌的影響算進來',
   intro:'千人 PKO 剩 152 人。前面都棄牌，CO 有 40bb，直接加到 20bb。BTN 和小盲棄牌。你在大盲有 15bb，拿 5❤️5☘️。上一篇算過，再跟 14bb，能爭的底池是 31.5bb。',
   question:'55 對 CO 的全下範圍，單挑有接近六成的 equity，卻要棄牌。KTs 的 equity 還低一點，反而每次都跟。這中間少看了什麼？',
   feedback:'55 有很大一部分優勢來自遇到小對子。把其他六家的棄牌放回來，CO 拿到小對子的機會會降低，公牌也會改變。兩個效果加起來，KTs 的 equity 就超過 55 了。接著還得看兩手牌平手和出局的機率。',
@@ -31,7 +31,7 @@ export const fivesOut=hunt('fives-out','5h5c',[study.decision,study.jam,...study
     ()=>[button,small].flatMap((id,i)=>['55','KTs','KJs'].map(h=>[(i?'SB':'BTN')+'・'+h,freq('C')(id,h)])),
     '小盲這一列已經知道 BTN 棄牌。後面試算用各位置原本的棄牌頻率，沒有把六家當成六個一樣的範圍。','%','call'),
     step('拿勝率計算機，通常會先算到這一步',[
-      '固定大盲的兩張牌，拿掉 CO 不可能再拿到的組合。剩下每一組牌，按 CO 全下的頻率加權，列舉所有五張公牌。先假設沒有人告訴你前面哪六家棄牌。',
+      '固定大盲的兩張牌，拿掉 CO 不可能再拿到的組合。剩下每一組牌，按 CO 全下的頻率加權，列舉所有五張公牌。這一步先不把其他六家棄牌透露的資訊算進去。',
       '結果是 55 排第一，接著 KTs 和 QJs。這裡逐一算完所有公牌，和先前查兩手牌勝率表的尾數略有不同，順序相同。',
     ],'還沒納入其他人棄牌的資訊，大盲對 CO 的 equity',
     ()=>examples.map(h=>[h,percent(sample(h).base)]),

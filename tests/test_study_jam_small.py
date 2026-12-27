@@ -285,3 +285,63 @@ def test_short_blinds_replay_respects_real_overcall_price_and_split_pots(
                     assert (
                         pair["base"]["main"] - pair["base"]["margin95"]["main"] > price
                     )
+
+@pytest.mark.parametrize(
+    "depth,btn_jam,small_fold",
+    [(2, 1, 0), (3, 1, 0), (4, .63, 1), (5, 0, 1)],
+)
+def test_moving_button_price_counts_the_sbs_actual_fold(nodes, depth, btn_jam, small_fold):
+    from src.study.jam_small import profile
+
+    data = profile(nodes, depth=depth, pusher="BTN")
+    assert data.jam == f"c{depth}-BTN"
+    assert data.decision == f"c{depth}-BB-BTN"
+    assert data.late == [f"d{depth}-BTN-SB-2jam"]
+    assert data.pot == 2 * depth + 1.5
+    assert data.shoves["T8o"] == btn_jam
+    assert len(data.folds) == 6
+    assert data.folds[-1]["T8o"] == small_fold
+    assert [seat["72o"] for seat in data.folds] == [1] * 6
+
+
+@pytest.mark.parametrize("edit", [
+    {"parent": "c3-CO"},
+    {"line": ["F-F-F-F-F-R2", "", ""]},
+    {"pot": 4.5},
+])
+def test_a_limp_a_different_opener_or_a_wrong_price_changes_the_final_fold(nodes, edit):
+    from src.study.jam_small import profile
+
+    key = "d3-BTN-SB-2jam"
+    with pytest.raises(ValueError):
+        profile(nodes | {key: nodes[key] | edit}, depth=3, pusher="BTN")
+
+
+@pytest.mark.integration
+def test_button_shove_needs_the_six_folds_and_a_share_of_ties():
+    data = json.loads((ROOT / "content/preflop/tiny-blinds-button.json").read_bytes())
+    for d in range(2, 6):
+        spot = data[f"c{d}-BB-BTN"]
+        assert spot["folds"] == [
+            *(f"c{d}-{seat}" for seat in ("UTG", "UTG+1", "LJ", "HJ", "CO")),
+            f"d{d}-BTN-SB-2jam",
+        ]
+        assert (spot["call"], spot["pot"]) == (d - 1, 2 * d + 1.5)
+        for hand in spot["hands"].values():
+            assert [s["folds"] for s in hand["steps"]] == [4, 6]
+            for step in hand["steps"]:
+                assert step["win"] + step["split"] + step["loss"] == pytest.approx(1)
+                assert step["equity"] == pytest.approx(step["win"] + step["split"] / 2)
+                assert step["equity"] == pytest.approx(
+                    hand["base"] + step["composition"] + step["runout"]
+                )
+                assert 0 < step["margin"] < .002
+    three = data["c3-BB-BTN"]["hands"]
+    last = three["72o"]["steps"][-1]
+    assert last["equity"] + last["margin"] < 2 / 7.5 < three["72o"]["base"]
+    for hand in ("73o", "82o", "72s"):
+        step = three[hand]["steps"][-1]
+        assert step["equity"] - step["margin"] > 2 / 7.5
+    five = data["c5-BB-BTN"]["hands"]
+    high, low = (five[h]["steps"][-1] for h in ("T8o", "87o"))
+    assert low["equity"] + low["margin"] < 4 / 11.5 < high["equity"] - high["margin"]

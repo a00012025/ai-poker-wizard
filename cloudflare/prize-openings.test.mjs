@@ -136,3 +136,15 @@ test('ordinary and PKO bars distinguish all-ins, smaller opens and limps in each
     assert.deepEqual(c.rows.map((_,j)=>chartColor(c,j)),Array.isArray(want)?want:c.rows.map(()=>want),key);
   }
 });
+
+for(const [slug,id,hand,a,b] of [
+  ['two-pictures','f17132-LJ','KQs','R8','R9'],
+  ['thirty','f17570-SB','54s','C','R2.5'],
+])test('the quoted small PKO EV gap matches both actions before rounding for '+hand,()=>{
+  const {paragraphs,chart}=lesson(slug).sections[3];
+  const words=[...paragraphs,chart.insight].join(' ');
+  const n=nodes[id],ev=code=>n.hands[hand].ev[n.actions.findIndex(x=>x.code===code)];
+  const amount=words.match(/0\.000\d+/)?.[0];
+  assert.ok(amount);
+  assert.equal(+amount,+(ev(a)-ev(b)).toFixed(amount.length-2));
+});

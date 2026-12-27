@@ -19,6 +19,7 @@ import {coldFifty} from './cold-fifty.js';
 import {coldFinal} from './cold-final.js';
 import {coldForty} from './cold-forty.js';
 import {coldFlat} from './cold-flat.js';
+import {coldBigBlind} from './cold-bb.js';
 import {coldLateReplies} from './cold-late-replies.js';
 import {coldReturns} from './cold-returns.js';
 import {coldCourse} from './cold-course.js';
@@ -95,6 +96,13 @@ import {singleMovedTopics} from './single-moved-topics.js';
 import {lojackFlats} from './squeeze-lojack.js';
 import {squeezeMiddleTopics} from './squeeze-middle-topics.js';
 import {afterQuarter} from './squeeze-quarter-after.js';
+import {quarterClosing} from './squeeze-quarter-closing.js';
+import {quarterBig} from './squeeze-quarter-big.js';
+import {quarterOpener} from './squeeze-quarter-opener.js';
+import {quarterEight} from './squeeze-quarter-eight.js';
+import {quarterRepush} from './squeeze-quarter-repush.js';
+import {quarterPaid} from './squeeze-quarter-paid.js';
+import {quarterShowdown} from './squeeze-quarter-showdown.js';
 import {squeezeQuarter} from './squeeze-quarter.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
 import {thirdShortLessons} from './third-short-lessons.js';
@@ -201,8 +209,18 @@ export const topics=[
     name:'只剩 8、9bb，前面已經一開一跟',summary:'多一個小盲跟進來，55 和 88 的調整為什麼相反？再從少見的平跟範圍，看看哪些數字適合拿到牌桌上用。'},
   {key:'short-showdown-over',list:shortShowdown,
     name:'三家打光，自己算一次攤牌權益',summary:'從 8bb 的 JTs 開始，依照開池、平跟和全下範圍重新發牌。再把棄牌的人拿走的牌一起算進去，哪些決定會改變？'},
-  {key:'squeeze-quarter-price',list:[...squeezeQuarter,...afterQuarter],
+  {key:'squeeze-quarter-price',list:[...squeezeQuarter,...afterQuarter,...quarterEight],
     name:'25bb，有人先跟，輪到誰來 squeeze？',summary:'同樣面對 2.1bb 開池和一家跟注，先算 CO、小盲和大盲看到的價格。再用 AJo、KQs 和 99 對照，哪一手適合直接全下？'},
+  {key:'squeeze-quarter-last-nine',list:quarterShowdown,
+    name:'25bb，身後還有一家能跟全下',summary:'從 UTG 的 99 開始。單挑明明能賺近 1bb，為什麼大盲全下，等你把 HJ 的牌一起算進來，跟注只剩下打平？'},
+  {key:'squeeze-quarter-ten-block',list:quarterRepush,
+    name:'25bb，面對 squeeze，誰可以推回去？',summary:'拿 99 和 TT 放在大盲，先算你推了想打掉哪些牌。再換到 BTN 和小盲，看後面還有幾家能讓你打光。'},
+  {key:'squeeze-quarter-paid-jacks',list:quarterPaid,
+    name:'25bb，前面已經有人跟注全下',summary:'固定 UTG+1 拿 JJ，比較 CO 或小盲全下之後，跟注的人換了位置，你碰到更大口袋對的機會差多少。'},
+  {key:'squeeze-quarter-king-ten',list:quarterClosing,
+    name:'25bb，做完 squeeze，誰的全下可以跟？',summary:'從 CO、小盲和大盲拿 KTs 開始。前位推或平跟的人推，價格可能一樣，會碰到的牌卻不同。'},
+  {key:'squeeze-quarter-big-ace',list:[...quarterBig,...quarterOpener],
+    name:'25bb，UTG 跟到 8.1bb，HJ 推回來',summary:'先換到大盲，看 HJ 哪些原本平跟的牌改成全下。再換到 UTG，看看大盲跟不跟，會讓 KQs 和 QQ 的處境差多少。'},
   {key:'squeeze-seventeen-king-queen',list:squeezeSeventeen,
     name:'17bb 和 20bb，BTN 跟了，換小盲決定',summary:'HJ 開到 2bb，先比 KQs 與 AJo 推或跟的差額，再看 44 和 55 為什麼分開打。到了 20bb，找出加到 6bb 的 AA 和小踢腳 A。'},
   {key:'squeeze-thirty-ak',list:squeezeThirty,
@@ -230,6 +248,8 @@ export const topics=[
     name:'CO 和 BTN 都入池了，輪到兩個盲位',summary:'先看小盲和大盲拿 TT 面對 3bet，為什麼一個棄牌、一個推。回到 CO 的 4bet 範圍，再把 BTN 換成平跟，拆開小盲的擠壓範圍。'},
   {key:'cold-kicker-cross',list:coldFieldComparisons,
     name:'前面兩家加注，第三家怎麼選？',summary:'從 CO 推 25bb 和 30bb 開始，找出讓 AQo 和 KQs 換順序的那幾組牌。'},
+  {key:'cold-bb-ace-jack',list:coldBigBlind,
+    name:'大盲推 20bb，UTG 和小盲會怎麼跟？',summary:'先看 AJs 和 AQo 怎麼讓兩家棄牌，再算每一種攤牌。回頭比較 99、TT 和打平附近的 88。'},
   {key:'cold-early-sixes',list:[...coldBetween,coldOpener],
     name:'第三家面對非全下 3bet',summary:'從 30bb 的 66 開始，換座位算平跟和全下的得失。到了 50bb，看看哪些牌值得先加到 15bb，哪些還是想推。'},
   {key:'cold-call-ace-king',list:[...coldReturns,...coldLateReplies],

@@ -20,7 +20,7 @@ export const thinAce=reply('thin-ace','As3d',blind,['BTN','BB','20bb','15bb','AT
     ],chart:chart('BTN 拿 A3o 先開到 2bb 的加權組數',()=>across(blind,x=>reach(x,'A3o')),
       '要數走這條路推回去的牌，下一張圖的比例要乘這裡的組數。',null,count)},
     {title:'拿原先開出的組數，乘上這次的推牌頻率',paragraphs:[
-      '第一桌三組乘 14.69%，相當於約 0.44 組。第二桌約 3.76 組乘 51.74%，約 1.95 組。最後一桌幾乎全推，卻只有 1.25 組左右。',
+      '第一桌三組乘 14.69%，相當於約 0.44 組。第二桌約 3.76 組乘 51.74%，約 1.95 組。剩 16 人時，拿 A3o 幾乎每次都推，卻只有 1.25 組左右。',
       '這是大盲確實選了圖中這個加注之後，BTN 原本開池範圍裡願意推的量。若想算打一整圈真會遇到幾次，還得考慮前面的人是否都棄、大盲到底會不會再加注和雙方扣牌。'
     ],chart:chart('大盲依序加到 5、5、4.5bb，BTN 拿 A3o 推到 15bb 的比例',()=>across(blind,x=>rate(x.id,'R15','A3o')),
       '最後兩桌沒有十二組 A3o 都願意打光。先開 2bb 和再推 15bb，分別是兩個決定。','jam')},
@@ -53,7 +53,7 @@ export const thinAce=reply('thin-ace','As3d',blind,['BTN','BB','20bb','15bb','AT
 export const lastTenth=reply('last-tenth','KsJs',tenth,['BTN','BB','30bb','KQs','55'],{
   title:'大盲加到 7.5bb，BTN 的 KJs 要不要留下最後 0.1bb？',
   intro:'千人賽剩 500 人，八家各有 30bb。前面棄到 BTN，你拿 K♠️J♠️ 開到 2bb，小盲棄牌，大盲加到 7.5bb。',
-  question:'先看你會不會只跟 5.5bb。換成剩 100 人和 50 人，除了平跟、加到 15bb 和全下，還可以加到 29.9bb。最後兩桌比較時，你會把這個選項算到哪一邊？',
+  question:'先看你會不會只跟 5.5bb。換成剩 100 人和 50 人，除了平跟、加到 15bb 和全下，還可以加到 29.9bb。比較剩 100 人和 50 人的打法時，你會把這個選項算到哪一邊？',
   feedback:'先分開，再合起來看。從剩 100 人到 50 人，KJs 推 30bb 的比例少了十六個百分點左右，若把兩個接近打光的選擇加起來，只少約兩個百分點。',
   sections:[
     {title:'先把跟注的價格固定住',paragraphs:[
@@ -71,7 +71,7 @@ export const lastTenth=reply('last-tenth','KsJs',tenth,['BTN','BB','30bb','KQs',
       '這時平跟只從 2.55% 增到 6.43%，加到 15bb 還略減。光靠這兩個去向，怎麼都湊不回少掉的十六個百分點。'
     ],chart:chart('只數 30bb 全下，KJs 實際推了多少？',()=>across(tenth,x=>rate(x.id,'R30','KJs')),
       '剩 500 人時，再加注只有 15bb 和全下兩個尺寸。後兩桌卻有第三個尺寸。','jam')},
-    {title:'29.9bb 這一格，手上還有一枚籌碼',paragraphs:[
+    {title:'加到 29.9bb，還得決定最後 0.1bb 要不要跟',paragraphs:[
       '你加到 29.9bb，若大盲跟，翻牌底池 61.3bb，各剩 0.1bb。如果他改推到 30bb，你還有最後一次決定。跟完共爭 61.5bb，這 0.1bb 只占約 0.16%。',
       '把 29.9bb 和 30bb 合計，剩 100 人是 68.92%，剩 50 人是 66.94%。差距只剩 1.98 個百分點。剩 500 人沒這個尺寸，所以這張圖只畫後兩桌。'
     ],chart:chart('另外列出 KJs 加到 29.9bb 的比例',()=>across(tenth.slice(1),x=>rate(x.id,'R29.9','KJs')),
@@ -80,7 +80,7 @@ export const lastTenth=reply('last-tenth','KsJs',tenth,['BTN','BB','30bb','KQs',
       '看這兩桌各自的獎金解。KJs 推滿比加到 29.9bb 分別多 0.00034、0.00022。這種差距很小，不能從頻率拆成兩格，就推論留下最後 0.1bb 有穩定優勢。',
       '若想先簡化，優先分辨後面還能打 15bb、22.5bb，還是只剩 0.1bb。牌局條件或可選尺寸不同，仍要查當時的回應。'
     ],chart:chart('同一桌，KJs 推 30bb 減加到 29.9bb 的 EV',()=>across(tenth.slice(1),x=>gap(x.id,'KJs','R30','R29.9')),
-      '這裡沒有假設對手會棄掉已投 29.9bb 的手牌，也沒有額外估算最後一枚籌碼的獎金價值。','jam',ev)},
+      '只比這兩個動作的獎金 EV，沒有單獨估算留下 0.1bb 的價值。','jam',ev)},
     {title:'換 55，跟注反而從幾乎沒有變成三成',paragraphs:[
       '剩 500 人，55 只跟 0.22%，有 94.83% 直接推。到剩 100 人，55 平跟增加到 29.45%。KJs 卻是這時平跟最少。',
       '所以把後兩桌的兩種大注合讀，只能避免比較錯尺寸，沒有辦法把所有牌都變成同一個打法。若只跟，55 在大盲有兩張高牌時可能領先，KJs 則有做大同花或大順子的機會。'
@@ -93,10 +93,10 @@ export const lastTenth=reply('last-tenth','KsJs',tenth,['BTN','BB','30bb','KQs',
 });
 
 export const cheaperAce=reply('cheaper-ace','As9s',last,['BTN','BB','30bb','A8s','KJs'],{
-  title:'剩三桌 A9s 幾乎都推，剩兩桌卻每次只跟，少 1bb 改了什麼？',
+  title:'A9s 從剩三桌時幾乎都推，到剩兩桌時每次只跟，除了少跟 1bb 還差在哪？',
   intro:'千人賽剩 24 人，八家各 30bb。你在 BTN 拿 A♠️9♠️ 開到 2bb，小盲棄，大盲加到 8bb。你手上還有 28bb。',
   question:'如果只想看翻牌，還要跟多少？換成剩 16 人，大盲加到 7bb，這次除了跟得比較便宜，你多了什麼選項？',
-  feedback:'第一桌還要跟 6bb，原解的 A9s 幾乎全推。第二桌只要跟 5bb，而且多了加到 14bb 的選項。A9s 卻沒用到這個新尺寸，四組都只跟。',
+  feedback:'剩三桌時還要跟 6bb，BTN 拿 A9s 幾乎每次都推。第二桌只要跟 5bb，而且多了加到 14bb 的選項。A9s 卻沒用到這個新尺寸，四組都只跟。',
   sections:[
     {title:'少補 1bb，翻牌底池跟著少了 2bb',paragraphs:[
       '第一桌跟完兩人各投 8bb，底池 17.5bb，手上各剩 22bb。第二桌各投 7bb，底池 15.5bb，各剩 23bb。你在 BTN，兩次翻後都有位置。',
@@ -130,7 +130,7 @@ export const cheaperAce=reply('cheaper-ace','As9s',last,['BTN','BB','30bb','A8s'
       '對照 KJs 很重要。即使在可以加到 14bb 的第二桌，仍然有值得推滿的牌。','jam')}
   ],
   transfer:'那兩桌最強的 AA 會跟 KJs 一起推嗎？',
-  resolution:'AA 兩桌都是六組全跟，沒有再加注。換成 98s 則兩桌都棄。面對同樣的價格，平跟範圍同時能有最強的牌，以及像第二桌 A9s 這樣仍需要翻後決定的牌。',
+  resolution:'面對 8bb 或 7bb，BTN 的六組 AA 都只跟注，不再加注。換成 98s 則兩次都棄。剩兩桌那一局，BTN 跟到 7bb 的牌裡，既有 AA，也有剛才的 A9s。看他平跟，還不能排除最強的口袋對。',
   rule:'先算少跟多少，跟完各剩多少。再查兩邊原本可以選的加注大小，最後才比較同一手牌推與跟的收益。'
 });
 

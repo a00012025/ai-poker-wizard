@@ -31,7 +31,7 @@ const sixes=withSqueezeStudy({
   aim:'固定開池方與跟注方，從兩家留下的大對子算到全下被跟注的代價',
   nodeIds:[...sixSpots,'c12-CO','d12-CO-BTN-2','c20-CO','d20-CO-BTN-2',
     cutoffJam(20),cutoffJam(30),cutoffJam(20)+'-F',cutoffJam(30)+'-F',
-    sixSeats[0],sixSeats[1],sixSeats[3],'d30-CO-SB-2'],
+    sixSeats[0],sixSeats[1],sixSeats[3],'d30-CO-SB-2','d14-CO-BTN-2'],
   focusByNode:{'c12-CO':'TT','d12-CO-BTN-2':'AA','c20-CO':'TT','d20-CO-BTN-2':'AA',
     [cutoffJam(20)]:'ATo',[cutoffJam(30)]:'ATo',[cutoffJam(20)+'-F']:'55',[cutoffJam(30)+'-F']:'55',
     'd30-CO-SB-2':'77'},
@@ -109,8 +109,8 @@ const sixes=withSqueezeStudy({
         '每一列依序寫開池方和跟注方。最後兩列只換跟注方，結果就跨過零。',null,'bb')
     }
   ],
-  transfer:'同一桌 14bb，換大盲拿 77，還能比照 66 跟注嗎？',
-  resolution:'77 推比跟多賺 0.19bb，66 推卻少賺 0.54bb。這次連 BTN 原本會跟注的 66 都變成自己領先的牌。遇到同類情境，拿相鄰的口袋對各比一次，看看分界在哪裡。',
+  transfer:'回到 14bb，CO 開到 2bb、BTN 平跟。換大盲拿 77，還能比照 66 跟注嗎？',
+  resolution:'77 推比跟多賺 0.19bb，66 推卻少賺 0.54bb。這桌 BTN 拿 66 有 62% 先平跟 CO 的 2bb。換你拿 77，現在就領先這些留在底池裡的 66。遇到同類情境，拿相鄰的口袋對各比一次，看看分界在哪裡。',
   rule:'有人開、有人跟，先找兩人上一輪就會推掉哪些牌。輪到大盲，再拿便宜的跟注當基準，分開比較每個加注尺寸能多賺多少。'
 });
 
@@ -270,7 +270,7 @@ const aceTen={
         '兩桌都是 LJ 開池、HJ 跟注，再由 BTN squeeze。20bb 時，BTN 從 2bb 加到 5bb，LJ 拿 ATs 還有約 28% 會推。30bb 時，BTN 從 2.1bb 加到 7.4bb。這時 ATs 推比棄牌少賺 0.068bb，跟注也少 0.022bb，所以每次都棄牌。',
         '這也解釋了為什麼不適合把「T 擋住 TT」一路背到 30bb。這一次 BTN 的 TT 根本沒用 7.4bb，六組全都直接推了。'
       ],
-      chart:chart('LJ 拿 ATs 遇到非 squeeze jam，反推相對棄牌的 EV',()=>byDepth([20,30,50],d=>
+      chart:chart('LJ 拿 ATs，面對 BTN 的非全下擠壓，反推相對棄牌的 EV',()=>byDepth([20,30,50],d=>
         gap(lateSeat(d)+'-raise','ATs','RAI','F')),
         '三個深度各有自己的擠壓範圍與尺寸。30bb 連 TT 在哪一段都變了。','jam','bb')
     }
@@ -289,7 +289,7 @@ const kingNine={
   aim:'從跟注方的角度，把價格、對手的小尺寸和自己能壓住的踢腳分開看',
   nodeIds:[...thirty.map(afterRaise),...thirty,'d30-CO-BTN-2',...fifty.map(afterRaise),...fifty],
   focusByNode:{[thirty[0]]:'55',[thirty[1]]:'J9o',[fifty[0]]:'KQo',[fifty[1]]:'A8o'},
-  intro:'30bb，CO 開到 2.1bb，你在 BTN 拿 K❤️9❤️ 跟注。先讓小盲擠到 8.1bb，大盲跟 CO 都蓋。再來一次，小盲蓋，換大盲擠到 8.8bb，CO 一樣棄牌。',
+  intro:'30bb，CO 開到 2.1bb，你在 BTN 拿 K❤️9❤️ 跟注。先讓小盲擠到 8.1bb，大盲和 CO 都棄牌。再來一次，小盲蓋，換大盲擠到 8.8bb，CO 一樣棄牌。',
   question:'兩次都能確定有位置單挑，為什麼只要補 6bb 的那次反而幾乎都蓋？',
   feedback:'先查 BTN 原本怎麼打 K9s。四組都跟注，所以這個決定常常要做兩次。第一次的對手是 CO，第二次則要重新看是哪一個盲位拿什麼牌加注。',
   sections:[
@@ -322,7 +322,7 @@ const kingNine={
         '假設翻牌 9🔷6♠️2❤️。面對這些牌，你和對手都中頂對，有機會靠 K 踢腳拿價值。發同一張翻牌給 A9o 就完全反過來。大盲也有約 3.69 組 A9o 會這樣加，看到 9 不能當成每次都領先。',
         '把其他牌一起算進去，K9s 單挑小盲擠壓的牌約有 34% 權益，換大盲約 38%。這個差距已經超過跟注成本增加的 2%。'
       ],
-      chart:chart('K9s 單挑兩個盲位的非 squeeze jam，直接攤牌的權益',()=>versusBlinds(30,id=>
+      chart:chart('BTN 拿 K9s，分別對小盲 8.1bb 和大盲 8.8bb 的單挑權益',()=>versusBlinds(30,id=>
         percent(nineVs(id).eq)),
         '計算的是所有可能公共牌，9 高翻牌只是其中一種。沒有把翻後雙方如何下注算進這兩個百分比。')
     },
@@ -330,7 +330,7 @@ const kingNine={
       title:'如果只比攤牌權益，會把哪一手跟錯？',
       paragraphs:[
         'K9s 面對小盲，只再跟約 1.5%，跟注比棄牌少 0.009bb。換成大盲，跟注比棄牌多 0.158bb，四組都再跟一次。',
-        '改拿 A3s。單挑大盲的擠壓約有 38.4% 權益，甚至比 K9s 稍高，跟注卻比蓋少賺 0.071bb。翻牌發 A，反而可能輸給對手的 A5o、A7o、A8o、A9o。拿 A3s 扣掉一張 A，光這四手就還有約十七組。',
+        '改拿 A3s。單挑大盲的擠壓約有 38.4% 權益，甚至比 K9s 稍高，跟注卻比棄牌少賺 0.071bb。翻牌發 A，反而可能輸給對手的 A5o、A7o、A8o、A9o。拿 A3s 扣掉一張 A，光這四手就還有約十七組。',
         '反過來看小盲，剛才這四種 A 都沒用 8.1bb。A3s 面對小盲，跟注和棄牌的 EV 非常接近，約四分之三會繼續跟。'
       ],
       chart:chart('BTN 第二次跟注，相對棄牌的 EV',()=>['K9s','A3s'].flatMap(h=>
@@ -340,9 +340,9 @@ const kingNine={
     {
       title:'大盲加了比較多弱牌，拿 88 乾脆推回去呢？',
       paragraphs:[
-        '拿 88 也能看到小盲和大盲的差異。小盲會拿約六組 55、兩組不到的 66 加到 8.1bb。大盲則有 A7o、A8o 這些只剩一張高牌能組成比 88 更大口袋對的牌。',
-        '面對大盲，88 推比棄牌多賺 1.86bb，確實比面對小盲全下賺得更多。可是你跟注也能把那些只剩一張高牌的 A 留在裡面，跟注比棄牌多賺 1.97bb。現在跟注反而更好。',
-        '原解剛好一桌每次都全下，一桌全部跟注。只看顏色會以為打法差很多，其實面對小盲全下，跟注和全下的 EV 只差 0.02bb，面對大盲也只差 0.11bb 左右。'
+        '拿 88 也能看到小盲和大盲的差異。小盲會拿約六組 55、兩組不到的 66 加到 8.1bb。大盲則會拿 A7o、A8o 擠到 8.8bb。對這兩手牌，你的 88 都領先，對方只有 A 這一種高張能配成更大的對子。',
+        'BTN 拿 88 反推，遇到小盲的 8.1bb，比棄牌多賺 1.58bb。遇到大盲的 8.8bb，反推能多賺 1.86bb。可是平跟也能留住那些 A7o、A8o，還能多賺 1.97bb。這次平跟反而更好。',
+        '面對小盲加到 8.1bb，BTN 每次都推，卻只比平跟多賺 0.02bb。面對大盲加到 8.8bb，BTN 每次都平跟，優勢也只有約 0.11bb。'
       ],
       chart:chart('BTN 拿 88 被擠壓，跟、推各比棄牌多賺多少',()=>thirty.flatMap(id=>
         [['跟','C'],['推','RAI']].map(([name,c])=>[nodes[id].actor+' '+name,gap(afterRaise(id),'88',c,'F')])),
@@ -351,7 +351,7 @@ const kingNine={
     {
       title:'50bb，K9s 還需要分兩桌記嗎？',
       paragraphs:[
-        'CO 開 2.3bb，BTN 跟注。兩盲的非 squeeze jam 分別改成 9.8bb 和 10.4bb。這次兩家都用了約 7.6% 的牌，扣掉 K9s，各剩九十組左右。那十五組 QQ 到 AA 都只占六分之一左右。',
+        'CO 開 2.3bb，BTN 跟注。小盲和大盲的擠壓尺寸分別改成 9.8bb 和 10.4bb。這次兩家都用了約 7.6% 的牌，扣掉 K9s，各剩九十組左右。那十五組 QQ 到 AA 都只占六分之一左右。',
         '再看 K9s。現在面對兩家都可以跟，遇到大盲還是多賺一點。原本「一邊跟、一邊蓋」的分界，換個碼量已經不在了。'
       ],
       chart:chart('BTN 拿 K9s，第二次跟注比棄牌多賺多少',()=>[30,50].flatMap(d=>
@@ -379,7 +379,7 @@ function catchEV(omit){
 
 const kingTen={
   slug:'king-ten',focus:'KTs',tags:['50bb','CO','BTN','SB','BB','KTs','ATs','T9s','跟注全下'],
-  title:'兩盲都全下 50bb，BTN 的 KTs 怎麼只有一邊能跟注？',
+  title:'50bb 小盲和大盲各推一次，BTN 拿 KTs 怎麼只有一邊能跟注？',
   aim:'先算跟注全下的門檻，再從兩個全下範圍找出足以改變決策的幾組牌',
   nodeIds:[...fifty.map(afterJam),...fifty,'d50-CO-BTN-2',...fifty.map(id=>id+'-jam')],
   focusByNode:{[fifty[0]]:'KJs',[fifty[1]]:'T9s',[fifty[0]+'-jam']:'AJo',[fifty[1]+'-jam']:'AJo'},
