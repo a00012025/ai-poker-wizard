@@ -1,6 +1,7 @@
 from __future__ import annotations
 from .commands import SYNC_PROMPT
 from src.gtow.api import provider_call
+from src.post_session.eligibility import FINISH_HAND, in_play
 
 import asyncio
 import re
@@ -96,6 +97,8 @@ async def _process_upload(bot, update, photo, doc, refresh_token):
     user_id = update.effective_user.id
     chat_id = update.effective_chat.id
     caption = message.caption or ""
+    if in_play(caption):
+        return await message.reply_text(FINISH_HAND)
 
     filename = (doc.file_name or "") if doc else ""
     image = bool(photo) or _is_image_document(doc.mime_type, filename.lower())

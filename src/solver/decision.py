@@ -1,6 +1,7 @@
 """Project a cached solver decision for coaching, extension and MCP clients."""
 from dataclasses import dataclass
-from typing import Callable
+from functools import partial
+from typing import Callable, Literal
 
 from src.solver.tree_policy import CHIPEV_TREES, SINGLE_SIZE_GAMETYPE
 
@@ -53,12 +54,37 @@ def _solver_actions(solution: dict) -> list[dict]:
     return actions
 
 
-def _format_solution(solution: dict, position: str, hand: str | None) -> dict:
+RangeView = Literal["text", "numbers", "both"] | None
+
+
+def _action_ranges(solution: dict, position: str) -> dict[str, list[dict]]:
+    """Use the same class frequencies and weighted combo counts for played and arbitrary nodes."""
+    from src.solver.strategy import _player_info
+
+    player = _player_info(solution, position)
+    rows: dict[str, list[dict]] = {}
+    for hand, counters in player.get("simple_hand_counters", {}).items():
+        for code, frequency in counters.get("actions_total_frequencies", {}).items():
+            if frequency < 0.001:
+                continue
+            rows.setdefault(code, []).append({
+                "hand": hand, "frequency": frequency,
+                "combos": counters.get("actions_total_combos", {}).get(code, 0),
+            })
+    for hands in rows.values():
+        hands.sort(key=lambda item: (-item["frequency"], item["hand"]))
+    return rows
+
+
+def _format_solution(solution: dict, position: str, hand: str | None, *, ranges: RangeView) -> dict:
     from src.solver.gto_formatter import format_action_summary, format_hand_detail, format_range_by_action
 
     answer = {"summary": format_action_summary(solution),
-              "range": format_range_by_action(solution, position),
               "actions": _solver_actions(solution)}
+    if ranges in ("text", "both"):
+        answer["range"] = format_range_by_action(solution, position)
+    if ranges in ("numbers", "both"):
+        answer["action_ranges"] = _action_ranges(solution, position)
     if hand:
         answer["hand_strategy"] = format_hand_detail(solution, hand, position)
     return answer
@@ -87,11 +113,11 @@ def _hand_outside_solver_range(solution: dict, position: str, hand: str) -> bool
 
 @dataclass(kw_only=True)
 class DecisionReader:
-    solution_formatter: Callable = _format_solution
+    solution_formatter: Callable | None = None
 
     def cached_decision(
         self, result: dict, parsed_hand: dict, street: str,
-        decision_index: int, hand: str | None, validation: dict,
+        decision_index: int, hand: str | None, validation: dict, *, ranges: RangeView = None,
     ) -> dict:
         """Read the same decision from an already analyzed, user-scoped hand."""
         if street not in {"preflop", "flop", "turn", "river"} or decision_index < 1:
@@ -135,8 +161,8 @@ class DecisionReader:
         offrange = bool(hand and position and _hand_outside_solver_range(
             solution, position, hand))
         try:
-            answer.update(self.solution_formatter(
-                solution, position, None if offrange else hand))
+            format_node = self.solution_formatter or partial(_format_solution, ranges=ranges)
+            answer.update(format_node(solution, position, None if offrange else hand))
         except Exception as exc:
             return {**answer, "status": "format_failed", "error_type": type(exc).__name__}
         answer["status"] = "offrange" if offrange else "ok"

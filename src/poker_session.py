@@ -39,6 +39,8 @@ from src.hands.description import describe_hand
 from src.coach.runtime import run_evidence_chat
 from src.coach.session_tools import workflow_deps, _notify
 from src.coach.tools import coach_tool_specs
+from src.post_session.eligibility import FINISH_HAND, in_play
+from src.strategy.learning_goal import standalone_topic
 from src.solver.tree_policy import UnsupportedSolutionSize, supports_single_size, validate_solution_size
 from src.coach import initial
 from src.hands import parsing as hand_parsing
@@ -253,8 +255,9 @@ class PokerSession:
         force_followup: bool = False,
     ) -> str:
         """Parse a new hand or continue the conversation. Button intent is authoritative."""
+        if in_play(user_text):
+            return FINISH_HAND
         self._logger.info(f"[chat={chat_id}] User: {user_text[:300]}")
-        solution_size = hand_parsing.requested_solution_size(user_text)
         status = partial(_notify, on_status)
 
         async def _replay(mode: str) -> str:
@@ -291,13 +294,16 @@ class PokerSession:
             return result
 
         async with self._request(chat_id, "error") as (t0, usage_acc):
-            looks_like_hand = hand_parsing.text_looks_like_hand(user_text)
-            followup = force_followup or (solution_size and not looks_like_hand)
+            # A translation or separate lesson can quote a size or an entire hand.
+            topic = standalone_topic(user_text)
+            solution_size = None if topic else hand_parsing.requested_solution_size(user_text)
+            looks_like_hand = not topic and hand_parsing.text_looks_like_hand(user_text)
+            followup = topic or force_followup or (solution_size and not looks_like_hand)
             ctx = self.hand_contexts.get(chat_id)
             switches = ("決賽桌分析", "ft分析", "用icm", "切換決賽桌", "final table分析")
             switch_ft = (not followup and ctx and not ctx.get("is_icm")
                          and any(kw in user_text.lower() for kw in switches))
-            if not ctx and (followup or not looks_like_hand):
+            if topic in (None, "current_hand") and not ctx and (followup or not looks_like_hand):
                 await self._ensure_hand_context(chat_id, user_id, refresh_token)
 
             if not followup and not switch_ft:
@@ -339,6 +345,8 @@ class PokerSession:
         refresh_token: str | None = None,
     ) -> str:
         """Analyze a completed replay only after a consistent image read."""
+        if in_play(user_text):
+            return FINISH_HAND
         self._logger.info("[chat=%s] Image message (%d bytes)", chat_id, len(image_bytes))
 
         async def _update_status(text: str):
@@ -552,7 +560,7 @@ class PokerSession:
     async def _chat(self, chat_id: int, user_text: str, **options) -> str:
         db = getattr(self, "db", None)
         return await run_evidence_chat(
-            workflow_deps(self), chat_id, user_text, **options, request_id=request_id_var.get(),
+            workflow_deps(self, chat_id=chat_id), chat_id, user_text, **options, request_id=request_id_var.get(),
             tool_specs=coach_tool_specs(bool(db),
                                         personal_only=getattr(db, "personal_only", False)),
         )

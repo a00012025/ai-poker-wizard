@@ -38,11 +38,19 @@ def test_search_returns_a_reusable_method_and_a_way_to_check_it(question, at):
     "照我的牌局紀錄，哪類問題最常令我掉 EV？",
     "查我的手牌紀錄，哪些失誤最值得先修？",
     "這手 99 的保護價值怎麼算？",
+    "那如果是聽花呢？",
+    "如果是同花聽牌呢？",
+    "如果我 flop raise 33%，turn 要下注多少？",
+    "在 turn 這張 K，我正確的詐唬和價值下注範圍呢？",
+    "同花牌的範圍哪些要下注哪些要棄牌？為什麼？",
     "這手 A9o 面對全下，底池賠率是多少？",
     "這手 99 面對半池要多少勝率才打平？",
     "這手 AA 在 765 彩虹翻牌打半池還是過牌？",
 ])
 def test_one_node_or_personal_data_is_not_a_request_for_a_method(question):
+    from src.strategy.learning_goal import learning_goal
+
+    assert learning_goal(question) == "solver"
     assert lesson_for_turn(question, {"hand": {"game_format": "mtt"}}) is None
 
 
@@ -184,6 +192,8 @@ def test_no_automatic_method_for_an_immediate_decision(q):
     ("大盲防守要怎麼按對方開池大小和位置練？", "defense-chart"),
     ("多人平跟，在後位想打成單挑，怎麼估該加到多少？", "iso-size"),
     ("转牌听顺，直接跟不划算，中了之后还要多赢多少？", "implied-odds"),
+    ("轉牌落後時怎麼計算隱含賠率？", "implied-odds"),
+    ("怎麼估隱含賠率才能知道補牌後要賺多少？", "implied-odds"),
     ("小同花中牌還可能輸更多，反向隱含賠率怎麼算？", "reverse-implied"),
     ("現金桌用小對子等三條，到底需要多少後手才夠？", "set-mine"),
     ("河牌總怕被加就直接攤牌，怎麼知道自己有沒有少收一街？", "thin-value"),
@@ -353,7 +363,14 @@ def test_method_prompts_cannot_bypass_the_original_scope(q):
     assert lesson_for_turn(q, {}) is None
 
 
+def test_preflop_squeeze_does_not_give_the_small_blind_the_big_blind_example():
+    lesson = lesson_for_turn("一開一跟，在小盲想拿同花牌擠壓，怎麼挑阻擋牌？", {})
+    assert lesson is None or lesson["key"] != "multi"
+
+
 @pytest.mark.parametrize("q,key", [
+    ("中小口袋對，怎麼估翻牌免費讓人看一張會有多傷？", "protection"),
+    ("我想練估底池，常到河牌才發現後手太少，怎麼心算？", "river-plan"),
     ("想把中對給免費牌的代價和保護區分，怎麼估算過牌有多傷？", "protection"),
     ("大盲要湊翻牌過牌加注範圍，強牌已選好，還要怎麼挑半詐唬的聽牌？", "semi-bluff"),
     ("盲打盲遇到泡沫，誰蓋誰對兩個盲位的風險有什麼影響？", "bvb"),
@@ -458,3 +475,145 @@ def test_selecting_an_exact_title_cannot_override_seat_street_or_pricing(q, key)
     concept = KNOWLEDGE[key][0]["concept"]
     assert key not in {r["key"] for r in search_videos(q)}
     assert not search_videos(q, concept=concept)
+
+
+@pytest.mark.parametrize("question,lesson", [
+    ("昨天 BTN 20bb 拿 QTs，前面都棄牌。可以推嗎？有超短碼時，中碼為什麼怕被大碼反打？",
+     "有超短碼時，中碼為什麼怕被大碼反打？"),
+    ("昨天按钮开到 2.5bb，BB 拿 9♠8♠。我该加注吗？大盲拿顺子听牌过牌加注时，怎么挑组合？",
+     "大盲拿顺子听牌过牌加注时，怎么挑组合？"),
+    ("I had QQ at SPR 1. Should I have jammed? How does SPR affect commitment with overpairs?",
+     "How does SPR affect commitment with overpairs?"),
+    ("Yesterday I had AdJc, should I barrel? How do I pick kickers for thin value on paired turns?",
+     "How do I pick kickers for thin value on paired turns?"),
+    ("小盲補齊前怎麼安排接推的牌？能查昨天我拿 66 接推的 EV 嗎？",
+     "小盲補齊前怎麼安排接推的牌？"),
+    ("請查這手加注的 EV。頂對遇到翻牌過牌加注怎麼選踢腳？",
+     "頂對遇到翻牌過牌加注怎麼選踢腳？"),
+    ("先查這手轉牌對不對。河牌怎樣的局面可以等對手詐唬？順便查我跟注的 EV。",
+     "河牌怎樣的局面可以等對手詐唬？"),
+    ("How do I size my small blind opens at different stack depths? Was my raise a mistake in the hand I uploaded?",
+     "How do I size my small blind opens at different stack depths?"),
+    ("Was I wrong to fold in the last hand? Why does folding show zero if money already went in?",
+     "Why does folding show zero if money already went in?"),
+    ("回看這手，翻牌為什麼要加注？那河牌我該怎麼打？", None),
+    ("昨天打錦標賽，翻牌兩邊都過。轉牌來 K，怎麼判斷先下注會不會比較好？", None),
+    ("先算昨天那手的 EV。頂對遇翻牌反加，除了踢腳還要看什麼才好？",
+     "頂對遇翻牌反加，除了踢腳還要看什麼才好？"),
+    ("Can you check my call with QQ? I'm confused. Why does folding have zero EV?",
+     "Why does folding have zero EV?"),
+    ("昨天按鈕 25bb 拿 55 跟了，這手對嗎？小對子想跟進去等暗三，要多少後手才划算？",
+     "小對子想跟進去等暗三，要多少後手才划算？"),
+    ("轉牌發第三張同花，手上沒有那個花色的頂對要怎麼打？上場 35bb 我拿 AK，他又過牌，我該下注嗎？",
+     "轉牌發第三張同花，手上沒有那個花色的頂對要怎麼打？"),
+    ("昨晚我 21bb 在大盲拿 AK，棄給小盲全下太緊嗎？為什麼泡沫期能主動推卻不能接推？",
+     "為什麼泡沫期能主動推卻不能接推？"),
+    ("上週拿 KQ 被加注，我跟注錯了嗎？多人池拿超對，怕被追過就該打更大嗎？",
+     "多人池拿超對，怕被追過就該打更大嗎？"),
+    ("我大盲拿 AQ，按鈕開 2bb，我該跟嗎？那轉牌這張要打大嗎？", None),
+    ("昨天我在按鈕剩 28bb 拿 ATo，這手小開對嗎？表裡只有 25 跟 30 兩種，複盤遇到籌碼深度卡在中間怎麼處理？",
+     "複盤遇到籌碼深度卡在中間怎麼處理？"),
+    ("我這把拿 88 要跟嗎？為什麼？", None),
+    ("這手 KK 打半池太大嗎？翻牌什麼情況可以整個範圍都下小注？",
+     "翻牌什麼情況可以整個範圍都下小注？"),
+    ("Last night I faced a 12bb river bet. What price was I getting? How do I estimate pot odds in my head?",
+     "How do I estimate pot odds in my head?"),
+    ("幫我查最近一萬手 BTN 偷盲率。盲位很愛反打，按鈕要先砍掉哪些開池牌？",
+     "盲位很愛反打，按鈕要先砍掉哪些開池牌？"),
+    ("我這個月河牌被抓了幾次詐唬？河牌拿空氣下兩倍池，要讓對方蓋幾成才回本？",
+     "河牌拿空氣下兩倍池，要讓對方蓋幾成才回本？"),
+    ("How often did I double barrel last week? What makes a good turn overbet spot?",
+     "What makes a good turn overbet spot?"),
+    ("上次傳的 AA 那手，幫我確認轉牌是不是我先過牌。看回放的時候，怎麼從前兩街的動作縮小對手範圍？",
+     "看回放的時候，怎麼從前兩街的動作縮小對手範圍？"),
+    ("上週那手，先幫我查 AA 是不是小開。轉牌什麼情況下這手能推？", None),
+    ("Can you check my last hand? What makes this turn a good barrel for me?", None),
+    ("這手 AQs 要加注嗎？那這手如果加注，怎麼處理對手的全下？", None),
+    ("這手用什麼頻率下注？怎麼算我這裡平跟的 EV？", None),
+])
+def test_only_detach_a_second_self_contained_teaching_question(question, lesson):
+    from src.strategy.learning_goal import learning_goal
+    from src.strategy.video_query import separate_lesson
+
+    assert separate_lesson(question) == lesson
+    if lesson:
+        assert learning_goal(question) == "mixed"
+
+
+@pytest.mark.parametrize("q", [
+    "幫我把上週存的決賽桌牌譜照比賽分開，整理成每場一個檔。",
+    "Do you still have the note I wrote about the player on my left at Friday's final table?",
+    "Can you pull my last 20 online hands where I check-raised the turn and list the hand IDs?",
+    "我先自己複盤，這次不要再補策略、教材或例題，只要回個收到就好。",
+])
+def test_personal_file_and_history_requests_do_not_receive_public_lessons(q):
+    from src.post_session.study_tools import video_results
+
+    assert not video_results(q)["results"]
+    assert lesson_for_turn(q, None) is None
+
+
+@pytest.mark.parametrize("question", [
+    "錦標賽有人籌碼不夠，只全下多了一點，為什麼有人不能再加注？",
+    "賞金賽三家全下，我只贏了邊池，如何判斷有沒有淘汰到人？",
+    "固定賞金怎麼換成籌碼來估跟注門檻？",
+    "全下調整後那條線也連跌，為什麼還會有運氣的成分？",
+    "Why do two short-deck ranking charts disagree about flushes?",
+])
+def test_missing_rules_must_not_fall_back_to_similar_poker_words(question):
+    assert not search_videos(question)
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("衛星賽湊到指定籌碼就拿票離桌，等別人出局還有用嗎？", "目標籌碼"),
+    ("玩四張奧馬哈，桌面四張黑桃，底牌只有黑桃 A，為什麼沒有同花？", "兩張底牌"),
+    ("翻牌沒打光，可以用補牌張數乘四來跟這一注嗎？", "乘四"),
+    ("大盲兩頭順過牌加注要怎麼挑花色？", "兩頭順"),
+    ("同樣打一萬手，波動比較大的玩家估計勝率會有什麼差別？", "勝率"),
+])
+def test_use_the_relevant_rule_when_a_similar_example_would_mislead(question, expected):
+    from src.post_session.study_tools import video_results
+
+    hit, = video_results(question, limit=1)["results"]
+    assert expected in hit["concept"]
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("旋風賽我在小盲，遇到幾乎都過牌的大盲，怎麼調整補齊範圍？", "小盲先加"),
+    ("剩十幾個盲，小加注再棄牌比一開始就全下有什麼好處？", "最小加注被推再棄"),
+    ("泡沫期下一手要繳大盲和前注，只看現在的 ICM 會漏掉什麼？", "盲注"),
+    ("格子裡 AJs 有一半下注，點開其中一種花色卻全過牌，那格數字怎麼來的？", "花色"),
+    ("How does SPR affect commitment with overpairs?", "超對"),
+    ("Why do suited connectors lose value as stacks get shallow at a fixed open size of 2bb?", "同花"),
+    ("With 75bb left in a 50bb pot, how do I work out the same pot fraction over two streets?", "幾何"),
+    ("河牌防守三分之一跟單手要贏四成才能跟，兩個數字怎麼分？", "最低防守"),
+    ("兩個尺寸的使用率對調，但 EV 差很小，我該怎麼判斷要不要背？", "頻率"),
+    ("河牌聽花沒中時，抓詐唬的牌拿著同花 A 有什麼影響？", "落空"),
+])
+def test_a_detail_about_the_choice_weighs_more_than_a_common_action(question, expected):
+    from src.post_session.study_tools import video_results
+
+    preview, = video_results(question, limit=1)["results"]
+    assert expected in preview["concept"]
+
+@pytest.mark.parametrize("q", [
+    "我上週打了幾次，順便幫我查昨天在 BTN 拿 AKo 面對 BB 反推的 EV。",
+    "統計我上週在 BB 防守幾次，再分析我昨天在 CO 拿 KdJh 開池到 2.3bb 大盲跟注翻牌 As7d3d 的策略。",
+])
+def test_record_counts_do_not_hide_a_separate_new_hand(q):
+    from src.strategy.learning_goal import standalone_topic
+
+    assert standalone_topic(q) is None
+
+@pytest.mark.parametrize("q, expected", [
+    ("這手只看 solver，不要查我的帳本。", False),
+    ("昨天我這手的 EV 損失是多少？", False),
+    ("我昨天那手先不查紀錄，直接解釋河牌價格", False),
+    ("昨天這手我跟了，跟我上週大盲平均 EV 損失比起來怎樣？", True),
+    ("請分析這手，再比較我最近 7 天 BB 防守的 EV 損失與樣本數", True),
+    ("上週我這手的勝率是多少？", False),
+])
+def test_personal_statistics_need_an_independent_records_request(q, expected):
+    from src.strategy.learning_goal import requests_records
+
+    assert requests_records(q) is expected

@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -152,11 +153,105 @@ def test_range_images_retry_only_missing_charts(monkeypatch, flow):
 
     monkeypatch.setattr(range_image, "generate_range_grid", render)
     bot = _bot(SimpleNamespace(hand_contexts={42: context}, pending_images=pending))
-    update = SimpleNamespace(effective_chat=SimpleNamespace(send_photo=send_photo))
+    update = SimpleNamespace(effective_chat=SimpleNamespace(id=42, send_photo=send_photo))
     for attempt in range(3):
         asyncio.run(bot._send_pending_range_images(update, 42, "test"))
         assert sent == (expected if attempt else expected[:-1])
     assert 42 not in pending
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("retry", [False, True])
+@pytest.mark.parametrize("requester", [42, 73])
+def test_only_authorized_new_chart_request_supersedes_previous_image(monkeypatch, retry, requester):
+    from src.coach.session_tools import coach_mcp
+    from src.post_session.live_gtow import LiveGTOW
+
+    def solve(self, owner, spot):
+        if spot.effective_bb == 35:
+            return {"status": "no_solution"}
+        return {"status": "ok", "position": "CO", "resolved_depth_bb": 25,
+                "street": "preflop", "png": b"CO 25bb"}
+
+    monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
+    monkeypatch.setattr(LiveGTOW, "range_chart", solve)
+    session = SimpleNamespace(hand_contexts={}, coach_charts={}, pending_images={})
+    bot = _bot(session)
+    chat = SimpleNamespace(id=42, send_photo=AsyncMock())
+    update = SimpleNamespace(effective_chat=chat)
+
+    async def request_chart(tools, user_id, depth):
+        spot = {"first_in_position": "CO", "effective_bb": depth}
+        result = await tools.call_tool(user_id, "query_range_chart", {"spot": spot})
+        return json.loads(result)["status"]
+
+    async def run():
+        tools = coach_mcp(session, chat_id=42)
+        assert await request_chart(tools, 42, 25) == "ok"
+        if retry:
+            chat.send_photo.side_effect = TimeoutError
+            await bot._send_pending_range_images(update, 42, "test")
+            chat.send_photo.assert_awaited_once()
+            chat.send_photo = AsyncMock()
+            tools = coach_mcp(session, chat_id=42)
+        status = await request_chart(tools, requester, 35)
+        assert status == ("no_solution" if requester == 42 else "unavailable")
+        await bot._send_pending_range_images(update, 42, "test")
+
+    asyncio.run(run())
+    sent = [call.kwargs["photo"] for call in chat.send_photo.await_args_list]
+    assert sent == ([] if requester == 42 else [b"CO 25bb"])
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("failure", ["no_solution", "tool_error"])
+def test_failed_chart_lookup_cannot_substitute_an_unsent_automatic_grid(monkeypatch, failure):
+    from src.coach.session_tools import coach_mcp
+    from src.post_session.live_gtow import LiveGTOW
+
+    def solve(self, owner, spot):
+        if failure == "tool_error":
+            raise TimeoutError
+        return {"status": "no_solution"}
+
+    monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
+    monkeypatch.setattr(LiveGTOW, "range_chart", solve)
+    previous = {
+        "hand": {"hero_position": "CO"}, "hero_spots": [{"street": "preflop"}],
+        "solutions": [{"players_info": [{"player": {"position": "CO"}}]}],
+    }
+    session = SimpleNamespace(hand_contexts={42: previous}, coach_charts={}, pending_images={})
+    bot = _bot(session)
+    chat = SimpleNamespace(id=42, send_photo=AsyncMock())
+    update = SimpleNamespace(effective_chat=chat)
+
+    async def run():
+        tools = coach_mcp(session, chat_id=42)
+        spot = {"first_in_position": "BTN", "effective_bb": 35}
+        result = await tools.call_tool(42, "query_range_chart", {"spot": spot})
+        assert json.loads(result)["status"] == failure
+        await bot._send_pending_range_images(update, 42, "failed")
+        await bot._send_pending_range_images(update, 42, "retry")
+        chat.send_photo.assert_not_awaited()
+
+        # A new coaching turn can still resume automatic delivery.
+        coach_mcp(session, chat_id=42)
+        await bot._send_pending_range_images(update, 42, "next")
+        chat.send_photo.assert_awaited_once()
+        assert "CO" in chat.send_photo.await_args.kwargs["caption"]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("recipient", [None, 43, -100])
+def test_pending_charts_require_matching_telegram_chat(recipient):
+    bot = _bot(SimpleNamespace(hand_contexts={}, pending_images={42: [(b"chart", "CO")]}))
+    chat = SimpleNamespace(send_photo=AsyncMock())
+    if recipient is not None:
+        chat.id = recipient
+    asyncio.run(bot._send_pending_range_images(SimpleNamespace(effective_chat=chat), 42, "test"))
+    chat.send_photo.assert_not_awaited()
+    assert 42 in bot.session_manager.pending_images
 
 
 @pytest.fixture
@@ -188,6 +283,37 @@ def chat(monkeypatch):
     monkeypatch.setattr(bot_module, "_TypingLoop", lambda _: nullcontext())
     monkeypatch.setattr(bot_module, "_send_status", AsyncMock(return_value=status))
     return bot, update, status
+
+
+@pytest.mark.parametrize("text", [
+    "想學 TM5600279272 河牌為什麼該跟注，請附影片。",
+    "想學 9272 的河牌決策，請附影片。",
+    "想把 TM5600279272 的手牌翻譯成英文。",
+    "想把 5600279272 的手牌翻譯成英文。",
+    "不談上一手，幫我分析 TM5600279272 的河牌。",
+])
+@pytest.mark.integration
+def test_uploaded_hand_is_still_resolved_when_asking_for_a_lesson(chat, text):
+    bot, update, _ = chat
+    hand = {"hand_id": "TM5600279272", "hero_position": "BTN", "hero_hand": "AhKd"}
+    update.message.text = text
+    del bot._find_hh_hand
+    bot.db.find_hand.return_value = hand
+    bot._analyze_hh_hand = AsyncMock()
+    bot._run_analysis_reply = AsyncMock()
+    asyncio.run(bot._handle_message_inner(update, SimpleNamespace()))
+    assert bot._analyze_hh_hand.await_args.args[1] == hand
+    bot._run_analysis_reply.assert_not_awaited()
+
+
+def test_pending_action_never_enters_history_lookup_or_delivery_buttons(chat):
+    bot, update, _ = chat
+    update.message.text = "現在輪到我，快幫我查這手"
+    asyncio.run(bot._handle_message_inner(update, SimpleNamespace()))
+    bot._find_hh_hand.assert_not_awaited()
+    assert "完成牌局" in update.message.reply_text.await_args.args[0]
+    assert not update.message.reply_text.await_args.kwargs.get("reply_markup")
+    bot._send_pending_range_images.assert_not_awaited()
 
 
 @pytest.mark.parametrize("source", ["image", "text", "hh"])

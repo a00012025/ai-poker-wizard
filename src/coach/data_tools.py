@@ -184,5 +184,5 @@ async def query_training(db, chat_id: int, fn_name: str, args: dict) -> str:
         return "未知的工具名稱"
 
     except Exception as e:
-        logger.warning(f"[chat={chat_id}] Training tool error: {e}")
+        logger.warning("Training tool failed (%s)", type(e).__name__)
         return "暫時無法查詢你的資料，請稍後再試"

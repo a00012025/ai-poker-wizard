@@ -5,6 +5,7 @@ from functools import partial
 
 from src.gtow.api import run_with_user_token
 from src.hands.description import describe_hand
+from src.post_session.eligibility import FINISH_HAND, in_play
 
 from .commands import SYNC_PROMPT
 from .delivery import _ResilientStatus, _alongside_reply, _send_reply
@@ -35,6 +36,8 @@ async def _process_live_batch(bot, update, text: str):
     from src.live.flow import hand_id_for
     from src.live.shorthand import split_batch
 
+    if in_play(text):
+        return await update.message.reply_text(FINISH_HAND)
     blocks = split_batch(text)
     n = len(blocks)
     if n == 0:

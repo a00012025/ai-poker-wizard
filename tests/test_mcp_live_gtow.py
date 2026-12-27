@@ -87,6 +87,7 @@ def test_strategy_marks_exact_postflop_combo_outside_solver_range(monkeypatch):
 
 @pytest.mark.integration
 def test_hand_strategy_also_returns_full_action_ranges_and_sizes(monkeypatch):
+    from src.post_session.worker_nodes import NodeTools
     from src.solver import gto_formatter
 
     monkeypatch.setattr(gto_formatter, "format_action_summary", lambda _s: "BB strategy")
@@ -115,6 +116,16 @@ def test_hand_strategy_also_returns_full_action_ranges_and_sizes(monkeypatch):
         "code": "R10.3", "betsize_bb": 10.3, "pot_fraction": 1.56,
         "frequency": 0.1, "combos": 13, "display_name": "RAISE",
     }]
+    # The MCP view of one exact decision should not ship all other hands.
+    nodes = NodeTools(LiveGTOW(fetch=lambda *_: data), lambda: "42")
+    spot = SpotQuery(effective_bb=45, preflop_actions="F-F-F-F-F-R2.3-C")
+    compact = nodes.query_spot_solution(spot, "22")
+    assert "range" not in compact and "action_ranges" not in compact
+    assert compact["hand_strategy"] == result["hand_strategy"]
+    assert compact["actions"] == result["actions"]
+    assert compact["depth_approximation"] == result["depth_approximation"]
+    assert nodes.query_spot_solution(spot, "22", include_ranges=True) == result
+    assert nodes.query_spot_solution(spot)["action_ranges"] == result["action_ranges"]
 
 
 @pytest.mark.parametrize("options,tree,depth", [

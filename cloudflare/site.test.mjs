@@ -399,7 +399,7 @@ test("homepage connects both AI clients to the public read-only MCP endpoint", a
   assert.ok(html.includes('href="#mcp"'));
   const setup = html.match(/<section id="mcp"[^>]*>(.*?)<\/section>/s)?.[1];
   assert.ok(setup);
-  for (const marker of ["https://mcp.ai-poker-wizard.app/mcp", "ChatGPT", "Claude", "Telegram", "唯讀", "get_coaching_guide", 'href="#install"']) {
+  for (const marker of ["https://mcp.ai-poker-wizard.app/mcp", "ChatGPT", "Claude", "Telegram", "唯讀", "get_coaching_guide", "search_strategy_videos", 'href="#install"']) {
     assert.ok(setup.includes(marker), marker);
   }
 });

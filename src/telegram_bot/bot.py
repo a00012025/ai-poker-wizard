@@ -12,14 +12,17 @@ if TYPE_CHECKING:
     from src.database import Database
     from src.poker_session import PokerSession
 
-from src.hands.card_display import cards_to_emoji
 from src.hands.parsing import new_review_hand
 from src.hands.description import describe_hand
 
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
+from src.post_session.eligibility import FINISH_HAND, in_play
+from src.strategy.learning_goal import standalone_topic
 
 from . import accounts, commands, daily, hand_buttons, drills, live, uploads
-from .delivery import _alongside_reply, _ResilientStatus, _send_reply, _send_status, _TypingLoop
+from .delivery import (
+    _alongside_reply, _ResilientStatus, _send_range_charts, _send_reply, _send_status, _TypingLoop,
+)
 from .markup import BadRequest, expired_callback
 
 
@@ -44,6 +47,8 @@ class PokerWizardBot:
 
     def __init__(self, session_manager: PokerSession, db: Database | None = None):
         self.session_manager = session_manager
+        if hasattr(session_manager, "pending_images"):
+            session_manager.coach_charts = {}
         self.db = db
         self.log = logging.getLogger("worker.telegram")
         self.admin_chat_id = None
@@ -122,6 +127,8 @@ class PokerWizardBot:
         label = self._user_label(update)
 
         self.log.info("[%s] Received text message", label)
+        if in_play(user_text):
+            return await update.message.reply_text(FINISH_HAND)
 
         # /live resend mode: only the owner who tapped 🔁 may satisfy the
         # pending correction. In shared chats, other users must not consume it.
@@ -143,7 +150,8 @@ class PokerWizardBot:
 
         async with _alongside_reply(self._record_message(update, "text")):
             # Check if user is referencing a hand from uploaded HH
-            hh_hand = await self._find_hh_hand(chat_id, user_text)
+            source = standalone_topic(user_text)
+            hh_hand = await self._find_hh_hand(chat_id, user_text) if source in (None, "lookup") else None
             if hh_hand:
                 self.log.info(
                     f"[{label}] HH follow-up: {hh_hand['hand_id']} "
@@ -206,7 +214,10 @@ class PokerWizardBot:
                     )
                     await status_msg.delete()
                 return
-            if image:
+            standalone = not image and standalone_topic(user_text)
+            if standalone:
+                markup = None
+            elif image:
                 markup = self._build_followup_markup(chat_id, include_gto_link=not gto_sent)
             else:
                 response, markup = self._finalize_followups(chat_id, response, include_gto_link=not gto_sent)
@@ -214,7 +225,7 @@ class PokerWizardBot:
             delivered = True
             if not gto_sent:
                 await status_msg.delete()
-            await self._send_pending_range_images(update, chat_id, label)
+            await self._send_pending_range_images(update, chat_id, label, requested_only=bool(standalone))
         except Exception as exc:
             if not delivered:
                 self.session_manager.restore_history(chat_id, checkpoint)
@@ -271,64 +282,11 @@ class PokerWizardBot:
             if not delivered:
                 session.restore_history(chat_id, checkpoint)
 
-    async def _send_pending_range_images(
-        self, update, chat_id: int, label: str
-    ):
-        """Send initial range grids and the latest explicitly queried grid.
-
-        Uses update.effective_chat so it works for both messages and
-        callback queries (where update.message is None).
-        """
+    async def _send_pending_range_images(self, update, chat_id: int, label: str, *, requested_only=False):
+        """Messages and callbacks share the authenticated destination chat."""
         chat = update.effective_chat
-        try:
-            ctx = self.session_manager.hand_contexts.get(chat_id)
-            if ctx and not ctx.get("_range_img_sent"):
-                hand = ctx.get("hand", {})
-                spots = ctx.get("hero_spots", [])
-                solved = [
-                    (spot, sol)
-                    for spot, sol in zip(spots, ctx.get("solutions", []))
-                    if sol
-                ]
-                preflop_only = not hand.get("streets") and all(
-                    spot.get("street") == "preflop" for spot in spots
-                )
-                if hand.get("no_hero_hand") or (ctx.get("is_icm") and not preflop_only):
-                    solved = solved[-1:]
-                elif not preflop_only:
-                    solved = []
-                if solved:
-                    from src.solver.range_image import generate_range_grid
-
-                    hero_pos = hand.get("hero_position", "")
-                    sent_count = ctx.get("_range_imgs_sent_count", 0)
-                    for index, (spot, sol) in enumerate(solved[sent_count:], sent_count + 1):
-                        street = spot.get("street", "")
-                        label_text = (
-                            spot["header"].removeprefix("【").removesuffix("】")
-                            if preflop_only and spot.get("header")
-                            else street.capitalize()
-                        )
-                        board = spot.get("params", {}).get("board", "")
-                        title = f"{hero_pos} {label_text}"
-                        if board:
-                            title += f" | {cards_to_emoji(board)}"
-                        solver_pos = spot.get("solver_hero_pos", hero_pos)
-                        img = generate_range_grid(sol, solver_pos, title=title)
-                        if img:
-                            await chat.send_photo(photo=img, caption=f"📊 {title}")
-                        ctx["_range_imgs_sent_count"] = index
-                    ctx["_range_img_sent"] = True
-
-            # Send queued images from tool calls (query_gto with position, no hand)
-            pending = self.session_manager.pending_images.get(chat_id, [])
-            if pending:
-                # Only send the last one
-                img_bytes, caption = pending[-1]
-                await chat.send_photo(photo=img_bytes, caption=caption)
-                self.session_manager.pending_images.pop(chat_id, None)
-        except Exception as e:
-            self.log.warning(f"[{label}] Range image failed: {e}")
+        if getattr(chat, "id", None) == chat_id:
+            await _send_range_charts(self.session_manager, chat, self.log, label, requested_only=requested_only)
 
     async def handle_upload(self, update, context):
         await self._handle_authenticated(update, context, partial(uploads.handle_upload, self))

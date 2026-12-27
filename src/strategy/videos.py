@@ -5,9 +5,13 @@ from collections import Counter
 from src.strategy.learning_goal import learning_goal
 from src.strategy.video_cues import CUES
 from src.strategy.video_index import VIDEOS
+from src.strategy.video_intent import REQUIRED_TOPICS
 from src.strategy.video_knowledge import KNOWLEDGE
+from src.strategy.video_library import library
 from src.strategy.video_principles import PRINCIPLES
-from src.strategy.video_query import CONTEXT, STRONG, StudyQuery, parse_query
+from src.strategy.video_query import (
+    CONTEXT, STRONG, VIDEO_GAMES, StudyQuery, compatible_game, game_formats, normalize_question, parse_query,
+)
 
 
 def _words(text):
@@ -69,7 +73,7 @@ def video_lesson(clip: dict, point: dict | None = None) -> dict:
     """The most relevant teaching point, or the editorial default for a static article."""
     point = point or KNOWLEDGE[clip["key"]][0]
     return {
-        **clip, "tags": list(clip["tags"]),
+        **clip, "tags": list(clip["tags"]), "id": f"{clip['key']}@{point['at_sec']}",
         "kind": "method" if clip["key"] in PRINCIPLES else "example",
         **{key: value for key, value in point.items() if key not in {"terms", "bb_covers_opener"}},
         "reference_url": _reference_url(clip, point["at_sec"]),
@@ -84,25 +88,56 @@ def blind_defense_lesson(clip: dict, bb_covers_opener: bool) -> dict | None:
     return None
 
 
-def concept_catalog() -> list[dict]:
-    """Let an MCP client reason about the scopes before sending a minimal query."""
-    return [
-        {
-            "game_format": clip["game_format"], "context": clip["context"],
-            "kind": "method" if clip["key"] in PRINCIPLES else "example",
-            "concepts": [p["concept"] for p in KNOWLEDGE[clip["key"]]],
-        }
-        for clip in VIDEOS
-    ]
+def preview(lesson: dict) -> dict:
+    """A selector should see the teaching decision and its scope before seeing evidence."""
+    game = lesson["game_format"].upper()
+    scope = lesson["context"].strip()
+    if game and not scope.upper().startswith(game):
+        scope = f"{game} {scope}"
+    return {"id": lesson["id"], "concept": lesson["concept"], "scope": scope}
 
 
 def _compatible(clip, study):
-    if study.game_format and clip["game_format"] and clip["game_format"] != study.game_format:
+    if study.tags & {"triple-barrel", "mystery-bounty", "late-registration", "opener-position"} or re.search(
+        r"第三張同花|成花轉牌|轉牌.{0,4}成花", study.text,
+    ):
+        return False
+    if not compatible_game(clip["game_format"], study.game_format):
         return False
     available, tags = set(clip["tags"]), study.tags
-    if (tags & {"satellite", "pko", "chip-ev"}) - available:
+    if {"pko", "isolation"} <= tags and "isolation" not in available:
+        return False
+    if (tags & (REQUIRED_TOPICS | {"satellite", "pko", "chip-ev", "squeeze"})) - available:
         return False
     key = clip["key"]
+    if {"leakage", "final-table"} <= tags and "satellite" not in tags and not {"leakage", "final-table"} <= available:
+        return False
+    if key == "review-loss" and tags & {"aggregate-reports", "off-tree"}:
+        return False
+    if "bluff-catching" in tags and key in {"bluff-ranks", "bluff-cost", "barrel-plan"}:
+        return False
+    if key == "bluff-blockers" and re.search(r"偷雞|我詐唬|when (?:i )?bluffing", study.text):
+        return False
+    if key == "flop-xr" and not tags & {"check-raise", "semi-bluff"} and re.search(
+        r"跟一[槍注]|平跟|跟住|要跟|(?:can|should) i call", study.text,
+    ):
+        return False
+    if key == "bluff-cost" and "turn" in tags and "river" not in tags:
+        return False
+    if "missed-flush" in tags and key in {"bluff-suit", "missed-draws", "bluff-blockers", "catch-removal", "test-blocker"}:
+        return False
+    if "limped-pot" in available and "limped-pot" not in tags and re.search(
+        r"(?:面對|遇到|跟注|跟推|facing).{0,10}(?:全下|推入|jam|shove)", study.text,
+    ):
+        return False
+    if key == "high-card-call" and "check-raise" in tags:
+        return False
+    if "multiway" in tags and key in {"overpairs", "protection", "semi-bluff"}:
+        return False
+    if key == "multi" and re.search("超對|比牌面大|沒中|折價|價格|多一份", study.text):
+        return False
+    if key == "multi" and re.search(r"(?:我|在|輪到|換|^)(?:是|在|坐)?\s*(?:小盲|sb\b)", study.text):
+        return False
     if key == "read-ranges" and tags & {"preflop", "limped-pot"} and not tags & {"flop", "turn", "river"}:
         return False
     if key in {"shove-folds", "shove-threshold", "split-sizes", "two-tone", "short-blind"} and tags & {
@@ -127,15 +162,23 @@ def _compatible(clip, study):
         return False
     if "monotone" in available and "check-raise" in tags:
         return False
+    if "facing-block-bet" in tags and "raise" not in available:
+        return False
+    if "probe-bet" in available and "delayed-c-bet" in tags:
+        return False
+    if key == "delayed-bet" and "probe-bet" in tags:
+        return False
     if "probe-bet" in available and re.search(r"轉牌過牌範圍|turn 過牌範圍|我 check.?back 後河牌", study.text):
         return False
-    if clip["key"] == "barrel-plan" and re.search(r"翻牌.*(?:沒|不|未).{0,3}(?:c.?bet|下注|打)|過回|check.?back", study.text):
+    if key == "barrel-plan" and tags & {"delayed-c-bet", "probe-bet"}:
+        return False
+    if key == "barrel-plan" and re.search(r"翻牌.*(?:沒|不|未).{0,3}(?:c.?bet|下注|打)|過回|check.?back", study.text):
         return False
     if "probe-bet" in available and re.search(
         r"兩個盲(?:都)?跟|被跟|翻牌.*(?:跟注|跟了|我跟(?!他|對手|對方)|call).*轉牌|(?:轉牌|turn)(?:(?!翻牌).)*(?:再過|我過|過牌後|面對|對手先|他先|他下注|被下注|check.*bet)", study.text
     ):
         return False
-    if clip["key"] == "turn-xr" and re.search(
+    if key == "turn-xr" and re.search(
         r"繼續開|我.*打第[二2]槍|(?:我|先看)的?第二槍|第二槍(?:怎麼|要)打|should i barrel|雙花|兩門同花|two flush", study.text
     ):
         return False
@@ -148,7 +191,7 @@ def _compatible(clip, study):
     if clip["key"] in {"iso-size", "overlimp"} and "blind-vs-blind" in tags:
         return False
     if key in {"sb-limp", "bb-isolate"}:
-        if tags & {"icm", "bubble", "final-table"} or re.search(
+        if tags & {"icm", "bubble", "final-table", "turn", "river"} or re.search(
             r"\bitm\b(?!\s*很遠)|已進錢圈|進圈後|有獎金跳|單挑|最後兩(?:個)?人|heads.?up|\bhu\b", study.text
         ):
             return False
@@ -184,6 +227,12 @@ def _rank(study: StudyQuery):
         if not _compatible(clip, study):
             continue
         available = set(clip["tags"])
+        if clip["key"] == "multi" and "squeeze" in tags and re.search(r"同花連[張牌]|suited connectors?", text):
+            continue
+        if clip["key"] == "bubble-cover" and not tags & {"bubble", "icm", "risk-premium", "covered", "covering"}:
+            continue
+        if clip["key"] == "bvb" and "blind-vs-blind" not in tags:
+            continue
         if topic or "pot-geometry" in available or ("pot-odds" in available and "pko" not in available):
             if topic == clip["key"]:
                 _, point = _best(topic, compact, words)
@@ -200,6 +249,10 @@ def _rank(study: StudyQuery):
             continue
         common = tags & available
         relevance, point = _best(clip["key"], compact, words)
+        if clip["key"] == "turn-xr" and not (
+            tags & {"double-barrel", "check-raise"} or ("turn" in tags and re.search(r"加注|全下|raise|shove", text))
+        ):
+            continue
         if clip["key"] == "wrong-size" and not tags & {"off-tree", "3bet", "3bet-pot"}:
             continue
         if relevance < 3.25 and not common & (STRONG | CONTEXT | {"risk-premium", "isolation", "blockers"}):
@@ -223,11 +276,13 @@ def _principles(study: StudyQuery):
 def _diagnostic(key, text):
     """Specific questions take precedence over other topics in the same request."""
     if key == "sandwich":
-        return bool(re.search("夾|後面還|後位還|身後還", text))
+        return 2 if re.search("夾|(?:後面|後位|身後).{0,7}(?:還|沒|能)", text) else 0
     if key == "mix-coverage":
         return bool(re.search("保護.{0,10}過牌範圍", text))
     if key == "sb-limp":
         return bool(re.search("補齊|補半|limp", text))
+    if key in {"thin-value", "mdf"}:
+        return 2
     if key == "randomize":
         return bool(re.search("抽|亂數|rng", text))
     if key == "semi-bluff":
@@ -260,6 +315,8 @@ _DEMONSTRATIONS = {
 
 
 def _specific_example(study, method, example):
+    if method == "overbet" and example == "pot-odds-river":
+        return bool(study.tags & {"bluff-catching", "bluff-ratio"})
     if method == "stage-pressure" and example == "risk":
         return bool(re.search("第二|領先|大碼|第一|chip leader|second|最大籌碼", study.text))
     if method == "stage-pressure" and example == "bubble-cover":
@@ -267,15 +324,36 @@ def _specific_example(study, method, example):
     return example in _DEMONSTRATIONS.get(method, ())
 
 
+_TITLES = {
+    point["concept"]: video_lesson(clip, point)
+    for clip in VIDEOS for point in KNOWLEDGE[clip["key"]]
+}
+
+
+def titled_lesson(query: str) -> dict | None:
+    """An exact editorial title can mention a range or frequency without requesting solver data."""
+    title = query.strip()
+    return _TITLES.get(title) or library().titles.get(title)
+
+
 def search_videos(
     query: str, game_format: str = "", limit: int = 3, *, concept: str | None = None,
 ) -> list[dict]:
-    if not 1 <= len(query.strip()) <= 160 or game_format not in ("", "cash", "mtt") or not 1 <= limit <= 3:
+    if not 1 <= len(query.strip()) <= 160 or (game_format and game_format not in VIDEO_GAMES) or not 1 <= limit <= 3:
         raise ValueError("Invalid study video search")
+    if chapter := titled_lesson(query):
+        # A title about changing formats can name both cash and MTT. The
+        # caller's explicit format must still match the editorial scope.
+        games = {game_format} if game_format else game_formats(normalize_question(query), "")
+        if games == {"mtt", "cash"}:
+            games = set()
+        if len(games) > 1 or not compatible_game(chapter["game_format"], next(iter(games), "")):
+            return []
+        return [chapter] if concept in (None, chapter["id"], chapter["concept"]) else []
     study = parse_query(query, game_format)
     if not study:
         return []
-    if concept is not None:
+    if concept is not None and "@" not in concept:
         return [
             video_lesson(clip, point)
             for clip in VIDEOS for point in KNOWLEDGE[clip["key"]]
@@ -287,7 +365,15 @@ def search_videos(
     if methods and examples and examples[0][0] >= 1:
         if _specific_example(study, methods[0][1]["key"], examples[0][1]["key"]):
             ranked = examples
-    return [video_lesson(clip, point) for _, clip, point in ranked[:limit]]
+    # A supplied chapter id must be a candidate for *this* question. Never
+    # trust the caller to carry over the original subject or game format.
+    count = 3 if concept is not None else limit
+    choices = [video_lesson(clip, point) for _, clip, point in ranked[:count]]
+    if len(choices) < count:
+        choices.extend(library().find(study, count - len(choices)))
+    if concept is not None:
+        return [match for match in choices if match["id"] == concept]
+    return choices
 
 
 def video_reference(lesson: dict) -> str:
@@ -311,7 +397,7 @@ def video_note(query: str, game_format: str = "") -> tuple[str, str] | None:
 
 def lesson_text(lesson: dict, *, exercise=False) -> str:
     parts = [lesson["takeaway"], "怎麼用　" + lesson["application"],
-             "片中示範　" + lesson["example"] + "\n" + lesson["boundary"]]
+             "適用界線　" + lesson["boundary"], "片中示範　" + lesson["example"]]
     if exercise and lesson.get("exercise"):
         parts.append("教練另擬　" + lesson["exercise"])
     return "\n\n".join(parts)
@@ -322,4 +408,4 @@ def is_video_reference(url: str) -> bool:
     return any(
         url == _reference_url(clip, point["at_sec"])
         for clip in VIDEOS for point in KNOWLEDGE[clip["key"]]
-    )
+    ) or url in library().urls

@@ -63,6 +63,12 @@ def rollout(tmp_path, monkeypatch):
     (tmp_path / "entry.py").write_text("pass")
     (tmp_path / "database.js").write_text("pass")
     (tmp_path / ".game_modes_cache.json").write_text('[{"name":"test","game_modes":[]}]')
+    (tmp_path / "src/strategy").mkdir(parents=True)
+    (tmp_path / "src/strategy/video_sources.json").write_text("{}")
+    (tmp_path / "src/strategy/video_lessons.jsonl").write_text(json.dumps({
+        "concept": "study-material", "context": "sample", "tags": ["flop"],
+        "takeaway": "sample", "terms": ["my search phrase"],
+    }))
     (tmp_path / "src/training").mkdir(parents=True)
     (tmp_path / "src/training/daily_topics.json").write_text("{}")
     (tmp_path / ".env.mcp").write_text(f"""APW_ALLOWED_TELEGRAM_ID=42
@@ -180,11 +186,15 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                     assert bindings[field]["type"] == "secret_text"
                 assert not ({"BOT_TOKEN","APW_ORIGIN_KEY","GTOW_SYNC_PEPPER","SUPABASE_CONN","OPENAI_API_KEY"} & bindings.keys())
             if request.method == "PUT" and request.url.path.endswith("/apw-ranges"):
+                assert b"video_search.json" not in request.read() and b"study-material" not in request.read()
                 assert not metadata.get("placement")
                 assert bindings["APW_HAND_KEY"]["type"] == "secret_text"
                 assert not ({"BOT_TOKEN","SUPABASE_SERVICE_ROLE_KEY","OPENAI_API_KEY"} & bindings.keys())
             if request.method == "PUT" and request.url.path.endswith("/apw-hands"):
                 assert b"src/solver/_catalog.py" in request.read()
+                assert b"src/strategy/video_sources.json" in request.read()
+                assert b"src/strategy/video_search.json" in request.read() and b"study-material" in request.read()
+                assert b"my search phrase" not in request.read()
                 assert metadata["placement"] == {"region": "aws:ap-northeast-2"}
                 assert bindings["SQL"]["service"] == "apw-db"
                 assert bindings["RANGES"]["service"] == "apw-ranges"

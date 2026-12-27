@@ -16,13 +16,14 @@ type ArticleFilters={
 };
 type Catalog={
   instructions:string;
+  inPlay?:string;
   serverInfo:object;
   protocolVersions:string[];
   tools:{name:string}[];
   resources:{uri:string,mimeType?:string}[];
   contents:Record<string,string>;
-  guide:{workflows?:object};
-  strategy?:{tool:{name:string,inputSchema:{properties:ArticleFilters}},video:{name:string},workflows:object};
+  guide:Record<string,object>;
+  strategy?:{tool:{name:string,inputSchema:{properties:ArticleFilters}},video:{name:string}};
   nodeTools?:string[];
 };
 type Id=number|string;
@@ -210,10 +211,18 @@ async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,c
 
 async function runTool(id:Id,name:string,args:Record<string,unknown>,uid:number,env:Env,catalog:Catalog) {
   const {strategy,guide}=catalog;
+  const text=(name===strategy?.tool.name||name===strategy?.video.name)?args.query:
+    (name==='parse_hand_text'||name==='analyze_text_hand')?args.text:undefined;
+  if (catalog.inPlay && typeof text==='string' && new RegExp(catalog.inPlay,'i').test(text))
+    return toolOutput('Post-session study only. Finish the hand before requesting a review.');
   if (strategy?.tool.name===name)
     return searchArticles(id,args,env,uid,strategy.tool.inputSchema.properties);
-  if (name==='get_coaching_guide') return toolOutput(strategy?
-    {...guide,workflows:{...guide.workflows,...strategy.workflows}}:guide);
+  if (name==='get_coaching_guide') {
+    const key=args.workflow===undefined?'overview':args.workflow;
+    if (typeof key!=='string'||!Object.hasOwn(guide,key))
+      return toolOutput('Unknown workflow. Call get_coaching_guide with no arguments for available names.');
+    return toolOutput(guide[key]);
+  }
   let service=env.HANDS;
   let url='https://hands.internal/run';
   let access:Awaited<ReturnType<typeof current>>|''='';

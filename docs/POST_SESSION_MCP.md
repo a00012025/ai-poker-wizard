@@ -10,7 +10,7 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 
 ## 錯誤判讀與工具入口
 
-正式 HTTP 與本機 FastMCP 提供以下 21 個工具。Telegram 教練的初次分析與追問共用其中 19 個，未開放文章和影片搜尋工具。登入、探索與讀取資源在工具呼叫前處理。
+正式 HTTP 與本機 FastMCP 提供以下 21 個工具。Telegram 教練可用其中 19 個，影片配對由教練程式在本機執行。登入、探索與讀取資源在工具呼叫前處理。
 
 - **連線與授權**　正式入口的 HTTP 401 請重新連接 MCP 並用 Telegram 登入。若已能呼叫工具，卻收到 GTO Wizard 同步提示，請確認本人已登入、Extension 已配對並完成同步。指定解樹的 `access_denied` 還需核對訂閱涵蓋範圍。
 - **協定**　呼叫 `initialize` 取得支援版本，使用 `tools/list` 的工具名稱與輸入規格、`resources/list` 的 URI。正式入口只接受 POST，`Content-Type` 與 `Accept` 應含 `application/json`，JSON 本文上限 32 KiB。
@@ -19,20 +19,28 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 
 | 入口 | 遇到問題時的檢查方式 |
 |---|---|
-| `get_coaching_guide` | 不需 GTOW，先確認 MCP 授權及工具清單。 |
+| `get_coaching_guide` | 不帶參數先看流程名稱和工具順序。用 `workflow` 取一頁，例如 `strategy_videos`、`spot_fields` 或 `evidence`。不需 GTOW。 |
 | `search_strategy_articles` | 提供關鍵字或標準標籤，核對賽制、來源和筆數。若 `semantic_available=false`，說明只做關鍵字或條件搜尋。 |
-| `search_strategy_videos` | 用中英文提問，搭配 `game_format` 限定賽制。核對片段的情境、時間與驗證範圍。`no_results` 表示試點索引沒有合適片段。 |
+| `search_strategy_videos` | 用中英文提問，搭配 `game_format` 限定賽制。核對片段的情境、時間與驗證範圍。`no_results` 表示該問題未找到合適片段。 |
 | `parse_hand_text`、`validate_hand` | 每次提交一手，核對 `refusal`、`validation_hard` 或 `validation.hard`，修正行動與籌碼矛盾。 |
 | `evaluate_hand` | 翻牌後提供兩張有花色的底牌及完整牌面。分類結果不代表勝率。 |
 | `analyze_text_hand`、`analyze_structured_hand` | 檢查文字分析的 `grading_status` 與 `solver_coverage`，結構化分析若為 `ungraded`，先核對籌碼和解樹。 |
-| `query_hand_decision` | 用原始解析結果，依街道從 1 數 Hero 的行動，核對 `available_decisions` 及 `followup_spot`。 |
+| `query_hand_decision` | 用原始解析結果，依街道從 1 數 Hero 的行動，核對 `available_decisions` 及 `followup_spot`。給定 `hand` 時保留節點策略、指定手牌與可用的花色比較。需要完整範圍時加 `include_ranges=true`，或省略 `hand`。 |
 | `resolve_icm_spot`、`query_icm_pressure` | 確認賽段、座位、籌碼順序。缺配對時查看 `missing_pairs`，不要補推壓力值。 |
 | `search_solver_solutions` | 核對桌型與格式。ChipEV 省略賽段、參賽人數與賽事篩選，無結果時放寬選填條件。 |
 | `normalize_preflop_node` | 核對座位。首入情境和明確的先前行動只能選一種。 |
 | `query_next_actions`、`advance_solver_node` | 確認街道與牌面吻合，取可用行動，再指定行動代碼、bb 尺寸或底池比例其中之一。 |
-| `query_spot_solution`、`query_range_chart` | 檢查解樹、行動線與底牌。圖像無法載入可查文字策略，無解時不可沿用上一張圖。 |
+| `query_spot_solution`、`query_range_chart` | 給定 `hand` 時，文字工具保留節點策略、指定手牌與可用的花色比較。需要完整範圍時加 `include_ranges=true`，或省略 `hand`。圖像無法載入可查文字策略，無解時不可沿用上一張圖。 |
 | `compare_action_ev`、`compare_solver_spots` | 使用可用行動代碼。逐列核對結果與單手狀態，缺資料時不推論 EV 差。 |
 | `query_range_breakdown`、`query_aggregate_report` | 核對街道、分組與可用篩選值。先查未篩選結果，再逐步限縮。 |
+
+### 控制每回合的資料量
+
+公開端的 `tools/list` 保留所有 21 個工具及型別約束，客戶端可將註冊表留在模型外。優先提供工具名稱和用途，在選定流程後才載入對應參數。支援結構化輸出的客戶端只送 `structuredContent` 給模型，保留 `content` 供相容或顯示用。另有圖片、圖表等非重複內容時按需求提供。若客戶端每輪送出整份工具清單，仍會付出這部分 token。
+
+第一方教練先取出本次身分能用的工具，再從中選出指南、常用查詢和問題指定的操作。查看一頁指南會開放該流程的工具，僅限本次問答。私人紀錄和已儲存手牌另依使用者身分與本輪需求處理。若只問一般概念，不把舊手牌的範圍表送入教材選擇。下輪可依最近對話找回相關求解流程，不能因此取用其他人的資料。
+
+`get_coaching_guide` 的預設回覆只列工作流程及工具名。先判斷是否需要額外說明，再請求單一頁面。影片用 `{"workflow":"strategy_videos"}`，查節點欄位用 `{"workflow":"spot_fields"}`，核對求解狀態與可採用的證據用 `{"workflow":"evidence"}`。用預設值或 `overview` 取得最新清單。
 
 ## 正式流量與回退
 
@@ -40,27 +48,36 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 
 `search_strategy_articles`、`search_strategy_videos`、`normalize_preflop_node`、`parse_hand_text`、`evaluate_hand`、`validate_hand` 與 `resolve_icm_spot` 無需 GTOW 授權；其餘 solver 工具需本人尚未過期的 access，到期由 Chrome Extension 重新同步。Python Worker 依賴鎖定在 `cloudflare/pylock.toml`，升級相容日期時以 `pywrangler sync` 更新並重播案例。保留 `mcp.ai-poker-wizard.app` 的代理 DNS 與 zone route，不將 Bearer token 轉送外部來源；回退依[故障與回退](PRODUCTION.md#故障與回退)還原相容 Worker 版本。
 
+## 按需取得證據
+
+外部 MCP 用戶端透過 `tools/list` 取得完整型別與參數限制。知道工具名就直接呼叫。有工具搜尋能力的用戶端可先讓模型看工具名與用途，再按需載入輸入規格。服務端無法決定外部用戶端每輪送入模型的內容。
+
+- 不確定入口時，呼叫 `get_coaching_guide` 取得工作流程和工具名的對應。提供 `workflow` 後才會回這條流程的輸入方式與判讀步驟，例如 `strategy_videos`、`completed_hand` 或 `decision_research`。
+- 需要確認評分限制時選 `evidence`。手動組節點前可查 `spot_fields`。已有求解器回傳的節點時，完整複製 `spot` 並保留 `mode_id`。
+- Telegram 教練平常只收到五個 MCP 工具，含指南、查節點、查已打決策、查下一步和驗證牌型。明確要求報表、ICM 壓力或動作 EV 時才載入相應工具。成功讀取特定流程後，下一輪可用該流程的工具，限本次問答和既有權限。個人帳本等問題由獲授權的本機工具處理。
+- 偵測到明確的局中求助時停止。外部用戶端也須獨立判斷，僅憑一個結構化節點無法得知對局是否已結束。
+
 ## 影片教學
 
 已驗證的使用者可透過 `search_strategy_videos` 研究賽後問題，無須 GTOW 登入。本機 FastMCP 與私有 Python Worker `apw-hands` 共用[概念搜尋](../src/strategy/videos.py)。這個工具本身只查本機索引，不讀取牌譜、資料庫或外部模型。
 
 先分開使用者的兩種需求。查本手的策略、頻率、行動差值，或問為何這個組合這樣打，都直接用求解器。另問能移用到下次的判斷方法時，先保留本手答案，只查通用問題。局中、等待學員作答、只查個人統計或已拒絕教材時略過影片。
 
-客戶端讀 `get_coaching_guide.workflows.strategy_videos[0].catalog`。每筆有賽制、情境、概念名和 `kind`，`method` 是可套用的分析方法，`example` 是有特定行動者、街道與行動線的示例。核對條件後將完整名稱放入 `concept`。省略時由本機按問句排序。`query` 限 1 至 160 字的非空白問題，只寫必要的情境，勿傳原始手牌、個資或憑證。另可填 `game_format`（`cash` 或 `mtt`）和 `limit`（整數 1 至 3，預設 3）。情境衝突或無適用素材就略過，收到 `no_results` 時不要猜來源。
+用戶端只傳一個學習問題。可將口語整理成中英文撲克術語，保留賽制、誰做決定、街道、前序行動與待比較的選項。保留不確定的條件，勿自行補牌面或假設答案。`query` 限 1 至 160 字，勿傳原始手牌、個資或憑證。已知賽制時填 `game_format`（`cash`、`mtt`、`sng`、`spins` 或 `plo`）。第一次只取得候選的 `id`、概念和適用情境，`limit` 為整數 1 至 3，預設 3。
 
 ```json
-{"name":"search_strategy_videos","arguments":{"query":"怎麼只練兩個選項 EV 接近的題目？","concept":"練習期望值接近的決策","limit":1}}
+{"name":"search_strategy_videos","arguments":{"query":"怎麼只練兩個選項 EV 接近的題目？"}}
 ```
 
-另一例可問如何量化保護收益。
+比對賽制、角色、街道與行動線，保留原問題與賽制，把選中的 `id` 放進 `concept` 再取一段。若 `id` 不在該問題的前三筆，回傳 `no_results`。收不到合適教材就略過，勿反覆搜尋或猜來源。
 
 ```json
-{"name":"search_strategy_videos","arguments":{"query":"如何量化下注讓對手放棄多少反超機會？","concept":"棄牌帶來的權益剝奪","limit":1}}
+{"name":"search_strategy_videos","arguments":{"query":"怎麼只練兩個選項 EV 接近的題目？","concept":"trainer@418"}}
 ```
 
-先獨立回答。若仍缺一個直接有用的判準、對照或驗算，才按 `context` 核對條件，從 `takeaway` 和 `application` 補上至多 125 字，說明 `boundary`。原答已完整就不附。明確索取教學時可展開方法與 `example` 片中實例。`exercise` 是教練另擬的練習。實際複盤與訓練須先取得玩家思路並核對求解器，不能用教材推斷本手的行動、頻率或期望值。
+先用題目的選項與數字獨立作答。核對 `context` 後，只補一個原答缺少的判準或檢查步驟，說明 `boundary`。第二次回覆預設包含 `takeaway`、`application` 和精確來源，原答已完整就不附。若指定要示範或出題，在第二次直接加上 `include_example=true`，一次取回 `example` 片中實例與可用的 `exercise` 教練另擬練習。舊版以候選的完整概念標題指定 `concept` 時仍可取得完整段落。實際複盤與訓練須先取得玩家思路並核對求解器，不能用教材推斷本手的行動、頻率或期望值。
 
-只在真正用到教材時，於回答末尾附一段可選原片，使用 `title`、`at_sec` 至 `end_sec` 和 `reference_url`。第一題跳到 [06:58–07:34](https://www.youtube.com/watch?v=dJoqBaRrZxg&t=418s)，第二題跳到 [39:45–41:19](https://www.youtube.com/watch?v=dVZ1CdESSTw&t=2385s)。`start_sec` 與 `url` 指較長段落的起點，第一題會提早到 04:04。`seek_supported=false` 時標記手動跳轉，原站可能需要登入。[分流、選材與回答實驗](evals/video-methods.md)
+只在真正用到教材時，於回答末尾附一段可選原片，使用 `title`、`at_sec` 至 `end_sec` 和 `reference_url`。上例跳到 [06:58–07:34](https://www.youtube.com/watch?v=dJoqBaRrZxg&t=418s)。另一例「如何量化下注讓對手放棄多少反超機會」可取 `protection@2385`，跳到 [39:45–41:19](https://www.youtube.com/watch?v=dVZ1CdESSTw&t=2385s)。完整段落另含 `start_sec` 與 `url`，兩者指較長章節的起點，練習題那支會提早到 04:04。`seek_supported=false` 時標記手動跳轉，原站可能需要登入。[全庫濾選、檢索與回答實驗](evals/video-library.md)
 
 ## 策略文章索引
 
@@ -87,7 +104,7 @@ uv run --no-project --python 3.12 --with-requirements requirements-strategy.txt 
 
 ## 工具與研究邊界
 
-每段對話先呼叫 `get_coaching_guide`（[工具實作](../src/post_session_mcp.py)、[研究流程](../src/post_session/study_tools.py)），各工具參數與輸出細節以已註冊的輸入規格與指南為準。
+需要流程說明時才呼叫 `get_coaching_guide`（[工具實作](../src/post_session_mcp.py)、[研究流程](../src/post_session/study_tools.py)），各工具參數與輸出細節以已註冊的輸入規格與指南為準。
 
 - **實戰手牌**：先走 `analyze_text_hand`，核對 `grading_status` 與逐決策 `solver_coverage`（`status=ok` 僅表示解析成功），保留近似說明且不臆測未評分節點。ICM 先確認階段並用 `resolve_icm_spot` 配對籌碼。
 - **原生桌型、ICM／PKO 與節點比較**：HU 與 3–9 人桌先用 `search_solver_solutions`，原樣傳遞含 `mode_id` 的 `spot` 並按原生 `positions` 走節點，不補八人桌；搭配 `query_icm_pressure`、`compare_action_ev`、`query_range_breakdown` 與 `compare_solver_spots` 做局部與跨樹研究，實戰判定沿用原始評分。

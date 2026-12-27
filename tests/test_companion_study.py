@@ -18,6 +18,15 @@ def test_require_recall_before_any_provider_access(path, body):
         asyncio.run(study.handle(None, 41, path, body))
 
 
+@pytest.mark.parametrize("field", ["text", "answer", "question"])
+def test_stop_before_restoring_credentials_for_an_active_decision(field):
+    body = dict(text="CO 25bb AhKh", answer="我會過牌", question="有什麼建議？")
+    body[field] += " 現在輪到我"
+    path = "/study/followup" if field == "question" else "/study/analyze"
+    with pytest.raises(InputError, match="完成牌局"):
+        asyncio.run(study.handle(None, 41, path, body))
+
+
 def test_same_street_unavailable_node_does_not_shift_combo_evs_or_hide_icm_fallback():
     def values(n):
         rows = [0.] * 169
@@ -77,8 +86,10 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
                 hero_hand="AsQs", effective_bb=25, preflop_actions="F-F-F-F-F-F-F", streets=[])
 
     requests = []
-    monkeypatch.setitem(sys.modules, "_tools", SimpleNamespace(
-        TOOLS=[{"name": "get_coaching_guide", "description": "guide", "inputSchema": {"type": "object"}}], GUIDE="guide"))
+    monkeypatch.setitem(sys.modules, "_tools", SimpleNamespace(TOOLS=[
+        {"name": name, "description": name, "inputSchema": {"type": "object"}}
+        for name in ("get_coaching_guide", "query_range_chart")
+    ]))
     offered = set()
 
     async def provider(self, payload):
@@ -103,14 +114,17 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
 
     monkeypatch.setattr(Services, "openai", provider)
     monkeypatch.setattr(Provider, "solve", solve)
-    body = {"text": "25bb CO AsQs fold", "answer": "我選擇棄牌", "question": "有什麼建議？"}
+    body = {"text": "25bb CO AsQs fold", "answer": "我看教學影片裡的範圍圖選擇棄牌", "question": "有什麼建議？"}
     event = {"uid": 42, "path": f"study/{operation}", "body": {**body, "user_id": 9},
              "access": {"token": "paired"}}
     status, data = asyncio.run(dispatch(event, None, SimpleNamespace(APW_ALLOWED_TELEGRAM_ID="999")))
     assert status == 200
     assert "get_coaching_guide" in offered
+    assert "query_range_chart" not in offered
     response = data["result"]
     assert any(body["answer"] in request for request in requests)
+    if operation == "followup":
+        assert any("AsQs" in request and "followup_spot" in request for request in requests)
     assert any(body["question"] in request for request in requests) == (operation == "followup")
     assert data["usage"]["chat_id"] == 42
     assert "解讀" in response["summary"]

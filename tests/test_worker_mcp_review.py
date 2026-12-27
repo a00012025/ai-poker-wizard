@@ -11,6 +11,14 @@ from src.post_session import worker_nodes
 from src.worker_nodes import dispatch
 
 
+@pytest.mark.parametrize("name", ["parse_hand_text", "analyze_text_hand"])
+def test_worker_blocks_pending_play_before_sending_text_to_a_provider(name):
+    from src.post_session.argument_errors import ToolHint
+
+    with pytest.raises(ToolHint, match="Finish the hand"):
+        worker_nodes.call(name, 17, {"text": "我正在打這手，幫我看能不能跟推。"})
+
+
 def test_parse_worker_runs_shorthand_without_provider_or_owner_credentials():
     async def offline(*args, **kwargs):
         pytest.fail("deterministic hand leaked to provider")

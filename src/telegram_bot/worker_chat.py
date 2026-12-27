@@ -4,9 +4,12 @@ import logging
 
 from src.gtow.api import current_identity, has_scoped_transport
 from src.poker_session import PokerSession
+from src.post_session.eligibility import FINISH_HAND, in_play
+from src.strategy.learning_goal import standalone_topic
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 from src.telegram_bot import hand_buttons, state
-from src.telegram_bot.delivery import _alongside_reply, _send_reply
+from src.telegram_bot.delivery import _alongside_reply, _send_range_charts, _send_reply
+from src.telegram_bot.transport import Chat, Telegram
 from src.telegram_bot.worker_store import ChatStore
 
 
@@ -15,8 +18,10 @@ class _Replies:
     _build_gto_solution_url = hand_buttons._build_gto_solution_url
     log = logging.getLogger("worker.telegram")
 
-    def __init__(self, uid, session, tg):
-        self.uid, self.session_manager, self.tg = uid, session, tg
+    def __init__(self, target, session, tg):
+        self.chat = Chat(Telegram(tg), target)
+        self.uid, self.session_manager, self.tg = self.chat.id, session, tg
+        session.coach_charts = {}
         self.status_id = None
         self.sent_summary = False
 
@@ -46,14 +51,21 @@ class _Replies:
         self.sent_summary = True
         await self.status()
 
-    async def final(self, response, photo):
-        if photo:
+    async def final(self, response, photo, text):
+        standalone = not photo and standalone_topic(text)
+        if standalone:
+            markup = None
+        elif photo:
             markup = self._build_followup_markup(self.uid, include_gto_link=not self.sent_summary)
         else:
             response, markup = hand_buttons._finalize_followups(
                 self, self.uid, response, include_gto_link=not self.sent_summary)
         await _send_reply(self.send, response, self.log, "coach", markup)
         await self.status()
+        if self.uid in self.session_manager.coach_charts or self.uid in self.session_manager.pending_images:
+            await _send_range_charts(
+                self.session_manager, self.chat, self.log, "coach", requested_only=bool(standalone),
+            )
 
 
 async def chat(uid, body, client, tg, *, pool, coach=None):
@@ -78,7 +90,10 @@ async def chat(uid, body, client, tg, *, pool, coach=None):
     if live or resend or session.pending_images:
         return {"fallback": True}
 
-    replies = _Replies(uid, session, tg)
+    replies = _Replies(target, session, tg)
+    if in_play(msg.get("caption") if photo else text):
+        await replies.send(FINISH_HAND)
+        return {"state": body.get("state")}
     checkpoint = session.history_checkpoint(uid)
     try:
         log = store.log_message(uid, "photo" if photo else "text")
@@ -93,7 +108,7 @@ async def chat(uid, body, client, tg, *, pool, coach=None):
                 answer = await session.send_message(uid, text, on_status=replies.status, **common)
             if not answer or not answer.strip():
                 raise ValueError("No reply")
-            await replies.final(answer, bool(photo))
+            await replies.final(answer, bool(photo), text)
     except Exception as exc:
         session.restore_history(uid, checkpoint)
         await replies.status()

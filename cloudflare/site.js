@@ -147,7 +147,7 @@ const home = `
       <div><p>在電腦安裝擴充功能，用 Telegram 配對，即可從每日課表或自己的手牌建立練習。</p><a href="#install">查看安裝指南 ↓</a></div>
     </details>
     <details name="portal"><summary><span aria-hidden="true"><svg viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="12" ry="17"/><ellipse cx="20" cy="20" rx="8" ry="14"/><path d="M20 11L21 18L26 20L21 22L20 29L19 22L14 20L19 18Z M4 18V22 M36 18V22 M5 20H9 M31 20H35"/></svg></span>ChatGPT 與 Claude · MCP</summary>
-      <div><p>連接 20 個唯讀工具。用 Telegram 授權就能搜尋教材，另行配對後可查解庫。個人實戰統計與課表請在 Telegram 查看。</p><a href="#mcp">設定 MCP ↓</a></div>
+      <div><p>透過唯讀 MCP 連接教練服務。用 Telegram 授權就能搜尋教材，另行配對後可查解庫。個人實戰統計與課表請在 Telegram 查看。</p><a href="#mcp">設定 MCP ↓</a></div>
     </details>
   </div>
 </section>
@@ -177,7 +177,8 @@ const home = `
     </details>
     <details open><summary>傳這句話測試連線</summary>
       <div>
-        <blockquote>請用 AI Poker Wizard 的 get_coaching_guide 讀取教練指南，再幫我找翻牌圈持續下注的策略文章。</blockquote><button hidden>複製提問</button>
+        <p>查單手牌時先用解庫。想學原理時可直接搜尋影片，遇到不熟的流程再用 <code>get_coaching_guide</code> 查該項說明。</p>
+        <blockquote>請用 AI Poker Wizard 的 search_strategy_videos 找一個適合的例子，教我賽後怎麼判斷擠壓全下的阻擋牌。先說明怎麼用、哪些條件下不適用，最後才附原片時間。</blockquote><button hidden>複製提問</button>
         <a href="/support">連線疑難排解 →</a>
       </div>
     </details>

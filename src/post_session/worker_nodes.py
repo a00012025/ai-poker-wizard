@@ -9,6 +9,7 @@ from pydantic import Field, ValidationError, validate_call
 from src.live.flow import process_batch
 from src.live.parser import parse_block, worker_responses
 from src.post_session.argument_errors import UNKNOWN_TOOL_HINT, ToolHint, argument_error
+from src.post_session.eligibility import POST_SESSION_ONLY, in_play
 from src.post_session.solver_hints import guided
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.aggregate_report import FlopFilters, Group
@@ -42,11 +43,15 @@ class NodeTools:
         self, spot: SpotQuery,
         hand: Annotated[str, Field(
             min_length=2, max_length=4,
-            description="Optional hand class (22, A2s, A7o) or exact two cards (Kh8s). Full action-by-hand range is returned either way; exact cards select combo strategy when available.",
+            description="Hand class (22, A2s, A7o) or exact two cards (Kh8s).",
         )] | None = None,
+        include_ranges: bool = False,
     ) -> dict[str, Any]:
-        """Get native HU to 9-handed strategy using search_solver_solutions spot unchanged. Get all action sizes, overall frequencies, compressed ranges, action_ranges, and optional hand strategy at a solver node. For a played hand, pass solver_coverage.solver_spot and hand: raw bet sizes differ from provider codes and cause false no_solution. Keep the coverage node's depth and sizing approximation when explaining this result. For BTN 20bb first-in open-shove range, set spot.effective_bb=20 and spot.first_in_position=BTN. status=offrange means this exact combo has no strategy at this node; the overall range remains available."""
-        result = self.source.strategy(self.owner(), spot, hand)
+        """Look up one action mix or text range. Copy solver_spot unchanged.
+        For unopened chip EV use spot={"first_in_position":"BTN","effective_bb":20}.
+        Pass hand for one combo with suit comparisons. Omit hand or use include_ranges=true for all classes.
+        Retain coverage and size proxies. Offrange has no combo verdict."""
+        result = self.source.strategy(self.owner(), spot, hand, include_ranges=hand is None or include_ranges)
         if self.log:
             self.log("query_spot_solution", spot, result)
         return guided(result)
@@ -58,7 +63,9 @@ class NodeTools:
         bet_size_bb: float | None = None,
         pot_fraction: float | None = None,
     ) -> dict[str, Any]:
-        """Follow a real solver branch. First lists available actions at spot, then returns the next queryable spot using exactly one of action_code, bet_size_bb, or pot_fraction. Use this before asking about a hypothetical bet size; it snaps to the closest available size and reports the approximation. The returned spot can be sent to query_spot_solution, query_next_actions, or query_range_chart."""
+        """Advance a real branch on the named street. Choose exactly one of action_code, bet_size_bb or
+        pot_fraction (a proportion, so half pot is 0.5). Returns the closest size, the approximation
+        and the next spot for query_spot_solution, query_next_actions or query_range_chart."""
         board_street = {0: "preflop", 3: "flop", 4: "turn", 5: "river"}[len(spot.board) // 2]
         if street != board_street:
             return {"status": "invalid_request", "reason": f"Board implies street={board_street}. Check street or correct spot.board."}
@@ -83,7 +90,9 @@ class NodeTools:
         first_in: bool = False,
         solution_size: Literal["multi", "single"] = "multi",
     ) -> dict[str, Any]:
-        """Map a 2-8 player tournament preflop decision to the 8-seat solver tree. For an unopened position set first_in=true; otherwise give the physical-table preflop action prefix. Returns a queryable spot and explicit seat-padding notes. Use the full-hand analyzer for 9-handed or multiway postflop spots."""
+        """Map physical preflop seats or actions to an eight-seat tournament tree with padding notes.
+        For 2–8 players supply first_in=true or a physical action prefix. For ordinary eight-handed
+        strategy, charts or comparisons use the respective tool directly with spot.first_in_position."""
         self.owner()
         if solution_size == "single" and not supports_single_size({"players_at_table": players_at_table}):
             return {"status": "unsupported_solution", "reason": "Single size requires a non-HU tournament chip-EV hand."}
@@ -111,7 +120,11 @@ class NodeTools:
         self, spot: SpotQuery, action: str, compare_to: str = "best", hand: str | None = None,
         limit: Annotated[int, Field(ge=1, le=20)] = 12,
     ) -> dict[str, Any]:
-        """Compare solver action codes at one decision (e.g. R1.8 vs X). Use a class, exact combo or omit hand for the range. delta_ev = action minus reference. simplification_cost = reach-weighted raw best minus action before limiting rows. EV is in solver-native units. Raw best includes noisy zero-frequency actions. Fixed-strategy research only, never grade a played hand from this."""
+        """For two named actions set action to the first code and compare_to to the second.
+        Use best only when requested. Supply a class or exact combo, or omit hand for the range.
+        delta_ev = action minus reference. simplification_cost is reach-weighted raw best minus
+        action before limiting rows. Raw best includes noisy zero-frequency actions.
+        EV uses solver-native units. Fixed-strategy research only. Never grade a played hand from this."""
         result = self.source.study(
             self.owner(), spot, action_ev.compare_action_ev, action=action,
             compare_to=compare_to, hand=hand, limit=limit)
@@ -131,7 +144,12 @@ class NodeTools:
         self, spots: Annotated[list[SpotQuery], Field(min_length=2, max_length=6)],
         hand: str | None = None,
     ) -> dict[str, Any]:
-        """Compare 2–6 scenarios, optionally for one hand. For depth sweeps repeat the line with different effective_bb. For native tables, ICM or different trees use separate search_solver_solutions roots and native lines. Numeric raises snap in bb at each branch. Compare players hand_categories shares and optional hand.status separately. RAI stays all-in. Read ordered rows, failures, actual sizes, positions, pot and remaining_spr. Avoid cross-format EV subtraction and causal claims."""
+        """Compare 2–6 scenarios, e.g. {"spots":[{"effective_bb":15,"first_in_position":"CO"},{"effective_bb":40,"first_in_position":"CO"}],"hand":"A7s"}.
+        Omit unknown fields.
+        For native tables or tournament comparisons use separate search_solver_solutions roots.
+        Keep RAI all-in.
+        Check ordered rows, missing hands, snapped sizes, positions and remaining_spr.
+        Avoid cross-format EV subtraction and causal claims."""
         result = compare_spots(self.source, self.owner(), spots, hand)
         result["rows"] = [guided(row) for row in result["rows"]]
         for row in result["rows"]:
@@ -141,14 +159,22 @@ class NodeTools:
                       unavailable="No spot was solved. Check the hint on each row.")
 
     def search_solver_solutions(self, query: SolutionSearch) -> dict[str, Any]:
-        """Find subscribed native MTT roots for HU (players=2, SB opens) or 3–9 seats. Use before short-table strategy or stack/format comparisons. For ICM/PKO specify format, phase and field size. Rank by target_stacks in bb and effective_bb (average for unequal tables). Pass solutions[].spot including mode_id directly to query_spot_solution, query_next_actions or advance_solver_node. Use only returned positions in order. Never pad folds or use first_in_position. Check stack_fit, coverage and cover_mismatches. Compare the closest plausible candidates with compare_solver_spots."""
+        """Find subscribed native tournament roots for HU or 3–9 players.
+        All fields go inside query, e.g. {"query":{"players":2,"effective_bb":20}}.
+        For ICM/PKO include format, phase and tournament_players. Rank by target_stacks in bb and
+        effective_bb (average for unequal tables). Check stack_fit, coverage and cover_mismatches.
+        Reuse solutions[].spot including mode_id without padding or first_in_position."""
         return guided(self.source.search(self.owner(), query),
                       no_solution="Check the table size and format. Relax optional filters within the requested format.")
 
     def query_icm_pressure(self,
         spot: SpotQuery, hero: str | None = None, villain: str | None = None,
     ) -> dict[str, Any]:
-        """For an ICM/PKO spot from search_solver_solutions or resolve_icm_spot, inspect bubble factor and extra all-in equity required vs chip EV. Pass hero and villain for both directions, hero alone for one row, neither for all pairs. risk_premium is a fraction, possibly negative in PKO. Use as stack context only. Check missing pairs and bounties."""
+        """Set hero and villain to the two named seats to compare their risk premiums.
+        Supply just hero for one row or neither for all pairs.
+        Copy the ICM/PKO spot unchanged.
+        Bubble factor and risk_premium (fraction vs chip EV, possibly negative in PKO) provide context only.
+        Check missing pairs and bounties."""
         return guided(
             self.source.pressure(self.owner(), spot, hero, villain),
             invalid_position="Use distinct seats from positions. Supply hero when selecting villain.",
@@ -215,7 +241,10 @@ class NodeTools:
             description="Omit for automatic single sizing on unequal tournament chip-EV stacks. Set only on explicit request.",
         )] = None,
     ) -> dict[str, Any]:
-        """Parse one completed hand and grade each hero decision. Returns parsed_hand, grading_status, solver_coverage with normalized solver_spot, original and snapped sizes, depth retry outcome, and stack_context. For natural language, inspect parsed_hand action order and any open-size assumption before strategy claims. status=ok means parse success only; query_hand_decision for detailed range data."""
+        """Parse one completed hand and grade each hero decision. Pass the original text.
+        Omit solution_size for automatic selection. Inspect parsed_hand for action order and assumed opens.
+        Check grading_status, solver_coverage, original and snapped sizes, depth retries and stack_context.
+        status=ok means parse success only. Use query_hand_decision for detailed strategies."""
         return self.hands.analyze_text(self.owner(), text, solution_size)
 
     def analyze_structured_hand(self,
@@ -235,11 +264,15 @@ class NodeTools:
             "decision after a raise or check-raise."))] = 1,
         hand: str | None = None,
         solution_size: Literal["multi", "single"] | None = None,
+        include_ranges: bool = False,
     ) -> dict[str, Any]:
-        """Revisit one exact decision in a completed parsed hand using the bot's ICM, multiway, depth and sizing recovery. Pass parsed_hand from analyze_text_hand and select street plus 1-based decision_index. If solved, returns available sizes, the compressed range grouped by action, optional exact-hand strategy, and normalized followup_spot for other tools. Report no_solution literally; do not infer solver preferences."""
+        """Revisit a completed decision by street and 1-based Hero index. Use parsed_hand from analyze_text_hand.
+        Preserve followup_spot and ICM, multiway, depth and sizing warnings. Specify hand to get exact strategy.
+        Omit hand or set include_ranges=true for all classes. Never infer preferences from no_solution."""
         if solution_size is not None:
             parsed_hand = {**parsed_hand, "solution_size": solution_size}
-        return self.hands.query_decision(self.owner(), parsed_hand, street, decision_index, hand)
+        return self.hands.query_decision(self.owner(), parsed_hand, street, decision_index, hand,
+                                         include_ranges=include_ranges)
 
 
 TOOLS = {method.__name__: validate_call(method) for method in (
@@ -257,6 +290,8 @@ def call(name: str, uid: int, args: dict, *, client=None) -> dict:
         raise ToolHint(UNKNOWN_TOOL_HINT)
     if type(uid) is not int or uid <= 0 or not isinstance(args, dict):
         raise ValueError("Invalid solver tool request")
+    if in_play(args.get("text")):
+        raise ToolHint(POST_SESSION_ONLY)
     create = worker_responses(client) if client else None
     hands = HandAnalysisService(
         text_parser=partial(parse_block, allow_missing_hand=True, create_response=create),

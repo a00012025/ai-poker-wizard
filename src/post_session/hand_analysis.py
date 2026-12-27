@@ -368,6 +368,8 @@ class HandAnalysisService(DecisionReader, HandTools):
         street: str,
         decision_index: int = 1,
         hand: str | None = None,
+        *,
+        include_ranges: bool = False,
     ) -> dict:
         """Locate one played hero decision using the shared multi-street analyzer.
 
@@ -380,7 +382,8 @@ class HandAnalysisService(DecisionReader, HandTools):
         result, validation = self._solve(owner, parsed_hand)
         if validation is None:
             return result
-        answer = self.cached_decision(result, parsed_hand, street, decision_index, hand, validation)
+        answer = self.cached_decision(result, parsed_hand, street, decision_index, hand, validation,
+                                      ranges="both" if hand is None or include_ranges else None)
         if answer["status"] == "node_not_found":
             answer["reason"] = "Check street and available_decisions. decision_index counts Hero actions on this street from 1."
         elif answer["status"] == "no_solution":

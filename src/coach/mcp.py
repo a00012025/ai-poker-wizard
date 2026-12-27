@@ -8,7 +8,7 @@ import os
 from contextvars import ContextVar
 from functools import cache
 
-from mcp.types import TextContent
+from mcp.types import ImageContent, TextContent
 
 from src.post_session.live_gtow import LiveGTOW
 from src.post_session.access import USER
@@ -41,9 +41,7 @@ async def coach_tools(user_id: int | None) -> list[dict]:
         {
             "type": "function",
             "name": tool.name,
-            # Telegram already has coaching instructions. Leave the guide optional.
-            "description": ("Optional workflow reference for the poker tools."
-                            if tool.name == "get_coaching_guide" else tool.description),
+            "description": tool.description,
             "parameters": tool.inputSchema,
             "strict": False,
         }
@@ -51,7 +49,7 @@ async def coach_tools(user_id: int | None) -> list[dict]:
     ]
 
 
-async def call_tool(user_id: int | None, name: str, args: dict) -> str:
+async def call_tool(user_id: int | None, name: str, args: dict, *, on_chart=None) -> str:
     """Return MCP structured results or the chart metadata without PNG bytes."""
     if not _authorized(user_id):
         return json.dumps({"status": "access_denied", "reason": ACCESS_HINT})
@@ -63,7 +61,13 @@ async def call_tool(user_id: int | None, name: str, args: dict) -> str:
             result = result[0] if name == "query_range_chart" else result[1]
         if isinstance(result, dict):
             return json.dumps(result, ensure_ascii=False)
-        return next(item.text for item in result if isinstance(item, TextContent))
+        text = next(item.text for item in result if isinstance(item, TextContent))
+        if name == "query_range_chart" and on_chart:
+            for item in result:
+                if isinstance(item, ImageContent) and item.mimeType == "image/png":
+                    on_chart(text, item.data)
+                    break
+        return text
     except Exception as exc:
         logger.warning("Coach MCP call failed (%s)", type(exc).__name__)
         return json.dumps({"status": "tool_error", "reason": tool_hint(name, exc)})
