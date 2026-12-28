@@ -16,6 +16,18 @@ _HAND = re.compile(
     r"(?!\s*(?:%|[.]\d|的?數字|天|週|個月|days?\b|weeks?\b|months?\b))|\b\d+(?:\.\d+)?\s*bb\b|"
     r"籌碼分布|stack sizes?|(?:第幾|哪一|幾)手牌"
 )
+_RANK = r"(?:10|[2-9tjqka])"
+_DEPTH = re.compile(r"(?:^at )?\b\d+(?:\.\d+)?\s*bb\b")
+# A depth may accompany a specific holding, including alternate ways of
+# writing tens, pairs and ranks separated by suit glyphs or a conjunction.
+_SPELLED_HAND = re.compile(
+    rf"\b{_RANK}\s*[-‐‑–—/]\s*{_RANK}[so]?\b|"
+    r"(?:拿|用|持有|底牌|我有|[大小]盲|按鈕|\b(?:with|holding|utg(?:\+\d)?|lj|hj|co|btn|sb|bb)\b)"
+    rf"\s*{_RANK}(?:\s+|\s*(?:[、,和與跟]|and)\s*){_RANK}[so]?\b(?![- ]?bet)|"
+    rf"\b(?:10{_RANK}|{_RANK}10)[so]?\b|(?:(?:黑桃|紅心|方塊|梅花)\s*{_RANK}\b[\s、,和與跟]*){{2}}|"
+    rf"(?:一對|口袋對?|手對|對子)\s*(?:[二兩三四五六七八九十]|{_RANK}\b)|"
+    r"\bpocket (?:twos|deuces|threes|fours|fives|sixes|sevens|eights|nines|tens|jacks|queens|kings|aces)\b"
+)
 _RESULT = re.compile(
     r"我(?:拿|有).{0,18}(?:夠|值得|適合|能不能)(?:跟注|加注|棄牌|全下)|"
     r"各尺寸|勝率多少|過牌還是全下|(?:哪些|哪幾)(?:手|張)?(?:牌|範圍)|幾趴|幾成|頻率|(?:下注|開池|推|跟注|防守|棄牌)率|"
@@ -47,7 +59,7 @@ _LOOKUP = re.compile(
     r"(?:範圍|range).{0,4}哪些(?:要|應該|可以)?(?:下注|加注|跟注|過牌|棄牌)|"
     r"(?:梅花|方塊|黑桃|紅心)\s*[2-9tjqka].{0,10}擋.{0,6}哪些組合|"
     r"^(?:那|所以)?(?:如果|假如|若)(?:改)?是.{1,24}呢[?？。]?$|"
-    r"只(?:要(?![我他她對先每有想比再中])|查|給|問|列)|不(?:用|要|必)(?:講|解釋|教)|(?:換成|改成|改為|改到|如果有效).{0,18}呢|"
+    r"只(?:要(?![我他她對先每有想比再中]|(?:補半盲|成花|前面有人開)就)|查|給|問|列)|不(?:用|要|必)(?:講|解釋|教)|(?:換成|改成|改為|改到|如果有效).{0,18}呢|"
     r"(?:範圍|range)\s*(?:要|應該)?長怎樣|(?:哪些|哪幾個)組合有(?:下注|跟注|加注|棄牌)|"
     r"(?:下注|加注|防守|開池)範圍[圖表?？]|(?:哪些|那些)牌高頻(?:下注|跟注|加注|過牌)|"
     r"(?:(?:找|列|幫我查|查一下|請查|調出).{0,12}(?:ev|頻率|組合|範圍|紀錄))|"
@@ -239,6 +251,8 @@ def learning_goal(question: str) -> Goal:
     lookup = _ALSO_LOOK_UP.search(text) or _COUNTS.search(text)
     if separate_lesson(question) and (lookup or _HAND.search(text) or _LOOKUP.search(text) or REVIEW_REQUEST.search(text)):
         return "mixed"
+    if _LOOKUP.search(text) and re.search(r"(?:不用|不要|別|不必)(?:講|談|說|解釋)(?:任何)?(?:原理|方法|概念)", text):
+        return "solver"
     if not lookup and re.search(
         r"(?:翻前|人桌).{0,18}補.{0,6}棄牌|(?:走到|點進|沿著|切到|往下).{0,14}(?:選項|節點|分支|尺寸)", text,
     ):
@@ -270,6 +284,24 @@ def learning_goal(question: str) -> Goal:
     ):
         return "solver"
     hand = _HAND.search(text)
+    if hand and _DEPTH.search(text) and _SPELLED_HAND.search(text):
+        return "solver"
+    specific = re.search(
+        r"幾成|幾趴|幾\s*%|多少|幾個(?:組合|大盲)|哪幾[張手]?牌|[幫給]我|我該|我應該|要我|"
+        r"頻率|期望值|百分比|比例|(?:跟注|棄牌|開池|推|加注)率|範圍|"
+        r"\b(?:evs?|freq(?:uenc(?:y|ies))?|range|how often|expected values?|percent(?:age)?|should i)\b", text,
+    )
+    if hand and not (specific or REVIEW_REQUEST.search(text) or _RESULT.search(text)) and re.search(
+        r"為什麼|為何|如何用|怎麼驗證|優先順序|相比|如何改變|"
+        r"\b(?:why|tradeoff|what (?:do i )?risks?|how does|compared to)\b", text,
+    ):
+        # A depth comparison need not identify a hand. Keep every other
+        # anchor, including specific combos, boards and references to prior hands.
+        rest = _DEPTH.sub("", text)
+        if not _HAND.search(rest):
+            return "topic"
+    if not hand and not specific and re.search(r"(?:能淘汰|有賞金|蓋住).{0,6}就該.{0,6}[多少]", text):
+        return "topic"
     if hand and not REVIEW_REQUEST.search(text) and re.search(
         r"換成|防守範圍差|哪些時候|什麼情況|為啥|為什麼|why|differ", text,
     ) and not re.search(
@@ -277,7 +309,9 @@ def learning_goal(question: str) -> Goal:
     ):
         # A comparison can name two open sizes or kickers while asking for
         # the mechanism. Another hand identifier still requires a solver.
-        rest = re.sub(r"\ba[2-9]s\b|\b\d+(?:\.\d+)?\s*bb\b|這張 a\b", "", text)
+        rest = re.sub(r"這張 a\b", "", _DEPTH.sub("", text))
+        if len(set(re.findall(r"\ba[2-9]s\b", rest))) > 1:
+            rest = re.sub(r"\ba[2-9]s\b", "", rest)
         if not _HAND.search(rest) and mechanisms(text) & {"suited-ace-4bet", "defend-sizing", "turn-ace"}:
             return "topic"
     if hand and hand[0] == "這張牌" and re.search(r"(?:阻擋|擋住|擋到).*(?:加分|扣分|想反)|門花", text):

@@ -18,6 +18,7 @@
 | 首次教練回覆與決策節點預查 | `src/coach/initial.py`、`src/coach/context.py` |
 | 追問的上下文、工具呼叫與次數上限 | `src/coach/runtime.py`、`src/coach/evidence.py` |
 | [策略文章分類、標籤與語意搜尋、每週同步](POST_SESSION_MCP.md#策略文章索引) | `src/strategy/`、`scripts/sync_strategy.py`、`scripts/systemd/` |
+| [賽後影片預覽與單段展開](POST_SESSION_MCP.md#影片教學)、[多條件檢索驗證](evals/video-multi-condition.md) | `src/strategy/videos.py`、`src/strategy/video_library.py`、`src/post_session/study_tools.py` |
 | [Model Context Protocol（MCP）](POST_SESSION_MCP.md) 的獨立身分驗證、查詢、節點導覽與手牌分析 | `src/post_session_mcp.py`、`src/post_session/` |
 | [MCP 錯誤判讀與工具入口](POST_SESSION_MCP.md#錯誤判讀與工具入口) | `cloudflare/mcp.ts`、`src/post_session/argument_errors.py`、`src/post_session/solver_hints.py`、`src/coach/worker_tools.py` |
 | [正式 MCP 使用統計與管理員 `/report`](POST_SESSION_MCP.md#mcp-使用統計) | `cloudflare/mcp.ts`、`src/worker_telegram.py`、`src/telegram_bot/commands.py` |

@@ -3,6 +3,7 @@ import re
 from collections import Counter
 
 from src.strategy.learning_goal import learning_goal
+from src.strategy.video_conditions import flush_status
 from src.strategy.video_cues import CUES
 from src.strategy.video_index import VIDEOS
 from src.strategy.video_knowledge import KNOWLEDGE
@@ -104,14 +105,35 @@ def _compatible(clip, study):
     if not compatible_game(clip["game_format"], study.game_format):
         return False
     available, tags = set(clip["tags"]), study.tags
+    if {"river", "bluff-catching"} <= tags and "preflop" in available and "river" not in available:
+        return False
     if {"pko", "isolation"} <= tags and "isolation" not in available:
         return False
     if not study.decisions <= available or (tags & {"satellite", "pko", "chip-ev", "squeeze"}) - available:
         return False
     key = clip["key"]
+    # An individual caller exposed to action behind needs a different
+    # explanation from a question about the joint fold probability.
+    if key == "sandwich" and "shared-defense" in tags and not re.search(
+        r"身後|後[家位]|還沒行動|夾在|一對|中對|弱對|底對|behind|sandwich|pair\b", study.text,
+    ):
+        return False
+    if key == "set-mine" and tags & {"check-raise", "turn", "river", "3bet-pot"}:
+        return False
+    if key == "semi-bluff" and re.search("沒(?:有)?聽花|no flush draw", study.text):
+        return False
+    if key == "overlimp" and (tags & {"bb", "blind-vs-blind", "turn", "river", "check-raise"}
+                              or re.search(r"small blind|\bsb\b|小盲", study.text)):
+        return False
+    if key == "trap" and "preflop" in tags and not tags & {"flop", "turn", "river"}:
+        return False
+    if key == "bluff-suit" and flush_status(study.text) == "flush-completes":
+        return False
+    if key == "high-card-call" and re.search(r"高[張牌].{0,4}翻牌|高[張牌].{0,4}牌面|high.card flop", study.text):
+        return False
     if {"leakage", "final-table"} <= tags and "satellite" not in tags and not {"leakage", "final-table"} <= available:
         return False
-    if key == "review-loss" and tags & {"aggregate-reports", "off-tree"}:
+    if key == "review-loss" and tags & {"geometry", "aggregate-reports", "off-tree"}:
         return False
     if "bluff-catching" in tags and key in {"bluff-ranks", "bluff-cost", "barrel-plan"}:
         return False
@@ -122,8 +144,6 @@ def _compatible(clip, study):
     ):
         return False
     if key == "bluff-cost" and "turn" in tags and "river" not in tags:
-        return False
-    if "missed-flush" in tags and key in {"bluff-suit", "missed-draws", "bluff-blockers", "catch-removal", "test-blocker"}:
         return False
     if "limped-pot" in available and "limped-pot" not in tags and re.search(
         r"(?:面對|遇到|跟注|跟推|facing).{0,10}(?:全下|推入|jam|shove)", study.text,
@@ -154,7 +174,7 @@ def _compatible(clip, study):
     ):
         return False
     if key == "sb-limp" and re.search(
-        r"面對(?:小盲|sb)|(?<!對)(?:大盲|\bbb\b).{0,6}(?:該|能(?:推|加注)|要不要|拿|反推)|facing.*limp", study.text
+        r"面對(?:小盲|sb)|我(?:在|是|坐)? *(?:大盲|bb\b)|(?<!對)(?:大盲|\bbb\b).{0,6}(?:該|能(?:推|加注)|要不要|拿|反推)|facing.*limp", study.text
     ):
         return False
     if "satellite" in tags and "leakage" not in tags and clip["key"] == "leakage":
@@ -168,6 +188,8 @@ def _compatible(clip, study):
     if "probe-bet" in available and re.search(r"轉牌過牌範圍|turn 過牌範圍|我 check.?back 後河牌", study.text):
         return False
     if key == "barrel-plan" and tags & {"delayed-c-bet", "probe-bet"}:
+        return False
+    if key == "barrel-plan" and re.search(r"被打|面對.{0,8}注|facing a (?:small |large )?bet", study.text):
         return False
     if key == "barrel-plan" and re.search(r"翻牌.*(?:沒|不|未).{0,3}(?:c.?bet|下注|打)|過回|check.?back", study.text):
         return False
@@ -265,14 +287,21 @@ def _principles(study: StudyQuery):
     if study.focus == "tilt":
         return
     for clip, cues in _MATCHERS:
-        if all(cue.search(study.text) for cue in cues) and _compatible(clip, study):
+        named = "all-in-threshold" in study.decisions and "all-in-threshold" in clip["tags"]
+        if (named or all(cue.search(study.text) for cue in cues)) and _compatible(clip, study):
             key = clip["key"]
             yield len(cues) + _diagnostic(key, study.text), clip, KNOWLEDGE[key][0]
 
 
 def _diagnostic(key, text):
     """Specific questions take precedence over other topics in the same request."""
-    if key == "implied-odds" and re.search(r"賠率不夠|隱含賠率|implied odds", text):
+    if key == "set-mine" and re.search(r"暗三|三條|小口袋對|set.?min", text):
+        return 4
+    if key == "implied-odds" and re.search(r"賠率.{0,3}不夠|隱含賠率|implied odds|(?:中|成[順花]).{0,7}多[收贏]", text):
+        return 3
+    if key == "showdown-bias":
+        return 3
+    if key == "catch-removal" and re.search("花色|同牌力", text):
         return 2
     if key == "sandwich":
         return 2 if re.search("夾|(?:後面|後位|身後).{0,7}(?:還|沒|能)", text) else 0
@@ -285,7 +314,7 @@ def _diagnostic(key, text):
     if key == "randomize":
         return bool(re.search("抽|亂數|rng", text))
     if key == "semi-bluff":
-        return bool(re.search("半詐|semi.?bluff", text))
+        return bool(re.search("半詐|兩頭順|semi.?bluff|oesd", text))
     if key == "protection":
         return bool(re.search("多少|量化|衡量|估算|怎麼估|指標", text))
     return key in {
@@ -314,7 +343,9 @@ _DEMONSTRATIONS = {
 
 
 def _specific_example(study, method, example):
-    if method == "catch-removal" and re.search(r"擋掉誰|擋什麼|擋哪|what (?:do|should) i block", study.text):
+    if method == "backdoor-raise" and example == "flop-xr":
+        return bool(re.search(r"後門(?:同)?花|backdoor flush", study.text))
+    if method == "catch-removal" and re.search(r"擋掉誰|擋什麼|擋到?哪|有沒有擋到|同牌力|what (?:do|should) i block", study.text):
         return False
     if method == "overbet" and example == "pot-odds-river":
         return bool(study.tags & {"bluff-catching", "bluff-ratio"})
@@ -372,10 +403,10 @@ def search_videos(
     choices = [video_lesson(clip, point) for _, clip, point in ranked[:count]]
     # Supplementary examples must not turn a price calculation into a
     # decision about firing again after a missed draw.
-    if choices and choices[0]["key"] in {"implied-odds", "shove-folds"}:
+    if choices and choices[0]["key"] in {"implied-odds", "shove-folds", "set-mine"}:
         choices = choices[:1]
-    elif len(choices) < count:
-        choices.extend(library().find(study, count - len(choices)))
+    elif len(ranked) < 3:
+        choices = library().find(study, count, choices)
     if concept is not None:
         return [match for match in choices if match["id"] == concept]
     return choices

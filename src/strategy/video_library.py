@@ -1,14 +1,17 @@
 """Search reviewed chapters locally. Only candidates for this question leave the index."""
 import json
-import math
 import re
 from collections import defaultdict
 from functools import cache
+from itertools import islice
 from pathlib import Path
 
+from src.strategy.learning_goal import learning_goal
+from src.strategy.video_conditions import CONDITIONS
 from src.strategy.video_index import make_clip
 from src.strategy.video_intent import REQUIRED_TOPICS
-from src.strategy.video_query import StudyQuery, blind_position, compatible_game
+from src.strategy.video_query import VIDEO_GAMES, StudyQuery, blind_position, compatible_game
+from src.strategy.video_ranking import FIELD_COUNT, score_postings
 
 # Capture mechanisms as well as streets. Streets, positions and everyday verbs
 # are useful disambiguators but do not constitute a learning goal by themselves.
@@ -30,8 +33,7 @@ _CUES = {
     "capped-range": r"封頂|上限受限|範圍有上限|capped",
     "bet-sizing": r"尺寸|下注大小|注碼|大注|小注|sizing",
     "c-bet": r"持續下注|續打|持續打|連續下注",
-    "overbet": r"超池|超額下注|超過底池",
-    "donk-bet": r"驢[打注]|反主動|領先下注|donk",
+    "overbet": r"超池|超額下注|超過(?:一個?)?底池|(?:1\.[1-9]\d*|[2-9]|兩)\s*倍池",
     "mixed-strategy": r"混[合頻]|隨機化|亂數|mixing",
     "thin-value": r"薄價值|get (?:called|paid)|薄取[值價]|薄打|thin value",
     "bluff": r"詐唬|偷雞|bluff(?:s|ing)?\b",
@@ -47,6 +49,9 @@ _CUES = {
     "risk-premium": r"風險貼水|風險溢價",
     "big-stack": r"大碼|籌碼領先|大籌碼|碼王|chip leader",
     "deep-stack": r"深碼|深籌碼|深[棧疊]",
+    "short-stack": r"淺碼|(?:後手|籌碼).{0,4}(?:很淺|不深)|shallow (?:stack|spr)",
+    "straight-completes": r"成順|順子組合|straight (?:complet|combo|comes? in)",
+    "missed-straight": r"(?:沒(?:有)?|未)成順|(?:順子聽牌|聽順|straight draw).{0,5}(?:沒中|落空|沒到|miss)",
     "heads-up": r"單挑|最後兩人|\bhu\b",
     "exploit": r"剝削|針對弱點|偏離均衡|exploit",
     "node-locking": r"鎖[住定]?節點|節點鎖|鎖牌|鎖頻率|lock(?:ing)? (?:a |the )?node",
@@ -188,6 +193,9 @@ def _topics(study: StudyQuery):
             topics.update({"kicker", "ace-high"})
     if "missed-flush" in topics:
         topics.update({"blockers", "flush-draw"})
+    if "river-flush" in topics:
+        # A completed runner-runner flush isn't a flop backdoor call.
+        topics.discard("backdoor")
     if "backdoor" in topics and re.search(r"跟一槍|跟一注|跟注|defend|call", text):
         topics.add("backdoor-call")
     if "off-tree" in topics and re.search(_ACTIONS["alternate-size"], text):
@@ -199,11 +207,20 @@ def _topics(study: StudyQuery):
         topics.update({"3bet-pot", "spr"})
     if "final-table" in topics and re.search("跳獎|加薪|獎金跳|怕誰|避開誰|施壓|pay ?jump", text):
         topics.update({"risk-premium", "icm"})
-    if "multiway" in topics and "heads-up" in topics:
+    if topics & {"multiway", "float"}:
         topics.discard("heads-up")
+    if "flush-completes" in topics or re.search(r"沒(?:有)?聽花|沒有同花聽牌|no flush draw", text):
+        topics.discard("flush-draw")
+    if "missed-straight" in topics:
+        topics.discard("straight-completes")
+    if {"turn", "overbet"} <= topics and "river" not in topics and re.search(
+        r"(?:翻牌|前一街)(?:的)?下注方|(?:flop|previous street) (?:bettor|aggressor)", text,
+    ):
+        topics.update({"double-barrel", "bet-sizing"})
+        topics.discard("flop")
     if "pko" in topics and "isolation" in topics:
         topics.discard("heads-up")
-    if "multiway" in topics and re.search("偷一槍|偷池|偷一下|試著偷|沒中|steal|stab", text):
+    if "multiway" in topics and not topics & {"multiway-protection", "set"} and re.search("偷一槍|偷池|偷一下|試著偷|沒中|steal|stab", text):
         topics.update({"bluff", "fold-equity"})
     if "future-game-simulation" in topics:
         # Blind rotation is a mechanism independent of the payout stage.
@@ -239,28 +256,30 @@ def _topics(study: StudyQuery):
 # These topics describe the mechanism, even if the question also names a
 # table size, stake, hand, or action. Do not replace them with a street match.
 _FOCUS = REQUIRED_TOPICS | {"solver", "opener-position", "size-comparison", "backdoor-call"}
+_DISTINCTIVE = _FOCUS | {"rake", "ace-high"}
 
 
-def _compatible(study, topics, positions, point, tags):
+def _in_scope(study, topics, point, tags):
     game = point["game_format"]
-    if not compatible_game(game, study.game_format):
-        return False
     if game == "cash" and topics & {"icm", "bubble", "final-table", "risk-premium"}:
         return False
-    if study.game_format and not game and topics & _STREETS and not _TRANSFER.search(study.text) and not topics & {"opening-position", "format-comparison", "connector-depth"}:
+    if (study.game_format and not game and topics & _STREETS and not _TRANSFER.search(study.text)
+            and not topics & {"opening-position", "format-comparison", "connector-depth", "position-comparison"}):
         return False
     if {"nut-advantage", "range-advantage"} <= topics and not {"nut-advantage", "range-advantage"} <= tags:
         return False
     if "triple-barrel" in topics and "bluff" in topics and "bluff-catching" not in topics and "blockers" not in tags:
         if re.search(r"組合|挑|阻擋|blocker|combo", study.text):
             return False
-    if "missed-flush" in topics and "blockers" not in tags:
+    if "missed-flush" in topics and "triple-barrel" not in topics and "blockers" not in tags:
         return False
-    if "missed-flush" in topics and not re.search(
-        r"(?:落空|破滅|沒中|未中|錯過).{0,6}(?:花|聽牌)|(?:花|聽牌).{0,4}(?:落空|沒中|失敗)", point["concept"] + point["takeaway"],
-    ):
+    if {"turn", "overbet", "straight-completes"} <= topics and "river" not in topics and "straight-completes" not in tags:
         return False
-    if not study.decisions <= tags or (topics & (_EXPLICIT | _FOCUS)) - tags:
+    if "missed-straight" in topics and "straight-completes" in tags:
+        return False
+    if "position-comparison" in topics and (topics & {"thin-value", "bluff-catching", "float"}) - tags:
+        return False
+    if "induce-bluff" in topics and "blockers" in topics and "blockers" not in tags:
         return False
     if "covered" in topics and {"chip-leader", "open-raise"} <= tags:
         return False
@@ -268,9 +287,34 @@ def _compatible(study, topics, positions, point, tags):
         return False
     if (tags & _SPECIAL) - topics and not topics & {"late-registration", "before-bounties"}:
         return False
-    if re.search(r"\bitm\b(?!\s*很遠)|已進錢圈|進圈後", study.text) and "final-table" not in topics:
+    if re.search(r"\bitm\b(?!\s*很遠)|已進錢圈|進圈後", study.text) and not topics & {"final-table", "field-size"}:
         if "icm" not in tags or tags & {"bubble", "final-table", "chip-ev"}:
             return False
+    if "river" in topics and "river" not in tags and tags & _STREETS:
+        return False
+    if {"turn", "double-barrel"} <= topics and "river" not in topics:
+        if "double-barrel" not in tags and tags & {"probe-bet", "delayed-c-bet", "donk-bet"}:
+            return False
+    # Choosing a 3-bet against an opener is not facing a 3-bet and
+    # deciding whether to 4-bet, even with identical seats and cards.
+    if {"preflop", "3bet"} <= topics and not topics & {"4bet", "facing-3bet"}:
+        if "4bet" in tags and "3bet" not in tags and re.search(r"開池|open|3.?betting|再加注還是", study.text):
+            return False
+    if {"bb", "overcards", "flop"} <= topics and re.search(r"跟注|防守|call|defend", study.text):
+        if "blind-defense" not in tags:
+            return False
+    if "chip-ev" in topics and ("chip-ev" not in tags or ("icm" in tags and "icm" not in topics)):
+        return False
+    if "bluff" in topics and "bluff-catching" in tags and not topics & {"bluff-catching", "bluff-ratio", "triple-barrel", "induce-bluff"}:
+        return False
+    return True
+
+
+def _compatible(study, topics, positions, point, tags):
+    if not study.decisions <= tags or (topics & (_EXPLICIT | _FOCUS)) - tags:
+        return False
+    if not _in_scope(study, topics, point, tags):
+        return False
     if "blind-vs-blind" in topics and not topics & {"flop", "turn", "river"}:
         if re.search("補齊|跛入|平跟|limp", study.text) and "preflop" not in tags:
             return False
@@ -282,11 +326,6 @@ def _compatible(study, topics, positions, point, tags):
             point["concept"] + point["context"] + point["takeaway"],
         ):
             return False
-    # Choosing a 3-bet against an opener is not facing a 3-bet and
-    # deciding whether to 4-bet, even with identical seats and cards.
-    if {"preflop", "3bet"} <= topics and not topics & {"4bet", "facing-3bet"}:
-        if "4bet" in tags and "3bet" not in tags and re.search(r"開池|open|3.?betting|再加注還是", study.text):
-            return False
     if "suited-ace" in topics and "suited-ace" not in tags:
         return False
     if "overpair" in topics and "multiway" in topics and "overpair" not in tags:
@@ -295,13 +334,11 @@ def _compatible(study, topics, positions, point, tags):
         return False
     if "icm" in topics and not tags & {"icm", "bubble", "risk-premium", "final-table"}:
         return False
-    if "chip-ev" in topics and ("chip-ev" not in tags or ("icm" in tags and "icm" not in topics)):
-        return False
     if {"bb", "blind-defense"} <= topics and "blind-defense" not in tags:
         return False
-    if "probe-bet" in topics and (topics & {"blank", "overcard"}) - tags:
+    if {"semi-bluff", "short-stack"} <= topics and not tags & {"short-stack", "spr", "stack-commitment", "all-in"}:
         return False
-    if "bluff" in topics and "bluff-catching" in tags and not topics & {"bluff-catching", "bluff-ratio", "triple-barrel"}:
+    if "probe-bet" in topics and (topics & {"blank", "overcard"}) - tags:
         return False
     if {"bluff", "check-raise"} <= topics and not tags & {"bluff", "semi-bluff", "bluff-selection"}:
         if not re.search("詐唬|偷雞", point["concept"] + point["takeaway"]):
@@ -323,10 +360,10 @@ def _compatible(study, topics, positions, point, tags):
         return False
     if "underpair" in topics and "turn" in topics and "turn" not in tags:
         return False
-    if "flush-draw" in topics and "flush-draw" not in tags:
+    if "flush-draw" in topics and not tags & {"flush-draw", "combo-draw"}:
         if not _CUES["flush-draw"].search(point["concept"] + point["takeaway"] + point["example"]):
             return False
-    if "river-flush" not in topics and re.search(r"第三張同花|成花轉牌|轉牌.{0,4}成花", study.text):
+    if not topics & {"river-flush", "missed-flush", "flush-completes"} and re.search(r"第三張同花|成花轉牌|轉牌.{0,4}成花", study.text):
         if "four-flush" in tags or not re.search("成花|第三張|完成同花|同花完成|同花轉牌", point["concept"] + point["context"]):
             return False
     if "check-raise" in topics and topics & _STREETS:
@@ -334,6 +371,15 @@ def _compatible(study, topics, positions, point, tags):
         street = next(s for s in ("river", "turn", "flop", "preflop") if s in topics)
         if street not in tags or ("geometric-sizing" not in topics and (tags & _STREETS) - topics):
             return False
+        if "backdoor" in topics and "resist-check-raise" not in topics and re.search(
+            r"沒成牌|沒中|空氣|未成牌|unpaired|air\b", study.text,
+        ) and not tags & {"semi-bluff", "bluff-selection", "bluff"}:
+            return False
+    return _matches_line(study, topics, positions, point, tags)
+
+
+def _matches_line(study, topics, positions, point, tags):
+    """Check concrete seats, betting rounds and named cards against the example."""
     combos = re.findall(r"\b[2-9tjqka]{2}[so]\b", study.text)
     if len(combos) > 1 and "suited-ace-4bet" not in topics and not _TRANSFER.search(study.text):
         if any(combo not in point["example"].lower() for combo in combos):
@@ -353,15 +399,13 @@ def _compatible(study, topics, positions, point, tags):
             return False
     # A flop call can be the setup for a turn lead. The earlier street
     # alone is not evidence about the new decision.
-    if "donk-bet" in topics and "turn" in topics and "river" not in topics and "turn" not in tags:
-        return False
-    if "river" in topics and "river" not in tags and tags & _STREETS:
+    if topics & {"donk-bet", "overbet"} and "turn" in topics and "river" not in topics and "turn" not in tags:
         return False
     if "shared-defense" in tags and "shared-defense" not in topics:
         return False
     if "multiway" in tags and not topics & {"multiway", "squeeze", "redline", "isolation", "bet-opportunity", "cold-call-3bet"}:
         return False
-    if game == "plo":
+    if point["game_format"] == "plo":
         specified = re.findall(r"\b([2-9tjqka])\1\b", study.text)
         if any(rank * 2 not in (point["example"] + point["concept"]).lower() for rank in specified):
             return False
@@ -374,9 +418,43 @@ def _compatible(study, topics, positions, point, tags):
     return True
 
 
-# Encode the row and field in one integer to keep the Worker's inverted
-# index compact. Each term occurs once per lesson, in its strongest field.
-_WEIGHTS = (1, .5, .2)
+_PINNED = CONDITIONS | _SPECIAL | {
+    "multiway", "heads-up", "blind-vs-blind", "rake", "before-bounties", "remaining-bounty",
+    "flat-cost", "resist-check-raise", "facing-3bet", "open-vs-resteal",
+    "bluff-catching", "squeeze", "check-raise", "node-locking",
+    "bounty-power", "fold-equity", "mdf",
+}
+
+
+def _supports_decision(study, topics, point, tags):
+    """A missing secondary label can be recovered. A contradictory premise cannot."""
+    if (topics & _PINNED) - tags or (tags & (_SPECIAL | {"multiway"})) - topics:
+        return False
+    if (study.decisions & {"covering", "covered", "btn", "cold-call", "open-raise", "sb", "bb"}) - tags:
+        return False
+    if "multiway" in topics and (topics & {"pot-odds", "blind-defense"}) - tags:
+        return False
+    if "short-stack" in topics and topics & {"bubble", "risk-premium"} and "short-stack" not in tags:
+        return False
+    if "reshove" in topics and "heads-up" in tags and "reshove" not in tags:
+        return False
+    if tags & _POTS and (topics & _POTS) - tags:
+        return False
+    if "3bet-pot" in topics and "4bet-pot" in tags:
+        return False
+    if topics & _STREETS and tags & _STREETS and not topics & tags & _STREETS:
+        return False
+    if topics & {"flop", "turn"} and "river" not in topics:
+        if "river" in tags or ("turn" in topics and tags & _STREETS and "turn" not in tags):
+            return False
+    if ("covered" in topics and "covering" in tags) or ("covering" in topics and "covered" in tags):
+        return False
+    stages = {"bubble", "final-table"}
+    if topics & stages and tags & stages and not topics & tags & stages:
+        return False
+    if study.game_format == "cash" and tags & (stages | {"icm", "risk-premium"}):
+        return False
+    return _in_scope(study, topics, point, tags)
 
 
 def _postings(points):
@@ -390,7 +468,7 @@ def _postings(points):
         details = _tokens(point["takeaway"] + " " + point.get("application", ""))
         for word in labels | context | details:
             field = 0 if word in labels else 1 if word in context else 2
-            result[word].append(i * len(_WEIGHTS) + field)
+            result[word].append(i * FIELD_COUNT + field)
     return result
 
 
@@ -408,6 +486,11 @@ class LessonIndex:
     def __init__(self, records, *, postings=None):
         self.points = [dict(p) for p in records]
         self.tags = [_index_tags(p) for p in self.points]
+        # Keep document frequencies global, but only score compatible lessons.
+        self.eligible = {
+            game: bytes(compatible_game(p["game_format"], game) for p in self.points)
+            for game in VIDEO_GAMES | {""}
+        }
         self.postings = _postings(self.points) if postings is None else postings
         self.titles = {point["concept"]: point for point in self.points}
         self.urls = {point["reference_url"] for point in self.points}
@@ -417,52 +500,75 @@ class LessonIndex:
         snapshot = json.loads(data)
         return cls(map(_lesson, snapshot["points"]), postings=snapshot["postings"])
 
-    def find(self, study: StudyQuery, limit: int):
-        topics = _topics(study)
+    def _ranked(self, study, topics, matches, word_query):
         seats = _positions(study.text)
         # The small blind folding between the opener and BB ends its role.
         if "bb" in seats and re.search(r"小盲棄了|(?:small blind|\bsb\b) folded", study.text):
             seats.discard("sb")
+        if re.search(r"大盲(?:棄了|走了)|(?:big blind|\bbb\b) folded", study.text):
+            seats.discard("bb")
         positions = seats if seats - {"bb"} and not _TRANSFER.search(study.text) else set()
-        words = _tokens(study.text)
-        scores = defaultdict(float)
-        lexical = defaultdict(float)
-        labels = defaultdict(int)
-        overlap = defaultdict(int)
-        for term in sorted(words | {"#" + tag for tag in topics}):
-            postings = self.postings.get(term)
-            if not postings:
-                continue
-            weight = math.log((len(self.points) + 1) / (len(postings) + 1)) + 1
-            for encoded in postings:
-                i, field = divmod(encoded, len(_WEIGHTS))
-                strength = _WEIGHTS[field]
-                if term.startswith("#"):
-                    scores[i] += min(weight, 5) * (1.1 if term[1:] in _STRUCTURE else 2)
-                else:
-                    labels[i] += strength == 1
-                    overlap[i] += 1
-                    lexical[i] += weight * strength
-                    scores[i] += weight * strength
-        # Four complete English words give more context than four overlapping
-        # CJK bigrams, especially when the question only specifies the setup.
-        word_query = all(word.isascii() for word in words)
-        result = []
-        for i in sorted(scores, key=lambda n: (-scores[n], n)):
-            point, tags = self.points[i], self.tags[i]
-            if not _compatible(study, topics, positions, point, tags):
-                continue
+        for i in sorted(matches, key=lambda n: (-matches[n].score, n)):
+            match, tags = matches[i], self.tags[i]
+            # Reject sparse coincidences before scanning lesson text for
+            # seats, actions or board cards. Both gates still have to pass.
+            # Four complete English words give more context than four overlapping
+            # CJK bigrams, especially when the question only specifies the setup.
             distinctive = (topics & tags) - _STRUCTURE
             if not distinctive:
-                if labels[i] < 4 or (not word_query and (labels[i] < 5 or overlap[i] < 6)):
+                if match.labels < 4 or (not word_query and (match.labels < 5 or match.overlap < 6)):
                     continue
-            elif (not distinctive & (_FOCUS | {"rake", "ace-high"}) and labels[i] < 4
-                  and len(distinctive) < 2 and lexical[i] < 6 and len(topics & tags) < 3):
+            elif (not distinctive & _DISTINCTIVE and match.labels < 4
+                  and len(distinctive) < 2 and match.lexical < 6 and len(topics & tags) < 3):
                 continue
-            result.append(point)
-            if len(result) == limit:
-                break
+            if _compatible(study, topics, positions, self.points[i], tags):
+                yield i
+
+    def _recover(self, study, topics, matches, result, lead):
+        # Test only the strongest text match in the requested format. If its
+        # premise conflicts, scanning weaker matches risks switching actors.
+        best = max(matches, key=lambda i: (matches[i].evidence, -i), default=None)
+        if best is None or not matches[best].supports_recovery():
+            return result
+        point, tags, score = self.points[best], self.tags[best], matches[best].evidence
+        if result and (point is result[0] or score < lead + 5):
+            return result
+        if study.decisions - tags and (result or score < 50):
+            return result
+        if not _supports_decision(study, topics, point, tags) or learning_goal(study.text) == "solver":
+            return result
+        # A marginal improvement may add a second option, never replace
+        # the current leader. Reordering must leave a single copy of the clip.
+        result = [r for r in result if r is not point]
+        result.insert(0 if score >= 44 else 1, point)
         return result
+
+    def find(self, study: StudyQuery, limit: int, preferred=()):
+        topics = _topics(study)
+        # Short questions often restate a curated principle verbatim. A long
+        # line offers enough extra context to recover a more specific example.
+        multiple = len(topics) >= 3 and len(study.text) >= 36 and not _BOARD.search(study.text)
+        result = list(preferred)
+        if not multiple and len(result) >= limit:
+            return result[:limit]
+        words = _tokens(study.text)
+        matches = score_postings(self.postings, self.eligible[study.game_format], words, topics, _STRUCTURE)
+        lead = 0
+        if len(result) < limit:
+            ranked = self._ranked(study, topics, matches, all(w.isascii() for w in words))
+            # All limits must see the same shortlist before removing weak
+            # entries, even if the second candidate scores below the third.
+            for i in islice(ranked, 3 - len(result)):
+                if not result:
+                    lead = matches[i].evidence
+                elif multiple and not study.decisions and matches[i].evidence < 22:
+                    continue
+                result.append(self.points[i])
+                if len(result) == limit:
+                    break
+        if multiple:
+            result = self._recover(study, topics, matches, result, lead)
+        return result[:limit]
 
 
 @cache

@@ -73,7 +73,7 @@ CUES = {
         r"下注|混合|策略|尺寸|頻率|動作|比例|mix|bet|frequency|混頻|多種動作|各種動作",
     ),
     "simplify-sizes": (
-        r"簡化|砍掉|刪掉|減少|只(?:用|剩|留|想用)|合併尺寸|simplif|remove|(?:practice|keep|learn|use) (?:just |only )?one",
+        r"簡化|砍掉|刪掉|減少|只(?:用|剩|留|想用)|合併尺寸|合成一個|simplif|remove|(?:practice|keep|learn|use) (?:just |only )?one",
         r"尺寸|注碼|大小注|大注|小注|下注額|size|sizing",
     ),
     "two-draw-value": (
@@ -108,7 +108,7 @@ CUES = {
     ),
     "catch-removal": (
         r"抓詐|抓雞|接詐|抓.*bluff|抓唬|該抓|抓他|bluff.?catch|hero call|只贏.*詐唬",
-        r"阻[擋隔]|擋住|擋牌|阻斷|花色|移除|同牌力|不擋|block|removal|踢腳|踢角|kicker|哪些花色",
+        r"阻[擋隔]|擋住|擋到|擋牌|阻斷|花色|移除|同牌力|不擋|block|removal|踢腳|踢角|kicker|哪些花色",
     ),
     "missed-draws": (
         r"河牌|river|詐唬不足|under.?bluff|河底",
@@ -205,7 +205,7 @@ CUES = {
     "multiway-flop": (
         r"多人|多家|兩個盲(?:都)?跟|第三[者人個]|三[人家]|[三四五六][四五六]?個人|多[了一]+個人|多一位|multi.?way|three.way|好幾個人|[兩二三四五][三四五]?個人跟",
         r"翻牌|flop|持續下注|c.?bet|一槍|彩虹|單色",
-        r"偷[池到]|想偷|下注|打小|小打|整[把個]範圍|打法|頂對|小對子|取值|c.?bet|bet|value|少打|多打|要不要打|怎麼打|怎樣打|照打",
+        r"偷[池到]|想偷|下注|打小|小打|整[把個]範圍|打法|頂對|小對子|取值|c.?bet|bet|value|少打|多打|全打|要不要打|怎麼打|怎樣打|照打",
     ),
     "bet-purpose": (
         r"(?<!保護的)(?<!保護)價值|[取收]值|收錢|比我.*(?:弱|爛|差)|更差.*跟|更好.*棄|value",
@@ -289,7 +289,7 @@ CUES = {
         r"跟注|跟推|勝率|夠跟|打平|門檻|跟得|call|equity|pot odds",
     ),
     "showdown-bias": (
-        r"一直跟|很黏|愛跟|太黏|什麼都跟|跟到底|跟太[鬆多寬]|跟得.{0,2}[多寬鬆]|跟注站|支付站|calling station|over.?call|never folds?|很少棄|攤牌樣本",
+        r"一直跟|很黏|愛跟|太黏|什麼都跟|跟到底|跟太[鬆多寬]|跟得.{0,2}[多寬鬆]|跟注站|支付站|calling station|over.?call|never folds?|很少棄|攤牌樣本|只(?:有|看到).{0,18}(?:亮牌|攤牌)的?[紀記]錄",
         r"樣本|幾次|真的|確定|看出|分辨|辨別|確認|剛好|分清|筆記|攤牌|亮牌|亮出|判斷|檢查|猜|enough|tell|sample|verify",
     ),
     "flop-transfer": (
@@ -306,7 +306,7 @@ CUES = {
         r"尺寸|大小|加到|加多少|加幾倍|加少|加大|隔離加注|抬價|墊高|價錢|isolat|siz(?:e|ing)|how much|how big",
     ),
     "implied-odds": (
-        r"眼前.{0,6}補不回|(?<!反向)隱含(?:賠率|勝率)|追[順花]|(?:中了|命中|補到|成花).*(?:給|錢|多贏|多收|贏多少|再贏)|聽[順花牌]|同花聽|implied odds|draw",
+        r"眼前.{0,6}補不回|(?<!反向)隱含(?:賠率|勝率)|追[順花]|(?:中了|命中|補到|成花).*(?:給|錢|多贏|多收|贏多少|再贏)|聽[順花牌]|聽同花|同花聽|implied odds|draw",
         r"後面.{0,10}拿.{0,6}補|再[付收贏]|給錢|給多少|收.{0,6}錢|多[贏收賺拿]|肯付|會付|付多少|要拿多少|賠率不夠|直接.*不夠|中.*付|隱含賠率.*(?:算|估)|(?:估|算|衡量)隱含賠率|implied odds|win more",
     ),
     "reverse-implied": (
@@ -337,8 +337,8 @@ CUES = {
     ),
     "backdoor-raise": (
         r"過牌加注|過加|反打|反加|check.?raise|x/?r\b",
-        r"後門|沒成牌|沒中|空氣|高牌|花色|反打|backdoor|air|unpaired|bluff",
-        r"挑|選|理由|還能|判斷|適合|差別|分辨|花色|choose|pick|candidate|why",
+        r"後門|沒成牌|沒中|空氣|高牌|花色|反打|成對.*半詐唬|backdoor|air|unpaired|bluff",
+        r"挑|選|哪些牌|理由|還能|判斷|適合|差別|分辨|花色|choose|pick|candidate|why",
     ),
     "high-card-call": (
         r"翻牌|小注|小尺寸|打很小|只打|連兩張|flop|small bet|點[一二兩三]成|打[一二兩三]成|下一點點",
@@ -352,7 +352,7 @@ CUES = {
     ),
     "sb-limp": (
         r"小盲|\bsb\b|small blind",
-        r"平跟|先補|補齊|補半|補那半|limp|complete|跟入",
+        r"平跟|先補|補齊|補半|補那半|跛入|limp|complete|跟入",
         r"短碼|推|小開|強牌|好牌|補半|半顆|都棄|沒人玩|先\s*limp|選牌|玩哪些|怎麼分|該分|強牌也|達成什麼|棄到小盲|shove|why|mix",
     ),
     "bb-isolate": (
