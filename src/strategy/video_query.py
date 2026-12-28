@@ -6,6 +6,7 @@ from typing import Literal, get_args
 
 from src.post_session.eligibility import in_play
 from src.strategy.topics import mentioned_tags
+from src.strategy.video_conditions import qualify_conditions
 from src.strategy.video_intent import classify_decisions, decision_topics, mechanisms
 
 VideoGame = Literal["cash", "mtt", "spins", "plo", "sng"]
@@ -14,19 +15,26 @@ _SPECIAL_GAMES = VIDEO_GAMES - {"cash", "mtt"}
 
 _TERMS = {
     "delayed-c-bet": r"延遲(?:持續)?下注|delayed c.?bet",
+    "donk-bet": r"驢[打注]|反主動|領先下注|\bdonk(?:ing|s)?\b",
     "slowplay": r"慢[打玩]|設陷阱|slow.?play|trapping",
     "late-registration": r"晚(?:報名|進場|註冊)|延遲(?:報名|註冊)|關報名|報名(?:截止|快關)|late reg",
     "mystery-bounty": r"神[秘祕](?:賞|獎)金",
     "triple-barrel": r"三[槍發砲炮]|第三[槍發砲炮]|河牌.{0,10}再打|triple.?barrel",
     "bb": r"大盲|big blind|\bbb\b",
     "blind-defense": r"防守|防禦|defen[cs]e",
-    "blind-vs-blind": r"盲位互打|盲戰|大小盲|盲對盲|盲打盲|小盲.{0,4}大盲|(?:我在|我是|我坐)小盲.{0,12}大盲",
+    "blind-vs-blind": r"盲位互打|盲戰|大小盲|盲對盲|盲打盲|兩盲對打|小盲.{0,4}大盲|(?:我在|我是|我坐)小盲.{0,12}大盲",
     "bubble": r"泡[沫泡]|快進錢(?!圈)|(?:快進|接近|離)錢?圈(?!還?(?:很|好|蠻)?遠)|錢圈(?:邊緣|前|附近)|破泡|進圈邊緣|進圈前",
     "risk-premium": r"風險溢[價酬]|額外勝率|獎金壓力|泡沫係數|bubble factor",
     "covered": r"被.{0,8}(?:蓋|cover)|covered|對手.*比我多|(?:大盲|bb|對手).{0,4}多我|比我多|被[小微]幅|多我.{1,4}盲|(?:碼|籌碼)比我(?:深|多)",
     "covering": r"我(?:能|有)?(?:蓋住|cover)|covering",
     "short-stack": r"十幾個盲|(?<!他)只剩.{0,4}(?:大盲|bb)|幾個大盲|短[碼籌]|小[碼籌]|短[棧疊]|小碼量|最短",
-    "multiway": r"(?<!好)(?<!很)多人(?!都?說|桌)|[三四五3-5][四五六]?\s*個人(?:一起)?(?:看|進|跟)|(?:開|加).{0,8}(?:有人|一家|一個人)(?:平|冷)?跟|兩家跟|多[了一]+個人(?:平?跟|入池|進來)|多家|三家|四家|一開一跟|擠壓|(?<!差)(?<!剩)三人|兩個盲(?:都)?跟|multi.?way|(?:three|four).way pot|(?:btn|按鈕) *(?:平|只|冷)?(?:跟(?! *(?:bb|大盲|我))|flat)",
+    "multiway": (
+        r"(?<!好)(?<!很)多人(?!都?說|桌)|[三四五3-5][四五六]?\s*個人(?:一起)?(?:看|進|跟)|"
+        r"(?:開|加).{0,8}(?:有人|一家|一個人)(?:平|冷)?跟|兩(?:家|個人)都?跟|一堆人看翻牌|"
+        r"多[了一]+個人(?:平?跟|入池|進來)|多家|三家|四家|一開一跟|擠壓|(?<!差)(?<!剩)三人|兩個盲(?:都)?跟|"
+        r"multi.?way|(?:three|four).way pot|(?<!被)(?:btn|按鈕) *(?:平|只|冷)?(?:跟(?! *(?:bb|大盲|我))|flat)|"
+        r"(?:按鈕|btn) *(?:和|跟|、|and) *(?:大盲|bb) *(?:也|都)?(?:跟|call)|開池.{0,6}小盲又跟"
+    ),
     "final-table": r"決賽桌|最終桌|最後一桌|\bft\b",
     "pko": r"賞金|獵人賽|人頭|兩(?:顆|個)頭|獵人頭|淘汰.{0,5}(?:領|拿|給|有).{0,2}錢|bount(?:y|ies)",
     "bounty-power": r"bounty power|(?:賞金|人頭|bounty|pko|頭上的?(?:錢|金額)).*(?:換算|換成|折成|折算|算進去|值多少|底池|(?:換|比|跟).*籌碼|美元.*(?:大盲|bb)|折.*大盲|值幾|換幾|(?:多少|幾個).{0,2}大盲)|美元賞金|兩(?:顆|個|份)(?:人?頭|賞金)",
@@ -72,8 +80,11 @@ _UNSAFE = re.compile(
     r"(?:對手|對方|他們|大家|全桌|現在|還|正)在等我|"
     r"在等.{0,5}(?:對手|玩家|對方).{0,3}(?:行動|下注|決定)|桌上在等|剩.{0,3}秒|"
     r"my action|on me (?:now|to act)|waiting (?:for me|on (?:me|the other player))|"
-    r"(?:不用|不要|別|不想|不必|不需要|勿|跳過|不參考).{0,6}(?:影片|視頻|課程|教材)|"
-    r"(?:影片|視頻|課程|教材)(?:先|就)?(?:不用|不要|不必|跳過|不需要)|(?:no|without) (?:a )?video|"
+    r"(?:不用|不要|別|不想|不必|不需要|勿|跳過|不參考).{0,6}(?:影片|視頻|課程|教材|videos?|clips?)|"
+    r"(?:影片|視頻|課程|教材|videos?|clips?)\s*(?:先|就)?(?:不用|不要|不必|跳過|不需要)|"
+    r"\b(?:no|without|skip|omit|(?:don.t|do not) (?:use|include|link|add)) (?:a |the |any )?(?:videos?|clips?)\b|"
+    r"免解釋|(?:只要|只想知道).{0,32}小數點|(?:no|without|not an) explanation\b|"
+    r"聯絡客服|\b(?:contact (?:customer )?support|account (?:issue|problem))\b|"
     r"帳號|密碼|個資|驗證碼|https?://|/settoken|bearer\s|十三張|自動跟注|"
     r"(?:比賽|牌局|這局|這手|本局).{0,4}(?:還在進行|尚在進行|還沒完|沒打完)|(?:正在|還在|現在)?等我(?:動作|行動|決定)|"
     r"正在進行|現在在打|還沒收桌|當下這手|馬上要輪到|剩幾秒|現在等我|這手還(?!能不能|可以|適合)|在打的|坐在桌上|還在桌|馬上回答|即時策略|(?:還有|剩下?).{0,5}秒|"
@@ -114,9 +125,13 @@ _POKER_GLYPHS = str.maketrans({a: b for a, b in """
 
 def normalize_question(text):
     text = unicodedata.normalize("NFKC", text).lower().translate(_SUITS)
+    # In「翻牌前位下注」前位 is the player acting on the flop.
+    text = text.replace("翻牌前位", "翻牌 前位")
     text = re.sub(r"\bpre[-‐‑ –—]flop\b", "preflop", text)
     text = text.translate(_POKER_GLYPHS).replace("注冊", "註冊")
     text = re.sub(r"(?<=[一-鿿])(?=[a-z0-9])|(?<=[a-z0-9])(?=[一-鿿])", " ", text)
+    # Use the same one-character rank as the other cards in a suited run.
+    text = re.sub(r"10(?=[cdhs](?:[2-9tjqka]|10|\b))", "t", text)
     text = re.sub(r"(?<=[2-9tjqka][cdhs])[,、 ]+(?=[2-9tjqka][cdhs]\b)", "", text)
     text = re.sub(r"(?<=[2-9tjqka])、(?=[2-9tjqka])", "", text)
     text = _RUN.sub(_card_label, text)
@@ -201,11 +216,11 @@ def game_formats(text: str, game_format: str) -> set[str]:
         formats.add("sng")
     # A declared format change identifies the destination. A comparison
     # without a destination still requires clarification.
-    if not formats and re.search(r"(?:mtt|錦標賽|比賽).{0,18}(?:轉|改|換|跳|move|switch).{0,12}(?:現金|cash)", text):
+    if not formats and re.search(r"(?:mtt|錦標賽|比賽|tournaments?).{0,18}(?:轉|改|換|跳|move|switch).{0,12}(?:現金|cash)", text):
         return {"cash"}
     if re.search("現金|常規桌|cash", text) and not re.search("plo|omaha|奧馬哈", text):
         formats.add("cash")
-    if re.search("mtt|pko|錦標", text) or ("比賽" in text and not formats & _SPECIAL_GAMES):
+    if re.search("mtt|pko|錦標", text) or (re.search(r"比賽|\btournaments?\b", text) and not formats & _SPECIAL_GAMES):
         formats.add("mtt")
     return formats
 
@@ -298,6 +313,13 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         return None
     # Apply all safety and opt-out checks to the *whole* turn first.
     text = separate_lesson(text) or text
+    # A numbered hand lookup and a buy-in total have no transferable
+    # decision. Check after detaching any independent learning question.
+    if re.search(
+        r"第\s*\d+\s*手|(?:手牌|牌譜|hand)\s*(?:編號|id|number|#)\s*\d+|"
+        r"(?:買入|入場費|buy.?in).{0,12}(?:乘以?|[×*]|times)\s*\d", text,
+    ):
+        return None
     formats = game_formats(text, game_format)
     tags = set(mentioned_tags(text)) | mechanisms(text)
     tags.update(tag for tag, pattern in _TERMS.items() if re.search(pattern, text))
@@ -312,7 +334,7 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
     if "river" in tags and re.search(r"防守.{0,4}(?:分之|[%成趴])", text) and re.search(r"才能跟|跟注|贏.{0,3}成", text):
         tags.add("mdf")
     if "mystery-bounty" in tags:
-        if re.search(r"信封|獎金期望|抽獎|才(?:能)?抽|第一天|首日|day\s*[12]\b|剩[下餘]?.{0,6}(?:賞金|獎金)|envelope|remaining bount", text):
+        if not tags & {"before-bounties", "remaining-bounty"} and re.search(r"信封|獎金期望|抽獎|才(?:能)?抽|第一天|首日|day\s*[12]\b|剩[下餘]?.{0,6}(?:賞金|獎金)|envelope|remaining bount", text):
             return None
         if not re.search(r"pko|progressive", text):
             tags.discard("pko")
@@ -407,10 +429,11 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
     if ("q95" in text or re.search(r"固定翻前範圍.*(?:大注|小注|下注|尺寸)", text)) and "mtt" in formats and "chip-ev" not in tags:
         tags.update(("flop", "icm"))
     if "turn" in tags and re.search("領打|先打|搶先下注|搶先打|領先下注|驢打|donk", text) and re.search(
-        r"跟完翻牌|跟過翻牌|(?:翻牌|過牌).{0,18}(?:跟注|被跟|我跟|我付|跟了|跟過|跟住|跟一槍|跟完|call)", text,
+        r"跟完翻牌|跟過翻牌|跟注.{0,16}翻牌持續下注|(?:翻牌|過牌).{0,18}(?:跟注|被跟|我跟|我付|跟了|跟過|跟住|跟一槍|跟完|call)", text,
     ):
         tags.discard("probe-bet")
         tags.add("donk-bet")
+        tags.difference_update({"delayed-texture", "delayed-c-bet"})
     if "turn" in tags and tags & {"donk-bet", "probe-bet"} and re.search(
         r"轉牌.{0,6}(?:[大小]對子|配對|成對)|paired turn|turn pairs", text,
     ):
@@ -421,9 +444,8 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
             tags.add("paired-turn-lead")
     if "river" in tags and re.search(r"(?:詐唬|bluff).*適合抓|只贏(?:詐唬|bluff).*哪手", text):
         tags.add("bluff-catching")
+    qualify_conditions(tags, text)
     if "river" in tags and "bluff-catching" in tags:
-        if re.search("落空|沒中|沒到|沒成|missed", text) and re.search("花色|同花|聽花|門花|flush", text):
-            tags.add("missed-flush")
         tags.discard("probe-bet")
         if re.search(r"扣掉|擋掉|哪手.*抓|哪一手.*抓", text):
             tags.add("blockers")
@@ -443,7 +465,7 @@ def parse_query(query: str, game_format: str) -> StudyQuery | None:
         if re.search(r"面對|防守|他(?:延遲|下注)|對手(?:延遲|下注)|大盲怎麼|facing|against", text):
             return None
         tags.discard("probe-bet")
-    if "turn" in tags and re.search(r"面對.{0,4}(?:全下|all.?in|shove|jam)", text):
+    if "turn" in tags and re.search(r"面對.{0,4}(?:全下|all.?in|shove|jam)", text.split("河牌", 1)[0]):
         return None
     if "turn" in tags and not tags & {"probe-bet", "donk-bet"} and re.search(
         r"翻牌.*(?:跟注|跟了|跟一|call).*轉牌.*(?:下注|他打|又打|barrel)|轉牌.*第二對.*(?:打|下注)|轉牌.*(?:過牌全下|過牌加注|xr)|(?:第二對|中小?對).*(?:全過|都過|(?:改|鎖).*過牌)", text
