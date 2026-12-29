@@ -119,6 +119,118 @@ def test_bb_turn_omits_only_the_replayed_subresolution_product(
         _verify_transition(after, before, code)
 
 
+@pytest.fixture
+def co_shove():
+    """Two distinct 98o reaches on the 80bb CO vs BB check-raise line."""
+    from src.study.family_points import Point
+
+    parent = "srp80-co-bb-As7d2c-X-vs-R2-vs-R7p55-C-4h-vs-R26p5"
+    node = dict(
+        mode="ChipEV", gametype="MTTGeneral", depth=80, street="turn",
+        line=["F-F-F-F-R2.3-F-F-C", "X-R2-R7.55-C", "R26.5-RAI"],
+        actor="BB", board="As7d2c4h", pot=117.85, parent=parent,
+        equity={"CO": None, "BB": None},
+    )
+    before = raw_node("R26.5", board=node["board"])
+    after = raw_node("X-RAI", board=node["board"], shove=True)
+    for raw, actor, pot in ((before, "CO", 47.7), (after, "BB", 117.85)):
+        raw["game"].update(active_position=actor, pot=pot)
+        raw["game"]["current_street"].update(start_pot=21.2, end_pot=pot)
+        raw["players_info"][1]["player"]["position"] = "CO"
+        for p in raw["game"]["players"]:
+            seat = p["position"]
+            p.update(stack="80.125", is_active=seat == actor, is_folded=seat not in node["equity"])
+    for row in after["action_solutions"]:
+        row["total_frequency"] = 0.5
+    before["players_info"][0]["range"] = after["players_info"][0]["range"].copy()
+    held = after["players_info"][1]["range"]
+    held[combo_index_for_hand("Ah2d")] = 0.3
+    held[combo_index_for_hand("4c3c")] = 1 / 30
+    wager = before["action_solutions"][-1]
+    wager["action"].update(position="CO", betsize="70.150")
+    for hand, weight in (("9c8s", 9.98200105748e-05), ("9d8s", 9.93600096101e-05)):
+        i = combo_index_for_hand(hand)
+        before["players_info"][1]["range"][i] = weight
+        wager["strategy"][i] = 0.0010000000475
+    return Point(parent + "-vs-RAI", parent, "ace", node, False), before, after
+
+
+def test_co_shove_preserves_both_zeroes_without_reconstructing_98o(co_shove):
+    from src.study.family_points import verify_point
+
+    point, before, after = co_shove
+    result = verify_point(point, after, previous=before)
+    assert result["actor"] == "BB" and result["pot"] == 117.85
+    for hand in ("9c8s", "9d8s"):
+        assert after["players_info"][1]["range"][combo_index_for_hand(hand)] == 0
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "preflop", "flop", "turn", "board", "depth", "pot", "next_pot", "size",
+        "action_type", "allin", "actor", "next_actor", "side", "reach", "strategy",
+        "other_hand", "nonzero", "unrelated", "aggregate",
+    ],
+)
+def test_co_shove_rejects_an_unverified_omission_or_drift(co_shove, change):
+    from src.study.family_points import verify_point
+
+    point, before, after = co_shove
+    old = before["players_info"][1]["range"]
+    new = after["players_info"][1]["range"]
+    wager = before["action_solutions"][-1]
+    i, j = map(combo_index_for_hand, ("9c8s", "9d8s"))
+    if change == "preflop":
+        point.node["line"][0] = "F-F-F-F-R2.2-F-F-C"
+    elif change == "flop":
+        point.node["line"][1] = "X-R2-R7.5-C"
+    elif change == "turn":
+        point.node["line"][2] = "R26-RAI"
+    elif change == "board":
+        point.node["board"] = before["game"]["board"] = after["game"]["board"] = "As7d2c4d"
+    elif change == "depth":
+        point.node["depth"] = 81
+        for p in after["game"]["players"]:
+            p["stack"] = "81.125"
+    elif change == "pot":
+        before["game"]["pot"] = 47.75
+    elif change == "next_pot":
+        point.node["pot"] = after["game"]["pot"] = 117.9
+    elif change == "size":
+        wager["action"]["betsize"] = "70.100"
+    elif change == "action_type":
+        wager["action"]["type"] = "CALL"
+    elif change == "allin":
+        wager["action"]["allin"] = False
+    elif change == "actor":
+        wager["action"]["position"] = "BTN"
+    elif change == "next_actor":
+        wager["action"]["next_position"] = "SB"
+    elif change == "side":
+        before["players_info"][1]["relative_postflop_position"] = "OOP"
+    elif change == "reach":
+        old[i] = nextafter(old[i], 1)
+    elif change == "strategy":
+        wager["strategy"][j] = nextafter(wager["strategy"][j], 1)
+    elif change == "other_hand":
+        k = combo_index_for_hand("9h8s")
+        old[k], wager["strategy"][k] = old[i], wager["strategy"][i]
+    elif change == "nonzero":
+        new[j] = 1e-12
+        after["players_info"][1]["hand_eqs"][j] = 0.5
+    elif change == "unrelated":
+        new[combo_index_for_hand("Ah2d")] += 2e-10
+    elif change == "aggregate":
+        for hand in ("Ah2d", "4c3c"):
+            k = combo_index_for_hand(hand)
+            old[k] *= 0.001
+            new[k] *= 0.001
+    error = "Excess aggregate turn drift" if change == "aggregate" else "Unexpected range"
+    with pytest.raises(ValueError, match=error):
+        verify_point(point, after, previous=before)
+
+
 def test_many_small_omissions_cannot_erase_material_turn_mass():
     from src.study.family_points import _verify_transition
 
