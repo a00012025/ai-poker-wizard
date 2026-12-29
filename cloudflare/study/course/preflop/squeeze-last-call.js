@@ -150,11 +150,18 @@ export const lastCaller={
       paragraphs:[
         '回到 UTG 開池、HJ 平跟、小盲推、大盲棄牌。UTG 棄牌，HJ 拿 AKo 跟注多賺 8.12bb。UTG 先跟，HJ 只要補 47.7bb 爭 152bb，跟注卻會少賺 10.83bb。',
         '手上的 A 和 K 確實讓 UTG 的 AA、KK 各剩三組。可是 JJ、QQ 還有十二組，另外九組 AK 也都跟。碰上 UTG 拿 AK，兩家想中的 A 和 K 一樣，能反超小盲口袋對的牌又少了兩張。就算中了，還很可能平分底池。',
-        '換 UTG+1 開池，或改成 BTN 推，這四桌只要開池者也跟，HJ 就只拿原本平跟的 JJ 和 QQ 繼續。想用阻擋效應判斷能不能跟，除了算自己擋掉幾組大對子，也要看還剩多少同樣的 AK 會一起打光。'
+        '換 UTG+1 開池，或改成 BTN 推，這四桌只要開池者也跟，HJ 就只拿原本平跟的 JJ 和 QQ 繼續。',
+        '把剛才 CO 平跟的四桌也放進來，結論一樣。不過小盲推、開池者跟，CO 拿 AKo 再跟，對 UTG 會少賺 9.33bb，對 LJ 只少賺 1.83bb。為什麼差這麼多？',
+        '扣掉手上的 A 和 K，分開數兩家的 AQ。UTG 開池時，小盲只推約一組，UTG 幾乎都不跟。LJ 開池時，小盲推將近八組，LJ 也跟了約五組。AKo 終於有更多能壓制的牌，但同時要贏過兩家，這裡還是不夠。'
       ],range:grid('開池者已跟注全下，比較 HJ 的 AKo、TT 和 JJ','AKo',{
         'UTG 開，BTN 推':'course-sq50-UTG-HJ-BTN-jam-open-calls','UTG 開，SB 推':'course-sq50-UTG-HJ-SB-jam-open-calls',
         'UTG+1 開，BTN 推':'course-sq50-UTG+1-HJ-BTN-jam-open-calls','UTG+1 開，SB 推':'course-sq50-UTG+1-HJ-SB-jam-open-calls'
-      })}
+      },1),chart:gains('換成 CO 平跟，開池者也跟了全下，AKo 再跟比棄牌多賺多少？',{
+        'UTG 開，BTN 推':['course-sq50-UTG-CO-BTN-jam-open-calls','AKo','C'],
+        'UTG 開，SB 推':['course-sq50-UTG-CO-SB-jam-open-calls','AKo','C'],
+        'LJ 開，BTN 推':['course-sq50-LJ-CO-BTN-jam-open-calls','AKo','C'],
+        'LJ 開，SB 推':['course-sq50-LJ-CO-SB-jam-open-calls','AKo','C']
+      },'四桌的 AKo 都該棄牌。文中兩家的 AQ 分別按各自的行動頻率加權，沒有假設兩人同時拿 AQ。',3)}
   ],
-  rule:'平跟後再遇到全下，先確認跟了能不能單挑。拿中對，先看對方推的大對子占多少。拿 AQs，再看有多少 KQs、QJs 願意推，能不能抵銷碰到 AK 的損失。同樣 50bb，先前誰開、誰跟，都會改變你願意跟注的範圍。'
+  rule:'平跟後遇到全下，先確認跟了能不能單挑。單挑拿中對，先看對方推的大對子占多少。拿 AQs，再看 KQs、QJs 能不能抵銷碰到 AK 的損失。已經有人跟注，就算價格變好，也要再看兩家有多少大對子、多少和你相同的 AK。這八桌 50bb 的 HJ、CO 都能跟 JJ，卻都得棄掉 AKo。'
 };

@@ -139,3 +139,20 @@ test('50bb HJ 平跟、開池者又跟注全下，四個三人底池都只跟 JJ
   const {kept}=versus('course-sq50-UTG-HJ-SB-jam-open','AKo','C');
   assert.deepEqual(['AA','KK','QQ','JJ','AKo','AKs'].map(h=>kept.find(a=>a.name===h).w),[3,3,6,6,7,2]);
 });
+
+test('50bb CO 平跟，開池者已跟全下，四桌都只跟 JJ、QQ。兩家願意打光的 AQ 增加也沒讓 AKo 變成跟注',()=>{
+  const {chart}=passage('core-squeeze-last-call','course-sq50-UTG-HJ-BTN-jam-open-calls');
+  assert.deepEqual(chart?.rows.map(([,v])=>v),[-13.392,-9.33,-5.169,-1.833]);
+  for(const open of ['UTG','LJ']){
+    for(const seat of ['BTN','SB']){
+      const prefix='course-sq50-'+open+'-CO-'+seat+'-jam';
+      const n=nodes[prefix+'-open-calls'];
+      assert.equal(n.line[0],nodes[prefix+'-flat'].line[0].replace(/-F$/,'-C'));
+      assert.deepEqual(Object.keys(n.hands).filter(h=>n.hands[h].freq[1]>0).sort(),['JJ','QQ']);
+    }
+    const sb=versus('br-d50-'+open+'-CO-2-C-F','AKo','RAI');
+    const call=versus('sq50-'+open+'-CO-SB-push-'+open,'AKo','C');
+    const queens=r=>+r.kept.filter(h=>h.name.startsWith('AQ')).reduce((s,h)=>s+h.w,0).toFixed(2);
+    assert.deepEqual([queens(sb),queens(call)],open==='UTG'?[1.18,.07]:[7.79,5.03]);
+  }
+});
