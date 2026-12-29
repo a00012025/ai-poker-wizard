@@ -152,3 +152,55 @@ for(const [slug,seat,hand] of [
     assert.ok(spot.hands[hand]);
   });
 }
+
+// Readers open these worked examples directly. Assumptions and inputs used
+// in the comparison must survive without the old quiz and its answer.
+function explainedBy(slug,part){
+  const {lesson}=articleById.get(slug);
+  return [lesson.intro,...lesson.sections.slice(0,part).flatMap(s=>s.paragraphs)].join(' ');
+}
+
+for(const [slug,part,facts] of [
+  ['core-board-sixes',1,['57.2%','55.7%']],
+  ['core-board-four-jam',1,['LJ','22bb','21bb']],
+  ['sb-hijack-sixes',1,['53.5%','過牌']],
+  ['blind-connected-ace-six',1,['補盲','大盲加到 3.5bb']],
+  ['blind-connected-ace-heart',1,['A♠️6🔷','A♠️6❤️','A❤️6🔷']],
+  ['ring-four-block-quads',1,['K♠️Q🔷','K❤️Q🔷','A🔷2♠️']],
+  ['equity-middle',1,['1.9bb','7.1bb','19.9bb']],
+  ['middle-flat-five',1,['26.27%','66.8%','87.4%','4.9%']],
+  ['priced-four-lead-or-check',1,['36.78%','28.12%','8.33%','16.64%']],
+]){
+  test(slug+' 在比較前交代兩條行動線或各組底牌的條件',()=>{
+    const text=explainedBy(slug,part);
+    for(const fact of facts) assert.ok(text.includes(fact),slug+' '+fact);
+  });
+}
+
+for(const [slug,cost,final,precision] of [
+  ['case-core-board-price',2.2,11.1,1],
+  ['priced-three-already-in',23.7,62.5,2],
+  ['deep-reply-bluff-catch',47.9,162.5,2],
+  ['raise-last-six',35.2,162,2],
+  ['raise-last-ace',35.2,162,2],
+  ['middle-flat-small-flush',29,72.5,0],
+]){
+  test(slug+' 先給出跟注金額與底池，才比較攤牌權益',()=>{
+    const text=explainedBy(slug,1);
+    const required=(cost/final*100).toFixed(precision)+'%';
+    for(const fact of [cost+'bb',final+'bb',required]) assert.ok(text.includes(fact),slug+' '+fact);
+  });
+}
+
+test('post-overpair 分清 AK 的反超試算和實際平跟進來的 KQ',()=>{
+  const text=explainedBy('post-overpair',1);
+  assert.match(text,/假設|試算/);
+  assert.match(text,/AKo.{0,25}全下/);
+  for(const outs of [6,3])assert.ok(text.includes((outs/45*100).toFixed(1)+'%'));
+});
+
+test('ring-three-jack-three-half 先說明轉牌半池與十一張勝出的前提',()=>{
+  const text=explainedBy('ring-three-jack-three-half',5);
+  for(const fact of ['5❤️','26.25bb','105bb','25%','44']) assert.ok(text.includes(fact),fact);
+  assert.match(text,/假設.{0,40}河牌/);
+});

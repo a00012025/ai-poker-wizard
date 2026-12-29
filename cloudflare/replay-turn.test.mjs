@@ -60,3 +60,41 @@ test('973 開場轉 T♠️ 成順，第一節另將 2❤️ 的兩條翻牌行�
   assert.equal(holding,'8s6s');
   assert.deepEqual(heart.map(s=>s.combos.find(([h])=>h==='8s6s')[2]),[100000,0]);
 });
+
+// A worked hand has no question or answer sheet. The visible explanation
+// must supply the other table, price or holding before drawing the comparison.
+for(const [slug,through,...facts] of [
+  ['case-core-turn-xx',1,'0.01 組','1.53 組'],
+  ['case-core-turn-check-spade',1,'K♠️7♠️2♠️'],
+  ['core-turn-barrel-position',3,'9.5bb','25.3bb','31.2%','18.1bb'],
+  ['case-core-turn-raise-card',1,'13.3bb','24.1bb','7☘️','9☘️','A☘️'],
+  ['core-turn-raise-trap',1,'9☘️','13.3bb','24.1bb','K❤️J🔷'],
+  ['case-core-mixed-ace-five',1,'A🔷6♠️2❤️','7🔷6☘️5☘️','A♠️5♠️'],
+  ['branch-turn-ace-flush',1,'6❤️5❤️','9❤️8❤️'],
+  ['branch-turn-movement-limp',1,'9☘️','打 1bb'],
+  ['turn-price-seats-king-high',1,'9☘️'],
+  ['turn-price-seats-jacks',1,'A🔷6♠️2❤️','7🔷6☘️5☘️','9☘️'],
+  ['turn-price-blinds-sevens',1,'3.5bb','小盲打 2bb','你打 2bb'],
+  ['blind-ten-nine-two',1,'9❤️2🔷','9❤️3🔷'],
+  ['blind-jack-bottom-two',1,'開到 3.5bb'],
+  ['blind-jack-queen-draw',1,'10.6bb','Q❤️6🔷','Q❤️5☘️'],
+  ['blind-jack-seven-block',1,'15.55bb','8🔷7🔷','8❤️7♠️'],
+  ['seven-path-rare',1,'0.065%'],
+  ['street-line-club-queen',1,'Q☘️T☘️','Q♠️T♠️'],
+]){
+  test(slug+' 的公開牌例在比較前交代手牌與數字',()=>{
+    const {lesson}=articleById.get(slug);
+    const paragraphs=lesson.sections.slice(0,through).flatMap(section=>section.paragraphs);
+    const visible=[lesson.intro,...paragraphs].join('\n');
+    assert.deepEqual(facts.filter(fact=>!visible.includes(fact)),[]);
+  });
+}
+
+for(const [slug,gap] of [['turn-price-seats-jacks','8'],['case-blind-jack-queen-ten','T']]){
+  test(slug+' 的四張公牌缺一張 '+gap+' 才成順',()=>{
+    const {lesson}=articleById.get(slug);
+    const text=[lesson.intro,...lesson.sections.flatMap(s=>s.paragraphs)].join('\n');
+    assert.doesNotMatch(text,/四連張/);
+    assert.match(text,new RegExp(gap+'.{0,9}順'));
+  });
+}

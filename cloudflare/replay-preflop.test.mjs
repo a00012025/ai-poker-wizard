@@ -5,6 +5,7 @@ import {readerData} from './study/reader.js';
 import {exampleRows,openingState} from './study/opening.js';
 import {handClass} from './study/hand-classes.js';
 import {events,boardText} from './study/notation.js';
+import nodes from './study/data.js';
 
 // The intro can deal a different seat from the first sample used to compute
 // a chart. Read the actual opening scene and selected hand as the reader does.
@@ -68,5 +69,77 @@ for(const [id,key,hero,stack,hole,prior] of deals){
     }
     if(l.example&&!lesson.openingStudy)assert.deepEqual([ranges[0].spots[0].id,ranges[0].hand],[key,hand]);
     if(lesson.openingStudy)assert.equal(lesson.openingStudy.depth,stack);
+  });
+}
+
+// Worked examples omit the author's question and answer. The opponent, amount
+// and follow-up action on the comparison table must remain in the public text.
+const sectionText=(id,index=0)=>articleById.get(id).lesson.sections[index].paragraphs.join(' ');
+for(const [id,context] of [
+  ['short-return-ace-folds',/UTG.*換.*77.*43\.16%/],
+  ['single-moved-king-jack',/UTG\+1.*BTN.*9bb.*21bb.*44bb/],
+  ['single-moved-connectors',/兩桌.*開到 2bb.*BTN.*小盲.*大盲/],
+  ['single-moved-seven-six',/45bb.*30bb.*28bb.*21bb.*26bb.*19bb/],
+  ['single-moved-four-flush',/41bb.*45bb.*51bb.*33bb.*20bb/],
+  ['case-moved-field-twelve-fours',/乙桌.*HJ.*50bb.*16bb.*CO.*4bb.*棄牌.*大盲.*16bb/],
+  ['moved-big-eight',/HJ.*8bb.*26bb/],
+  ['moved-big-fourteen',/HJ.*14bb.*18bb/],
+  ['squeeze-return-nine-eight',/98s.*JTo.*16%/],
+  ['squeeze-third-nines',/大盲棄牌.*CO.*[推全].*30bb/],
+  ['squeeze-flat-six',/UTG\+1.*26bb.*2bb.*HJ.*38bb.*跟.*CO.*24bb/],
+  ['third-conditions-nine-open',/CO.*開到 2bb.*BTN.*跟.*小盲.*棄.*大盲.*推/],
+]){
+  test('首次比較即交代對手與條件 · '+id,()=>{
+    assert.match(sectionText(id),context);
+  });
+}
+
+test('短碼全下比較只計算可以爭的主池，盲注不重複支付',()=>{
+  const two=sectionText('case-core-asym-last-orbit');
+  const pot=2*2+1+0.5;
+  for(const payment of [2,1])assert.ok(two.includes((payment/pot*100).toFixed(1)+'%'));
+});
+
+test('剩 8bb 不能把對方全下的 14bb 全數算進主池',()=>{
+  const fives=sectionText('case-moved-field-five-call');
+  const capped=2*8+2.5;
+  assert.ok(fives.includes((8/capped*100).toFixed(2)+'%'));
+  assert.ok(fives.includes((8/(14+8+2.5)*100).toFixed(2)+'%'));
+  assert.match(fives,/6bb.*退/);
+});
+
+test('BTN 單挑 CO 的門檻可在知道勝率前算出',()=>{
+  const aq=sectionText('core-cold-button');
+  assert.ok(aq.includes((25/(25+29.6)*100).toFixed(2)+'%'));
+  assert.doesNotMatch(aq,/剛才的估計/);
+});
+
+test('4bb 大盲跟注的初步試算排除前六家棄牌資訊',()=>{
+  const id='case-core-blind-last-three';
+  assert.ok(sectionText(id).includes((3/9*100).toFixed(2)+'%'));
+  const fromChart=articleById.get(id).lesson.sections[1].chart.rows[0][1];
+  assert.ok(sectionText(id,1).includes((9*fromChart/100-3).toFixed(3)+'bb'));
+});
+
+
+test('CO 推 22bb，BTN 蓋過 CO，兩盲跟不滿才沒有額外再加注',()=>{
+  const id='moved-field-king-stack';
+  const {intro,nodeIds}=articleById.get(id).lesson;
+  const n=nodes[nodeIds[0]];
+  assert.deepEqual(n.stacks.slice(-4),[22,26,13,18]);
+  assert.match(intro,/兩盲|兩個盲位/);
+  assert.doesNotMatch(intro,/誰都蓋不過 CO/);
+  const [fold,call]=n.hands.KQo.freq;
+  assert.ok(fold>0&&call>0);
+  assert.ok(sectionText(id).includes((call*100).toFixed(2)+'%'));
+});
+
+for(const [id,section,hand] of [['deep-reply-nines',1,'99'],['cold-final-tens',2,'TT']]){
+  test('大盲跟注價值有前後動作及比較基準 · '+id,()=>{
+    const n=nodes[articleById.get(id).lesson.nodeIds[0]];
+    const [fold,call]=n.hands[hand].ev;
+    const difference=(call-fold).toFixed(3)+'bb';
+    const sentence=sectionText(id,section).split('。').find(p=>p.includes(difference));
+    assert.match(sentence,/跟注.*棄牌/);
   });
 }

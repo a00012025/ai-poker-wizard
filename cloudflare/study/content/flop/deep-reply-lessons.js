@@ -252,7 +252,7 @@ export const deepReplyLessons=[
     tags:['Chip EV','80bb','4bet','BTN','CO','AQo','AJo','跟注全下','底池賠率'],
     ...evidence(shove,'KhKc',connected),
     replayFrom:shove,holding:'AhQc',focusByNode:{[shove]:'AQo'},
-    intro:'80bb，CO 4bet 到 21bb，BTN 跟。7🔷6☘️5☘️，CO 打 11.1bb，BTN 再跟。轉牌 9☘️，CO 往 66.7bb 的底池全下 47.9bb。你在 BTN 拿 A❤️Q☘️，跟注全下的勝率夠嗎？',
+    intro:'80bb，CO 4bet 到 21bb，BTN 跟。7🔷6☘️5☘️，CO 打 11.1bb，BTN 再跟。轉牌 9☘️，CO 往 66.7bb 的底池全下 47.9bb。你在 BTN 拿 A❤️Q☘️，跟注後的底池是 66.7 + 47.9 × 2 = 162.5bb。用 47.9 除以 162.5，打平需要約 29.48% 權益。如果畫面只顯示 29.5%，能確定跟注有賺嗎？',
     question:'BTN 拿 A❤️Q☘️，看到自己的攤牌權益是 29.5%。如果把 Q 換成 J，這手還能跟注全下嗎？',
     feedback:'先算跟注的成本。跟完底池 162.5bb，跟注需要 47.9bb，打平的權益約 29.48%。一個顯示到小數第一位的 29.5%，可能剛好落在門檻的任何一邊。',
     sections:[

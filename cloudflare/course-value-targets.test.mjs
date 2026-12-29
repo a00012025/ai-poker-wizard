@@ -118,7 +118,15 @@ test('K♠️8♠️ 比較兩張翻牌，再用大盲跟注的範圍還原 765 
   const ev=fold.share*22.4+call.share*called;
   assert.ok(Math.abs(ev-suitDecision(parent,'Ks8s').ev.at(-1))<.001);
   const text=article.sections.flatMap(s=>s.paragraphs).join(' ');
-  for(const name of [(100*fold.share).toFixed(1)+'%',(100*call.equity).toFixed(1)+'%',
+  // The diagram shows all K8s, then the prose follows just K♠️8♠️.
+  const blocked=withThinReplies(thin[child],suitDecisions(child),thin[child])
+    .filter(r=>r.combo.includes('Ks'));
+  const calls=blocked.reduce((sum,r)=>sum+r.reach*r.freq[1],0);
+  assert.equal(suitDecision(child,'KsKd').freq[1],1);
+  assert.equal(suitDecision(child,'AsKs').freq[1],1);
+  for(const name of [(100*defence.spots[0].actions[0].freq).toFixed(0)+'%',
+      (100*first.spots[1].hands.K8s.at(-1)).toFixed(2)+'%',calls.toFixed(2)+' 組',
+      (100*fold.share).toFixed(1)+'%',(100*call.equity).toFixed(1)+'%',
       called.toFixed(2)+'bb',ev.toFixed(2)+'bb',(100*17.3/61.5).toFixed(1)+'%']){
     assert.ok(text.includes(name),name);
   }

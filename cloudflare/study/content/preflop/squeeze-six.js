@@ -91,7 +91,7 @@ export const nineEight={
   feedback:'第二桌已經多了 BTN 的 4bb，98s 卻只在第一桌跟。先把誰放了多少算清楚，再試著找出小盲的推牌裡，98s 最不想碰到哪幾手。',
   sections:[
     {title:'先把 98s 和 JTo 放到同一個位置',paragraphs:[
-      '這兩手都只有約 16% 會加到 6bb。剩下的時候，98s 會直接推，JTo 則是補 1bb。不同的手牌，到了這個尺寸，面對全下的選擇卻很像。',
+      '拿 98s 和 JTo 比較，兩手都只有約 16% 會加到 6bb。剩下的時候，98s 會直接推，JTo 則是補 1bb。兩手牌在加到 6bb 以後，面對全下的選擇卻很像。',
       'BTN 直接推、小盲棄，兩手都跟。BTN 先跟、小盲再推，兩手都棄。原來都是跟 14bb，兩手牌都會因為換了一個人推，從跟注變成棄牌。'
     ],chart:chart('大盲加到 6bb，再遇到全下時的跟注頻率',()=>
       [btnPush,smallPush].flatMap(id=>walks.map(h=>[

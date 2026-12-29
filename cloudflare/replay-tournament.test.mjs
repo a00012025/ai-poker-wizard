@@ -4,6 +4,7 @@ import {articleById} from './study/course/library.js';
 import {readerData} from './study/reader.js';
 import {boardText,replay} from './study/notation.js';
 import {handClass} from './study/hand-classes.js';
+import {rate} from './study/third-weights.js';
 
 // These openings present the PKO decision. The corresponding ordinary
 // tournament has the same seats and prices, but often the opposite answer.
@@ -105,4 +106,49 @@ test('The two final tables also exchange the UTG and HJ stacks',()=>{
   const moved=desks[0].positions.filter((_,i)=>desks[0].stacks[i]!==desks[1].stacks[i]);
   assert.deepEqual(moved,['UTG','HJ','CO','BB']);
   for(const position of ['UTG','HJ'])assert.ok(l.intro.includes(position));
+});
+
+// The old question used to introduce the other table. In a worked hand
+// readers need those conditions before the first comparison chart.
+for(const [slug,terms] of [
+  ['bubble-early-deuce',['HJ','50bb','CO','4bb','16bb']],
+  ['bubble-early-queen',['CO 有 4bb','大盲有 16bb','50bb']],
+  ['bubble-button-risk',['152 人']],
+  ['case-bubble-seven-kings',['LJ 有 28bb','7bb']],
+  ['field-cold-even-queen',['180','160 人','5bb']],
+  ['field-cold-cover-nine',['180','160 人','4.5bb']],
+  ['field-return-cheaper-ace',['16 人','7bb']],
+  ['field-return-queen-jack',['500 人','8bb']],
+  ['field-return-jack-suited',['180 人','5bb']],
+  ['field-return-tens-small',['180 人','5bb']],
+  ['field-return-ace-seven',['180','160','152 人','4.5bb','9bb']],
+  ['field-return-seven-six',['180 人','7bb','160 人','8bb']],
+  ['case-opening-stage-pair-swap',['500 人']],
+  ['opening-stage-ten-face',['500 人']],
+]){
+  test(slug+' introduces its ICM comparison before reporting the difference',()=>{
+    const l=articleById.get(slug).lesson;
+    const start=[l.intro,...l.sections[0].paragraphs].join(' ');
+    for(const t of terms)assert.ok(start.includes(t),t);
+  });
+}
+
+test('44 at LJ accounts for fewer than three combinations after the bubble',()=>{
+  const l=articleById.get('late-lj').lesson;
+  const combos=6*(rate('i15-LJ','R2','44')-rate('t9883-LJ','R2','44'))/100;
+  const start=l.sections[0].paragraphs.join(' ');
+  assert.ok(start.includes(combos.toFixed(2)+' 組'));
+  assert.ok(start.includes((100*combos/1326).toFixed(2)+'%'));
+});
+
+test('ICM 舊例插入範圍圖後，對照數字仍能辨認是哪一種計算',()=>{
+  for(const id of ['bubble-seven-last-call','bubble-seven-last-jack','bubble-seven-short',
+    'blind-field-king-call','approach-five-folds','bubble-button-chip-eights','bubble-blind-five',
+    'approach-far-late-flat','case-bubble-isolation-kqs','bubble-four-steal','blind-field-three-back']){
+    const {lesson}=articleById.get(id);
+    assert.ok(lesson.sections.length>0,id);
+    for(const s of lesson.sections){
+      assert.doesNotMatch([...s.paragraphs,s.chart?.insight].join(' '),/第一張圖/,lesson.id);
+    }
+  }
 });
