@@ -27,7 +27,7 @@ test('the late PKO series keeps the same CO stacks from 100 to eight left and se
   assert.deepEqual(values(id,1),[27.51,26.25,28.61,31.72,39.15]);
   assert.deepEqual(values(id,2),[3.86,4.7,1.56,.03,3.13]);
   assert.deepEqual(values(id,3),[99.69,100,48.54,2.5,0]);
-  assert.deepEqual(values(id,4),[64.16,48.88,64,44.67]);
+  assert.deepEqual(values(id,4),[64.16,48.88,64,44.69]);
   assert.deepEqual(values(id,5),[74.65,.02,20.64,71.92,100]);
 });
 
@@ -63,11 +63,11 @@ test('after CO opens to two the big blind may jam, after an effective shove it c
   const open='ko-cutoff-defence',jam='ko-cutoff-catch';
   assert.deepEqual(values(open,0),[58.49,32.9,18.18,17.58]);
   assert.deepEqual(values(open,1),[99.99,88.94,0,0,0]);
-  assert.deepEqual(values(open,2),[49.75,51.03,51.37,52.86]);
+  assert.deepEqual(values(open,2),[49.77,51.03,51.39,52.86]);
   assert.deepEqual(values(open,3),[-.11461,.10963,-.02518,.00041]);
   assert.deepEqual(values(jam,0),[18.26,18.4,16.93,16.45,14.52]);
   assert.deepEqual(values(jam,1),[5.58,1.87,3.71,4]);
-  assert.deepEqual(values(jam,2),[52.56,57.99,47.47,51.01]);
+  assert.deepEqual(values(jam,2),[52.56,57.99,47.45,51.01]);
   assert.deepEqual(values(jam,3),[-.00064,.26275,-.07962,.11959]);
 });
 
@@ -78,7 +78,7 @@ test('20bb open shoves and calls run in opposite directions across formats, with
   assert.deepEqual(values(id,2),[100,42.53,12.12,0]);
   assert.deepEqual(values(id,3),[100,0,39.46,85.61]);
   assert.deepEqual(values(id,4),[52.79,83.45,50.99]);
-  assert.deepEqual(values('ko-equal-catch',1),[57.89,57,65,63.75]);
+  assert.deepEqual(values('ko-equal-catch',1),[57.87,56.98,65,63.75]);
   assert.deepEqual(values('ko-equal-catch',2),[46.34,43.34]);
   assert.deepEqual(values('ko-equal-catch',3),[-.20097,.4444,1.00798,1.45901,1.94404]);
 });
@@ -87,10 +87,11 @@ test('at 30bb the two raise sizes differ and the value of checking a limp stays 
   const iso='ko-equal-iso',fours='ko-equal-fours';
   assert.deepEqual(values(iso,0),[5.22,.44,5.85,.57]);
   assert.deepEqual(values(iso,2),[98.95,4.38,50.43,99.99]);
-  assert.deepEqual(values(iso,3),[59.43,59.97,63.48,63.77]);
+  assert.deepEqual(values(iso,3),[59.43,59.97,63.48,63.79]);
   assert.deepEqual(values(fours,0),[0,.131,.122,.234,.252]);
   assert.deepEqual(values(fours,1),[0,52.09,100]);
   assert.deepEqual(values(fours,2),[-.22409,-.12578]);
+  assert.deepEqual(values(fours,3),[56.58,55.53,55.59]);
   assert.deepEqual(values(fours,4),[-.02684,-.00094,-.0029,.00836,.07582]);
 });
 

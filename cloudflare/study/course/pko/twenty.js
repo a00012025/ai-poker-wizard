@@ -87,7 +87,7 @@ export const twentyReturn={
     {title:'先認出 BB 用兩個尺寸各自在打什麼牌',explains:['core-pko-wheel'],paragraphs:[
       'BB 直接推約 14%，加到 6bb 約 7.7%。前者有 77、88、TT、ATo、AQo，也有 T9s 和 98s。後者有 JJ、QQ、KK、AA，另一邊卻找得到 A6o、J7o 和 Q4o。加到 6bb 的範圍兩端很明顯，呈現極化。',
       'BTN 拿 A5s 會擋住部分 AA 和 AK。面對 6bb 推回去，可以讓原本領先自己的 A6o 棄牌，也能讓 J7o 放棄兩張活牌。面對直接全下，這兩個好處都沒有，更常碰到的是踢腳更好的 Ax 和口袋對。',
-      'BB 直接全下，BTN 拿 A5s 約有 46% equity，跟注卻比棄牌少約 0.57 獎金 EV。換成 A9s，有約 51%，跟注多約 0.60。光是對上 BB 常推的 A7o，A9s 已經從被壓制變成壓制對手。',
+      '20bb 時，BB 拿 A7o 有約 71% 會推。BTN 拿 A5s 被 A7o 壓制，A9s 卻反過來壓制它。對 BB 整段全下範圍，A5s 有約 46% equity，跟注比棄牌少約 0.57 獎金 EV。A9s 有約 51%，跟注多約 0.60。',
     ],range:{label:'BB 面對 BTN 最小加注，換碼量看兩種 3bet',ids:[blinds[1],'k3185-BB-BTN'],labels:['20bb','30bb'],hand:'TT',after:0},
     chart:evidence('core-pko-wheel',4,'BTN 開到 2bb，再跟注 BB 全下相對棄牌的獎金 EV','20bb 時 A9s 已能跟注。30bb 時遇到的推牌範圍更窄，A9s 也回到棄牌這一邊。',1)},
     {title:'BB 只加到 6bb，為什麼 KK 和 AA 都想平跟？',paragraphs:[
@@ -111,7 +111,11 @@ export const twentyReturn={
     {title:'同一個判斷，換成 30bb 要改哪裡？',paragraphs:[
       '30bb 的 BB 只約 4.5% 直接推，卻有 13.6% 加到 7.5bb。BTN 開到 2bb 遇到 7.5bb，A5s 只剩約 0.15% 直接全下。',
       '20bb 時，BTN 從 2bb 推回去多投 18bb，去爭當下的 9.5bb。30bb 時要多投 28bb，底池只有 11bb。要靠對手棄牌直接獲利，後者需要對手棄得更多。被跟時也得重新看 7.5bb 裡有哪些牌願意打光。',
-    ],range:{label:'BTN 已開到 2bb，面對 BB 不同尺寸的 3bet',ids:[raises[1],'k3185-BTN-BB3'],labels:['20bb 遇到 6bb','30bb 遇到 7.5bb'],hand:'A5s',after:0}},
+      '如果大盲直接推 30bb 呢？A9s 原本能壓制的 A7o 已經不推了。再看 66 到 88。A9s 對這三手都有兩張高牌，當中還有多少組會推？',
+      '對上這 10.21 組 77 和 88，A9s 估計有 45.9% 權益，A5s 只有 34.2%。A9s 還是好得多。可是對上整個全下範圍，A9s 也只有 49.4%，跟注比棄牌少約 0.054 獎金 EV。換碼量時，先找原本想跟注的理由，再確認那些牌還會不會推。',
+    ],range:{label:'BTN 已開到 2bb，面對 BB 不同尺寸的 3bet',ids:[raises[1],'k3185-BTN-BB3'],labels:['20bb 遇到 6bb','30bb 遇到 7.5bb'],hand:'A5s',after:0},
+    comparison:rates('BTN 開到 2bb，大盲拿這手牌有多常直接推？',[blinds[1],'k3185-BB-BTN'],['20bb','30bb'],
+      ['A7o','66','77','88'].map(h=>[h,'jam',h]),'每個口袋對有六組。30bb 時 66 不推了，剩下 77 和 88，合計 6 ×（71.07% ＋ 99.07%）約 10.21 組。',2)},
   ],
   rule:'先找 BB 哪些牌加到 6bb 之後還能棄牌。A5s 想打掉其中一部分，AA 卻想把它們留著。再把主動推和被動跟注分開，遇到直接全下，能不能讓對手棄牌這項優勢就完全消失了。',
 };

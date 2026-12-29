@@ -57,5 +57,5 @@ test('At 15bb, suited and offsuit KJ block the same calls but realize different 
   assert.deepEqual(values('suited',2),[49.5,49.5,48.7,48.7]);
   assert.deepEqual(values('suited',3),[25.17,29.07,26.33,30.2]);
   assert.deepEqual(values('suited',4),[-.012,.01025,-.01987,.00416]);
-  assert.deepEqual(values('suited',5),[43.48,43.01,45.47,46.21]);
+  assert.deepEqual(values('suited',5),[43.48,43.02,45.47,46.21]);
 });
