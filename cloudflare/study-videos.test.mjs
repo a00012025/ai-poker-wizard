@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {articleById} from './study/catalog.js';
+import {articleById,exampleId} from './study/course/library.js';
 import {studyText} from './study/documents.js';
 import {readingPage} from './study/reader.js';
 import clips from './study-videos.json' with {type:'json'};
@@ -17,11 +17,11 @@ test('lesson and copied Markdown explain the example and its limits before the s
     ['ft-depth-six','c92249fd-65bd-4b51-a6ef-d61b374aaf6d',false,['A6o','K6o','T9o','9.73 組']],
     ['ft-raise-sixes','1344e4cc-23d9-41c9-b4be-bb20045bc92a',false,['2.5bb','14bb','22','66']],
   ]){
-    const page=readingPage(articleById.get(id).lesson);
+    const page=readingPage(articleById.get(exampleId(id)).lesson);
     const card=page.match(/<aside class="lesson-video"[\s\S]*?<\/aside>/)?.[0];
     assert.ok(card,id);
     assert.ok(page.slice(0,page.indexOf(card)).includes('class="takeaway"'));
-    const doc=studyText('/study/lesson/'+id);
+    const doc=studyText('/study/lesson/'+exampleId(id));
     const html=card.slice(0,card.indexOf('<a '));
     const md=doc.slice(doc.indexOf('## 帶回實戰'),doc.indexOf('[原片 · '));
     const {concept,takeaway,example,boundary,application,at_sec,end_sec}=clips[id];

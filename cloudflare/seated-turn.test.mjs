@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -59,7 +60,7 @@ test('the reader and Markdown carry each turn comparison, live hole cards and an
     const view=measureTurns(turnView(turn.path.split('/')));
     assert.equal(view.against,peer,key);
     assert.equal(view.rows.find(row=>row.rootId===peer)?.status,'ready');
-    const text=studyText('/study/lesson/'+l.id);
+    const text=studyText('/study/lesson/'+exampleId(l.id));
     const path=equityPath(...controls.spectrum);
     assert.ok(path&&text.includes('/study/'+path),key);
     assert.ok(text.includes('/study/'+turn.path+'.md'),key);

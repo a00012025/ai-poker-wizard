@@ -31,9 +31,6 @@ for(const {topics} of collections){
   }
 }
 
-export const openingTrack=seriesByKey.get('open-micro');
-export const familyTrack=seriesByKey.get('families');
-
 // Families open in the board explorer. Their articles follow the historical
 // reviews in the published text index, even though the flop menu starts there.
 const series=[...seriesByKey.values()];
@@ -64,17 +61,6 @@ for(const series of readingTracks)register(series,series===archive?'history':'ad
 export const library=Array.from(articleById.values(),entry=>entry.lesson);
 export const neighbors=lesson=>articleById.get(lesson.id);
 
-export function unitPosition({lesson,unit}){
-  const i=unit.list.indexOf(lesson);
-  return '本單元 '+(i+1)+' / '+unit.list.length;
-}
-
-export function nextLabel({kind,next,chapter,unit}){
-  if(kind!=='core')return '下一篇';
-  const other=next&&neighbors(next);
-  if(!other||other.unit===unit)return '下一課';
-  return other.chapter===chapter?'下一單元 · '+other.unit.name:'下一章 · '+other.chapter.name;
-}
 for(const lesson of library){
   const entry=neighbors(lesson);
   if(entry.kind!=='core'&&!lesson.furtherReading)continue;

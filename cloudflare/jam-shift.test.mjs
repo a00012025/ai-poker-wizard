@@ -79,7 +79,7 @@ test('a chart after paragraph one and a shift after paragraph two remain separat
   for(const text of [readingPage(e.lesson,e),articleText(e)]){
     const offsets=['選一手。','原先全下頻率','試改頻率。','54.27%','算出差距。'].map(term=>text.indexOf(term));
     assert.ok(offsets.every((n,i)=>n>=0&&(!i||n>offsets[i-1])));
-    assert.match(text,/個百分點/);
+    assert.match(text,/40%.*41%.*\+1%/);
     assert.match(text,/全下有效籌碼 12bb/);
   }
 });

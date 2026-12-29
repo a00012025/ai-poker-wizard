@@ -20,6 +20,7 @@ export const optionCards=text=>text.replaceAll(suits.s,'♠\uFE0E');
 const symbols=Object.fromEntries(Object.entries(suits).map(([id,s])=>[s.replace(/\uFE0F/g,''),id]));
 const inputSuits={...symbols,'\u2666':'d','\u2665':'h','\u2663':'c'};
 export const searchText=text=>text.toLowerCase().replace(/\uFE0F/g,'')
+  .replace(/\bc[ -]?bet\b/g,'c-bet')
   .replace(/[♠🔷❤☘\u2666\u2665\u2663]/gu,s=>inputSuits[s]);
 export const modeLabel=mode=>mode==='ChipEV'?'Chip EV':mode;
 export function stageText(n){
@@ -31,6 +32,12 @@ export function stageText(n){
 }
 const parts=line=>Array.isArray(line)?line:[line||''];
 const cardsOn=(n,street)=>street? (n.board||'').slice(0,street===1?6:8):'';
+// The last raise may cover all other live players while leaving the
+// bettor chips. Street-local bet sizes cannot be compared to starting stacks.
+export function jamTo(size,stack,full='全下到 '){
+  return (+size<stack?'全下有效籌碼 ':full)+size+'bb';
+}
+
 function history(n){
   const seats=n.positions||seatOrder;
   const line=parts(n.line);
@@ -67,7 +74,7 @@ function history(n){
       else{
         if(street===0)facing=code==='RAI'?stack:size;
         if(jam){
-          verb=code==='RAI'?'全下':'全下到 '+size+'bb';
+          verb=code==='RAI'?'全下':jamTo(size,stack);
           actionable.delete(seat);
         }else verb=(raised?'加到 ':street?'下注 ':seat==='BB'?'加到 ':'開到 ')+size+'bb';
         raised=true;

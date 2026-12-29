@@ -11,7 +11,7 @@ export const queenJack=lesson('queen-jack','QsJs',[...sb,...next],['UTG','UTG+1'
   question:'UTG 約推 13.22%，UTG+1 約推 16.46%。如果多推的牌裡有 KJo，你希望自己拿的是 QJs 還是 KJs？',
   feedback:'兩手都會擋掉一張 J。拿 QJs 中一對 J，踢腳輸給 KJo。拿 KJs，雙方點數一樣，你還多了同花機會。先分清哪一手更怕對方把 KJo 放進來。',
   sections:[
-    step('只換全下的人，先猜哪一手會少跟',[
+    step('只換全下的位置，哪一手牌會跟得更少？',[
       'UTG 推，你的 QJs 約 81.5% 跟。換 UTG+1 推，QJs 每次棄牌。把 Q♠️ 換成 K♠️，兩桌都每次跟。',
       '拿 QJs 時，很容易把 81.5% 理解成應該很有把握。可是你已經在小盲放了半個大盲，跟注能不能把剩下的 9.5bb 賺回來，還要看對手手上那兩張牌。',
     ],'10bb 小盲跟注全下的頻率，先看 QJs，再看 KJs',()=>['QJs','KJs'].flatMap(h=>
@@ -20,9 +20,9 @@ export const queenJack=lesson('queen-jack','QsJs',[...sb,...next],['UTG','UTG+1'
     step('如果兩桌都跟，哪一次真的會損失 EV？',[
       '跟 UTG 的 QJs 只比棄牌多 0.003bb，兩個動作幾乎打平。對 UTG+1 還跟，就比棄牌少 0.136bb。要練習的地方，是改成 UTG+1 先推時能不能重新判斷。',
       '換成 KJs，跟兩家的全下都比棄牌多約 0.29bb。若跟著 QJs 一起棄牌，損失反而比剛才兩桌都跟 QJs 大。',
-    ],'小盲的同花大牌，跟注減棄牌的 EV',()=>['QJs','KJs'].flatMap(h=>
+    ],'小盲拿 QJs 和 KJs 跟注全下，各比棄牌多賺多少？',()=>['QJs','KJs'].flatMap(h=>
       compare(ten,[h]).map(([seat,v])=>[h+' 對 '+seat,v])),
-    '每一列都和該桌棄牌的 EV 相減。KJs 對兩人的差距只有 0.004bb。'),
+    '以各桌棄牌的 EV 為基準，KJs 跟注全下的收益只差 0.004bb。'),
     step('多推的 KJo 有多少組？',[
       '你拿 Q♠️J♠️，對手十二組 KJo 少了三組含 J♠️ 的牌。UTG 拿 KJo 不推，UTG+1 約 98.5% 推，九組乘 98.5% 就是 8.865 組。',
       '別漏了大對子。你沒擋住 K，六組 KK 都還可能在對手手裡。UTG 不推 KK，UTG+1 約有 2.25 組拿來推。QQ 因為你有 Q♠️ 只剩三組，其中拿來推的也從約 1.1 組增加到 2.55 組。',
@@ -130,7 +130,7 @@ export const tenOff=lesson('ten','AdTs',[twelve[2],...short,...twelve,...fourtee
     ],'14bb 遇 UTG+1 全下，在 LJ 和 BTN 跟注相對棄牌的 EV',()=>compare([fourteen[0],fourteen[3]],['ATo','ATs','AJo']),
     '在同一個位置內比較換牌，再固定手牌換位置。靠近打平時，優先辨認哪手棄錯的損失大。'),
     step('同樣遇到 AJo 和 KTs，換牌到底幫了什麼忙？',[
-      '對手拿 AJo，ATo 約有 27.33% 單挑權益。換成 ATs，提高到約 31.18%。換成你也拿 AJo，兩人同點數，長期平均各拿一半。',
+      '對手拿 AJo，ATo 約有 27.33% 單挑權益。換成 ATs，提高到約 31.18%。如果自己也拿 AJo，兩人同點數，長期平均各拿一半。',
       '對 KTs 則倒過來。ATo 或 ATs 如果和他同時中一對 T，踢腳 A 占優勢。你換成 AJo，就失去這種同中一對 T 的好處。這也是 AJo 雖然不再輸給對手的 AJ 踢腳，卻不會對整段範圍都更好的原因。',
     ],'只和 UTG+1 的 AJo 或 KTs 單挑，三種底牌各占多少權益？',()=>['AJo','KTs'].flatMap(v=>
       ['ATo','ATs','AJo'].map(h=>[h+' 對 '+v,duel(fourteen[3],h,v)])),

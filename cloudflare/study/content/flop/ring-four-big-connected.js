@@ -25,7 +25,7 @@ export const hiddenSet=blindFlop('hidden-set',short,pair[0],[deep,sb,nodes[deep]
   sections:[
     {title:'是從哪一步開始，頂對反而落後？',paragraphs:[
       '只看到翻牌，還不知道小盲打不打。你拿 A♠️T☘️ 有 44.51% 權益，換成 A♠️J☘️ 有 47.41%。如果可以挑一手去對他加到 15bb 的所有牌，你會選頂對。',
-      '他過牌以後，兩手都比剛才好。中對的權益提高約 21 個百分點，頂對卻只提高約 14 個百分點。連 A♠️A☘️ 在這裡都只有 63.80%，還比你的一對 T 少一點。',
+      '他過牌以後，兩手都比剛才好。中對的權益提高約 21%，頂對卻只提高約 14%。連 A♠️A☘️ 在這裡都只有 63.80%，還比你的一對 T 少一點。',
       '先想想這次過牌有多難得。你拿 AT，約 9.69% 會遇到小盲過牌。換成 AJ，約 11%。你們有九成左右的機會得先處理他的下注，現在討論的是剩下的這一成。'
     ],chart:chart('同一張 JT9，小盲行動前和過牌後，大盲各能分到多少',()=>pair.flatMap((h,i)=>[
       [faces[i]+' 行動前',percent(facingCheck(short,h).before)],[faces[i]+' 過牌後',percent(dealEquity(short,h))]]),
@@ -97,7 +97,7 @@ export const sevenRivers=blindFlop('seven-rivers',deep,made[0],[nodes[deep].pare
     {title:'你拿走一張 Q，會讓哪兩種牌一起變少？',paragraphs:[
       '你拿 87，小盲能有六種 QQ。扣掉已經拿去下注的部分，有約 2.24 組過牌。你拿 Q♠️8❤️，只剩三種，依各自過牌頻率加權後還有約 1.16 組。',
       '另一手被你擋到的是 KQ。你拿 87，小盲的 KQo 有約 0.57 組過牌。你拿 Q8，減少到約 0.43 組。這手牌在翻牌就已經比你大了。',
-      'Q 幫你擋掉一些最大順，卻也讓對手少掉一組多的 QQ。後者是你現在正贏著、又有機會繼續跟注的牌。你拿 87，會比拿 Q8 更常有機會跟這批牌多打一注。'
+      'Q 幫你擋掉一些最大順，卻也讓對手少掉一組多的 QQ。後者是你現在正贏著、又有機會繼續跟注的牌。你拿 87，反而更常有機會向這批牌拿價值。'
     ],chart:mass('小盲過牌後，大盲的 Q 擋住幾組超對和最大順',()=>['QQ','KQo'].flatMap(key=>
       made.map((h,i)=>[name(i)+' 對 '+key,left(deep,h,r=>r.key===key)])),
       '小盲拿 KQs 面對 9bb 都只跟。KQo 才有一部分加到 17bb。')},
@@ -109,10 +109,10 @@ export const sevenRivers=blindFlop('seven-rivers',deep,made[0],[nodes[deep].pare
       made.map((h,i)=>[name(i)+(j?' 對 KQ':' 對 QQ'),share(deuce,h,v)])),
       '先選 8☘️，再選 K🔷。讓小盲從 QQ 換到 KQ，看看原本平分的牌有哪些還能平分。'),
       riverStudy:{board:deuce,seats:['BB','SB'],hands:[made,['QhQc','KcQd']],initial:'8c'}},
-    {title:'翻牌若不打，對方的 QQ 原本還能分到多少？',paragraphs:[
-      '拿掉剛才的 2♠️，讓轉河重新發。你拿 87，面對小盲過牌的 QQ 約有 68% 權益。也就是說，如果你把 QQ 打到棄牌，對方就少實現約 32% 的權益。你拿 Q8，QQ 只剩約 18%。',
-      '對方不一定會棄牌。如果他願意跟小注，兩手順子都領先，你拿 87 時還能遇到更多 QQ。這正好是小順子可以考慮先打的地方。',
-      '但你打 3.5bb，他只要補 3.5bb，跟完爭 42bb。假設不再下注，打平需要約 8.33%，連剛才的 18% 都比這個價格高。把所有 QQ 都當成小注就能打掉的牌，太樂觀了。'
+    {title:'大盲打 3.5bb，小盲的 QQ 到底跟不跟？',paragraphs:[
+      '回到翻牌，把轉河重新發一次。拿 87，對上小盲過牌的 QQ 約有 68% equity。拿 Q8，QQ 反超的機會少了，對手只能分到約 18% 的底池。',
+      '大盲打 3.5bb，跟完底池 42bb。若可以直接攤牌，只要 8.33% 就能跟。實際上小盲的 QQ 一組也沒棄。固定你拿 8❤️7♠️，約 1.90 組 QQ 跟注、0.34 組全下。換成 Q♠️8❤️，跟注剩 1.05 組，推的只剩 0.12 組。',
+      '一成池的下注打不掉 QQ，卻能向它拿價值。再把小盲其他手牌加回來，最大順 KQo 和暗三條 TT 都只跟，AJs 全下。拿這手 87 碰到全下，對上這段範圍還有約 82% equity。你被跟之後的 equity 反而只有 75%。'
     ],chart:chart('翻牌對過牌的 QQ 和 KQ，兩種順子能分到多少',()=>['QQ','KQo'].flatMap(key=>
       made.map((h,i)=>[name(i)+' 對 '+key,against(deep,h,r=>r.key===key)])),
       '後兩列是碰上更大順子的情況。發完轉河仍有平分或反超的機會，絕大部分底池還是在對方那邊。')},
@@ -122,6 +122,6 @@ export const sevenRivers=blindFlop('seven-rivers',deep,made[0],[nodes[deep].pare
       '比較這兩種順子時，拿 QQ 來練習特別有用。同一張公共牌對雙方都管用，你手上的 Q 不但能少輸七張河牌，還會讓你從一開始就少遇到三種 QQ。'
     ],chart:chips('回到翻牌，大盲兩種順子過牌和下注 3.5bb 的 EV',()=>made.flatMap((h,i)=>
       ['X','R3.5'].map((a,j)=>[name(i)+(j?' 小注':' 過牌'),value(deep,h,a)])),
-      'EV 已包含對手後續的選擇。只靠這張表看不出他的 QQ 會跟多少，前面的價格練習保留了這個未知數。',['call','raise','call','raise'])},
+      'EV 已經算進小盲跟注或全下後的打法。前面單獨挑 QQ 出來，能解釋小注向誰拿價值。要決定打不打，還得把其他手牌一起算進來。',['call','raise','call','raise'])},
   ],
 });

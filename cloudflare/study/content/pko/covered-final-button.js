@@ -39,10 +39,10 @@ const eightAce=finalHand('eight-ace','Ah8c',[big[1],catchBig[1],...opening,big[0
     '看同一列的正負方向。兩個賽制用各自的獎金 EV 單位，不相減計算差了多少賞金。',ev,'call'),
     step('改成只開 2bb，A8o 和 A9o 分開了',[
       '回到開場。你在大盲補 1bb 就能看翻牌，還可以加到 6bb 或推回 18bb。這次 A8o 全跟，A5s 約 99.97% 跟，只有 A9o 全推。',
-      '剛才 BTN 推到 18bb 的牌裡沒有 A8o。現在他開到 2bb，A8o 十二組都在。你拿 A9o，對面還有九組 A8o 願意開小。不過這九組遇到 18bb 反推，只有約 0.06% 會跟。你幾乎每次都讓他的 A8o 棄牌，直接收下 4.5bb。',
+      '剛才 BTN 推到 18bb 的牌裡沒有 A8o。現在他開到 2bb，A8o 十二組都在。你拿 A9o，對面還有九組 A8o 願意開到 2bb。不過這九組遇到 18bb 反推，只有約 0.06% 會跟。你幾乎每次都讓他的 A8o 棄牌，直接收下 4.5bb。',
     ],'BTN 只開到 2bb，小盲棄牌，大盲有多常反推 18bb？',
     rows(big,table,aces,freq('R18')),
-    '一般賽大盲的小加注是 5bb，PKO 是 6bb。圖中三手在兩桌都沒用這個尺寸。','%','jam'),
+    '一般賽大盲可以 3bet 到 5bb，PKO 則是 6bb。圖中三手在兩桌都沒用這個尺寸。','%','jam'),
     step('A9o 的反推，比跟多約 0.048',[
       '在 PKO 裡，A8o 推比跟少約 0.011，A5s 少約 0.007。改成 A9o，推比跟多約 0.048。這才是三手裡比較值得花時間練習反推的一手。',
       '換成一般賽，A9o 推卻比跟少約 0.049。別把對 PKO 的反推照搬，或是拿 BTN 全下時你願意跟的三手，回頭全部拿來反推開池。',
@@ -52,7 +52,7 @@ const eightAce=finalHand('eight-ace','Ah8c',[big[1],catchBig[1],...opening,big[0
   ],
   transfer:'現在你在大盲拿 A9o，小盲已經跟了 BTN 的 18bb 全下。能不能直接用前面的全跟結論？',
   resolution:'不能。小盲只出到 13bb，會一起爭 40bb 的主池，你還得和 BTN 單獨爭 10bb。這時 A9o 在原解每次都棄。後面換你在大盲，再看小盲的哪些牌願意跟到 13bb。',
-  rule:'先問自己是最後跟注，還是要主動推。BTN 先推和開小的牌不同，你放棄的替代選項也不同。',
+  rule:'先問自己是最後跟注，還是要主動推。BTN 直接推和開到 2bb 的牌不同，你放棄的替代選項也不同。',
 });
 
 const tenKing=finalHand('ten-king','KhTh',[small[1],catchSmall[1],...opening,small[0],catchSmall[0],catchBig[1]],[...tags,'A9o','KJs','KQs','3bet'],{

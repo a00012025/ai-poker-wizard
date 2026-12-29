@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {rotationLessons} from './study/content/final/rotation-lessons.js';
@@ -98,7 +99,7 @@ test('a final table lesson offers the same seat comparison and metric in the rea
     const t=pressure.find(t=>t.id===id);
     const html=readingPage(l,neighbors(l));
     assert.match(html,/data-material="pressure"/);
-    const text=studyText('/study/lesson/'+l.id);
+    const text=studyText('/study/lesson/'+exampleId(l.id));
     const linked=rotationText(t,hero,villain,metric);
     assert.ok(linked&&text.includes(linked),l.id);
   }
@@ -107,11 +108,11 @@ test('a final table lesson offers the same seat comparison and metric in the rea
 test('a decision table linked from a final-table article selects the featured hand and the actual matchup',()=>{
   const bounty=lesson('rotation-bounty');
   const link='/study/strategy/t17636/4/7/CO/22/jam';
-  const text=studyText('/study/lesson/'+bounty.id);
+  const text=studyText('/study/lesson/'+exampleId(bounty.id));
   assert.ok(text.includes(link+'.md)'));
   assert.ok(studyText(link).includes(link+')'));
   const pressure=lesson('rotation-lojack');
-  assert.ok(studyText('/study/lesson/'+pressure.id).includes('/study/strategy/t1053/2/0/LJ/A9o/raise.md)'));
+  assert.ok(studyText('/study/lesson/'+exampleId(pressure.id)).includes('/study/strategy/t1053/2/0/LJ/A9o/raise.md)'));
 });
 
 test('the shift to UTG sheds T9o calls in the BB even as the opener gives up A9o',()=>{
@@ -131,7 +132,7 @@ test('the button can turn A9o into a shove over 5bb and BB folds all its residua
   const id='rotation-button';
   assert.deepEqual(values(id,4),[75.4,84.46,20.18,14.32]);
   assert.deepEqual(values(id,5),[49.14,26.66,49.28,26.6]);
-  const md=studyText('/study/lesson/'+id);
+  const md=studyText('/study/lesson/'+exampleId(id));
   for(const k of ['t1053','t1377']){
     const bb=nodes[k+'-BB-BTN4-jam'];
     assert.equal(bb.line[0],'F-F-F-F-F-R2-F-R5-RAI');

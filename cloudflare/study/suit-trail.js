@@ -2,7 +2,7 @@ import nodes from './data.js';
 import {replay,describe} from './notation.js';
 import {handClass} from './hand-classes.js';
 import {actorChart} from './equity-lines.js';
-import {hasSuitDecision,suitDecisions,suitDecision,nextSuitOutcome} from './suit-decisions.js';
+import {hasSuitDecision,suitDecisions,suitDecision,listedSuitDecision,nextSuitOutcome} from './suit-decisions.js';
 import {priorDecision} from './seat-history.js';
 
 const peak=row=>row.freq.indexOf(Math.max(...row.freq));
@@ -42,7 +42,7 @@ export function suitComparison(id,hand,seat,combo=''){
   const pick=combo&&handClass(combo)===hand?suitDecision(id,combo):null;
   if(combo&&!pick)return {...blank,reason:'absent'};
   const rows=suitDecisions(id,hand).sort((a,b)=>suitOrder(a.combo)-suitOrder(b.combo));
-  if(!rows.length)return {...blank,reason:'absent'};
+  if(!pick&&!rows.length)return {...blank,reason:'absent'};
   const [current,peer]=compare(rows,pick);
   const first=peak(current),second=alternative(current,peer,first);
   return {actor,hand,pinned:!!pick,current,peer,first,second,
@@ -73,12 +73,12 @@ function indexLines(){
 }
 
 function follow({index,label,from,to},combo,back){
-  const source=suitDecision(from,combo);
+  const source=back?listedSuitDecision(from,combo):suitDecision(from,combo);
   if(!source)return null;
   const id=back?from:to;
   const card=nodes[to].board.slice(nodes[from].board.length);
   const blocked=card&&combo.match(/../g).includes(card);
-  const target=blocked?null:nextSuitOutcome(to,combo);
+  const target=blocked?null:back?suitDecision(to,combo):nextSuitOutcome(to,combo);
   const row=back?source:target;
   const path=row?actorChart(id,handClass(row.combo),row.combo):null;
   const freq=source.freq[index],estimate=source.reach*freq;

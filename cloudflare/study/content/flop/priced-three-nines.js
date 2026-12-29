@@ -12,7 +12,7 @@ export const nines=example('nines',[before(kings),kings,before(queens),queens,be
     title:'KKK 拿 99，兩家輪流打第一注，誰比較想被加注？',
     intro:'30bb，你在 HJ 拿 9♠️9☘️ 開到 2.1bb，BTN 加到 6.3bb，你跟。翻牌 K❤️K🔷K☘️，底池 15.1bb。你打了 1.5bb，對方加到 7.45bb。你有葫蘆，卻得提防更大的口袋對。',
     question:'如果換你拿 9♠️9☘️ 坐 BTN，HJ 過牌，你打 3.8bb 被加到 11.3bb。你會比較喜歡哪個位置？',
-    feedback:'兩次對手都可能拿 AJ 加注。關鍵是他加回來時，手裡究竟有多少大口袋對。先從翻前看起。',
+    feedback:'兩次對手都可能拿 AJ 加注。關鍵是他加回來時，手裡究竟有多少大對子。先從翻前看起。',
     sections:[
       step('這一次，HJ 先打小注很合理',[
         '同一組位置，你或許看過 HJ 平常幾乎都過牌的例子。KKK 這次他約有 17% 直接打 1.5bb。換成 Q❤️Q🔷6❤️，也有約 16% 會打。你兩次都拿 99，前者中了葫蘆，後者只拿桌上的 Q 配自己的一對 9。',
@@ -46,7 +46,7 @@ export const nines=example('nines',[before(kings),kings,before(queens),queens,be
       ()=>[['HJ 跟注',versus(attack,pair,'C')],['HJ 加到 11.3',versus(attack,pair,'R11.3')]],
       '現在 BTN 再補 7.5bb，跟完是 37.7bb。你不用怕每次被加注都已經輸，HJ 很常還得再中牌才能贏你。')
     ],
-    rule:'同一張三條面，同一個葫蘆，先看是誰加注。數數這一家的大口袋對能不能走到這裡，再看 AJ 這類高牌有多少會加注。',
+    rule:'同一張三條面，同一個葫蘆，先看是誰加注。數一數對方還有幾組大對子能走到這裡，再看 AJ 這類高牌有多少會加注。',
     transfer:'你在 BTN 打了 3.8bb。HJ 只跟，能比他加注時更放心拿 99 再打一次嗎？',
     resolution:'不能直接這樣推論。對方的跟注反而把你壓到約 55%。你若想打轉牌，先看他哪些比 99 小的葫蘆會繼續，並且留意剛才沒拿出來加注的大葫蘆。'
   });

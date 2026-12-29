@@ -20,7 +20,7 @@ const eights=cold('eights','8s8d',early,['UTG+1','LJ','88','99','AJs','TT','10bb
     '每列先列剩餘人數，再列開池位置。只算出足 10bb，不把還留 0.1bb 的牌加進來。','%','jam'),
     step('大盲少推不到 1%，哪幾手受影響？',[
       '前注 1bb、開池 2bb、小盲 10bb 和你的大盲 1bb，面前合計 14bb。你能選棄牌或推到 15bb，這份解沒有只補到 10bb 的比較。',
-      '大盲一開始都約 5.88% 推，剩 160 人約 5.00% 和 4.93%。從全部手牌看只少了一點。若剛好拿到被放掉的那些牌，答案卻可以完全相反。',
+      '大盲一開始都約 5.88% 推，剩 160 人約 5.00% 和 4.93%。從全部手牌看只少了一點。但對原本會棄牌的那批組合來說，兩種選擇的 EV 高低可能剛好相反。',
     ],'小盲出足 10bb，大盲有多常再推到 15bb？',
     total(early,from,'R15'),
     '分母換成大盲遇到這筆全下時的全部手牌。還不能假設開池者會讓開。','%','jam'),
@@ -167,7 +167,7 @@ const jacks=cold('short-jack','JhJd',[replies.blind,...last,...replies.co],['CO'
     ],'CO 加到 20bb 減掉只跟盲位全下的獎金 EV',
     rows(replies.co,pushers,fromCO,gain('R20','C')),
     '差額接近零時，先確認這兩個選擇有沒有一起輸給棄牌。',ev,'jam'),
-    step('AQs 和 AQo 擋掉相同數目的 AA、QQ，答案卻不同',[
+    step('AQs 和 AQo 同樣擋住 AA、QQ，為什麼一手能推，一手卻要棄牌？',[
       '拿 AQs 或 AQo，都把對手的 AA 和 QQ 從六組擋到三組。可是面對小盲推，CO 拿 AQs 幾乎每次都加到 20bb，拿 AQo 每次都棄。換成大盲推，CO 拿 AQs 仍有約 58% 加到 20bb、41% 跟注，拿 AQo 照樣每次都棄。',
       '這兩手的同花潛力不同，留下的同花組合也不同。例如你拿 A♠️Q♠️，對手少一組 AQs。換成 A♠️Q🔷，對手少兩組 AQs。擋住大對子的數目一樣，還不足以決定跟棄。',
     ],'CO 面對全下，加到 20bb 減掉棄牌的獎金 EV',
@@ -176,7 +176,7 @@ const jacks=cold('short-jack','JhJd',[replies.blind,...last,...replies.co],['CO'
   ],
   transfer:'小盲先推 10bb，大盲棄牌，你是 40bb 的 CO，拿 JJ。要像大盲一樣把牌丟掉嗎？',
   resolution:'CO 大多補 8bb，仍有少數加到 20bb。若改成小盲棄、大盲推 15bb，你反而更常加到 20bb。',
-  rule:'先看已經有誰打光，自己最多還會輸多少，再分開比較平跟、加到下一位對手的有效碼量和棄牌。',
+  rule:'先看已經有誰打光，自己最多還會輸多少，再分開比較平跟、加到下一位對手的有效籌碼和棄牌。',
 });
 
 const starters=['AJo','KQo','A5s','99','TT'];
@@ -185,7 +185,7 @@ const finalCall=cold('short-return','AsJd',[replies.btn[0],replies.btn[1],...las
   other,villain:'SB',
   title:'BTN 拿 AJo 跟 10bb、棄 15bb。大盲拿 KQs 推，誰還會跟？',
   intro:'千人一般賽剩 160 人。CO 有 40bb，開到 2bb。你在 BTN 有 20bb，拿 A♠️J🔷，加到 4.5bb。小盲推 10bb，大盲和 CO 都棄。你這次約 98.5% 跟。如果小盲先棄，換大盲推 15bb，CO 再棄，你拿 AJo 就每次都棄。',
-  question:'如果你改坐大盲，想推到 15bb，會用 KQs 還是 AJo？只看 BTN 加到 4.5bb 的那批牌，AJo 的權益明明高了七個多百分點。',
+  question:'如果你改坐大盲，想推到 15bb，會用 KQs 還是 AJo？只看 BTN 加到 4.5bb 的那批牌，AJo 的權益明明高出 7% 以上。',
   feedback:'這次可以把 BTN 遇到兩個價格各自願意跟的牌拿出來。留下的對手不同，攤牌時兩手的優劣也會改變。',
   sections:[
     step('先看 AJo 有多少真的走到這裡',[
@@ -231,7 +231,7 @@ const finalCall=cold('short-return','AsJd',[replies.btn[0],replies.btn[1],...las
     rows(last,['小盲','大盲'],kings,value),
     '小盲拿 TT 約 63% 推，推和棄的獎金 EV 只差 0.0004。大盲拿 TT 則幾乎全推，推比棄多約 0.148。',ev,'jam'),
   ],
-  transfer:'你坐回 BTN，拿 99 加到 4.5bb。面對 10bb，CO 棄牌後你會跟。能說 BTN 拿 99 每次都先加小再跟嗎？',
+  transfer:'你坐回 BTN，拿 99 加到 4.5bb。面對 10bb，CO 棄牌後你會跟。能說 BTN 拿 99 每次都先加到 4.5bb 再跟嗎？',
   resolution:'不能。99 只有約 1.7% 先加到 4.5bb。在這少數幾次裡，遇到小盲推就跟，遇到大盲推卻棄。',
   rule:'先看誰能走到這個尺寸，再算哪些牌會棄、哪些牌會跟。被跟時的權益，要用對手願意跟的那一批牌重算。',
 });

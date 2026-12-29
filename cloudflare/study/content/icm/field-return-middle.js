@@ -15,7 +15,7 @@ export const queenPosition=reply('queen-position','QsJs',paired,['UTG+1','HJ','S
   sections:[
     {title:'先在每一對裡面比，不急著往後看',paragraphs:[
       '每次都是一個人先開，小盲加注時還要顧慮大盲。等大盲棄了，才輪到你。UTG+1 和 HJ 都有約四組 QJs 開到 2bb，這次沒有哪邊事先少掉大半。',
-      '依序比較 6.5bb、6bb、7bb。小盲對 HJ 每次都比對 UTG+1 多用這個尺寸兩個百分點以上。你有位置的事沒變，先開的範圍和小盲回應的牌變了。'
+      '依序比較 6.5bb、6bb、7bb。小盲對 HJ 每次都比對 UTG+1 多用這個尺寸 2% 以上。你有位置的事沒變，先開的範圍和小盲回應的牌變了。'
     ],chart:chart('小盲對 UTG+1 或 HJ 開池，加到當桌非全下尺寸的比例',()=>across(paired,x=>rate(x.before,x.action)),
       '剩餘人數一樣的兩列，小盲用相同的尺寸。隔一組比較時，請把價格也換掉。','raise')},
     {title:'多跟 1bb 的那一桌，HJ 還是跟了九成多',paragraphs:[
@@ -52,7 +52,7 @@ export const queenPosition=reply('queen-position','QsJs',paired,['UTG+1','HJ','S
 export const twoJacks=reply('two-jacks','JsJd',paired,['UTG+1','HJ','SB','30bb','AQo'],{
   title:'30bb 面對小盲 3bet，HJ 的 JJ 只剩 5.57% 全下，其他都改成跟注了嗎？',
   intro:'千人賽剩 250 人，對稱碼量 30bb。UTG 棄，你在 UTG+1 拿 J♠️J🔷 開到 2bb，其他人棄到小盲。他加到 6.5bb，大盲棄。你能跟、加到 13bb 或推到 30bb，也能棄牌。',
-  question:'換成 HJ 開池，剩 250 人小盲仍加到 6.5bb，剩 180 人時加到 6bb。JJ 直接推的比例少了九十幾個百分點，這些牌去了哪裡？',
+  question:'換成 HJ 開池，剩 250 人小盲仍加到 6.5bb，剩 180 人時加到 6bb。JJ 的全下頻率大幅下降，前後相差超過 90%，這些牌去了哪裡？',
   feedback:'多半改成平跟。真的常用小一點的 4bet，要看另一個位置的 AQo。等到剩 160 人，UTG+1 的 AQo 約三成二加到 14bb，直接推的卻不到百分之一。',
   sections:[
     {title:'JJ 幾乎六組都先開，這次能直接比',paragraphs:[

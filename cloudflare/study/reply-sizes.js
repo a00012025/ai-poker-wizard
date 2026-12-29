@@ -105,5 +105,5 @@ export function replySizes(id,seat,combo,requested=''){
   const options=list.map(line=>option(line,row));
   const original=options.find(v=>!v.reason)??options[0];
   const current=requested?options.find(v=>matches(v,requested)):original;
-  return {from,seat,combo:row?.combo||combo,current,original,options:options.sort((a,b)=>a.index-b.index)};
+  return {from,seat,combo:row?.combo||combo,priced:row?.priced,current,original,options:options.sort((a,b)=>a.index-b.index)};
 }

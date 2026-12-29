@@ -77,7 +77,7 @@ test('973 without a heart, only four of the six KJo combos ever call the 4bb bet
 test('T87 uses percentage points for the change between the two full-range defense rates',()=>{
   const section=article(connectedTens,'king-seven').sections[0];
   const [[,a],[,b]]=section.chart.rows;
-  assert.ok(section.title.includes((a-b).toFixed(1)+' 個百分點'),section.title);
+  assert.ok(section.title.includes((a-b).toFixed(1)+'%'),section.title);
 });
 
 test('T87 holding 54 on a six, the river nine upgrades the board and wins for JT as well as J9',()=>{

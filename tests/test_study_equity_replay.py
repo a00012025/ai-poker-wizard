@@ -93,6 +93,20 @@ def test_unknown_solver_lines_are_unchanged_for_the_existing_strict_validator(ch
         {"HJ": 0.557689928, "CO": 0.442307814},
         {"HJ": 0.5576899051197516, "CO": 0.4423100948802492},
     ),
+    (
+        "4d3h2h",
+        {"depth": 30.125, "preflop_actions": "F-R2.1-R6.3-F-F-F-F-F-C", "flop_actions": "X-R1.5"},
+        {"LJ": 0.600487731, "UTG+1": 0.399513444},
+        {"LJ": 0.6004877003931065, "UTG+1": 0.3995122996068934},
+    ),
+    # Independent eval7, 36,232 compatible CO/BTN pairs × 44 rivers.
+    (
+        "7d6c5c9c",
+        {"depth": 100.125, "preflop_actions": "F-F-F-F-R2.3-R8-F-F-R21-C",
+         "flop_actions": "X-X", "turn_actions": "R22.25"},
+        {"CO": 0.53938758, "BTN": 0.460613512},
+        {"CO": 0.5393875318865176, "BTN": 0.46061246811348155},
+    ),
     # Independent eval7, 142,053 compatible LJ/BB pairs × 44 rivers.
     (
         "9h7h3dQd",
@@ -104,7 +118,7 @@ def test_unknown_solver_lines_are_unchanged_for_the_existing_strict_validator(ch
 ])
 def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, price, upstream, expected):
     raw = snapshot()
-    raw["game"].update(board=board, active_position="BB" if "BB" in upstream else "CO")
+    raw["game"].update(board=board, active_position="BB" if "BB" in upstream else list(upstream)[-1])
     params = PARAMS | {"board": board} | price
     for player, (seat, value) in zip(raw["players_info"], upstream.items(), strict=True):
         player["player"]["position"] = seat
@@ -121,10 +135,17 @@ def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, price, 
     assert checked["reportedEquity"] == upstream
     assert {p["player"]["position"]: p["total_eq"] for p in checked["players_info"]} == expected
     assert checked["action_solutions"] == raw["action_solutions"]
+    for change in ({"depth": 80.125}, {"board": "7d6c5c9h"}, {"preflop_actions": "F-F-F-F-R2.3-R8-F-F-R20-C"}):
+        assert replay_reviewed(raw, params | change, pytest.fail) is raw
+    for i in range(2):
+        changed = deepcopy(raw)
+        changed["players_info"][i]["total_eq"] += 1e-9
+        assert replay_reviewed(changed, params, pytest.fail) is changed
+    changed = deepcopy(raw)
+    changed["players_info"][0]["player"]["position"] = "UTG"
+    assert replay_reviewed(changed, params, pytest.fail) is changed
     assert replay_reviewed(raw, params | {"flop_actions": "X-R4.5"}, pytest.fail) is raw
     assert replay_reviewed(raw, params | {"turn_actions": "X-R8.15"}, pytest.fail) is raw
-    raw["players_info"][0]["total_eq"] += 1e-9
-    assert replay_reviewed(raw, params, pytest.fail) is raw
 
 
 @pytest.mark.parametrize("board,line,upstream,exact", [
@@ -203,14 +224,14 @@ def test_20bb_turn_reply_needs_exact_replay_at_the_fifth_decimal_boundary():
     assert replay_reviewed(raw, params, pytest.fail) is raw
 
 
-@pytest.mark.parametrize("params,reported,locked_row,observed,exact,rest_exact", [
+@pytest.mark.parametrize("params,reported,locked_row,rest_weight,observed,exact,rest_exact", [
     pytest.param(
         dict(
             gametype="MTTGeneral", depth=50.125, board="7d6c5c9c",
             preflop_actions="F-F-F-F-F-R2.3-F-C", flop_actions="X-R3.35-C", turn_actions="R2.55",
         ),
         {"BB": 0.557726886, "BTN": 0.442271782},
-        (1.00000632, 0.448000013828),
+        (1.00000632, 0.448000013828), 0.8,
         (0.5577268866019807, 0.12994043117787393),
         {"BB": 0.5577267704277907, "BTN": 0.44227322957220927},
         0.12994622849233936,
@@ -222,15 +243,27 @@ def test_20bb_turn_reply_needs_exact_replay_at_the_fifth_decimal_boundary():
             preflop_actions="F-F-F-F-F-R2-F-C", flop_actions="X-R1.8-C", turn_actions="R4.55",
         ),
         {"BB": 0.566357872, "BTN": 0.433641223},
-        (1.00000197, 0.340000003576),
+        (1.00000197, 0.340000003576), 0.8,
         (0.5663578716444061, 0.19293790341671252),
         {"BB": 0.5663579138932672, "BTN": 0.43364208610673294},
         0.19293997017047454,
         id="20bb-123506-pairs",
     ),
+    pytest.param(
+        dict(
+            gametype="MTTGeneral", depth=50.125, board="7d6c5c9c",
+            preflop_actions="F-F-F-F-F-R2.3-F-R9.8-C", flop_actions="R5.3-C", turn_actions="RAI",
+        ),
+        {"BB": 0.49255183, "BTN": 0.507447925},
+        (1.00000119, 1.0), 1.0,
+        (0.49255183, 0.01489466),
+        {"BB": 0.49255190990276365, "BTN": 0.5074480900972232},
+        0.0148961801944464,
+        id="50bb-bb-3bet-shove-15306-pairs",
+    ),
 ])
-def test_turn_lead_replays_only_the_exact_reviewed_straight_flush(
-    params, reported, locked_row, observed, exact, rest_exact,
+def test_turn_bet_replays_only_the_exact_reviewed_straight_flush(
+    params, reported, locked_row, rest_weight, observed, exact, rest_exact,
 ):
     from src.study.deals import _point
 
@@ -246,6 +279,7 @@ def test_turn_lead_replays_only_the_exact_reviewed_straight_flush(
     # the observed weighted means, which agree with each reported total.
     locked, rest = combo_index_for_hand("8c7c"), combo_index_for_hand("KsQc")
     bb["hand_eqs"][combo_index_for_hand("AsKc")], btn["hand_eqs"][rest] = observed
+    btn["range"][rest] = rest_weight
     btn["hand_eqs"][locked], btn["range"][locked] = locked_row
     original = deepcopy(raw)
     with pytest.raises(ValueError, match="Missing or invalid hand equity"):
@@ -284,7 +318,7 @@ def test_turn_lead_replays_only_the_exact_reviewed_straight_flush(
         ("hand_eqs", locked, locked_row[0] - 1e-8),
         ("hand_eqs", locked, 1.0),
         ("hand_eqs", rest, locked_row[0]),
-        ("range", locked, round(locked_row[1], 3)),
+        ("range", locked, round(locked_row[1], 3) if locked_row[1] != 1 else 1 - 1e-9),
         ("range", locked, 0.0),
     ):
         altered = deepcopy(raw)
@@ -293,6 +327,72 @@ def test_turn_lead_replays_only_the_exact_reviewed_straight_flush(
             replay_reviewed(altered, params, pytest.fail)
     btn["total_eq"] += 1e-9
     assert replay_reviewed(raw, params, pytest.fail) is raw
+
+
+def test_80bb_turn_all_in_replays_only_the_reviewed_ad7s_source_and_price():
+    params = dict(
+        gametype="MTTGeneral", depth=80.125, board="As7d2c4h",
+        preflop_actions="F-F-F-F-R2.3-F-F-C", flop_actions="X-R2-R7.55-C",
+        turn_actions="R26.5-RAI",
+    )
+    reported = {"CO": 0.502597441, "BB": 0.497402437}
+    raw = snapshot()
+    raw["game"].update(board=params["board"], active_position="BB", pot="117.850")
+    bb, co = raw["players_info"]
+    co.update(player={"position": "CO"}, total_eq=reported["CO"])
+    co["hand_eqs"][combo_index_for_hand("KsQc")] = 0.5025974560230566
+    bb.update(total_eq=reported["BB"], range=[0.0]*1326, hand_eqs=[None]*1326)
+    locked = combo_index_for_hand("Ad7s")
+    bb["range"][locked], bb["hand_eqs"][locked] = 0.0854025483872, 0.928675771
+    # Compress the other 436 BB hands into five equal weights, retaining the
+    # original 1.961425% joint share of Ad7s. No card overlaps KsQc.
+    for hand in ("2h2d", "2s2d", "3d2d", "4d2d", "5d2d"):
+        i = combo_index_for_hand(hand)
+        bb["range"][i], bb["hand_eqs"][i] = 0.8537408413957073, 0.4887740899894408
+    fold, call = 0.000009149999996793667, 106.33121949999999
+    raw["action_solutions"] = [
+        {"action": {"code": name}, "evs": [0.0]*locked + [ev] + [0.0]*(1325-locked)}
+        for name, ev in (("F", fold), ("C", call))
+    ]
+    original = deepcopy(raw)
+    assert abs(161.5 * bb["hand_eqs"][locked] - 43.65 - (call - fold)) > 0.00006
+
+    # Independent eval7 enumeration of 149,009 compatible pairs × 44 rivers.
+    exact = {"CO": 0.5025974834357582, "BB": 0.497402516564242}
+
+    def counted(query):
+        hands = {h: 0.48877416975981164 for h, _ in query["players"]["BB"]}
+        hands["Ad7s"] = 0.9286760675167377
+        return {
+            "CO": {"equity": exact["CO"], "hands": {"KsQc": exact["CO"]}},
+            "BB": {"equity": exact["BB"], "hands": hands},
+        }
+
+    checked = replay_reviewed(raw, params, counted)
+    result = checked["players_info"][0]
+    assert abs(161.5 * result["hand_eqs"][locked] - 43.65 - (call - fold)) < 0.00006
+    assert result["range"] == bb["range"]
+    assert checked["reportedEquity"] == reported
+    assert checked["action_solutions"] == original["action_solutions"]
+    assert raw == original
+
+    def stale_hand(query):
+        response = counted(query)
+        response["BB"]["hands"]["Ad7s"] = bb["hand_eqs"][locked]
+        return response
+
+    with pytest.raises(ValueError, match="Ad7s"):
+        replay_reviewed(raw, params, stale_hand)
+    for change in ({"turn_actions": "R17.6-RAI"}, {"flop_actions": "X-R2-R7.5-C"}, {"depth": 50.125}):
+        assert replay_reviewed(raw, params | change, pytest.fail) is raw
+    for field in ("range", "hand_eqs"):
+        changed = deepcopy(raw)
+        changed["players_info"][0][field][locked] += 1e-12
+        assert replay_reviewed(changed, params, pytest.fail) is changed
+    for i in (0, 1):
+        changed = deepcopy(raw)
+        changed["players_info"][i]["total_eq"] += 1e-12
+        assert replay_reviewed(changed, params, pytest.fail) is changed
 
 
 def test_a_changed_solver_snapshot_must_be_independently_reviewed_again():

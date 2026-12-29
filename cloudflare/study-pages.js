@@ -1,3 +1,4 @@
+import {decisionRangeStyle} from './study/course/range-style.js';
 import {toolRoutes} from './study/tool-documents.js';
 export {toolRoutes};
 import {directoryKeys} from './study/directory.js';
@@ -12,10 +13,10 @@ import {studyText,articleText} from './study/documents.js';
 import {lessonStudy} from './study/lesson-study.js';
 import {frame} from './study/navigation.js';
 import {topicData,searchData,topicHubPage,topicLinksStrip} from './study/browse.js';
-import {courseMap,syllabus} from './study/course-map.js';
+import {courseMap,syllabus,chapterLinksByPath} from './study/course-map.js';
 import {documentContent,documentPage} from './study/document-page.js';
 import {readingPage,readerData} from './study/reader.js';
-import {articleById,chapters,routeByKey} from './study/catalog.js';
+import {articleById,chapters,core,routeByKey,seriesByKey} from './study/course/library.js';
 import {encodeAliases} from './study/lesson-aliases.js';
 import {tableStyle} from './study/table-style.js';
 import {readingStyle} from './study/reading-style.js';
@@ -29,11 +30,30 @@ import {
 
 const preload=initialAssets(STUDY_PATHS,STUDY_DATA);
 
-export const bookStyle=layout+tableStyle+readingStyle+figureStyle;
+const textLinksStyle=`
+@media (scripting:none){
+  .top nav,.top-actions,footer a[href="#about"],.reader a[href^="#chapter/"],.reader a[href^="#advanced"]{display:none}
+}
+.text-links{display:flex;flex-wrap:wrap;gap:0 20px;color:var(--mint);font-size:14px;font-weight:600;border-bottom:1px solid var(--line)}
+.text-links a{display:flex;align-items:center;min-height:44px}
+.text-links a:hover{text-decoration:underline}
+`;
+export const bookStyle=layout+tableStyle+readingStyle+figureStyle+decisionRangeStyle+textLinksStyle;
+const guides=[...articleById.values()].filter(e=>e.kind!=='case').length;
+export const courseCounts={core:core.length,guides,cases:articleById.size-guides};
 export const readerMenu={aliases:encodeAliases(articleById.keys()),defaults:preload.reader().defaults};
 
 function summaryFromDoc(doc){
   return summarize(doc.split('\n').slice(1).find(line=>line.trim()&&!line.startsWith('#'))??'');
+}
+
+function textLinks(path,{kind,previous}){
+  return `<noscript><nav class="text-links" aria-label="文字版與課程目錄">
+    <a href="${escapeHtml(path)}.md">全文與圖表數據</a>
+    <a href="/study">課程目錄</a>
+    <a href="/study.md">完整文字索引</a>
+    ${kind==='history'&&previous?`<a href="/study/lesson/${escapeHtml(previous.id)}" title="${escapeHtml(previous.title)}">上一篇復盤</a>`:''}
+  </nav></noscript>`;
 }
 
 // Each lesson owns one source. Generate its accessible HTML, reader state
@@ -86,17 +106,18 @@ export function* publication(sheet,programs){
     const path=lesson?'/study/lesson/'+lesson.id:'/study';
     if(lesson)sitemapUrls.push(path);
     const doc=lesson?articleText(entry,study):studyText(path);
-    // A focused stage lesson already renders each range and comparison in the article.
-    // Keep the evidence appendix in the copy and alternate Markdown, without a second body.
-    const {html,title}=lesson?.stageRange?{title:lesson.title}:documentContent(doc,{demoteHeadings:true,htmlLinks:true});
-    const state=lesson?readerData(lesson,study):{chapters:chapters.map((_,i)=>syllabus(i))};
+    // The reader and Markdown share the same evidence. Do not mount a second copy of the lesson.
+    const title=lesson?.title??'MTT 學堂';
+    const state=lesson?readerData(lesson,study):{chapters:chapters.map((_,i)=>syllabus(i)),bookmarks:chapterLinksByPath};
     if(lesson)state.doc=doc;
     const json=JSON.stringify({...state,preload:{panels:preload.reader(state,study?.report).panels}}).replaceAll('<','\\u003c');
     const reader='<script type="application/json" id="reader-data">'+json+'</script>';
-    const view=lesson?readingPage(lesson,entry,study):courseMap()+topicLinksStrip();
-    const summary=lesson?'圖表數值與解庫來源':'全部課程文字索引';
-    const reference=lesson?.stageRange?'':'<details class="policy"><summary>'+summary+'</summary><article class="document">'+html+'</article></details>';
-    const routeKey=entry?.kind==='advanced'?entry.chapter?.route:null;
+    const view=lesson?textLinks(path,entry)+readingPage(lesson,entry,study):courseMap()+topicLinksStrip();
+    const reference=lesson?'':`<noscript><nav aria-label="完整主課目錄">
+      ${chapters.map(c=>`<h2>${c.name}</h2><ol>${c.list.map(l=>`<li><a href="/study/lesson/${l.id}">${escapeHtml(l.title)}</a></li>`).join('')}</ol>`).join('')}
+      <h2>歷史牌局復盤</h2><ol>${seriesByKey.get('reviews').list.map(l=>`<li><a href="${SITE_ORIGIN}/study/lesson/${l.id}">${escapeHtml(l.title)}</a></li>`).join('')}</ol>
+      </nav></noscript><a class="back" href="/study.md">全部課程文字索引</a>　<a class="back" href="${SITE_ORIGIN}/study/index/flops">翻牌報表目錄</a>`;
+    const routeKey=entry&&['advanced','case'].includes(entry.kind)?entry.chapter?.route:null;
     const route=routeKey?routeByKey.get(routeKey):null;
     const crumbItems=lesson
       ?[
@@ -112,7 +133,7 @@ export function* publication(sheet,programs){
       :'MTT 德州撲克學堂：翻前、翻牌、轉牌與 ICM 策略教材';
     const description=lesson
       ?lessonSeoDescription(lesson,{kind:entry.kind,route:routeKey,fallback:summaryFromDoc(doc)})
-      :`免費閱讀 ${chapters.length} 章德州撲克 MTT 核心課程與 7 大進階專題（翻前、翻牌、轉牌、ICM、決賽桌、PKO、反例），共 ${articleById.size} 篇 GTO Wizard 實證教材。`;
+      :`免費閱讀 ${chapters.length} 章德州撲克 MTT 核心課程與 7 大進階專題（翻前、翻牌、轉牌、ICM、決賽桌、PKO、反例），從 ${core.length} 堂主課開始，再依位置和碼量查閱 GTO Wizard 牌例。`;
     const jsonLd=lesson
       ?[
         {

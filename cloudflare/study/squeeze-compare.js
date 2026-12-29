@@ -115,6 +115,6 @@ export function squeezeComparison(depths,id,hand){
   const rows=depths.map(d=>readDepth(d,hand));
   const note=(rows.some(r=>r.jamOnly)?'「限全下」表示這份解沒有非全下加注選項。':'')+
     '只列已收錄的碼量。解樹或尺寸不同時，差異不能全歸因於碼量。'+
-    (rows.some(r=>r.lead?.loss>0)?'最高頻行動的 EV 有時略低，可能是收斂或取整誤差。':'');
+    (rows.some(r=>r.lead?.loss>0)?'最常用的打法的 EV 有時略低，可能是收斂或取整誤差。':'');
   return {rows,insight:reading(rows,id,hand),note};
 }

@@ -20,7 +20,8 @@ const frequencies=code=>compare(id=>rate(id,sevens,code));
 const seven=dealLesson(blank,sevens,[king,nine,paired,flop,called,paired+'-X'],{
   id:'blind-ten-seven',title:'拿 76，為什麼轉牌剩一對反而比較常全下？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','76s','拒絕權益','三條'],
-  intro:'30bb，前面都棄牌，你在小盲拿 7❤️6❤️，limp 之後跟注大盲加到 3.5bb。翻牌 T❤️8🔷7☘️，你先打 6bb，大盲跟注。底池 20bb，兩家各剩 20.5bb。',
+  focusByNode:{[called]:'QJo',[paired+'-X']:'QJo'},
+  intro:'30bb，棄牌到小盲，你拿 7❤️6❤️，limp 之後跟注大盲加到 3.5bb。翻牌 T❤️8🔷7☘️，你先打 6bb，大盲跟注。底池 20bb，兩家各剩 20.5bb。',
   question:'轉牌先發一張 2♠️。現在只有一對 7，你願意把剩下的籌碼全部打進去嗎？如果改發 7♠️ 呢？',
   feedback:'先把這兩張牌放在一起想。拿一對 7 全下，有哪些牌棄掉會讓你很開心？拿三條 7 的時候，還想不想讓同一批牌棄掉？',
   sections:[
@@ -46,14 +47,15 @@ const seven=dealLesson(blank,sevens,[king,nine,paired,flop,called,paired+'-X'],{
       riverStudy:{board:nodes[blank].board,seats:['SB','BB'],hands:[[sevens],[queen,'Ac9c','Jh8c']],initial:'9d'}},
     {title:'成了小順，還有很多一對可以跟注',paragraphs:[
       '回到 9♠️。小盲手上有 6，除了輸給 QJ，還輸給其他帶 J 的牌。即使大盲沒有 J，只要也有一張 6，這副順子通常就沒辦法獨贏。',
-      '可是把順子以外的牌也放回來，答案又變了。小盲拿著這組 76，大盲仍然有超過一半的範圍只有一對。像 A☘️9☘️，河牌發 A 也贏不了 76。',
-      '如果多打一點就讓一對棄牌，能繼續跟注的 J 卻幾乎一手都不少，把底池打大對誰比較有利？這也是為什麼要把打 10bb 跟全下分開來看。'
+      '把順子以外的牌也放回來看。小盲拿著這組 76，大盲仍然有超過一半的範圍只有一對。像 A☘️9☘️，河牌發 A 也贏不了 76。',
+      '如果多打一點就讓一對棄牌，能繼續跟注的 J 卻幾乎一手都不少，把底池打大對誰比較有利？這也是為什麼要分開比較下注 10bb 和直接全下。'
     ],chart:chart('同一手 76，小盲打半池的頻率',()=>frequencies('R10'),
       '9♠️ 上有 97.1% 打 10bb。打完被跟，河牌還有 10.5bb，這時候仍然要再判斷一次。','raise')},
     {title:'轉出三條，先過牌能留下什麼？',paragraphs:[
       '大盲拿 Q❤️J🔷，轉牌 7♠️ 只剩四張牌能贏。這時候有個更好的問題。如果先過牌，大盲會拿這種牌過牌看河牌，還是會主動詐唬？',
       '小盲過牌以後，這組 QJ 有超過一半會打 5bb。再換一手 J❤️8☘️，大盲幾乎每次都下注，最常打 2bb。他拿到一對 8 加公對，還能向更弱的 8 或順子聽牌拿價值，這次卻剛好碰到三條。',
-      '大盲下注時看見的是小盲整段過牌範圍。小盲拿 76 比較不怕免費送一張牌，也就有機會從這兩類主動下注的牌身上多拿價值。'
+      '大盲下注時看見的是小盲整段過牌範圍。小盲拿 76 比較不怕免費送一張牌，也就有機會從這兩類主動下注的牌身上多拿價值。',
+      '換大盲拿 A☘️9☘️。轉 2♠️，三張 A、三張 6 和四張 J 能反超 7❤️6❤️。河牌 9 雖然讓 A9 中對，卻讓 76 成順。轉 7♠️，A 已經贏不了三條，河牌 6 還讓 76 補成葫蘆，大盲只剩四張 J。小盲給一張免費河牌的代價就小了很多。'
     ],chart:chart('換成先過牌，76 會怎麼選？',()=>frequencies('X'),
       '7♠️ 上小盲整體約有一半過牌，這組 76 卻有 92% 過牌。不能看到小盲過牌就把三條刪掉。','call')},
     {title:'哪個判斷錯了會比較嚴重？',paragraphs:[
@@ -76,7 +78,8 @@ const afterHalf=(id,rank,code)=>round(replyMass(id,jacks,code,c=>handClass(c).st
 const jack=dealLesson(pairs[1],jacks,[paired,flop,called,first,first+'-vs-R6',...pairs.map(id=>id+'-X'),...matchSeven,matchBlank,direct+'2s'],{
   id:'blind-ten-jack',title:'兩家都放了 9.5bb，先加注的是誰還有差嗎？',
   tags:['Chip EV','30bb','SB','BB','SRP','隔離加注','轉牌','JTo','公對','組合數'],
-  intro:'30bb，前面都棄牌，你在小盲拿 J♠️T☘️。開到 3.5bb，大盲跟注。翻牌 T❤️8🔷7☘️，你打 6bb，大盲跟注。轉牌 7♠️，底池 20bb，兩家都剩 20.5bb。',
+  focusByNode:{[called]:'J9o',[paired+'-X']:'J9o',[matchSeven[0]]:'J9o'},
+  intro:'30bb，棄牌到小盲，你拿 J♠️T☘️。開到 3.5bb，大盲跟注。翻牌 T❤️8🔷7☘️，你打 6bb，大盲跟注。轉牌 7♠️，底池 20bb，兩家都剩 20.5bb。',
   question:'如果你翻前先 limp，改成大盲加到 3.5bb，你跟注，接下來完全照剛才的方式打。轉牌還會不會想拿 JT 再打半池？',
   feedback:'把兩個底池並排看，大小一模一樣。差別藏在大盲的底牌裡。從一手在翻牌就已經成順的 J9 開始找。',
   sections:[
@@ -97,7 +100,8 @@ const jack=dealLesson(pairs[1],jacks,[paired,flop,called,first,first+'-vs-R6',..
     {title:'同樣的 J9，為什麼差了將近十組？',paragraphs:[
       '小盲拿走一張 J，牌堆還剩三張 J、四張 9。三乘以四，大盲最多能有十二組 J9。小盲開到 3.5bb，大盲會把這十二組全部跟進來。翻牌小盲打 6bb，這十二組又全部平跟。',
       '如果是小盲 limp，剛才剩下的十二組 J9 裡，同花三組不加注，另外九組各有約四分之一加到 3.5bb。它們也會跟注翻牌的 6bb。算到轉牌，剩約 2.3 組。',
-      '這樣看起來，大盲自己加注的範圍比較缺順子。同樣的算法再用到 96 上，方向卻相反。大盲會拿一部分 96o 隔離加注，面對小盲開池能跟進來的卻只有四組 96s。'
+      '這樣看起來，大盲自己加注的範圍比較缺順子。同樣的算法再用到 96 上，方向卻相反。大盲會拿一部分 96o 隔離加注，面對小盲開池能跟進來的卻只有四組 96s。',
+      '如果把小盲手上的 J♠️T☘️ 換成 T♠️9♠️，J9 從三張 J 乘四張 9，變成四張 J 乘三張 9，上限仍是十二組。87 也仍有六組，但 96 從十六組降到十二組。這些只算能發出的組合，還要乘上大盲每一步選擇這條線的頻率。'
     ],chart:chart('轉牌大盲還有幾組 J9 和 96？',()=>['J9','96'].flatMap(rank=>
       routes(rank,pairs,id=>count(id,jacks,rank))),
       '同樣有一張 9，J9 和 96 在翻前的用途不同。每一組都按大盲自己走到轉牌的頻率計算。',['raise','raise','call','call'],' 組')},
@@ -116,7 +120,7 @@ const jack=dealLesson(pairs[1],jacks,[paired,flop,called,first,first+'-vs-R6',..
     {title:'把分母也換回來',paragraphs:[
       '我們已經找到好幾組更強的牌了。不過小盲開池時，大盲能跟進來的牌也比較多。如果每一類手牌剛好都多一倍，換算成比例，JT 的處境其實沒有改變。',
       '把大盲所有的三條、順子、葫蘆和四條放在一起，再除以各自的總組合數。小盲先 limp，這些牌約佔六分之一。小盲開池，比例就超過兩成。',
-      '最後把所有的牌都放回去算，JT 在兩邊的權益差了快 7 個百分點。其中也包含大盲其他一對、兩對的差異。不能把整個落差都算在剛才那六組 87 身上。'
+      '最後把所有的牌都放回去算，JT 在兩邊的權益差了快 7%。其中也包含大盲其他一對、兩對的差異。不能把整個落差都算在剛才那六組 87 身上。'
     ],chart:chart('大盲的強牌變多，小盲的 JT 還有多少 equity？',()=>[
       ...routes('三條以上',pairs,id=>share(range(id,jacks),r=>madeCategory(nodes[id].board,r.combo)>=3)),
       ...routes('JT 勝率',pairs,id=>pct(equity(id,jacks)))
@@ -144,9 +148,9 @@ const jack=dealLesson(pairs[1],jacks,[paired,flop,called,first,first+'-vs-R6',..
       ])),'前後兩張牌面能拿到的 87 總數不同。直接加總，可以驗算每一張轉牌各有幾組。',['call','call','jam','jam'],' 組')},
     {title:'回到小盲，實戰先看哪裡？',paragraphs:[
       '如果只能記得一件事，就記大盲對 limp 有免費看翻牌的選項。大盲看起來很喜歡玩的 J9 和 87，不一定都會拿去加注。從這個選項想回去，就比較容易重建兩段範圍。',
-      '反過來，看到 JT 的下注頻率差了六十幾個百分點，先不用急著把它分成必打跟必過。實際上兩邊打半池跟過牌的 EV 都很接近。這裡用 JT 來找到兩段範圍的差異，遇到另一手牌，再重新看有哪些更弱的牌會跟注。'
+      '反過來，看到 JT 的下注頻率相差超過 60%，先不用急著把它分成必打跟必過。實際上兩邊打半池跟過牌的 EV 都很接近。這裡用 JT 來找到兩段範圍的差異，遇到另一手牌，再重新看有哪些更弱的牌會跟注。'
     ],chart:chart('J♠️T☘️ 打半池比過牌多賺多少？',()=>routes('差額',pairs,id=>gain(id,jacks,'R10','X',3)),
-      '差距只有 0.01bb 左右或更小。最高頻行動和最高 EV 不一致，可能來自收斂誤差。','raise','bb')}
+      '差距只有 0.01bb 左右或更小。最常用的打法偶爾少一點 EV，可能來自收斂誤差。','raise','bb')}
   ],
   transfer:'還是小盲自己開池，改拿 T♠️9♠️，剛才的十二組 J9 和六組 87 都要跟著改嗎？',
   resolution:'手上不再有 J，改成拿走一張 9。四張 J 乘以三張 9，還是十二組。87 也一張都沒擋到。反過來，96 從十六組上限變成十二組。這些是發牌可能性，下一步還要乘上大盲各自的行動頻率。',
@@ -203,7 +207,7 @@ const top=dealLesson(nine,nuts,[nine+'-X',flop,called],{
       [sevens,jacks,nuts].map(h=>[boardText(h),rate(flop,h,'R6')]),
       '這一張看的是翻牌。當時桌上還沒有 9，小盲拿 QJ 只有兩張高牌加卡順。','raise')}
   ],
-  transfer:'如果對手只要看到過牌就跟著過牌，還能拿剛才的 30.43bb 來估 QJ 過牌的收益嗎？',
+  transfer:'如果對手只要看到過牌就 check back，還能拿剛才的 30.43bb 來估 QJ 過牌的收益嗎？',
   resolution:'不能。大盲原本有不少 J 願意先下注，現在這部分收入會改變。要再看他面對你直接下注會不會跟，以及哪些河牌讓你有機會一次拿到 20.5bb。只知道轉牌的過牌率，還無法重算慢打的收益。',
   rule:'慢打要看兩件事。送一張牌有多容易被反超，過牌又能讓哪些牌多投入籌碼。估算這種打法出現幾次，記得從前一街開始。'
 });
@@ -214,12 +218,13 @@ const backToTwo=read=>['8h6d',queen].flatMap(h=>halfPots.map((id,i)=>[boardText(
 const eights=dealLesson(tenOnSeven,twoEights[1],[tenOnTwo,paired,blank,called],{
   id:'blind-ten-eights',title:'跟半池只需要 25%，為什麼 33.5% 的 86 要棄牌？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','底池賠率','隱含賠率','86o','QJo','A8o'],
+  focusByNode:{[paired]:'JTo',[blank]:'JTo'},
   intro:'30bb，小盲 limp，你在大盲拿 8❤️6🔷 加到 3.5bb，小盲跟注。翻牌 T❤️8🔷7☘️，小盲領打 6bb，你跟注。轉牌 7♠️，小盲在 20bb 裡打 10bb，還剩 10.5bb。',
   question:'大盲有一對 8 加上桌面的公對，還能等一張 9。換成 A♠️8☘️ 或 Q❤️J🔷，你覺得哪一手比較有理由跟？',
   feedback:'這組 86 每次都棄牌，A8 幾乎都跟。最容易漏掉的是 QJ，對上小盲這一注的 equity 最低，卻每次都會跟。',
   sections:[
     {title:'先固定小盲已經打了半池',paragraphs:[
-      '拿 86 跟 A8 比，一手有卡順，一手有 A 踢腳。算到攤牌，兩手的權益差不到 0.02 個百分點。換成 QJ，只有約 24%。',
+      '拿 86 跟 A8 比，一手有卡順，一手有 A 踢腳。算到攤牌，兩手的權益差不到 0.02%。換成 QJ，只有約 24%。',
       '這裡要用小盲打 10bb 的範圍來算。假如把小盲在轉牌選擇過牌的牌也放進去，即使底牌和公共牌一模一樣，算出來的數字也不能直接拿來決定這一注要不要跟。'
     ],chart:chart('面對小盲打 10bb，大盲的 equity',()=>faces(bluffCatchers,h=>pct(equity(tenOnSeven,h))),
       '這三手都實際跟過翻牌的 6bb。轉牌固定 7♠️，每一手都重新扣掉撞牌組合。','call')},
@@ -247,7 +252,7 @@ const eights=dealLesson(tenOnSeven,twoEights[1],[tenOnTwo,paired,blank,called],{
       riverStudy:{board:nodes[paired].board,seats:['BB','SB'],hands:[bluffCatchers,[jacks,'Tc9d','Ts8s']],initial:'9h'}},
     {title:'如果轉牌沒有配對呢？',paragraphs:[
       '換成小盲拿 T♠️8♠️，翻牌已經有兩對。轉牌發 2♠️，大盲拿 QJ，就算河牌發 Q 或 J，也贏不了 T 和 8 兩對，只剩四張 9。',
-      '轉牌發 7♠️，河牌再發 Q。大盲用手上的 Q 加上桌面的 7，湊成 Q 和 7 兩對，現在贏過 T 和 8 了。河牌 J 也一樣能贏。原來沒用的六張高牌，一口氣全都有用。',
+      '轉牌發 7♠️，河牌再發 Q。大盲用手上的 Q 加上桌面的 7，湊成 Q 和 7 兩對，現在贏過 T 和 8 了。河牌 J 也一樣能贏。原本沒用的六張高牌，現在都能讓你反超。',
       '不過，小盲拿 T8 在這兩張轉牌打半池的比重也不同。轉牌 7♠️，大盲拿 QJ 面對半池，遇到 T8 的比例大約只剩一半。只看這一手對局，很容易高估公對帶來的幫助。'
     ],chart:chart('對上 T8 能贏多少，和遇到 T8 有多常，分開算',()=>[
       ...halfPots.map((id,i)=>[boardText(i?'7s':'2s')+' 對 T8',duels(nodes[id].board,queen,'Ts8s')[0][1]]),
@@ -282,9 +287,10 @@ const queenNineCalls=read=>pricesOnNine.flatMap((id,i)=>sameJack.map(h=>[
   (i?'開池':'limp')+' 對 '+boardText(h),read(id,h,replyMass(id,h,'C',c=>handClass(c).startsWith('Q9')))
 ]));
 const nines=dealLesson(checkNine,aceJack,[...pricesOnNine,nine,called,checkOpen,bigNine,first+'-vs-R6'],{
-  id:'blind-ten-nine',title:'兩手都是 J 高順，為什麼 AJ 打 5bb，J9 卻跟著過牌？',
+  id:'blind-ten-nine',title:'兩手都是 J 高順，為什麼 AJ 打 5bb，J9 卻 check back？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','四連張','AJs','J9o','阻擋效應'],
   replyStudy:{id:afterFive,combo:aceJack},
+  focusByNode:Object.fromEntries([...pricesOnNine,nine,bigNine].map(id=>[id,'Q9o'])),
   intro:'30bb，小盲 limp，你在大盲拿 A☘️J☘️ 加到 3.5bb，小盲跟注。翻牌 T❤️8🔷7☘️，小盲先打 6bb，你跟注。轉牌 9♠️，小盲過牌。底池 20bb，還有 20.5bb 可以打。',
   question:'如果手上換成 J🔷9❤️，現在最大的五張牌還是 789TJ。多出來的那張 9，會影響你能向哪些牌收費嗎？',
   feedback:'大盲拿 AJ 有九成以上會打 5bb，J9 卻幾乎每次都過牌。先把大盲拿來湊順子的 J 固定，看看另外一張牌擋住了什麼。',
@@ -348,7 +354,7 @@ const nines=dealLesson(checkNine,aceJack,[...pricesOnNine,nine,called,checkOpen,
     {title:'一張阻擋牌的作用，取決於對手有哪些牌',paragraphs:[
       '小盲先 limp，過牌的牌裡面剛好留下很多 Q9 和 K9。大盲的 9 擋掉一部分願意跟注的牌，拿 J9 過牌比打 5bb 多賺約 0.18bb。',
       '換成小盲開池，整個範圍改變，打 5bb 反而多賺約 0.04bb。差距不大。兩手真正值得一起記的，是為什麼同樣拿一張 9，放在不同的範圍裡，會影響不同的跟注組合。'
-    ],chart:chart('大盲拿 J🔷9❤️ 打 5bb，比跟著過牌多賺多少？',()=>
+    ],chart:chart('大盲拿 J🔷9❤️ 打 5bb，比 check back 多賺多少？',()=>
       routes('差額',[checkNine,checkOpen],id=>gain(id,jackNine,'R5','X',3)),
       '改變翻前行動，到了轉牌，雙方的範圍都換了。這個差額包含所有後續行動。','raise','bb')}
   ],

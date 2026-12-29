@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -24,7 +25,7 @@ function lesson(id,holding,ends,first=ends[0]){
     assert.ok(nodes[id].hands[controls.examples[i]]?.reach>0,id);
   }
   const html=readingPage(l).replace(/<[^>]+>/g,'');
-  const text=studyText('/study/lesson/'+l.id);
+  const text=studyText('/study/lesson/'+exampleId(l.id));
   return l.sections.map(({chart})=>{
     assert.ok(html.includes(chart.label)&&text.includes(chart.label),chart.label);
     return chart.rows.map(([label,v])=>{

@@ -274,7 +274,7 @@ function rotationNote(v){
       const n=forced[0].knockout.n;
       return main+'雙盲只剩 '+n.stacks[6]+'bb 和 '+n.stacks[7]+'bb 的那桌，兩個解都只提供棄牌或全下有效籌碼到 '+deep(n)+'bb。';
     }
-    return main+'比較兩邊全下與小加注的分配，再看對手各有多少籌碼。';
+    return main+'比較兩邊加注時有多常直接全下，再看對手各有多少籌碼。';
   }
   if(stack){
     const behind=n=>7-seats.indexOf(n.actor);

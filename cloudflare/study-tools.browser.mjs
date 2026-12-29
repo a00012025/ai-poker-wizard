@@ -229,7 +229,11 @@ test('an equity comparison preserves its seat, suit, action and public Markdown 
   await page.locator('[data-scene=c30-BB3-7d6c5c-B]').click();
   await page.locator('.eq-walk-track [data-scene=c30-BB3-7d6c5c-B][aria-pressed=true]').waitFor({timeout:5000});
   assert.deepEqual(await page.locator('.eq-walk-track [data-scene]').evaluateAll(nodes=>nodes.map(n=>n.dataset.scene)),
-    ['c30-BB3-7d6c5c','c30-BB3-7d6c5c-B']);
+    ['c30-BB3-7d6c5c','c30-BB3-7d6c5c-B','c30-BB3-7d6c5c-B-vs-RAI']);
+  await page.locator('.eq-walk-track [data-scene=c30-BB3-7d6c5c-B-vs-RAI]').click();
+  await page.locator('.eq-walk-track [data-scene=c30-BB3-7d6c5c-B-vs-RAI][aria-pressed=true]').waitFor();
+  assert.equal(await side.innerText(),'BB');
+  assert.ok(page.url().startsWith(base+'c30-BB3-7d6c5c-B-vs-RAI/'));
   assert.deepEqual(await page.evaluate(unreadable,{labels:['.eq-step-meter strong','.eq-walk-track button','.eq-effect']}),[]);
 });
 
@@ -464,7 +468,7 @@ test('the jack lesson embeds one optional range experiment at the tipping point 
     const response=await site.fetch(new Request(route.request().url()));
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
-  const url='https://ai-poker-wizard.app/study/lesson/jam-jack';
+  const url='https://ai-poker-wizard.app/study/lesson/case-jam-jack';
   const response=await page.goto(url);
   assert.equal(response.status(),200);
   assert.equal(await page.locator('[data-material=jam]').count(),1);
@@ -628,7 +632,7 @@ test('a three-player lesson keeps its own address and copy while the comparison 
     const response=await site.fetch(new Request(route.request().url()));
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
-  const url='https://ai-poker-wizard.app/study/lesson/third-short-connectors';
+  const url='https://ai-poker-wizard.app/study/lesson/case-third-short-connectors';
   assert.equal((await page.goto(url)).status(),200);
   const panel=page.locator('[data-material=third]');
   assert.equal(await panel.count(),1);

@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -33,7 +34,7 @@ test('the opening hand can be replayed at its own seat and the figures have fini
     assert.equal(suitDecision(id,combo)?.combo,combo,lesson.id);
     const entry=articleById.get(lesson.id);
     assert.equal(entry?.chapter.route,'turn',lesson.id);
-    const text=studyText('/study/lesson/'+lesson.id);
+    const text=studyText('/study/lesson/'+exampleId(lesson.id));
     const path=equityPath(...controls.spectrum);
     assert.ok(path&&text.includes('/study/'+path),lesson.id);
     for(const {chart,paragraphs} of lesson.sections){

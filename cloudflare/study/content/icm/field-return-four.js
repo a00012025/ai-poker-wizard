@@ -18,7 +18,7 @@ export const aceSeven=reply('ace-seven','As7s',stages,['BTN','CO','24bb','AA','J
       '第一列要先乘回 0.2748 組，後面才接近用四組來算。',null,count)},
     {title:'同樣被加到兩倍，跟注後還剩多少？',paragraphs:[
       '兩盲和前注一共 2.5bb。第一桌跟 6bb，翻牌爭 26.5bb，CO 還有 12bb。後三桌跟 4.5bb，底池 20.5bb，CO 還有 15bb。兩種局面輸光有效籌碼，BTN 都還有 8bb。',
-      '假設之後不用再投入，門檻從 22.64% 降到 21.95%。價格差不到一個百分點，實際上 A7s 的平跟卻從九成六降到不到一成。'
+      '假設之後不用再投入，門檻從 22.64% 降到 21.95%。價格差不到 1%，實際上 A7s 的平跟卻從九成六降到不到一成。'
     ],chart:chart('兩盲都棄，BTN 拿 A7s 只跟 CO 的 12bb 或 9bb 的比例',()=>across(stages,x=>call(x,'A7s')),
       'CO 若直接全下，這些平跟後的翻牌決定就不存在。這裡只看他仍留籌碼的情況。','call')},
     {title:'手上擋掉三組 AA，還會多常碰到另外三組？',paragraphs:[
@@ -30,7 +30,7 @@ export const aceSeven=reply('ace-seven','As7s',stages,['BTN','CO','24bb','AA','J
       '依 CO 這次 4bet 的組合計算，第一桌 A7s 約有 37% 權益，之後三桌都只在 32% 上下。翻到一張 7，面對 66 你常能反超，面對 AA 仍然落後。',
       '這裡的權益包含一路發完五張公共牌。跟注後若 CO 繼續下注，A 高或一對 7 能不能看到河牌，還得再做決定。不能拿這個數字替代平跟的獎金 EV。'
     ],chart:chart('A7s 對 CO 加到 12bb 或 9bb 範圍的單挑攤牌權益',()=>across(stages,x=>equity(x,'A7s')),
-      '若你直接推，CO 又能挑一次牌。被跟全下後的權益不能沿用這幾列。')},
+      '若你直接推，CO 又能挑一次牌。CO 跟注全下時，不能沿用這幾列的權益。')},
     {title:'自己推回去，CO 還得再跟多少？',paragraphs:[
       '第一桌你再投入 18bb，CO 只要跟 12bb。後三桌你再投入 19.5bb，CO 要跟 15bb。最後都爭 50.5bb，對方跟注的籌碼門檻從 23.76% 升到 29.70%。',
       '第一桌推比棄少 0.88495，平跟多 0.06401。剩 180 人，推比棄多 0.05907，平跟只多 0.03876。價格顯示對方跟注要多冒多少風險，沒有告訴你他真的會多棄多少。'
@@ -69,16 +69,16 @@ export const twoNines=reply('two-nines','AsJs',switchSeats,['BTN','CO','24bb','2
     ],chart:chart('扣掉 BTN 的 AJs，CO 加到 9bb 的牌裡有多少是 AA？',()=>across(switchSeats,x=>portion(x,'AJs',['AA'])),
       'AA 占得少，不代表所有 Ax 都更弱。AJs 能贏 KJo 的踢腳，也會輸給 AQs。')},
     {title:'把範圍全部放回去，AJs 的權益有變好嗎？',paragraphs:[
-      '假設雙方跟到 9bb 後一路過牌。第一桌 AJs 有 47.21% 權益，第二桌反而少了約一個百分點。若單獨從兩桌拿掉 AA，重新加權會是 58.11% 和 50.04%。',
+      '假設雙方跟到 9bb 後一路過牌。第一桌 AJs 有 47.21% 權益，第二桌反而少了約 1%。若單獨從兩桌拿掉 AA，重新加權會是 58.11% 和 50.04%。',
       '第一桌還有約 3.52 組 A9s 加到 9bb，第二桌這手幾乎不這樣加。只追蹤 AA 的比例，會漏掉那些能被你贏踢腳的 Ax 也在變。'
     ],chart:chart('保留 CO 全部 4bet 到 9bb 的牌，AJs 的單挑攤牌權益',()=>across(switchSeats,x=>equity(x,'AJs')),
       '文中拿掉 AA 是固定其他手牌不動的試算，圖裡兩桌都保留原先的 AA。')},
-    {title:'現在換成你推，看 CO 還要跟多少',paragraphs:[
+    {title:'如果你全下，CO 還要跟多少？',paragraphs:[
       '第一桌推到 24bb，CO 再跟 15bb 爭 50.5bb，輸掉會出局。第二桌你只能推到 20bb，CO 跟 11bb 爭 42.5bb，輸了仍有 20bb。你自己則從最少能留下 8bb，變成可能被淘汰。',
       '即使如此，AJs 第一桌推比平跟少 0.05165，第二桌卻多 0.03861。這是各桌原解綜合對方回應和後續行動的結果，不能靠「誰怕出局」一個理由猜。'
     ],chart:chart('BTN 拿 AJs 遇到 9bb，分別推到 24bb、20bb 的比例',()=>across(switchSeats,x=>rate(x.id,x.n.actions.at(-1).code,'AJs')),
       '第二桌雖然 CO 跟注只需約 25.88% 的籌碼權益，AJs 仍多半主動推。','jam')},
-    {title:'A6s 的權益多了九個百分點，卻不再推',paragraphs:[
+    {title:'A6s 的權益多了 9%，卻不再推',paragraphs:[
       'A6s 兩桌先加到 4.5bb 的分別約四組和 3.66 組。對 9bb 的單挑攤牌權益從 31.13% 升到 40.34%。你和 KJo 同時中一對 J、靠踢腳拿價值的情況，現在也不會發生了。',
       '第一桌 A6s 推比棄多 0.04066。第二桌推比棄少 0.06603，跟也少 0.02422。就算你在第二桌看見較高的攤牌權益，這手牌仍然幾乎全棄。'
     ],chart:chart('改拿 A6s，BTN 面對 9bb 的全下比例',()=>across(switchSeats,x=>rate(x.id,x.n.actions.at(-1).code,'A6s')),

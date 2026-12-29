@@ -9,7 +9,7 @@ const straight=hands=>[lowJack[0],deep[0]].flatMap(t=>hands.map(([name,group])=>
 
 export const jackTen=fieldLesson('jack-ten','JsTs',lowJack,['UTG+1','LJ','BTN','A5s','AQo'],{
   title:'BTN 的 JTs 從擠壓 94.5% 變成 35%，剩下的改棄了嗎？',
-  intro:'8 人桌，每家 60bb。UTG 棄牌，UTG+1 開到 2.3bb，LJ 跟。你坐 HJ 拿 J♠️T♠️。先猜這手牌在 HJ、CO、BTN 各會玩幾次。',
+  intro:'8 人桌，每家 60bb。UTG 棄牌，UTG+1 開到 2.3bb，LJ 跟。你坐 HJ 拿 J♠️T♠️。同樣面對這兩家，從 HJ 換到 CO 或 BTN，JTs 的入池頻率會變多少？',
   question:'若你坐到 BTN，籌碼從 60bb 加深到 100bb，擠壓少了一大半。你覺得是同花連張加注的收益變低了，還是有另一種打法也很好？',
   feedback:'加注本身反而賺更多。100bb 那桌可以只跟 2.3bb，BTN 的 JTs 有 65% 平跟，其餘加注，沒有一次棄牌。回到 60bb，那三個位置都不提供平跟。',
   sections:[
@@ -99,5 +99,5 @@ export const bottomSet=fieldLesson('bottom-set','6s6d',pocket,['UTG','UTG+1','LJ
   ],
   transfer:'若你在 BTN 拿 8♠️8🔷，翻牌 8❤️7🔷6☘️ 能中最大的暗三條。你會因此把 88 全部改成擠壓嗎？',
   resolution:'沒有足夠理由。BTN 的 88 有 92% 跟、8% 加，跟比加只多約 0.002bb。兩種動作很接近，跟 66 相差約 0.060bb 的情形不同。',
-  rule:'拿小對子進多人底池，既要看沒中三條時原本能贏哪些牌，也要看真的中了，桌上有幾種牌已經比你大。'
+  rule:'拿小對子進多人池，既要看沒中三條時原本能贏哪些牌，也要看真的中了，桌上有幾種牌已經比你大。'
 });

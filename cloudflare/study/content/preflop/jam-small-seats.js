@@ -43,7 +43,7 @@ const seven=lesson('seven','8h7h',[button[1],...ljThree,...button,...afterLJ(2),
     ],'LJ 推 5bb，33 跟注相對棄牌的 EV',()=>compare(ljFive,['33']),
     '這一次越晚決定，33 越有利。別把這個順序套在前面的 87s。'),
   ],
-  rule:'先用單挑門檻估價格。只要後面還有人，就回到該位置的完整決策檢查，特別留意小口袋對。',
+  rule:'先用單挑門檻估價格。只要後面還有人，就回到該位置的完整決策檢查，特別留意小對子。',
   transfer:'每人 5bb，你在 BTN 拿到一對 2，也要像拿 33 一樣跟注嗎？',
   resolution:'22 跟注少賺 0.172bb，全棄。LJ 在這桌會推六組 22，你拿 33 遇到這六組都領先。換成你拿 22，LJ 只剩一組 22，六組 33 卻都在你前面。',
 });
@@ -114,7 +114,7 @@ const queen=lesson('queen','QcJc',[eightSeats[1],...eightSeats,...sixSeats,...se
     step('把十八組和三十六組分開拿掉',[
       '回到 HJ 推 8bb。先不考慮其他人的牌，QJs 對他整段推牌範圍的單挑權益約 45.72%。假設他唯獨不推那十八組 JTo、QTo，其他牌的推牌頻率都不變，重新按剩下的組合加權，只剩約 44.23%。',
       '把那十八組放回去，改拿掉 A2o、A3o、A4o 各十二組。QJs 對它們各有約 47% 權益，跟原本平均值很接近。少了這三十六組，整體還有約 45.59%。',
-      '換成你拿 JTs，碰到 QTo 反而是你的 T 被壓制，約只有 30.73% 權益。若對手不推 JTo 和 QTo，這次你略占便宜。你手上的 J 和 T 也會改變分母，JTo 只剩六組，QTo 剩九組，合計十五組。',
+      '改拿 JTs，碰到 QTo 反而是你的 T 被壓制，約只有 30.73% 權益。若對手不推 JTo 和 QTo，這次你略占便宜。你手上的 J 和 T 也會改變分母，JTo 只剩六組，QTo 剩九組，合計十五組。',
     ],'只和 HJ 單挑，三種推牌假設下的估計權益',()=>['QJs','JTs'].flatMap(h=>{
       const pool=range(hjEight,h);
       return [[h+' 原範圍',percent(pool.eq)],[h+' 去掉 JTo、QTo',equityWithout(pool,['JTo','QTo'])],

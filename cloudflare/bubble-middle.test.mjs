@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
@@ -68,7 +69,7 @@ test('the KTo example separates showdown equity against all opens, the big blind
     assert.ok(i?bb.hands.KTo.ev[3]<0:bb.hands.KTo.ev[3]>0);
   }
   assert.deepEqual(series(l,6),[.00122,-.00237,.00034]);
-  assert.ok(studyText('/study/lesson/'+l.id).includes('/study/'+l.approachStudy));
+  assert.ok(studyText('/study/lesson/'+exampleId(l.id)).includes('/study/'+l.approachStudy));
 });
 
 test('the equal displayed ATo equities come from different calling prices in prize value and different pushing ranges',()=>{

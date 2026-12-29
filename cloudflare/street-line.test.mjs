@@ -58,6 +58,84 @@ test('BvB check-call on A62 leaves a thin SB range, even top set checks again',(
   assert.deepEqual(values('trap',3),[0,-.14,-.34,-2.18]);
 });
 
+test('盲戰 A62 轉 9，小盲拿 AA 在大盲打第二槍之前就有一次領打機會',async()=>{
+  const {lessons}=await import('./study/course/turn/index.js');
+  const guide=lessons.find(l=>l.id==='blind-turn-king-nine');
+  const ids=['srp20-sb-bb-Ad6s2h-X-vs-R2p1-C-9c','srp50-sb-bb-Ad6s2h-X-vs-R1p6-C-9c'];
+  const diagram=guide.sections.find(s=>s.range?.ids.includes(ids[0]))?.range;
+  assert.deepEqual(diagram?.ids,ids);
+  assert.equal(diagram.hand,'AA');
+  const {rangeData}=await import('./study/course/range-data.js');
+  const {spots}=rangeData(diagram);
+  for(const [i,id] of ids.entries()){
+    const n=nodes[id];
+    assert.equal(n.actor,'SB');
+    assert.equal(n.pot,11.2);
+    const frequency=code=>spots[i].hands.AA[n.actions.findIndex(a=>a.code===code)];
+    assert.equal(frequency('X'),[0,.998][i]);
+    if(!i)assert.equal(frequency('R5.6'),.985685);
+  }
+});
+
+test('20、30、50bb 盲戰轉 9，只比較翻牌大盲下注被跟、小盲再過的第二槍',async()=>{
+  const {lessons}=await import('./study/course/turn/index.js');
+  const guide=lessons.find(l=>l.id==='blind-turn-king-nine');
+  const turns=[
+    'srp20-sb-bb-Ad6s2h-X-vs-R2p1-C-9c-X','c30-SB-Ad6s2h9c-X','srp50-sb-bb-Ad6s2h-X-vs-R1p6-C-9c-X',
+  ];
+  const section=guide.sections.find(s=>s.range?.ids.includes(turns[0]));
+  assert.deepEqual(section?.range.ids,turns);
+  assert.equal(section.range.hand,'97s');
+  for(const [i,key] of turns.entries()){
+    const n=nodes[key],sb=nodes[n.parent],call=nodes[sb.parent],bet=nodes[call.parent],first=nodes[bet.parent];
+    assert.deepEqual(n.line.slice(1),[['X-R2.1-C','X'],['X-R2-C','X'],['X-R1.6-C','X']][i]);
+    assert.deepEqual([n.actor,n.pot],['BB',[11.2,12,11.2][i]]);
+    const [label,shown]=section.comparison.rows[i];
+    assert.equal(label,n.depth+'bb');
+    const check=first.actions.find(a=>a.code==='X').freq;
+    const rates=['Kd9d','9s7s'].map(h=>1-suitDecision(key,h).freq[n.actions.findIndex(a=>a.code==='X')]);
+    assert.deepEqual(shown,[check,...rates]);
+    assert.equal(rates[0]>rates[1],i===0);
+  }
+});
+
+test('盲戰遇到第二槍，20bb 的過牌全下與更深的過牌加注分別計入 K9 和 97 的權益',async()=>{
+  const {lessons}=await import('./study/course/turn/index.js');
+  const {answers}=await import('./study/content/turn/turn-responses.js');
+  const {showdownRates}=await import('./study/runout.js');
+  const guide=lessons.find(l=>l.id==='blind-turn-king-nine');
+  const prices=[
+    'srp20-sb-bb-Ad6s2h-X-vs-R2p1-C-9c-X-vs-R3p35',
+    'c30-SB-Ad6s2h9c-X-vs-R6',
+    'srp50-sb-bb-Ad6s2h-X-vs-R1p6-C-9c-X-vs-R6p15',
+  ];
+  const section=guide.sections.find(s=>s.range?.ids.includes(prices[0]));
+  assert.equal(section?.range.hand,'Q9o');
+  assert.deepEqual(section.range.ids,[prices[0],prices[2]]);
+  assert.ok(nodes[prices[0]].hands.Q9o.freq[2]>.97);
+  assert.equal(nodes[prices[2]].hands.Q9o.freq[1],1);
+  const sums=(a,f)=>a.reduce((v,r,i)=>v+f(r,i),0);
+  for(const [i,id] of prices.entries()){
+    const n=nodes[id],bb=nodes[n.parent],sb=jointDeal(id).find(p=>p.pos==='SB');
+    assert.equal(n.actor,'SB');
+    assert.equal(n.line.at(-1),['X-R3.35','X-R6','X-R6.15'][i]);
+    assert.equal(n.actions.slice(2).every(a=>a.jam),i===0);
+    for(const [j,h] of ['Kd9d','9s7s'].entries()){
+      const [name,values]=section.comparison.rows[2*i+j];
+      assert.ok(name.includes(n.depth+'bb')&&name.includes(j?'97':'K9'));
+      const live=answers(id,h);
+      const cards=sb.rows.filter(r=>!r.combo.includes(h.slice(0,2))&&!r.combo.includes(h.slice(2)));
+      assert.equal(live.length,cards.length);
+      const rates=showdownRates(bb.board,h,live.map(r=>r.combo));
+      for(const k of [0,1,2]){
+        const w=r=>r.reach*(k===2?sums(r.freq.slice(2),f=>f):r.freq[k]);
+        const actual=sums(live,(r,m)=>w(r)*rates[m])/sums(live,w);
+        assert.ok(Math.abs(values[k]-actual)<1e-5,id+' '+h+' '+k);
+      }
+    }
+  }
+});
+
 test('the 97s half-pot example preserves check-raises and conditions on the exact cards held',()=>{
   const l=byId('thin-nine');
   assert.equal(l?.replyStudy?.id,'c30-SB-Ad6s2h9c-X-vs-R6');
@@ -233,7 +311,7 @@ test('after BB calls a small flop bet, Jx loses combos while gaining share of th
 test('the red and black T8 gaps are absolute percentage points in both turn lines',()=>{
   const [a,b,c,d]=values('trips-draw',1);
   assert.deepEqual([a-c,b-d].map(x=>+x.toFixed(2)),[13.92,13.86]);
-  assert.match(byId('trips-draw').sections[1].paragraphs.join(''),/14 個百分點/);
+  assert.match(byId('trips-draw').sections[1].paragraphs.join(''),/14%/);
 });
 test('T8 of clubs retains two straight flush outs against a boat on J979',()=>{
   assert.deepEqual(values('club-eight',2),[34.5,2,38.5,38]);
@@ -319,4 +397,16 @@ test('checks use the call color and bets use the raise color, while equity and r
     const c=byId(slug).sections[i].chart;
     assert.deepEqual(c.rows.map((_,j)=>chartColor(c,j)),Array.isArray(want)?want:c.rows.map(()=>want),slug);
   }
+});
+
+test('Qc9d is the only listed Q9o facing 4bb, yet eight thinner combinations account for most of its reach',()=>{
+  const slug='queen-nine',id='c30-SB-Ad6s2h-X-X-9c-X-vs-R4';
+  const row=jointDeal(id).find(p=>p.pos==='SB').rows.filter(r=>r.key==='Q9o');
+  const visible=row.filter(r=>suitDecision(id,r.combo));
+  assert.deepEqual(visible.map(r=>r.combo),['Qc9d']);
+  assert.equal(row.length,9);
+  const total=row.reduce((s,r)=>s+r.reach,0);
+  const expected=+(100*visible[0].reach/total).toFixed(2);
+  assert.ok(expected>27&&expected<28);
+  assert.deepEqual(values(slug,byId(slug).sections.length-1),[expected,+(100-expected).toFixed(2)]);
 });

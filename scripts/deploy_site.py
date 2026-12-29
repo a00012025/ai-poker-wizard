@@ -106,17 +106,29 @@ def _blind_assets(assets):
     return trees
 
 
+def _linked_lessons(text, *, owner=None):
+    links = re.findall(r"\]\(https://ai-poker-wizard\.app/study/lesson/([^)]*)\)", text)
+    # Markdown ends with a link back to its interactive HTML counterpart.
+    links = [page for page in links if "/study/lesson/" + page != owner]
+    if any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9+-]*\.md", page) for page in links):
+        raise ValueError("Invalid apw-site lesson index")
+    return {"/study/lesson/" + page[:-3] for page in links}
+
+
 def _check_assets(assets):
     if not isinstance(assets, dict) or not _INDEX.issubset(assets):
         raise ValueError("Missing apw-site study index")
     if any(not isinstance(body, str) or not body.strip() for body in assets.values()):
         raise ValueError("Invalid apw-site asset body")
-    # Unlike the search directory, the Markdown index includes every lesson,
-    # including archived lessons. Missing *both* bodies must also fail.
-    lessons = re.findall(r"\]\(https://ai-poker-wizard\.app/study/lesson/([^)]*)\)", assets["/study.md"])
-    if not lessons or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9+-]*\.md", page) for page in lessons):
+    # A guide owns its examples. Even when both copies of a linked
+    # article are missing we must reject the build before upload.
+    guides = _linked_lessons(assets["/study.md"])
+    if not guides:
         raise ValueError("Invalid apw-site lesson index")
-    pages = {"/study/lesson/" + page[:-3] + ext for page in lessons for ext in (".html", ".md")}
+    lessons = set(guides)
+    for guide in guides:
+        lessons.update(_linked_lessons(assets.get(guide + ".md", ""), owner=guide))
+    pages = {page + ext for page in lessons for ext in (".html", ".md")}
     directories = re.findall(r"\]\(https://ai-poker-wizard\.app/study/index/([^)]*)\)", assets["/study.md"])
     if any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]*\.md", page) for page in directories):
         raise ValueError("Invalid apw-site tool directory")

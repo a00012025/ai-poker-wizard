@@ -26,6 +26,8 @@ export const pathStyle=`
 .topic-rows a:focus{background:var(--pale);border-radius:8px;color:var(--mint)}
 .topic-rows b{font-weight:600;text-wrap:pretty}
 .topic-rows small{white-space:nowrap;margin-top:0}
+.topic-rows small.topic-aim{white-space:normal;text-wrap:pretty;margin-top:5px;font-size:15px;font-weight:400;line-height:1.65}
+.topic-rows > a > span:nth-child(2){flex:1}
 .topic-rows .lesson-no{font-size:15px}
 .hub-index{margin-top:18px}
 .hub-jump,.hub-heading{scroll-margin-top:132px}

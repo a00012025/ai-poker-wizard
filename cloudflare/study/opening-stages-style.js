@@ -67,9 +67,23 @@ export const openingStagesStyle=`
   content:"";position:absolute;inset:auto auto 0 0;height:3px;width:var(--fraction);
   background:var(--tint);border-radius:3px
 }
+.lesson-comparison caption small{
+  display:block;font-size:14px;font-weight:500;color:var(--dim);margin-top:3px
+}
+.lesson-comparison td[data-change]{
+  --diff:var(--dim);background:color-mix(in srgb,var(--diff) 9%,var(--paper));padding-block:5px
+}
+.lesson-comparison td[data-change]::after{content:none}
+.lesson-comparison td[data-change="up"]{--diff:#ffca78}
+.lesson-comparison td[data-change="down"]{--diff:#91c0ff}
+.lesson-comparison td[data-change="base"]{background:var(--paper)}
+.lesson-comparison td small{
+  display:block;margin-top:1px;font-size:max(11px,.83em);font-weight:500;color:var(--diff)
+}
 .lesson-comparison figcaption{font-size:15px;margin-top:10px;color:var(--dim);line-height:1.7}
 @container stages (max-width:430px){
   .reply-range figcaption{flex-wrap:wrap}
+  .lesson-comparison td{font-family:Arial,sans-serif;letter-spacing:-.035em}
   .rfi-matrix table,.lesson-comparison table{border-spacing:2px;letter-spacing:-.02em}
   .stage-picks{gap:2px}
   .stage-key span{flex-basis:100%}

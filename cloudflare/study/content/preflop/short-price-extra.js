@@ -31,7 +31,7 @@ export const nines=lesson('nines','9s9h',[...first,...after,...next],
     ],'六家都棄後，UTG 面對 99 的全下有多常棄牌？',()=>valueByDepth(after,id=>percent(ninesCall(id,'F').share)),
     '分母是 UTG 已開 2bb 的牌，按他的跟棄頻率加權，只扣兩張 9。','%','fold'),
     step('被跟注時，12bb 有更好的處境嗎？',[
-      '這個問題的答案剛好反過來。你對 UTG 跟注牌的單挑權益從約 35.34% 略降到 34.28%。12bb 的好處不能歸給被跟注時比較容易贏。',
+      '你對 UTG 跟注牌的單挑權益從約 35.34% 略降到 34.28%。12bb 的好處不能歸給被跟注時比較容易贏。',
       '到了 14bb 和 17bb，才升到約 38.68% 和 41.82%。例如 17bb 的 UTG 有十二組 AKo 和十二組 AQo 願意跟。這些牌有兩張高張能反超你，但你不必像對上一對 K 那樣主要指望補一張 9。',
     ],'UTG 跟注全下時，99 在單挑平均能分到多少？',()=>valueByDepth(after,id=>percent(ninesCall(id,'C').eq)),
     '每一桌只把願意跟的牌放進分母。平手算一半，不含其他玩家先跟注的分支。','%'),
@@ -61,7 +61,7 @@ const fives=(d,h='A5s')=>table(d).map((id,i)=>[d+'bb '+fronts[i],gap(id,h,'RAI',
 export const five=lesson('five','Ah5h',[table(14)[1],...depths.flatMap(table),...replies,'c14-HJ','br-d17-HJ-CO-2-RAI-F-F-F'],
   ['CO','14bb','ATo','A6s','UTG','LJ','HJ'],{
   title:'CO 拿 A5s，從哪一位開到 2bb 開始值得推？',
-  intro:'每人 14bb，LJ 開到 2bb，HJ 棄牌。你在 CO 拿 A❤️5❤️，BTN 和兩盲還沒行動。推比棄牌多 0.07bb。若改成最前面的 UTG 開，或隔壁的 HJ 開，答案會怎麼變？',
+  intro:'每人 14bb，LJ 開到 2bb，HJ 棄牌。你在 CO 拿 A❤️5❤️，BTN 和兩盲還沒行動。推比棄牌多 0.07bb。若改成最前面的 UTG 開池，或隔壁的 HJ 開池，全下的 EV 會差多少？',
   question:'如果 HJ 拿 A8o 開到 2bb，面對你推會全棄。你會更想推嗎？你拿 A9s 時，打掉 A8o 的意義還一樣嗎？',
   feedback:'A5s 想打掉壓制自己的 A8o。A9s 卻領先 A8o，推走它的好處在於不讓它反超。對方有同一手開池後棄牌，對兩種底牌的意義不同。',
   focusByNode:{[replies[0]]:'ATo',[replies[1]]:'ATo',[replies[2]]:'A8o','c14-HJ':'ATo','br-d17-HJ-CO-2-RAI-F-F-F':'A8o'},
@@ -74,7 +74,7 @@ export const five=lesson('five','Ah5h',[table(14)[1],...depths.flatMap(table),..
     step('10bb、12bb 也要等到 LJ 開池嗎？',[
       '10bb 對 UTG，A5s 推反而多 0.11bb。對 LJ、HJ 也都能推。這一桌的 HJ 開 2bb 不到 1%，大多數想入池的牌直接推，不能把常見的 HJ 推牌範圍拿來算。',
       '到 12bb，UTG 開到 2bb，你拿 A5s 約 59% 推，推比棄只多 0.001bb。對 LJ 或 HJ 則每次推。若只記得三桌都能推，就會漏掉後兩桌每次棄錯可少賺約 0.18 到 0.19bb。',
-    ],'10bb、12bb 各換三位開池者，CO 的 A5s 全下減棄牌',()=>[...fives(10),...fives(12)],
+    ],'10bb 和 12bb，換人開池後 CO 拿 A5s 推比棄牌多賺多少？',()=>[...fives(10),...fives(12)],
     '同一位置跨碼量時，開池者選擇 2bb 的牌和你要多投入的籌碼一起改變。'),
     step('先讓後面三家棄牌，哪一位開池者會放棄？',[
       '回到 14bb。假設 CO 推，BTN、小盲、大盲棄牌，開池者才開始回應。UTG 的 ATo 全棄，LJ 的 ATo 卻都跟。HJ 根本不會在這裡拿到 ATo，這手起初就直接推了。',
@@ -93,7 +93,7 @@ export const five=lesson('five','Ah5h',[table(14)[1],...depths.flatMap(table),..
     step('到 17bb，全下從前往後一定越來越好嗎？',[
       '再多 3bb，這次對 UTG 推多 0.018bb，對 LJ 推反而少 0.009bb，對 HJ 推才回到多 0.068bb。第一桌和第二桌的差距很小，方向卻剛好和 14bb 不同。',
       '三桌平跟分別多 0.019、0、0.068bb。於是對 UTG 平跟和推都能選，對 LJ 平跟與棄牌接近，對 HJ 雖然約 94% 推，平跟的 EV 卻一樣。也只有對 UTG 可以加到 5bb，這手改用那個尺寸比棄牌少 0.116bb。',
-    ],'17bb 的 CO 持 A5s，全下減棄牌的 EV',()=>fives(17),
+    ],'17bb，CO 拿 A5s 直接推比棄牌多賺多少？',()=>fives(17),
     '這裡的加注選項並非三桌完全相同。只比較三桌都有的全下和棄牌。'),
   ],
   transfer:'17bb 對 HJ，升一級踢腳成 A6s，還想用全下打掉 A8o 嗎？',

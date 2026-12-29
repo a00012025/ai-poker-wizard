@@ -6,7 +6,7 @@ export const pressureStyle=`
 .pressure h1{font-size:clamp(26px,4vw,38px);line-height:1.32;margin:6px 0 24px}
 .pressure h3{font-size:clamp(17px,2vw,19px);line-height:1.5;margin:0 0 8px}
 .pressure p,.risk-compare>p,.risk-extra>p{font-size:15px;line-height:1.8;margin:12px 0 6px;max-width:54em}
-.pressure small,.risk-compare>small,.risk-extra>small,.icm-row small{
+.pressure small,.risk-compare>small,.risk-extra>small,.icm-row small,.icm-rows>small{
   display:block;font-size:13px;color:var(--dim);line-height:1.7;
 }
 .risk-controls,.risk-both,.risk-pair,.chip-sky{display:grid;align-items:start}
@@ -123,6 +123,8 @@ export const pressureStyle=`
 .risk-key{justify-content:flex-start;gap:5px 20px;font-size:13px;margin:16px 0}
 .risk-key i{display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:3px}
 .icm-rows{margin-top:12px}
+.icm-rows>small{margin-bottom:8px;color:var(--copy)}
+.icm-row small.icm-seat{display:inline;margin-left:.3em}
 .icm-row{
   background:transparent;border:0;border-radius:0;
   display:grid;width:100%;grid-template-columns:minmax(240px,2fr) minmax(80px,3fr) 92px;align-items:center;

@@ -1,4 +1,4 @@
-"""ICM finish probabilities for BTN after the two t11618 non-all-in 3bets.
+"""ICM finish probabilities for BTN facing a 3bet or a shove.
 
 Only the eight players at this table post antes. Other tables stay as listed
 in the local catalogue. The output assumes no payout schedule or future play.
@@ -7,9 +7,9 @@ in the local catalogue. The output assumes no payout schedule or future play.
 from itertools import accumulate
 from math import cos, exp, expm1, fsum, isfinite, pi
 
-from src.study.bubble_showdown import COVERED_STACKS
+from src.study.bubble_showdown import COVERED_STACKS, SYMMETRIC_STAGES
 from src.study.bunching import BUBBLE_GAME
-from src.study.icm import configurations, outside_stacks
+from src.study.icm import bubble_fields, configurations, outside_stacks
 
 CUTOFFS = (150, 100, 27, 8, 3, 1)
 
@@ -82,7 +82,8 @@ def stage_odds(common, endings, cutoffs):
     each successive finisher in proportion to chips (memorylessness).
     Given BTN's time, the number finishing ahead is Poisson-binomial.
     Compute it once per time for the fixed players, then add zero, one
-    or both blinds for each ending. A busted BTN finishes last.
+    or both blinds for each ending. A busted BTN finishes last. A busted
+    blind has zero rate and therefore never finishes ahead of BTN.
     """
     if not all(isfinite(x) and x > 0 for x in common):
         raise ValueError("Invalid opposing stacks")
@@ -91,7 +92,7 @@ def stage_odds(common, endings, cutoffs):
     active = []
     result = [[0.0] * len(cutoffs) for _ in endings]
     for row, (btn, sb, bb) in zip(result, endings, strict=True):
-        if min(sb, bb) <= 0 or btn < 0 or not isfinite(btn + sb + bb):
+        if min(sb, bb, btn) < 0 or (btn, sb, bb).count(0) > 1 or not isfinite(btn + sb + bb):
             raise ValueError("Invalid BTN or blind ending")
         if btn:
             active.append((row, btn, sb, bb))
@@ -109,6 +110,13 @@ def stage_odds(common, endings, cutoffs):
                     zero * cdf[k] + one * cdf[k - 1] + two * cdf[max(k - 2, 0)]
                 )
     return result
+
+
+def _result(end, probs):
+    return {
+        "end": end,
+        "top": {str(k): round(p, 12) for k, p in zip(CUTOFFS, probs, strict=True)},
+    }
 
 
 def study(catalog):
@@ -133,8 +141,32 @@ def study(catalog):
     odds = stage_odds(common, list(states.values()), CUTOFFS)
     report = {"SB": {}, "BB": {}}
     for ((seat, code), end), probs in zip(states.items(), odds, strict=True):
-        report[seat][code] = {
-            "end": end,
-            "top": {str(k): round(p, 12) for k, p in zip(CUTOFFS, probs, strict=True)},
+        report[seat][code] = _result(end, probs)
+    return report
+
+def symmetric_race(catalog):
+    """BTN opens 2bb and faces a 20bb reshove. Other tables stay constant."""
+    expected = {f"t{tid}": (stage, game) for stage, (tid, game) in SYMMETRIC_STAGES.items()}
+    # Validate all eight antes, the total population, and a common payout ID.
+    bubble_fields(catalog, expected.keys())
+    states = {
+        "fold": [18, 19.5, 23.5],
+        "win": [41.5, 19.5, 0],
+        "split": [20.75, 19.5, 20.75],
+        "loss": [0, 19.5, 41.5],
+    }
+    report = {}
+    for table, family, mode in configurations(catalog, include_ids=expected):
+        if table["id"] not in expected:
+            continue
+        stage, game = expected[table["id"]]
+        left = 250 if stage == "PCT25" else 152
+        if family["name"] != game or table["stacks"] != [20] * 8 or table["remaining"] != left:
+            raise ValueError("Wrong symmetric BTN game or stack sizes")
+        common = outside_stacks(table, mode) + table["stacks"][:5]
+        odds = stage_odds(common, list(states.values()), CUTOFFS)
+        report[stage] = {
+            code: _result(end, probs)
+            for (code, end), probs in zip(states.items(), odds, strict=True)
         }
     return report

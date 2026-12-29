@@ -20,7 +20,7 @@ export const rowLabel=(row,axis)=>axis==='line'?row.label:boardText(row.turn);
 export const condition=(v,r)=>v.axis==='card'?r.history:boardText(r.flop)+' 轉 '+boardText(r.turn);
 export const scene=v=>v.current.spot.label+' · '+v.current.actor+(v.current.role==='ip'?' 面對過牌':' 先行');
 export const method='勝率包含平分底池，假設不再下注就攤牌。下注頻率包含全下，分母是這一家走到該決策的範圍。SPR 是雙方較少的剩餘籌碼除以底池。';
-export const precision='組數按這家走到此處的權重相加。勝率再按對方能持有的組合加權。單一花色不足 0.005 組時，保留勝率，行動與 EV 只算有明細的組合。最高頻行動的 EV 若略低，可能來自收斂或取整誤差。';
+export const precision='組數按這家走到此處的權重相加。勝率再按對方能持有的組合加權。單一花色不足 0.005 組時，保留勝率，行動與 EV 只算有明細的組合。最常用的打法的 EV 若略低，可能來自收斂或取整誤差。';
 
 function sample(r,hand,combo){
   if(!r.id||hand==='all')return {...r,detail:null};
@@ -45,7 +45,7 @@ function interpret(v,a,b){
     if(v.current.role==='ip'){
       return '翻牌的下注和跟注金額固定了。換一張牌，先看 '+a.spot.oop+' 還剩多少牌願意過牌。輪到 '+a.actor+' 時，面對的是這段過牌範圍。';
     }
-    return '兩邊在翻牌做了完全相同的選擇。先把和第四張公共牌撞到的組合拿掉，再看誰多了能打大底池的牌，誰面對下注時只能拿一對跟注。';
+    return '兩邊在翻牌做了完全相同的選擇。先把和第四張公共牌撞到的組合拿掉，再看誰多了能把底池造大的牌，誰面對下注時只能拿一對跟注。';
   }
   const paid=a.kind==='xx'?b:b.kind==='xx'?a:null;
   if(paid){

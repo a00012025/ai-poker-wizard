@@ -11,6 +11,18 @@ from src.study.nodes import extract
 from src.study.published_details import _multi, _tables, missing_hands
 
 
+def include_rare_responses(nodes, excerpts):
+    """Restore subthreshold hands for matching paths without replacing published rows."""
+    joined = nodes.copy()
+    for key in nodes.keys() & excerpts.keys():
+        node, excerpt = nodes[key], excerpts[key]
+        for field in ("parent", "actor", "depth", "line", "pot", "url", "actions", "unit"):
+            if excerpt[field] != node[field]:
+                raise ValueError(f"{key}: mismatched {field} in low-weight response")
+        joined[key] = {**node, "hands": excerpt["hands"] | node["hands"]}
+    return joined
+
+
 class LessonActions:
     """Each new route follows one published action. Missing stages are never inferred."""
 

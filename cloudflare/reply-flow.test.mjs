@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {replyFlow,replyFlowHTML,replyFlowText} from './study/reply-flow.js';
@@ -135,7 +136,7 @@ test('a lesson, its chart, and the copied standalone study share the same condit
     assert.equal(point.id,id);
     const text=replyFlowText(point);
     const chart=studyText('/study/equity/'+path.join('/'));
-    for(const doc of [chart,studyText('/study/lesson/'+l.id)]){
+    for(const doc of [chart,studyText('/study/lesson/'+exampleId(l.id))]){
       assert.ok(doc.includes(text),l.id);
       assert.doesNotMatch(doc,/undefined|NaN/);
       assert.doesNotMatch(doc.replace(/\]\(https?:\/\/[^)]+\)/g,']'),/F-F-R/);

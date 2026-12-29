@@ -80,6 +80,7 @@ export const turnPriceReraised=[
     id:'turn-price-reraised-queens',title:'A 高牌面拿 QQ 打小注，遇到全下要先看翻牌是誰打的',
     tags:['Chip EV','30bb','3bet','BTN','BB','轉牌','過牌加注','QQ'],
     ...lesson(aceBet,'QsQc',aceCheck),
+    focusByNode:{[aceBet]:'KK',[aceCheck]:'KK'},
     intro:'30bb。BTN 拿 Q♠️Q☘️ 開到 2.1bb，大盲加到 8.2bb，BTN 跟。翻牌 A🔷6♠️2❤️，一家打 4.5bb，另一家跟。轉牌 9☘️，大盲過牌。BTN 在 26.9bb 裡打了 2.7bb，大盲突然把剩下的 17.3bb 全推進來。',
     question:'如果只記得翻牌兩家各放了多少錢，會少掉哪個決定跟棄的線索？',
     feedback:'把翻牌補回去。大盲先打、BTN 跟的那桌，QQ 對全下範圍還有七成勝率。大盲先過，等 BTN 下注才跟的那桌，同一手 QQ 卻只剩兩成多。先從比較常遇到的大盲先打看起。',
@@ -107,13 +108,13 @@ export const turnPriceReraised=[
       {title:'兩桌都約八次推一次，推的到底是哪些牌？',paragraphs:[
         '把大盲真的推下去的牌集中起來。每組牌原本有多少分量，還要乘上它的全下率。最後才除以全部直接推組合，這樣得到的才是面對全下以後，撞到 JJ 或 KK 的機會。',
         '在大盲先打那桌，光 JJ 就占了將近四成。換到大盲過牌跟注那桌，J🔷J☘️ 翻牌只有 0.9% 會先過。後面再經過跟注、過牌、全下，整批 JJ 在全下裡已經不到 1%。',
-        'KK 的占比則往另一個方向走。大盲翻牌過牌跟注以後，K♠️K☘️ 在轉牌約九成會再過牌。少了上一桌那次大量的 6.7bb 下注，QQ 這次遇到全下就得小心得多。',
+        'KK 的占比則往另一個方向走。大盲翻牌過牌跟注以後，K♠️K☘️ 在轉牌約九成會再過牌。假如大盲翻牌主動打 4.5bb，這手 KK 到轉牌卻有 97% 繼續打 6.7bb。翻牌改成過牌跟注，就有更多 KK 能在轉牌過牌後全下。',
         '先固定大盲先打翻牌。大盲拿 J🔷J☘️ 推，Q♠️Q☘️ 有 42 張河牌能贏。換成 K♠️K☘️，馬上反過來，只剩兩張 Q 能贏。碰到 A♠️A☘️ 更麻煩，河牌就算來 Q，我們的三條還是比較小。',
         '不過，整個差距都能用 JJ 解釋嗎？假設大盲翻牌先下注那桌，轉牌從全下移走全部 JJ，其他牌照舊。QQ 的權益從 70.5% 降到 54.6%，還是遠高於另一桌。再去數大盲全下裡帶 A 的牌，翻牌先下注那桌只占 13.8%，翻牌過牌跟注那桌卻占了 47.9%。',
         '所以看到對手拿 JJ 只跟小注，不用急著把自己的 QQ 也改成棄牌。還要看他平常拿頂對、兩對和暗三條怎麼打。有多少會在轉牌過牌，以及過牌後有幾手會全下反擊？',
       ],chart:chart('大盲全下後，JJ 和 KK 各占幾成？',()=>['JJ','KK'].flatMap(hand=>
         flopBettor(aceCheck,aceBet,'・'+hand,id=>share(shovedOver(id,'QsQc'),r=>r.key===hand))),
-        '把 QQ 當成只能贏詐唬的牌，會漏算一整批 JJ。相反地，把上一桌的 JJ 原封不動搬到這桌，又會跟得太鬆。'),
+        '大盲翻牌先打，轉牌過牌後全下的牌裡還有不少輸給 QQ 的 JJ。翻牌改成過牌跟注，再看到轉牌過牌全下，就要重算 JJ 和 KK 各剩幾組。'),
         riverStudy:{board:nodes[aceBet].board,seats:['BTN','BB'],hands:[['QsQc','QhQd'],['JdJc','KsKc','AsAc']],initial:'Js'}},
       {title:'底池賠率沒變，跟注的價值差了多少？',paragraphs:[
         'BTN 已經打了 2.7bb，還要補 14.6bb。兩家都放完，底池是 61.5bb。14.6 除以 61.5 約 23.7%，這是跟注剛好打平所需的攤牌權益。',
@@ -129,6 +130,7 @@ export const turnPriceReraised=[
     id:'turn-price-reraised-diamonds',title:'後門方塊沒來，K high 怎麼靠十分之一池讓 A high 棄牌？',
     tags:['Chip EV','30bb','3bet','BTN','BB','轉牌','後門花','小注'],
     ...lesson(lowBet,'KdJd',lowCheck),
+    focusByNode:{[lowBet]:'AKs',[lowCheck]:'AKs'},
     intro:'BTN 拿 K🔷J🔷，翻牌 7🔷6☘️5☘️，跟了大盲的 25% 底池。轉牌 9☘️，大盲過牌。後門方塊沒了，手上只剩 K high。就算河牌來 8，也只是讓公共牌自己成順。',
     question:'這手牌在 26.9bb 裡打 2.7bb，有哪些現在贏它的牌願意棄牌？',
     feedback:'A♠️K♠️ 和 A❤️Q❤️ 都在名單裡。不過只要把翻牌下注的人換成 BTN，這兩手 A 高幾乎就都留下來了。從 KJ 剛到翻牌的時候看，會比較容易理解兩桌的差別。',
@@ -163,7 +165,7 @@ export const turnPriceReraised=[
       ],chart:chart('被大盲推回來，兩組 KJ 各剩多少攤牌權益？',()=>[
         ...flopBettor(lowCheck,lowBet,'・方塊',id=>pct(replyEquity(id,'KdJd').raise.equity)),
         ['BB 打・梅花',pct(replyEquity(lowBet,'KcJc').raise.equity)],
-      ],'一手牌值不值得詐唬，取決於打出去時全部可能的結果。遭到全下才進入下一個決定，這時已經收不到任何棄牌。')},
+      ],'決定要不要詐唬，要算對手棄牌、跟注和加注三種結果。真的遇到全下，就只看自己對上全下範圍的勝率夠不夠跟。')},
       {title:'把過牌也能贏的部分算回去',paragraphs:[
         '假設對手只要不棄牌，我們就輸掉整筆下注，冒 2.7bb 的風險去搶 26.9bb，只需要約 9.1% 棄牌就能打平。兩桌都超過了，為什麼翻牌 BTN 打的那桌還要混過牌？',
         '因為這個打平點只拿零當基準。翻牌 BTN 打的那桌，K🔷J🔷 現在過牌也有 4.09bb EV。打 2.7bb 約 4.03bb，兩邊接近。大盲先打那桌，過牌約 9.22bb，小注卻到 10.67bb。',
@@ -180,6 +182,7 @@ export const turnPriceReraised=[
     id:'turn-price-reraised-small-raise',title:'HJ 過牌加到 13.45bb，為什麼不乾脆推完？',
     tags:['Chip EV','30bb','3bet','HJ','BTN','轉牌','過牌加注','JJ'],
     ...lesson(small,'JsJh'),
+    focusByNode:{[small]:'44'},
     intro:'30bb，HJ 開到 2.1bb，BTN 拿 J♠️J❤️ 加到 6.3bb，HJ 跟。翻牌 A🔷6♠️2❤️，HJ 過牌，BTN 在 15.1bb 裡打 1.5bb 被跟。轉牌 9☘️，HJ 再過。BTN 打 4.5bb，HJ 加到 13.45bb。',
     question:'HJ 加完只剩 8.75bb。如果把這個加注一律換成全下，哪幾手牌會最先覺得不划算？',
     feedback:'先看 HJ 的 4🔷4☘️。這麼小的一對，約三成會加到 13.45bb，卻完全不會直接全下。要理解它怎麼用這個尺寸，先找出翻牌跟注後留下的強牌，以及轉牌還會跟注的中間牌。',
@@ -216,7 +219,7 @@ export const turnPriceReraised=[
         '拿 4🔷4☘️ 來看，棄牌是零，跟注和加到 13.45bb 只差約 0.03bb。這兩個動作接近，沒必要從細小差距硬推哪個一定比較好。',
         '改推卻比棄牌少 1.27bb。為了搶同一個 22.6bb，現在要一次冒 22.2bb 的風險，還放棄了看河牌後再選擇要不要多投那 8.75bb 的彈性。即使兩個動作都叫加注，換掉尺寸的成本也不能忽略。',
         '先做一個不計 outs 的試算，假設對手只要繼續，這次加注的錢就全部拿不回來。加到 13.45bb，得讓對方棄掉 13.45 ÷（22.6 ＋ 13.45），約 37.3%。推到 22.2bb，門檻提高到 49.6%。',
-        '多冒這筆風險，能額外打掉的是哪些牌？如果對手原本面對小加注就會把 K high 都放掉，加到全下也沒有多拿這批棄牌。還得另找一批原本願意跟注 8.95bb、遇到全下才會棄牌的牌。這裡沒有 BTN 對兩個尺寸的逐手回應，不能把算出的兩個門檻當成他實際棄了幾成。',
+        '多冒這筆風險，能再打掉哪些牌？假設 HJ 過牌加到 13.45bb，BTN 已經會棄掉所有 K high，直接全下就不會多打掉任何一手 K high。要找的是 BTN 願意再跟 8.95bb，卻會棄給全下的牌。這裡沒有 BTN 面對兩個尺寸的逐手策略，不能把打平門檻當成實際棄牌率。',
       ],chart:chart('HJ 拿 4🔷4☘️，各動作比棄牌多拿多少？',()=>[
         ['跟注',gain(small,'4d4c','C','F')],['加到 13.45',gain(small,'4d4c','R13.45','F')],['全下',gain(small,'4d4c','RAI','F')],
       ],'這是同一手牌在原本策略裡改選動作的差距。若整個範圍一起改成只推或跟，BTN 也會調整，整套策略的損失還要另外求解。',null,'bb')},
@@ -229,6 +232,7 @@ export const turnPriceReraised=[
     id:'turn-price-reraised-club',title:'QQ 拿走一張梅花，擋到詐唬反而更敢跟注全下？',
     tags:['Chip EV','30bb','3bet','HJ','BTN','轉牌','阻擋牌','同花聽牌','QQ'],
     ...lesson(club,'QsQc',hjJam),
+    focusByNode:{[club]:'98s',[nodes[hjJam].parent]:'98s'},
     intro:'30bb。HJ 開到 2.1bb，BTN 加到 6.3bb，HJ 跟。翻牌 7🔷6☘️5☘️，HJ 過牌跟了 3.8bb。轉牌 9☘️，HJ 再過。這次把 BTN 的兩手 QQ 放在一起，固定第一張是 Q♠️，第二張輪流放 Q🔷 和 Q☘️。',
     question:'拿 Q☘️ 會擋掉一些想過牌全下的梅花聽牌，為什麼這手 QQ 仍然比較想下注？',
     feedback:'先看 HJ 哪些牌會推，再數 QQ 被迫攤牌時能贏的河牌。阻擋牌改變遇到某手牌的機會，聽牌則改變遇到它以後的結果。兩個效果可能指向相反的方向。',
@@ -285,7 +289,8 @@ export const turnPriceReraised=[
     id:'turn-price-reraised-shoves',title:'同一張 9☘️ 面對全下，AA 怎麼從八成勝率掉到三成多？',
     tags:['Chip EV','30bb','3bet','BTN','BB','HJ','轉牌','全下','AA'],
     ...lesson(bbJam,'KsKh',hjJam),
-    intro:'BTN 拿 A♠️A🔷，翻牌 7🔷6☘️5☘️，一家打 25% 底池被跟。轉牌 9☘️，前面的人直接推。這手牌沒梅花、沒順子，剩一張河牌也不可能靠三條蓋過已經成順的牌。',
+    replayFrom:bbJam,holding:'AsAd',focusByNode:{[bbJam]:'AA',[nodes[hjJam].parent]:'98s'},
+    intro:'30bb，BTN 拿 A♠️A🔷 開池，跟注大盲的 3bet。翻牌 7🔷6☘️5☘️，大盲打四分之一池被跟，轉 9☘️ 直接全下。AA 沒有梅花，就算河牌再來一張 A，還是輸給順子。把大盲換成 HJ，改成 BTN 是 3bet 的人，面對全下還有多少較弱的牌可以贏？',
     question:'如果全下的人分別是大盲和 HJ，AA 還能贏過哪些想讓你跟注的牌？',
     feedback:'大盲那桌有一整批 KK，HJ 那桌連一組都沒有。兩桌都是 30bb 的 3bet 底池，但 BTN 一桌跟了別人的加注，另一桌自己加注。先從這個差別往下看。',
     sections:[
@@ -341,6 +346,7 @@ export const turnPriceReraised=[
     id:'turn-price-reraised-kickers',title:'轉牌跟注全下，為什麼 T9 比 Q9 甚至 TT 都好？',
     tags:['Chip EV','30bb','3bet','BTN','BB','轉牌','頂對','超對','阻擋牌'],
     ...lesson(bbJam,'AsAd'),
+    replayFrom:bbJam,holding:'Ts9s',focusByNode:{[bbJam]:'T9s'},
     intro:'30bb，BTN 開到 2.1bb，大盲加到 8.2bb，BTN 跟。翻牌 7🔷6☘️5☘️，大盲打 4.5bb 被跟。轉牌 9☘️，大盲在 26.9bb 裡推 17.3bb。BTN 拿 T♠️9♠️，只有頂對，踢腳也不大，卻可以很乾脆地跟。',
     question:'把 T♠️ 換成 Q♠️，甚至把整手牌換成超對 T❤️T🔷，跟注的價值怎麼反而下降了？',
     feedback:'先用大盲的一手 AA 把河牌數清楚。T 能讓某些所有人都成順的河牌變成自己獨贏，9 又能讓幾張原本沒用的牌變成兩對。這兩種好處剛好在 T9 上面同時出現。',

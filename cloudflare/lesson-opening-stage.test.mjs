@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {library,neighbors} from './study/catalog.js';
@@ -63,7 +64,7 @@ test('the initial table follows the first decision in the introduction, keeping 
       const option=html.match(/<select aria-label="切換牌局情境"><option value="0">([^<]*)<\/option>/)?.[1];
       assert.equal(option,'1. '+tableChoices(rows)[0],id);
     }
-    const evidence=studyText('/study/lesson/'+id).split('## 解庫證據')[1];
+    const evidence=studyText('/study/lesson/'+exampleId(id)).split('## 解庫證據')[1];
     assert.equal(evidence.match(/\/spot\/([^/]+)\//)?.[1],first,id);
   }
 });

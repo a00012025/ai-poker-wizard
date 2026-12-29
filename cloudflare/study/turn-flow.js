@@ -1,4 +1,4 @@
-import {suitDecision} from './suit-decisions.js';
+import {listedSuitDecision} from './suit-decisions.js';
 import {madeCategory} from './runout.js';
 import {jointDeal} from './deal-mass.js';
 import {bandIndex,bandLabels} from './turn-shape-codec.js';
@@ -93,7 +93,7 @@ export function flowEquity(x){
 const made=['高牌','一對','兩對','三條','順子','同花','葫蘆','四條','同花順'];
 export function holding(row,h){
   if(!h)return null;
-  const mix=suitDecision(row.id,h.combo);
+  const mix=listedSuitDecision(row.id,h.combo);
   const rate=test=>mix?row.actions.reduce((s,a,i)=>s+(test(a)?mix.freq[i]:0),0):null;
   const bet=rate(a=>a.code!=='X'),jam=rate(a=>a.jam);
   const strategy=mix?'下注 '+frequencyText(bet)+(jam?'，含全下 '+frequencyText(jam):''):

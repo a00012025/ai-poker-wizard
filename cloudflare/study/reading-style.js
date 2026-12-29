@@ -37,12 +37,19 @@ export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+famil
 .reading-column{min-width:0;font-size:18px}
 .reading-index{font-size:15px;font-weight:650;color:var(--mint);padding:5px 0}
 .unit-position{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);color:var(--dim);font-weight:500;font-variant-numeric:tabular-nums}
-.section-back{
-  display:inline-flex;align-items:center;padding:4px 0;min-height:32px;margin-left:14px;
-  color:var(--mint);text-decoration:underline;text-decoration-color:var(--stroke);
-  text-underline-offset:4px;white-space:nowrap
-}
-.section-back:hover{text-decoration-color:currentColor}
+.passage{scroll-margin-top:88px}
+.case-section{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mint);line-height:1.65;padding:14px 0}
+.case-section svg{flex:none}
+.case-section:hover{text-decoration:underline}
+.case-back{color:var(--copy);font-size:15px;text-wrap:pretty}
+.case-back:hover{color:var(--mint);text-decoration:underline}
+.case-index{margin-top:26px;border-top:1px solid var(--stroke)}
+.case-index summary{display:flex;gap:12px;align-items:center;padding-block:18px;color:var(--mint);cursor:pointer;font-weight:600}
+.case-index summary span{color:var(--dim);font:500 15px var(--code)}
+.case-index summary svg,.case-row svg{flex:none;margin-left:auto}
+.case-index[open] summary svg{transform:rotate(180deg)}
+.case-row{display:flex;align-items:center;gap:12px;line-height:1.6;padding:14px 4px;border-top:1px solid var(--line);color:var(--copy)}
+.case-row:hover{color:var(--mint)}
 .reading-title h1{margin:8px 0 20px;line-height:1.38}
 .reading-column :is(.reading-title,.passage,.lead-in,.transfer,.takeaway)>p{line-height:1.96;margin:16px 0;color:var(--copy)}
 .reading-title>p{font-size:19px}
@@ -124,11 +131,12 @@ ${blindStyle}
   .reader #data:has(.support[open]){grid-column:1/-1}
 }
 @media(max-width:980px){
+  body:has(.reader) .breadcrumb{display:none}
   .reader{display:block;padding-top:18px;max-width:724px;margin:auto}
   .lesson-nav{position:static;margin-bottom:18px}
   .lesson-nav .back{padding:0}
   .lesson-nav ol{display:none}
-  .reading-index{font-size:14px;color:var(--dim)}
+  .reading-index{font-size:14px;color:var(--dim);line-height:1.6;text-wrap:pretty}
 }
 @media(max-width:640px){
   .reading-column{font-size:17px}

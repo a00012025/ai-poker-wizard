@@ -1,3 +1,4 @@
+import {jamTo} from './notation.js';
 import nodes from './data.js';
 import {seats} from './pair-grid.js';
 import {available} from './final-match.js';
@@ -44,7 +45,7 @@ function sizeRows(entries,hand,cap){
   for(const [col,n] of entries.entries()){
     n.actions.forEach((a,j)=>{
       const kind=actionKind(a);
-      const label=a.jam?(cap<n.depth?'全下有效籌碼 ':'全下 ')+cap+'bb':
+      const label=a.jam?jamTo(cap,n.depth,'全下 '):
         kind==='raise'?actionLabel(a,n):labels[kind];
       const order=kind==='fold'?-2:kind==='call'?-1:a.jam?Infinity:Number(a.code.slice(1));
       if(!choices.has(label))choices.set(label,{kind,label,order,values:entries.map(()=>null)});

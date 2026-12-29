@@ -19,9 +19,10 @@ const ace=dealLesson(checks[1],aceNine,[checks[0],...small,...twoKing,called],{
   id:'blind-ten-ace-nine',title:'小盲過牌，大盲拿 A9 打 2bb，想讓誰跟注？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','A9s','同花聽牌','雙頭順'],
   replyStudy:{id:small[1],combo:aceNine},
+  focusByNode:Object.fromEntries([...small,...twoKing].map(id=>[id,'A5s'])),
   intro:'30bb，小盲 limp，你在大盲拿 A☘️9☘️ 加到 3.5bb，小盲跟注。翻牌 T❤️8🔷7☘️，小盲打 6bb，你跟注。轉牌 K🔷，小盲過牌。底池 20bb，兩家還有 20.5bb。',
   question:'現在可以免費看河牌，為什麼還要拿 A high 打十分之一池？如果轉牌換成 2♠️，這一注想達到的效果還一樣嗎？',
-  feedback:'把兩張轉牌的大盲整體策略擺在一起，打 2bb 的比例都在 36% 左右。可是單獨看 A9，兩邊差了四十幾個百分點。先看看要遇到什麼情況，大盲才有機會下注。',
+  feedback:'把兩張轉牌的大盲整體策略擺在一起，打 2bb 的比例都在 36% 左右。可是單獨看 A9，兩邊相差超過 40%。先看看要遇到什麼情況，大盲才有機會下注。',
   sections:[
     {title:'一樣是 36%，有一邊其實很少看得到',paragraphs:[
       '小盲跟到轉牌，遇到 2♠️ 有約 41% 過牌。換成 K🔷，小盲更常自己打，過牌只剩 7.6% 左右。所以兩張轉牌都有三成多打 2bb，只能說看到小盲過牌以後，大盲打這個尺寸的頻率很接近。',
@@ -40,7 +41,7 @@ const ace=dealLesson(checks[1],aceNine,[checks[0],...small,...twoKing,called],{
     ],'A9 在 2♠️ 還有約四成過牌、四分之一打 5bb。只看 2bb，其他兩種選擇就看不到了。',['call','call','raise','raise'])},
     {title:'先分開看棄牌和跟注',paragraphs:[
       '打 2bb 進 20bb 的底池，小盲只要再跟 2bb 就有機會分到 24bb。這個價格很便宜。可是 K🔷 上大盲拿著這組 A9，小盲仍然會棄掉過半的牌。',
-      '再看願意跟的部分。2♠️ 上大盲被跟之後還有約 74% 的 equity，K🔷 上卻只剩 47%。所以把這兩注都說成用 A high 向聽牌拿價值，就少看了很多細節。',
+      '再看願意跟的部分。2♠️ 上大盲被跟之後還有約 74% 的 equity，K🔷 上卻只剩 47%。同樣拿 A high 下注，在 2♠️ 上能向哪些聽牌拿價值？換成 K🔷，被跟注時已經落後，還得看能打掉哪些更好的牌。',
       'K🔷 上大盲更常直接拿下底池，也打掉一些還有機會反超的牌。留下來跟注的那一段，能跟 A9 競爭的牌明顯多了。'
     ],chart:chart('大盲拿 A☘️9☘️ 打 2bb，小盲怎麼回應？',()=>[
       ...pairOfTurns('棄牌',small,id=>pct(replyEquity(id,aceNine).fold.share)),
@@ -64,7 +65,8 @@ const ace=dealLesson(checks[1],aceNine,[checks[0],...small,...twoKing,called],{
     {title:'下次在牌桌上，怎麼判斷這一小注？',paragraphs:[
       '拿著有機會攤牌的 A high，先找一手現在輸給你、會被你打掉、卻還有機會反超的牌。Q5 就是這一類。再找一手跟得動的弱牌，像剛才的 A5。把兩張底牌的花色補上去，可能會發現自己並沒有想像中領先那麼多。',
       '最後別漏掉過牌加注。K🔷 上，大盲拿這組 A9 打 2bb，面對小盲推回來只剩約 31% 的 equity。被跟注還有 47%，不代表遇到全下也能照樣跟。',
-      '兩個尺寸一樣的下注可以有不同的理由。要不要加入自己的打法，還得跟免費看一張河牌的收益比。'
+      '兩個尺寸一樣的下注可以有不同的理由。要不要加入自己的打法，還得跟免費看一張河牌的收益比。',
+      '打 2bb 後遇到小盲全下，大盲只要再補 18.5bb，跟完底池有 61bb，需要約 30.3%。A☘️9☘️ 對這段全下約有 30.7% equity，剛好略高。如果把已經打的 2bb 又算進去，誤以為還要跟 20.5bb，這手就會從跟注變成棄牌。'
     ],chart:chart('大盲拿 A☘️9☘️ 打 2bb，比過牌多賺多少？',()=>
       pairOfTurns('差額',checks,id=>gain(id,aceNine,'R2','X',3)),
       '兩邊都只差約 0.02bb。頻率會變動，EV 接近時要保留求解誤差的可能。','raise','bb')}
@@ -79,6 +81,7 @@ const shove=dealLesson(king,low,[blank,...jams,called],{
   id:'blind-ten-shove',title:'大盲棄牌率提高，全下卻少賺了 1bb？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','76s','全下','棄牌率'],
   replyStudy:{id:jams[1],combo:low},
+  focusByNode:{[jams[0]]:'86o',[jams[1]]:'86o',[called]:'86o'},
   intro:'30bb，你拿 7❤️6❤️ 在小盲 limp，大盲加到 3.5bb，你跟注。翻牌 T❤️8🔷7☘️，你先打 6bb，大盲跟注。轉牌 K🔷，底池 20bb，你還有 20.5bb。',
   question:'如果現在全下，大盲會比轉牌發 2♠️ 的時候更常棄牌。你覺得這一注能多賺多少？',
   feedback:'K🔷 上小盲全下約賺 4.27bb，換成 2♠️ 卻有 5.40bb。先算一件有點反直覺的事。大盲棄牌率提高，真的有比較多組牌棄掉嗎？',
@@ -152,7 +155,7 @@ const spade=dealLesson(quarter,aEight,[bets[0],bets[2],nine,called],{
     ],chart:chart('小盲下注，大盲拿 A♠️8☘️ 有多少 equity？',()=>sizes(id=>pct(equity(id,aEight))),
       '同一張轉牌，大盲的底牌也沒有換。會讓 equity 改變的是小盲用每個尺寸下注的牌。','call')},
     {title:'先把順子依照用到哪一張底牌分開',paragraphs:[
-      '小盲如果有 J，至少是 J 高順。有 6 卻沒有 J，就只有 T 高順。我們的一對 8 對上這兩種順子都不可能獨贏，最多靠桌上的順子平分。例如對手拿 JT，只剩三張 J 能平分。換成 76，剩下三張 6 和四張 J 都能平分。可是對小盲來說，選擇哪一種下注大小，差別就很大。',
+      '小盲如果有 J，至少是 J 高順。有 6 卻沒有 J，就只有 T 高順。我們的一對 8 對上這兩種順子都不可能獨贏，最多靠桌上的順子平分。例如對手拿 JT，只剩三張 J 能平分。換成 76，剩下三張 6 和四張 J 都能平分。可是對小盲來說，選擇哪一種下注尺寸，差別就很大。',
       '面對 2bb，小盲帶 J 的牌超過四分之一。5bb 還有約 16%。打 10bb 的範圍裡，這次已經找不到 J 了。反過來看，手裡有 6 沒有 J 的 T 高順，卻占了小盲半池下注的四成多。',
       '所以不能看到大盲的 equity 提高，就說小盲把所有順子都留去打小注了。小順還在，而且比例更高。'
     ],chart:chart('大盲拿 A♠️8☘️，小盲的下注裡面有幾成順子？',()=>[
@@ -200,6 +203,7 @@ const groupAfterBet=keep=>twoReplies.map((id,i)=>[(i?'5bb':'2bb'),share(range(id
 const response=dealLesson(twoReplies[0],low,[twoReplies[1],checks[0],blank,sevenReply,paired+'-X',paired,called],{
   id:'blind-ten-check-raise',title:'對 2bb 幾乎每次都推，對 5bb 卻只想跟？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','過牌加注','76s','86s'],
+  focusByNode:{[checks[0]]:'A8o',[paired+'-X']:'A8o',[called]:'A8o'},
   intro:'30bb，小盲拿 7❤️6❤️ limp，大盲加到 3.5bb，小盲跟注。翻牌 T❤️8🔷7☘️，小盲領打 6bb，大盲跟。轉牌 2♠️，底池 20bb，小盲過牌。大盲只打 2bb，兩家這一街開始時都還有 20.5bb。',
   question:'如果你想拿這手牌過牌全下，大盲把 2bb 換成 5bb，底池多了 3bb，會不會更想推？',
   feedback:'先看 76，再把 7❤️ 換成 8❤️。兩手都有一對加卡順。大盲下注變大，一手全下的頻率掉了九成多，另一手卻提高了。',
@@ -211,7 +215,8 @@ const response=dealLesson(twoReplies[0],low,[twoReplies[1],checks[0],blank,seven
       '面對 2bb，小盲拿 86 合計約 79% 加注。跟面對 5bb 時的 85% 相比，差距比只看全下小很多。','jam')},
     {title:'76 真的會這麼常過牌全下嗎？',paragraphs:[
       '回到大盲還沒有下注之前。小盲拿 76 在 2♠️ 上只有 14.1% 會先過牌。這裡的 98.8%，要先碰到小盲過牌，還要等大盲剛好打 2bb。',
-      '小盲拿 86 就不同了。這組牌幾乎每一次都會先過牌。如果你在大盲拿一手牌打 2bb，想知道被推回來以後常遇到誰，還要把小盲走到轉牌的組合數放回來。'
+      '小盲拿 86 就不同了。這組牌幾乎每一次都會先過牌。如果你在大盲拿一手牌打 2bb，想知道被推回來以後常遇到誰，還要把小盲走到轉牌的組合數放回來。',
+      '即使假設大盲每次都打 2bb，從剛發 2♠️ 開始算，這組 76 走到過牌全下的頻率也只有 14.1% 乘上 98.8%，還不到 14%。實際上大盲也會過牌或選別的尺寸。這就是為什麼面對 2bb 幾乎都推，整手牌卻很少這樣打。'
     ],chart:chart('剛發出轉牌，小盲選擇先過牌的頻率',()=>[blank,paired].flatMap(id=>
       faces(sixes,h=>rate(id,h,'X')).map(([h,v])=>[boardText(nodes[id].board.slice(-2))+' · '+h,v])),
       '前兩列是 2♠️，後兩列先放上另一個對照。下一次轉牌改發 7♠️，兩手又都很常過牌。','call')},
@@ -225,7 +230,7 @@ const response=dealLesson(twoReplies[0],low,[twoReplies[1],checks[0],blank,seven
     {title:'挑一手順子和一手第二對來看',paragraphs:[
       '大盲拿 9❤️6☘️，翻牌就是順子。到了 2♠️，小盲先過牌，他約有 73% 打 2bb，只有 13% 打 5bb。拿到這麼強的牌，小盲肯加注當然很好，跟注也能把很多弱牌留到河牌。',
       '大盲拿 A♠️8☘️，這次約有 65% 打 5bb。小盲拿兩張高牌跟注，大盲能向它們收費。小盲直接把高牌棄掉，也省下被反超的風險。兩手各自偏好的尺寸，剛好能幫我們理解上一張圖的分布。'
-    ],chart:chart('小盲過牌，大盲怎麼選擇下注大小？',()=>['9h6c',aEight].flatMap(h=>
+    ],chart:chart('小盲過牌，大盲怎麼選擇下注尺寸？',()=>['9h6c',aEight].flatMap(h=>
       ['R2','R5'].map((code,i)=>[boardText(h)+(i?' 打 5bb':' 打 2bb'),rate(checks[0],h,code)])),
       '這一張改成固定大盲手牌。96 還有約 14% 過牌，A8 這組每次都打。','raise')},
     {title:'有更多散牌，也有更多順子，哪一邊影響比較大？',paragraphs:[
@@ -234,7 +239,7 @@ const response=dealLesson(twoReplies[0],low,[twoReplies[1],checks[0],blank,seven
     ],chart:chart('小盲面對這一注，還沒加注以前的 equity',()=>bothPrices((id,h)=>pct(equity(id,h))),
       '先看大盲拿什麼下注。要算過牌全下，還得分開看大盲會棄哪些牌、跟哪些牌。','call')},
     {title:'全下和跟注到底差多少？',paragraphs:[
-      '算到這裡，先別替 98.8% 和 3.8% 各編一個非推不可或非跟不可的理由。兩個頻率差了 95 個百分點，這組 76 面對兩種價格，跟注和全下的 EV 都差不到 0.003bb。',
+      '算到這裡，先別替 98.8% 和 3.8% 各編一個非推不可或非跟不可的理由。兩個頻率差了 95%，這組 76 面對兩種價格，跟注和全下的 EV 都差不到 0.003bb。',
       '同樣檢查 86。兩個選項還是幾乎一樣好。剛才看到的範圍差異值得記，但精確分配還會受求解收斂影響。現在換一張能讓差距比較明顯的牌。'
     ],chart:chart('轉牌 2♠️，過牌全下比過牌跟注多賺多少？',()=>bothPrices((id,h)=>gain(id,h,'RAI','C',3)),
       '面對 2bb，86 還可以加到 9.9bb，三種繼續玩的方式也都很接近。','jam','bb')},
@@ -266,9 +271,10 @@ function foldsToJack(keep){
 const jackEight=dealLesson(kings[1],jackPair,[...twos,turnJam,fiveOnTwo,kings[0],king,blank,direct+'2s',direct+'Kd',called,first+'-vs-R6'],{
   id:'blind-ten-jack-eight',title:'K🔷 發下來，為什麼有一手 J8 會推，另一手卻過牌？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','SRP','轉牌','J8o','範圍比較'],
+  focusByNode:{[turnJam]:'A5s',[king]:'A5s',[blank]:'A5s'},
   intro:'30bb，小盲開到 3.5bb，你在大盲拿 J❤️8☘️ 跟注。翻牌 T❤️8🔷7☘️，小盲打 6bb，你跟注。轉牌 K🔷，小盲過牌。底池 20bb，兩家剩下 20.5bb。',
-  question:'把翻前改成小盲 limp，你加到 3.5bb，他跟注。翻牌和轉牌都照原本的方式打。最後看到小盲過牌，這手 J8 還有多少理由跟著過牌？',
-  feedback:'小盲開池，大盲有 93% 跟著過牌。小盲先 limp，大盲拿同一組 J8，卻有 96% 全下。要理解這個落差，先把 K🔷 暫時換成 2♠️。',
+  question:'把翻前改成小盲 limp，你加到 3.5bb，他跟注。翻牌和轉牌都照原本的方式打。最後看到小盲過牌，這手 J8 還有多少理由 check back？',
+  feedback:'小盲開池，大盲有 93% check back。小盲先 limp，大盲拿同一組 J8，卻有 96% 全下。要理解這個落差，先把 K🔷 暫時換成 2♠️。',
   sections:[
     {title:'沒有發出高張以前，兩邊都會打',paragraphs:[
       '兩種翻前走法，大盲都會拿這組 J8 跟翻牌的 6bb。到了轉牌 2♠️，小盲過牌，J8 還是第二對，外加一個卡順。兩邊大盲每次都下注。',
@@ -276,7 +282,7 @@ const jackEight=dealLesson(kings[1],jackPair,[...twos,turnJam,fiveOnTwo,kings[0]
     ],chart:chart('轉牌 2♠️，小盲過牌，大盲拿 J❤️8☘️ 怎麼打？',()=>[
       ...routes('打 2bb',twos,id=>rate(id,jackPair,'R2')),
       ...routes('打 5bb',twos,id=>rate(id,jackPair,'R5'))
-    ],'每一列先標小盲翻前的動作，再看大盲的下注大小。兩次大盲手上的 8 都是梅花。','raise')},
+    ],'每一列先標小盲翻前的動作，再看大盲的下注尺寸。兩次大盲手上的 8 都是梅花。','raise')},
     {title:'現在把 K🔷 放回去',paragraphs:[
       '小盲如果有 K，大盲的一對 8 就再往後掉一名。原本只需要擔心 T，現在還多了一張 K。你可能會直覺想，看到這種高張，兩手都可以安心過牌。',
       '但看過上一張圖，我們還少問了一件事。小盲拿到 K 會不會自己先打？既然他選擇過牌，原本擔心的 K 還留了多少？'
@@ -306,7 +312,7 @@ const jackEight=dealLesson(kings[1],jackPair,[...twos,turnJam,fiveOnTwo,kings[0]
       riverStudy:{board:nodes[king].board,seats:['BB','SB'],hands:[[jackPair],['Ah5h','Qh6c','KsKh']],initial:'9d'}},
     {title:'過牌的強牌也不一樣',paragraphs:[
       '小盲自己開池，到了這裡仍有約 4% 帶 K，裡面絕大部分是 KK。另一邊，小盲先 limp 再跟，過牌以後帶 K 的牌只剩 0.1% 左右。',
-      '再看帶 T 的牌。小盲開池，比另一邊多了約七個百分點。這些也是大盲要留意的牌。J8 現在落後一對 T，想讓對手棄牌，就得評估打多少才有機會打掉這些 T。',
+      '再看帶 T 的牌。小盲開池，比另一邊多了約 7%。這些也是大盲要留意的牌。J8 現在落後一對 T，想讓對手棄牌，就得評估打多少才有機會打掉這些 T。',
       '還有一個反例。小盲先 limp，雖然過牌以後幾乎沒有 K，卻仍然有約 5% 是順子。用有幾張 K 就斷定誰比較強，很容易漏掉這一段。'
     ],chart:chart('K🔷 上小盲過牌，剩下多少帶 K 或 T 的牌？',()=>[
       ...afterKing('有 K',r=>r.key.includes('K')),
@@ -314,17 +320,17 @@ const jackEight=dealLesson(kings[1],jackPair,[...twos,turnJam,fiveOnTwo,kings[0]
     ],'每次各問一個問題。有 KT 的組合會同時符合兩個條件，不用把兩列相加。',['raise','raise','call','call'])},
     {title:'小盲有四分之三棄牌，能打掉一對 T 嗎？',paragraphs:[
       '先看小盲 limp 那桌。這組 J8 遇到過牌會很常推，對手也的確棄了四分之三。可是小盲有一張 T 的牌，這裡一組都不棄。光是 A5 就占過牌範圍約 27%，其中超過九成五都會棄牌。',
-      '所以大盲雖然能讓很多牌棄掉，裡面有相當多原本就輸給 J8。打掉 A5，主要好處是讓對手沒有機會在河牌反超。剩下願意跟全下的牌，讓 J8 只剩約 31% 勝率。',
+      '所以大盲雖然能讓很多牌棄掉，裡面有相當多原本就輸給 J8。打掉 A5，主要好處是讓對手沒有機會在河牌反超。剩下願意跟注全下的牌，讓 J8 只剩約 31% 勝率。',
       '小盲棄牌時，大盲能直接贏 20bb，這一項平均貢獻約 15.06bb。被跟注時，則要拿 20.5bb 去分最後的 61bb。算進被跟注的機會，這一項平均虧約 0.4bb。兩項合併，全下約賺 14.66bb。'
     ],chart:chart('轉牌 K🔷，小盲過牌以後，面對大盲拿 J❤️8☘️ 全下',()=>{
       const {fold,call}=replyEquity(turnJam,jackPair);
       return [['A5 棄牌',foldsToJack(k=>k==='A5')],['帶 T 的牌棄牌',foldsToJack(k=>k.includes('T'))],
         ['小盲整體棄牌',replyPercent(fold.share)],['J8 被跟後勝率',replyPercent(call.equity)]];
-    },'前三列看小盲的棄牌頻率。最後一列只對願意跟全下的牌計算勝率。',['fold','fold','fold','call'])},
+    },'前三列看小盲的棄牌頻率。最後一列只對願意跟注全下的牌計算勝率。',['fold','fold','fold','call'])},
     {title:'換回 2♠️，打完 5bb 被推回來呢？',paragraphs:[
       '回到開頭小盲開池的那桌。轉牌是 2♠️，小盲過牌，大盲拿 J8 打 5bb。這次小盲有三成左右會全下，甚至比跟注還常見。',
       '為什麼只有第二對，還有理由考慮跟？看看小盲的 K9。大盲拿著一張 J，能讓 K9 湊成順子的 J 少了一張。把 K9、97、95、94、93 放在一起，就占小盲全下牌的約 21%。對上這幾手，J8 有八成勝率。',
-      '現在大盲要再補 15.5bb，跟到底只需要 25.4% 左右的勝率，實際有 32.35%。假設對手拿這五種牌都不會推，其他牌照舊，勝率就會降到約 20%。同樣的價格，答案會反過來。'
+      '現在大盲要再補 15.5bb，跟到底只需要 25.4% 左右的勝率，實際有 32.35%。假設對手拿這五種牌都不會推，其他牌照舊，勝率就會降到約 20%。跟注成本沒變，勝率卻已經低於跟注門檻。'
     ],chart:chart('小盲開池，轉牌 2♠️ 過牌後，大盲的 J8 打 5bb 會遇到什麼？',()=>{
       const {fold,call,raise}=replyEquity(fiveOnTwo,jackPair);
       return [['小盲棄牌',replyPercent(fold.share)],['小盲跟注',replyPercent(call.share)],
@@ -354,7 +360,7 @@ function withoutFour({fold,call,net},h){
   return round((nodes[quarter].pot*left+net*call.mass)/(left+call.mass),3);
 }
 const eightCalls=dealLesson(quarter,aEight,[called,nine,finalFive],{
-  id:'blind-ten-eight-calls',title:'小盲只多棄 0.66 個百分點，A8 的全下頻率能差到八成？',
+  id:'blind-ten-eight-calls',title:'小盲棄牌率只差 0.66%，A8 的全下頻率能差到八成？',
   tags:['Chip EV','30bb','SB','BB','轉牌','A8o','A4s','阻擋效應','棄牌率'],
   replyStudy:{id:finalFive,combo:aEight},
   intro:'30bb 盲戰，小盲 limp，你拿 A♠️8☘️ 在大盲加到 3.5bb。小盲跟注，翻牌 T❤️8🔷7☘️ 先打 6bb，你跟。轉牌 9♠️，底池 20bb，小盲再打 5bb。你還有 20.5bb。',
@@ -362,14 +368,14 @@ const eightCalls=dealLesson(quarter,aEight,[called,nine,finalFive],{
   feedback:'這篇把動作再往後看一步。讓大盲拿 A♠️8☘️ 和 A🔷8☘️ 都推回去，先把小盲實際棄掉的組合找出來，再算棄牌率差這麼一點，值多少籌碼。',
   sections:[
     step('先別把兩種頻率讀成同一件事',[
-      '大盲拿 A♠️8☘️，約有 98% 直接推。換成 A🔷8☘️，剩下約 16%。兩組牌只差一張 A 的花色，全下的頻率差了 82 個百分點。',
-      '反過來，已經看到大盲全下，小盲當然不知道是哪一組 A8。固定他面對全下的打法，拿掉大盲手上的兩張牌，再算剩下有多少牌會棄。這次兩個數字只差 0.66 個百分點。'
+      '大盲拿 A♠️8☘️，約有 98% 直接推。換成 A🔷8☘️，剩下約 16%。兩組牌只差一張 A 的花色，全下的頻率差了 82%。',
+      '反過來，已經看到大盲全下，小盲當然不知道是哪一組 A8。固定他面對全下的打法，拿掉大盲手上的兩張牌，再算剩下有多少牌會棄。這次兩個數字只差 0.66%。'
     ],'大盲有多常推，和推了以後小盲有多常棄',()=>[
       ...byAce('全下',(_,h)=>rate(quarter,h,'RAI')),
       ...byAce('讓小盲棄牌',a=>replyPercent(a.fold.share))
     ],'前兩列是大盲自己的選擇。後兩列才是已知這組 A8 全下，小盲會棄牌的機會。','%',['jam','jam','fold','fold']),
     step('先查 A4，再查其他幾手 A high',[
-      '這次小盲拿 A4 打 5bb，面對全下真的都會棄。除了前一篇看的兩手同花 A4，還要把不同花的 A4 也加進來。',
+      '小盲拿 A4 打 5bb，面對全下每次都棄。翻牌 T❤️8🔷7☘️，A🔷4🔷 有後門同花，A♠️4♠️ 沒有。前者更常打到轉牌。要算一張 A 一共擋掉多少棄牌，除了這兩組同花牌，還要把不同花的 A4 算進來。',
       '大盲拿 A♠️，留給小盲約 0.95 組會棄的 A4。拿 A🔷 則剩 0.70 組。光是這一手牌，就讓黑桃那組多打掉約四分之一組。',
       '再把 A3 和 A2 放回去，這兩類相加，黑桃這組又多打掉約 0.15 組。不過其他 A 還會往反方向影響結果。'
     ],'大盲全下，小盲拿哪些 A high 下注之後會棄牌？',()=>[
@@ -392,7 +398,7 @@ const eightCalls=dealLesson(quarter,aEight,[called,nine,finalFive],{
       ...byAce('所需棄牌率',a=>pct(-a.net/(nodes[quarter].pot-a.net)))
     ],'這裡的門檻只拿全下和棄牌比，還沒有比較跟注 5bb 的價值。'),
     step('對手多棄一次，差的其實是將近 40bb',[
-      '從被跟改成對手棄牌，結果從平均虧 14.53bb 變成贏 25bb，兩者相差約 39.53bb。棄牌率多 0.66 個百分點，拿 39.53 乘上 0.0066，就多了約 0.26bb。',
+      '從被跟改成對手棄牌，結果從平均虧 14.53bb 變成贏 25bb，兩者相差約 39.53bb。棄牌率相差 0.66%，拿 39.53 乘上 0.0066，就多了約 0.26bb。',
       '如果你只把 25bb 乘上 0.0066，會漏掉原本被跟注時要虧的那一筆。把兩筆分開算一次，就能看出差在哪。'
     ],'大盲選擇全下，兩種結果各貢獻多少收益？',()=>[
       ...byAce('小盲棄牌',a=>round(a.won,3)),...byAce('小盲跟注',a=>round(a.showdown,3))

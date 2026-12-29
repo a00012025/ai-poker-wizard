@@ -40,7 +40,7 @@ for(const [id,section,unit,expected]of [
   ['queen-nine',1,'bb',{CO:-.012,BTN:.164}],
   ['six-six',1,'bb',{'66 對 HJ':0,'66 對 CO':.004,'66 對 BTN':.118,'AA 對 BTN':-1.308}],
   ['free-flop',1,'bb',{'棄牌':0,'跟注':-.089,'加到 9bb':-.035,'全下':-.698}],
-  ['icm-big-blind',1,'%',{'Chip EV 小加':7,'ICM 小加':12.6,'Chip EV 推':11.6,'ICM 推':6.1}],
+  ['icm-big-blind',1,'%',{'Chip EV 8.2bb':7,'ICM 7.5bb':12.6,'Chip EV 推':11.6,'ICM 推':6.1}],
   ['bounty-defense',1,' GTOW EV',{UTG:.00058,LJ:.00002,CO:.02475,BTN:.02622}],
   ['bounty-blinds',1,' GTOW EV',{'22':-.00187,'66':-.00133,'99':-.06624,TT:-.07499}],
   ['blind-entry',1,'bb',{'過牌':5.261,'加到 2.5bb':5.26,'加到 3.5bb':4.788,'全下':4.337}],

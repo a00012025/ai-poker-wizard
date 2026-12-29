@@ -164,17 +164,49 @@ _BB_TURN_OMISSIONS = {
 }
 
 
-def _omitted_blind_turn(game, action, seat):
-    if game["active_position"] != "BB" or len(game["board"]) != 8:
-        return None
+# The 80bb CO shove omits two 98o products. Require the exact request as
+# the board and pot alone cannot identify the preceding check-raise.
+_CO_SHOVE = {
+    "gametype": "MTTGeneral",
+    "depth": 80.125,
+    "board": "As7d2c4h",
+    "preflop_actions": "F-F-F-F-R2.3-F-F-C",
+    "flop_actions": "X-R2-R7.55-C",
+    "turn_actions": "R26.5-RAI",
+}
+
+
+def _turn_omissions(previous, current, action, seat, params):
+    game = previous["game"]
+    if len(game["board"]) != 8:
+        return ()
     wager = action["action"]
     side = seat["relative_postflop_position"]
-    return _BB_TURN_OMISSIONS.get(
-        (side, game["board"], float(game["pot"]), wager["code"], wager["allin"])
-    )
+    if game["active_position"] == "BB":
+        product = _BB_TURN_OMISSIONS.get(
+            (side, game["board"], float(game["pot"]), wager["code"], wager["allin"])
+        )
+        return (product,) if product else ()
+    if (
+        params == _CO_SHOVE
+        and game["active_position"] == wager["position"] == "CO"
+        and side == _player_info(previous, "CO")["relative_postflop_position"] == "IP"
+        and current["active_position"] == wager["next_position"] == "BB"
+        and float(game["pot"]) == 47.7
+        and float(current["pot"]) == 117.85
+        and wager["code"] == "RAI"
+        and wager["type"] == "RAISE"
+        and wager["allin"] is True
+        and float(wager["betsize"]) == 70.15
+    ):
+        return (
+            ("9c", "8s", 9.98200105748e-05, 0.0010000000475),
+            ("9d", "8s", 9.93600096101e-05, 0.0010000000475),
+        )
+    return ()
 
 
-def _verify_transition(raw, previous, code):
+def _verify_transition(raw, previous, code, *, params=None):
     """Remove blocked hands. Only the player taking this same-street action changes reach."""
     old = previous["game"]
     current = raw["game"]
@@ -188,7 +220,7 @@ def _verify_transition(raw, previous, code):
         conditioned = code and pos == old["active_position"]
         frequencies = action["strategy"] if conditioned else None
         allow_zero = conditioned and _turn_zero_allowed(previous, seat, action)
-        missing_product = conditioned and _omitted_blind_turn(old, action, seat)
+        missing = conditioned and _turn_omissions(previous, current, action, seat, params)
         projected, deltas = [], []
         for i, ((a, b), reach) in enumerate(
             zip(_COMBO_INDEX, seat["range"], strict=True)
@@ -198,15 +230,15 @@ def _verify_transition(raw, previous, code):
             expected = before[i]
             if conditioned and expected:
                 expected *= frequencies[i]
-            if (allow_zero or missing_product) and (expected or reach):
+            if (allow_zero or missing) and (expected or reach):
                 projected.append(expected)
                 deltas.append(abs(reach - expected))
-                omitted = allow_zero or (a, b, before[i], frequencies[i]) == missing_product
+                omitted = allow_zero or (a, b, before[i], frequencies[i]) in missing
                 if omitted and reach == 0 and 0 < expected <= TURN_ZERO_REACH:
                     continue
             if not isclose(reach, expected, rel_tol=0, abs_tol=1e-10):
                 raise ValueError(f"Unexpected range after card removal for {pos}")
-        if allow_zero or missing_product:
+        if allow_zero or missing:
             verify_turn_drift(pos, projected, deltas)
 
 
@@ -248,7 +280,7 @@ def verify_point(point, raw, *, previous=None):
         if code and previous is None:
             raise ValueError("Missing previous decision")
         if previous is not None:
-            _verify_transition(solution, previous, code)
+            _verify_transition(solution, previous, code, params=params)
         node = (
             point.node
             if point.published

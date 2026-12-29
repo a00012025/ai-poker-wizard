@@ -22,7 +22,7 @@ export const blindKing=answer('blind-king-two','Kd2c',17469,[big],'BB-CO','raise
     ()=>byHand([...examples,'A5o'],h=>openRate(big,h)),
     '這裡只算加到 5bb。直接推到 13bb 和只跟到 2bb 都沒算。','%','raise'),
     step('大盲加到 5bb 的約一百組牌裡，兩端都看得到',[
-      '從 CO 的角度看，先不指定自己手上哪兩張。大盲拿任何起手牌，約 7.68% 加到 5bb。用 1,326 組乘上這個比例，約有 102 組。',
+      '從 CO 的角度看，先不指定自己手上哪兩張。大盲約有 7.68% 的手牌會加到 5bb。用 1,326 組乘上這個比例，約有 102 組。',
       '裡面有十二組 AKo、約 11.78 組 AQo，AA、KK 和 QQ 各有六組。另一邊，K2o 和 K5o 合計約十七組，A2o 還有約 10.70 組。兩邊的牌加到一樣大，CO 再推回去時，未必都會做同一個決定。',
     ],'大盲加到 5bb，從裡面挑七手看組數',
     ()=>byHand(mass,h=>handCombos(big,h,'R5')),

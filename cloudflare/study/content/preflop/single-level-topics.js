@@ -13,7 +13,7 @@ export const singleLevelTopics=[
     name:'前位到中位，差一個座位或一級踢腳',
     summary:'UTG 開池比例差不多，裡面卻換了幾組 55 和 KTo。把 33 從 HJ 挪回 LJ，哪一桌還會開？'},
   {key:'single-level-offsuit-nine',list:deepLevels,
-    name:'拿不同花大牌，位置和開池價一起換',
+    name:'拿 KTo 和 QJo，比較開池位置和尺寸',
     summary:'同樣的 A9o，有時該先避免錯開，有時更怕漏開。再從 55bb 的 LJ 走到 160bb，看 JTo 和 QJo 的開池次數如何交換。'},
   {key:'single-level-queen',list:defences,
     name:'從 LJ 到大盲，誰還想再加注？',

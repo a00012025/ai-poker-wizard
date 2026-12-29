@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {library,neighbors} from './study/catalog.js';
@@ -17,7 +18,7 @@ for(const [board,seed] of [['Ks7d2h','three-boundary-king'],['QhQd6h','three-bou
       assert.equal(n.board,board);
       assert.equal(preset[0],n.parent);
       assert.deepEqual(preset.slice(-2),[combo,id]);
-      assert.ok(studyText('/study/lesson/'+l.id).includes('/'+combo+'/'+id));
+      assert.ok(studyText('/study/lesson/'+exampleId(l.id)).includes('/'+combo+'/'+id));
       sizes.push(n.line[0].split('-').filter(step=>step.startsWith('R')).length);
     }
     assert.deepEqual(sizes,[1,2,3]);

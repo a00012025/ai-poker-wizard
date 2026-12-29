@@ -5,7 +5,8 @@ import charts from './study/equity.json' with {type:'json'};
 import priced from './study/priced-replies.json' with {type:'json'};
 import replies from './study/reply-equity.json' with {type:'json'};
 import {handClass} from './study/hand-classes.js';
-import {suitDecision} from './study/suit-decisions.js';
+import {listedSuitDecision,suitDecision,suitDecisions} from './study/suit-decisions.js';
+import {suitPanel} from './study/suit-action.js';
 import {replyEquity} from './study/reply-equity.js';
 import {replyFlow,replyViewHTML} from './study/reply-flow.js';
 import {priorPrice,replySizes} from './study/reply-sizes.js';
@@ -90,6 +91,45 @@ test('each priced response binds the lesson, actor, action and URL to its own ex
     assert.deepEqual(reply.actions.map(a=>a.code),n.actions.map(a=>a.code),id);
     assert.ok(Math.abs(reply.fold.share+reply.call.share+reply.raise.share-1)<1e-9,id);
   }
+});
+
+test('two thin turn wagers retain each verified bettor decision, outside the published class grid',()=>{
+  for(const [id,count,cards,rate,ev] of [
+    ['xr-Kd-vs-R4',17,'Td9c',.337,1.27584],
+    ['srp80-utg-bb-Ks7d2h-X-X-Ac-X-vs-R12p2',114,'6c5c',.136,2.66464]
+  ]){
+    const n=nodes[id],parent=n.parent,p=nodes[parent];
+    const shown=new Set(suitDecisions(parent).map(r=>r.combo));
+    const extra=charts[id].players[p.actor].rows.filter(([c])=>!shown.has(c));
+    assert.equal(extra.length,count);
+    for(const [combo,,weight] of extra){
+      const source=suitDecision(parent,combo);
+      assert.ok(source?.reach>0&&source.reach<.005,combo);
+      assert.equal(listedSuitDecision(parent,combo),null);
+      assert.equal(suitDecision(parent,combo.slice(2)+combo.slice(0,2)),source);
+      const price=replySizes(parent,p.actor,combo,id).current;
+      assert.equal(price.reason,'',combo);
+      assert.equal(+(weight/100/source.reach).toFixed(5),price.rate,combo);
+      const flow=replyFlow(parent,p.actor,combo,id);
+      assert.deepEqual([flow.hero,flow.actor,flow.combo],[p.actor,n.actor,combo]);
+    }
+    const menu=replySizes(parent,p.actor,cards,id);
+    assert.deepEqual([menu.current.rate,menu.current.ev],[rate,ev]);
+    const path=equityPath(parent,handClass(cards),80,'curve',p.actor==='BB'?1:0,cards,id);
+    const doc=studyText('/study/'+path);
+    assert.ok(doc.includes(ev+'bb'),id);
+    assert.ok(!doc.includes('沒有收錄行動資料'),id);
+    assert.equal(doc.match(/補列原解/g)?.length,1,id);
+    assert.ok(doc.includes(cards==='Td9c'?'0.038%':'0.0087%'),id);
+    for(const text of [doc,replyViewHTML(menu),suitPanel(parent,handClass(cards),p.actor,cards)]){
+      assert.ok(text.includes('0.005 組'),id);
+      assert.ok(text.includes(p.actor+' '),id);
+    }
+  }
+  // 9c8c has positive reach and a microscopic predicted bet, but is absent
+  // in the actual returned 4bb branch. It must not be added by interpolation.
+  assert.equal(suitDecision('xr-Kd','9c8c'),null);
+  assert.equal(replyFlow('xr-Kd','BB','9c8c','R4'),null);
 });
 
 test('a menu works with the published combo index before adjacent row tables have been expanded',t=>{

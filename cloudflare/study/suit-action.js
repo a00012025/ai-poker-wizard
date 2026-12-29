@@ -12,9 +12,9 @@ const label=(n,i)=>actionLabel(n.actions[i],n);
 const peak=r=>r.freq.indexOf(Math.max(...r.freq));
 const value=x=>String(+x.toFixed(5)).replace('-','−');
 const heading=({actor,hand,pinned})=>pinned?actor+' 的 '+hand+' 會怎麼打？':actor+' 的 '+hand+'，拆開花色看';
-const cutoff='行動頻率和 EV 只列到達權重至少 0.5% 的花色。';
+const cutoff='一般範圍圖的行動頻率和 EV 只列到達權重至少 0.5% 的花色。';
 const precision='表內勝率取到 0.1%，對象是對手目前的整個範圍。圖上的分布先按原始權重與勝率計算，最後才取整。';
-const mixNote='兩個行動的 EV 很接近時，頻率仍可能差很大。極小的 EV 差距也可能來自收斂或取整誤差。';
+const mixNote='兩個行動的 EV 很接近時，頻率仍可能差很大。極小的 EV 差也可能來自收斂或取整誤差。';
 
 function dominant(n,row){
   const {top,leaders}=row.leaders?row:suitOutcome(row);
@@ -109,7 +109,8 @@ function context(id,hand,seat,combo){
   v.to=Math.max(v.first,v.second);
   v.from=Math.min(v.first,v.second);
   v.sign=v.first===v.to?1:-1;
-  const intro=cutoff+(v.peer?(v.pinned?'拿你選的手牌，對照打法差最多的另一種花色。':'先看打法差距最大的兩組花色，點選底牌可以在圖上追蹤。'):'這裡只有一組花色達到門檻。');
+  const intro=v.current.priced?n.actor+' 拿這組底牌走到這一步的權重不足 0.005 組。為了核對下注尺寸，這裡補列原解的頻率和 EV，不計入一般範圍圖。':
+    cutoff+(v.peer?(v.pinned?'拿你選的手牌，對照打法差最多的另一種花色。':'先看打法差距最大的兩組花色，點選底牌可以在圖上追蹤。'):'這裡只有一組花色達到門檻。');
   const trace=suitTrace(id,v.current.combo);
   return {n,v,rows,intro,story:texture(n,v),cost:differences(n,v),
     previous:trace.previous,groups:nextSteps(trace,v.current)};

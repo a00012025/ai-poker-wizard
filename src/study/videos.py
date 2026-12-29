@@ -3,6 +3,16 @@
 from src.strategy.video_index import VIDEOS
 from src.strategy.videos import video_lesson
 
+# Only adapt the public commentary. Source titles and the shared video index stay verbatim.
+_COURSE_TERMS = {
+    "risk": {
+        "takeaway": ("跟全下所需", "跟注全下所需"),
+        "example": ("約 18 個百分點降到進圈後約 3 個百分點", "約 18% 降到進圈後約 3%"),
+    },
+    "bvb": {"concept": ("盲位互打", "BvB ")},
+    "reshove-folds": {"example": ("BTN 能跟全下的 AA", "BTN 會跟注全下的 AA")},
+}
+
 _LESSONS = {
     "core-bubble-one-blind": (
         "bubble-cover",
@@ -62,5 +72,7 @@ def study_videos() -> dict:
     for lesson, (key, application) in _LESSONS.items():
         clip = video_lesson(clips[key])
         cards[lesson] = {field: clip[field] for field in fields}
+        for field, (old, new) in _COURSE_TERMS.get(key, {}).items():
+            cards[lesson][field] = cards[lesson][field].replace(old, new)
         cards[lesson]["application"] = application
     return cards

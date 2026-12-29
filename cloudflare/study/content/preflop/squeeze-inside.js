@@ -20,7 +20,7 @@ const pairRisk=(i,h=0)=>holdingShares(flat[i],h?'8s8d':'9s9d',k=>overNines.inclu
 const delta=(id,h)=>round(gap(id,h,'RAI','C'));
 const tags=['Chip EV','squeeze','30bb','UTG','UTG+1','LJ','HJ','CO','99','88'];
 const nines=withSqueezeStudy({
-  id:'squeeze-inside-nines',title:'HJ 比 LJ 留下更多大口袋對，為什麼 CO 的 99 反而更想推？',
+  id:'squeeze-inside-nines',title:'HJ 比 LJ 留下更多大對子，為什麼 CO 的 99 反而更想推？',
   focus:'99',holding:'9s9d',tags,nodeIds:[co[1],co[0],...co.slice(2),...flat,...new Set(flat.map(parent))],
   intro:'30bb，UTG 開到 2.1bb，HJ 平跟。你在 CO 拿 9♠️9🔷，底池有 6.7bb，身後還有 BTN、SB 和 BB。',
   question:'如果 HJ 改成棄牌，平跟的換成前一位的 LJ，你會更想拿這手 99 直接推嗎？',
@@ -41,7 +41,7 @@ const nines=withSqueezeStudy({
     ],chart:chart('前一家開池，後一家平跟 2.1bb 的比例',
       ()=>earlier((_,i)=>rate(flat[i],'C')),
       '這張圖站在第一個跟注者的位置，還不知道 CO 拿 99。','call')},
-    {title:'他會不會把大口袋對也留在裡面？',paragraphs:[
+    {title:'他會不會把大對子也留在裡面？',paragraphs:[
       '會。對 UTG，LJ 約有 8.04 組 TT 以上平跟，換 HJ 反而有 9.09 組。對 UTG+1 也一樣，從 9.60 組增加到 9.87 組。',
       '如果只怕碰到可以壓著 99 打的口袋對，看完這一張圖，你可能會覺得 HJ 跟進來更麻煩。'
     ],chart:chart('平跟的人用 TT 以上的口袋對跟了幾組？',
@@ -49,7 +49,7 @@ const nines=withSqueezeStudy({
       '扣掉 9♠️9🔷。這兩張 9 都沒擋到 TT 以上的組合。各手牌按實際跟注頻率計算。','call',' 組')},
     {title:'已經看到他跟注，要換一個分母',paragraphs:[
       'UTG 開池，LJ 跟進來的 88 以下口袋對約有 18.6 組。換成 HJ，這些比我們小的口袋對增加到約 26.5 組。只看這部分，就已經多了快八組。',
-      '把所有平跟的牌都放回去，並扣掉開池者可能拿走的兩張牌。現在 LJ 平跟有約 10% 是 TT 以上，HJ 卻只有約 8.4%。大口袋對的組數增加了，占比卻下降。'
+      '把所有平跟的牌都放回去，並扣掉開池者可能拿走的兩張牌。現在 LJ 平跟有約 10% 是 TT 以上，HJ 卻只有約 8.4%。大對子的組數增加了，占比卻下降。'
     ],chart:chart('已知一家開池、一家平跟，平跟者拿 TT 以上的機率',
       ()=>earlier((_,i)=>percent(pairRisk(i).response)),
       '只把能同時出現的兩手牌配在一起，依照開池和平跟的機率加權。其他人棄了什麼牌沒有估進去。')},
@@ -64,7 +64,7 @@ const nines=withSqueezeStudy({
       '對 UTG+1 也有同樣的方向。LJ 跟，推比平跟少約 0.14bb。HJ 跟，兩個選項已經打平。換 LJ 開、HJ 跟，推又比跟多賺約 0.16bb。'
     ],chart:chart('CO 拿 99 直接推，比平跟 2.1bb 多賺多少？',
       ()=>allFive(id=>delta(id,'99')),
-      '用原解 EV 比較。大口袋對只解釋其中一部分，對手拿 AK、AQ 會怎麼打，也會影響全下。',null,'bb')},
+      '用原解 EV 比較。大對子只解釋其中一部分，對手拿 AK、AQ 會怎麼打，也會影響全下。',null,'bb')},
     {title:'UTG+1 開、HJ 跟，是最不需要背頻率的一桌',paragraphs:[
       '這桌拿 99，原解約 36% 跟注、45% 加到 7.5bb、20% 全下。看起來要記三種打法。',
       '把三個 EV 放在一起，最好的和最差的只差約 0.002bb，可能受收斂影響。這桌先記得三種打法都很接近就夠了。'
@@ -73,13 +73,13 @@ const nines=withSqueezeStudy({
       '都是從 CO 還沒放籌碼的時候算，棄牌為零。',['call','raise','jam'],'bb')},
     {title:'往下換成 88，多怕了哪一手牌？',paragraphs:[
       '回到 LJ 開、HJ 跟。你現在拿 88，就要把 99 也算進比自己大的口袋對。光是 HJ 平跟的範圍，這次就多出約 3.63 組 99。',
-      '前兩家至少一家拿到更大的口袋對，從約 16% 增加到約 21%。等於前面換完開池位置好不容易少掉的那幾個百分點，現在又回來了。'
+      '前兩家至少一家拿到更大的口袋對，從約 16% 增加到約 21%。原先換開池位置少掉的 5%，這裡又加回來了。'
     ],chart:chart('LJ 開、HJ 跟，前面至少一家口袋對比 CO 大的機率',
       ()=>hands.map((h,i)=>[h,percent(pairRisk(4,i).either)]),
       '比較 9♠️9🔷 和 8♠️8🔷。換手牌後，對手能拿到的牌也要重算。')},
     {title:'同一桌，99 和 88 怎麼分開打？',paragraphs:[
       '99 全下比平跟多約 0.16bb，加到 7.4bb 也一樣好。88 則是全下比平跟少約 0.12bb，跟注和加到 7.4bb 幾乎一樣。',
-      '下次遇到前面一開一跟，先看誰開，再看誰願意跟進來。想把全下的範圍往下多加一對時，記得檢查剛多出來的那一手大口袋對，有幾組會出現在開池和平跟範圍裡。'
+      '下次遇到前面一開一跟，先看誰開，再看誰願意跟進來。想把全下的範圍往下多加一對時，記得檢查剛多出來的那一手大對子，有幾組會出現在開池和平跟範圍裡。'
     ],chart:chart('LJ 開、HJ 跟，CO 全下比平跟多賺多少？',
       ()=>hands.map(h=>[h,delta(co[4],h)]),
       '身後一樣是 BTN 和兩盲。這桌的非全下加注為 7.4bb，前面兩個較早位置開池則是 7.5bb。',null,'bb')}
@@ -100,7 +100,8 @@ const bySeat=(i,h)=>latePairs[i].flatMap(id=>['C','RAI'].map((code,j)=>[
 const button=withSqueezeStudy({
   id:'squeeze-inside-button',title:'從 CO 換到 BTN，99 更常推，88 怎麼反而離全下更遠？',
   focus:'99',holding:'9s9d',tags:[...tags,'BTN'],
-  nodeIds:[latePairs[1][1],...latePairs.flat().filter(id=>id!==latePairs[1][1]),...latePairs.map(([id])=>parent(id))],
+  nodeIds:[latePairs[1][1],...latePairs.flat().filter(id=>id!==latePairs[1][1]),...latePairs.map(([id])=>parent(id)),
+    'sq30-UTG-HJ-CO-push-HJ','sq30-UTG-HJ-BTN-push-HJ'],
   intro:'30bb，UTG+1 開到 2.1bb，HJ 平跟。你在 CO 拿 99，後面還有三個人。現在讓 CO 棄牌，你坐到 BTN，拿到一樣的 9♠️9🔷。',
   question:'身後少一個人，有多少原本想平跟的口袋對，現在可以直接推？',
   feedback:'先看 99，再往下看 88。兩手牌平跟都更賺，全下和平跟之間的差距，卻往不同方向走。',
@@ -129,16 +130,17 @@ const button=withSqueezeStudy({
       'CO 平跟，如果 BTN 也跟進來，兩盲又都沒有加注，翻牌後最後行動的就是 BTN。直接坐在 BTN，即使兩盲都跟，翻牌後仍然有位置。',
       '三桌都看得到平跟的 EV 往上。就連 LJ 開的那一桌，99 平跟也多賺了約 0.12bb。只是全下多賺了約 0.30bb，所以差距反而拉大。'
     ],chart:chart('同一手 99，從 CO 換到 BTN，平跟多賺多少？',
-      ()=>flatGain('99'),'每一列都用 BTN 的平跟 EV 減掉 CO 的平跟 EV。兩個位置身後的人數也不一樣。','call','bb')},
+      ()=>flatGain('99'),'同一手牌從 CO 換到 BTN，若都平跟，EV 會增加多少？要記得換位置也改變了身後還沒行動的人數。','call','bb')},
     {title:'如果拿到的是 88 呢？',paragraphs:[
-      '動作完全一樣。現在拿 88，三桌從 CO 到 BTN，原解全都沒有直接推。如果只在意有沒有推，三桌六個位置都是同一個答案。',
+      '動作完全一樣。現在拿 88，三桌從 CO 到 BTN，原解全都沒有直接推。',
       '看全下比平跟少賺多少，剛剛的規律就反過來了。連 LJ 開、HJ 跟的這桌也一樣，到了 BTN，88 全下輸給平跟的幅度更大。'
     ],chart:chart('HJ 跟進來，88 全下比平跟多賺多少？',
       ()=>compareSeats(id=>delta(id,'88')),
       '每兩列比較同一位開池者。越低於零，拿 88 全下放棄的 EV 就越多。',null,'bb')},
     {title:'同樣少一個人，怎麼全下反而少賺？',paragraphs:[
       '仔細看 UTG 開池這一桌。88 在 CO 推還能賺 0.38bb，到了 BTN 只剩約 0.18bb。前面都是 UTG 開、HJ 跟，差別在哪？',
-      'CO 推 30bb 和 BTN 推 30bb，對手看到的全下範圍不同，能跟注的牌也可能改變。少一個人可以拿到大牌，只是其中一項好處。把這一家拿掉，不能假設前面兩家還會照原本的方式跟注。'
+      '先假設全下後一路棄牌到 HJ。面對 CO 推，他拿 66 跟約 59%。換成 BTN 推，66 只剩 1% 跟，88 卻從約 26% 變成 83% 跟。跟注和棄牌差不到 0.03bb，這種混合頻率可能受收斂精度影響。',
+      '拿 88 看懂這個變化就好。你最希望跟進來的 66 幾乎都棄牌了，HJ 願意跟的 88 又只剩一種花色組合可能出現。對 HJ 跟注範圍的估計勝率，坐 CO 有約 41%，換到 BTN 卻只剩 37%。'
     ],chart:chart('UTG 開、HJ 跟，88 平跟和全下各賺多少？',
       ()=>bySeat(0,'88'),'四個選項都比棄牌賺。用平跟當基準，才看得到推的代價。',['call','jam','call','jam'],'bb')},
     {title:'88 最穩定的變化其實在平跟',paragraphs:[

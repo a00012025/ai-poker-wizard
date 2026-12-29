@@ -52,7 +52,7 @@ def test_small_fields_match_successive_icm_selection_including_tied_stacks():
     from src.study.button_prize import stage_odds
 
     common = [5, 9, 11]
-    endings = [[7, 4, 4], [1, 3, 11], [4, 4, 7], [0, 12, 3]]
+    endings = [[7, 4, 4], [1, 3, 11], [4, 4, 7], [0, 12, 3], [12, 3, 0]]
     cutoffs = [1, 2, 3, 4, 5]
     for end, probs in zip(endings, stage_odds(common, endings, cutoffs), strict=True):
         stacks = end + common
@@ -141,3 +141,50 @@ def test_never_substitute_a_partial_field_or_different_table(wrong):
         family["game_modes"].append(mode)
     with pytest.raises(ValueError):
         study(modes)
+
+def test_two_blinds_cannot_both_disappear_in_one_heads_up_finish():
+    from src.study.button_prize import stage_odds
+
+    with pytest.raises(ValueError, match="blind ending"):
+        stage_odds([12, 6], [[13, 0, 0]], [1, 2])
+
+
+def symmetric_catalog():
+    tables = []
+    for tid, stage, left in [(9634, "PCT25", 250), (11571, "BUBBLE152PT", 152)]:
+        family = catalog()[0]
+        family["name"] = "MTTGeneral_ICM8m1000PT" + stage
+        family["info"]["players_remaining"] = left
+        family["info"]["tournament_data"] = {"tournament_structure": {"id": "same"}}
+        mode = family["game_modes"][0]
+        mode.update(id=tid, stacks=[20.125] * 8)
+        mode["info"].update(stacks_type="SYMMETRIC", all_stacks=[20] * (left - 8) + mode["stacks"])
+        tables.append(family)
+    return tables
+
+
+def test_button_response_conserves_post_ante_chips_and_excludes_eliminated_blind():
+    from src.study.button_prize import symmetric_race
+
+    study = symmetric_race(symmetric_catalog())
+    for stage, left in [("PCT25", 250), ("BUBBLE152PT", 152)]:
+        field = study[stage]
+        for key, ends in {
+            "fold": [18, 19.5, 23.5], "win": [41.5, 19.5, 0],
+            "split": [20.75, 19.5, 20.75], "loss": [0, 19.5, 41.5],
+        }.items():
+            assert field[key]["end"] == ends
+            top = field[key]["top"]
+            assert top["1"] == pytest.approx(ends[0] / (20 * left + 1), abs=1e-12)
+            assert 0 <= top["8"] <= top["150"] <= 1
+        assert field["win"]["top"]["150"] > field["split"]["top"]["150"] > field["fold"]["top"]["150"]
+        assert field["loss"]["top"]["150"] == 0
+
+
+def test_symmetric_race_never_mixes_two_payout_structures():
+    from src.study.button_prize import symmetric_race
+
+    games = symmetric_catalog()
+    games[1]["info"]["tournament_data"]["tournament_structure"]["id"] = "another"
+    with pytest.raises(ValueError, match="payout"):
+        symmetric_race(games)

@@ -104,3 +104,19 @@ test('a report binds its own pot and depth, while family tags can identify a pai
   assert.ok(!report('CO vs BTN',{mode:'ICM'}));
   assert.ok(lessons({},{family:true,tags:['30bb','ChipEV','BTN vs BB']})('BB 對 BTN 30bb'));
 });
+
+test('同一份索引內可重複縮小與清除條件，另一份同名課程不能沿用前一桌的行動',async()=>{
+  const {matchCourse}=await import('./study/learning.js');
+  const first={id:'bvb',nodeIds:['a'],tags:['大盲','3bet'],title:'BTN 的 3bet 範圍'};
+  const second={id:'answer',nodeIds:['a'],tags:['大盲'],title:'A5s'};
+  const index={lessons:[first,second],nodes:{a:big}};
+  const find=matchCourse(index);
+  const other=matchCourse({...index,nodes:{a:small}});
+  assert.deepEqual(find({query:'BB'}),[first,second]);
+  assert.deepEqual(find({query:'BB vs BTN 3bet'}),[first]);
+  assert.deepEqual(find({query:'a5s',depth:'30',position:'BB'}),[second]);
+  assert.deepEqual(other({query:'BB vs BTN 3bet'}),[]);
+  assert.deepEqual(find({query:'a5s',mode:'ICM'}),[]);
+  assert.deepEqual(find({}),[first,second]);
+  assert.deepEqual(find({query:'30 BB BTN vs BB'}),[first,second]);
+});

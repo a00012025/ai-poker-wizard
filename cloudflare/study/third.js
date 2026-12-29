@@ -293,7 +293,7 @@ function reason({row,other,axis,hand}){
     }
     return 'SB 跟注只要再補 1.5bb，卻還要過 BB 這一關。'+(covered?'這兩家都能淘汰 SB。':'就算看到翻牌，SB 也得先行動。');
   }
-  if(!active.length)return n.actor==='SB'?'前面都棄牌，SB 還能 limp，翻後由 SB 先說話。':
+  if(!active.length)return n.actor==='SB'?'前面都棄牌，SB 可以 limp。兩人如果看到翻牌，翻後由 SB 先行動。':
     '後面還有 '+(n.positions.length-n.positions.indexOf(n.actor)-1)+' 家能行動。先看誰有機會淘汰你，再分別考慮小尺寸加注和全下。';
   return '換到下一家時，'+(hand==='all'?'全範圍只算走到這一步的牌。':'同一手牌改拿在新位置，兩家不會同時拿它。');
 }

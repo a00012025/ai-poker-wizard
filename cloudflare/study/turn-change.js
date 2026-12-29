@@ -1,6 +1,6 @@
 import {turnCompare} from './turn-compare.js';
 import {jointDeal} from './deal-mass.js';
-import {suitDecision} from './suit-decisions.js';
+import {listedSuitDecision} from './suit-decisions.js';
 import nodes from './data.js';
 
 // The strategy denominator is the acting range. Pairing each holding with
@@ -13,7 +13,7 @@ function strategy(row){
   const hands=new Map();
   let coverage=0,measured=0;
   for(const h of seat.rows){
-    const decision=suitDecision(row.id,h.combo);
+    const decision=listedSuitDecision(row.id,h.combo);
     if(!decision)continue;
     const mass=h.weight,bet=1-decision.freq[check];
     hands.set(h.combo,{mass,bet});

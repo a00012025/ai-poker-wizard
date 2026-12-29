@@ -127,42 +127,15 @@ footer.wrap span{margin-right:auto}
 .after-core{margin-top:12px;border-top:1px solid var(--line);padding:18px 14px;gap:14px;color:var(--dim)}
 .after-core svg:last-child{margin-left:auto}
 .syllabus{scroll-margin-top:14px}
-.syllabus .bonus-track{margin-top:20px;background:var(--paper);color:var(--mint);padding:15px 20px;border-radius:12px}
-.syllabus .bonus-track:hover{background:var(--pale)}
-.syllabus .bonus-track svg{margin-left:auto}
 .chapter-heading{display:flex;align-items:center;gap:14px}
 .chapter-heading span{font-size:15px;color:var(--mint);font-weight:700}
 .chapter-heading h2{font-size:26px}
 .syllabus>p{margin:10px 0 20px;color:var(--dim);max-width:40em}
-.unit-links{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 26px}
-.unit-links a{display:inline-flex;align-items:center;padding:7px 13px;font-size:14px;line-height:1.65;border-radius:9px;color:var(--dim);font-weight:600;border:1px solid var(--line)}
-.unit-links a:hover{background:var(--paper);color:var(--mint)}
-.unit-links [aria-current]{background:var(--pale);border-color:var(--mint);color:var(--mint)}
-.unit-lessons h3{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:19px;margin-bottom:12px}
-.unit-path{display:flex;flex-wrap:wrap;gap:10px 0;margin:0 0 26px}
-.unit-path a{
-  padding:6px 14px;border-inline-start:2px solid var(--stroke);
-  font-size:15px;font-weight:600;line-height:1.5;color:var(--copy);
-  min-width:112px;flex:1 0 auto;touch-action:manipulation
-}
-.unit-path span{display:block;color:var(--mint);font:600 13px/1.6 var(--code);font-variant-numeric:tabular-nums}
-.unit-path a:hover,.unit-path a:focus-visible{background:var(--pale);border-color:var(--mint)}
-.unit-lessons h4{
-  margin:32px 0 12px;color:var(--mint);font-size:17px;line-height:1.6;
-  text-wrap:balance;scroll-margin-top:24px;outline-offset:6px
-}
-.unit-path+h4{margin-top:0}
-.unit-lessons h4:focus-visible{outline:2px solid}
-@media(max-width:500px){
-  .unit-path{gap:0;background:var(--well);border-radius:8px}
-  .unit-path a{min-width:0;flex:1 1 100%;display:flex;align-items:center;min-height:44px;
-    border-inline:0;font-size:15px;gap:16px;padding:8px 14px}
-  .unit-path span{min-width:8ch;line-height:1.5}
-  .unit-path a+a{border-top:1px solid var(--line)}
-  .unit-path a::after{content:"";margin-inline-start:auto;width:6px;height:6px;
-    border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);transform:rotate(45deg)}
-}
-.unit-lessons h3 small{color:var(--dim);font-size:14px;font-weight:400}
+.decision-list [aria-current]{background:var(--pale)}
+.decision-list [data-unit]{scroll-margin-top:18px}
+.decision-list .lesson b{line-height:1.5;margin:0 0 4px}
+.decision-list .lesson:hover{background:var(--paper)}
+.decision-list .lesson svg{flex:none}
 .lesson{padding:19px 10px;border-top:1px solid var(--line);gap:22px}
 .lesson-no{color:var(--mint);font:600 17px/1.4 var(--code);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}
 .lesson b,.tool-rows b{font-size:18px;line-height:1.6;display:block}
@@ -181,6 +154,7 @@ footer.wrap span{margin-right:auto}
 .controls label select,.filters label select,#range-view label select{width:100%;margin-top:4px}
 .filters label,.controls label{flex:auto}
 .filters input{flex:1}
+.small-hub h1 output{display:block;margin-top:6px}
 .search-filters{margin:24px 0}
 @media(max-width:620px){
   .search-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
@@ -188,6 +162,8 @@ footer.wrap span{margin-right:auto}
   .search-filters select{padding-inline:4px}
 }
 .hub h2{margin:36px 0 14px;font-size:20px}
+.hub .group-title,.topic-rows .group-title{margin:28px 0 8px;color:var(--mint);font-weight:600;font-size:17px;line-height:1.7;text-wrap:pretty}
+.topic-rows .group-title{padding-left:10px}
 .hub h2 small{font-size:15px;color:var(--dim)}
 .small-hub{max-width:810px;margin:auto}
 .hub .back{margin-bottom:16px}
@@ -232,8 +208,6 @@ footer.wrap span{margin-right:auto}
   .syllabus{margin-top:28px}
   .chapter-heading h2{font-size:23px}
   .syllabus>p{margin:8px 0 16px}
-  .unit-links{gap:6px;margin-bottom:20px}
-  .unit-links a{padding:7px 10px}
   .tool-rows{grid-template-columns:1fr}
   .hub{padding-top:26px}
   .lesson{padding:16px 2px}
@@ -246,10 +220,12 @@ footer.wrap span{margin-right:auto}
   .top nav a{font-size:15px}
   .identity{height:50px}
   .find{margin-right:0}
-  .opening{display:block;padding-block:24px}
+  .opening{grid-template-columns:max-content minmax(0,1fr);gap:0 14px;padding-block:24px 14px}
+  .opening>div{display:contents}
+  .opening h1,.opening p{grid-column:1/-1}
   .opening h1{font-size:clamp(25px,7.5vw,34px)}
-  .opening p{font-size:15px;max-width:none;margin:10px 0 18px;line-height:1.8}
-  .opening-art{position:absolute;right:-2%;width:46%;bottom:6px;max-height:96px}
+  .opening p{font-size:15px;max-width:none;margin:10px 0 4px;line-height:1.8}
+  .opening-art{width:min(100%,185px);justify-self:end;max-height:92px}
   .opening .primary{font-size:14px;gap:8px;padding:9px 13px}
   .steps a{font-size:15px}
   .lesson{gap:12px}

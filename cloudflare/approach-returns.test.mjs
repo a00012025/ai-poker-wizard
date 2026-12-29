@@ -3,12 +3,62 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {approachState,approachPath,approachIds,inspectApproach,moveApproach} from './study/approach-model.js';
 import {approachText} from './study/approach-text.js';
+import {approach} from './study/approach.js';
 import {approachShove} from './study/content/icm/approach-shove.js';
 import {returnIndex,priceToContinue} from './study/approach-returns.js';
 
 const state=s=>approachState(('approach/far/'+s).split('/'));
 const steps=['chip','250','180','160','152'];
 const tables=[8026,9572,9524,11588,11601];
+
+test('one stage distinguishes an unavailable AQo response from an actual 0% call with A3o',()=>{
+  for(const [hand,rate] of [['AQo',null],['A3o',0]]){
+    const path=['approach','far','BB-vs-UTG+1-2-4.5-15-jam','180',hand,'call','only'];
+    const {current,reference}=inspectApproach(approachState(path));
+    assert.equal(reference,undefined);
+    assert.equal(current.rate,rate);
+    assert.equal(current.total,.509099);
+    const el={querySelector(){},dispatchEvent(){}};
+    approach(el,path);
+    for(const out of [el.innerHTML,approachText(path)]){
+      assert.match(out,/只收錄這個階段/);
+      assert.doesNotMatch(out,/跟注率是 —/);
+      if(rate===null){
+        assert.match(out,/沒有 AQo 的策略資料/);
+        assert.match(out,/BB 整體跟注率[^。]*50\.9%/);
+      }else assert.match(out,/A3o 的跟注率是 0%/);
+    }
+  }
+});
+
+test('a rare 3bet or 4bet is identified by the bettor’s own action frequency in either comparison direction',()=>{
+  for(const [line,actor,first,second,caution] of [
+    ['equal/CO-reply-2-30-jam/152/AJo/call/chip','BB','4.77%','0.0079%',true],
+    ['equal/CO-reply-2-30-jam/chip/AJo/call/152','BB','0.0079%','4.77%',true],
+    ['equal/BB-vs-CO-2-7.5-15/250/AQo/jam/chip','CO','0.0852%','10.92%',true],
+    ['far/UTG-reply-2-5/152/T9s/jam/250','BB','1.22%','0.99%',false],
+  ]){
+    const parts=['approach',...line.split('/')];
+    const el={querySelector(){},dispatchEvent(){}};
+    approach(el,parts);
+    const md=approachText(parts);
+    const note=md.split('。').find(s=>s.includes(actor)&&s.includes(first)&&s.includes(second));
+    assert.ok(note,line);
+    assert.ok(note.indexOf(first)<note.indexOf(second),line);
+    assert.ok(el.innerHTML.includes(note.trim()),line);
+    for(const output of [md,el.innerHTML])assert.equal(output.includes('只供核對'),caution,line);
+  }
+});
+
+test('a player betting the effective stack can still cover the player facing the all-in',()=>{
+  const path='approach/near/CO-reply-2-24-jam/180/AQo/call/160'.split('/');
+  const d=inspectApproach(approachState(path));
+  assert.equal(d.exposure.effective,24);
+  assert.equal(d.price.closed,true);
+  assert.equal(d.price.cost,22);
+  assert.match(d.title,/BB 加到 24bb/);
+  assert.match(approachText(path),/BB 面對 CO 開到 2bb[^。]*加到 24bb[^。]*。[^。]*BB 輸了還有 10bb/);
+});
 
 test('the big blind calls only the difference, including when a covering raise is refunded or a player has flatted',()=>{
   for(const [id,cost,refund,final,closed] of [
@@ -93,6 +143,7 @@ test('a response has to match its own native parent and action before it can be 
   for(const changes of [
     {[p]:{...nodes[p],stage:'PCT25'}},
     {[p]:{...nodes[p],actions:nodes[p].actions.map(a=>a.code==='F'?{...a,freq:0}:a)}},
+    {[p]:{...nodes[p],actions:nodes[p].actions.map(a=>a.code==='F'?{...a,freq:Infinity}:a)}},
     {[open]:{...nodes[open],stacks:nodes[open].stacks.toReversed()}},
     {[id]:{...nodes[id],parent:open}},
     {copy:nodes[id]}

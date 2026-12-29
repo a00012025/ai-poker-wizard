@@ -10,6 +10,7 @@ import suits from './study/suit-decisions.json' with {type:'json'};
 import equities from './study/reply-equity.json' with {type:'json'};
 import thin from './study/thin-replies.json' with {type:'json'};
 import {equityPath,lessonEquity} from './study/equity-lines.js';
+import {boardText} from './study/notation.js';
 import {replySizes} from './study/reply-sizes.js';
 import {showdownRates} from './study/runout.js';
 
@@ -157,4 +158,18 @@ test('an unchanged call percentage hides more than thirty weighted combos in eac
   assert.deepEqual(deny,loss);
   const raw=JSON.parse(deals[rare].players.BTN.rows).find(([c])=>c==='Ts9d');
   assert.ok(raw[1]>=.005&&raw[1]<.00501);
+});
+
+test('T♠️9🔷 在 K♠️7♠️2♠️ 擋掉的同花和頂對原本都在大盲的兩個防守範圍內',()=>{
+  const lesson=lessons.find(l=>l.id==='reply-same-call');
+  const hero=lesson.replyStudy.combo;
+  const examples=lesson.sections.find(s=>s.followCombo===hero).paragraphs[0];
+  for(const id of [mono[1],larger]){
+    const before=physical(id).filter(r=>r.w>0&&examples.includes(boardText(r.c)));
+    const after=physical(id,hero);
+    const removed=before.filter(r=>!after.some(other=>other.c===r.c));
+    assert.ok(removed.some(r=>r.c[1]==='s'&&r.c[3]==='s'),id+' 同花');
+    assert.ok(removed.some(r=>r.c[0]==='K'&&r.c[2]==='9'),id+' 頂對');
+    assert.equal(after.length,820);
+  }
 });

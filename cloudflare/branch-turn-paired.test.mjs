@@ -15,6 +15,7 @@ const paid=x=>x+'-vs-R1p15';
 const turns=(x,card)=>[paid(x)+'-C-'+card,paid(x)+'-C-Ah',x+'-X-'+card,x+'-X-Ah'];
 const qb=turns(q,'6d'),jb=turns(j,'Jc');
 const qt=qb.map(id=>id+'-X'),jt=jb.map(id=>id+'-X');
+const facingSix=qb[0]+'-vs-R1p6',facingJack=jb[0]+'-vs-R4';
 const find=key=>branchTurnPaired.find(l=>l.id==='branch-turn-paired-'+key);
 const values=key=>find(key).sections.map(s=>s.chart.rows.map(([,v])=>v));
 const round=(x,d=2)=>+x.toFixed(d),pct=x=>round(x*100);
@@ -106,7 +107,7 @@ test('each lesson opens the correct decision, pins both turn cards on one flop l
     for(const url of urls)assert.equal(new URL(url).searchParams.get('flop_actions'),free?'X-X':'X-R1.15-C');
     assert.doesNotMatch(md.replaceAll(/\]\(https?:[^)]+\)/g,''),/undefined|NaN|R1\.15-C/);
   }
-  assert.deepEqual(covered,new Set([...qb,...jb,...qt,...jt]));
+  assert.deepEqual(covered,new Set([...qb,...jb,...qt,...jt,facingSix,facingJack]));
 });
 
 test('on the six BB has many small full houses, but A6 removes the ace kickers a small bet targets',()=>{
@@ -206,4 +207,67 @@ test('a seven-kicker often bluffs after two checks, while nines still play above
   assert.deepEqual(back,[17.63,48.35,19.42,50]);
   assert.equal(round(eq(jt[1],'7s7d'),1),21.3);
   assert.deepEqual([qt[3],jt[3]].map(k=>bet(k,'5s5c')),[24.7,68.3]);
+});
+
+test('QQ66 的 A 踢腳要乘上 BTN 實際跟注率。大盲拿走一張 A 就少約 31 組跟注',async()=>{
+  const {paired}=await import('./study/course/turn/paired.js');
+  const [main]=paired;
+  const spot=main.sections.find(s=>s.range?.ids.includes(facingSix));
+  assert.ok(spot);
+  assert.equal(spot.range.hand,'A8o');
+  assert.equal(nodes[facingSix].actor,'BTN');
+  assert.equal(nodes[facingSix].pot,9.6);
+  assert.equal(action(facingSix,'As8d','C').pct,98.7);
+  const expected=['7c6c','Ac6c'].flatMap(h=>{
+    const combos=raw(facingSix,'BTN').filter(([c])=>legal(c,h)&&/^A.[^AQ6]/.test(c));
+    const called=combos.reduce((n,[c,w])=>n+w*action(facingSix,c,'C').pct/100,0);
+    return [round(weight(combos)),round(called)];
+  });
+  assert.deepEqual(expected,[138.35,122.86,105.24,91.92]);
+  assert.deepEqual(spot.chart.rows.map(([,n])=>n),expected);
+  assert.deepEqual(values('six')[6],expected);
+});
+
+test('J88J 轉牌面對半池，77 失去第二對，T9 的跟注 EV 反而高過 KQ',async()=>{
+  const {paired}=await import('./study/course/turn/paired.js');
+  const main=paired[1];
+  const across=main.sections.find(s=>s.range?.ids.includes(facingJack));
+  assert.deepEqual(across?.range.ids,[facingSix,facingJack]);
+  assert.equal(across.range.hand,'QJo');
+  assert.equal(nodes[facingJack].pot,12);
+  assert.equal(nodes[facingSix].hands['77'].freq[2],.56101);
+  assert.equal(nodes[facingJack].hands['77'].freq[0],1);
+  assert.equal(nodes[facingJack].hands['99'].freq[1],1);
+  const has=['KcQd','Ts9d','Ad6s','As8s'];
+  const ev=has.map(c=>gain(facingJack,c,'C','F'));
+  assert.deepEqual(ev,[-.14,.072,.003,3.385]);
+  assert.deepEqual(values('jack')[6],ev);
+  assert.ok(main.sections.some(s=>s.chart?.rows.every(([,n],i)=>ev[i]===n)&&s.chart.rows.length===ev.length));
+  assert.deepEqual(has.map(c=>action(facingJack,c,'C').pct),[0,100,70.5,100]);
+  assert.ok(eq(facingJack,has[0])>eq(facingJack,has[1]));
+  const vsAce=has.slice(0,2).map(c=>showdownRates('Jh8h8dJc',c,['Ad6s'])[0]*44);
+  assert.deepEqual(vsAce,[8,16]);
+  const direct=has.slice(0,2).map(c=>16*raw(facingJack,'BTN').find(([h])=>h===c)[2]-4);
+  assert.deepEqual(direct.map(x=>round(x)),[1.16,.25]);
+  assert.deepEqual(direct.map((x,i)=>round(x-ev[i])),[1.3,.18]);
+});
+
+test('同一組 QJ 兩桌都是大葫蘆，不能拿大盲全部牌的分布解釋領打以後的加注',async()=>{
+  const {paired}=await import('./study/course/turn/paired.js');
+  const hero='QsJd';
+  const both=[[facingSix,'Q','6'],[facingJack,'J','8']];
+  const groups=both.flatMap(([id,top,low])=>{
+    const live=raw(id,'BB').filter(([h])=>legal(h,hero));
+    const upper=live.filter(([h])=>h[0]!==h[2]&&h.includes(top));
+    const lower=live.filter(([h])=>h[0]!==h[2]&&h.includes(low)&&!h.includes(top));
+    return [lower,upper].map(g=>pct(weight(g)/weight(live)));
+  });
+  assert.deepEqual(groups,[21.13,4.94,1.18,21.93]);
+  assert.deepEqual(values('jack')[7],groups);
+  const view=paired[1].sections.find(s=>s.range?.ids.includes(facingJack));
+  assert.deepEqual(view.chart.rows.map(([,n])=>n),groups);
+  assert.equal(action(facingSix,hero,'R5.3').pct,96.6);
+  assert.equal(action(facingJack,hero,'C').pct,100);
+  assert.equal(gain(facingJack,hero,'R9.3','C'),-1.73);
+  assert.deepEqual(both.map(([id])=>nodes[id].hands.QJo.freq[1]),[.05443,1]);
 });

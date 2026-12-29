@@ -6,8 +6,17 @@ import {comboWeight} from '../../third-weights.js';
 // includes the earlier open or flat, so never multiply that action in again.
 export function combinations(id,code,hands=classes,hero){
   const n=nodes[id],index=n.actions.findIndex(a=>a.code===code);
+  if(index<0)throw new RangeError('Unavailable action '+id+' '+code);
   return hands.reduce((sum,h)=>{
-    const w=comboWeight(h,n.hands[h],index);
+    const detail=n.hands[h];
+    if(!detail){
+      // A class that never took the preceding action has no conditional row.
+      // A published colour without the detailed weight cannot prove a count.
+      const i=classes.indexOf(h);
+      if(n.mass?.[i]===0&&n.grid?.[i]==='-')return sum;
+      throw new RangeError('Missing exact reach '+id+' '+h);
+    }
+    const w=comboWeight(h,detail,index);
     return sum+(hero?w*available(hero,h)/classSize(h):w);
   },0);
 }

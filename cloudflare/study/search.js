@@ -1,5 +1,5 @@
 import {modeLabel} from './notation.js';
-import {matching} from './learning.js';
+import {matchCourse} from './learning.js';
 import {articleLink,icon} from './navigation.js';
 import {spotPriority,spotQuery} from './spot-search.js';
 
@@ -17,6 +17,7 @@ function select(key,title,values){
 }
 export function search(el,index){
   const {lessons,nodes,positions,depths}=index;
+  const selectLessons=matchCourse(index);
   filters=history.state?.studySearch||filters;
   const expanded=new Set(history.state?.studyExpanded);
   const store=()=>history.replaceState({...history.state,studySearch:filters,studyExpanded:[...expanded]},'');
@@ -30,14 +31,14 @@ export function search(el,index){
   function group(core,items){
     if(!items.length)return;
     const section=document.createElement('section');
-    const title=core?'基礎課程':'進階專題';
+    const title=core==='case'?'相關牌例':core?'基礎課程':'進階專題';
     const limit=expanded.has(core)?items.length:preview;
     section.innerHTML=`<h2>${title} <small>${items.length}</small></h2>${lessonRows(items.slice(0,limit))}`;
     out.append(section);
     if(items.length<=limit)return;
     const more=document.createElement('button');
     more.className='secondary';
-    more.textContent='顯示其餘 '+(items.length-limit)+(core?' 堂':' 篇')+title;
+    more.textContent='顯示其餘 '+(items.length-limit)+(core==='case'?' 則':core?' 堂':' 篇')+title;
     more.onclick=()=>{
       const last=more.previousElementSibling;
       more.insertAdjacentHTML('beforebegin',lessonRows(items.slice(limit)));
@@ -50,17 +51,21 @@ export function search(el,index){
   }
   function refresh(){
     const spot=spotQuery(filters);
-    const matches=Object.values(filters).some(Boolean)?lessons.filter(l=>matching(l,nodes,filters,spot)):lessons;
+    const matches=Object.values(filters).some(Boolean)?selectLessons(filters,spot):lessons.filter(l=>!l.example);
     if(spot){
       // Keep syllabus order within each group. A direct replay comes
       // before a chapter using this confrontation as a later comparison.
       const primary=l=>l.nodeIds?.length?spotPriority(nodes[l.nodeIds[0]],spot):2;
       matches.sort((a,b)=>primary(b)-primary(a));
     }
-    el.querySelector('output').textContent='共 '+matches.length+' 篇';
+    const cases=matches.filter(l=>l.example);
+    const lessonsFound=matches.length-cases.length;
+    el.querySelector('output').textContent=cases.length?
+      lessonsFound+' 篇課程 · '+cases.length+' 則牌例':'共 '+lessonsFound+' 篇課程';
     out.replaceChildren();
     if(matches.length){
-      for(const core of [true,false])group(core,matches.filter(l=>l.core===core));
+      for(const core of [true,false])group(core,matches.filter(l=>!l.example&&l.core===core));
+      group('case',cases);
       return;
     }
     out.innerHTML='<p class="quiet">沒有符合的課程。可試著換一個位置或移除碼量限制。</p><button class="secondary">清除條件</button>';

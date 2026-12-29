@@ -1,3 +1,4 @@
+import {rangeData} from './course/range-data.js';
 import nodes from './data.js';
 import {stageRangeData} from './opening-stages-study.js';
 import {handClass} from './hand-classes.js';
@@ -27,9 +28,10 @@ export function lessonStudy(l){
   const pressure=rotation?featuredStrategy(l):l.pressurePreset;
   return {
     controls:{
-      id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,approachStudy,examples,
+      id,sourceId:l.sourceId,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,approachStudy,examples,
       spectrum,pressure,final:!!rotation,matchup:m,family,holding:l.holding,
     },
+    ranges:l.sections.filter(s=>s.range).map(s=>rangeData(s.range)),
     stageRange:stageRangeData(l),
     turn:turnContext(l),
     compare:family||l.flopStudy?compareLesson(l):undefined,

@@ -1,46 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {core,neighbors} from './study/catalog.js';
-import * as reader from './study/reader.js';
+import {articleById,core,chapters,neighbors,exampleId} from './study/course/library.js';
+import {readingPage} from './study/reader.js';
+import {articleText,studyText} from './study/documents.js';
 
 const plainSuits=html=>html.replace(/<bdi class="(?:inline-cards|spade)">|<\/bdi>/g,'');
 
 test('core lessons immediately include the full derivation, with an actual next link and no quiz gate',()=>{
-  for (const [i,lesson] of core.entries()){
-    const html=plainSuits(reader.readingPage(lesson,neighbors(lesson)));
-    assert.ok(html.includes(lesson.sections.at(-1).paragraphs.at(-1)),lesson.id);
-    assert.ok(html.includes(lesson.question)&&html.includes(lesson.rule));
+  for(const [i,l] of core.entries()){
+    const html=plainSuits(readingPage(l));
+    assert.ok(html.includes(l.sections.at(-1).paragraphs.at(-1)),l.id);
+    assert.ok(html.includes(l.rule),l.id);
+    if(l.question)assert.ok(html.includes(l.question)&&html.includes(l.feedback),l.id);
     assert.doesNotMatch(html,/skip-quiz|class="choices"|class="challenge"/);
     const end=html.slice(html.indexOf('class="onward"'));
-    assert.ok(end.includes(i+1<core.length?'/study/lesson/'+core[i+1].id:'#advanced'));
+    assert.ok(end.includes(i+1<core.length?'/study/lesson/'+core[i+1].id:'#advanced'),l.id);
   }
 });
 
-test('questions and chart guidance survive the article layout and the AI copy',async()=>{
-  const {library}=await import('./study/catalog.js');
-  const {studyText}=await import('./study/documents.js');
-  const seen=new Set();
-  for(const lesson of library){
-    const page=plainSuits(reader.readingPage(lesson,neighbors(lesson)));
-    const doc=studyText('/study/lesson/'+lesson.id);
-    assert.ok(doc.includes('## '+lesson.question+'\n\n'+lesson.feedback),lesson.id);
-    // Wrapping cards with punctuation must not add hidden characters to the text.
-    assert.ok(page.includes('<h2>'+lesson.transfer+'</h2>'),lesson.id);
-    assert.ok(doc.includes(lesson.transfer+'\n\n'+lesson.resolution),lesson.id);
-    for(const s of lesson.sections.filter(s=>s.chart)){
+test('the article and AI copy share the explanation next to each figure without unrelated prompts',()=>{
+  for(const entry of articleById.values()){
+    const {lesson:l}=entry;
+    const page=plainSuits(readingPage(l,entry)),doc=articleText(entry);
+    if(l.question)assert.ok(doc.includes('## '+l.question+'\n\n'+l.feedback),l.id);
+    if(l.transfer){
+      assert.ok(page.includes('<h2>'+l.transfer+'</h2>'),l.id);
+      assert.ok(doc.includes(l.transfer+'\n\n'+l.resolution),l.id);
+    }else assert.doesNotMatch(page,/class="transfer"/);
+    const seen=new Set();
+    for(const s of l.sections.filter(s=>s.chart)){
       const note=s.chart.insight;
-      assert.ok(note?.trim()&&page.includes(note)&&doc.includes(note),lesson.id+' '+s.chart.label);
-      assert.ok(!seen.has(note)&&!s.paragraphs.includes(note),lesson.id);
+      assert.ok(note?.trim()&&page.includes(note)&&doc.includes(note),l.id+' '+s.chart.label);
+      assert.ok(!seen.has(note)&&!s.paragraphs.includes(note),l.id);
       seen.add(note);
     }
   }
 });
 
-test('the flop starts with both original ranges before a check changes the equity',async()=>{
-  const {studyText}=await import('./study/documents.js');
-  const lesson=core.find(l=>l.id==='core-ip-blinds');
-  const page=plainSuits(reader.readingPage(lesson,neighbors(lesson)));
-  const doc=studyText('/study/lesson/core-ip-blinds');
+test('the original flop replay shows both ranges before a check changes the equity',()=>{
+  const key=exampleId('core-ip-blinds');
+  const page=plainSuits(readingPage(articleById.get(key).lesson));
+  const doc=studyText('/study/lesson/'+key);
   assert.ok(page.includes('class="board-lens"'));
   for(const text of [page,doc]){
     const before=text.indexOf('50.4%');
@@ -48,21 +48,15 @@ test('the flop starts with both original ranges before a check changes the equit
   }
 });
 
-test('course position resets per unit, and the next link names a new unit or chapter in HTML and copied text',async()=>{
-  const {chapters}=await import('./study/catalog.js');
-  const {articleText}=await import('./study/documents.js');
-  const [chapter,next]=chapters;
-  const [start,second]=chapter.units;
-  for(const [unit,i,action] of [
-    [start,1,'下一課'],
-    [start,start.list.length-1,'下一單元 · '+second.name],
-    [second,0,'下一課'],
-    [chapter.units.at(-1),chapter.units.at(-1).list.length-1,'下一章 · '+next.name]
-  ]){
-    const lesson=unit.list[i],entry=neighbors(lesson);
-    const html=reader.readingPage(lesson,entry),copy=articleText(entry);
-    const position='本單元 '+(i+1)+' / '+unit.list.length;
-    assert.ok(html.includes(position)&&copy.includes(position),lesson.id);
-    assert.ok(html.includes('<small>'+action+'</small>')&&copy.includes(action+'　['),lesson.id);
+test('the counter resets at a chapter boundary while lesson numbers and the actual next label agree between formats',()=>{
+  for(const [i,chapter] of chapters.entries()){
+    for(const [j,lesson] of chapter.list.entries()){
+      const entry=neighbors(lesson),html=readingPage(lesson,entry),copy=articleText(entry);
+      const position=chapter.name+' · '+(j+1)+' / '+chapter.list.length;
+      assert.ok(html.includes(position)&&copy.includes(position),lesson.id);
+      if(!entry.next)continue;
+      const action=j+1<chapter.list.length?'下一課 · '+chapter.units[j+1].name:'下一章 · '+chapters[i+1].name;
+      assert.ok(html.includes('<small>'+action+'</small>')&&copy.includes(action+'　['),lesson.id);
+    }
   }
 });

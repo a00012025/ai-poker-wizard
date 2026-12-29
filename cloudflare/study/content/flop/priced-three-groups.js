@@ -19,7 +19,7 @@ export const pricedThreeGroups=[
     summary:'K72 多一張黑桃，誰會過牌加注？KKK 看大盲怎麼猜最後一張 K 的去向。A64 難得過牌，算棄牌率連不到百分之一組的牌都要留下。'},
   {key:'priced-three-first',list:[ahead,alreadyIn,tenSeats],
     name:'HJ 先推，還是等 BTN 打了才推？',
-    summary:'兩家打光都是 62.5bb。從 765 的小口袋對、J97 的雙黑桃 AK，一路追到 J53 的紅心 T8，看誰已經放了第一注。'},
+    summary:'兩家打光都是 62.5bb。從 765 的小對子、J97 的雙黑桃 AK，一路追到 J53 的紅心 T8，看誰已經放了第一注。'},
   {key:'priced-three-pocket',list:[pocketQueens,leadQueen,nines],
     name:'HJ 和 BTN，哪一家的口袋對比較怕被加注？',
     summary:'拿 QQ 遇到過牌全下，紅心放在哪裡有差嗎？換成 99，翻到葫蘆，兩邊被加注後的權益反而相差近四成。'},

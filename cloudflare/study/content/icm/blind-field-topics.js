@@ -57,7 +57,7 @@ export const blindFieldTopics=[
     summary:'大盲都帶一張 2，K2s 推、Q2s 大多跟，J2s 和 T2s 卻幾乎都棄。再用 K7o 和 A3o 比能打掉幾組牌，最後換到小盲算 A9o 能不能跟。'},
   {key:coverLimps[0].id,list:coverLimps,
     name:'小盲 36bb 補盲，哪些牌值得加注？',
-    summary:'先看 3.25bb 的 72s 和 66。再到錢圈前看 JTs 和 Q2s，同樣加到 3bb，對手會跟哪些踢腳的 J 和 Q？'},
+    summary:'先看 3.25bb 的 72s 和 66。再到泡沫期看 JTs 和 Q2s，同樣加到 3bb，對手會跟哪些踢腳的 J 和 Q？'},
   {key:rareShoves[0].id,list:rareShoves,
     name:'小盲直接推到 34bb 的例外',
     summary:'這條線只有不到 0.02 組。用大盲的 44、22 和 AQo 練習扣牌，再看跟注比例和獎金 EV 是否指向同一個選擇。'},

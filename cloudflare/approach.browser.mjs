@@ -57,7 +57,7 @@ test('switch stages without moving the hand, follow the high pressure side and r
   await p.locator('.approach select[data-switch="spot"]').selectOption('BB-CO');
   await p.waitForURL(/near\/BB-CO\//);
   await matrix.locator('[data-hand=JTs]').click();
-  assert.match(await detail.innerText(),/全下到 24bb.*100%/);
+  assert.match(await detail.innerText(),/全下有效籌碼 24bb.*100%/);
   for(const width of [320,390,768,1280]){
     await p.setViewportSize({width,height:900});
     assert.deepEqual(await matrix.evaluate(m=>[getComputedStyle(m).gridTemplateColumns.split(' ').length,document.body.scrollWidth]),[13,width]);
@@ -173,4 +173,85 @@ test('choosing a first response preserves the actor, opponent and hand in both d
     assert.ok(await directions.evaluateAll(rows=>rows.every(r=>r.clientHeight<=parseFloat(getComputedStyle(r).lineHeight)+8)));
   }
   assert.deepEqual(errors,[]);
+});
+
+test('fixed ICM depths restore a linked UTG stage and show each SB price before changing to BB',async t=>{
+  const p=await browser.newPage({viewport:{width:320,height:900},reducedMotion:'reduce'});
+  t.after(()=>p.close());
+  p.setDefaultTimeout(7000);
+  const errors=[],assets=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.route('**/*',async request=>{
+    const path=new URL(request.request().url()).pathname;
+    if(path.startsWith('/study/assets/'))assets.push(path.split('/')[3]);
+    const res=await site.fetch(new Request(request.request().url()));
+    await request.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/approach/';
+  const res=await p.goto(base+'equal20/UTG/152/A9o/raise/chip');
+  assert.equal(res.status(),200);
+  const track=p.locator('.phase-config [data-switch=track]'),spot=p.locator('.phase-config [data-switch=spot]');
+  await track.waitFor();
+  assert.equal(await track.inputValue(),'equal20');
+  assert.equal(await p.locator('[data-hand="A9o"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await p.locator('.phase-cards [data-hand]').count(),169);
+  assert.match(await p.locator('[data-focus-mix]').innerText(),/2bb.*100%/);
+  assert.ok(assets.includes('icm')&&assets.includes('meta'),assets.join(','));
+  assert.ok(assets.every(s=>s==='icm'||s==='meta'||s.startsWith('p-icm')||s.startsWith('p-single')),assets.join(','));
+  assert.equal(await p.locator('.phase-risk a').count(),0);
+  await track.selectOption('equal50');
+  await p.waitForURL(base+'equal50/UTG/152/A9o/raise/chip');
+  await spot.selectOption('SB');
+  await p.waitForURL(base+'equal50/SB/152/A9o/raise/chip');
+  const rows=p.locator('.phase-timeline [data-at] span:first-child');
+  assert.deepEqual(await rows.locator('small').allTextContents(),['3.5bb','3.5bb','3.5bb','2.5bb','2.5bb']);
+  assert.equal(await spot.locator('option[value="BTN-BB3"]').count(),0);
+  await spot.selectOption('BB-CO');
+  await p.waitForURL(base+'equal50/BB-CO/152/A9o/raise/chip');
+  assert.match(await p.locator('.phase-message').innerText(),/CO 開到 2\.1bb/);
+  assert.match(await p.locator('.phase-risk').innerText(),/BB 對 CO.*CO 對 BB/s);
+  await p.reload();
+  await spot.waitFor();
+  assert.equal(await spot.inputValue(),'BB-CO');
+  assert.equal(await track.inputValue(),'equal50');
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+  assert.deepEqual(errors,[]);
+});
+
+test('switching opener and blind keeps the visible grid, hand and both comparison stages in place',async t=>{
+  const p=await browser.newPage({reducedMotion:'reduce'});
+  t.after(()=>p.close());
+  p.setDefaultTimeout(7000);
+  await p.route('**/*',async request=>{
+    const res=await site.fetch(new Request(request.request().url()));
+    await request.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/approach/';
+  const matrix=p.locator('.phase-cards .hand-matrix');
+  const active=p.locator('.phase-pair [aria-pressed=true]');
+  const top=()=>matrix.evaluate(e=>e.getBoundingClientRect().top);
+  const change=async(spot,path,title)=>{
+    const before=await top();
+    await p.locator('[data-side="'+spot+'"]').click();
+    await p.waitForURL(base+path);
+    assert.equal(await active.getAttribute('aria-label'),title);
+    assert.equal(await matrix.locator('[aria-pressed=true]').textContent(),'A9o');
+    assert.ok(Math.abs(before-await top())<1,'hand grid moved at '+p.viewportSize().width+'px, '+path);
+  };
+  for(const width of [320,390,768,1280]){
+    await p.setViewportSize({width,height:880});
+    await p.goto(base+'equal50/BB-CO/152/A9o/call/180/changes');
+    await matrix.waitFor();
+    await matrix.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-260));
+    await change('CO','equal50/CO/152/A9o/raise/180/changes','CO 開池');
+    await change('BB-CO','equal50/BB-CO/152/A9o/call/180/changes','BB 面對 CO 開到 2.1bb');
+    await p.goto(base+'equal/SB/160/A9o/call/chip');
+    await matrix.waitFor();
+    await matrix.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-260));
+    await change('BB-limp','equal/BB-limp/160/A9o/call/chip','BB 面對 SB limp');
+    await change('BB-SB','equal/BB-SB/160/A9o/call/chip','BB 面對 SB 開到 4.5bb');
+    await change('SB','equal/SB/160/A9o/call/chip','SB 開池');
+    assert.ok(await p.locator('[data-side]').evaluateAll(list=>list.every(el=>el.clientWidth>=el.scrollWidth)));
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+  }
 });

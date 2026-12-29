@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -117,7 +118,7 @@ function response(slug,ids,hand,cards,pot){
     assert.deepEqual([n.actor,n.depth,n.pot,n.unit],['BTN',32,pot,'GTOW EV']);
     assert.deepEqual(n.actions.map(a=>a.code),['F','C']);
   }
-  const doc=studyText('/study/lesson/'+l.id);
+  const doc=studyText('/study/lesson/'+exampleId(l.id));
   assert.ok(doc.includes(l.rule));
   assert.ok(doc.includes('/spot/'+ids[1]+'/'));
   for(const section of l.sections)assert.ok(doc.includes(section.chart.label));

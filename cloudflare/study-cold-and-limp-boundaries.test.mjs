@@ -244,15 +244,17 @@ test('all sub-threshold excerpts retain the seat, price and conditional share of
     'br-c100-SB-C-R10-R25-R40-RAI':['limp-rare-jack','BB',4],
     'br-c100-SB-C-R6.5-R19-R34-RAI':['limp-rare-jack','BB',10],
     'br-d20-HJ-BTN-3-RAI':['short-return-five-rare','BTN',1],
-    'br-c100-SB-R4-R12-R27-R43-RAI':['blind-rare-forty-three','BB',4]
+    'br-c100-SB-R4-R12-R27-R43-RAI':['blind-rare-forty-three','BB',4],
+    'sq25-BB-R8.1-UTG-C-RAI-F':['squeeze-quarter-big-nines','UTG',14,'-RAI-F'],
+    'sq25-BB-R8.1-UTG-C-RAI-C':['squeeze-quarter-big-nines','UTG',14,'-C']
   };
   assert.deepEqual(Object.keys(rare).sort(),Object.keys(cases).sort());
   for(const [key,info] of Object.entries(rare)){
-    const [id,actor,count]=cases[key],parentIds=lesson(id).nodeIds;
+    const [id,actor,count,suffix='-RAI']=cases[key],parentIds=lesson(id).nodeIds;
     const parent=nodes[info.parent];
     assert.ok(parentIds.includes(info.parent),id);
     assert.equal(parentIds.includes(key),Boolean(nodes[key]),key);
-    assert.equal(info.line[0],parent.line[0]+'-RAI');
+    assert.equal(info.line[0],parent.line[0]+suffix);
     assert.equal(info.actor,actor);
     assert.equal(new URL(info.url).searchParams.get('preflop_actions'),info.line[0]);
     const hands=Object.values(info.hands);
@@ -261,7 +263,10 @@ test('all sub-threshold excerpts retain the seat, price and conditional share of
     const call=hands.reduce((sum,h)=>sum+h.reach*h.freq[1],0)/total;
     assert.ok(Math.abs(call-info.actions[1].freq)<1e-6);
     if(nodes[key]){
-      assert.deepEqual(Object.keys(nodes[key].hands),['AKs']);
+      if(actor==='UTG'){
+        assert.deepEqual(Object.keys(nodes[key].hands).sort(),Object.keys(info.hands).sort());
+        assert.deepEqual(nodes[key].hands['77'],info.hands['77']);
+      }else assert.deepEqual(Object.keys(nodes[key].hands),['AKs']);
       assert.equal(nodes[key].actions[1].freq,info.actions[1].freq);
     }
   }

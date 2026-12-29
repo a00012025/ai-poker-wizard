@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 from src.study import squeeze_overcall, squeeze_quarter
+from src.study.lesson_actions import include_rare_responses
 
 ROOT = Path("cloudflare/study")
 
@@ -40,6 +41,9 @@ def main():
             if key in nodes:
                 raise ValueError(f"Duplicate node {key}")
             nodes[key] = source[key]
+    if args.quarter:
+        excerpts = (ROOT / "content/preflop/rare-responses.json").read_bytes()
+        nodes = include_rare_responses(nodes, json.loads(excerpts))
     data = module.study(nodes)
     text = (
         json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))

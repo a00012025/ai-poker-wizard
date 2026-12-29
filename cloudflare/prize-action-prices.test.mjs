@@ -106,7 +106,7 @@ test('Both blinds still get to act before the HJ can call the 20bb BTN shove',()
   assert.deepEqual(n.positions.slice(n.positions.indexOf(n.actor)),['BTN','SB','BB']);
   assert.equal(n.actions.at(-1).code,'R20');
   assert.equal(n.pot+20+(20-2),42.5);
-  assert.match(prose('approach-boundaries-fives',1),/兩盲[^。]*蓋[^。]*HJ[^。]*跟注全下[^。]*42\.5bb/);
+  assert.match(prose('approach-boundaries-fives',1),/兩盲[^。]*棄牌[^。]*HJ[^。]*跟注全下[^。]*42\.5bb/);
 });
 
 const simulated=(h,v)=>showdown.matrix[classes.indexOf(h)][classes.indexOf(v)]/100;

@@ -44,7 +44,7 @@ function score(id,blind,{n,fold,bets}){
   </span>`;
   const goal=n===1?'奪冠機率':'進'+cutoff(n)+'的機率';
   return `<output class="bp-${blind} bp-${n}" for="${id}-seat-${blind} ${id}-top-${n}" aria-label="${names[blind]}，${goal}" style="--baseline:${width(fold)}">
-    <span class="bp-head"><b>${goal}</b><span>差距（百分點）</span></span>
+    <span class="bp-head"><b>${goal}</b><span>差距（%）</span></span>
     ${row('棄牌',fold)}${bets.map(b=>row('推 '+b.hand,b.jam,b.delta)).join('')}
     <span class="bp-scale"><span>0%</span><span>虛線是棄牌，斜紋是差距</span><span>${100*cap}%</span></span>
   </output>`;
@@ -81,7 +81,7 @@ export function buttonPrizeFigure(spec,index){
 
 export function buttonPrizeText(spec){
   const {lines}=compare(spec);
-  const grid=['對手 | 領獎名次 | 棄牌 | 推 K5s | K5s 差距（百分點） | 推 A9o | A9o 差距（百分點）',
+  const grid=['對手 | 領獎名次 | 棄牌 | 推 K5s | K5s 差距（%） | 推 A9o | A9o 差距（%）',
     '--- | --- | ---: | ---: | ---: | ---: | ---:'];
   const paths=[['對手','全下後','籌碼','K5s','A9o',...prizeRanks.map(cutoff)].join(' | '),
     ['---','---',...Array(3+prizeRanks.length).fill('---:')].join(' | ')];

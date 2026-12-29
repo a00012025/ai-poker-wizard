@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {library} from './study/catalog.js';
@@ -13,7 +14,7 @@ function chartRows(id){
     assert.equal(new Set(n.stacks).size,1);
     assert.ok(!n.board);
   }
-  const text=studyText('/study/lesson/'+id);
+  const text=studyText('/study/lesson/'+exampleId(id));
   const path=text.match(/https:\/\/ai-poker-wizard.app(\/study\/bounty\/[^)]+)\.md\)/)[1];
   assert.ok(studyText(path).includes('200 人賽'));
   return lesson.sections.map(s=>s.chart?.rows.map(r=>r[1]));

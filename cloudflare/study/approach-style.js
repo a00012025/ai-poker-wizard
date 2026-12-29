@@ -28,6 +28,10 @@ export const approachStyle=`
 .phase-rail,.phase-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
 .approach :is(.phase-rail,.phase-tabs) button{font-weight:600;min-height:42px;font-size:15px;color:var(--dim)}
 .approach .phase-rail button[aria-pressed=true]{color:var(--on-accent);background:var(--mint);border-color:var(--mint)}
+.phase-pair{display:flex;margin:10px 0 4px;border-bottom:1px solid var(--line)}
+.approach .phase-pair button{flex:1;min-height:42px;font-size:15px;line-height:1.4;font-weight:600;white-space:nowrap;padding:5px 2px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--dim)}
+.approach .phase-pair button[aria-pressed=true]{color:var(--mint);border-bottom-color:var(--mint)}
+.phase-pair+.phase-cards .phase-tabs{margin-top:9px}
 .phase-tabs{background:var(--paper);border-radius:9px;padding:4px;margin:13px 0 9px}
 .approach .phase-tabs button{border-color:transparent;min-height:35px;background:transparent}
 .approach .phase-tabs button:disabled{color:var(--dim);cursor:default;opacity:.68}
@@ -132,6 +136,7 @@ export const approachStyle=`
   .phase-legend-key span{gap:4px;font-size:13px}
 }
 @container bubble-lab (max-width:340px){
+  .approach .phase-pair button{font-size:14px}
   .approach [data-opener]{grid-template-columns:78px 1fr 62px;font-size:14px;gap:5px;padding-inline:5px}
   .opener-heading .phase-tabs button{padding-inline:6px}
   .phase-directions{font-size:14px}

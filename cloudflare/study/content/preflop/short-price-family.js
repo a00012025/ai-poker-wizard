@@ -16,7 +16,7 @@ export const jackTen=lesson('jack-ten','JsTd',[multi,heads,hj,btn],
   feedback:'可以。多了一位願意跟的玩家，你在底池裡不僅要贏 HJ，還得同時贏過 BTN。這張桌子還有一個特別之處，HJ 很少開 2bb，BTN 更少平跟。',
   focusByNode:{[hj]:'AA',[btn]:'AA'},
   sections:[
-    step('先看同花能不能改變答案',[
+    step('多了同花的機會，能讓棄牌變成跟注嗎？',[
       '單挑時補 1bb，翻牌底池 5.5bb。若現在就攤牌，需約 18.18% 權益。多一位跟注者，底池變成 7.5bb，同樣算法只要 13.33%。但這是翻前，三人都還有 8bb 可以下注。',
       '大盲拿 JTo，對 HJ 一家跟注多 0.249bb，加上 BTN 就少 0.234bb。換 J♠️T♠️，兩桌跟注都賺。你有機會拿兩張黑桃底牌做成同花，這兩手就算翻牌同時中頂對，後面能改善的路也不同。',
     ],'HJ 開到 2bb，大盲補 1bb 跟注相對棄牌的 EV',()=>tables.flatMap(([p,id])=>
@@ -25,7 +25,7 @@ export const jackTen=lesson('jack-ten','JsTd',[multi,heads,hj,btn],
     step('先把這條路有多罕見說清楚',[
       '10bb 的 HJ 約有 26.11% 直接全下，開到 2bb 只有約 0.94%。就算你已經看到 2bb 開池和 CO 棄牌，BTN 平跟也只有約 0.22%。更多時候，BTN 會直接推回去或棄牌。',
       '這兩個比例各有各的條件。第一個是前面棄到 HJ 時他的選擇，第二個是看到 HJ 開到 2bb 後 BTN 的選擇。兩者相乘會漏掉中間的棄牌條件和牌張關聯，不用它猜一百手會遇到幾次。',
-    ],'10bb，先是 HJ 小加注，再是 BTN 平跟，各自在輪到他時多常做？',()=>[[hj,'R2','HJ 開 2bb'],[btn,'C','BTN 跟']].map(([id,c,label])=>
+    ],'10bb，HJ 有多常開到 2bb？輪到 BTN 時又有多常平跟？',()=>[[hj,'R2','HJ 開 2bb'],[btn,'C','BTN 跟']].map(([id,c,label])=>
       [label,+(nodes[id].actions.find(a=>a.code===c).freq*100).toFixed(4)]),
     '少見的兩個動作碰在一起。這一手適合檢查自己有沒有過度依賴眼前價格。','%',['raise','call']),
     step('BTN 的 AA 不是大多數都推了嗎？',[
@@ -40,9 +40,9 @@ export const jackTen=lesson('jack-ten','JsTd',[multi,heads,hj,btn],
       [h+' 對 HJ',percent(versus(hj,h,'R2').eq)],[h+' 對 BTN',percent(versus(btn,h,'C').eq)]]),
     '兩個估計都只用主角和一名對手的牌，平手各算一半。沒有一列是三人池權益。','%'),
     step('把 J 換 Q，兩手的跟注都更好嗎？',[
-      '這個三人池，QTo 跟注只少 0.149bb，確實比 JTo 好一點，仍然不值得跟。QTs 跟注多 0.329bb，卻比 JTs 的 0.338bb 略低。兩手同花牌跟注的差距只有 0.009bb，不需要硬背順序。',
+      '這個三人池，QTo 跟注只少 0.149bb，確實比 JTo 好一點，仍然不值得跟。QTs 跟注多 0.329bb，卻比 JTs 的 0.338bb 略低。兩手同花牌跟注的 EV 只差 0.009bb，可以一起記成值得跟注的牌。',
       '因此你可以記住這手的分界，但不要把它搬到所有一開一跟的桌子。只要 BTN 的平跟組成不同，剛才占四分之一的 AA 就可能稀釋很多。',
-    ],'BTN 已跟，換掉 J 或改成同花，大盲跟注減棄牌的 EV',()=>broadway.map(h=>[h,gap(multi,h,'C','F')]),
+    ],'BTN 已平跟，大盲拿這四手跟注各比棄牌多賺多少？',()=>broadway.map(h=>[h,gap(multi,h,'C','F')]),
     '四手都不值得直接推。這裡的主要決定是要不要補 1bb。'),
   ],
   transfer:'如果拿 JTs，因為跟注有利，是否值得改成全下先讓兩家棄牌？',
@@ -63,7 +63,7 @@ export const aces=lesson('aces','AsAc',[extra,alone,caller,'c14-UTG+1'],['14bb',
     step('先看 AA，再和 KK、QQ 比較',[
       '假設 CO 棄牌，4.5bb 的底池，AA 補 1bb 比全下多賺 0.52bb。KK 和 QQ 就不一樣，分別是推比跟多 0.198 和 0.465bb。即使是同一張桌子的前三手大對子，也不需要一起慢打。',
       '換成 CO 跟，底池多了 2bb。三手都推。AA 這次推比跟多 1.173bb，KK 和 QQ 則連續兩桌都推，第二桌改跟會損失更多。',
-    ],'大盲拿三手大對子，推 14bb 減平跟的 EV',()=>pots.flatMap(([p,id])=>
+    ],'大盲拿 QQ、KK、AA，推 14bb 比平跟多賺多少？',()=>pots.flatMap(([p,id])=>
       pairs.map(h=>[p+' '+h,gap(id,h,'RAI','C')])),
     '正值表示全下更好。這裡的負值也沒有表示應該棄牌，兩個拿來比較的動作都能贏。'),
     step('多一家平跟，AA 同時多了兩種機會',[
@@ -82,7 +82,7 @@ export const aces=lesson('aces','AsAc',[extra,alone,caller,'c14-UTG+1'],['14bb',
     step('有一張 A 也能擋 AA，為什麼 A4s 反而改跟？',[
       '拿 A♠️4♠️，對 UTG+1 單開，推比跟多 0.021bb。拿 A♠️5♠️ 更接近，推只多 0.001bb。兩手和 AA 一樣擋到 A，對方也都還能拿三組 AA。',
       '讓 CO 進來後，A4s 推和跟都能贏，但跟比推多 0.144bb。A5s 跟也比推多 0.073bb。你只要再補 1bb 看三人翻牌。這兩手在不用先把剩下 13bb 全放進去的情況下，仍有機會做成順子和最大同花。',
-    ],'大盲拿同花小 A，推 14bb 減平跟的 EV',()=>pots.flatMap(([p,id])=>
+    ],'大盲拿小同花 A，從平跟改成推 14bb，EV 怎麼變？',()=>pots.flatMap(([p,id])=>
       ['A4s','A5s'].map(h=>[p+' '+h,gap(id,h,'RAI','C')])),
     '和第一張圖比較，AA 從跟改推，A4s 和 A5s 卻從常推改成每次跟。'),
     step('A4s 中一張 A，最怕他也跟了哪些牌？',[

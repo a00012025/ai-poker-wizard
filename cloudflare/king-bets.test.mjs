@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -55,7 +56,7 @@ for(const [slug,id,peer,combo,topic,price] of lines){
     const path=lessonStudy(l).turn?.path;
     assert.equal(l.turnAgainst,peer);
     assert.ok(path?.includes('/card/'),slug+' turn comparison');
-    const text=studyText('/study/lesson/'+slug),html=readingPage(l);
+    const text=studyText('/study/lesson/'+exampleId(slug)),html=readingPage(l);
     assert.ok(text.includes('/study/'+equityPath(...spectrum))&&text.includes('/study/'+path+'.md'));
     for(const node of nodeIds){
       assert.equal(nodes[node].board.slice(0,6),'Ks7d2h');

@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {approachOpen} from './study/content/icm/approach-open.js';
@@ -82,7 +83,7 @@ test('openers and BB replies match the 30bb stage, first-in price and intervenin
 
 test('readers can see the same stage data inline and in the copied lesson',()=>{
   for(const l of approachOpen){
-    const html=readingPage(l),text=studyText('/study/lesson/'+l.id);
+    const html=readingPage(l),text=studyText('/study/lesson/'+exampleId(l.id));
     for(const {chart,comparison} of l.sections){
       if(chart){
         assert.ok(chart.insight&&chart.rows.length<=5);
@@ -93,13 +94,20 @@ test('readers can see the same stage data inline and in the copied lesson',()=>{
       }
       if(comparison){
         assert.ok(comparison.note&&html.includes(comparison.label)&&text.includes(comparison.label),comparison.label);
-        for(const [h,values] of comparison.rows){
+        const section=html.split('<caption>'+comparison.label)[1].split('</table>')[0];
+        const rows=[...section.matchAll(/<tr><th scope="row">(.+?)<\/th>(.+?)<\/tr>/g)];
+        assert.equal(rows.length,comparison.rows.length,comparison.label);
+        for(const [index,[h,values]] of comparison.rows.entries()){
           assert.equal(values.length,comparison.columns.length-1);
           const counts=comparison.unit==='組';
           assert.ok(values.every(x=>x>=0&&x<=(counts?1326:1)));
-          const labels=values.map(v=>counts?v.toFixed(1)+' 組':pct(v));
+          const labels=values.map(v=>counts?(v>0&&v<.05?'＜0.1':v.toFixed(1))+' 組':pct(v));
           assert.ok(text.includes('| '+[h,...labels].join(' | ')+' |'),h);
-          for(const value of labels)assert.ok(html.includes('>'+value+'</td>'),h);
+          const [,name,cells]=rows[index];
+          assert.equal(name,h);
+          const visible=[...cells.matchAll(/<td\b[^>]*>([^<]*)/g)].map(([,v])=>
+            v.replace('&lt;','＜').replace('&gt;','＞'));
+          assert.deepEqual(visible,labels,comparison.label+' · '+h);
         }
       }
     }

@@ -44,7 +44,7 @@ test('20bb Single, blind play in the regular Multi tree and no-limp Multi never 
 test('the same eight stacks and stage give PKO and ICM different strategy and pressure links',()=>{
   const pko=doc('pko/1000/152/far/single/decisions/1/11969/k11969-BB-BTN-jam');
   const icm=doc('icm/1000/152/far/single/decisions/1/11601/t11601-BB-BTN-jam');
-  assert.match(pko,/BTN 全下到 15bb/);
+  assert.match(pko,/BTN 全下有效籌碼 15bb/);
   assert.ok(decisions(pko).includes('k11969-BB-BTN-jam'));
   assert.doesNotMatch(pko,/\/pressure\/|\/spot\/t11601/);
   assert.match(icm,/\/pressure\/t11601\/5\/7\.md/);

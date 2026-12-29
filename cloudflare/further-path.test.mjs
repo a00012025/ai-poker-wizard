@@ -1,3 +1,4 @@
+import {exampleId,aliases} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {library,neighbors} from './study/catalog.js';
@@ -26,7 +27,7 @@ test('an extra tenth of a blind keeps the article, the three-way route and Markd
     assert.deepEqual(l.thirdStudy?.split('/'),parts,l.id);
     assert.equal(thirdIds(parts)[0],id);
     assert.ok(l.nodeIds.includes(id));
-    const md=studyText('/study/lesson/'+l.id);
+    const md=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(md.includes('/study/spot/'+id));
     assert.ok(readingPage(l,neighbors(l)).includes('data-material="third"'));
   }
@@ -36,11 +37,11 @@ test('each topic has one learning path with the featured decision accessible in 
   const blindResponses=[...approachBlindReturn,...blindFiveBet];
   for(const series of [hijackCutoff,approachBoundaries,approachLastTenth,approachShove,blindResponses,cutoffReturn,thirdFourbetLessons]){
     const first=series[0],route=series===hijackCutoff?'preflop':'icm';
-    assert.ok(advanced(route).includes('#advanced/'+first.id),first.id);
+    assert.ok(advanced(route).includes('#advanced/'+aliases[neighbors(first).chapter.key]),first.id);
     assert.deepEqual(neighbors(first).chapter.list.map(l=>l.id),series.map(l=>l.id));
     for(const l of series){
       assert.equal(library.filter(t=>t.id===l.id).length,1,l.id);
-      const page=readingPage(l,neighbors(l)),md=studyText('/study/lesson/'+l.id);
+      const page=readingPage(l,neighbors(l)),md=studyText('/study/lesson/'+exampleId(l.id));
       assert.ok(page.includes('data-copy-article')||page.includes('reading-title'));
       assert.ok(md.includes(l.title),l.id);
       const visible=md.replace(/\]\(https?:\/\/[^)]+\)/g,']');

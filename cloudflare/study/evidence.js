@@ -1,23 +1,22 @@
 import {classes as cellNames,initialClass,handFrequency,weightNote} from './hand-classes.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
 import {postGrid,tendency} from './post-grid.js';
-import {pct,frequencyText,events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
+import {jamTo,pct,frequencyText,events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
 import {share} from './share.js';
 import {actionColors,actionColor} from './action-colors.js';
 import {evidenceStyle} from './evidence-style.js';
-import {boundary} from './insights.js';
 import {decisionNote} from './equity-note.js';
 import {residual} from './residual.js';
 import nodes from "./data.js";
 import {renderComposition} from './composition.js';
 import {renderOpposition} from './opposition.js';
-import {renderPostcombo} from './postcombo.js';
+import {postflopFrequency,renderPostcombo} from './postcombo.js';
 import {withDecisions} from './on-demand.js';
 
 export function strategyRows(node, key) {
   const hand = node.hands[key];
   if (!hand) return null;
-  const frequency=node.board?hand.freq:handFrequency(key,hand);
+  const frequency=node.board?postflopFrequency(node,key):handFrequency(key,hand);
   const complete = node.actions.every((_, i) => Number.isFinite(hand.ev[i]));
   const best = complete ? Math.max(...hand.ev) : null;
   return node.actions.map((action, i) => ({
@@ -52,7 +51,7 @@ export function actionLabel({code,jam},n){
   if(code==='X')return '過牌';
   if(code==='RAI')return !n?.board&&new Set(n?.stacks).size>1?'全下到 '+n.depth+'bb':'全下';
   const amount=code.slice(1)+'bb';
-  if(jam)return '全下到 '+amount;
+  if(jam)return jamTo(code.slice(1),n?.board?undefined:n?.depth);
   const bet=n?.board&&!n.line[n.board.length/2-2].includes('R');
   return (bet?'下注 ':'加到 ')+amount;
 }
@@ -132,7 +131,7 @@ export function costCell(node,choice,key){
 function matrix(node,key,choice) {
   const costs=node.costs?.[choice];
   const controls=node.costs?`<div class="ev-tabs" role="group" aria-label="選擇矩陣指標">
-    <button data-cost="-1" aria-pressed="${!costs}">最高頻行動</button>
+    <button data-cost="-1" aria-pressed="${!costs}">最常用的打法</button>
     ${node.actions.map((a,i)=>`<button data-cost="${i}" aria-pressed="${choice===i}">都${actionLabel(a,node)}</button>`).join('')}</div>`:'';
   const colors=node.actions.map(a=>actionColor(a,node));
   const partial=Object.keys(node.hands).length<cellNames.length;
@@ -149,7 +148,7 @@ function matrix(node,key,choice) {
   });
   const legend=costs?lossBands.map((b,i)=>`<span><i style="--ink:${lossColors[i]}"></i>${b}</span>`):[];
   const evHint=partial?'有圓點的牌另附 EV。':'';
-  const hint=costs?'固定選這個行動，比各手最高 EV 少幾個 bb？區間含下界、不含上界。未重算對手的反制。':
+  const hint=costs?'各手牌固定採取這個行動的 EV 損失，以 bb 表示。區間含下界、不含上界，未重算對手的回應。':
     '對角線是口袋對，右上同花，左下不同花。底色代表最常用的行動，色條顯示混合比例。'+evHint;
   return `<div class="ev-head">翻前範圍圖</div>${controls}
     <small>${hint}${node.grid.includes('-')?'斜線格沒有資料。':''}</small>
@@ -182,28 +181,12 @@ function detail(node,key,raw) {
     </div>`).join('');
   const note=residual(node,key)+weightNote(node,key);
   return `<div class="ev-numbers ev-titles">
-      <span>行動</span><span>${key} 頻率</span><span>${raw?'EV':'EV 差距'}</span>
+      <span>行動</span><span>${key} 頻率</span><span>${raw?'EV':'EV 差'}</span>
     </div>${cells}
     <div class="ev-row ev-detail-note"><small>等效 ${+node.hands[key].reach.toFixed(3)} 組 · EV 單位 ${node.unit}</small>
-      <button data-ev-value>${raw?'看 EV 差距':'看 EV 原值'} ⇄</button></div>
+      <button data-ev-value>${raw?'看 EV 差':'看 EV 原值'} ⇄</button></div>
+    <small>EV 差以這手牌在此處的最高 EV 為準。微小差距可能來自收斂或取整誤差，— 表示未收錄。</small>
     ${note?`<small class="ev-warning">${note}</small>`:''}`;
-}
-
-function contrast(node,key) {
-  const pair = boundary(node,key);
-  if (!pair) return "";
-  const {keys:[a,b],action,freq,loss}=pair;
-  const name=actionLabel(action,node);
-  const question=!a[2]
-    ?"口袋對提高一級後，對手原本的兩張高牌，有哪些只剩一張比你大？"
-    : a[0]===b[0]
-      ?"換了踢腳，哪些對局從落後變成平分，甚至反過來領先？"
-      :"比較兩手牌各自擋掉哪些組合，再看它們對剩餘範圍的勝率差多少。";
-  return `<summary>比較相鄰牌型　${a} 和 ${b}</summary>
-    <p>${name} 的頻率從 ${pct(freq[0])} 變成 ${pct(freq[1])}。兩手都選${name}，會比各自的最佳行動少賺多少？</p>
-    <div class="ev-tabs">${[a,b].map((k,i)=>`<button data-peer="${k}">${k}　${value(loss[i])} ${node.unit} ↗</button>`).join('')}</div>
-    <p>${question}</p>
-    <small>限同類相鄰牌型且有完整 EV，包含兩張牌一起平移。優先挑選含 ${key}、行動頻率差至少 20% 的組合，再找 EV 損失差距最大的一組。</small>`;
 }
 
 function compare(group, current, key) {
@@ -228,15 +211,10 @@ function shell(){
       </div>
       <div class="ev-picker"></div>
     </div>
-    <details class="ev-edge"></details>
     <details class="ev-more"><summary></summary><div></div></details>
-    <details><summary>哪些牌組成這個範圍？</summary><div class="ev-composition"></div></details>
-    <details><summary>這手牌會擋到對手哪些組合？</summary><div class="ev-opposition"></div></details>
-    <details><summary>比較花色、聽牌與阻擋效應</summary><div class="ev-post"></div></details>
-    <details><summary>頻率和 EV 怎麼看？</summary>
-      <p>EV 差距是這手牌最高的平均 EV 減去所選行動的 EV。零表示兩者相同或差距低於顯示精度，破折號表示缺少資料。只在同一個決策點比較。</p>
-      <p>等效組數沿用解庫權重，偶爾會略高於實體組數。手牌以可用花色的到達權重加權，只計到達權重至少 0.5% 的組合。不能直接據此判斷特定花色的損失。全範圍的行動頻率取自原解，包含未列出的手牌。</p>
-      </details>
+    <details><summary>各類手牌的行動分配</summary><div class="ev-composition"></div></details>
+    <details><summary>阻擋效應與對手的回應範圍</summary><div class="ev-opposition"></div></details>
+    <details><summary>花色、聽牌與阻擋效應</summary><div class="ev-post"></div></details>
     <div class="ev-links"></div>
     <div class="ev-share"></div>
   </section>`;
@@ -333,9 +311,7 @@ function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
     const mix=(node.board?node.hands[key]?.freq:handFrequency(key,node.hands[key]))||approximate(node,key);
     get('.ev-peek').innerHTML=`<strong>${key}</strong><span>${cell?cell.description:mix?actionMix(node,mix):'未收錄'}</span>
       <button data-ev-show>看明細 ↑</button>`;
-    get('.ev-edge').innerHTML=contrast(node,key);
-    get('.ev-edge').hidden=!get('.ev-edge').firstChild;
-    more.querySelector('summary').textContent=key+' 在其他情境怎麼打？';
+    more.querySelector('summary').textContent=key+' 在不同情境的行動頻率';
     compareAll();
     for(const [cls,render] of [['composition',renderComposition],['opposition',renderOpposition],['post',renderPostcombo]]){
       const view=get('.ev-'+cls);
@@ -362,7 +338,6 @@ function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
   root.onclick=event=>{
     const button=event.target.closest('button');
     if(!button)return;
-    if(button.dataset.peer)focusDetail(button.dataset.peer);
     if(button.dataset.node!=null)select(+button.dataset.node,true);
     if(button.hasAttribute('data-ev-value')){
       raw=!raw;

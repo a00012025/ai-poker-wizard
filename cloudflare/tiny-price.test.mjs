@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
@@ -216,9 +217,9 @@ test('9bb public links preserve UTG+1 and only embed an opener who can face this
   const base='/study/jam/9/UTG/UTG+1/';
   const linked=studyText(base+'A9o');
   assert.ok(linked.includes(base+'A9o)'));
-  assert.ok(studyText('/study/lesson/tiny-price-nine').includes(base+'A9o)'));
+  assert.ok(studyText('/study/lesson/'+exampleId('tiny-price-nine')).includes(base+'A9o)'));
   assert.equal(studyText(base+'KQs'),null);
-  const big=studyText('/study/lesson/tiny-price-king');
+  const big=studyText('/study/lesson/'+exampleId('tiny-price-king'));
   assert.ok(big.includes('/spot/d9-UTG-BB-2/KQs.md)'));
   assert.ok(!big.includes(base+'KQs'));
 });

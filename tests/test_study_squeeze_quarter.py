@@ -235,3 +235,23 @@ def test_bb_call_uses_exact_pairings_and_keeps_unobserved_replies_separate(repla
                 + ((c * 76.5 - f * 59.6) * dp) ** 2
             )
             assert price["margin95"] == pytest.approx(width)
+
+def test_low_weight_reply_after_bb_call_is_folded_without_rounding_away_the_cards(data):
+    from src.study.lesson_actions import include_rare_responses
+    from src.study.squeeze_quarter import BACKJAM_KEYS, backjam_ranges
+
+    rare = Path("cloudflare/study/content/preflop/rare-responses.json")
+    excerpts = json.loads(rare.read_bytes())
+    known = include_rare_responses(data, excerpts)
+    last = BACKJAM_KEYS[-1]
+    assert known[last]["hands"]["77"]["reach"] == 0.024
+    assert "77" not in data[last]["hands"]
+    assert known.keys() == data.keys()
+    complete = backjam_ranges(known)
+    assert not any(complete.unknown.values())
+    assert complete.reply["F"]["77"] == 0.004
+    assert complete.reply["C"]["77"] == 0
+    wrong = deepcopy(excerpts[last])
+    wrong["line"] = data[BACKJAM_KEYS[-2]]["line"]
+    with pytest.raises(ValueError):
+        include_rare_responses(data, {last: wrong})

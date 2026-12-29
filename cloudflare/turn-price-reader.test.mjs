@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {collections,library,neighbors} from './study/catalog.js';
@@ -23,7 +24,7 @@ test('turn lessons carry the same suit pair and price from topic to article, ran
     const seat=nodes[l.nodeIds[0]].actor;
     const menu=replySizes(args[0],seat,args[5],args[6]);
     assert.equal(menu?.current.id,id,l.id);
-    const article=studyText('/study/lesson/'+l.id);
+    const article=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(article.includes('/study/'+path),l.id+' '+path);
     assert.ok(studyText('/study/'+path),l.id);
   }

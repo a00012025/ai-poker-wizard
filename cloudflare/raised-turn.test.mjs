@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleById} from './study/catalog.js';
@@ -55,7 +56,7 @@ test('raised flop studies open on the priced decision, exact holding and same eq
     }
     const path=equityPath(...controls.spectrum);
     const html=readingPage(l);
-    const md=studyText('/study/lesson/'+l.id);
+    const md=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(path&&md.includes('/study/'+path)&&studyText('/study/'+path),key);
     assert.doesNotMatch(html+md,/NaN|undefined|\[object Object\]/,key);
     const labs=l.sections.filter(s=>s.riverStudy).length;

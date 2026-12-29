@@ -20,7 +20,7 @@ export function weightNote(node,key){
     if(r>ratio){ratio=r;example=explain(name,mass);}
   });
   if(ratio<=1.01+1e-8)return '';
-  return '這一局有 '+count+' 種起手牌的權重超過實際組數。例如 '+example+
+  return '這一局有 '+count+' 種手牌的權重超過實際組數。例如 '+example+
     '表中保留原解的行動頻率和 EV。比較範圍時，請把加權組數當作相對權重。';
 }
 

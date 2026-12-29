@@ -265,7 +265,7 @@ test('PKO 54s compares absolute changes in the price and the frequency of callin
     [calls.paragraphs[0], calls.chart.rows[1][1]-calls.chart.rows[0][1]],
   ];
   for (const [description,diff] of changes) {
-    const points=Array.from(description.matchAll(/([0-9.]+)\s*個百分點/g),m=>Number(m[1]));
+    const points=Array.from(description.matchAll(/相差約 ([0-9.]+)%/g),m=>Number(m[1]));
     assert.ok(points.some(p=>Math.abs(p-diff)<0.11),description);
   }
 });
@@ -412,11 +412,11 @@ test('the 4bet pot comparisons express equity and folding-rate differences in pe
   const [[,noClub],[,withClub],[,called],[,calledClub]]=s.chart.rows;
   const price=162.5*(calledClub-called)/100;
   assert.equal(+price.toFixed(1),3.1);
-  assert.ok(s.paragraphs.join('').includes((withClub-noClub).toFixed(1)+' 個百分點'));
+  assert.ok(s.paragraphs.join('').includes((withClub-noClub).toFixed(1)+'%'));
   const a=lesson('mixed-ace-five');
   const ak=suitDecision('f80-lj-sb-7d6c5c-X','AhKh').equity;
   const headUp=100-a.sections[1].chart.rows[2][1];
   const points=(ak*100-headUp).toFixed(1);
   assert.equal(points,'31.2');
-  assert.ok(a.sections[3].paragraphs.join('').includes(points+' 個百分點'));
+  assert.ok(a.sections[3].paragraphs.join('').includes(points+'%'));
 });

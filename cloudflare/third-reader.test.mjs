@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {collections,core,library,neighbors} from './study/catalog.js';
@@ -61,7 +62,7 @@ test('the reader carries each exact hand and comparison into a single optional p
     const html=readingPage(lesson,neighbors(lesson));
     assert.equal(html.match(/data-material="third"/g)?.length,1);
     assert.ok(html.includes('data-material="hands"'));
-    const article=studyText('/study/lesson/'+lesson.id);
+    const article=studyText('/study/lesson/'+exampleId(lesson.id));
     const comparison=studyText('/study/'+lesson.thirdStudy);
     const table=comparison.split('\n').filter(line=>line.startsWith('|')).join('\n');
     assert.ok(table&&article.includes(table),lesson.id);

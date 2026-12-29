@@ -1,20 +1,18 @@
 # 公開 MTT 學堂
 
-續寫前先看[教材待辦與原選題核對](MTT_STUDY_TODO.md)。已發布的例子、還缺哪一家的回應，以及哪些問題只需補圖文，統一在該頁更新。
+先看[最新課程路徑與交接](handoffs/2026-12-23-mtt-range-path.md)與[教材待辦](MTT_STUDY_TODO.md)。原本獨立的 12 月 26 日分支已收進[原選題和查重清單](handoffs/2026-12-26-mtt-unfinished-articles.md)。後續新題與資料缺口統一在待辦頁追蹤。
 
 新增或修改 MTT 學堂文章、圖表與互動工具前，先讀[寫作與共用用語表](MTT_STYLE.md)。
 
 [課程地圖](https://ai-poker-wizard.app/study) 用於賽後研究。先讀七章主線，再按行動線選擇延伸文章。每個單元從一個決策開始，在單元裡逐步換位置、碼量、行動或牌面。每篇都有推導和圖表，讀者能直接閱讀，也能播放牌局、切換手牌和對照情境。網站公開，無須登入，不保存個人紀錄。只提供已發佈的情境。
 
-[進階專題](https://ai-poker-wizard.app/study#advanced) 分成翻前、翻牌、轉牌、ICM、決賽桌、PKO 與反例。[ICM 路徑](https://ai-poker-wizard.app/study#advanced/icm) 從全桌 30bb 的 UTG 開池開始，五個賽程入口固定 A9o，接著按順序讀盲位、面對開池、反加注與其他賽制比較。
+[進階專題](https://ai-poker-wizard.app/study#advanced) 分成翻前、翻牌、轉牌、ICM、決賽桌、PKO 與反例。[ICM 路徑](https://ai-poker-wizard.app/study#advanced/icm) 從全桌 30bb 的 UTG 開池開始，從 Chip EV 對照剩 25%、18%、16%、15.2% 的整段範圍。再換開池位置、比較 20～50bb，讀到短碼、面對開池、再加注與其他賽制。
 
-翻後限定 ChipEV 單挑。ICM 與 PKO 的教學和解庫只到翻前。討論翻前行動的可玩性時，可以推論哪些情況較難實現權益，但不能把 ChipEV 數字標成獎金賽翻後解。
+翻後限定 Chip EV 單挑。ICM 與 PKO 的教學和解庫只到翻前。討論翻前行動的可玩性時，可以推論哪些情況較難實現權益，但不能把 Chip EV 數字標成獎金賽翻後解。
 
 [12 月 20 日的審閱紀錄](handoffs/2026-12-20-mtt-review.md) 對應第一版。[12 月 23 日的基礎課改版](handoffs/2026-12-23-mtt-course.md)涵蓋對稱碼量翻前、非對稱碼量、賽程中的 ICM、決賽桌、PKO、翻牌與轉牌。[位置與碼量比較](handoffs/2026-12-23-mtt-matchups.md)整理開池、面對開池、決賽桌與翻牌家族的對照案例。非盲位學習不開放先入池 limp 的翻前樹。盲戰保留補盲、再加注與全下等實際分支。
 
-[12 月 23 日的學習路徑與交接](handoffs/2026-12-23-mtt-range-path.md)整理 274 篇基礎課的分段、進階範例、報表涵蓋範圍和暫停進度。
-
-專題較長時可以直接分享某一段。以[翻牌的 3bet 盲戰](https://ai-poker-wizard.app/study#advanced/flop/series-reraise-depth-blind-jack)為例，點「依主題找課」會列出每段的起點。從搜尋引擎進入[翻牌專題](https://ai-poker-wizard.app/study/topic/flop)也能在不執行 JavaScript 的情況下選段、展開系列和直接閱讀。
+七章各有固定主課，第一次讀可從[翻前開池](https://ai-poker-wizard.app/study/lesson/core-rfi)一路讀到[轉牌綜合應用](https://ai-poker-wizard.app/study/lesson/core-mixed-flop)。進階以要做的決定分組，例如[大盲回應翻牌下注](https://ai-poker-wizard.app/study#advanced/decisions-blinds-ip)。完整牌例從課末查，讀完可回到文章或對應段落。
 
 ## 分享與 AI 閱讀
 
@@ -32,41 +30,26 @@
 
 ## 新增課文、系列與章節
 
-正文都在 `cloudflare/study/content/`。在既有系列加一篇，將文章放進該系列匯出的陣列，順序就是「下一篇」的順序。新增系列時，在同一目錄建立課文檔，並在該目錄的 `index.js` 登記一次。各主題可以獨立編輯。
+先判斷這篇要教哪一個可以換到別桌再用的決定。同一段邏輯只換位置、深度或牌面時，先嘗試把比較放進現有課程。需要另一套推理才能做決定時才獨立成篇。例子和完整求解結果可保留在牌例。選課、搜尋和研究工具都應使用同一份可核對資料。
 
-| 主題目錄 | `index.js` 的登記位置 |
+| 編輯對象 | 在 `cloudflare/study/` 裡從何處修改 |
 | --- | --- |
-| `core/` 基礎課程 | `chapters` 排章節，`follow-ups.js` 指定各課的進階選讀與比較角度 |
-| `preflop/` 翻前、`flop/` 翻牌、`turn/` 轉牌、`edges/` 反例 | 各自的 `topics` |
-| `icm/` | `approach` 接近泡沫、`bubblePlay` 泡沫前後與三家攻防、`lateRounds` 泡沫之後 |
-| `final/` 決賽桌 | `firstTable` 入門、`seats` 座位與碼量 |
-| `pko/` 賞金賽 | `formats` 賽制、`multiway` 多家攻防、`responses` 跟注全下、`shortStacks` 短碼 |
-| `archive/` 歷史復盤 | `archive.list` 保留文章網址與文字目錄，隱藏於進階選單和搜尋 |
+| 主課和進階正文 | `course/` 下的 `preflop`、`icm`、`final`、`pko`、`flop`、`turn`，由各自 `index.js` 匯出 `lessons`。依序排列每個決策內的進階課。 |
+| 跨街延伸 | `course/streets.js` 讓讀者在翻牌與轉牌課之間跳轉。核對位置、翻前底池、前一街的行動和牌面，只有相同牌面不足以當成同一路徑。 |
+| 章節目標、第一輪順序 | `course/path.js` 沿用原章節與單元的首篇 ID，為每個決策設定一個學習目標。第一、二章共用 `preflop`。 |
+| 進階小組與推薦 | `course/groups.js` 和各主題的 `groups.js` 指定每組首篇與小標。`course/library.js` 組合單元、相鄰課、目錄、書籤別名與回看路徑。 |
+| 舊牌例與計算 | 原始素材在 `content/`，由 `catalog.js` 建立來源清單。要修正舊例的計算與敘述，請回來源改，再核對新課引用的圖。 |
+| 13×13、翻後 equity 分布 | `course/range-data.js` 組合每一個決策與到達權重，`range-view.js`、`range-style.js` 負責顯示和切換。`lesson-comparison.js` 顯示表格及文字版。 |
+| 出版與查詢 | `course/compile.js` 檢查原始案例歸屬。`course/library.js` 匯出的 `articleById` 是讀者版。`lesson-study.js` 組合可操作資料，`reader.js` 與 `documents.js` 消費同一份內容。 |
 
-每篇文章給一個固定的 `id`，指定完整決策和讀者要帶走的判斷。從主題目錄用 `../../data.js` 讀取決策，從 `../../lesson-chart.js` 匯入 `chart`。每節推進一個概念，圖表帶入資料計算、圖說和單位。`lesson-study.js` 依 `nodeIds`、`focus`、`matchup`、`approachStudy` 等欄位準備牌桌和研究入口，讓 HTML、讀者操作和 Markdown 共用同一個起點。
+### 文章與牌例如何關聯
 
-翻牌報表課文若從單一牌面開始講，請用 `content/flop/short-report-study.js` 的 `flopLead`。它依報表重播實際的翻前尺寸和行動順序，自動發出該家族的代表翻牌。開場改用另一個牌面或視角時，在該系列的課文內容傳入 `lead: {board: 'AhTh5d', hero: 'BB'}`。主角固定在畫面下方，先行者仍照位置決定。回放停在翻牌發出時。即使是從有位置的一方講解，也不能預先替對手過牌。報表能說明整體頻率，個別手牌的策略要另外核對該牌面、尺寸與花色。假設對手用特定牌跟注的練習，請明寫假設。
-
-### 新增進階系列
-
-以 `content/icm/index.js` 中的 CO 回應大盲再加注為例，這組排在開池者面對 3bet 之後、面對 4bet 之前。
-
-```js
-import {cutoffReturn} from './cutoff-return.js';
-
-// approach 陣列中的一筆
-{
-  key:'cutoff-return-ten',list:cutoffReturn,
-  name:'CO 開到 2bb，大盲加回來了',
-  summary:'先分清楚大盲推滿和留後手，再看 CO 的防守。'
-}
-```
-
-- `key` 固定[系列網址](https://ai-poker-wizard.app/study#advanced/cutoff-return-ten)，文章 `id` 固定各自的 `/study/lesson/<id>` 和 `.md`。換標題、調整首篇或在前面插入新課時保留原值。翻牌家族保留 `#families` 入口。
-- 同一主題的路線由該目錄的 `route` 統一指定。想在選單另起一段，就在該段第一個系列填 `heading`，例如 `heading:'從 3bet 追到 5bet'`。下一篇只在系列內接續。要把幾個檔案合編成一組，可以像 `preflop/index.js` 一樣在 `list` 依序展開陣列。
-- `study/series.js` 決定主題順序，保留文字目錄中 ICM、決賽桌與 PKO 各段的交錯次序。新增系列沿用上表的一段即可。只有調整跨主題編排或新增整個主題時才需要改這個檔案。
-
-同一組 `heading` 會產生兩個入口。閱讀器使用 `/study#advanced/<route>/series-<key>`，直接打開的專題目錄使用 `/study/topic/<route>#series-<key>`。兩邊要指到同一個系列。章節名稱可以改，已分享的 `key` 要保留。新增課文時只匯出一次，放進兩個系列或從兩個檔案匯出同一篇都會被 `content.test.mjs` 攔下。
+1. 保留既有 `id`。主課的 `unit` 和 `id` 相同。專題的 `unit` 是對應主課的 ID。單獨新增且沒有原文的課使用 `additional:true`。核定的四篇開池文章由 `pilot` 沿用。
+2. 把併入的原文 ID 放進 `sources`，整個舊系列可用 `@系列鍵`。每份來源恰好歸入一篇。舊網址被新課沿用時，`exampleId(id)` 仍會給出原牌例位置。勿把同一舊文複製到兩個單元。
+3. 依學習順序填 `intro`、`sections`、`rule`。先講每一段在比較什麼，再放圖表，接著解釋哪些手牌能改變前面的判斷。避免作答門檻與每篇固定一套提問。長文只留真正需要的操作。
+4. 先放動畫起點的 `nodeIds` 和 `holding`，用實際到達的牌。各段需要的 `range` 提供 `label`、同順序的 `ids` 與 `labels`、預選 `hand`。`after:0` 表示第一段文字後插圖。翻前與翻後分開比較。先看開池方，再放回應方。對手有兩個下注尺寸時，要核對同一個上游節點和當前價格。
+5. 範圍圖與牌例有共用節點時，按決策人與預選手牌定位。若段落以一張表或文字直接解釋了某個牌例，可在該段指定 `explains:['原始 ID']`。只能指定已分配到該課的原文，且同一例只能指定一次。只有結論相似、實際情境不同，就連回整篇。
+6. 參考[30bb CO 對 BB 的 A74 彩虹面](https://ai-poker-wizard.app/study/lesson/co-bb-a74-rainbow)與[20bb BTN 面對大盲 3bet](https://ai-poker-wizard.app/study/lesson/icm-button-threebet-20)。讀者要能看見一個條件改變後，雙方哪些手牌真的換了行動。整體頻率、拿到一種手牌的頻率，以及先到達某個決策後的頻率，用清楚的分母區分。
 
 ### 在正文裡放入試算
 
@@ -81,17 +64,19 @@ import {cutoffReturn} from './cutoff-return.js';
 
 ### 新增基礎章節
 
-在 `content/core/` 寫課文陣列，於同目錄的 `index.js` 匯入。`chapters` 的排列決定顯示順序，`chapter(key,name,subtitle,description,units)` 的 `key` 決定固定書籤。課程地圖支援 `#chapter/<key>` 與 `#chapter/<key>/<unit>`。決賽桌和 PKO 插入中段，原有翻牌、轉牌的鍵依舊是 `4`、`5`。`catalog.js` 負責跨單元、跨章的上一篇和下一篇。
-
-每堂核心課指定 `topic` 和 `aim`。`decisionUnits` 將 `src/training/daily_topics.json` 的 32 個 `/today` 情境各對應一堂入門，後面的比較課依相同 `topic` 接在這堂課之後。翻牌另有 4bet 底池的入門和比較課，與 3bet 分開，獨立於 `/today`。決賽桌、PKO 另用 `formatUnits` 按策略問題編排，在後續比較課上用 `unit` 指明要接續的組別。新增練習情境時一起核對這份對照。
-
-課末保留「下一課」的主線，再從這堂課的手牌或決策挑 1 到 3 篇進階比較。到 `content/core/follow-ups.js` 用去掉 `core-` 的課程 ID 登記 `[進階文章 ID, 比較角度]`。例如 `core-rfi-sizing` 選讀 `['defend-switch','換到大盲']`，讓讀者看完開池尺寸後，接著看防守方。每篇各自選擇下一組比較。漏登或連結目標不存在時，建置會指出需修正的文章。網頁和 Markdown 共用這份設定，連結標題取自進階文章本身。
+原有七章的首篇 ID 與對應情境構成第一輪。要新增主課時，同步檢查來源單元、課程目標、章節註冊與 `src/training/daily_topics.json`。只增加另一種牌面的判斷，通常放到對應專題即可。從主課到下一課的連結與該單元的延伸文章由同一份順序產生。
 
 翻牌課可在 `sections[].growth` 指定一組或多組 `[決策 ID, 預選下注]`，參見 `core-fourbet`、`post-stacks`。`growth-study.js` 重播翻前到兩人都還沒下注的翻牌。讀者切換實際可選尺寸，或讓兩家過牌，查看假設被跟到轉牌的底池、後手，以及一次推滿和轉河用等比例下注打光的尺寸。這裡只用籌碼守恆計算，沒有把尺寸試算當成 solver 的後續策略。複製文章時保留每一桌的所有試算結果。
 
 轉牌課的 `sections[].riverStudy` 可提供四張公牌 `board`、兩個位置 `seats`、各自可選的兩張底牌列表 `hands` 和預設河牌 `initial`。例如 `core-turn-barrel-nines`。`runout.js` 在建置時逐一驗證底牌與公牌不重複，產生 44 張合法河牌與兩方的最佳五張。`river-study.js` 由同一份結果輸出文章中的互動資料和 Markdown。這是固定兩手牌的攤牌試算，不會替代 solver 依出牌範圍加權的 EV。
 
-在 `cloudflare/` 執行系列測試，核對決策、到達條件、圖表分母、研究連結和關鍵反例。執行 `node --test content.test.mjs advanced-paths.test.mjs path.test.mjs documents.test.mjs` 查漏登、錯分主題、課序及文字版。發布前再跑 `site-modules.test.mjs`、`site.test.mjs` 和相關瀏覽器案例。
+在 `cloudflare/` 執行 `node --test --test-concurrency=2 course*.test.mjs`，核對來源歸屬、閱讀順序、資料分母、圖表與關鍵反例。修改共用呈現或出版流程後，跑完整 Node 與瀏覽器驗證。正式發布前，對每個課文和牌例的 HTML、Markdown 及手機與桌機截圖做最後比對。
+
+### 對照兩份範圍圖
+
+用 `sections[].range` 指定原解、顯示順序和同一手牌。換位置時若某張圖沒列出那手牌，可用對應順序的 `handsBySpot` 提供另一手範例。範例要有確切的策略，正文寫清楚原牌是被擋住、已在上一街離開，還是權重低於收錄門檻。讀者自行選牌後，切換位置與價格仍保留同一格。
+
+`course/range-data.js` 產生頻率、可用的花色明細和 Markdown。`course/range-view.js` 連向目前決策與手牌的 EV。沒有收錄的手牌、以 5% 為單位的近似格及由下注方反推的回應不能借用別的決策當明細。圖中只放策略，點到研究工具才載入該手牌的逐一行動 EV。
 
 ## 發布與載入
 
@@ -120,7 +105,22 @@ import {cutoffReturn} from './cutoff-return.js';
 - 翻後手牌矩陣的行動頻率與 EV 使用每個花色在原解的權重合併。手機和桌機的手牌範圍一律保留 13×13 格。選一個點數，可比較含這個點數的牌與全範圍，其餘手牌仍留在原位。單一點數涵蓋所有含該點數的牌型，不同組之間有重疊。沒有取樣的格子留空。阻擋效果先算物理組合數，再用對手到達權重估計實際留下的組合數。
 - 實戰復盤附原文。作者當時使用的近似解與實際牌局可能有不同尺寸、碼量或人數。文章中對動機的推論須能與數據分辨。
 
-## 2026-12-27 教材與交接
+### 千人賽對稱碼量的離線查核
+
+原有 30bb 路徑保留同一組解。另以 20、25、35、40、50bb 比較七個開池位置、不同位置開池後的 BB 回應、盲戰及部分加注後決策。每個深度以 Chip EV 與剩 250、180、160、152 人對照。固定相同賽制與前注，保留原始開池、3bet 和全下尺寸。開池或補盲後再次行動的範圍，必須符合第一次行動留下的組數。低於顯示門檻的手牌不能當成棄牌。
+
+在 repo 根目錄執行下列指令。決策快取與壓力矩陣來自本人的獲授權紀錄，只在本機重播。壓力檔以桌號命名，保存查詢條件及 `pressure_evidence` 篩選過的數值，不含授權資訊。工作區沒有私人原始檔時只跑離線測試，不以空值發布。
+
+```bash
+uv run python -m scripts.study_approach_depths --cache-dir .gto_cache
+uv run python -m scripts.study_approach_depths --pressure .gto_cache/study-icm-pressure --modes .game_modes_cache.json
+uv run python -m scripts.study_bunching --symmetric-return --verify
+uv run python -m scripts.study_button_prize --symmetric --verify
+```
+
+前兩條預設逐筆比對已發布的解，只有需要更新本機輸出時才加 `--write`。後兩條重算 [20bb BTN 跟注全下](https://ai-poker-wizard.app/study/lesson/icm-twenty-call-equity)的 equity 與名次機率。每一手牌先逐一計算合法公共牌，再按六家的棄牌策略抽樣調整 BB 的手牌與公共牌分布。名次另用場外碼量計算，不會把前 150 名機率當成獎金 EV。
+
+## 2026-12-27 教材與交接（整併前紀錄）
 
 這版共 3,021 篇，包含 276 篇基礎課、2,740 篇進階課與 5 篇舊版選讀。比 2,900 篇的預覽版增加 121 篇。課程目錄沿用現行分類，資訊架構另見 [IA 討論稿](MTT_IA_TODO.md)。[這輪交接](handoffs/2026-12-27-mtt-scope.md)列有閱讀順序、解庫限制與查詢去重結果。
 
@@ -172,7 +172,7 @@ uv run python scripts/agent_change_guard.py --base origin/main
    - `scripts.study_expand_tables --approach` 檢查上述五個階段三組碼量的翻前逐手資料。`scripts.study_approach_actions` 核對對稱碼量 2bb 的大盲回應、BTN 再行動及每桌 BB 面對 BTN 4bet 的原生分支。兩者預設離線，按需指定 `--cache-dir`。只在完整核對後以 `--write` 匯出。`--live` 會對缺少的翻前決策發出請求，間隔至少 20 秒。不要和其他取解程序並行。
    - `scripts.study_approach_actions --scope five` 只核對 BB 5bet 全下後的 BTN。對稱碼量 30bb 的 ChipEV 小 4bet 太稀，低於權重門檻的分支不當成棄牌。
    - `scripts.study_open_defences` 重播 315 個首輪決策，其中 42 個沿用已收錄的節點。先用 `--order position --details` 檢查，指定 `--opener`、`--actor` 或 `--stage` 可縮小範圍。`--cache-only` 只接受完全相符的解，`--fill` 需設定 `--limit`，中斷後用相同的 `--output` 續跑。
-   - 單篇需要的翻前回應由 `scripts.study_lesson_actions --cache-dir <本人快取目錄>` 離線核對。加 `--append` 時，傳入一份按牌局先後排列的 JSON 陣列，每筆依序是父決策代號、行動和新代號。只能追加合法、確實有走到而且和原桌完全吻合的行動。低於範圍圖精度的跟注與棄牌明細用 `--rare` 另外核對，避免補成完整範圍。
+   - 單篇需要的翻前回應由 `scripts.study_lesson_actions --cache-dir <本人快取目錄>` 離線核對。加 `--append` 時，傳入一份按牌局先後排列的 JSON 陣列，每筆依序是父決策代號、行動和新代號。只能追加合法、確實有走到而且和原桌完全吻合的行動。低於範圍圖精度的跟注與棄牌明細用 `--rare` 另外核對。只有父決策、位置、碼量、底池、行動、單位和原解連結都一致，才用 `low-reach.js` 及 `include_rare_responses` 補入缺少的牌。已經收錄的手牌沿用原值，個別摘錄不當作完整範圍。
    - `scripts.study_cold_actions --tier 180` 核對剩 180 人的三張桌。先建主要決策，再加 `--replies` 建回應。最後以完整資料執行 `scripts.study_cold_actions --panels cloudflare/study/third.json` 匯出全站索引，省略限定桌型與回應的參數。
    - `scripts.study_cold_actions --replies` 沿既有 SB、BB 與開池者的實際順序重播跟注全下。預設離線，`--cache-only` 僅寫入已驗證的快取，`--fill` 按需補單點。若原表沒有這個行動、幾乎沒有手牌會走到此處，或解庫回傳空範圍，保留空白。公開工具從已發布決策連接後續回應，`--panels` 只輸出索引。
    - `scripts.study_family_points --point <跟注決策 ID>=<翻牌>` 會從實際接下最後一次加注的位置往前核對。指定單加注、3bet 或 4bet 底池時，逐步檢查尺寸、兩位存活玩家和中間棄牌，再核對單一牌面的 OOP 決策與過牌後的 IP 決策。若過牌不可達，僅在取得先行者證據後使用 `--oop-only`。重建 `selected-flops.json` 時保留所有舊的指定牌面。
@@ -191,7 +191,7 @@ uv run python scripts/agent_change_guard.py --base origin/main
    - `uv run --offline python -m scripts.study_button_cold --twenty --verify` 重播 [UTG 開池、小盲 3bet、大盲反推 20bb](https://ai-poker-wizard.app/study/lesson/cold-bb-ace-jack) 的 12 手牌。按五家棄牌各抽 256 萬次，枚舉兩位對手能同時拿到的底牌，分別套用 UTG 回應與小盲跟棄。每種攤牌另抽樣 400 萬次，保留已棄底牌並照實際分池。四條路徑一律使用原始加注組合數。敏感度比較只替換記載的起手組合權重，固定各條路徑攤牌權益，兩個版本都保留原始數值，不能視為重新求解。
    - `uv run --offline python -m scripts.study_squeeze_overcall --verify` 重播 [BTN 拿 K9s 面對大盲推 20bb](https://ai-poker-wizard.app/study/lesson/squeeze-return-king-nine)。先固定兩家可以同時拿到的底牌，再抽樣前五家棄牌的十張牌。小盲棄牌時，跟到 20bb 的兩家分 43bb。小盲也跟時，三家分 61bb。前一次平跟已計入起手組數。缺少回應的組數另外算上下限，不能直接算成棄牌。
    - `uv run --offline python -m scripts.study_squeeze_overcall --quarter --verify` 重播 [開池拿 99 跟到 25bb](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-nines)。先以 CO、小盲和大盲全下後的三種底池分開計算。原本平跟的人仍然可以跟注全下，他的兩張牌即使棄掉也不能再當成公共牌。試算保留先前五家的棄牌條件。大盲直接推的選擇另外區分沒人跟、只有開池者跟、只有平跟者跟、兩家都跟這四種結果。這些是依原解策略重建的估計，原解列出的 EV 另列。
-   - 同一條指令會核對 [大盲加到 8.1bb，UTG 跟注，HJ 全下](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-big-nines) 的 `backjam`。大盲還要跟 16.9bb，UTG 仍可跟注。僅採有手牌明細的部分，UTG 的 77 缺 0.024 組。以先前五家棄牌為條件，每手抽樣 400 萬次，99 跟注相對棄牌的估計約 +0.011bb，沒有重現原解約 −0.077bb。不要拿試算更新原解或直接推出跟注頻率。
+   - 同一條指令會核對 [大盲加到 8.1bb，UTG 跟注，HJ 全下](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-big-nines) 的 `backjam`。大盲還要跟 16.9bb，UTG 仍可跟注。大盲跟注或棄牌後，UTG 權重僅 0.024 組的 77 都已由同一路徑的原解補上。以先前五家棄牌為條件，每手抽樣 400 萬次，99 跟注相對棄牌的估計約 +0.003bb，沒有重現原解約 −0.077bb。不要拿試算更新原解或直接推出跟注頻率。
    - [改變 AK 花色的三家對抗](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-last-suits) 用 `cloudflare/study/runout.js` 的 `threeWayAllIn`，固定六張底牌，逐一比較其餘 46 張發出的 1,370,754 組五張公牌。平手依實際人數分池。這個練習沒有額外套用其他人的棄牌分布。
    - `uv run python -m scripts.study_button_three --blinds --verify` 重播[大盲 TT 和 AQs 的主池與邊池](https://ai-poker-wizard.app/study/lesson/blind-four-two-pots)，並追蹤[剩 250 到 152 人的 88](https://ai-poker-wizard.app/study/lesson/blind-four-eight)。固定 BTN 開到 15bb、小盲跟到 10bb、大盲補 14bb，排除開到 14.9bb 的分支。四個階段、11 種底牌，分計入與忽略前五家棄牌兩種情況，每組各抽四百萬手。主池 31bb 由三家爭，邊池 10bb 只比大盲與 BTN。分池先按平手人數分配。兩池都拿不到代表出局，不能單憑這個結果推算名次與獎金。文章比較各池的預期籌碼與原解跟注、棄牌的獎金 EV。
    - `uv run python -m scripts.study_button_three --covered-final --verify` 重播 [BTN 推到 18bb、小盲跟 13bb、大盲拿 88 怎麼分池](https://ai-poker-wizard.app/study/lesson/covered-final-side-chance)。固定大盲六種底牌，三家爭 40bb 主池，BTN 和大盲另爭 10bb。對每手各抽四百萬次忽略前五家棄牌的牌局，再抽四百萬次計入棄牌的牌局，比對 `cloudflare/study/content/pko/covered-final-equity.json`。兩池都沒分到，大盲才會出局。

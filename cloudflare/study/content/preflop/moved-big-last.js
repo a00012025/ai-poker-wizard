@@ -104,7 +104,7 @@ const reactions=(raised,allIn)=>()=>[
 ];
 
 const king={
-  id:'moved-big-last-king',title:'大盲冷 4bet 到 14bb 或推 34bb，UTG 的棄牌率只差 0.01 個百分點？',
+  id:'moved-big-last-king',title:'大盲冷 4b 到 14bb 或推 34bb，UTG 的棄牌率只差 0.01%？',
   ...deal('JsJd',[low,high,lowSB,highSB],['UTG','SB','34bb','冷 4bet','JJ','KQs','99','AQs'],
     {[opening(low)]:'KQs',[lowSB]:'99',[highSB]:'99'},[earlySB,'s17657-UTG']),
   focus:'JJ',
@@ -121,11 +121,11 @@ const king={
       '大盲只加到 14bb，JJ 平跟多約 0.33bb，推到 22bb 多約 0.51bb。平跟留在手裡的 8bb 未必能帶去看翻牌，小盲還有籌碼可以再加。',
       '大盲直接推，你拿 JJ 跟倒是多約 3.09bb。你最多都打到 22bb，可是大盲直接推的範圍裡有約五組多 TT，加到 14bb 的 TT 卻不到一組。AA 又幾乎全在 14bb 裡。這次你想碰到的牌，反而比較常用大尺寸。'
     ],chart:chart('UTG 的 JJ 和 AKo，各種選擇比棄牌多贏多少？',()=>['JJ','AKo'].flatMap(h=>[
-      [h+' 跟到 14',call(low,h)],[h+' 推到 22',gap(low,h,'RAI','F')],[h+' 跟全下',call(high,h)],
+      [h+' 跟到 14',call(low,h)],[h+' 推到 22',gap(low,h,'RAI','F')],[h+' 跟注全下',call(high,h)],
     ]),'前兩列面對 14bb，第三列面對 34bb。每手都從開池後再次輪到 UTG 的決定算起。',null,'bb')},
     {title:'UTG 棄牌，這次輪到小盲',paragraphs:[
       '先把 JJ 放回牌堆。UTG 拿一手會棄的牌，輪到已經加到 7bb 的小盲。他有 36bb，大盲最多跟到 34bb。面對 14bb，小盲約 41% 推到有效的 34bb，另外約 7% 會平跟。',
-      '直接面對 34bb，小盲約 45% 會跟。和剛才平跟加再推的比例相比，繼續打的牌少了約四個百分點。大盲把加注從 14bb 改成全下，比較常打掉的是這一家。'
+      '直接面對 34bb，小盲約 45% 會跟。和剛才平跟加再推的比例相比，繼續打的牌少了約 4%。大盲把加注從 14bb 改成全下，比較常打掉的是這一家。'
     ],chart:chart('同樣先加到 7bb，UTG 棄後，小盲怎麼回應？',reactions(lowSB,highSB),
       '只算 UTG 已經棄牌的情形。小盲推到 34bb 或跟到 34bb，都還留 2bb。',colors)},
     {title:'先只補 7bb，翻牌的空間剩多大？',paragraphs:[
@@ -134,7 +134,7 @@ const king={
     ],chart:chart('小盲只跟注，大盲加到哪裡會留下翻後決定？',()=>{
       const a=price(lowSB),b=price(highSB);
       return [['跟 14，再補',a.cost],['翻牌底池',a.final],['翻後有效',b.cost-a.cost],['跟 34，再補',b.cost],['攤牌底池',b.final]];
-    },'前面三列只算跟到 14bb，後面兩列是直接跟全下。',null,'bb')},
+    },'前面三列只算跟到 14bb，後面兩列是直接跟注全下。',null,'bb')},
     {title:'小盲哪些牌願意等翻牌？',paragraphs:[
       '小盲拿 99，起初面對 UTG 開池就有約 59% 直接推，留下約 2.49 組加到 7bb。遇到大盲加到 14bb，這裡約 1.71 組會跟，0.69 組推回去。',
       'AQs 則有約 3.86 組先加到 7bb，接著約 1.58 組平跟，2.28 組推。換成大盲直接全下，AQs 全部跟到底，99 還是有約 16% 會棄。只能跟或棄時，這兩手才拉開距離。',
@@ -143,7 +143,7 @@ const king={
       [h+' 跟 14',flat(lowSB,h)],[h+' 再推',rate(lowSB,'R34',h)],[h+' 跟 34',flat(highSB,h)],
     ]),'每手前兩列面對 14bb，第三列面對 34bb。分母只算先加到 7bb 的牌。',Array(2).fill(['call','jam','call']).flat())},
     {title:'回到大盲的 KQs，多少次兩家都棄？',paragraphs:[
-      '現在換成你在大盲拿 K♠️Q♠️。把 UTG 開池和小盲加到 7bb 的底牌配起來，剔除三家拿到同一張牌的情形。UTG 估計約 87% 會棄，兩個尺寸仍然差不到 0.02 個百分點。',
+      '現在大盲拿 K♠️Q♠️。把 UTG 開池和小盲加到 7bb 的底牌配起來，剔除三家拿到同一張牌的情形。UTG 估計約 87% 會棄，兩個尺寸仍然差不到 0.02%。',
       '再看兩家都棄牌的機率。從大盲加注時算起，加到 14bb 約有 48% 能直接贏下底池，推到 34bb 約有 52%。每一百次能多拿下三到四次，不表示一定要選全下。小盲若跟注，兩種尺寸在翻前投入的籌碼就差了 20bb。',
       '原解 KQs 加到 14bb 比棄牌多約 0.64bb，推到 34bb 多約 0.65bb。兩種打法都值得保留，這點差距比兩個尺寸各自的收益小得多。'
     ],chart:chart('固定大盲拿 KQs，估計多常能直接拿走底池？',()=>{
@@ -153,7 +153,7 @@ const king={
   ],
   transfer:'小盲面對大盲加到 14bb，99 有約 69% 會跟。把這個比例乘六組，會算出約四組跟注。漏了哪個動作？',
   resolution:'小盲最初必須先加到 7bb。只有 2.49 組 99 選這個尺寸，乘約 69% 才是約 1.71 組。',
-  rule:'冷 4bet 有兩家要過。先看開池者，再沿著他棄牌的分支看 3bet 的人還有幾種回應。',
+  rule:'冷 4b 有兩家要過。先看開池者，再沿著他棄牌的分支看 3bet 的人還有幾種回應。',
 };
 
 const opened=['response-8011-BTN-F-F-F-F-F-R2-R6p5-RAI','response-8011-CO-F-F-F-F-R2-R6-F-R32'];
@@ -162,7 +162,7 @@ const [small,button]=raised,actors=['小盲','BTN'];
 const held=(id,h='AJo')=>versus(id,h,'C');
 
 const jack={
-  id:'moved-big-last-jack',title:'大盲推不動的 AJo，換你先 3bet，怎麼還能跟全下？',
+  id:'moved-big-last-jack',title:'大盲推不動的 AJo，換你先 3bet，怎麼還能跟注全下？',
   ...deal('AsJd',[button,small,...opened],['CO','BTN','SB','32bb','34bb','冷 4bet','AJo','AJs','AQo','KJo'],
     {[small]:'ATo',[opened[0]]:'AJs',[opened[1]]:'AJs'},['cold-8011-BTN-SB',lateBTN,'s17657-BTN','s17657-CO']),
   focus:'AJo',
@@ -194,7 +194,7 @@ const jack={
     ],chart:chart('扣掉大盲的 AJo，3bet 的人會拿幾組較弱的 A 或 J 跟？',()=>[
       ['AT、A9、A8',/^A[T98]/],['KJs',/^KJs$/],['KJo 和 QJo',/^[KQ]Jo$/],
     ].flatMap(([label,re])=>raised.map((id,i)=>[actors[i]+' '+label,subset(held(id),h=>re.test(h))])),
-      '這裡只扣大盲兩張牌，按原本加注後再跟全下的比例計數。第一列和第二列含同花與不同花。',Array(6).fill('call'),' 組')},
+      '這裡只扣大盲兩張牌，按原本加注後再跟注全下的比例計數。第一列和第二列含同花與不同花。',Array(6).fill('call'),' 組')},
     {title:'比較大對子和大 A，這次誰更常有？',paragraphs:[
       '把 JJ 到 AA、AK 和 AQ 放在一起。扣掉大盲 AJo，小盲跟到底的牌裡約 31.27 組有這些牌，BTN 那邊只有約 17.13 組。',
       '先別急著說小盲比較難打。小盲全部跟注約 60.18 組，這批強牌約占 52%。BTN 總共只剩約 23.41 組，強牌卻占約 73%。同樣看到有人跟，後者更容易讓你的 AJ 只剩一張活牌，甚至中 A 也會輸踢腳。'
@@ -202,15 +202,15 @@ const jack={
       ...raised.map((id,i)=>[actors[i]+' 所有跟注',+held(id).weight.toFixed(2)]),
       ...raised.map((id,i)=>[actors[i]+' 大對子與大 A',subset(held(id),h=>/^(AA|KK|QQ|JJ|AK|AQ)/.test(h))]),
     ],'後兩列只取 JJ 以上和 AK、AQ。組數已含先 3bet 又跟注的選擇，每手只扣大盲底牌。',Array(4).fill('call'),' 組')},
-    {title:'都是被跟，AJo 差了將近七個百分點',paragraphs:[
+    {title:'都是被跟，AJo 差了將近 7%',paragraphs:[
       '只發兩家底牌，AJo 對小盲跟注範圍約有 38.34% 權益，對 BTN 只剩 31.49%。被 BTN 跟到 32bb，那次大盲投入的成本是 31bb，只能從 67.5bb 估計分回 21.26bb，約少了 9.74bb。',
       '換成 AJs，後一個數字增加到 35.14%，同樣被 BTN 跟注能多分回約 2.46bb。這是其中一種結果的改善。大盲真的選全下，還要算兩家都棄、只有 CO 跟和兩家都跟。'
-    ],chart:chart('只對 3bet 後跟全下的那一家，大盲能分到多少？',paired(raised,actors,['AJo','AJs','AQo'],
+    ],chart:chart('只對 3bet 後跟注全下的那一家，大盲能分到多少？',paired(raised,actors,['AJo','AJs','AQo'],
       (id,h)=>percent(held(id,h).eq)),
       '每手先看小盲，再看 BTN。忽略已棄牌者拿走哪些牌，這些權益只供單挑試算。')},
     {title:'最後，拿回 BTN 的 AJo',paragraphs:[
       '現在是你先加到 6bb，大盲推 32bb，CO 棄牌。你跟完爭的是兩家各 32bb，加上 CO 的 2bb、小盲的 0.5bb 和前注。再補 26bb 就能爭 67.5bb，約要 38.52% 權益。',
-      '這次你拿 AJo 面對的是大盲願意推的所有牌，包含不少同花 KJ 和 QJ。你不需要面對上一張圖那批已經挑過一次的 BTN 跟注牌。原解裡 BTN 的 AJo 約 23% 先加到 6bb，留下約 2.74 組，再有 50.62% 跟全下，約 1.39 組。',
+      '這次你拿 AJo 面對的是大盲願意推的所有牌，包含不少同花 KJ 和 QJ。你不需要面對上一張圖那批已經挑過一次的 BTN 跟注牌。原解裡 BTN 的 AJo 約 23% 先加到 6bb，留下約 2.74 組，再有 50.62% 跟注全下，約 1.39 組。',
       '跟注比棄少約 0.002bb，混合比例可能受收斂誤差影響。實戰若你很少看到大盲推 KJs 或 QJs，這是值得優先重新考慮的邊緣跟注。'
     ],chart:chart('原本 3bet 的人，最後要補多少、爭多少？',()=>[button,small].flatMap(id=>[
       [nodes[id].actor+' 再補',price(id).cost],[nodes[id].actor+' 最後底池',price(id).final],
@@ -242,12 +242,12 @@ const kicker={
     },'小盲最後那 2bb 沒進底池。你不必有一半勝率，才能跟這次全下。',null,'bb')},
     {title:'先前有幾組 KJs 會加到 14bb？',paragraphs:[
       '倒回你第一次看到小盲加到 7bb。KQs 四組有約 52% 加到 14bb，另有約 48% 直接推。能走到眼前這一步的約有 2.08 組。',
-      'KJs 卻有約 97.5% 一開始就棄牌，只有 2.48% 加到 14bb，合計約 0.10 組。接下來看到的跟注率，分母就只剩這麼一點。不能因為這次比價接近，就先把四組 KJs 都拿來冷 4bet。'
+      'KJs 卻有約 97.5% 一開始就棄牌，只有 2.48% 加到 14bb，合計約 0.10 組。接下來看到的跟注率，分母就只剩這麼一點。不能因為這次比價接近，就先把四組 KJs 都拿來冷 4b。'
     ],chart:chart('UTG 開、小盲加到 7bb，大盲有多常加到 14bb？',rows(kickers,h=>rate(opening(low),'R14',h)),
       '這是大盲第一次自願投入的決定。沒有加到 14bb，就不會碰到後面這次推。',Array(4).fill('raise'))},
     {title:'KJs 在最後一關只跟約一成',paragraphs:[
       '小盲推回來，原解裡大盲整體有約 99.48% 會跟。KQs 全跟，A5s 和不同花 AQ 也全跟。KJs 卻只跟 10.33%，大約 0.10 組再乘一成，剩約 0.01 組。',
-      '這是為什麼一手牌幾乎都棄，對整體比例卻只有半個百分點的影響。反過來，只看到整體幾乎都跟，也很容易漏掉這一手。'
+      '這是為什麼一手牌幾乎都棄，對整體比例卻只有 0.5% 的影響。反過來，只看到整體幾乎都跟，也很容易漏掉這一手。'
     ],chart:chart('只看先加到 14bb 的牌，小盲再推時大盲多常跟？',rows(kickers,h=>flat(last,h)),
       '每列都以這手牌原本加到 14bb 的組數為分母。',Array(4).fill('call'))},
     {title:'一張 Q 和一張 J，分別拿走哪三組？',paragraphs:[
@@ -257,22 +257,23 @@ const kicker={
       ['JJ','QQ'].map(pair=>[h+' 對 '+pair,subset(afterPush(h),k=>k===pair)])),
       '先按小盲加到 7bb 的比例折算，再算推到 34bb 的部分。只扣大盲兩張牌。',Array(4).fill('jam'),' 組')},
     {title:'同樣遇到 JJ，兩張高牌值多少？',paragraphs:[
-      'KQs 遇到 JJ，K 和 Q 都比對方的口袋對子大，算進順子、同花和平分底池，約有 46.27% 權益。KJs 遇到 JJ，只有 K 比對方大，中 J 還可能送對方一副暗三條，權益只剩約 35.60%。',
-      '換成 QQ，兩手都只有 K 比對方大，差距縮到約三個百分點。你拿 KQs，恰好讓比較好追的 JJ 留得多，難追的 QQ 留得少。'
+      'KQs 遇到 JJ，K 和 Q 都比對方的口袋對大，算進順子、同花和平分底池，約有 46.27% 權益。KJs 遇到 JJ，只有 K 比對方大，中 J 還可能送對方一副暗三條，權益只剩約 35.60%。',
+      '換成 QQ，兩手都只有 K 比對方大，差距縮到約 3%。你拿 KQs，恰好讓比較好追的 JJ 留得多，難追的 QQ 留得少。'
     ],chart:chart('只對小盲的 JJ 或 QQ，兩組同花 K 各有多少權益？',()=>['JJ','QQ'].flatMap(pair=>
       kickers.slice(0,2).map(h=>[h+' 對 '+pair,percent(afterPush(h).kept.find(a=>a.name===pair).eq)])),
       '每列限定對手只有該種對子，按合法花色平均，沒有還原其他人的棄牌。')},
     {title:'把 AA、KK 和其他全下牌都加回來',paragraphs:[
       '只拿 JJ 和 QQ 解釋，還漏了小盲的 AA、KK、AK 和其他牌。這次可以直接用原解倒算。大盲跟注如果多賺 1.25bb，代表平均從 71bb 拿回 21.25bb，約占 29.93%。',
-      'KQs 過了 28.17% 這條線，KJs 只有約 27.98%。看起來差不到兩個百分點，卻已經分到跟和棄的兩邊。A♠️5♠️ 又比 KQs 高，光是小盲全下的 AA，就從約 5.41 組減到約 2.71 組。'
+      'KQs 過了 28.17% 這條線，KJs 只有約 27.98%。看起來差不到 2%，卻已經分到跟和棄的兩邊。A♠️5♠️ 又比 KQs 高，光是小盲全下的 AA，就從約 5.41 組減到約 2.71 組。'
     ],chart:chart('按原解的跟棄差倒算，大盲平均分回多少底池？',()=>[
       ['打平',hurdle(last)],...rows(kickers,h=>share(last,h))(),
     ],'只剩跟注或棄牌，兩人攤牌。把跟注相對棄牌的 EV 加回 20bb，再除以 71bb。')},
     {title:'現在跟能賺 2bb，前面就該加注嗎？',paragraphs:[
       'A5s 現在跟比棄多約 2.04bb，倒回第一次選擇，加到 14bb 卻只比當時就棄牌多約 0.006bb。你現在已經加到 14bb，跟注只需補 20bb。最初那次加注還得面對 UTG 和小盲的其他回應。',
-      '這兩次的 EV 不能相加。實戰若已經走到最後，KQs 跟下去明顯比較好。KJs 跟注少約 0.14bb，只要小盲稍微改變推牌，這個接近打平的決定就值得重算。'
-    ],chart:chart('第一次加到 14bb、最後跟全下，各比當時就棄牌多贏多少？',()=>kickers.flatMap(h=>[
-      [h+' 加到 14',gap(opening(low),h,'R14','F')],[h+' 跟全下',call(last,h)],
+      '這兩次的 EV 不能相加。實戰若已經走到最後，KQs 跟下去明顯比較好。KJs 跟注少約 0.14bb，只要小盲稍微改變推牌，這個接近打平的決定就值得重算。',
+      'AKo 最後一次跟注能多賺約 9.16bb，卻不常出現。大盲最初拿 AKo 約 99.2% 直接推，十二組裡只剩約 0.09 組會加到 14bb，才有後面再補 20bb 的決定。'
+    ],chart:chart('第一次加到 14bb、最後跟注全下，各比當時就棄牌多贏多少？',()=>kickers.flatMap(h=>[
+      [h+' 加到 14',gap(opening(low),h,'R14','F')],[h+' 跟注全下',call(last,h)],
     ]),'第一列和第二列站在不同的決定點，各自以當時的棄牌為基準。',null,'bb')},
   ],
   rule:'越接近打平，越值得把對方的大對子分開數。擋住三組 QQ，和擋住三組 JJ，對你能追上的牌有不同影響。',

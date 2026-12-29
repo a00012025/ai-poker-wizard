@@ -125,7 +125,7 @@ function duel(t,state){
         <strong>${fmt(p,metric)}</strong><small>${unit(metric)}</small></div></div>`;
   });
   return `<section class="risk-card">
-    <h3>${metric==='rp'?'打光時，比 Chip EV 多需要多少勝率？':'輸掉的獎金期望是贏到的幾倍？'}</h3>
+    <h3>${metric==='rp'?'打光時，比 Chip EV 多需要多少勝率？':'輸掉的獎金 EV 是贏到的幾倍？'}</h3>
     <div class="risk-both">${sides[0]}<button type="button" data-reverse aria-label="交換視角" title="交換視角">⇄</button>${sides[1]}</div>
     <p>${exposure(t,h,v)}其他六家裡，最短的有 ${short}bb。</p>
     <small>先忽略盲注和死錢。${short<Math.min(a,b)?'若這家短碼先出局，兩人都有機會多拿一階獎金。':''}</small>
@@ -174,7 +174,7 @@ function lesson(final,t){
 
 function explanation(){
   return `<details class="risk-extra" data-panel="guide"><summary>怎麼讀風險溢價和泡泡係數？</summary>
-    <p>ICM 用各家籌碼估算獎金期望。泡泡係數（Bubble factor，BF）是打光輸掉的獎金期望除以贏到的獎金期望。風險溢價（Risk premium，RP）是跟 Chip EV 相比，打平所需勝率的差額。</p>
+    <p>ICM 用各家籌碼估算獎金 EV。泡泡係數（Bubble factor，BF）是打光輸掉的獎金 EV 除以贏到的獎金 EV。風險溢價（Risk premium，RP）是跟 Chip EV 相比，打平所需勝率的差額。</p>
     <p>假設等額對賭、沒有死錢，輸了損失 2，贏了只多 1，BF 就是 2。打平要贏 2 ÷ 3，約 66.7%，比 50% 多 16.7%。實際底池有盲注，也可能還有人沒表態，不能直接把 RP 加到每一次跟注的底池賠率上。</p>
     <a href="#icm-price">看三人算例 →</a></details>`;
 }

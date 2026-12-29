@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
@@ -47,7 +48,7 @@ test('each UTG and BB lesson loads the quoted decision and physical cards at the
       assert.equal(nodes[bb].actor,'BB');
       assert.equal(nodes[reply].actor,'UTG');
     }
-    const md=studyText('/study/lesson/'+l.id);
+    const md=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(md.includes('/study/'+l.approachStudy));
     for(const s of l.sections){
       const c=s.chart;

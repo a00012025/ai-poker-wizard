@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {library} from './study/catalog.js';
@@ -32,7 +33,7 @@ test('the core comparison uses the lesson hand and exact street without moving t
     assert.deepEqual(primary.map(p=>p.step),['chip','250','180','160','152']);
     assert.deepEqual(current.node.stacks,nodes[start].stacks);
     for(const id of [target,control])assert.ok(l.nodeIds.includes(id),id);
-    const md=studyText('/study/lesson/'+l.id);
+    const md=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(md.includes('/study/'+settings.approachStudy));
     for(const {chart} of l.sections)assert.ok(chart.insight&&md.includes(chart.insight),chart.label);
   }
@@ -104,7 +105,7 @@ test('the JTs squeeze comparison includes the BTN call on both trees and contras
     assert.ok(l.nodeIds.includes(id));
   }
   assert.deepEqual(values('squeeze',/JTs.*34bb/),[100,21,0,99.7]);
-  assert.ok(studyText('/study/lesson/'+l.id).includes('/study/'+l.thirdStudy));
+  assert.ok(studyText('/study/lesson/'+exampleId(l.id)).includes('/study/'+l.thirdStudy));
 });
 
 test('A5s starts with nearly equal limp frequencies but faces a different raise on the second decision',()=>{

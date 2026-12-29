@@ -1,3 +1,4 @@
+import {postflopFrequency} from './postcombo.js';
 import {rangeMix} from './hand-matrix.js';
 import {classes,ranks} from './hand-classes.js';
 import {actionColor} from './action-colors.js';
@@ -12,19 +13,20 @@ export function postGrid(node,key,rank){
   const buttons=classes.map(name=>{
     const h=node.hands[name];
     if(!h)return `<i data-absent aria-hidden="true"></i>`;
-    const i=h.freq.indexOf(Math.max(...h.freq));
-    const text=node.actions.flatMap((a,j)=>h.freq[j]>0?[actionLabel(a,node)+' '+pct(h.freq[j])]:[]).join('、');
+    const freq=postflopFrequency(node,name);
+    const i=freq.indexOf(Math.max(...freq));
+    const text=node.actions.flatMap((a,j)=>freq[j]>0?[actionLabel(a,node)+' '+pct(freq[j])]:[]).join('、');
     const label=`${name} · ${text} · 加權 ${+h.reach.toFixed(3)} 組`;
     const fold=node.actions[i].code==='F'?' data-fold':'';
     return `<button type="button" data-hand="${name}"${fold}
       style="--ink:${colors[i]}" tabindex="${name===key?0:-1}"
-      aria-label="${label}" title="${label}" aria-pressed="${name===key}">${name}${rangeMix(h.freq,colors)}</button>`;
+      aria-label="${label}" title="${label}" aria-pressed="${name===key}">${name}${rangeMix(freq,colors)}</button>`;
   }).join('');
   const select=`<label class="rank-filter">比較點數<select aria-label="比較含指定點數的手牌和全範圍" data-post-rank>
     ${options.map(r=>`<option value="${r}" ${active===r?'selected':''}>含 ${r} 的牌 · ${reach.filter(h=>h.includes(r)).length} 種</option>`).join('')}
   </select></label>`;
-  return `<div class="ev-head">${node.actor} 到這裡還有哪些牌？</div>
-    <small>收錄 ${reach.length} 種手牌，按到達組合數加權。底色看最高頻行動，色條看混合比例。斜線格缺少樣本。</small>
+  return `<div class="ev-head">${node.actor} 翻後範圍圖</div>
+    <small>收錄 ${reach.length} 種手牌。各格只計到達權重至少 0.5% 的花色，按權重取平均。斜線格缺少明細，全範圍頻率仍包含未列出的牌。</small>
     <div class="ev-legend">${legend}</div>${select}
     <div class="post-tendency" aria-live="polite">${tendency(node,active)}</div>
     <div class="ev-hands ev-matrix post-grid hand-matrix range-actions" role="group" aria-label="${node.actor} 翻後手牌範圍">${buttons}</div>`;

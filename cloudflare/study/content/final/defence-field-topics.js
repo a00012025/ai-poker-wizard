@@ -19,9 +19,9 @@ export const finalDefenceTopics=[
     name:'盲戰再加注，最後還要跟多少？',
     summary:'從 K9s 對小盲的第一次加注開始，遇到少見的 35bb 全下先數組合，最後比較大盲只放 1bb 和已經放了 11.5bb 的兩次全下。'},
   {key:rareButton.id,list:[rareButton,aceFour,tenSuited,twoPrices],
-    name:'按鈕和大盲，推到多少才要攤牌？',
-    summary:'先從 AJo 辨認是誰先推，再比較 A4o 對兩種 4bet 的選擇。按鈕剩 20bb 時，回頭數出大盲的 ATs 和 99，最後用 A6o 檢查阻擋效果。'},
+    name:'BTN 和大盲，推到多少才要攤牌？',
+    summary:'先從 AJo 辨認是誰先推，再比較 A4o 對兩種 4bet 的選擇。BTN 剩 20bb 時，回頭數出大盲的 ATs 和 99，最後用 A6o 檢查阻擋效果。'},
   {key:squeezeSevens.id,list:[squeezeSevens,betweenBlinds,tensAgain],
     name:'小盲再加注，還有誰能動？',
-    summary:'小盲推 10bb，先站到大盲看 77，再跟著 TT 走過按鈕和兩盲的兩種加注。最後比較 UTG 推 22bb 和 30bb，小盲哪些手該跟到底。'},
+    summary:'小盲推 10bb，先站到大盲看 77，再跟著 TT 走過 BTN 和兩盲的兩種加注。最後比較 UTG 推 22bb 和 30bb，小盲哪些手該跟到底。'},
 ];

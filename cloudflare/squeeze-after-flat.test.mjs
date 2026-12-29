@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -21,7 +22,7 @@ function lesson(slug,first,cards){
     assert.equal(replay(rows[i]).next,nodes[key].actor);
     assert.ok(nodes[key].hands[controls.examples[i]]?.reach>0,key);
   }
-  const markdown=studyText('/study/lesson/'+item.id);
+  const markdown=studyText('/study/lesson/'+exampleId(item.id));
   assert.ok(markdown.includes(item.rule));
   const html=readingPage(item).replace(/<[^>]+>/g,'');
   assert.doesNotMatch(html,/\b(?:NaN|undefined|Infinity)\b/);

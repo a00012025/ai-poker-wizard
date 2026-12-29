@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {articleById} from './study/catalog.js';
+import {articleById} from './study/course/library.js';
 import nodes from './study/data.js';
 import matchups from './study/matchups.json' with {type:'json'};
 import spreads from './study/report-spread.json' with {type:'json'};

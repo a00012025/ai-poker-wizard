@@ -17,7 +17,7 @@ const laterExamples={
 
 function example(lesson){
   const {nodeIds=[],replyStudy}=lesson;
-  const later=laterExamples[lesson.id];
+  const later=laterExamples[(lesson.sourceId??lesson.id)];
   const id=replyStudy?.id||later?.id||nodeIds[0];
   const n=nodes[id];
   if(n?.street!=='turn')return;
@@ -67,7 +67,7 @@ export function turnContext(lesson){
   const peer=rows=>rows.some(r=>r!==current&&lesson.nodeIds.includes(r.id));
   const axes=[['line',byRoute],['card',byTurn]];
   if(peer(byTurn)&&!peer(byRoute))axes.reverse();
-  const follow=lesson.id?.startsWith('branch-turn-');
+  const follow=(lesson.sourceId??lesson.id)?.startsWith('branch-turn-');
   const pinned=lesson.turnAgainst;
   if(pinned&&!lesson.nodeIds.includes(pinned))return;
   for(const [axis,rows] of axes){

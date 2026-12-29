@@ -32,7 +32,7 @@ export const aceOff=fieldLesson('ace-off','AsJd',aceTables,['CO','UTG+1','LJ','H
     ],chart:chart('假設翻牌 A❤️7🔷2☘️，前兩家至少一家有 AK 或 AQ 的機會',()=>
       aceTables.flatMap(t=>[['AJo','AsJd'],['AJs','AsJs']].map(([name,cards])=>
         [t.label+' '+name,share(t,cards+'Ah7d2c',better)])),
-      '扣除了自己與兩家互撞的牌，忽略其他玩家的棄牌。兩種 AJ 同桌最多只差 0.05 個百分點，不能只靠這批頂對解釋它們的 EV 差距。')},
+      '扣除了自己與兩家互撞的牌，忽略其他玩家的棄牌。兩種 AJ 同桌最多只差 0.05%，不能只靠這批頂對解釋它們的 EV 差。')},
     {title:'同花的好處，在哪種翻牌會看見？',paragraphs:[
       '把翻牌換成 A❤️7♠️2♠️，對手還是 A☘️Q☘️。你拿 A♠️J♠️，有頂對也能追最大同花。轉牌若是 4♠️，已經反超。拿 A♠️J🔷 則只有四張黑桃，仍輸踢腳。',
       '看完整打法，第一桌的 AJs 無論平跟或擠壓都多約 0.825bb。最後一桌加注多約 1.02bb，平跟也多約 1.017bb。四桌都不再需要棄牌。'
@@ -61,7 +61,7 @@ export const kingQueen=fieldLesson('king-queen','KsQs',kings,['LJ','HJ','BTN','J
     {title:'三桌都能先跟，只有一桌完全不用',paragraphs:[
       '在 BTN 拿 KQs，60bb 有 53% 平跟、29% 擠到 8.2bb、18% 直接推。80bb 擠到 9.2bb 的比例升到 61.2%，其餘平跟。100bb 乾脆每次加到 8.5bb。',
       '比較 80 和 100bb，籌碼增加，加注金額卻減少。如果後面兩盲棄牌，LJ 棄、HJ 跟，80bb 兩人爭 23.2bb，還有 70.8bb。100bb 則爭 21.8bb，還有 91.5bb。'
-    ],chart:chart('LJ 開、HJ 跟，BTN 拿 KQs 加到各桌較小尺寸的比例',()=>frequency(kings,'KQs'),
+    ],chart:chart('LJ 開池、HJ 平跟，BTN 拿 KQs 有多常 squeeze 後保留籌碼？',()=>frequency(kings,'KQs'),
       '在剛才的單挑底池，三桌都是 BTN 最後行動。這裡的底池大小只對應剛才假設留下 HJ 的情形。','raise')},
     {title:'80bb 已經不推，可是推還能賺',paragraphs:[
       '60bb 推比棄牌多約 0.768bb，略低於加到 8.2bb 的 0.772bb，和平跟的 0.773bb。這點落差可能受求解收斂影響，不必追著千分之幾個盲挑動作。',
@@ -73,7 +73,7 @@ export const kingQueen=fieldLesson('king-queen','KsQs',kings,['LJ','HJ','BTN','J
       '把可能壓住你頂對的 AK 和 AQ 也放進來。以兩家開池、平跟的範圍配對，扣掉你與彼此拿走的牌。只看這一批牌，至少一家拿到的機會隨深度略為增加。'
     ],chart:chart('你拿 KQs，LJ 或 HJ 至少一家拿 QQ 以上、AK 或 AQ 的機會',()=>
       kings.map(t=>[t.depth+'bb',share(t,'KsQs',[...better,'AA','KK','QQ'])]),
-      '沒有算兩盲和其他棄牌資訊，沒假設這些牌都跟全下。這個比例變動不到 2 個百分點，不能直接拿來解釋推的整段 EV。')},
+      '沒有算兩盲和其他棄牌資訊，沒假設這些牌都跟注全下。這個比例變動不到 2%，不能直接拿來解釋推的整段 EV。')},
     {title:'留到翻後，翻出最大順有機會被平分',paragraphs:[
       '假設你只跟，兩盲棄牌，翻牌 J❤️T🔷9☘️。你的 K♠️Q♠️ 現在是最大順，HJ 若拿 K☘️Q☘️ 也有最大順。同一個底池不一定能全部拿走。',
       '扣掉你的兩張牌，還有三組 KQs 和六組 KQo 能發。HJ 拿 KQs 在 60bb 每次平跟，到了 100bb 還有 75.5% 平跟。兩個深度都可能碰到剛才那手 K☘️Q☘️。',

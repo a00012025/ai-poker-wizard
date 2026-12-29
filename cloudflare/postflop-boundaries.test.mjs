@@ -110,3 +110,17 @@ test('BB calling a BTN shove on 765 uses direct all-ins only, excluding smaller 
   assert.deepEqual(lesson.sections[3]?.chart.rows,[ak,...others].map((v,i)=>[boardText(cards[i]),round(v.equity()*100,1)]));
   assert.deepEqual([lesson.spectrum,lesson.sections.find(s=>s.followCombo)?.followCombo],[triple,'Ks8s']);
 });
+
+test('BB 3bet 之後在 765 下注 4.5bb，AK 面對 BTN 全下會跟，88 希望沒梅花的 AK 跟注',()=>{
+  const id=triple+'-vs-RAI';
+  assert.equal(nodes[id]?.actor,'BB');
+  assert.deepEqual(raw[id].actions,['F','C']);
+  const ak=range(id).filter(r=>handClass(r.combo).startsWith('AK'));
+  assert.equal(ak.length,16);
+  assert.ok(ak.every(r=>r.rate('C')>.99));
+  const call=17.3,pot=61.5;
+  const hand=ak.find(r=>r.combo==='AsKh');
+  assert.equal(round(hand.ev('C')-hand.ev('F'),2),1.27);
+  const value=showdownRates('7d6c5c','8s8h',['AsKh','AcKc']).map(eq=>round(eq*pot-21.8,2));
+  assert.ok(value[0]>pot-call-21.8 && value[1]<pot-call-21.8);
+});

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {bundleSite} from "./bundle-site.mjs";
-import {library,core} from './study/catalog.js';
+import {articleById,core} from './study/course/library.js';
+const library=Array.from(articleById.values(),entry=>entry.lesson);
 import {matching} from './study/learning.js';
 import {census} from './study/coverage.js';
 import {bookDepths,openingID} from './study/opening-book.js';
@@ -114,7 +115,7 @@ test('search index matches the public lessons and joint spot filters without dow
   assert.equal(response.status,200);
   assert.match(response.headers.get('content-type'),/application\/json/);
   const data=await response.json();
-  const visible=library.filter(l=>!l.source);
+  const visible=library.filter(l=>articleById.get(l.id).kind!=='history');
   assert.deepEqual(data.lessons.filter(l=>l.core).map(l=>l.id),visible.filter(l=>core.includes(l)).map(l=>l.id));
   assert.deepEqual(data.positions,Object.values(nodes)[0].positions);
   assert.deepEqual(data.depths,[...new Set(Object.values(nodes).map(n=>n.depth))].sort((a,b)=>a-b));
@@ -208,7 +209,8 @@ test('each shipped replay omits hand EVs and carries the right opening ladder or
     remaining.splice(remaining.indexOf(first),1);
     assert.deepEqual(rest,remaining,l.id);
     if(l.stageRange){
-      assert.doesNotMatch(page,/<details\b/,l.id);
+      // The reference list may collapse. All the teaching material and grids must stay visible.
+      assert.doesNotMatch(page,/<details\b(?! class="case-index">)/,l.id);
       assert.equal(rows,undefined,l.id);
       assert.deepEqual(preload.panels,{},l.id);
       const {seat,index,books}=stageRange;
@@ -220,16 +222,20 @@ test('each shipped replay omits hand EVs and carries the right opening ladder or
       }
       continue;
     }
-    assert.deepEqual(rows.map(replay),nodeIds.map(id=>replay(nodes[id])),l.id);
-    assert.ok(rows.every(n=>!n.hands),l.id);
+    if(l.hideReplay){
+      assert.equal(rows,undefined,l.id);
+      assert.equal(articleById.get(l.id).kind,'history');
+    }else{
+      assert.deepEqual(rows.map(replay),nodeIds.map(id=>replay(nodes[id])),l.id);
+      assert.ok(rows.every(n=>!n.hands),l.id);
+    }
     const pairs=l.sections.flatMap(s=>s.openingPair?[s.openingPair]:[]);
     assert.equal(openingPairs?.length??0,pairs.length,l.id);
     pairs.forEach((p,i)=>checkPair(p,openingPairs[i]));
-    if(pairs.length&&!l.openingStudy&&l.id!=='core-rfi'){
+    if(!l.openingStudy&&(l.sourceId??l.id)!=='core-rfi'){
       assert.equal(opening,undefined,l.id);
       continue;
     }
-    if(l.topic!=='rfi'&&!l.openingStudy)continue;
     assert.ok(opening,l.id);
     const positions=l.openingStudy?[l.openingStudy.seat]:nodes['c30-UTG'].positions.slice(0,-1);
     const replayNodes=openingState(l,opening).nodes;
@@ -250,7 +256,7 @@ test('each shipped replay omits hand EVs and carries the right opening ladder or
   }
 });
 
-test("a shared article URL serves its question, chart numbers and reasoning without executing scripts",async()=>{
+test("a shared review URL serves the original hand, chart numbers and reasoning without executing scripts",async()=>{
   const index=await (await open('/llms.txt')).text();
   assert.ok(index.includes('https://ai-poker-wizard.app/study/lesson/two-pair.md'));
   const doc=await open('/study/lesson/two-pair.md?private=secret-marker');
@@ -263,9 +269,25 @@ test("a shared article URL serves its question, chart numbers and reasoning with
   assert.ok(html.includes('62s')&&html.includes("0.379bb")&&html.includes('rel="alternate"'));
   const map=await (await open('/study')).text();
   const state=JSON.parse(map.match(/id="reader-data">([^<]+)<\/script>/)[1]);
-  assert.ok(map.match(/<details class="policy">([\s\S]+?)<\/details>/)[1].includes('href="https://ai-poker-wizard.app/study/lesson/two-pair"'));
+  assert.ok(map.match(/<noscript><nav aria-label="完整主課目錄">([\s\S]+?)<\/nav><\/noscript>/)[1].includes('href="https://ai-poker-wizard.app/study/lesson/two-pair"'));
   assert.ok(!Object.hasOwn(state,'doc'),'the full index must not travel a second time inside the reader state');
   assert.equal((await open('/study/lesson/constructor')).status,404);
+});
+test('script-free lesson pages link to the full article, course index and related lessons',async()=>{
+  const destinations=[
+    ['core-turn-bc','core-turn-xrc'],
+    ['case-branch-turn-seven-king','branch-turn-seven-king#part-4'],
+    ['two-pair','donk']
+  ];
+  for(const [id,related] of destinations){
+    const path='/study/lesson/'+id;
+    const html=await (await open(path)).text();
+    const navigation=[...html.matchAll(/<noscript>([\s\S]*?)<\/noscript>/g)].map(match=>match[1]).join('');
+    const hrefs=[...navigation.matchAll(/<a\b[^>]* href="([^"]+)"/g)].map(match=>match[1]);
+    for(const target of [path+'.md','/study','/study.md'])assert.ok(hrefs.includes(target),id+' → '+target);
+    assert.ok(html.includes('href="/study/lesson/'+related+'"'),id+' → '+related);
+    assert.match((await open(path+'.md')).headers.get('content-type'),/text\/markdown/);
+  }
 });
 test("a selected spot can be read as markdown with fold and call equity context, ignoring unexpected parameters",async()=>{
   const doc=await open('/study/spot/d30-CO-SB-2/66.md');
@@ -307,7 +329,10 @@ test('a family article includes the matching BB report and embedded equity data'
   const res=await open('/study/lesson/family-mono.md');
   assert.equal(res.status,200);
   const doc=await res.text();
-  assert.ok(doc.includes('/flop/30/BTN/ip/families/mono/bet')&&doc.includes('/equity/'));
+  assert.ok(doc.includes('/flop/30/BTN/ip/families/mono/bet')&&doc.includes('equity')&&doc.includes('13×13'));
+  const example='/study/lesson/case-family-mono.md';
+  assert.ok(doc.includes(example));
+  assert.ok((await (await open(example)).text()).includes('/equity/'));
   const links=[...doc.matchAll(/\/study\/(flop\/[^)]+)\.md\)/g)].map(m=>m[1]);
   assert.deepEqual(links,['flop/30/BTN/ip/families/mono/bet']);
   assert.ok(doc.includes('/study/index/flops.md'));
@@ -355,9 +380,12 @@ test('a reader can see the lesson figures, actual table, previous and next pages
   const html=await (await open('/study/lesson/core-icm-squeeze')).text();
   assert.match(html,/<figure[^>]*class="chart"/);
   assert.match(html,/<[^>]*class="table-scene"/);
-  assert.match(html,/class="next-read" href="\/study\/lesson\/core-bubble-middle-pairs"/);
+  assert.match(html,/class="next-read" href="\/study\/lesson\/core-icm-bvb-preflop"/);
+  assert.ok(html.includes('href="/study/lesson/core-icm-threebet"'));
   const last=await (await open('/study/lesson/core-bubble-sevens')).text();
-  assert.match(last,/class="next-read" href="\/study\/lesson\/core-icm-bvb-preflop"/);
+  assert.match(last,/class="next-read" href="\/study\/lesson\/core-bubble-middle-pairs"/);
+  const guide=await (await open('/study/lesson/core-bubble-middle-pairs')).text();
+  assert.ok(guide.includes('href="/study/lesson/core-bubble-sevens"'));
   assert.ok(html.includes('SB')&&html.includes('BTN 跟注'));
 });
 

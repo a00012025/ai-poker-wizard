@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -68,7 +69,7 @@ test('the Markdown links select the actual actor, exact combo and corresponding 
   ]){
     const l=lesson(key);
     const {controls:{spectrum}}=lessonStudy(l);
-    const text=studyText('/study/lesson/'+l.id);
+    const text=studyText('/study/lesson/'+exampleId(l.id));
     assert.equal(spectrum[0],spot);
     assert.equal(spectrum[4],nodes[spot].actor==='BB'?'1':'0');
     assert.equal(spectrum[5],suitDecision(spot,combo).combo);

@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {equityPath} from './study/equity-lines.js';
@@ -96,6 +97,6 @@ test('the pairing chapter opens on the hand the author explains and links out to
     assert.equal(combo,l.dealStudy.combo);
     assert.equal(price,l.replyStudy?.id,l.id);
     const link=equityPath(id,key,cut,mode,side,combo,price);
-    assert.ok(link&&studyText('/study/lesson/'+l.id).includes('/'+link+')'),l.id);
+    assert.ok(link&&studyText('/study/lesson/'+exampleId(l.id)).includes('/'+link+')'),l.id);
   }
 });

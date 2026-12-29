@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import selectedFlops from './study/selected-flops.json' with {type:'json'};
 import charts from './study/equity.json' with {type:'json'};
 import reports from './study/flops-data.json' with {type:'json'};
 import matches from './study/matchups.json' with {type:'json'};
@@ -77,7 +78,10 @@ for(const [axis,role,hand,combo] of [['board','ip','QQ','QsQc'],['spot','oop','9
     const selected=charts['c30-BTN-7d6c5c'];
     let count=0;
     for(const [id,scene] of Object.entries(charts)){
-      const visible=scene.board.length===6&&scene.line[1]===(role==='ip'?'X':'')&&
+      // An extra single-board example (e.g. HJ vs BTN 3bet at 50bb)
+      // shares the physical flop, but has no row in the full 13-board study.
+      const visible=!Object.hasOwn(selectedFlops,id)&&scene.board.length===6&&
+        scene.line[1]===(role==='ip'?'X':'')&&
         (axis==='board'?scene.board===selected.board:
           scene.depth===selected.depth&&scene.line[0]===selected.line[0]);
       if(visible){count++;continue}

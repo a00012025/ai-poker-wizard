@@ -1,6 +1,7 @@
 import nodes from './data.js';
 import {replyEquity,replyPercent} from './reply-equity.js';
 import {replySizes} from './reply-sizes.js';
+import {weightPercent} from './equity-note.js';
 import {actionLabel,frequencyText} from './evidence.js';
 import {boardText,inlineCards} from './notation.js';
 import {orderedPlayers} from './equity-lines.js';
@@ -16,7 +17,7 @@ function responseFor(menu){
   const denied=fold.mass?fold.share*(1-fold.equity):0;
   const raises=nodes[id].actions.filter(a=>a.code.startsWith('R'));
   const jamOnly=raises.length>0&&raises.every(a=>a.jam||a.code==='RAI');
-  return {...response,move,shove:jam,jamOnly,rate,denied};
+  return {...response,move,shove:jam,jamOnly,rate,denied,priced:menu.priced};
 }
 
 export function replyFlow(id,seat,combo,requested=''){
@@ -48,8 +49,14 @@ function sample(r){
 const caveat=r=>r.shove?'面對全下只剩跟注或棄牌。跟注後直接發完公共牌，這時的勝率還要配合投入的籌碼和最後的底池，才能換算成 EV。':
   '這裡假設發完公共牌直接攤牌。實戰還有後續下注和棄牌的可能，不能把這個數字直接當成下注的 EV。';
 function cutoff(r){
-  if(r.keptShare>=.99||r.keptEquity==null)return '';
-  return '如果只納入到達權重至少 0.5% 的組合，扣掉手上的牌後，只會留下 '+r.actor+' 原有權重的 '+
+  let note='';
+  if(r.priced){
+    const rows=charts[r.id].players[r.hero].rows;
+    const [, ,weight]=rows.find(([cards])=>cards===r.combo);
+    note=r.hero+' 選擇這個尺寸後，'+boardText(r.combo)+' 的到達權重只有 '+weightPercent(weight)+'，低於 0.005 組。';
+  }
+  if(r.keptShare>=.99||r.keptEquity==null)return note;
+  return note+'如果只納入到達權重至少 0.5% 的組合，扣掉手上的牌後，只會留下 '+r.actor+' 原有權重的 '+
     frequencyText(r.keptShare)+'，算出來的勝率是 '+frequencyText(r.keptEquity)+'。把低頻組合也算回來，'+r.hero+' 的勝率才是 '+frequencyText(r.total.equity)+'。';
 }
 function conclusion(r){

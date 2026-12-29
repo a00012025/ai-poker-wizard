@@ -36,6 +36,7 @@ export const tableStyle=`
 .pocket b:first-child{transform:rotate(-6deg)}
 .pocket b:last-child{transform:rotate(5deg)}
 .pocket{gap:5px}
+.snapshot{scroll-margin-block:10px}
 .snapshot:has(.hero-holding){padding-bottom:clamp(46px,10cqi,54px)}
 .hero-holding{position:absolute;top:100%;left:50%;translate:-50%;pointer-events:none}
 .hero-holding .fx-cards{gap:3px;padding:0}

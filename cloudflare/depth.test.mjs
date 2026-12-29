@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
+import approachDepths from './study/approach-depths.json' with {type:'json'};
 import finalActions from './study/final-actions.json' with {type:'json'};
 import fields from './study/field-tables.json' with {type:'json'};
 import matchups from './study/matchups.json' with {type:'json'};
@@ -11,8 +12,9 @@ test("unopened nonblind seats use no-limp trees, preserving flat calls and SB li
     const opener=n.line[0].split('-').findIndex(a=>a.startsWith('R')||a==='C');
     if(opener===6 || opener===-1&&n.actor==='SB')continue;
     if(n.mode==='ChipEV'&&n.depth>=8&&n.depth<=25){
-      if(new Set(n.stacks).size===1&&!Object.hasOwn(fields,id)&&!Object.hasOwn(finalActions,id))assert.equal(n.gametype,'MTTMRonlyGeneral',id);
-      else assert.equal(n.gametype,'MTTGeneral_8m',id);
+      const singleSize=[fields,finalActions,approachDepths].some(book=>Object.hasOwn(book,id));
+      const asymmetric=new Set(n.stacks).size>1;
+      assert.equal(n.gametype,singleSize||asymmetric?'MTTGeneral_8m':'MTTMRonlyGeneral',id);
     }
     if(opener===-1)assert.ok(!n.actions.some(a=>a.code==='C'&&a.freq>0),id);
     else if(n.actions.some(a=>a.code==='C'&&a.freq>0))hasFlat=true;

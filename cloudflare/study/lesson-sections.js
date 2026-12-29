@@ -73,7 +73,7 @@ const outlines={
 };
 
 export function sectionsOf(unit){
-  const outline=outlines[unit.key];
+  const outline=unit.list.length>1&&outlines[unit.key];
   if(!outline)return [{list:unit.list}];
   const starts=outline.map(([key])=>unit.list.findIndex(l=>l.id==='core-'+key));
   return outline.map(([key,label,title],i)=>{

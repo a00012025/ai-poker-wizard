@@ -49,7 +49,7 @@ export const wheel=lesson('wheel','As4s',[lj,utg,pair,'c10-LJ','c10-UTG',middle,
     step('兩家合起來，有多常至少一家拿到 AA？',[
       '剛才分開看，HJ 的平跟裡 AA 約占 2.565 除以 20.01，也就是 12.82%。把 LJ 開到 2bb 的範圍放回來，HJ 拿 AA 的估計比例反而降到 10.37%。原因是他不能拿走已在 LJ 手裡的牌。',
       '例如你拿 A♠️4♠️，LJ 拿 A❤️A🔷，就只剩一張 A☘️，HJ 不可能再拿 AA。把所有不撞牌的搭配按 LJ 開池、HJ 跟注的比例加權，估計 LJ 拿 AA 占 8.87%。兩件事不會同時發生，合計約 19.24%。',
-      '換成你拿 2♠️2🔷，四張 A 都還在。LJ 拿 A❤️A🔷，HJ 就可能拿 A♠️A☘️。這時把兩家各自有 AA 的比例相加，還要減掉兩人同時拿 AA 的約 0.77%，才是至少一家有 AA 的機率。',
+      '改拿 2♠️2🔷，四張 A 都還在。LJ 拿 A❤️A🔷，HJ 就可能拿 A♠️A☘️。這時把兩家各自有 AA 的比例相加，還要減掉兩人同時拿 AA 的約 0.77%，才是至少一家有 AA 的機率。',
     ],'LJ 開、HJ 跟到 2bb，換 CO 的手牌，兩家有多常拿 AA？',()=>[['A4s','As4s'],['22','2s2d']].flatMap(([label,hero])=>{
       const v=holdingShares(middle,hero,h=>h==='AA');
       return [[label+'，LJ',percent(v.opener)],[label+'，HJ',percent(v.response)],[label+'，至少一家',percent(v.either)]];
@@ -97,7 +97,7 @@ export const aceJack=lesson('ace-jack','AdJh',[early,first,lojack,later,single,b
       '換成 AJo，這次即使 BTN 跟，推仍比平跟多 0.28bb。剛才在 10bb 學到的比較方式可以照用，動作卻必須重算。',
     ],'14bb 的 LJ 開到 2bb，BTN 有沒有平跟，小盲該選推還是跟？',()=>[[single,'BTN 棄'],[later,'BTN 跟']].flatMap(([id,p])=>
       ['KJs','QJs'].map(h=>[p+' '+h,gap(id,h,'RAI','C')])),
-    '這張圖改成推減跟。正值表示推更好，負值表示跟更好。QJs 遇 BTN 跟，差距只剩 0.008bb。'),
+    '這張圖以平跟為基準，正值代表推更賺，負值代表平跟更賺。BTN 先跟時，拿 QJs 兩個動作只差 0.008bb。'),
     step('跟進來的 BTN 會有幾組 AA？',[
       'BTN 面對 LJ 的 2bb，拿 AA 全部跟，KK 全部推。小盲拿 KJs 一張 A 都沒擋，BTN 可以有六組 AA。拿 AJo 只剩三組，拿 AA 則剩一組。',
       '不只 AA 變少，其他含 A 的平跟也會減少。把整段平跟都扣完牌，三種情況下 AA 各占約 15.50%、8.64%、3.17%。這些差異幫你理解兩手面對的風險，還不足以直接算出推牌的 EV，因為 LJ 和大盲也在場。',

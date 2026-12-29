@@ -167,13 +167,16 @@ test("on the turn the frequency of a second barrel does not imply the frequency 
 });
 
 test("each Threads figure is reachable in the printed article and its Markdown copy",async()=>{
-  const {neighbors}=await import("./study/catalog.js");
+  const {articleById}=await import("./study/course/library.js");
   const {readingPage}=await import("./study/reader.js");
   const {studyText}=await import("./study/documents.js");
-  for(const lesson of stories){
-    const html=readingPage(lesson,neighbors(lesson)),md=studyText("/study/lesson/"+lesson.id);
+  for(const old of stories){
+    const entry=articleById.get(old.id),{lesson}=entry;
+    assert.equal(entry.kind,"history");
+    const html=readingPage(lesson,entry),md=studyText("/study/lesson/"+lesson.id);
     const charts=lesson.sections.flatMap(s=>s.chart||[]);
-    assert.equal(html.match(/<figure\b/g)?.length,charts.length,lesson.id);
+    assert.equal(html.match(/<figure\b/g)?.length,charts.length+lesson.sections.filter(s=>s.range).length+lesson.sections.filter(s=>s.comparison).length,lesson.id);
+    for(const {chart} of old.sections.filter(s=>s.chart))assert.ok(charts.some(c=>c.label===chart.label),old.id);
     assert.ok(charts.every(chart=>md.includes(chart.label)&&md.includes(chart.insight)),lesson.id);
     assert.ok(html.includes(lesson.source)&&md.includes(lesson.source),lesson.id);
   }

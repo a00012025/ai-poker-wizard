@@ -79,8 +79,8 @@ function comparison(n,hand,rows,pick){
   let summary=`拿 ${hand} 時，${action} ${rate(selected.freq)}，${other} ${rate(alternative.freq)}。${margin}。`;
   if(mixed&&delta===0)summary+='兩種打法都會用到這手牌。';
   if(common.loss>0){
-    summary+=n.board?'最高頻行動和最高平均 EV 不同，合併花色與解算收斂誤差都可能影響結果。':
-      '最高頻行動和最高 EV 不同，差距可能來自解算收斂誤差。';
+    summary+=n.board?'最常用的打法和最高平均 EV 不同，合併花色與解算收斂誤差都可能影響結果。':
+      '最常用的打法和最高 EV 不同，差距可能來自解算收斂誤差。';
   }
   return summary;
 }
@@ -123,7 +123,7 @@ function lesson(n,key){
     if(kind.next.length)return {tip:`只看點數，${key} 目前是${kind.made}，下一張出 ${kind.next.join(' 或 ')} 可以成順。若同時完成對手的同花或更大順子，這張牌就未必能讓你贏。`};
   }
   const pair=boundary(n,key);
-  if(pair?.local){
+  if(pair){
     const peer=pair.keys[1];
     const name=actionLabel(pair.action,n);
     const [a,b]=pair.freq;
@@ -160,7 +160,7 @@ export function treeText(parts){
     potText(n),
     '每一站都從當下行動者的範圍另選示例牌。路徑記錄的是行動，無法從示例牌還原對手底牌。',
     '## 如何走到這裡',historyText(n),trail(id),
-    '## '+n.actor+' 拿 '+hand+' 怎麼打？',comparison(n,hand,rows,pick)];
+    '## '+n.actor+' 拿 '+hand+' 的行動頻率與 EV',comparison(n,hand,rows,pick)];
   const note=thinRange(n)+weightNote(n)+weightNote(n,hand);
   if(note)text.push(note);
   const {peer,tip}=lesson(n,hand);
@@ -205,7 +205,7 @@ function branchList(id,pick){
   const lead=!moves.length?'這條線的解庫資料到這裡。'+(prior?'可以回上一步，換一條線比較。':'可以換個開池位置。'):
     missing?`沒有收錄${actionLabel(selected,n)}後的決策。也可以觀察下列分支，換到下一位玩家的角度。`:
     '選一條已收錄的路線，手牌會切換成下一位玩家的示例牌。';
-  return `<div class="tree-next-head"><h2>${moves.length?'下一步換誰行動？':'這條線的最後一個決策'}</h2>
+  return `<div class="tree-next-head"><h2>${moves.length?'後續行動與決策位置':'這條線的最後一個決策'}</h2>
       ${prior?`<button data-go="${prior}">← 回到 ${nodes[prior].actor}</button>`:''}</div>
     <p>${lead}</p>
     ${choices.join('')}

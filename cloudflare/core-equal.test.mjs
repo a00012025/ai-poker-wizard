@@ -42,7 +42,7 @@ test('A9o crosses break-even one seat before opening purely, distinct from the f
 });
 
 test('short opens distinguish a range jam frequency from the chip value of jamming 22',()=>{
-  assert.deepEqual(values('short_rfi','BTN 直接推的比例'),[37.6,23.5,14,5,0]);
+  assert.deepEqual(values('short_rfi','棄牌到 BTN，直接推的比例'),[37.6,23.5,14,5,0]);
   assert.deepEqual(values('short_rfi','22'),[.689,.488,.394,.142,-.312]);
   assert.deepEqual(nodes['c17-BB-BTN'].hands['76s'].freq,[0,1,0,0]);
   assert.deepEqual(nodes['d17-BTN-BB-2jam'].hands['76s'].freq,[1,0]);

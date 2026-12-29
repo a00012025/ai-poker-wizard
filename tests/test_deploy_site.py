@@ -281,3 +281,31 @@ def test_only_complete_listed_tool_directories_are_published(parts):
     del assets[path + ".html"]
     with pytest.raises(ValueError):
         deploy_site._check_assets(assets)
+
+
+def test_public_cases_are_reachable_only_through_a_listed_guide(parts):
+    assets = parts["assets"]
+    case = "/study/lesson/case-BB+1"
+    assets[case + ".html"] = "比較 5.2bb 和 7.9bb"
+    assets[case + ".md"] = f"[回到主課](https://ai-poker-wizard.app{LESSON}.md)"
+    with pytest.raises(ValueError):
+        deploy_site._check_assets(assets)
+    assets[LESSON + ".md"] += f"\n[牌例](https://ai-poker-wizard.app{case}.md)"
+    deploy_site._check_assets(assets)
+    for ext in (".md", ".html"):
+        missing = assets.pop(case + ext)
+        with pytest.raises(ValueError):
+            deploy_site._check_assets(assets)
+        assets[case + ext] = missing
+    assets[LESSON + ".md"] += "\n[不可發佈](https://ai-poker-wizard.app/study/lesson/../private.md)"
+    with pytest.raises(ValueError):
+        deploy_site._check_assets(assets)
+
+
+def test_guide_can_link_to_its_own_interactive_version_but_not_admit_unlisted_pages(parts):
+    assets = parts["assets"]
+    assets[LESSON + ".md"] += f"\n[互動文章](https://ai-poker-wizard.app{LESSON})"
+    deploy_site._check_assets(assets)
+    assets[LESSON + ".md"] += "\n[其他](https://ai-poker-wizard.app/study/lesson/other)"
+    with pytest.raises(ValueError, match="lesson index"):
+        deploy_site._check_assets(assets)

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import nodes from "./study/nodes.json" with {type:"json"};
 import duels from "./study/duels.json" with {type:"json"};
 import sq from "./study/squeeze.json" with {type:"json"};
+import actions from "./study/lesson-actions.json" with {type:"json"};
 import {squeeze} from "./study/content/preflop/squeeze.js";
 
 const all = {...nodes,...duels,...sq};
@@ -28,9 +29,10 @@ test("squeeze branches preserve the parent game, reachable code and actor order"
 
 test("squeeze lessons include depth, both blinds and tournament controls", () => {
   const examples = new Set(squeeze.flatMap(l=>l.nodeIds));
-  for (const key of examples) assert.ok(all[key],key);
+  const replay = {...actions,...all};
+  for (const key of examples) assert.ok(replay[key],key);
   for (const key of ["sq20-LJ-HJ-BTN","sq50-LJ-HJ-BTN","sq30-CO-BTN-SB","sq30-CO-BTN-BB",
-    "sqi25a-BTN-SB-BB","sqp25-BTN-SB-BB"]) assert.ok(examples.has(key),key);
+    "sqi25a-BTN-SB-BB","sqp25-BTN-SB-BB","course-sq30-lj-call-hj"]) assert.ok(examples.has(key),key);
 });
 
 test("relative EV comparisons use the best available alternative in the same decision", () => {

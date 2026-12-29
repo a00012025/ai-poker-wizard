@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleById} from './study/catalog.js';
@@ -21,7 +22,7 @@ function study(slug,depth,pot,role,family,hand){
   const {nodeIds,examples}=readerData(l).lesson;
   assert.deepEqual([nodes[nodeIds[0]].actor,examples[0]],[report[role].actor,hand]);
   for(let i=0;i<nodeIds.length;i++)assert.ok(nodes[nodeIds[i]].hands[examples[i]],nodeIds[i]);
-  const html=readingPage(l),md=studyText('/study/lesson/'+l.id);
+  const html=readingPage(l),md=studyText('/study/lesson/'+exampleId(l.id));
   assert.ok(md.includes('/report/'+depth+'/'+pot+'/SB/BB/'+role+'/'+family));
   assert.doesNotMatch(html+md,/NaN|undefined|\[object Object\]/);
   assert.doesNotMatch(html.replace(/<[^>]+>/g,'')+md.replace(/\]\(https?:[^)]+\)/g,''),/F-F-F/);
@@ -160,7 +161,7 @@ function paired(slug,depth,pot,role,family,hand,price,a,b){
   assert.equal(l.matchup.spread,'matched');
   assert.deepEqual([d.arrivals.price,d.peer.board,d.item.board],[price,a,b]);
   assert.ok(d.arrivals.rows.find(r=>r[0]===hand)?.[role==='oop'?1:2]>0);
-  const md=studyText('/study/lesson/'+l.id);
+  const md=studyText('/study/lesson/'+exampleId(l.id));
   for(const x of [a,b])assert.ok(md.includes(boardText(x)));
   return l;
 }

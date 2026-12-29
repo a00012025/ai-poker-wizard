@@ -17,7 +17,7 @@ function label(seat){
   const action=seat.action;
   if(!action)return seat.behind+'bb';
   if(action.code==='C')return (action.verb==='limp'?'補到':'跟到')+seat.paid+'bb';
-  if(action.jam)return '全下'+seat.paid+'bb';
+  if(action.jam)return (seat.behind>0?'推到':'全下')+seat.paid+'bb';
   return action.verb;
 }
 const note=(node,opening)=>opening?'點座位試試看':new Set(node.stacks).size===1?'起始每家 '+node.depth+'bb':'各家後手';

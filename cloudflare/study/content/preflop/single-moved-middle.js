@@ -10,7 +10,7 @@ const queenJack=moved('queen-jack','QhJs',[twelve[2],twelve[0],twelve[1],twelve[
   feedback:'少賺約 0.00023bb，連千分之一個大盲都不到。這次更該小心的是把 QJo 和 T9s 一起推，或一起棄掉。',
   sections:[
     step('從 LJ 往前找，QJo 是從哪裡開始能開的？',[
-      '四桌都拿 12bb。先看 UTG 與 UTG+1，兩桌是同一批籌碼換位。第一桌你先說話，兩盲只有 4bb 和 6bb。第二桌先由 6bb 的 UTG 棄牌，兩盲卻有 8bb 和 16bb。',
+      '四桌都拿 12bb。先看 UTG 與 UTG+1，兩桌是同一批籌碼換位。第一桌你在 UTG，兩盲只有 4bb 和 6bb。第二桌先由 6bb 的 UTG 棄牌，兩盲卻有 8bb 和 16bb。',
       'QJo 從幾乎打平、直接棄牌，變成約 69% 開到 2bb，但兩桌開池的收益只差 0.00176bb。到 LJ，開到 2bb 的比例再提高到約 91%，EV 卻沒跟著提高。'
     ],'QJo 開到 2bb，比棄牌多賺多少',()=>compare(twelve,['QJo'],raise),
     'BTN 面對 18bb 和 53bb 的兩盲，開到 2bb 仍能多賺約 0.477bb。這桌的 QJo 一定值得參與。'),
@@ -37,7 +37,7 @@ const queenJack=moved('queen-jack','QhJs',[twelve[2],twelve[0],twelve[1],twelve[
   ],
   transfer:'回到 LJ，你把 QJo 和 T9s 全改成只開到 2bb。哪一手損失比較大？',
   resolution:'T9s 會少賺約 0.040bb。QJo 本來就主要這樣開。反過來，全改成推會讓 QJo 少賺約 0.019bb。',
-  rule:'同花連張和不同花大牌先看會被誰壓制，再看兩個尺寸差多少。別用開到 2bb 的頻率替全下排強弱。',
+  rule:'同花連張和 offsuit broadway 先看會被誰壓制，再看兩個尺寸差多少。別用開到 2bb 的頻率替全下排強弱。',
 });
 
 const aces=[seat(8034,'UTG'),seat(8040,'LJ'),seat(8064,'CO')];
@@ -109,13 +109,14 @@ const kingJack=moved('king-jack','KsJs',[front[2],front[3],front[0],front[1],...
     ],'LJ 拿 KJs，推比開到 2bb 多賺多少',()=>compare(jacks,['KJs'],extra),
     '每列先寫你的碼量，再寫大盲的碼量。兩邊的單位都是 bb。自己最短的 15bb 那桌，反而開到 2bb 最有優勢。'),
     step('把 K 換成 Q，能沿用嗎？',[
-      '15bb 的 LJ，身後五家至少都有 20bb，兩種同花大牌都留在 2bb。到了你有 18bb 的那桌，五家只剩 14、2、16、4、6bb，兩種牌都推到 16bb。',
+      '15bb 的 LJ，身後五家至少都有 20bb，兩種 suited broadway 都留在 2bb。到了你有 18bb 的那桌，五家只剩 14、2、16、4、6bb，兩種牌都推到 16bb。',
       '試著再降成 JTs。這次在 18bb 那桌，全下反而少賺約 0.004bb，只有約 5.5% 推。15bb 那桌卻推到約 71%，只是兩種尺寸僅差 0.00002bb。前兩手的規律到了第三手就不穩。'
     ],'LJ 拿 QJs 推，比開到 2bb 多賺多少',()=>compare(jacks,['QJs'],extra),
     'KJs 和 QJs 在五桌的差額方向都相同。JTs 則要重看。'),
     step('對手拿 AQo，最想碰到哪批全下？',[
       '假設 HJ 拿 AQo 看見你推。先扣掉 AQo 會擋掉的組合，將你每種牌的剩餘組數乘上全下頻率。15bb 那桌大約只剩 22.31 組，另外兩桌都有約 92 組。',
-      '少到 22 組，對方反而比較喜歡。像 AQo 較怕的 AKo，在 18bb 那桌約有五組會推，15bb 那桌連一組也不到。再加上 HJ 在 15bb 那桌能跟滿，在你有 18bb 那桌只剩 14bb 也不能跟滿。權益和跟注的價格得分開算。'
+      '少到 22 組，對方反而比較喜歡。像 AQo 較怕的 AKo，在 18bb 那桌約有五組會推，15bb 那桌連一組也不到。再加上 HJ 在 15bb 那桌能跟滿，在你有 18bb 那桌只剩 14bb 也不能跟滿。權益和跟注的價格得分開算。',
+      '以 LJ 有 18bb 那桌來算。LJ 加到 16bb，HJ 只有 14bb。假設只有 HJ 跟注，沒被跟到的 2bb 退回。兩家各放 14bb，加兩盲和前注共 30.5bb，HJ 需要約 45.9% equity。坐在 HJ 做決定時，身後還有四家，這個數字只適用於最後形成單挑的情況。'
     ],'假設只有 HJ 拿 AQo 跟注，他對 LJ 全下範圍的單挑權益',()=>compare(jacks.slice(2),[],s=>percent(versus(s.id,'AQo',s.jam).eq)),
     '每對不同手牌模擬 25 萬次，平手均分。只看兩家底牌，未計前兩家和後面各家棄牌的資訊，沒有推定 HJ 一定會跟。','%'),
   ],

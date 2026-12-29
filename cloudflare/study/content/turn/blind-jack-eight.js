@@ -64,7 +64,7 @@ const heartTen=dealLesson(blind,held,[...twoFlops,...eights,opening,half],{
       'T8 實際上幾乎都過牌。這裡固定小盲對半池的策略，只換大盲的手牌，看看哪些兩對因此消失。',' 組',['call','call','call','raise','raise','raise']),
     {...step('小盲也有 T 時，才看得出 K 的另一個用途',[
       '固定小盲拿 Q❤️T🔷。你拿 AT 或 T8，轉牌的 J 高順輸給小盲的 Q 高順。河牌來 Q，你也有了 Q 高順，兩家平分。假設你拿的是 K🔷T❤️，河牌一樣發 Q，這次你可以用 9、T、J、Q、K 獨贏。',
-      '小盲手上拿走了一張 Q，兩種結果都只剩三張補牌。三張都能贏，平均分到 6.82%。三張只能平分，就只剩 3.41%。',
+      '小盲拿走一張 Q，兩次都只剩三張 Q。三張都能獨贏，equity 是 6.82%。三張都只能平分，equity 就只剩 3.41%。',
       '接著把對手換成 K☘️T☘️。大盲拿 KT，四十四張河牌都平分。拿 AT 或 T8，原本平分的底池遇到四張 Q 就要全部讓給對手。'
     ],'對上小盲的 QT 和 KT，三手順子各有多少底池權益？',()=>
       opponents(otherTens,heartTens),
@@ -102,11 +102,12 @@ const sixLead=dealLesson(lead,leadTens[0],[...twoFlops,...afterEight,eights[1],f
   id:'blind-jack-six-lead',title:'T6 和 T9 都有 87% 勝率，為什麼只有 T6 幾乎每次都領打？',
   tags:[...tag,'T6s','T9o','領打','阻擋效應'],
   replyStudy:{id:facingLead,combo:leadTens[0]},
+  focusByNode:{[twoFlops[1]]:'99',[afterEight[0]]:'99',[facingLead]:'99'},
   intro:'30bb 盲戰。你在小盲拿 T❤️6❤️ limp，大盲加到 3.5bb，你跟注。翻牌 J❤️9🔷7☘️，你過牌跟注 2bb，轉牌發 8♠️。底池 12bb，兩家各剩 24.5bb。',
   question:'這張 8 讓你拿到 J 高順。現在換成 T❤️9☘️，你還是 J 高順。如果想向兩對和三條拿價值，哪一手比較適合自己先打？',
   feedback:'大盲拿到 T，除非另一張是 Q，否則目前跟你一樣大。打半池想讓比較弱的牌跟注，先看剩下那些沒拿 T 的牌。',
   sections:[
-    step('兩手牌的勝率只差 0.04 個百分點',[
+    step('兩手牌的勝率只差 0.04%',[
       '小盲整體有 87% 過牌，領打半池的頻率只有 13% 左右。拿到 T❤️6❤️ 卻幾乎每次都打 6bb。T❤️9☘️ 多數時候會跟著其他牌一起過牌。',
       '如果只看兩手牌對大盲整個範圍的勝率，幾乎看不出差別。接下來把大盲的牌分開來看。'
     ],'兩手順子對大盲整體的勝率，以及小盲領打半池的頻率',()=>[

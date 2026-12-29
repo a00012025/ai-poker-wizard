@@ -231,7 +231,6 @@ def _thin_reply(solution, decision):
 def _suit_decisions(node, solution, players):
     """One lazy JSON table per actor. Never expose blocked or unreached rows."""
     seat = node["actor"]
-    player = _player_info(solution, seat)
     actions = solution["action_solutions"]
     codes = [a["action"]["code"] for a in actions]
     if not codes or len(set(codes)) != len(codes):
@@ -241,8 +240,21 @@ def _suit_decisions(node, solution, players):
     if any(len(a[k]) != 1326 for a in actions for k in ("strategy", "evs")):
         raise ValueError("Unexpected suit decision dimensions")
 
+    return {
+        "actor": seat,
+        "depth": node["depth"],
+        "board": node["board"],
+        "line": node["line"],
+        "actions": codes,
+        "rows": _suit_records(solution, seat, players[seat]["rows"]),
+    }
+
+
+def _suit_records(solution, seat, selected):
+    player = _player_info(solution, seat)
+    actions = solution["action_solutions"]
     rows = []
-    for combo, _, _ in players[seat]["rows"]:
+    for combo, _, _ in selected:
         i = combo_index_for_hand(combo)
         freq = _strategy(actions, i)
         ev = [a["evs"][i] for a in actions]
@@ -255,14 +267,69 @@ def _suit_decisions(node, solution, players):
             [combo, player["range"][i], round(player["hand_eqs"][i] * 1000), *values]
         )
 
-    return {
-        "actor": seat,
-        "depth": node["depth"],
-        "board": node["board"],
-        "line": node["line"],
-        "actions": codes,
-        "rows": json.dumps(rows, separators=(",", ":"), allow_nan=False),
-    }
+    return json.dumps(rows, separators=(",", ":"), allow_nan=False)
+
+
+def _thin_price_source(solution, offers):
+    """Retain a parent for later replay only if an entire bet can be sub-cutoff."""
+    game = solution["game"]
+    player = _player_info(solution, game["active_position"])
+    for action in solution["action_solutions"]:
+        if action["action"]["code"] not in offers:
+            continue
+        if not any(
+            weight * action["strategy"][i] >= DISPLAY_REACH
+            for i, _, weight, _ in _legal_combos(player, game["board"])
+        ):
+            return True
+    return False
+
+
+def _add_price_lookups(prices, charts, decisions, retained):
+    """Keep the bettor's original EV for actual reply rows, never in the class grid."""
+    extra = {}
+    for key, child in prices.items():
+        parent = child["parent"]
+        if parent not in charts or key not in charts:
+            continue
+        source = decisions[parent]
+        seat = source["actor"]
+        rows = charts[key]["players"][seat]["rows"]
+        if any(percent >= DISPLAY_REACH * 100 for _, _, percent in rows):
+            continue
+        listed = {row[0] for row in charts[parent]["players"][seat]["rows"]}
+        missing = [row for row in rows if row[0] not in listed]
+        if not missing:
+            continue
+        # Only a completely thin nonacting range falls back to actual weights
+        # in player_rows. Do not infer membership from a tiny predicted reach.
+        solution = retained.get(parent)
+        street = 1 if len(source["board"]) == 6 else 2
+        line = child["line"].copy()
+        line[street], _, code = line[street].rpartition("-")
+        if (
+            solution is None
+            or seat == child["actor"]
+            or not code.startswith("R")
+            or line != source["line"]
+            or code not in source["actions"]
+            or any(source[k] != child[k] for k in ("board", "depth"))
+        ):
+            raise ValueError(f"Mismatched thin price at {key}")
+        freq = solution["action_solutions"][source["actions"].index(code)]["strategy"]
+        weights = _player_info(solution, seat)["range"]
+        for row in missing:
+            combo, _, percent = row
+            i = combo_index_for_hand(combo)
+            expected = weights[i] * freq[i]
+            if not 0 < expected <= weights[i] < DISPLAY_REACH or not math.isclose(
+                expected, percent / 100, rel_tol=0, abs_tol=1e-10
+            ):
+                raise ValueError(f"Different reach at {key} {combo}")
+            extra.setdefault(parent, {})[combo] = row
+    for parent, rows in extra.items():
+        record = decisions[parent]
+        record["priced"] = _suit_records(retained[parent], record["actor"], rows.values())
 
 
 def pending_fourbets(sources, missing):
@@ -287,6 +354,11 @@ def build_equity(sources, fetch, *, missing=None):
     decisions = {}
     replies = {}
     examples = dict(_suit_examples())
+    prices = sources.get("priced-replies", {})
+    offers, retained = {}, {}
+    for child in prices.values():
+        street = 1 if len(child["board"]) == 6 else 2
+        offers.setdefault(child["parent"], set()).add(child["line"][street].split("-")[-1])
     for name, nodes in sources.items():
         selected = {k: n for k, n in nodes.items() if n["board"]}
         if name == "nodes":
@@ -301,6 +373,8 @@ def build_equity(sources, fetch, *, missing=None):
                 continue
             players = _ranges(solution)
             decisions[key] = _suit_decisions(node, solution, players)
+            if key in offers and _thin_price_source(solution, offers[key]):
+                retained[key] = solution
             codes = decisions[key]["actions"]
             if "F" in codes and "C" in codes:
                 replies[key] = _thin_reply(solution, decisions[key])
@@ -313,6 +387,7 @@ def build_equity(sources, fetch, *, missing=None):
                 charts[key]["reportedEquity"] = solution["reportedEquity"]
             if key in examples:
                 suits[key] = _suit_actions(key, full["actor"], solution, examples[key])
+    _add_price_lookups(prices, charts, decisions, retained)
     return {
         **exports,
         "equity": charts,

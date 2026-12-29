@@ -53,7 +53,7 @@ export const twoTripEights=lesson('two-trip-eights',smallPair,'98s','22',['領�
     ()=>eights.flatMap((b,i)=>[0,1,2].map(n=>[
       eightName(i)+['三條以上','加 AK','再加 AQ'][n],leadEight(b,suitedEight[1],n).equity
     ])),
-    '約 28.63% 看起來夠了，換算成跟注的期望值卻只多約 0.04bb。這兩手聽花只要偶爾選擇平跟，你就得重算。'),
+    '約 28.63% 看起來夠了，換算成跟注的 EV 卻只多約 0.04bb。這兩手聽花只要偶爾選擇平跟，你就得重算。'),
     river(['SB','LJ'],'8h8d2hAh',suitedEight[0],['Ac8c','Kc8c','Tc8c','9c8c','8c7c','2c2d'],'Qs',
       '轉 A❤️，河牌發 Q，9 踢腳能不能用？',[
         '遇到 T☘️8☘️，河牌出 Q♠️，兩人都用三張 8 配 A 和 Q，平分。換成 K☘️8☘️，對手還能把 Q 換成 K，這次你輸。',
@@ -111,7 +111,7 @@ export const nineteenStraights=lesson('nineteen-straights',run,'87s','QJs',['順
       'JT9 '+['黑桃','紅心','方塊','梅花'][j]+' 87',lowAgainstJam(1,h)
     ])],
     '對十六組 KQ，黑桃 87 只剩約 0.45% 權益。改成紅心 87，這一批就能拿到約 4.36%。'),
-    step('黑桃 87 還差不到半個百分點',[
+    step('黑桃 87 還差不到 0.5%',[
       'LJ 翻前會開 Q❤️J❤️，JT9 這手是頂對加雙頭順。如果他敢拿這一手也推，你對它約有 66% 權益。',
       '把這一組加進去，黑桃 87 的權益就超過門檻。這次輪到你問，他到底會不會拿一對兼聽順的牌打到全下。'
     ],'JT9 拿黑桃 87，LJ 額外推一組 Q❤️J❤️ 會差多少？',

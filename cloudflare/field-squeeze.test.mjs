@@ -92,6 +92,8 @@ test('the small blind adds middle suited aces to the squeeze, switching sizes at
   assert.deepEqual(neighbors,[.143,.003,-.126]);
   assert.deepEqual(history,[95.4,92.2,21.5]);
   assert.deepEqual(lesson('jack').sections[1].chart.colors,['raise','jam','raise','jam','raise','jam']);
+  const rows=lesson('jack').sections[1].chart.rows;
+  assert.deepEqual(rows.map(([label])=>label),['BTN 7.3bb','BTN 全下','SB 8.8bb','SB 全下','BB 9.3bb','BB 全下']);
 });
 
 test('about nine larger pairs give different shares of CO and BTN flats after removing both eights',()=>{
@@ -220,4 +222,24 @@ test('the two fold rates barely separate QJ from KJ but the unblocked AK changes
 test('removing ATo hurts AJo against both seats, and changing to AJs reverses the price ranking',()=>{
   assert.deepEqual(values('offsuit')[5],[44.02,41.51,55.3,53.85]);
   assert.deepEqual(values('offsuit')[6],[.09,-.31]);
+});
+
+test('同一張回應圖裡，根本沒開池的牌算零組，缺尺寸和有權重但缺明細都不能算零',async()=>{
+  const {combinations}=await import('./study/content/preflop/field-squeeze-evidence.js');
+  const noOpen='cold-8026-cold-CO';
+  assert.equal(combinations(noOpen,'R20',['AJo','KQo'],'AKo'),0);
+  assert.equal(combinations(noOpen,'R20',['QQ','AJo','KQo'],'AKo'),6);
+  assert.throws(()=>combinations(noOpen,'R9',['KQo'],'AKo'),RangeError);
+  assert.throws(()=>combinations(noOpen,'R20',['KQ'],'AKo'),RangeError);
+  assert.throws(()=>combinations('br-d40-CO-SB-2-R8.6','C',['A8s'],'AKo'),RangeError);
+});
+
+test('公開的 squeeze 連結都能回到同一位置的實際行動，只有開池和防守的 8bb JTs 仍可查單手',async()=>{
+  const {articleById,exampleId}=await import('./study/course/library.js');
+  for(const {lesson:l} of articleById.values()){
+    if(!l.squeezeStudy)continue;
+    assert.deepEqual(extraPreset(l.squeezeStudy.split('/')),{kind:'sq',id:l.nodeIds[0],hand:l.focus},l.id);
+  }
+  const entry=articleById.get(exampleId('short-flat-suited'));
+  assert.ok(articleText(entry).includes('/study/spot/d8-CO-SB-2/JTs.md'));
 });

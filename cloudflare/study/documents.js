@@ -1,3 +1,4 @@
+import {rangeText} from './course/range-data.js';
 import {lessonVideo} from './video-lesson.js';
 import {comparisonText} from './lesson-comparison.js';
 import {stageRangeText,stageMatrixText,responseText} from './opening-stages-study.js';
@@ -22,12 +23,11 @@ import {jamShiftText} from './jam-shift-study.js';
 import {threeWayText} from './three-way.js';
 import {buttonPrizeText} from './button-prize.js';
 import {openingOverlapText} from './opening-overlap-study.js';
-import {sectionsOf,unitSection} from './lesson-sections.js';
 import {lessonStudy} from './lesson-study.js';
 import {foldDetails,foldSource} from './fold-window.js';
 import {splitDetails} from './split-window.js';
 import {boardLessonText} from './board-lesson.js';
-import {readingTracks,chapters,articleById,neighbors,nextLabel,unitPosition,openingTrack} from './catalog.js';
+import {readingTracks,chapters,articleById,neighbors,nextLabel,unitPosition} from './course/library.js';
 import {directory,listing} from './directory.js';
 import {firstFlop,flopLink,flopText} from './flops.js';
 import {bookDepths,bookTitle,ladderPath,stems} from './opening-book.js';
@@ -42,25 +42,31 @@ import {historyText,boardText} from './notation.js';
 import nodes from './data.js';
 
 export function articleText(entry,study=lessonStudy(entry.lesson)){
-  const {lesson:l,number,chapter,chapterNumber,unit,previous,next,related}=entry;
-  const section=unitSection(entry);
+  const {lesson:l,number,chapter,chapterNumber,previous,next,related}=entry;
   const {turn,compare,bounty,report,controls}=study;
   const link=a=>'['+a.title+']('+base+'/lesson/'+a.id+'.md)';
   const parts=['# '+l.title,
-    ...(chapterNumber?['第 '+chapterNumber+' 章 '+chapter.name+' ／ '+unit.name+(section?' ／ '+section.title:'')+' ／ 第 '+number+' 課（'+unitPosition(entry)+'）',l.aim]:[]),
-    l.tags.join(' · '),l.intro,
+    ...(entry.parent?[
+      '相關分析　'+link(entry.parent),
+      '[對應段落　'+entry.parent.sections[entry.passage-1].title+']('+base+'/lesson/'+entry.parent.id+'#part-'+entry.passage+')'
+    ]:[]),
+    ...(chapterNumber?['第 '+chapterNumber+' 章 '+unitPosition(entry)+' ／ 第 '+number+' 課',l.aim]:[]),
+    ...(entry.kind==='advanced'?[unitPosition(entry)]:[]),
+    l.tags.map(tag=>tag==='冷 4bet'?'冷 4b':tag==='cold 4bet'?'Cold 4b':tag).join(' · '),l.intro,
     ...(l.flopLead?[l.flopLead.hero+' 視角 · '+(l.holding?boardText(l.holding)+' · ':'')+historyText(l.flopLead)]:[]),
-    '## '+l.question,l.feedback];
+    ...(l.question?['## '+l.question,l.feedback]:[])];
   if(l.stageRange)parts.push(stageRangeText(l));
-  for(const {title,paragraphs,chart,comparison,replyRange,boardLesson,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
+  let rangeIndex=0;
+  for(const {title,paragraphs,chart,range,comparison,replyRange,boardLesson,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
       if(comparison&&i===comparison.after)parts.push(comparisonText(comparison));
+      if(range&&i===(range.after??0))parts.push(rangeText(study.ranges[rangeIndex++]));
       if(replyRange&&i===replyRange.after)parts.push(responseText(study.stageRange.reply));
       if(chart&&i===(chart.after??0)){
         const details=chart.folds?foldDetails(chart.folds):[];
-        const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+displayUnit(chart.unit)+(details[k]??''));
+        const values=chart.rows.map(([label,x],k)=>'- '+label+(chart.rowUnit??'')+'　'+Number(x.toFixed(5))+displayUnit(chart.unit)+(details[k]??''));
         parts.push('### '+chart.label,chart.splits?splitDetails(chart.splits):values.join('\n'),chart.insight);
       }
       if(openingPair&&i===afterSetup(paragraphs))parts.push(openingPairText(openingPair,base));
@@ -79,23 +85,25 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     if(riverStudy)parts.push(riverText(riverStudy));
     if(boardLesson)parts.push(boardLessonText(boardLesson));
   }
-  parts.push(...(l.stageRange?['## '+l.transfer]:['## 換一個條件',l.transfer]),l.resolution,'## 帶回實戰',l.rule);
-  const video=lessonVideo(l.id);
+  if(l.transfer)parts.push(...(l.stageRange?['## '+l.transfer]:['## 換一個條件',l.transfer]),l.resolution);
+  parts.push('## 帶回實戰',l.rule);
+  const video=lessonVideo(l.sourceId??l.id);
   if(video)parts.push(video.text);
-  if(l.id==='core-bvb-preflop')parts.push(blindText(blindTree(),base));
+  if((l.sourceId??l.id)==='core-bvb-preflop')parts.push(blindText(blindTree(),base));
   if(l.family)parts.push(familyTurnGuideText(l,base));
   if(turn)parts.push('['+turn.label+']('+base+'/'+turn.path+'.md)');
   if(turn?.rangePath)parts.push('['+turn.rangeLabel+']('+base+'/'+turn.rangePath+'.md)');
-  if(l.id==='core-rfi'||l.openingStudy){
+  if((l.sourceId??l.id)==='core-rfi'||l.openingStudy){
     const {book='multi',seat,hand,depth}=l.openingStudy||{seat:'UTG',hand:l.focus,depth:30};
     const depths=bookDepths(book);
     const path=ladderPath(book,seat,depth,hand);
     parts.push('## '+bookTitle(book)+' · 從 '+depths[0]+'bb 到 '+depths.at(-1)+'bb 的行動分布',ladderText(path.split('/')),
       '[比較 '+seat+' 的 '+hand+' 在各碼量的頻率與 EV]('+base+'/'+path+'.md)');
-    if(l.id==='core-rfi')parts.push(crossText(openingState(l,{nodes,stems})),'## 分段閱讀開池策略',openingTrack.list.map(link).join('\n'),
+    if((l.sourceId??l.id)==='core-rfi')parts.push(crossText(openingState(l,{nodes,stems})),
       '### 各席位的資料',nodes[l.nodeIds[0]].positions.slice(0,-1).map(s=>'- ['+s+' 的開池頻率與尺寸]('+base+'/ladder/'+s+'/30/all.md)').join('\n'));
   }
   if(l.jamStudy)parts.push('## 跟棄分界的試算',jamText(l.jamStudy.split('/')).replace(/^#/gm,'##'));
+  if(l.exploreStages)parts.push('['+l.exploreStages.label+']('+base+'/'+l.exploreStages.path+'.md)');
   if(l.approachStudy)parts.push(l.stageRange?'[比較完整開池策略]('+base+'/'+l.approachStudy+'.md)':
     approachText(l.approachStudy.split('/')).replace(/^#/gm,'##'));
   if(l.thirdStudy)parts.push(thirdText(l.thirdStudy.split('/')).replace(/^#/gm,'##'));
@@ -125,7 +133,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   const p=l.pressurePreset;
   if(compare)parts.push('[比較其他對局與牌面的策略]('+base+'/'+compare+'.md)');
   if(l.family)parts.push(flopText(['flop','30','BTN','ip','families',l.family,'bet'],{embedded:true}));
-  const experiment=experiments[l.id];
+  const experiment=experiments[l.sourceId??l.id];
   if(experiment){
     const {title,controls:inputs,result,explain}=experiment;
     const values=inputs.map(c=>c[4]);
@@ -146,15 +154,16 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   if(previous)parts.push('上一篇　'+link(previous));
   if(next)parts.push(nextLabel(entry)+'　'+link(next));
   if(related.length)parts.push('## 進階選讀',related.map(({lesson,via})=>'- '+via+'　'+link(lesson)).join('\n'));
+  if(l.id==='core-ip-blinds')parts.push('[依十三種翻牌結構學習]('+base+'#advanced/boards)');
+  if(entry.primer)parts.push('主課　'+link(entry.primer));
+  if(entry.cases?.length)parts.push('## 相關牌例',entry.cases.map(l=>'- '+link(l)).join('\n'));
   parts.push('[互動文章]('+base+'/lesson/'+l.id+')','[學堂索引]('+base+'.md)');
   return parts.join('\n\n');
 }
 
 function unitText(unit){
-  return ['### '+unit.name,...sectionsOf(unit).flatMap(({title,list})=>[
-    ...(title?['#### '+title]:[]),
-    list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n'),
-  ])];
+  const [l]=unit.list;
+  return ['### '+unit.name,neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim];
 }
 
 export function studyText(path){

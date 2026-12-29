@@ -7,11 +7,12 @@ import {registerHooks} from 'node:module';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {bundleSite,bundleSiteModules} from './bundle-site.mjs';
 import {studyText} from './study/documents.js';
-import {library,routeByKey} from './study/catalog.js';
+import {articleById,routeByKey} from './study/course/library.js';
 import {topicData,searchData} from './study/browse.js';
 import {census} from './study/coverage.js';
 import {depths,openingID} from './study/opening-book.js';
 import nodes from './study/data.js';
+import {includeLowReach} from './study/low-reach.js';
 import {sliceStudy} from './study-slices.mjs';
 
 const parts=await bundleSiteModules();
@@ -217,7 +218,10 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
   assert.ok(spreads.length>0&&spreads.every(path=>path.startsWith('/study/assets/spread-')));
   const dir=new URL('./study/',import.meta.url);
   const files=readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b));
-  const {data,index}=sliceStudy(Object.fromEntries(files.map(f=>[f,JSON.parse(readFileSync(new URL(f,dir),'utf8'))])));
+  const tables=Object.fromEntries(files.map(f=>[f,JSON.parse(readFileSync(new URL(f,dir),'utf8'))]));
+  const excerpts=JSON.parse(readFileSync(new URL('content/preflop/rare-responses.json',dir),'utf8'));
+  tables['lesson-actions.json']=includeLowReach(tables['lesson-actions.json'],excerpts);
+  const {data,index}=sliceStudy(tables);
   const complete=createHash('sha256'),decisions=createHash('sha256'),text=createHash('sha256');
   let boardBytes=0;
   for(const [key,bounds] of Object.entries(index)){
@@ -361,7 +365,7 @@ test('program import failures do not disable rendering, reader downloads or ETag
   // while a fresh stage lesson must bypass cached scripts without its controls.
   const lesson=parts.assets['/study/lesson/approach-open-ace.html'];
   const current=lesson.match(/src="(\/study\.js\?reader=\d+)"/)?.[1];
-  const legacy=['/study.js?reader=1','/study.js?reader=2'];
+  const legacy=['/study.js?reader=1','/study.js?reader=2','/study.js?reader=3'];
   assert.ok(current&&!legacy.includes(current),current);
   for(const path of [...legacy,current])assert.equal((await open(path)).status,200,path);
   assert.equal((await open('/study')).status,200);
@@ -436,7 +440,7 @@ test('each published lesson keeps one canonical HTML page and its exact source M
   const sliceAssetKeys=Object.keys(parts.assets).filter(k=>k.startsWith('/study/assets/'));
   const codeAssetKeys=Object.keys(parts.assets).filter(k=>k.startsWith('/study/code/'));
   assert.ok(sliceAssetKeys.length>0&&codeAssetKeys.length>0);
-  assert.equal(Object.keys(parts.assets).length,7+2*directoryKeys.length+routeByKey.size+2*library.length+otherDepths.length+sliceAssetKeys.length+codeAssetKeys.length);
+  assert.equal(Object.keys(parts.assets).length,7+2*directoryKeys.length+routeByKey.size+2*articleById.size+otherDepths.length+sliceAssetKeys.length+codeAssetKeys.length);
   assert.ok(!Object.hasOwn(parts.assets,'/study/blinds/30.json'));
   for(const depth of otherDepths){
     const path='/study/blinds/'+depth+'.json';
@@ -445,7 +449,7 @@ test('each published lesson keeps one canonical HTML page and its exact source M
     assert.equal(decisions[sb].actor,'SB',path);
     for(const id of Object.keys(decisions))assert.equal(nodes[id].stacks[6],depth,id);
   }
-  for(const {id}of library){
+  for(const id of articleById.keys()){
     const url='/study/lesson/'+id,body=parts.assets[url+'.html'],doc=parts.assets[url+'.md'];
     assert.ok(doc===studyText(url),id);
     assert.ok(body.includes('href="https://ai-poker-wizard.app'+url+'"'),id);

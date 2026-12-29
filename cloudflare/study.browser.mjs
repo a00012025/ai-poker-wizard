@@ -90,8 +90,8 @@ test('the advanced directory, one topic and the source notes stay lightweight ac
   const page=await article(t,'',320);
   const downloads=watchDownloads(page);
   await page.locator('nav [href="#advanced"]').click();
-  await page.locator('.topic-rows [href="#advanced/open-micro"]').click();
-  await page.locator('.hub [data-read="open-micro"]').waitFor();
+  await page.locator('.topic-rows [href="#advanced/decisions-rfi"]').click();
+  await page.locator('.hub [data-read="core-rfi-middle"]').waitFor();
   assert.deepEqual(downloads,['/study/topics.json']);
   await page.locator('footer [href="#about"]').click();
   await page.locator('.policy summary').click();
@@ -99,11 +99,11 @@ test('the advanced directory, one topic and the source notes stay lightweight ac
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
   assert.deepEqual(downloads,['/study/topics.json']);
   await page.goBack();
-  await page.locator('.hub [data-read="open-micro"]').click();
-  await page.locator('.depth-ribbon').waitFor();
+  await page.locator('.hub [data-read="core-rfi-middle"]').click();
+  await page.locator('.decision-range').first().waitFor();
   await page.goBack();
-  await page.locator('.hub [data-read="open-micro"]').waitFor();
-  assert.ok(page.url().endsWith('/study#advanced/open-micro'));
+  await page.locator('.hub [data-read="core-rfi-middle"]').waitFor();
+  assert.ok(page.url().endsWith('/study#advanced/decisions-rfi'));
   assert.ok(downloads.every(path=>path==='/study/topics.json'));
 });
 
@@ -143,7 +143,15 @@ test('position searches put the replay first and exclude separate tables without
     assert.ok(!ids.includes(miss),query+' should exclude '+miss);
     return ids;
   }
+  await results('Eff 30bb CO vs BB A74r flop c bet','co-bb-a74-rainbow','core-rfi');
   const co=await results('30bb CO vs SB','core-open','core-rfi');
+  const count=await page.locator('#results section').evaluateAll(sections=>{
+    const examples=sections.filter(s=>s.querySelector('h2').textContent.startsWith('相關牌例'));
+    return examples.reduce((n,s)=>n+s.querySelectorAll('[data-read]').length,0);
+  });
+  assert.ok(count>0&&co.length>count);
+  const summary=await page.locator('h1 output').textContent();
+  assert.ok(summary.includes((co.length-count)+' 篇課程')&&summary.includes(count+' 則牌例'),summary);
   assert.ok(co.indexOf('core-open')<co.indexOf('core-rfi-late'));
   await results('SB 對 CO','core-defence-sb-jacks','core-board-four-jam');
   const btn=await results('BTN vs BB 3bet','post-face-bet','core-board-density');
@@ -169,13 +177,13 @@ test('a directory retry may finish in the background without replacing the curre
   await retry;
   assert.ok(await page.locator('[data-copy-article]').isDisabled(),'do not copy the loading message');
   await page.locator('nav [href="#advanced"]').click();
-  const lesson=page.locator('.topic-rows [href="#advanced/open-micro"]');
+  const lesson=page.locator('.topic-rows [href="#advanced/decisions-rfi"]');
   await lesson.waitFor();
   const received=page.waitForResponse('**/study/search.json');
   resolve();
   await (await received).finished();
   await lesson.click();
-  await page.locator('.hub [data-read="open-micro"]').waitFor();
+  await page.locator('.hub [data-read="core-rfi-middle"]').waitFor();
   await page.locator('a.find').click();
   await page.getByRole('searchbox').fill('765');
   await page.locator('#results [data-read="core-ip-blinds"]').waitFor();
@@ -315,7 +323,7 @@ test('two-digit lesson numbers do not break across lines in the desktop sidebar'
 });
 
 test('opening the hand data preserves the page position and leaves the chapter list available',async t=>{
-  const page=await article(t,'core-icm-squeeze',1024);
+  const page=await article(t,'case-core-icm-squeeze',1024);
   const heading=page.locator('.reading-title');
   const bounds=await heading.boundingBox();
   const shared=page.locator('.support[data-material="third"]');
@@ -513,7 +521,7 @@ function cardLines(cards,withMark=false){
 }
 
 test('dark prose keeps spades visible and card ranks together while retaining the requested symbols',async t=>{
-  const page=await article(t,'core-rfi',320);
+  const page=await article(t,'case-core-rfi',320);
   const hand=page.locator('.reading-title p bdi').first();
   assert.deepEqual(await hand.evaluateAll(cardLines),[{sample:'A♠️9🔷',fits:true}]);
   assert.ok(await hand.locator('.spade').evaluate(el=>getComputedStyle(el).filter!=='none'));
@@ -527,9 +535,9 @@ test('a card and the punctuation immediately following it stay together in phone
   assert.deepEqual(result.filter(row=>!row.fits),[]);
 });
 
-test('the short opening question avoids a one or two character line on a small phone',async t=>{
+test('the opening heading avoids a one or two character line on a small phone',async t=>{
   const page=await article(t,'core-turn-xrc',320);
-  assert.ok(await page.locator('.lead-in h2').evaluate(el=>{
+  assert.ok(await page.locator('.reading-title h1').evaluate(el=>{
     const range=new Range();
     range.selectNodeContents(el);
     const lines=range.getClientRects();
@@ -565,19 +573,19 @@ test('reference hubs keep a single copy control while the text catalogue remains
   assert.doesNotMatch(await page.locator('body').innerText(),/複製連結|複製給 AI|Markdown/);
 });
 
-test('all two-digit links to depth lessons stay intact beside a wrapped Chinese title',async t=>{
-  const page=await article(t,'core-rfi',320);
-  assert.equal(await page.locator('.read-depth:visible').count(),0);
-  assert.ok(await page.locator('.next-read').isVisible());
-  await page.locator('.depth-reading summary').click();
+test('two-digit article numbers stay intact beside wrapped Chinese titles in the turn directory',async t=>{
+  const page=await article(t,'',320);
+  await page.goto('https://ai-poker-wizard.app/study#advanced/decisions-turn-bc');
+  await page.locator('.hub .lesson-no').first().waitFor();
   for(const width of [320,390,768]){
     await page.setViewportSize({width,height:860});
-    const lines=await page.locator('.read-depth span').evaluateAll(nodes=>nodes.map(el=>{
+    const lines=await page.locator('.hub .lesson-no').evaluateAll(nodes=>nodes.map(el=>{
       const range=document.createRange();
       range.selectNodeContents(el);
-      return range.getClientRects().length;
+      const title=el.nextElementSibling.getBoundingClientRect();
+      return range.getClientRects().length===1&&el.getBoundingClientRect().right<title.left&&title.right<=innerWidth;
     }));
-    assert.ok(lines.length>=9 && lines.every(count=>count===1),width+'px '+lines);
+    assert.ok(lines.length>10&&lines.every(Boolean),width+'px '+lines);
   }
 });
 
@@ -612,14 +620,14 @@ test('opening comparisons follow the hand authored for each reply even after the
 });
 
 test('lesson examples follow the current node until the reader explicitly picks a hand',async t=>{
-  const page=await article(t,'core-bvb',390);
+  const page=await article(t,'case-core-bvb',390);
   await page.locator('[data-material=hands]>summary').click();
   const hand=page.locator('[data-ev-hand]'),picker=page.locator('[data-ev-node]');
   const current=async name=>{
     await page.locator('[data-material=hands] [aria-busy=true]').waitFor({state:'hidden'});
     assert.equal(await hand.inputValue(),name);
     assert.equal(await page.locator('.ev-lab [data-hand][aria-pressed=true]').getAttribute('data-hand'),name);
-    assert.match(page.url(),/lesson\/core-bvb$/);
+    assert.match(page.url(),/lesson\/case-core-bvb$/);
   };
   await current('AA');
   await picker.selectOption('1');
@@ -731,12 +739,12 @@ test('Single Size study keeps the table, featured hand and EV selection together
 });
 
 test('a rotation article opens its actual final-table pressure pair',async t=>{
-  const p=await article(t,'rotation-lojack',390);
+  const p=await article(t,'case-rotation-lojack',390);
   const panel=p.locator('[data-material=pressure]');
   await panel.locator('summary').click();
   await panel.locator('.seat-rotation').waitFor({timeout:6000});
   assert.equal(await panel.locator('[data-link^="/study/pressure/"]').first().getAttribute('data-link'),'/study/pressure/t1053/2/0');
-  assert.ok(p.url().endsWith('/study/lesson/rotation-lojack'));
+  assert.ok(p.url().endsWith('/study/lesson/case-rotation-lojack'));
 });
 
 test('opening a tool starts its menu in parallel, with no prior solver download or repeat between tools',async t=>{
@@ -833,15 +841,15 @@ test('all advanced routes and the ICM start fit above the fold, with shareable h
   const last=page.locator('#view a[href^="/study/approach/"][href*="/152/"]');
   await visible(last);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
-  await link('approach-five-ace-ten').click();
-  await page.locator('.hub [data-read="approach-five-ace-ten"]').waitFor();
+  await link('decisions-icm-open').click();
+  await page.locator('.hub [data-read="approach-even-early-queen"]').waitFor();
   await page.goBack();
   await start.waitFor();
   assert.ok(page.url().endsWith('/study#advanced/icm'));
   await page.goForward();
   await link('icm').click();
   await start.waitFor();
-  const returned=link('approach-five-ace-ten');
+  const returned=link('decisions-icm-open');
   await visible(returned);
   await page.mouse.move(0,0);
   assert.ok(await returned.evaluate(row=>document.activeElement===row&&
@@ -849,7 +857,7 @@ test('all advanced routes and the ICM start fit above the fold, with shareable h
   assert.deepEqual(downloads,['/study/topics.json']);
   await page.reload();
   await start.click();
-  await page.locator('.lesson-nav [href="#advanced/approach-open-ace"]').click();
+  await page.locator('.lesson-nav [href="#advanced/decisions-icm-rfi"]').click();
   await link('icm').click();
   await start.waitFor();
   assert.ok(downloads.every(path=>path==='/study/topics.json'),downloads);
@@ -861,25 +869,20 @@ test('all advanced routes and the ICM start fit above the fold, with shareable h
   assert.ok(page.url().endsWith('/study#advanced/icm'));
 });
 
-test('a blind battle chapter link opens its whole unit, survives Back and stays inside the lightweight reader',async t=>{
+test('the blind battle primer is the last decision of chapter one and returns to the same place',async t=>{
   const page=await article(t,'',320);
-  const unit=page.locator('.unit-links a[href="#chapter/1/bvb-preflop"]');
-  assert.equal(await unit.count(),1);
-  await unit.click();
-  const route='/study#chapter/1/bvb-preflop';
   const first=page.locator('.syllabus [data-read="core-bvb-preflop"]');
-  await first.waitFor();
-  assert.ok(!await page.locator('.syllabus [data-read="core-rfi"]').isVisible());
-  const order=await page.locator('.syllabus [data-read]:visible').evaluateAll(a=>a.map(b=>b.dataset.read));
-  assert.ok(order.length>1);
   await first.click();
   await page.waitForSelector('.reading-title');
-  assert.equal(await page.locator('.next-read').getAttribute('data-read'),order[1]);
+  assert.equal(await page.locator('.next-read').getAttribute('data-read'),'core-chip-rfi');
   await page.locator('.lesson-nav a.back').click();
-  await page.waitForURL('**'+route);
-  await first.waitFor();
-  await page.locator('.syllabus a[href="#chapter/1/rfi"]').click();
-  await page.waitForSelector('.syllabus [data-read="core-rfi"]');
+  await page.waitForURL('**/study#chapter/1/bvb-preflop');
+  await page.waitForSelector('.syllabus [data-read="core-bvb-preflop"][aria-current="location"]');
+  const bounds=await first.boundingBox();
+  assert.ok(bounds.y>=0&&bounds.y+bounds.height<=page.viewportSize().height);
+  assert.equal(await page.locator('.syllabus [data-read]').count(),7);
+  await page.locator('.syllabus [data-read="core-rfi"]').click();
+  await page.waitForSelector('.reading-title');
   await page.goBack();
   await first.waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
@@ -942,20 +945,19 @@ test('the blind lesson can rotate the hero and replay both 20bb JTo calls in the
   assert.ok(!await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/study.js'))));
 });
 
-test('unit links wrap above the list and keep each lesson clear of the site header',async t=>{
+test('each of the seven chapters lists just its primary decisions with no overlap on narrow screens',async t=>{
   const page=await article(t,'',390);
   for(const width of [390,1360,320,768]){
     await page.setViewportSize({width,height:860});
-    for(const chapter of [1,2,3,'final-table','pko',4,5]){
+    for(const [chapter,total] of [[1,7],[2,7],[3,7],['final-table',3],['pko',3],[4,8],[5,4]]){
       await page.locator('[data-chapter="'+chapter+'"]').click();
       await page.waitForSelector('[data-chapter="'+chapter+'"][aria-current]');
-      const problem=await page.locator('.unit-links').evaluate(el=>{
-        const buttons=[...el.children].map(a=>a.getBoundingClientRect());
-        const heading=el.parentElement.querySelector('.unit-lessons:not([hidden]) h3');
-        const line=heading.getBoundingClientRect().top;
-        return buttons.filter(r=>r.bottom>line||r.height>68||r.right>innerWidth).length;
-      });
-      assert.equal(problem,0,width+'px chapter '+chapter);
+      const rows=await page.locator('.decision-list [data-read]').evaluateAll(items=>items.map(el=>{
+        const r=el.getBoundingClientRect();
+        return {top:r.top,bottom:r.bottom,fits:r.left>=0&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1};
+      }));
+      assert.equal(rows.length,total);
+      assert.ok(rows.every((r,i)=>r.fits&&r.bottom>r.top&&(!i||rows[i-1].bottom<=r.top)),width+'px '+chapter);
     }
   }
 });
@@ -980,7 +982,7 @@ test('five alternative hands keep their full ranks and suits inside the button o
 });
 
 test('the turn reader can retake the same river card with a different hole card on a narrow phone',async t=>{
-  const p=await article(t,'core-turn-barrel-three',320);
+  const p=await article(t,'case-core-turn-barrel-three',320);
   const box=p.locator('.rv-lab');
   const rivers=box.locator('[data-river-card]');
   assert.equal(await rivers.count(),44);
@@ -999,7 +1001,7 @@ test('the turn reader can retake the same river card with a different hole card 
 });
 
 test('the split-pot lesson changes who contests the last chips without losing the original example',async t=>{
-  const p=await article(t,'core-chip-squeeze',320);
+  const p=await article(t,'case-core-chip-squeeze',320);
   const box=p.locator('.pots-lab');
   const result=box.locator('output');
   assert.equal(await box.locator('[data-contested]').textContent(),'90bb');
@@ -1053,26 +1055,33 @@ test('The blind range follows all 169 hands, ignores stale depth requests and re
   assert.ok(await tree.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 });
 
-test('a shared course section focuses its first decision and leaves every blind lesson available',async t=>{
+test('an old blind battle bookmark still opens the selected hand and its full explanation',async t=>{
   const page=await article(t,'',320);
-  await page.locator('.unit-links [data-unit="bvb-preflop"]').click();
-  const url='/study#chapter/1/bvb-preflop/bvb-limp-back';
-  const link=page.locator('.syllabus a[href="'+url.slice(6)+'"]');
-  assert.equal(await link.count(),1);
-  await link.focus();
-  await page.keyboard.press('Enter');
-  const start=page.locator('h4[data-start="bvb-limp-back"]');
-  await page.waitForURL('**'+url);
-  await page.waitForSelector('h4[data-start="bvb-limp-back"]:focus');
-  const top=async()=>assert.ok((await start.boundingBox()).y<120);
-  await top();
-  await page.reload();
-  await start.waitFor();
-  await top();
-  assert.ok(await page.locator('.syllabus [data-read="core-bvb-preflop"]').isVisible());
-  assert.ok(await page.locator('.syllabus [data-read="core-bvb-reopen"]').isVisible());
+  await page.goto('https://ai-poker-wizard.app/study#chapter/1/bvb-preflop/bvb-limp-back');
+  await page.waitForURL('**/study/lesson/core-bvb-limp-back');
+  const primary=page.locator('.case-back');
+  const path=await primary.getAttribute('href');
+  await primary.click();
+  await page.waitForURL('**'+path);
+  await page.locator('[data-decision-range]').first().waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
   assert.deepEqual(await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.endsWith('/study.js'))),[]);
+});
+
+test('a matching example opens its exact range paragraph without a research download',async t=>{
+  const p=await article(t,'case-core-rfi',390);
+  const link=p.locator('.case-section');
+  const path=await link.getAttribute('href');
+  await link.click();
+  await p.waitForURL('**'+path);
+  const part=p.locator(new URL(p.url()).hash);
+  const matrix=part.locator('.open-range');
+  await matrix.locator('[data-slot="A9o"][aria-pressed="true"]').waitFor();
+  assert.equal(await matrix.locator('[data-slot]').count(),169);
+  assert.match(await matrix.locator('[data-slot="A9o"]').getAttribute('aria-label'),/棄牌 100%/);
+  const y=(await part.boundingBox()).y;
+  assert.ok(y>=0&&y<140,y+'px');
+  assert.equal(await p.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.endsWith('/study.js'))),false);
 });
 
 test('jumping through the long flop curriculum keeps a shareable location and an accessible return link',async t=>{
@@ -1103,4 +1112,16 @@ test('jumping through the long flop curriculum keeps a shareable location and an
   await menu.locator('nav a').first().click();
   await heading.waitFor();
   assert.ok((await heading.boundingBox()).y<200);
+});
+
+test('窄螢幕下逐排比較 LJ 的 66 時，圖說與金額留在圖內',async t=>{
+  const page=await article(t,'six-crossing',390);
+  const chart=page.locator('figure.chart').filter({has:page.locator('figcaption').filter({hasText:/LJ.*66/})});
+  await chart.waitFor();
+  for(const width of [390,320,375,414]){
+    await page.setViewportSize({width,height:840});
+    const clipped=await chart.evaluate(figure=>[figure,figure.querySelector('figcaption')]
+      .some(el=>el.scrollWidth>el.clientWidth+1));
+    assert.equal(clipped,false,width+'px');
+  }
 });

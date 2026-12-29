@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import tables from './study/icm.json' with {type:'json'};
@@ -255,7 +256,7 @@ test('the opening replay, same-price panel and copied lesson show the same cards
   for(const [key,cards] of [['seven','TsTd'],['six','AsQs'],['twelve','AsQs'],['four','As4d']]){
     const l=article(key);
     assert.equal(l?.holding,cards);
-    const {lesson,rows}=readerData(l),html=readingPage(l),md=studyText('/study/lesson/'+l.id);
+    const {lesson,rows}=readerData(l),html=readingPage(l),md=studyText('/study/lesson/'+exampleId(l.id));
     assert.equal(lesson.holding,cards);
     assert.equal(handClass(cards),lesson.examples[0]);
     assert.equal(rows[0].actor,'BB');

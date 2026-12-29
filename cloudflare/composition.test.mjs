@@ -40,3 +40,26 @@ test('a hand missing from a 3bet decision does not display a different family as
   renderComposition(host,n,'22',()=>{});
   assert.equal(host.innerHTML.length,0);
 });
+
+test('CO facing an SB shove can only call or fold with QQ, even in the family breakdown',async()=>{
+  const {default:nodes}=await import('./study/data.js');
+  const {renderComposition}=await import('./study/composition.js');
+  const host={};
+  renderComposition(host,nodes['d30-CO-SB-3jam'],'QQ');
+  assert.match(host.innerHTML,/跟注全下/);
+  assert.match(host.innerHTML,/QQ　100\.0%/);
+  assert.doesNotMatch(host.innerHTML,/拿 QQ 全下|加注尺寸|加注詐唬|？/);
+});
+
+test('77–JJ 在 SB 加到 7.5bb 的頻率及占比使用不同分母，標籤不拼接注額',async()=>{
+  const {default:nodes}=await import('./study/data.js');
+  const {renderComposition}=await import('./study/composition.js');
+  const host={};
+  renderComposition(host,nodes['d30-CO-SB-2'],'TT');
+  assert.ok(host.innerHTML.includes('77–JJ · 加到 7.5bb'));
+  const stats=[...host.innerHTML.matchAll(/<div>([^<>]+)<strong>([\d.]+%)<\/strong>/g)];
+  assert.deepEqual(stats.map(m=>m[2]),['31.1%','8.7%']);
+  assert.match(stats[0][1],/頻率/);
+  assert.match(stats[1][1],/範圍/);
+  for(const [,label] of stats)assert.doesNotMatch(label,/bb/);
+});

@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleById} from './study/catalog.js';
@@ -15,7 +16,7 @@ function read(slug,first,actor,hand){
   assert.equal(controls.nodeIds[0],first);
   assert.equal(nodes[first].actor,actor);
   assert.equal(controls.focus,hand);
-  assert.ok(studyText('/study/lesson/'+lesson.id).includes(lesson.rule));
+  assert.ok(studyText('/study/lesson/'+exampleId(lesson.id)).includes(lesson.rule));
   return lesson.sections.map(section=>section.chart.rows.map(([,value])=>value));
 }
 

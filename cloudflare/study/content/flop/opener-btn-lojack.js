@@ -72,8 +72,8 @@ const middleKing=lesson('middle-king',[[short,'ATo','KJs'],...middleDepths.map(d
       '這張圖按不同深度的翻前權重重算攤牌，沒有假設每個深度都有這張 AK7 的逐手下注解。')}
   ],
   rule:'從 K high 換到 A high，先數開池方多了哪些強牌。接著找出跟注方原本沒配到的 A，現在有多少變成頂對，小注還能向哪些較弱牌拿價值？',
-  transfer:'如果 BTN 翻前改成把所有 ATo 都推掉，KQ7 和 AK7 的 KJ 都會更舒服嗎？',
-  resolution:'在 AK7 少面對九組頂對，KJ 的權益從 53.65% 升到 57.5%。在 KQ7，少掉的卻是十二組目前落後的 A high，KJ 的權益從 72.81% 降到 72.25%。拿掉同一手手牌，對 KJ 的影響可以完全相反。'
+  transfer:'如果 BTN 拿 ATo 在翻前一律全下，KQ7 和 AK7 的 KJ 都會更舒服嗎？',
+  resolution:'在 AK7 少面對九組頂對，KJ 的權益從 53.65% 升到 57.5%。在 KQ7，少掉的卻是十二組目前落後的 A high，KJ 的權益從 72.81% 降到 72.25%。拿掉同一手牌，對 KJ 的影響可以完全相反。'
 });
 
 const aceKing=lj(60),medium=lj(40),draw='QhJh',heartCards=['Kh8h','9h8h'];
@@ -120,7 +120,7 @@ const lowerHearts=lesson('lower-hearts',[[aceKing,'98s','QJs'],[medium,'K8s','QJ
       '每一組都乘上 BTN 翻前平跟的比重。例如 K❤️8❤️ 約算 0.91 組。','call',' 組')},
     {title:'把同一張 6❤️ 發給兩個不同的對手',paragraphs:[
       '固定 A❤️K🔷2❤️。對手拿 K❤️8❤️，現在已經一對 K，聽到的同花還比你大。Q❤️J❤️ 只有約 12% 權益。換成 9❤️8❤️，兩家都沒配對，自己卻有超過八成。',
-      '轉牌發 6❤️。對 K❤️8❤️，Q❤️J❤️ 一張能救回來的河牌都沒有。對 9❤️8❤️ 卻是百分之百的贏家。同一張 outs，結果剛好相反。',
+      '轉牌發 6❤️。對 K❤️8❤️，Q❤️J❤️ 一張能救回來的河牌都沒有。對 9❤️8❤️ 卻是百分之百的贏家。同一張紅心，結果剛好相反。',
       '如果覺得擋掉對方聽牌是好事，先想自己聽到那張牌時，最希望對方手裡是哪兩張。這裡很多較小的紅心，都有機會在自己成花時也剛好成花。'
     ],chart:chart('A❤️K🔷2❤️ 上，Q❤️J❤️ 對兩種同花 8 的權益',()=>['','6h'].flatMap(t=>
       heartCards.map(h=>[(t?'轉 6❤️':'翻牌')+' 對 '+boardText(h),showdown(boards(aceKing)[0].board+t,draw,h)])),

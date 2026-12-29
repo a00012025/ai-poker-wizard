@@ -1,3 +1,4 @@
+import {exampleId,aliases,articleById,sourceOwners} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {familyLessons} from './study/content/flop/family-lessons.js';
@@ -18,11 +19,12 @@ test('the turn path has every series and can open each article on its own observ
     const track=neighbors(lessons[0]).chapter;
     assert.deepEqual(track.list.map(x=>x.id),lessons.map(x=>x.id));
     const id=lessons[0].id;
-    assert.ok(route.includes('#advanced/'+id),id);
+    assert.ok(route.includes('#advanced/'+aliases[track.key]),id);
     for(const l of lessons){
-      assert.ok(advanced(id).includes('/study/lesson/'+l.id));
-      const page=readingPage(l,neighbors(l));
-      const doc=studyText('/study/lesson/'+l.id);
+      const parent=articleById.get(sourceOwners.get(l.id));
+      assert.ok(advanced(parent.chapter.key).includes('/study/lesson/'+parent.lesson.id),l.id);
+      const page=readingPage(articleById.get(exampleId(l.id)).lesson);
+      const doc=studyText('/study/lesson/'+exampleId(l.id));
       const [anchor,hand,,,,cards]=readerData(l).lesson.spectrum;
       assert.ok(page.includes('data-material="equity"'),l.id);
       assert.deepEqual([anchor,hand],[l.spectrum,l.focus]);
@@ -53,8 +55,8 @@ test('the turn path has every series and can open each article on its own observ
 
 test('all family recommendations lead to real lessons on that exact flop and street',()=>{
   for(const l of familyLessons){
-    const page=readingPage(l,neighbors(l));
-    const doc=studyText('/study/lesson/'+l.id);
+    const page=readingPage(articleById.get(exampleId(l.id)).lesson);
+    const doc=studyText('/study/lesson/'+exampleId(l.id));
     const html=familyTurnGuide(l);
     assert.ok(page.includes(html),l.id);
     const guide=familyTurnGuideText(l,'https://ai-poker-wizard.app/study');
@@ -62,7 +64,7 @@ test('all family recommendations lead to real lessons on that exact flop and str
     const ids=[...html.matchAll(/data-read="([^"]+)"/g)].map(m=>m[1]);
     assert.equal(new Set(ids).size,2);
     for(const id of ids){
-      const lesson=library.find(x=>x.id===id);
+      const lesson=articleById.get(id)?.lesson;
       assert.ok(lesson,id);
       const board=nodes[l.spectrum].board;
       assert.equal(nodes[lesson.spectrum].board.slice(0,6),board,id);

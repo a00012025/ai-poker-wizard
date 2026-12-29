@@ -55,7 +55,7 @@ export function denialFigure(spec,index){
   }));
   return `<figure class="hand-compare denial">
     ${flopCaption(data,data.actor+' 打多少，能讓大盲放棄多少權益？')}
-    <div role="group" aria-label="切換下注大小">${handChoices('denial-'+index,panels)}</div>
+    <div role="group" aria-label="切換下注尺寸">${handChoices('denial-'+index,panels)}</div>
     <p>整條是原有底池。淺色框的寬度代表大盲棄牌率，<b>亮色</b>是這批牌原本能分走的部分。</p>
     <p>${note}</p>
   </figure>`;
