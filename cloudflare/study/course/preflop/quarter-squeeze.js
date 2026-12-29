@@ -1,7 +1,19 @@
 import {unit,grid,figure} from './evidence.js';
+import {chart} from '../../lesson-chart.js';
 
 // UTG opens to 2.1bb and HJ flats. BB can call, squeeze to 8.1bb or jam.
 const big='x-MTTMRonlyGeneral-25.0-R2.1-F-F-C-F-F-F';
+
+// 512M deals per BB pair, mt19937_64 seeds 281268014 (88) and 281268013 (99).
+// Draw legal HJ jam × UTG flat combinations from sq25-BB-R8.1-UTG-C and its
+// replies. Weight the board and five earlier folds jointly, retaining UTG's
+// cards even when folded. For 99, HJ's AQs has mass .289096 and net +13.0173bb.
+// Columns: outcome, probability, BB pot share, pot.
+const utgReplies=[
+  ['88 · 棄其他牌',.851870,.298647,59.6],['99 · 棄其他牌',.826973,.299020,59.6],
+  ['88 · 棄 88',.002681,.152182,59.6],['99 · 棄 99',.017153,.150119,59.6],
+  ['88 · 拿 AA 跟',.145449,.173363,76.5],['99 · 拿 AA 跟',.155873,.169782,76.5]
+];
 
 export const quarterSqueeze=unit('core-squeeze',[
   {
@@ -175,7 +187,7 @@ export const quarterSqueeze=unit('core-squeeze',[
           'UTG 開到 2.1bb，HJ 平跟，大盲加到 8.1bb。UTG 跟注，HJ 再推 25bb。這時大盲拿 88 約 88% 會跟注，換成 99 卻只跟約 6%。原解裡，88 跟注比棄牌多賺 0.247bb，99 少賺 0.077bb。',
           '從 88 換成 99，多贏了 HJ 哪些牌？切到 HJ 的範圍看一下。他雖然會拿 88 和 99 平跟開池，但這次兩手都不會再推。全下的對子最小是 TT，其他只有 AQs。',
           '所以 99 和 88 一樣，落後 HJ 全下的每一手對子，也沒擋到任何一組全下。只算對 HJ 的權益，兩手都在 29% 左右。接下來還得看 UTG 拿什麼跟到 8.1bb，又會拿什麼繼續跟。',
-          '大盲拿 AQo 時，可以先看 HJ 的 AA。UTG 先棄牌，HJ 的 AA 只跟到 8.1bb，大盲拿 AQo 跟注 HJ 的全下多賺 6.45bb。UTG 先跟注，HJ 的 AA 就全部推，大盲拿 AQo 跟注反而少賺 0.28bb。'
+          '換成大盲拿 AQo，先看 HJ 把 AA 放在哪裡。UTG 棄牌時，HJ 拿 AA 每次都只跟到 8.1bb，全下範圍裡一組 AA 都沒有。大盲拿 AQo 跟注 HJ 的全下能多賺 6.45bb。UTG 先跟注，HJ 拿 AA 就每次都推，大盲拿 AQo 跟注反而少賺 0.28bb。'
         ],range:grid('大盲怎麼跟？HJ 拿什麼推？','99',{'大盲':'sq25-BB-R8.1-UTG-C-RAI','HJ':'sq25-BB-R8.1-UTG-C'}),
         chart:figure('squeeze-quarter-big-nines',2,'HJ 推回來的 12.12 組牌，約七成是 TT 以上的對子，三成是 AQs。',1)},
       {title:'換到 UTG，底池變大，77 反而要棄牌',
@@ -190,9 +202,19 @@ export const quarterSqueeze=unit('core-squeeze',[
         paragraphs:[
           'UTG 拿 99 有 28.2% 跟到 8.1bb，拿 88 只有 4.8%。你拿 9♠️9🔷，UTG 原本六種 99 只剩 9❤️9☘️。你拿 88 也會擋掉五種 88，但 UTG 本來就很少拿 88 走到這裡。',
           '這會影響兩件事。第一，大盲跟注全下以後，UTG 的 99 和 88 都會棄牌。你擋掉比較多會棄的 99，AA 一組都沒少，UTG 再跟的機會就比較高。',
-          '第二，UTG 偶爾剛好拿到剩下兩張 9，兩張都棄了。你只要跟 HJ 單挑，卻已經沒有 9 可以中 set。按各家範圍重新配牌，假設大盲在這裡跟注，拿 99 約每 58 次就遇到一次這種情況，拿 88 則約每 373 次才遇到一次。',
-          '這項獨立試算也看得到 88 比 99 好跟，但 99 算出來接近打平，沒有重現原解的 −0.077bb。實戰先確認 HJ 最小會拿哪一對推。碰到會拿 88 這樣推的對手，99 就多贏一批對子，這桌的跟注順序未必適用。'
-        ],chart:figure('squeeze-quarter-big-nines',4,'同樣擋掉五種花色組合，UTG 拿 99 和 88 跟到 8.1bb 的頻率不同，扣掉的加權組數也不同。')}
+          '第二，UTG 偶爾剛好拿到剩下兩張 9，兩張都棄了。你只要跟 HJ 單挑，卻已經沒有 9 可以中 set。按各家範圍重新配牌，假設大盲在這裡跟注，拿 99 約每 58 次就遇到一次這種情況，拿 88 則約每 373 次才遇到一次。'
+        ],chart:figure('squeeze-quarter-big-nines',4,'同樣擋掉五種花色組合，UTG 拿 99 和 88 跟到 8.1bb 的頻率不同，扣掉的加權組數也不同。')},
+      {title:'同樣是 UTG 棄牌，怎麼還會差將近 9bb？',
+        paragraphs:[
+          '固定大盲拿 99，補 16.9bb 跟注。把 UTG 棄牌的牌局分成兩組。UTG 棄掉 99 以外的牌時，大盲平均能分回 59.6bb 底池的 29.9%，跟注約賺 0.92bb。UTG 剛好棄掉另外兩張 9，大盲平均只分到約 15%，跟注反而要虧 7.95bb。',
+          '比較意外的是，連 UTG 拿 AA 跟進來，大盲都沒虧這麼多。這時還有機會中 set，三人池又有 76.5bb。大盲平均分到約 17%，跟注約虧 3.91bb。',
+          '做決定時看不到 UTG 的牌，得把每種結果的損益乘上它出現的機率。大盲拿 99，UTG 棄掉另外兩張 9 的機率約 1.7%。把這些牌局平均虧的 7.95bb 攤到每次跟注，光這一項就虧了約 0.14bb。換成 88，UTG 只有約 0.27% 會棄掉另外兩張 8，這一項只虧約 0.02bb。',
+          '把三種結果加起來，估計 88 跟注多賺 0.216bb，99 只多賺 0.016bb。這次試算和原解都看得出 88 比 99 好跟。不過 99 在原解裡跟注要虧 0.077bb，和試算相差 0.093bb，目前還無法確定原因。',
+          '那 99 靠什麼賺錢？把同一批牌局改按 HJ 的手牌來分。碰到 TT 以上的對子，大盲跟注平均虧 5.27bb。碰到 AQs，平均賺 13.02bb。大約 29% 的時候會遇到 AQs，賺的剛好夠補回碰到大對子時的損失。',
+          '實戰遇到先平跟再推的對手，先看他會不會拿 AQs 這類牌推，再看他最小會推到哪一對。要是他連 88 都會推，99 就多贏一批對子，這桌的跟注順序未必適用。'
+        ],chart:chart('大盲跟注全下，把 UTG 的三種情況分開算',()=>utgReplies.map(([label,rate,share,pot])=>
+          [label,+(rate*(pot*share-16.9)).toFixed(3)]),
+          '每列先標大盲的手牌，再標 UTG 的動作。每手模擬 5.12 億次，計入前面五家棄牌的資訊。圖上的損益都已乘上出現機率，同一手牌的三列可以直接相加。',null,'bb',2)}
     ],
     rule:'有人平跟後再全下，先看他保留了哪些大對子。多一家跟注，底池雖然變大，還得比較自己的權益掉了多少。兩手對子都打不贏對手最小的對子時，再看哪一手更常擋掉對手會棄的牌。'
   },

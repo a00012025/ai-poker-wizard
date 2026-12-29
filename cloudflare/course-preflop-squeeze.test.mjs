@@ -127,6 +127,24 @@ test('25bb HJ 平跟再推，區分 BB 的 99 與 UTG 的 77，後者兩次跟�
   assert.deepEqual([single[1],three[1]],[29.95,20.25]);
 });
 
+test('25bb，UTG 棄掉同點數的口袋對、棄其他牌或拿 AA 跟注時，大盲的損益要依機率加權',()=>{
+  const lesson=quarterSqueeze.find(l=>l.id==='squeeze-quarter-open-stays');
+  const part=lesson.sections.find(s=>s.chart?.rows.some(([name])=>name.includes('棄 99')));
+  assert.ok(part,'大盲 99 應區分 UTG 棄掉 99 和棄其他牌的損益');
+  const id='sq25-BB-R8.1-UTG-C-RAI',reply=nodes[id+'-C'];
+  assert.deepEqual(Object.keys(reply.hands).filter(h=>reply.hands[h].freq[1]>0),['AA']);
+  const {rows,unit}=part.chart;
+  assert.equal(unit,'bb');
+  // Independent 512M deal check. Order by UTG's action, then BB's pair.
+  assert.deepEqual(rows.map(([,v])=>v),[.766,.762,-.021,-.136,-.529,-.61]);
+  const net=['88','99'].map(h=>rows.filter(([label])=>label.startsWith(h))
+    .reduce((sum,[,value])=>sum+value,0));
+  assert.deepEqual(net.map(v=>+v.toFixed(3)),[.216,.016]);
+  const [fold,call]=nodes[id].hands['99'].ev;
+  assert.equal(+(call-fold).toFixed(3),-.077);
+  assert.ok(net[1]>0&&call<fold);
+});
+
 test('LJ 與 HJ 的 KQs、88 面對 BTN squeeze 全下，兩家的棄牌 EV 都要先扣除',()=>{
   const part=section('squeeze-inside-nines','sq30-LJ-HJ-BTN-jam-F','AJs');
   const pairs=['sq30-LJ-HJ-BTN-jam','sq30-LJ-HJ-BTN-jam-F'].map(id=>nodes[id]);
