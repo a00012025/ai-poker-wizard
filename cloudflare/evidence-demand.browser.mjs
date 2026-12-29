@@ -25,6 +25,21 @@ async function open(t,path){
   return {page,errors,assets};
 }
 
+test('手機點跟注頻率旁的留白也能開啟對應的手牌，不能誤點隔壁的盲位',async t=>{
+  const {page}=await open(t,'lesson/squeeze-middle-tens');
+  for(const seat of ['SB','BB']){
+    const path='/study/spot/course-sq50-UTG+1-HJ-BTN-jam-'+seat+'/AKo';
+    const cell=page.locator('td:has(>a[href="'+path+'"])');
+    await cell.scrollIntoViewIfNeeded();
+    const targets=await cell.evaluate(el=>{
+      const b=el.getBoundingClientRect();
+      return [b.left+3,b.right-3].map(x=>
+        document.elementFromPoint(x,b.top+b.height/2)?.closest('a')?.pathname);
+    });
+    assert.deepEqual(targets,[path,path]);
+  }
+});
+
 test('lesson hand details keep EV and comparisons without follow-up quizzes',async t=>{
   for(const [id,key] of [['core-rfi','A9o'],['core-turn-bc','QQ']]){
     const {page,errors}=await open(t,'lesson/'+id);

@@ -66,6 +66,10 @@ export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+famil
 .bar-row{display:grid;align-items:center;grid-template-columns:minmax(98px,29%) minmax(0,1fr) max-content;column-gap:16px;grid-template-areas:"name bar value";margin:14px 0}
 .bar-row:last-child{margin-bottom:2px}
 .bar-row>span:first-child{grid-area:name;font-weight:550;line-height:1.55}
+.reader a.hand-source{color:inherit;text-decoration:underline dotted var(--dim);text-underline-offset:.23em}
+.reader a.hand-source:is(:hover,:focus-visible){color:var(--mint);text-decoration:underline}
+.lesson-comparison td .hand-source::after{content:"";position:absolute;inset:0;z-index:1}
+.lesson-comparison th .hand-source{display:block;margin-block:-6px;padding-block:6px}
 .bar-row strong{grid-area:value;text-align:right;white-space:nowrap;font-size:16px;font-variant-numeric:tabular-nums;min-width:var(--w,7ch)}
 .track{grid-area:bar;position:relative;display:block;height:11px;border-radius:3px;background:var(--surface)}
 .track b,.track i{position:absolute;display:block;border-radius:3px;inset-block:0}

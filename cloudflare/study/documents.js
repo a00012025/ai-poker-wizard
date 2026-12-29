@@ -1,4 +1,5 @@
 import {rangeText} from './course/range-data.js';
+import {rowMarkdown} from './course/range-links.js';
 import {lessonVideo} from './video-lesson.js';
 import {comparisonText} from './lesson-comparison.js';
 import {stageRangeText,stageMatrixText,responseText} from './opening-stages-study.js';
@@ -67,7 +68,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
       if(replyRange&&i===replyRange.after)parts.push(responseText(study.stageRange.reply));
       if(chart&&i===(chart.after??0)){
         const details=chart.folds?foldDetails(chart.folds):[];
-        const values=chart.rows.map(([label,x],k)=>'- '+label+(chart.rowUnit??'')+'　'+Number(x.toFixed(5))+displayUnit(chart.unit)+(details[k]??''));
+        const values=chart.rows.map(([label,x],k)=>'- '+rowMarkdown(label+(chart.rowUnit??''),chart.links?.[k])+'　'+Number(x.toFixed(5))+displayUnit(chart.unit)+(details[k]??''));
         parts.push('### '+chart.label,chart.splits?splitDetails(chart.splits):values.join('\n'),chart.insight);
       }
       if(openingPair&&i===afterSetup(paragraphs))parts.push(openingPairText(openingPair,base));

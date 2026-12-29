@@ -4,6 +4,7 @@ import {enableSplits,splitWindow} from './split-window.js';
 import {inlineCards} from './notation.js';
 import {actionColors} from './action-colors.js';
 import {chartColor} from './chart-color.js';
+import {rowHTML} from './course/range-links.js';
 
 const signed=n=>(n<0?'−':n>0?'+':'')+Math.abs(n);
 
@@ -127,7 +128,7 @@ function bars(chart){
     const span=zoom?`calc(${x}% * var(--magnify,1))`:`${Math.abs(x)*scale}%`;
     const mark=end&&x>0&&x<.5?' class="small-positive"':'';
     return `<div class="bar-row">
-      <span>${inlineCards(name+(chart.rowUnit??''))}</span>
+      <span>${rowHTML(inlineCards(name+(chart.rowUnit??'')),chart.links?.[i])}</span>
       <strong title="${x}${displayUnit(unit)}">${x>0&&min<0?'+':''}${format(x)}${displayUnit(unit)}</strong>
       <span class="track" aria-hidden="true"><i style="left:${-min*scale}%"></i>
       <b${mark} style="left:${(Math.min(x,0)-min)*scale}%;width:${span};background:${color}"></b>${i===rows.length-1?ticks:''}</span>

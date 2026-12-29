@@ -1,11 +1,10 @@
 import {blindSqueeze} from './blind-squeeze.js';
 import {lastCaller} from './squeeze-last-call.js';
 import {comparison} from '../../lesson-comparison.js';
-import {pct} from '../../frequency.js';
 import {jointFolds} from '../../content/preflop/joint-folds.js';
 import {buttonJamFifty} from '../../content/preflop/squeeze-middle-evidence.js';
 import {versus} from '../../content/core/defence-ranges.js';
-import {unit,grid,figure,gains,distribution} from './evidence.js';
+import {unit,grid,figure,gains,distribution,callTable} from './evidence.js';
 
 // The two final LJ/HJ replies were already published with the original 30bb example.
 function afterJam(open,pusher,seat){
@@ -16,9 +15,8 @@ function afterJam(open,pusher,seat){
 
 function ninesFacingJam(pusher,after){
   const seats=pusher==='CO'?['BTN','SB','BB']:['SB','BB'];
-  return comparison(pusher+' 推 30bb，各家拿 99 有多常跟注全下？',['開池',...seats,'開池者','HJ'],
-    ()=>['UTG','UTG+1','LJ'].map(open=>[open,[...seats,open,'HJ'].map(seat=>
-      pct(afterJam(open,pusher,seat),a=>a.code==='C','99')/100),'call']),
+  return callTable(pusher+' 推 30bb，各家拿 99 有多常跟注全下？',['開池',...seats,'開池者','HJ'],
+    ['UTG','UTG+1','LJ'].map(open=>[open,[...seats,open,'HJ'].map(seat=>afterJam(open,pusher,seat)),'99']),
     '每一欄都假設全下之後，前面幾家已經棄牌。讀的是各自拿到 99 會怎麼選，不能把同一列的頻率相加。',{after});
 }
 
@@ -199,8 +197,8 @@ export const fieldSqueeze=unit('core-squeeze',[
           'UTG 開池':'mid-50-UTG-HJ-BTN-jam','UTG 棄，HJ':'mid-50-UTG-HJ-BTN-jam-F',
           'UTG+1 開池':'mid-50-UTG+1-HJ-BTN-jam','UTG+1 棄，HJ':'mid-50-UTG+1-HJ-BTN-jam-F'
         },2),chart:figure('squeeze-middle-queens',1,'UTG 開池那桌加深到 50bb，推和加到 8.1bb 賺得一樣多。'),
-        comparison:comparison('HJ 平跟、BTN 推 50bb，誰會拿 AKo 跟？',['開池','SB','BB','開池者','HJ'],
-          ()=>buttonJamFifty.map(({open,ids})=>[open,ids.map(id=>pct(id,a=>a.code==='C','AKo')/100),'call']),
+        comparison:callTable('HJ 平跟、BTN 推 50bb，誰會拿 AKo 跟？',['開池','SB','BB','開池者','HJ'],
+          buttonJamFifty.map(({open,ids})=>[open,ids,'AKo']),
           '每欄都是全下之後尚未有人跟注的情況。輪到 HJ 時，開池者已經棄牌。',{after:3})},
       {title:'同樣是 HJ 平跟，換成小盲的 QQ 和 KQs 怎麼分？',
         paragraphs:[
@@ -234,12 +232,10 @@ export const fieldSqueeze=unit('core-squeeze',[
         ],range:grid('CO 跟了 2.3bb。輪回開池者，先看 TT 再點 99','TT',{
           'UTG 對 BTN':'sq50-UTG-CO-BTN-push-UTG','UTG 對 SB':'sq50-UTG-CO-SB-push-UTG',
           'LJ 對 BTN':'sq50-LJ-CO-BTN-push-LJ','LJ 對 SB':'sq50-LJ-CO-SB-push-LJ'
-        }),comparison:comparison('CO 平跟後，遇到 50bb 全下，哪一家的 TT 會跟？',['跟注方對誰','UTG 開池','LJ 開池'],
-          ()=>[['SB','BTN'],['BB','BTN'],['BB','SB'],['開池者','BTN'],['開池者','SB']].map(([seat,pos])=>
-            [seat+' 對 '+pos,['UTG','LJ'].map(open=>{
-              const id='sq50-'+open+'-CO-'+pos+'-push-'+(seat==='開池者'?open:seat);
-              return pct(id,a=>a.code==='C','TT')/100;
-            }),'call']),'每格都假設沒有人先跟注全下。換成 LJ 開池，兩盲拿 TT 就都願意跟。',{after:2})}
+        }),comparison:callTable('CO 平跟後，遇到 50bb 全下，哪一家的 TT 會跟？',['跟注方對誰','UTG 開池','LJ 開池'],
+          [['SB','BTN'],['BB','BTN'],['BB','SB'],['開池者','BTN'],['開池者','SB']].map(([seat,pos])=>
+            [seat+' 對 '+pos,['UTG','LJ'].map(open=>
+              'sq50-'+open+'-CO-'+pos+'-push-'+(seat==='開池者'?open:seat)),'TT']),'每格都假設沒有人先跟注全下。換成 LJ 開池，兩盲拿 TT 就都願意跟。',{after:2})}
     ],
     rule:'拿 TT，先找出會用 99 跟注全下的人。35bb，LJ 願意跟，CO 的 TT 加注比平跟多賺約 0.76bb。拿 QQ，還要比較留後手能多拿多少價值。50bb，UTG+1 開、HJ 跟，BTN 的 QQ 加到 8.1bb 比直接推多賺約 0.24bb。'
   },
@@ -282,12 +278,10 @@ export const fieldSqueeze=unit('core-squeeze',[
         ],range:grid('LJ 平跟、BTN 全下，兩盲都棄牌。追蹤開池者的 TT','TT',{
           '40bb UTG':'sq-middle-40-UTG-BTN-UTG','40bb UTG+1':'sq-middle-40-UTG+1-BTN-UTG+1',
           '50bb UTG':'sq-middle-50-UTG-BTN-UTG','50bb UTG+1':'sq-middle-50-UTG+1-BTN-UTG+1'
-        },1),comparison:comparison('LJ 平跟後，三個位置拿 AKo 有多常跟注全下？',['誰開、誰推','SB','BB','開池者'],
-          ()=>[[40,'UTG','HJ'],[40,'UTG','BTN'],[40,'UTG+1','BTN'],[50,'UTG','BTN'],[50,'UTG+1','BTN']]
-            .map(([d,open,pos])=>[d+'bb '+open+'、'+pos,['SB','BB',open].map(seat=>{
-              const id='sq-middle-'+d+'-'+open+'-'+pos+'-'+seat;
-              return pct(id,a=>a.code==='C','AKo')/100;
-            }),'call']),'每一欄都假設全下後，行動到自己之前沒人跟注。輪回開池者時，後面還有 LJ。',{after:2})},
+        },1),comparison:callTable('LJ 平跟後，三個位置拿 AKo 有多常跟注全下？',['誰開、誰推','SB','BB','開池者'],
+          [[40,'UTG','HJ'],[40,'UTG','BTN'],[40,'UTG+1','BTN'],[50,'UTG','BTN'],[50,'UTG+1','BTN']]
+            .map(([d,open,pos])=>[d+'bb '+open+'、'+pos,['SB','BB',open].map(seat=>
+              'sq-middle-'+d+'-'+open+'-'+pos+'-'+seat),'AKo']),'每一欄都假設全下後，行動到自己之前沒人跟注。輪回開池者時，後面還有 LJ。',{after:2})},
       {title:'固定 HJ 平跟，QJs 什麼時候值得推 50bb？',explains:['squeeze-thirty-broadway'],
         paragraphs:[
           '50bb，HJ 平跟、CO 棄牌。UTG 開池時，BTN 拿 QJs 平跟約賺 0.28bb，直接推會虧。換成 LJ 開，QJs 約 77% 推，卻只比平跟多賺 0.003bb。',

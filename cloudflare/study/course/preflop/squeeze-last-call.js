@@ -1,7 +1,7 @@
 import {pct} from '../../frequency.js';
 import {comparison} from '../../lesson-comparison.js';
 import {versus} from '../../content/core/defence-ranges.js';
-import {grid,gains} from './evidence.js';
+import {grid,gains,callTable} from './evidence.js';
 
 const vsButton=['sq-middle-40-UTG-BTN-UTG','course-sq40-UTG-LJ-BTN-jam-flat'];
 const squeezers=['br-d40-UTG-LJ-2-C','br-d40-UTG-LJ-2-C-F-F'];
@@ -11,7 +11,7 @@ const smallJam=['UTG','UTG+1'].map(seat=>'br-d50-'+seat+'-HJ-2-C-F-F');
 const hijackReply=[hjAfterFold[1],'course-sq50-UTG+1-HJ-SB-jam-flat'];
 
 function calls(ids,hands){
-  return hands.map(h=>[h,ids.map(id=>pct(id,a=>a.code==='C',h)/100),'call']);
+  return hands.map(h=>[h,ids]);
 }
 
 export const lastCaller={
@@ -30,8 +30,8 @@ export const lastCaller={
       ],range:grid('40bb，UTG 開、LJ 跟。先看 BTN 推，再換成 HJ 推','TT',{
         'BTN 推，UTG':vsButton[0],'UTG 棄，LJ 對 BTN':vsButton[1],
         'HJ 推，UTG':'sq-middle-40-UTG-HJ-UTG','UTG 棄，LJ 對 HJ':'course-sq40-UTG-LJ-HJ-jam-flat'
-      }),comparison:comparison('BTN 推 40bb，兩個位置拿同一手牌有多常跟？',['手牌','UTG','UTG 棄，LJ'],
-        ()=>calls(vsButton,['99','TT','AQs']),'每一格只看這手牌已經走到這裡之後，有多少比例跟注全下。',{after:1}),
+      }),comparison:callTable('BTN 推 40bb，兩個位置拿同一手牌有多常跟？',['手牌','UTG','UTG 棄，LJ'],
+        calls(vsButton,['99','TT','AQs']),'每一格只看這手牌已經走到這裡之後，有多少比例跟注全下。',{after:1}),
       chart:gains('LJ 拿 TT，UTG 先跟會讓跟注 40bb 的 EV 改變多少？',{
         'BTN 推，UTG 棄':[vsButton[1],'TT','C'],'BTN 推，UTG 跟':['course-sq40-UTG-LJ-BTN-jam-open-calls','TT','C'],
         'HJ 推，UTG 棄':['course-sq40-UTG-LJ-HJ-jam-flat','TT','C'],'HJ 推，UTG 跟':['course-sq40-UTG-LJ-HJ-jam-open-calls','TT','C']
@@ -59,8 +59,8 @@ export const lastCaller={
       ],range:grid('40bb，HJ 或 BTN 加到 8bb。先看 UTG 的決定，再看 UTG 棄牌後的 LJ','AQo',{
         'BTN 加注，UTG':'course-sq40-UTG-LJ-BTN-raise-open','UTG 棄，LJ 對 BTN':'course-sq40-UTG-LJ-BTN-raise-flat',
         'HJ 加注，UTG':'course-sq40-UTG-LJ-HJ-raise-open','UTG 棄，LJ 對 HJ':'course-sq40-UTG-LJ-HJ-raise-flat'
-      }),comparison:comparison('LJ 跟到 8bb 的頻率，UTG 先跟後哪些牌還留下來？',['手牌','BTN，UTG 棄','BTN，UTG 跟','HJ，UTG 棄','HJ，UTG 跟'],
-        ()=>calls(['course-sq40-UTG-LJ-BTN-raise-flat','course-sq40-UTG-LJ-BTN-raise-open-calls',
+      }),comparison:callTable('LJ 跟到 8bb 的頻率，UTG 先跟後哪些牌還留下來？',['手牌','BTN，UTG 棄','BTN，UTG 跟','HJ，UTG 棄','HJ，UTG 跟'],
+        calls(['course-sq40-UTG-LJ-BTN-raise-flat','course-sq40-UTG-LJ-BTN-raise-open-calls',
           'course-sq40-UTG-LJ-HJ-raise-flat','course-sq40-UTG-LJ-HJ-raise-open-calls'],['AQo','AQs','66']),
         '先看誰加到 8bb，再看 UTG 棄牌或跟注。66 雖然每次都跟著 UTG 入池，跟注比棄牌多賺不到 0.06bb。',{after:4})},
     {title:'50bb，面對 8.1bb 和 9.2bb，AQo 有多常跟？',
@@ -93,8 +93,8 @@ export const lastCaller={
         '50bb 對 HJ':['course-sq50-UTG-LJ-HJ-jam-flat','AQs','C'],
         '50bb 對 BTN':['course-sq50-UTG-LJ-BTN-jam-flat','AQs','C']
       },'同樣是 BTN 推，碼量加深後，跟錯一次 AQs 的代價大幅增加。',1),
-      comparison:comparison('UTG 也跟注全下，LJ 的口袋對跟多少？',['手牌','40bb BTN','40bb HJ','50bb BTN','50bb HJ'],
-        ()=>calls(['course-sq40-UTG-LJ-BTN-jam-open-calls','course-sq40-UTG-LJ-HJ-jam-open-calls',
+      comparison:callTable('UTG 也跟注全下，LJ 的口袋對跟多少？',['手牌','40bb BTN','40bb HJ','50bb BTN','50bb HJ'],
+        calls(['course-sq40-UTG-LJ-BTN-jam-open-calls','course-sq40-UTG-LJ-HJ-jam-open-calls',
           'course-sq50-UTG-LJ-BTN-jam-open-calls','course-sq50-UTG-LJ-HJ-jam-open-calls'],['TT','JJ','QQ']),
         '表頭是碼量和全下的位置。50bb 面對 BTN 推，JJ 跟注只少賺約 0.11bb，換成 HJ 推卻少賺約 0.84bb。',{after:3})},
     {title:'改成 HJ 平跟，99 和 66 不一定一起調整',
@@ -105,8 +105,8 @@ export const lastCaller={
       ],range:grid('HJ 平跟、小盲推 50bb、大盲棄牌。分開查 99 和 AQs','99',{
         'UTG 開池':'course-sq50-UTG-HJ-SB-jam-open','UTG 棄，HJ':hjAfterFold[1],
         'UTG+1 開池':'course-sq50-UTG+1-HJ-SB-jam-open','UTG+1 棄，HJ':hijackReply[1]
-      }),comparison:comparison('UTG 已經棄牌，HJ 的對子有多常跟注 50bb 全下？',['手牌','BTN 推','小盲推'],
-        ()=>calls(hjAfterFold,['66','88','99','TT']),
+      }),comparison:callTable('UTG 已經棄牌，HJ 的對子有多常跟注 50bb 全下？',['手牌','BTN 推','小盲推'],
+        calls(hjAfterFold,['66','88','99','TT']),
         '固定 UTG 開到 2.3bb、HJ 平跟。66 的頻率差距很大，兩邊選錯行動的損失卻都不大。',{after:1})},
     {title:'AQs 從只跟 3% 變成每次都跟，選錯一次差多少？',
       paragraphs:[
