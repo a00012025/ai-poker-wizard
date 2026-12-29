@@ -117,6 +117,30 @@ test('非對稱小盲的三十五個情境都能回到各自的主課，大小�
   }
 });
 
+test('PKO 大盲比較 88 和 TT 時，能回到同桌看 BTN 的 Q9s、T9s 與 99 如何回應兩個尺寸',()=>{
+  const bb=nodes['p25-BB-BTN'];
+  const part=byId.get('icm-big-blind').sections.find(s=>s.range?.hand==='Q9s');
+  assert.ok(part);
+  const {ids}=part.range;
+  assert.equal(ids.length,2);
+  const [small,jam]=ids.map(id=>nodes[id]);
+  for(const [n,size] of [[small,8],[jam,32]]){
+    assert.equal(n.actor,'BTN');
+    assert.equal(n.line[0],bb.line[0]+'-R'+size);
+    assert.deepEqual(n.stacks,bb.stacks);
+    assert.deepEqual(n.bounties,bb.bounties);
+  }
+  const freq=(n,h,code)=>n.hands[h].freq[n.actions.findIndex(a=>a.code===code)];
+  for(const h of ['Q9s','T9s']){
+    assert.equal(freq(small,h,'C'),1);
+    assert.equal(freq(jam,h,'F'),1);
+  }
+  assert.equal(freq(jam,'99','C'),1);
+  assert.equal(freq(bb,'88','R32'),1);
+  assert.equal(freq(bb,'TT','R8'),1);
+  assert.deepEqual(part.chart.rows.map(r=>r[1]),[-.01985,.00013,.02126,-.01914,-.13981]);
+});
+
 test('極短碼的最小加注保留 8bb 與 9bb 同一位置的回應，避免把未入池誤讀成小盲已跟注',()=>{
   const range=byId.get('short-flat-fives').sections.find(s=>s.range?.hand==='JTs')?.range;
   assert(range);
