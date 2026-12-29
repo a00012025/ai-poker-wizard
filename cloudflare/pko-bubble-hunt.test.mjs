@@ -53,6 +53,22 @@ test('A2s jams into the cutoff even though A5s has more direct equity and blocks
   show(4,[51.43,52.31,53.38,52.78,53.9,54.89]);
   show(5,[.00595,-.00151,.00077,.0025,.00001,-.00739,.00262,-.00839,-.01025],'jam');
 });
+test('With 152 left A5s wins more than A2s by shoving, but earns even more by flatting the same CO open',()=>{
+  const lesson=lessons.find(l=>l.id==='bubble-hunt-deuce');
+  const [open,...later]=at(wide,'CO').map(id=>nodes[id]);
+  assert.deepEqual(open.stacks.slice(-4),[40,20,10,15]);
+  for(const n of later)assert.deepEqual(n.stacks,open.stacks);
+  assert.deepEqual([open,...later].map(n=>n.bounties.at(-1)),[2.751,2.483,2.38]);
+  const caption=lesson.sections[0].chart.insight;
+  assert.match(caption,/CO 40bb/);
+  assert.match(caption,/BB 15bb/);
+  const {chart}=lesson.sections[6];
+  assert.deepEqual(chart.rows,[
+    ['A2s 平跟',.3025],['A2s 全下',.30512],['A5s 平跟',.35354],['A5s 全下',.34329],
+  ]);
+  assert.deepEqual(chart.colors,['call','jam','call','jam']);
+  assert.equal(chart.unit,' GTOW EV');
+});
 test('CO 20 only risks 15 against BB, heads-up equity ranks 55 over KTs but the 152-player solution folds 55',()=>{
   const show=read('twenty',...at(wide,'BB-CO-jam'),...at(wide,'CO'),'s17636-BB-CO-jam','t9524-BB-CO-jam');
   show(0,[2.53,4.92,8.03],'jam');

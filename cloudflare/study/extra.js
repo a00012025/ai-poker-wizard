@@ -9,7 +9,7 @@ import {preflopIndex} from './preflop-index.js';
 import {bookTitle,chipBook} from './opening-strategy.js';
 import {selectControl,seats,note,keyItems} from './pair-grid.js';
 import {renderEvidence,actionLabel,approximate,strategyRows,pct} from './evidence.js';
-import {classes,hasGridHand,handFrequency,weightNote} from './hand-classes.js';
+import {classes,hasGridHand,handFrequency,weightNote,estimateNote} from './hand-classes.js';
 import {squeezeOpening} from './coverage.js';
 import {actionColors} from './action-colors.js';
 import {squeezeComparison,squeezeLabels} from './squeeze-compare.js';
@@ -107,7 +107,8 @@ export function allocationTable(n,hand){
     return [actionLabel(action,n),actorPct(100*action.freq),freq,
       row?.ev?.toFixed(3)??'—',row?.loss?.toFixed(3)??'—'];
   });
-  return table(['行動','全範圍',hand,'EV '+n.unit,'比最佳少 '+n.unit],data);
+  return table(['行動','全範圍',hand,'EV '+n.unit,'比最佳少 '+n.unit],data)+
+    (mix?'\n\n'+hand+' 的'+estimateNote:'');
 }
 
 const names={b:'BvB',sq:'多人攻防與 Squeeze',cold:'第三家面對 3bet'};
@@ -226,7 +227,7 @@ export function extraText(parts){
     `# ${names[kind]} · ${row.label} · ${hand}`,
     `GTO Wizard 8 人桌，${modeLabel(n.mode)}，${row.setupTitle}。座位與起始籌碼依序為 ${seats.map((p,i)=>p+' '+n.stacks[i]+'bb').join('、')}。`,
     '每一節以當前行動者的範圍為分母。鎖定同一手牌是在不同位置分別觀察，每一家各自獨立決策。',
-    'EV 差取同手牌在該節點的最佳 EV 減去該行動 EV。ICM 與 PKO 使用解庫原單位，不能跨節點直接相減。約值按 5% 分配，— 表示無資料或到達權重不足。',
+    'EV 差是這手牌最高的 EV 減去各行動的 EV。ICM 與 PKO 沿用原解的單位，不能跨決策直接相減。— 表示無資料或到達權重不足。',
     branchInsight(n,hand),guide(kind,n),
     branchText(kind,id,hand,'選取節點')
   ];

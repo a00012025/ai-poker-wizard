@@ -14,6 +14,7 @@ const last=lesson(unit,'approach-five-ace-ten',['@approach-four-jacks','@approac
       '也別把阻擋效應當成唯一的選牌標準。剩 180 人，BB 的 K5o 和 K6o 都能擋住 KK，前者約 35% 推，後者卻幾乎全推。推相對於棄牌的獎金 EV，K5o 約少 0.013，K6o 約多 0.043。拿來比較的兩手牌，有時就在推與棄的邊界兩側。',
     ],range:range('BB 已加到 8bb，BTN 選擇 4bet 到一半',against,quarter,'A5o')},
     {title:'BTN 原本拿哪些 A 加到一半？',explains:['approach-five-folds'],paragraphs:[
+      '先看 Chip EV。BTN 拿 ATo 面對 8bb，約 77% 直接推，只有 0.03% 加到 16bb。約 12 組 ATo 只剩 0.0036 組走到下一步。這時即使看到 BTN 整體跟注全下的頻率是 100%，也沒辦法從這張表讀出 ATo 怎麼打。',
       '剩 250 人，BTN 有約 7.3% 的開池範圍加到 16bb，剩 180 人只剩約 5.7%。乘回前一步，A9o 從約 6.7 組減到約四組，ATo 卻一直都有約五組會這樣打。遇到 BB 推，BTN 整體棄牌從約 32% 提高到 40%。',
       '把實際的組合攤開，會棄的牌從約 13.8 組減到約 12.7 組，能跟的牌卻從約 30 組縮到約 19 組。BB 估計對手會不會棄牌，要用已經看到 16bb 的那一刻當分母。',
     ],chart:evidence('approach-five-folds',2,'BTN 已經加到 16bb，遇到最後一次全下，還有哪些組合？',

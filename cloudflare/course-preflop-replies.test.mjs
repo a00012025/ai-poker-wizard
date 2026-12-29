@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
+import rare from './study/content/preflop/rare-responses.json' with {type:'json'};
+import showdown from './study/showdown.json' with {type:'json'};
+import {classes} from './study/hand-classes.js';
 import {asymmetric} from './study/course/preflop/asymmetric.js';
 import {responses} from './study/course/preflop/responses.js';
 
@@ -61,12 +64,62 @@ test('面對 LJ 推 40bb，兩盲的 AQo 都用自己當下的棄牌 EV 當基�
   ]);
 });
 
+test('35bb ATo 和 40bb AQo 反推後，兩張範圍圖都要回到 SB，不能拿直接推的頻率代替',async()=>{
+  const {middleReturns}=await import('./study/course/preflop/middle-returns.js');
+  const id='deep-return-ace-ten';
+  const small=selectedRange(middleReturns,id,'br-d35-CO-SB-2-R8.3-F-RAI');
+  assert.deepEqual(small.map(n=>outcome(n,'A9o')),[['SB',0,-1.138],['SB',.98446,.004]]);
+  const large=selectedRange(middleReturns,id,'br-d40-UTG-SB-2-R8.6-F-RAI');
+  assert.deepEqual(large.map(n=>outcome(n,'AJo')),[['SB',0,-4.191],['SB',0,-3.782],['SB',1,4.14]]);
+  const text=middleReturns.find(l=>l.id===id).sections.find(s=>s.range?.hand==='A9o').paragraphs.join('');
+  const {A9o,A8s,A7s}=small[1].hands;
+  const count=group=>group.reduce((s,h)=>s+.75*h.reach*h.freq[1],0).toFixed(2);
+  assert.deepEqual([count([A9o]),count([A7s,A8s])],['3.42','2.11']);
+  for(const n of ['3.42 組','2.11 組','0.004bb'])assert.ok(text.includes(n),n);
+});
+
+test('盲戰主課用 SB 第一次再加注的組數比較 35 和 40bb，100bb 則比較 BB 面對兩個尺寸的回應',async()=>{
+  const {blindLimp}=await import('./study/course/preflop/blind-limp.js');
+  const ranges=(slug,key)=>selectedRange(blindLimp,slug,key,'core-bvb-preflop');
+  const raises=ranges('limp-single-fives','br-c35-SB-C-R3.5');
+  assert.deepEqual(raises.map(n=>[n.actor,n.depth,n.actions.find(a=>a.code==='R10').freq]),
+    [['SB',35,.007835],['SB',40,.027896]]);
+  const [small,jam]=ranges('limp-six-half','br-c100-SB-C-R10-R25');
+  assert.equal(small.parent,jam.parent);
+  assert.deepEqual([small.actor,jam.actor],['BB','BB']);
+  for(const h of ['AA','KK']){
+    assert.equal(small.hands[h].freq[small.actions.findIndex(a=>a.code==='RAI')],0);
+    assert.equal(outcome(jam,h)[1],1);
+  }
+});
+
 test('20bb 大盲冷推，UTG 先棄或先跟會改變小盲 99 的回應',async()=>{
   const {coldDecisions}=await import('./study/course/preflop/cold-decisions.js');
   const last=selectedRange(coldDecisions,'core-field-cold-shove','after20-UTG-SB-BB-F-SB');
   assert.deepEqual(last.map(n=>[n.actor,n.line[0].split('-').at(-1),outcome(n,'99')[1]]),[
     ['SB','F',1],['SB','C',0],
   ]);
+});
+
+test('100bb 小盲已經加到 25bb，TT 遇 40bb 會推、遇全下會跟，AA 卻常平跟 40bb',async()=>{
+  const {blindLimp}=await import('./study/course/preflop/blind-limp.js');
+  const key='br-c100-SB-C-R10-R25-R40';
+  const [raise,allIn]=selectedRange(blindLimp,'limp-six-half',key,'core-bvb-preflop');
+  assert.equal(raise.parent,allIn.parent);
+  assert.deepEqual(raise.actions.map(a=>a.code),['F','C','RAI']);
+  assert.deepEqual(allIn.actions.map(a=>a.code),['F','C']);
+  for(const [hand,bet,delta] of [['TT',.93562,.604],['AA',.18014,-.337]]){
+    const {freq,ev}=raise.hands[hand];
+    assert.equal(freq[2],bet);
+    assert.equal(+(ev[2]-ev[1]).toFixed(3),delta);
+    assert.equal(outcome(allIn,hand)[1],1);
+  }
+  const bb=rare[key+'-RAI'];
+  assert.equal(bb.parent,key);
+  assert.deepEqual(['AJo','KQo','AKo','KK'].map(hand=>outcome(bb,hand)[1]),[0,0,1,1]);
+  assert.equal(+Object.values(bb.hands).reduce((v,h)=>v+h.reach,0).toFixed(3),.042);
+  const equity=hero=>['AJo','KQo'].map(h=>Math.round(showdown.matrix[classes.indexOf(h)][classes.indexOf(hero)]/100));
+  assert.deepEqual([equity('TT'),equity('AA')],[[43,43],[8,13]]);
 });
 
 test('同一個 80bb 冷推，先做決定的 HJ 和確定單挑的 BTN 拿 AKo 有不同答案',async()=>{

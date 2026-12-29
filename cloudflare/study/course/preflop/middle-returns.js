@@ -18,6 +18,12 @@ export const middleReturns=unit('core-threebet',[
           '估計 ATo 推被跟的機率，CO 約 57%，BTN 反而接近 59%。差別在於被跟以後，面對 SB 整個跟注範圍的勝率從約 32.8% 升到 38.3%。KQo 就是其中一批讓 ATo 更願意全下的牌。',
           '最後還得看平跟原本能賺多少。CO 推比跟少賺約 0.56bb，到了 BTN 只差 0.001bb，兩種打法都能保留。'
         ],range:grid('看 SB 的 KQo 和 AJo 分別加到 8.3bb 多少','KQo',{'對 UTG':'d35-UTG-SB-2','對 CO':'d35-CO-SB-2','對 BTN':'d35-BTN-SB-2'}),chart:figure('deep-return-ace-ten',2,'對 CO 開池，SB 已經願意拿 KQo 跟注全下，但進到 8.3bb 這個尺寸的 KQo 還很少。',1)},
+      {title:'SB 的 A9o 較常 3bet，最後卻一組都沒跟？',
+        paragraphs:[
+          '先固定你拿 ATo，扣掉手上的 A。SB 拿 A9o 加到 8.3bb，對 CO 約有 5.49 組，對 BTN 反而只有約 3.47 組。接著換到小盲的角度，看這些 A9o 怎麼回應全下。',
+          '小盲看不到你的 ATo，他得考慮開池者會拿哪些牌推。CO 推，小盲拿 A9o 跟注比棄牌少賺約 1.14bb，每次都棄牌。換成 BTN 推，A9o 約有 98% 會跟注，但跟注比棄牌只多賺 0.004bb，這點差距也可能來自收斂誤差。',
+          '回到 BTN。你拿 ATo 推，估計會有約 3.42 組 A9o 跟注，另外 A7s、A8s 合計也有約 2.11 組會跟。這三手踢腳都比你小。對手比較常跟注，有時反而讓你多了向弱 Ax 拿價值的機會。'
+        ],range:grid('SB 加到 8.3bb 後面對全下，比較 A9o 的跟注頻率','A9o',{'CO 推':'br-d35-CO-SB-2-R8.3-F-RAI','BTN 推':'br-d35-BTN-SB-2-R8.3-F-RAI'})},
       {title:'SB 直接推，剛才的跟注表就不能用了',
         paragraphs:[
           '現在 SB 已經全下，BB 也棄牌了。你只能比較跟注和棄牌，沒機會再打掉 SB 的牌。ATo 要補 32.8bb，最後分 72bb，約需 45.6%。從前位到 LJ 都明顯不夠，HJ 還要虧 1.66bb，CO 接近打平，BTN 跟注多賺約 2.78bb。',
@@ -26,8 +32,9 @@ export const middleReturns=unit('core-threebet',[
       {title:'再深 5bb，用 AQo 驗證這個判斷',explains:['deep-return-ace-outside'],
         paragraphs:[
           '40bb，開到 2.3bb，SB 加到 8.6bb。UTG 的 AQo 約 92.5% 跟，UTG+1 約 68.4% 跟。兩桌全下和平跟的差距都在 0.002bb 以內。',
-          '換成 BTN 的 AQo，推比跟多賺 0.29bb。翻回 SB 面對全下的牌，對前兩家沒有 AJo 跟注，對 BTN 卻有約三組 AJo 留下來。這次 AQo 推，除了讓對手棄牌，也能向更弱的 Ax 拿價值。'
-        ],chart:figure('deep-return-ace-outside',2,'只計 SB 先加到 8.6bb，再願意跟注全下的 AJo。第一步直接全下的組合不在裡面。')}
+          '再看 SB 的 AJo。你拿 AQo，SB 對 UTG 約有 4.55 組 AJo 加到 8.6bb，對 UTG+1 約有七組。這兩桌你推回去，AJo 都不跟。',
+          '換成 BTN 開池，SB 加到 8.6bb 的 AJo 只剩約 3.06 組，遇到全下卻每次都跟。跟剛才的 A9o 一樣，判斷能不能向弱 Ax 拿價值，要看它最後願意跟幾組。這次 BTN 的 AQo 推比平跟多賺約 0.29bb。'
+        ],range:grid('40bb，SB 拿 AJo 加到 8.6bb，遇到哪個位置全下願意跟？','AJo',{'UTG 推':'br-d40-UTG-SB-2-R8.6-F-RAI','UTG+1 推':'br-d40-UTG+1-SB-2-R8.6-F-RAI','BTN 推':'br-d40-BTN-SB-2-R8.6-F-RAI'}),chart:figure('deep-return-ace-outside',2,'只計 SB 先加到 8.6bb，再願意跟注全下的 AJo。第一步直接全下的組合不在裡面。',1)}
     ],
     rule:'有位置面對盲位 3bet，先評估平跟能賺多少，再看反推會打掉哪些牌、有沒有較弱的牌願意跟注。對方若一開始就推，重新算價格和攤牌勝率，別沿用自己的反推範圍。'
   },

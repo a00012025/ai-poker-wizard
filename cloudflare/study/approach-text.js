@@ -44,6 +44,7 @@ export const caveat='RP 是兩人投入相同籌碼、不計底池死錢時，�
 export const formatRate=r=>r.total==null?'無選項':r.rate==null?'—':(r.mix.approx?'約 ':'')+pct(r.rate);
 
 export function mixLine(p){
+  if(p.zeroShown)return '組數顯示為 0，無法比較行動頻率';
   if(!p.mix)return '這手牌沒有策略資料';
   const list=p.node.actions.flatMap((a,i)=>p.mix.freq[i]>0?[actionLabel(a,p.node)+' '+pct(p.mix.freq[i])]:[]);
   return (p.mix.approx?'約 ':'')+list.join('、');
@@ -64,7 +65,8 @@ export function changeLine(d){
   const {current:c,reference:r,hand,metric}=d;
   const name=metricName(metric,c.node,d.points);
   if(!r){
-    const detail=c.rate==null?'沒有 '+hand+' 的策略資料。':hand+' 的'+name+'率是 '+formatRate(c)+'。';
+    const detail=c.rate==null?(c.zeroShown?'這一步的組數顯示為 0，':'')+'沒有 '+hand+' 的策略資料。':
+      hand+' 的'+name+'率是 '+formatRate(c)+'。';
     return detail+c.node.actor+' 整體'+name+'率是 '+pct(c.total)+'。目前只收錄這個階段。';
   }
   if(r.total==null||c.total==null){
@@ -73,6 +75,11 @@ export function changeLine(d){
     return where+'沒有'+name+'這個選項。可以改看跟注或全下的頻率。';
   }
   const total='整體'+name+'率從 '+pct(r.total)+' 變成 '+pct(c.total)+'。';
+  if(r.zeroShown||c.zeroShown){
+    const where=r.zeroShown&&c.zeroShown?'兩個階段':stageLabel(r.zeroShown?r.step:c.step);
+    return total+where+' 的 '+hand+' 組數顯示為 0，無法比較'+name+'率。'+
+      '前面可能已經改用其他打法，或只有極少數組合走到這裡。';
+  }
   if(c.rate==null||r.rate==null)return total+'有一邊缺少 '+hand+' 的策略，無法逐手對照。';
   const particular=hand+' 從 '+formatRate(r)+' 變成 '+formatRate(c)+'。';
   const delta=c.total-r.total,individual=c.rate-r.rate;

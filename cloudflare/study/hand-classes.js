@@ -3,6 +3,9 @@ export const classes=[...ranks].flatMap((a,i)=>[...ranks].map((b,j)=>i===j?a+b:i
 
 export const classSize=name=>name.length===2?6:name[2]==='s'?4:12;
 
+export const estimateNote='頻率以 5% 為單位估算，低頻行動可能顯示為 0%。';
+export const rangeEstimateNote='部分手牌的'+estimateNote;
+
 // A hand's action frequencies and EVs are reported directly. Computing
 // counts or blocker effects additionally needs a physically valid range.
 // Keep the Multi 1% rounding allowance used by PublishedDetails.replay.

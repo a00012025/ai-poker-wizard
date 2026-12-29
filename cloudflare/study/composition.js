@@ -1,7 +1,8 @@
 import {actionColor} from './action-colors.js';
 import {actionLabel,approximate,matrixCells} from './evidence.js';
+import {frequencyText as pct} from './notation.js';
 
-import {ranks,handFrequency,weightNote,excessWeight} from './hand-classes.js';
+import {ranks,handFrequency,weightNote,excessWeight,rangeEstimateNote} from './hand-classes.js';
 const labels={
   top:'QQ+',
   middle:'77–JJ',
@@ -39,16 +40,17 @@ export function compose(n){
   if(n.board||!n.grid||n.mass?.length!==169||excessWeight(n))return null;
   const groups=new Map();
   const actionMass=n.actions.map(()=>0);
-  let total=0;
+  let total=0,approx=false;
   matrixCells(n).forEach(({name},i)=>{
-    const mass=n.hands[name]?.reach??n.mass[i]/100;
+    const hand=n.hands[name],mass=hand?.reach??n.mass[i]/100;
     if(!(mass>0))return;
-    const freq=handFrequency(name,n.hands[name])||approximate(n,name);
+    const exact=handFrequency(name,hand),freq=exact||approximate(n,name);
     if(!freq)return;
+    if(!exact)approx=true;
     const id=familyOf(name);
     if(!groups.has(id))groups.set(id,{id,mass:0,hands:[],actionMass:n.actions.map(()=>0)});
     const group=groups.get(id);
-    group.hands.push({name,mass,freq});
+    group.hands.push({name,mass,freq,approx:!exact});
     total+=mass;
     group.mass+=mass;
     freq.forEach((v,index)=>{
@@ -57,13 +59,12 @@ export function compose(n){
       group.actionMass[index]+=amount;
     });
   });
-  return total?{total,actionMass,groups:[...groups.values()]}:null;
+  return total?{total,actionMass,groups:[...groups.values()],approx}:null;
 }
 
-const pct=n=>(100*n).toFixed(1)+'%';
 const count=n=>n>0&&n<.005?'＜0.005':+n.toFixed(2);
 const cached=new WeakMap();
-const bar=x=>`<span style="--width:${x==null?'0%':pct(x)}">${x==null?'—':pct(x)}</span>`;
+const bar=x=>`<span style="--width:${100*(x??0)}%">${x==null?'—':pct(x)}</span>`;
 
 function examples(g,i,key){
   const sorted=[...g.hands].sort((a,b)=>b.freq[i]-a.freq[i]);
@@ -73,7 +74,7 @@ function examples(g,i,key){
     `從 ${first.name} 換成 ${last.name}，頻率相差 ${(range*100).toFixed(1)}%。`:
     sorted.length===1?'在這個範圍裡，這類牌只有這一手。':'這組各手牌的頻率相近。';
   return `<div class="combo-picks">${sorted.map(h=>
-    `<button data-pick="${h.name}" aria-pressed="${h.name===key}">${h.name}　${pct(h.freq[i])}</button>`).join('')}</div>
+    `<button data-pick="${h.name}" aria-pressed="${h.name===key}">${h.name}　${h.approx?'約 ':''}${pct(h.freq[i])}</button>`).join('')}</div>
     <p>${text}點選手牌可查看行動明細。</p>`;
 }
 
@@ -115,7 +116,7 @@ export function renderComposition(el,node,key,onPick){
       ${summary(family,stats,index,action)}
       ${examples(family,index,key)}
       ${table(stats,family,index)}
-      <small>${weightNote(node,key)}按到達權重換算，共約 ${count(stats.total)} 組。未列精細 EV 的牌按 5% 一格估算。顯示 0% 仍可能有極少數組合選擇這個行動。</small>
+      <small>${weightNote(node,key)}按到達權重換算，共約 ${count(stats.total)} 組。${stats.approx?rangeEstimateNote:''}</small>
     </section>`;
   }
   el.onclick=e=>{

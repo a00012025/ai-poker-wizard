@@ -30,8 +30,21 @@ test('35bb ATo can both flat and jam the 8.3bb reraise despite facing more calls
   assert.deepEqual(v(1,null,'%'),[38.45,39.27,47.79,50.42]);
   assert.deepEqual(v(2),[-0.718,-0.624,-0.563,-0.001]);
   assert.deepEqual(v(3,'call','%'),[0,0,100,100]);
-  assert.deepEqual(v(4,'call','%'),[55.51,55.99,57.21,59.46]);
-  assert.deepEqual(v(5,null,'%'),[28.21,28.66,32.81,38.31]);
+  const calls=v(4,'call','%'),equities=v(5,null,'%');
+  assert.deepEqual(calls,[55.5,55.98,57.21,59.45]);
+  assert.deepEqual(equities,[28.21,28.66,32.81,38.32]);
+  const {sections,nodeIds}=articleById.get('deep-return-ace-ten').lesson;
+  const openers=nodeIds.slice(0,4).map(id=>nodes[id]);
+  assert.deepEqual(openers.map(n=>n.hands.ATo.freq[n.actions.findIndex(a=>a.code==='RAI')]),[0,0,0,.515]);
+  assert.match(sections[4].chart.insight,/只有 BTN.*ATo/);
+  for(const i of [0,3]){
+    assert.ok(sections[4].paragraphs.join('').includes(calls[i]+'%'));
+    const result=sections[5].paragraphs.join('');
+    assert.ok(result.includes(equities[i]+'%'));
+    const reply=nodes[nodeIds[i]+'-RAI'];
+    const potShare=72*opposition(reply,'ATo').find(g=>g.code==='C').eq;
+    for(const x of [potShare,32.8-potShare])assert.ok(result.includes(x.toFixed(2)+'bb'));
+  }
   assert.deepEqual(v(6),[-0.441,-0.435,-0.629,-0.115]);
 });
 
@@ -164,6 +177,12 @@ test('AA traps while KK jams, including the different LJ versus HJ 6.9bb and its
   assert.deepEqual(v(3,null,'%'),[62.68,62.26,60.68,59.21,64.23]);
   assert.deepEqual(v(4,'jam'),[0.258,0.278,0.142,0.001,0.555]);
   assert.deepEqual(v(5,null,' 組'),[0,0,0,0,1.356]);
+  const hj=nodes['br-x-MTTGeneral-40.0-F-F-R2.3-R6.9-F-F-F-F-RAI'];
+  const aq=opposition(hj,'KK').find(g=>g.code==='C').kept.find(k=>k.name==='AQo');
+  assert.equal(hj.actor,'HJ');
+  assert.equal(+aq.w.toFixed(2),2.71);
+  const example=articleById.get('deep-return-kings').lesson.sections[5].paragraphs.find(p=>p.includes('KK'));
+  assert.ok(example.includes('6.9bb')&&example.includes('2.71 組'));
 });
 
 test('A small UTG four-bet retains AQo flats and still attracts a 5bet jam, including the 16.9bb cutoff price',()=>{
@@ -172,8 +191,22 @@ test('A small UTG four-bet retains AQo flats and still attracts a 5bet jam, incl
   assert.deepEqual(v(1,'raise'),[0.683,0.7,0.686,0.705]);
   assert.deepEqual(v(2,null,' 組'),[2.052,2.052,2.772,2.088]);
   assert.deepEqual(v(3,null,' 組'),[0.516,0.588,1.08,1.008]);
-  assert.deepEqual(v(4,'call','%'),[37.47,37.66,38.35,37.96]);
+  assert.deepEqual(v(4,'call','%'),[37.48,37.64,38.35,37.96]);
   assert.deepEqual(v(5,null,'%'),[81.42,81.39,82.01,82.01]);
+});
+
+test('60bb UTG 拿 AA，UTG+1 跟到 17bb 或 5bet 都算繼續，66 到 88 只跟較小的尺寸',()=>{
+  const id='br-d60-UTG-UTG+1-2-R7.5-F-F-F-F-F-F-';
+  const [small,jam]=['R17','RAI'].map(q=>opposition(nodes[id+q],'AA'));
+  const calls=groups=>groups.find(g=>g.code==='C');
+  const pairs=groups=>calls(groups).kept.filter(k=>['66','77','88'].includes(k.name)).reduce((s,k)=>s+k.w,0);
+  assert.deepEqual([small,jam].map(g=>+pairs(g).toFixed(3)),[3.312,0]);
+  const raise=small.find(g=>g.code==='RAI');
+  const rates=[calls(jam).share,calls(small).share,raise.share,calls(small).share+raise.share].map(n=>(100*n).toFixed(2));
+  assert.deepEqual(rates,['37.48','44.13','19.42','63.55']);
+  const text=articleById.get('deep-return-small-four').lesson.sections[4].paragraphs.join('');
+  for(const rate of rates)assert.ok(text.includes(rate+'%'),rate);
+  assert.ok(text.includes('3.31 組'));
 });
 
 test('A5s and A4s block identical calls yet willingness to lose a flat changes against the same CO',()=>{
@@ -184,6 +217,44 @@ test('A5s and A4s block identical calls yet willingness to lose a flat changes a
   assert.deepEqual(v(3,null,'%'),[29.82,29.46,30.41,30.02,30.81,30.41,30.88,30.47]);
   assert.deepEqual(v(4,'call'),[0.063,0.108,0.151,0.204]);
   assert.deepEqual(v(5,null,' 組'),[1.566,3.042,5.31,5.112]);
+});
+
+test('60bb LJ 拿 A5s 或 A4s 推，CO 跟注的組合完全相同，差在會棄牌的 65s',()=>{
+  const n=nodes['br-x-MTTGeneral-60.0-F-F-R2.3-F-R7.5-F-F-F-RAI'];
+  const [five,four]=['A5s','A4s'].map(h=>opposition(n,h));
+  const cards=(groups,code)=>Object.fromEntries(groups.find(g=>g.code===code).kept.map(k=>[k.name,k.w]));
+  assert.deepEqual(cards(five,'C'),cards(four,'C'));
+  const {'65s':f,...a}=cards(five,'F'),{'65s':q,...b}=cards(four,'F');
+  assert.deepEqual(a,b);
+  assert.deepEqual([f,q],[.63,.84]);
+  const rates=[five,four].map(g=>(100*g.find(k=>k.code==='C').share).toFixed(2));
+  assert.deepEqual(rates,['37.44','37.34']);
+  const text=articleById.get('deep-return-ace-four').lesson.sections[3].paragraphs.join('');
+  for(const clue of ['65s','0.63 組','0.84 組',...rates.map(x=>x+'%')])assert.ok(text.includes(clue),clue);
+});
+
+test('60bb 比較 4bet 後對手用 AKo 再推的組數，四桌開池者都必須真的有這手 4bet',()=>{
+  const l=articleById.get('deep-return-ace-four').lesson;
+  const ids=l.nodeIds.filter(id=>id.endsWith('-R17'));
+  const rows=ids.map(id=>{
+    const {parent}=nodes[id],n=nodes[parent];
+    const frequency=n.hands.A9s.freq[n.actions.findIndex(a=>a.code==='R17')];
+    const ak=opposition(nodes[id],'A9s').find(g=>g.code==='RAI').kept.find(k=>k.name==='AKo');
+    return [frequency,+ak.w.toFixed(3)];
+  });
+  assert.deepEqual(rows,[[.06,1.566],[.05,3.042],[.085,5.31],[.355,5.112]]);
+  assert.ok(l.sections[5].chart.label.includes('A9s'));
+  assert.deepEqual(l.sections[5].chart.rows.map(r=>r[1]),rows.map(r=>r[1]));
+  const hj=nodes[ids[1]],opener=nodes[hj.parent];
+  assert.equal(opener.hands.A5s.freq[opener.actions.findIndex(a=>a.code==='R17')],.15);
+  const byHand=['A5s','A9s'].map(hand=>{
+    const groups=opposition(hj,hand);
+    const weight=(action,k)=>groups.find(g=>g.code===action).kept.find(r=>r.name===k).w;
+    return [weight('RAI','AKo'),weight('C','99'),weight('C','55')].map(w=>+w.toFixed(3));
+  });
+  assert.deepEqual(byHand,[[3.042,1.536,.228],[3.042,.768,.456]]);
+  const text=l.sections[5].paragraphs.join('');
+  for(const k of ['99','1.54 組','0.77 組'])assert.ok(text.includes(k),k);
 });
 
 test('The in-position AA flat has different alternative menus, blocker strength and AK value when the small blind calls',()=>{
