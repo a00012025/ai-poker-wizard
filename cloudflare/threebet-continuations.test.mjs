@@ -20,10 +20,22 @@ test('a front-door spade draw separates KQs from KQo, and a single ace of spades
   assert.deepEqual(series('three-facing-twenty-one',6),[47.27,41.21,17.98,13.43]);
 });
 
-test('a partial or unavailable opponent strategy cannot supply a full preflop range for a sample flop',async()=>{
+test('the same LJ 4bet range works when complete and rejects a missing A8s or an unavailable action',async()=>{
   const {onFlop}=await import('./study/content/preflop/flop-showdown.js');
-  assert.throws(()=>onFlop('br-d100-LJ-CO-2-R8-F-F-F','R21','Kc9s2s','KsQs'));
-  assert.throws(()=>onFlop('d100-LJ-HJ-2','R21','Kc9s2s','KsQs'));
+  const id='br-d100-LJ-CO-2-R8-F-F-F';
+  const evaluate=key=>onFlop(key,'R21','Kc9s2s','KsQs');
+  // Independently enumerated over legal 4bet combinations and all 990 runouts per pair.
+  assert.equal(evaluate(id),75.47);
+  const {A8s,...partial}=nodes[id].hands;
+  assert.equal(A8s.freq[nodes[id].actions.findIndex(a=>a.code==='R21')],.195);
+  const complete=nodes[id];
+  nodes[id]={...complete,hands:partial};
+  try{
+    assert.throws(()=>evaluate(id),/Incomplete preflop range/);
+  }finally{
+    nodes[id]=complete;
+  }
+  assert.throws(()=>evaluate('d100-LJ-HJ-2'),/Incomplete preflop range/);
 });
 
 test('each comparison opens on a reachable featured hand, after the intended raises only',()=>{
