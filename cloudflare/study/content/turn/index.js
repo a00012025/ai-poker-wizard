@@ -127,7 +127,7 @@ export const topics=[
   {key:'raised-turn-jack-ten',heading:'K72 過牌加注被跟，兩家再交手',list:raisedHijack,
     name:'3bet 底池，後手只剩三分之一池',summary:'先算 HJ 拿 JT 能不能跟全下，再換到 BTN 比較 AA、AK 和 KK 會打多大。最後讓 HJ 先打十分之一池，看看 BTN 拿 A high 還能不能跟。'},
   {key:'raised-turn-draws',list:raisedIsolation,
-    name:'BvB 隔離加注後，25% 底池或半池？',summary:'小盲三手雙頭順各自怕哪一對？再換到大盲拿 88 和 TT，看看小盲拿一對 9 時偏好哪種下注尺寸。'},
+    name:'BvB 隔離加注後，25% 底池或半池？',summary:'小盲的三手順子聽牌各自怕哪一對？再換到大盲拿 88 和 TT，看看小盲拿一對 9 時偏好哪種下注尺寸。'},
   {key:'raised-turn-queens',list:raisedSeats,
     name:'固定 7.3bb，把開池方從 LJ 換到 BTN',summary:'遇到大盲過牌，QQ 和 TT 哪一手適合打薄價值？若大盲先打，拿著 K8 回頭查翻前的 22，看他還有沒有暗三條 2。'},
   {key:'raised-turn-nine',list:raisedButton,

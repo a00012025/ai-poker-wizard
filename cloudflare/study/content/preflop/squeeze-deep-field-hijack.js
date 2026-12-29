@@ -14,7 +14,7 @@ export const twoNines=fieldLesson('two-nines','Qs9s',twoSeats,['UTG','HJ','CO','
   sections:[
     {title:'先比同桌兩個位置，別被加注金額騙了',paragraphs:[
       '三桌開到 2.3bb，先跟的都是 HJ。現在底池 7.1bb，你可以跟，可以推，也可以在 60bb 加到 8.2bb、80bb 加到 9.2bb、100bb 加到 8.5bb。',
-      '最深的那桌不必加最多。只看 BTN，Q9s 卻正好在要加最多的那一桌最常擠壓。你若只比較要投入多少，會猜錯方向。'
+      '最深的那桌不必加最多。只看 BTN，Q9s 卻正好在要加最多的那一桌最常擠壓。'
     ],chart:chart('UTG 開、HJ 跟，CO 和 BTN 拿 Q9s 用較小的尺寸擠壓的比例',()=>frequency(twoSeats,'Q9s'),
       '這六桌拿 Q9s 都不直接推。看見 CO 三列都是零，還要接著查平跟，才能分辨這手有沒有進底池。','raise')},
     {title:'剩下的牌，哪些跟進去？',paragraphs:[
@@ -45,7 +45,7 @@ export const twoNines=fieldLesson('two-nines','Qs9s',twoSeats,['UTG','HJ','CO','
     ],chart:chart('J9s 平跟 2.3bb，和直接棄牌相比的收益',()=>gain(twoSeats,'J9s','F','C'),
       '三組對照都是 BTN 平跟更賺。哪個位置想跟和哪個位置想加，得各自跟棄牌比過一次。','call','bb')}
   ],
-  transfer:'100bb 在 BTN，把 J♠️ 換成 K♠️。K9s 有 43.5% 擠壓，比 J9s 多了 26 個百分點，擠壓本身也更賺嗎？',
+  transfer:'100bb 在 BTN，把 J♠️ 換成 K♠️。K9s 有 43.5% 擠壓，比 J9s 多了 26%，擠壓本身也更賺嗎？',
   resolution:'沒有。K9s 擠到 8.5bb 只多約 0.002bb，J9s 多約 0.071bb。K9s 還有 56.5% 平跟，收益也只有約 0.002bb。',
   rule:'位置和深度改變時，先把同一手牌的跟、加、棄放在一起看。加注率升高，可能只是原本好幾個接近打平的動作重新分配。'
 });

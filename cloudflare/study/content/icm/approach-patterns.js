@@ -1,5 +1,5 @@
 import nodes from '../../data.js';
-import {approachState,tracks} from '../../approach-model.js';
+import {approachState} from '../../approach-model.js';
 import {actionShares} from '../../strategy-profile.js';
 import {actionOverlap} from '../../action-overlap.js';
 import {chart} from '../../lesson-chart.js';
@@ -31,7 +31,8 @@ const jamHands=['44','88','K9s','AKo'];
 // Use the stage tool's verified first responses. Only chart builders visit
 // this index. Counting an action across seats never requires a hand grid.
 function responses(){
-  return Object.keys(tracks).flatMap(track=>{
+  // This comparison holds the original three tables with all 21 responses each.
+  return ['near','equal','far'].flatMap(track=>{
     const {lines}=approachState(['approach',track,'SB-BTN','250','ATo','raise','chip']);
     return [...lines.values()].filter(x=>x.defence).map(({spot,points})=>{
       const series=steps.map(step=>points.find(p=>p.step===step).node);
@@ -44,10 +45,10 @@ function quarter(){
   const all=responses();
   const count=predicate=>all.filter(({rates:[p,q]})=>predicate(p,q)).length;
   return [
-    ['少跟',count((p,q)=>q.call<p.call)],
-    ['多蓋',count((p,q)=>q.fold>p.fold)],
-    ['非全下明顯增加',count((p,q)=>q.raise-p.raise>.005)],
-    ['含全下也增加',count((p,q)=>q.raise+q.jam>p.raise+p.jam)],
+    ['平跟減少',count((p,q)=>q.call<p.call)],
+    ['棄牌增加',count((p,q)=>q.fold>p.fold)],
+    ['非全下 3bet 增加',count((p,q)=>q.raise-p.raise>.005)],
+    ['整體 3bet 增加',count((p,q)=>q.raise+q.jam>p.raise+p.jam)],
   ];
 }
 
@@ -98,9 +99,10 @@ export const approachPatterns=[
     feedback:'先看 ATo 原本怎麼打。只算籌碼的 Chip EV 解裡，十二組 ATo 全部直接推。剩四分之一時，約 97% 改加到 6bb。光是 ATo 就多了將近十二組非全下 3bet，全部來自原本直接推的牌。',
     sections:[
       {title:'先確認哪些調整可以一起學',paragraphs:[
-        '8 人桌有人開到 2bb，中間都蓋，輪到你第一次回應。先不放進大盲，因為他只要再補 1bb，跟了就能結束翻前行動。從 UTG+1 到小盲，依序可以碰到一到六個開池位置，合計二十一種對抗。',
+        '8 人桌有人開到 2bb，中間都棄牌，輪到你第一次回應。先不放進大盲，因為他只要再補 1bb，跟了就能結束翻前行動。從 UTG+1 到小盲，依序可以碰到一到六個開池位置，合計二十一種對抗。',
         '拿全桌 30bb、碼量相近、兩個盲位短碼這三桌，各做一次相同的比較。每一種都把純籌碼解和剩 250 人的獎金解對起來，能加的金額也相同。每個位置組合算一次，沒有按實戰碰到的次數加權。',
-        '六十三種都少跟，也都多蓋。有六十二種對抗提高了非全下加注的比例，但其中五種是短碼小盲，加到 4bb 的比例前後都不到 0.001%。把門檻設在增加超過 0.5%，還有五十七種。'
+        '六十三種都少跟，也都多棄牌。有六十二種對抗提高了非全下加注的比例，但其中五種是短碼小盲，加到 4bb 的比例前後都不到 0.001%。把門檻設在增加超過 0.5%，還有五十七種。',
+        '36bb 的小盲面對 38bb 的 HJ，是這組比較裡的例外。從 Chip EV 到剩 250 人，小盲平跟少了約 5%，加到 7.5bb 也從 10.2% 降到 9.5%。99 原本約 78% 加到 7.5bb，其餘直接推，這時卻每次平跟。'
       ],chart:chart('從 Chip EV 到剩 25%，63 種對抗各有多少符合各項變化？',quarter,
         '第三列的「明顯增加」指非全下加注率增加超過 0.5%。最後一列把全下也算進去，只看有沒有增加。這些條件可以同時成立，四列不能相加。',['call','fold','raise','raise'],' 種',2)},
       {title:'小盲少推的牌，比多加到 6bb 的還多',paragraphs:[
@@ -111,19 +113,19 @@ export const approachPatterns=[
         return [['平跟','call'],['加到 6bb','raise'],['推 30bb','jam'],['蓋牌','fold']].map(([label,k])=>[label,percent(b[k]-a[k])]);
       },'往左的兩根分別是少跟和少推。若只注意紅色的加注，會漏掉紫色那段減得更多。',['call','raise','jam','fold'],points)},
       {title:'ATo 用 6bb 買到什麼選擇？',paragraphs:[
-        '小盲已經放了 0.5bb。加到 6bb 要再放 5.5bb，還有 24bb 留著。只要大盲蓋，BTN 想看翻牌可以補 4bb，也能加到 12bb 或直接推回來。',
-        '大盲蓋、BTN 推回來時，前面用 ATo 加到 6bb 的小盲約 82% 棄牌。偶爾跟注全下，EV 比棄牌多 0.00059 個獎金解 EV 單位。這種混合裡很小的差距，可能受求解收斂精度影響。',
+        '小盲已經放了 0.5bb。加到 6bb 要再放 5.5bb，還有 24bb 留著。只要大盲棄牌，BTN 想看翻牌可以補 4bb，也能加到 12bb 或直接推回來。',
+        '大盲棄牌、BTN 推回來時，前面用 ATo 加到 6bb 的小盲約 82% 棄牌。偶爾跟注全下，EV 比棄牌多 0.00059 個獎金解 EV 單位。這種混合裡很小的差距，可能受求解收斂精度影響。',
         '如果一開始就推，對方一跟注，你就沒有第二次決定的機會。如果對手拿的牌連 6bb 都不願意跟，你直接推得多冒 24bb 的風險，贏到的底池卻沒有變大。'
       ],chart:chart('全桌 30bb，小盲拿 ATo 加到 6bb 的比例',()=>timeline(blind,id=>rate(id,'R6','ATo')),
         '五個階段都能加到 6bb。剩 25% 時，ATo 只有約 3% 補 1.5bb 平跟。剩 18% 時已經有 32%，剩 15.2% 時更到了 66%。同一手牌，接近錢圈時反而更常想看翻牌。','raise')},
       {title:'同樣是 BTN 願意跟，兩次跟的牌力差多少？',paragraphs:[
-        '固定剩 250 人，大盲已蓋。小盲加到 6bb，BTN 拿 A9s 全部跟注，KQo 六成多跟，其餘推回來。如果小盲直接推 30bb，這兩手全部棄牌。AJo 就不同，兩個價格都願意繼續。',
-        '拿掉小盲手上的 A 和 T，照 BTN 每手進到這一步的組數和行動比例，估算兩家攤牌的勝率。這個估算沒去推測前面蓋了哪些暗牌。加到 6bb 留住了像 A9s 這種一起中 A 時會跟注、讓你靠踢腳拿價值的牌，也讓 KQo 有機會看到翻牌反超。',
+        '固定剩 250 人，大盲已棄牌。小盲加到 6bb，BTN 拿 A9s 全部跟注，KQo 六成多跟，其餘推回來。如果小盲直接推 30bb，這兩手全部棄牌。AJo 就不同，兩個價格都願意繼續。',
+        '拿掉小盲手上的 A 和 T，照 BTN 每手進到這一步的組數和行動比例，估算兩家攤牌的勝率。這個估算沒去推測前面棄掉哪些牌。加到 6bb 留住了像 A9s 這種一起中 A 時會跟注、讓你靠踢腳拿價值的牌，也讓 KQo 有機會看到翻牌反超。',
         '圖裡只比較大盲棄牌之後，面對不同回應的牌力。沒有把這些比例當成其他人都棄牌的機率。對方只跟 6bb 時，後面還有三條街，小盲得先行動，這份勝率也未必都拿得到。'
       ],chart:chart('扣掉 ATo 後，小盲對 BTN 各段範圍的估計勝率',()=>[
         ['加 6，對方跟',percent(group(back,'ATo','C').eq)],['加 6，對方推',percent(group(back,'ATo','R30').eq)],
         ['推 30，對方跟注',percent(group(jamBack,'ATo','C').eq)]],
-        '第一列和第三列都寫著對方跟注，ATo 的攤牌權益卻差了 20 個百分點以上。直接推多逼走一些有勝率的牌，也會打掉原本願意跟注小尺寸加注的弱牌。',null,'%',2)},
+        '第一列和第三列都寫著對方跟注，ATo 的攤牌權益卻差了 20% 以上。直接推多逼走一些有勝率的牌，也會打掉原本願意跟注小尺寸加注的弱牌。',null,'%',2)},
       {title:'整體少跟，A9s 和 66 卻多跟了',paragraphs:[
         '回到第一個決定。A9o 在剩 250 人時全加到 6bb，A9s 卻有約 93% 平跟。兩手都能把 AA 從六組擋成三組。同花能多靠強聽牌留在底池，放棄便宜看翻牌的代價就不一樣。',
         '66 在 Chip EV 解裡約九成推，現在約七成平跟。這手加到 6bb、平跟、全部直接推的 EV 其實都很接近。如果你平常更常推，這一手就算沒照著調整，損失也很小。'
@@ -131,7 +133,7 @@ export const approachPatterns=[
         'A9o 比較捨得放棄平跟，A9s 保留平跟的理由充分。ATo 和 66 貼近零，頻率很不一樣，實戰選錯這兩個行動的代價卻小得多。',null,ev)},
       {title:'到了剩 152 人，還能沿用多少？',paragraphs:[
         '每個獎金階段都回頭對照同桌的純籌碼解。剩 152 人，已有十八種對抗比純籌碼更常跟。光是 30bb 對稱碼量桌，就占了十一種。',
-        '越靠近錢圈，其他位置也在調整。對稱碼量桌的 BTN 開到 2bb，從剩 250 人時約 45% 回到剩 152 人時約 49%。小盲用同一個價錢平跟，有機會遇到更多較弱的牌。其他站位的非全下 3bet 還會改尺寸，整張圖不能都用同一個原因解釋。'
+        '越靠近錢圈，其他位置也在調整。對稱碼量桌的 BTN 開到 2bb，從剩 250 人時約 45% 回到剩 152 人時約 49%。小盲一樣只要補 1.5bb，有機會遇到更多較弱的牌。其他站位的非全下 3bet 還會改尺寸，整張圖不能都用同一個原因解釋。'
       ],chart:chart('每階段的 63 種對抗，平跟比 Chip EV 少的有幾種？',()=>{
         const all=responses();
         return labels.slice(1).map((label,i)=>[label,all.filter(x=>x.rates[i+1].call<x.rates[0].call).length]);
@@ -139,7 +141,7 @@ export const approachPatterns=[
     ],
     rule:'剩四分之一，先找哪些平跟該放掉。要決定哪些能改成加注，還得看原本的全下少了多少，跟注本身又值多少。',
     transfer:'碼量相近那桌，36bb 的 SB 對 38bb 的 HJ，也能預期少跟就多做非全下 3bet 嗎？',
-    resolution:'這是唯一連非全下加注率也下降的對抗。兩次都能加到 7.5bb，小盲的平跟率降了約 5 個百分點，拿 99 卻從每次都加注變成每次都平跟。'
+    resolution:'這是唯一連非全下加注率也下降的對抗。兩次都能加到 7.5bb，小盲整體較少平跟，頻率相差約 5%。單看 99，卻從每次都加注變成每次都平跟。'
   },
   {
     id:'approach-patterns-cover',title:'籌碼比開池的人多，就能在泡沫期多打幾手嗎？',
@@ -147,7 +149,7 @@ export const approachPatterns=[
     focus:'KQo',approachStudy:'approach/near/CO-UTG/152/KQo/fold/250',
     pressurePreset:{track:'near',remaining:152,hero:4,villain:0},
     replayFrom:cutoff[4],nodeIds:[...new Set([...cutoff,...openers,...vsUTG.flat(),'od-9765-HJ-SB','od-11617-HJ-SB'])],
-    intro:'千人賽剩 152 人，22bb 的 UTG 開到 2bb，蓋到你在 CO 拿 K♠️Q🔷。你有 24bb，單挑打光，輸了還有 2bb。先別急著拿 KQ 去打他的短碼，看看還沒說話的三家。BTN 有 32bb，小盲 36bb，大盲 34bb。',
+    intro:'千人賽剩 152 人，22bb 的 UTG 開到 2bb，其他人棄牌，你在 CO 拿 K♠️Q🔷。你有 24bb，單挑打光，輸了還有 2bb。先看自己身後還有哪三家能再加注。BTN 有 32bb，小盲 36bb，大盲 34bb。',
     question:'單挑打光，開池的人輸了會出局，你輸了不會。為什麼解裡 KQo 還要棄牌九成？',
     feedback:'要靠籌碼優勢多打幾手，先分清楚你能淘汰開池方，還是連後面每一家都比你短。這手三家都能從後面推你。再回頭看 UTG，前面要過這麼多人，他現在還會拿哪些牌開池？',
     sections:[
@@ -176,16 +178,17 @@ export const approachPatterns=[
           const {table,node}=points.find(p=>p.step===step);
           return [seat+' 剩 '+step,percent(pair(table,node.positions.indexOf(seat),0).rp)];
         });
-      }),'只問能不能淘汰 UTG，兩家答案相同。多問一句輸給 UTG 後還有幾個大盲，就能看出錢圈越來越近，兩家的壓力怎麼往相反方向走。',null,points,2)},
+      }),'兩家跟 UTG 打光都有機會淘汰他。多問一句輸給 UTG 後還有幾個大盲，就能看出錢圈越來越近，兩家的壓力怎麼往相反方向走。',null,points,2)},
       {title:'把還能淘汰你的人都算進來',paragraphs:[
         '每桌選二十一種站位，都由一人開到 2bb，中間全部棄牌，大盲防守另算。先看兩桌非對稱碼量。你比開池方深的十九種裡，十一種連身後所有人都比你短，另外八種後面至少還有一個更大的籌碼。',
-        '從剩 250 人到剩 152 人，前十一種全部少蓋牌，後八種只有三種。若再要求非全下加注和推牌金額都不變，兩邊各剩三種，前者三種都少蓋，後者三種都多蓋。',
-        '相同價位的例子很少，兩組的位置也不同。還有二十一種對稱碼量對抗，明明大家都能讓你出局，卻也全都比剩 250 人少蓋。這個分類能提醒你回頭看身後，不足以單獨預測哪一手要入池。'
+        '從剩 250 人到剩 152 人，前十一種全部少蓋牌，後八種只有三種。若再要求非全下加注和推牌金額都不變，兩邊各剩三種，前者三種都少棄牌，後者三種都多棄牌。',
+        '相同價位的例子很少，兩組的位置也不同。還有二十一種對稱碼量對抗，明明大家都能讓你出局，卻也全都比剩 250 人少棄牌。這個分類能提醒你回頭看身後，不足以單獨預測哪一手要入池。'
       ],chart:chart('從剩 25% 到 15.2%，各組有幾種對抗減少棄牌？',coverage,
         '標籤斜線後是該組的對抗總數。前兩列才是你比開池方深的情況。每張桌的每種站位都只算一次，和比賽裡發生幾次無關。','fold',' 種',2)},
       {title:'後面還有大籌碼，BTN 仍然可以多打',paragraphs:[
         '回到 UTG 開池這一桌。BTN 有 32bb，後面的 36bb 和 34bb 都能淘汰他。照剛才的分類，BTN 跟 CO 同一組，實際上兩邊的棄牌率卻往不同方向走。',
-        'BTN 若跟進去，後面只剩兩家。即使盲位也跟，看翻牌還是最後一個說話。如果改成加注，尺寸又從 6bb 降到 4.5bb。剩 152 人，BTN 的 KQo 約 97% 加到 4.5bb，跟注卻比蓋牌少 0.00433。能繼續打，不代表要挑跟注。'
+        'BTN 若跟進去，後面只剩兩家。即使盲位也跟，看翻牌還是最後行動。如果改成加注，尺寸又從 6bb 降到 4.5bb。剩 152 人，BTN 的 KQo 約 97% 加到 4.5bb，跟注卻比蓋牌少 0.00433。能繼續打，不代表要挑跟注。',
+        '還有一種值得留意的情況。在這 23 種對抗裡，有七種雖然開池者比自己深，防守方卻少棄牌。36bb 的 SB 面對 38bb 的 HJ，從剩 250 人到 152 人，HJ 開池從約 29% 增到 39%，SB 平跟也從約 11% 增到 19%。後面只剩 BB，而且他的 34bb 還比 SB 短。'
       ],chart:chart('同一桌面對 UTG，剩 152 人的棄牌率減去剩 250 人',()=>vsUTG.map(([p,q])=>
         [nodes[q].actor,percent(actionShares(nodes[q]).fold-actionShares(nodes[p]).fold)]),
         '只有 CO 更常蓋。BTN 是值得保留的反例，身後兩家都能淘汰他，他仍有位置、較便宜的加注和輸給開池方後還能留下的 10bb。','fold',points)},
@@ -200,13 +203,13 @@ export const approachPatterns=[
     focus:'A2s',approachStudy:'approach/near/SB-LJ/152/A2s/raise/chip',
     pressurePreset:{track:'near',remaining:152,hero:6,villain:2},
     replayFrom:small[4],nodeIds:[...small,'t11617-LJ','od-11617-UTG+1-LJ','od-11617-LJ-CO'],
-    intro:'千人賽剩 152 人，28bb 的 LJ 開到 2bb，蓋到你在小盲拿 A♠️2♠️。你有 36bb，大盲 34bb。這一手幾乎都加到 7bb。只看整體加注率，你可能以為和純籌碼的打法差不多。',
+    intro:'千人賽剩 152 人，28bb 的 LJ 開到 2bb，其他人棄牌，你在小盲拿 A♠️2♠️。你有 36bb，大盲 34bb。這一手幾乎都加到 7bb。只看整體加注率，你可能以為和純籌碼的打法差不多。',
     question:'兩邊都大約有 9% 加到 7bb。要是直接沿用原本那張範圍表，會把哪些牌放錯地方？',
     feedback:'下次遇到兩張看起來差不多的表，可以先掃兩個地方。對角線上的 99、TT、JJ 還有多少在加？靠近角落的 A2s 到 A5s 又多了幾組？這桌有些中對子改成平跟，空出來的位置剛好有小同花 A 進來。挑哪一張小牌，還得再拆開看。',
     sections:[
       {title:'先確認比的是同一個價格',paragraphs:[
         '五次都是 LJ 開到 2bb，小盲可以再補 1.5bb、加到 7bb，或直接推到 34bb。自己雖然有 36bb，但還沒棄牌的對手裡，碼量最多的是 34bb 的大盲。若大盲蓋牌、只剩 LJ 跟注，最多就打到 28bb。',
-        '從純籌碼到剩 152 人，非全下加注率差不到 0.5 個百分點。換成 A2s 這手牌，卻從大約九成平跟變成幾乎全加。每次加注都是到 7bb，不能用變便宜了來解釋。'
+        '從純籌碼到剩 152 人，非全下加注率差不到 0.5%。換成 A2s 這手牌，卻從大約九成平跟變成幾乎全加。每次加注都是到 7bb，不能用變便宜了來解釋。'
       ],chart:chart('36bb 的小盲面對 LJ，整體加到 7bb 的比例',()=>timeline(small,id=>rate(id,'R7')),
         '從第一列到最後一列，整體多了大約六組加注。只要有些手牌進來、另一些手牌出去，就算總數接近，實際換掉的牌也可能遠超過六組。','raise')},
       {title:'把最容易混在一起的兩段拆開',paragraphs:[
@@ -235,7 +238,8 @@ export const approachPatterns=[
         'A2s 比較值得加，A5s 比較值得跟。兩手都還有正的平跟價值，拿來當作極化範圍弱端的牌，原本也可能有別的獲利打法。',null,ev,2)},
       {title:'三種價格沒變的對抗，A5s 扮演完全不同的角色',paragraphs:[
         '把剛才那八種裡，兩端能用同樣尺寸的三種拿出來。LJ 對 UTG+1、CO 對 LJ，都是前後都能加到 5bb。小盲對 LJ，則是兩次都能加到 7bb。',
-        'LJ 跟 CO 都要花 2bb 平跟，後面也還有好幾家。剩 152 人，CO 拿 A5s 跟注的 EV 比棄牌低 0.00243，加到 5bb 卻多 0.00246。小盲補 1.5bb、只剩大盲還沒說話，平跟這個選項就值得保留。'
+        'LJ 跟 CO 都要花 2bb 平跟，後面也還有好幾家。剩 152 人，CO 拿 A5s 跟注的 EV 比棄牌低 0.00243，加到 5bb 卻多 0.00246。小盲補 1.5bb、只剩大盲還沒行動，平跟這個選項就值得保留。',
+        '換到 24bb 的 CO，面對同一個 LJ，A5s 約 94% 加到 5bb，A2s 卻每次棄牌。A2s 加到 5bb 仍比棄牌少約 0.007 GTOW EV。知道一手牌不適合平跟，還要再確認 3bet 有沒有比棄牌好。'
       ],chart:chart('剩 152 人，三種對抗拿 A5s 做非全下 3bet',()=>[
         ['LJ 對 UTG+1',rate('od-11617-UTG+1-LJ','R5','A5s')],['CO 對 LJ',rate('od-11617-LJ-CO','R5','A5s')],
         ['SB 對 LJ',rate(small[4],'R7','A5s')]],
@@ -271,7 +275,8 @@ export const approachPatterns=[
       {title:'44 比 88 弱，為什麼反而想先收池？',paragraphs:[
         '固定剩 152 人，HJ 開到 2bb 的比例約 29%。把自己的牌拿掉，按對方每手開池的比例加權，先估算雙方直接攤牌的結果。',
         '對方拿 QJo，翻牌只要出一張 Q 或 J，兩手小對子都可能被超車。換成他拿 66 或 77，44 早就落後，88 卻還壓著他。88 如果能便宜看翻牌，有機會繼續從較小的對子拿到價值。',
-        '推能一次逼走一部分還有機會反超的高張。若推完讓一些更小的對子也跑了，88 同時失去了一批喜歡遇到的對手。要知道實際逼走了哪幾手，還需要 HJ 和後面三家的回應。'
+        '推能一次逼走一部分還有機會反超的高張。若推完讓一些更小的對子也跑了，88 同時失去了一批喜歡遇到的對手。要知道實際逼走了哪幾手，還需要 HJ 和後面三家的回應。',
+        '從 44 往上找，66、77 這次都平跟。推到 25bb 分別比平跟少約 0.010 和 0.012 GTOW EV。中對更有機會在翻後領先對方的低對子，先讓所有人棄牌的好處就小一些。'
       ],chart:chart('剩 152 人，CO 對 HJ 整段開池的單挑估計勝率',()=>byHand(jamHands,h=>percent(group('t11601-HJ',h,'R2').eq)),
         '88 和 AKo 的攤牌勝率最高，卻很少推。用一手牌對整段開池的勝率排序，會把留下較弱手牌的價值看反。')},
       {title:'如果只剩 QQ 以上和 AK 願意跟注呢？',paragraphs:[
@@ -279,7 +284,7 @@ export const approachPatterns=[
         '44 跟 88 面對這批強牌的勝率就很接近了。碰到 AK，兩手都要躲 A 和 K。碰到更大的口袋對，兩手都常常得靠補到三條才翻得回來。',
         'K9s 又不一樣。拿走一張 K，少三組 KK、四組 AK，對方剩約二十七組。K9s 在原解裡全部直接推，被這批強牌跟注的估計勝率卻只有約四分之一。要是對手連比這裡更寬的牌都跟注全下，除了重算被跟勝率，也要重新估計還能直接收池幾次。'
       ],chart:chart('試算只由 HJ 拿 QQ 以上和 AK 跟注，CO 的估計勝率',()=>byHand(jamHands,tightEquity),
-        '剛才對整段開池，88 的權益比 44 高約 7 個百分點。對手只拿這批強牌跟注時，兩手的權益差不到 1 個百分點。對方願意跟注的牌一變，兩手的相對優勢也會變。',null,'%',2)},
+        '剛才對整段開池，88 的權益比 44 高約 7%。對手只拿這批強牌跟注時，兩手的權益差不到 1%。對方願意跟注的牌一變，兩手的相對優勢也會變。',null,'%',2)},
       {title:'哪一手不推，代價才真的大？',paragraphs:[
         '回到原解。全下 25bb，HJ 要再補 23bb。加到 5bb，HJ 若想看翻牌只要再補 3bb。拿 AKo 的時候，讓對手的 AJ、KQ 有機會繼續，兩人一起中頂對就能靠踢腳拿價值。這是小加注有吸引力的理由之一。',
         '44 全下的 EV 比跟注高 0.00033 個獎金解 EV 單位。就算全下頻率高達九成六，這兩個動作仍非常接近，細微排序可能有收斂誤差。AKo 卻是加到 5bb 比推明顯好，十二組在這份解都選加到 5bb。'

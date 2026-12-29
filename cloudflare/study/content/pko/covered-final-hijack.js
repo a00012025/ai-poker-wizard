@@ -68,7 +68,7 @@ const kingTen=finalHand('king-ten','KsTs',[sb[1],bb[1],sbCall[1],bbCall[1],...hj
   title:'HJ 開到 2bb，小盲的 KTs 幾乎每次都推，大盲的 KTs 卻只跟',
   intro:'千人 PKO 八人決賽桌。HJ 有 24bb，前面三家都棄牌，他開到 2bb。5bb 的 CO 和 6bb 的 BTN 都棄。你在小盲有 10bb，拿 K♠️T♠️，大盲有 11bb。',
   question:'小盲拿 KTs 幾乎每次都推。換一局，小盲已經棄牌，你在大盲拿 KTs，為什麼只跟？如果 HJ 直接全下，哪個位置還能跟注？',
-  feedback:'小盲平跟，大盲還能加注。換成大盲最後決定，只要多付 1bb 就能保證看翻牌。先把這兩個跟注分開。',
+  feedback:'小盲平跟，大盲還能加注。換成大盲最後決定，只要再補 1bb 就能保證看到翻牌。先把這兩個跟注分開。',
   sections:[
     step('小盲拿 KTs，留下多少大對子？',[
       'HJ 在 PKO 拿 KK、TT 都開到 2bb。你的 K♠️T♠️ 讓這兩手各剩三組。AKs 也只剩三組，但 AA、QQ 和 JJ 都還各有六組。',
@@ -101,7 +101,7 @@ const kingTen=finalHand('king-ten','KsTs',[sb[1],bb[1],sbCall[1],bbCall[1],...hj
     rows(sbCall,formats,blinds,gain('C')),
     '小盲拿 A8o 約 71% 跟，跟比棄只多 0.00047。別從頻率把它判成明顯該跟。',ev,'call'),
     step('輪到大盲，價格只便宜一點，卻能確定單挑',[
-      '如果小盲先棄，大盲要補 10bb 爭 23.5bb，籌碼門檻約 42.55%。比小盲假設單挑時少不到一個百分點。現在你一跟就攤牌，不會再有人跟進。',
+      '如果小盲先棄，大盲要補 10bb 爭 23.5bb，籌碼門檻約 42.55%。比小盲假設單挑時少不到 1%。現在你一跟就攤牌，不會再有人跟進。',
       'PKO 這次 KTs 跟比棄多約 0.070，66 多約 0.124。你和小盲一樣，贏也拿不到 HJ 的賞金。換回一般賽，大盲這五手都棄。',
     ],'小盲已棄，大盲面對 HJ 推到 11bb，跟注減掉棄牌的獎金 EV',
     rows(bbCall,formats,blinds,gain('C')),

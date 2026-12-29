@@ -20,7 +20,7 @@ export const missingHijack={
   tags:['Chip EV','60bb','HJ','LJ','CO','BB','3bet','4bet','KK','全下'],
   flopLead:flopLead(matchup,{hero:'HJ'}),
   title:'60bb，怎麼少了 HJ？從 KK 找出還能打翻牌的 4bet 底池',
-  intro:'60bb，你在 HJ 拿 K♠️K☘️ 開到 2.3bb，棄牌到大盲。他加到 10.3bb。換成你坐 LJ，這裡還能加到 20.1bb。在 HJ 卻只剩跟注、棄牌和全下。你選了跟注，翻出 A❤️9🔷5❤️。這個底池要去哪裡看？',
+  intro:'60bb，你在 HJ 拿 K♠️K☘️ 開到 2.3bb，棄牌到大盲。他加到 10.3bb。換到 LJ，這裡還能加到 20.1bb。在 HJ 卻只剩跟注、棄牌和全下。你選了跟注，翻出 A❤️9🔷5❤️。雖然拿的是 KK，這手牌現在打的仍然是 3bet pot。',
   question:'你找得到 LJ 和 CO 對大盲的 4bet 翻牌報表。中間少了 HJ，表示你在這個位置不會 4bet 嗎？',
   feedback:'你還可以 4bet 全下。大盲跟注就發完五張牌，兩家都不再做決定。剛才那手 KK 是跟了 10.3bb，大盲要在 22.1bb 的 3bet 底池先行動。這篇的翻牌報表就是這一手。',
   transfer:'換到 CO，同樣開到 2.3bb，遇到大盲的 10.3bb。解裡拿 AA 加到 20bb 的比例是零。可以推論 CO 也沒有小一點的 4bet 嗎？',
@@ -42,7 +42,7 @@ export const missingHijack={
       [h+' 跟注',handCombos(hj,h,'C')],[h+' 全下',handCombos(hj,h,'RAI')]]),
       '看見 AA 全下是零，仍可在這個位置選到全下。至於加到 20bb，這裡連選項都沒有。',['call','jam','call','jam'])},
     {title:'往前坐一位、往後坐一位，又有了較小的 4bet',paragraphs:[
-      '坐到 LJ，你拿 KK 有 50.5% 加到 20.1bb，留下 3.03 組。上一篇你在大盲拿 A7s 跟注，到了 A97 可能碰到的就是這些 KK。',
+      '坐到 LJ，KK 有 50.5% 會 4bet 到 20.1bb，留下 3.03 組。假設你在大盲拿 A7s 跟注，翻到 A97，這三組 KK 都是可能向你跟注的較弱成牌。',
       '到了 CO，KK 有 98% 跟注，只剩 2% 加到 20bb，合計 0.12 組。這兩個行動的 EV 只差 0.008bb，不能把 2% 當成需要精確記住的比例。',
       '再把所有牌都看一遍。LJ 面對 10.3bb，約 3.23% 加到 20.1bb。CO 加到 20bb 的比例只有約 0.11%。CO 還是有這個底池，只是很少出現。'
     ],chart:mass('大盲加到 10.3bb，開池者拿多少組 KK 和 AA 再加到約 20bb',()=>['KK','AA'].flatMap(h=>[

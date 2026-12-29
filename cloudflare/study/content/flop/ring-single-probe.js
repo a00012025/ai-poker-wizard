@@ -118,7 +118,7 @@ export const jackAgain=lesson('jack-again',jackHigh,'KQo','TT',['抓詐唬','阻
     ],'逐手扣掉 TT，重算 CO 的下注範圍和你的權益',
     ()=>jackBoards.flatMap((b,i)=>tens.map((h,j)=>[jackName(i)+tenName(j),equity(jackHigh,'CO',b,h,r=>fire(r,b))])),
     '你拿走 T❤️ 也會讓他少一些紅心聽牌。兩個效果一起算，J54 這次還是有紅心的 TT 略好。'),
-    step('轉牌再打 12bb 的話，答案怎麼變？',[
+    step('轉牌再打 12bb，哪些牌還能跟？',[
       '現在你翻牌跟了，轉牌一律先過牌。CO 拿兩對以上或原本兩張紅心的牌再打 12bb。你可以跟或棄，其餘都過到攤牌。轉牌若出公對，一手 J 或 QQ 就有兩對以上。',
       'J54 本來勉強能跟的 T❤️T♠️，現在跟了會少賺約 1.92bb。J94 能留下約 0.31bb，可是兩張黑 T 跟了反而虧約 0.28bb。'
     ],'回到翻牌面對 5bb，跟比棄多賺多少？',

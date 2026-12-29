@@ -49,7 +49,7 @@ export const wheel=lesson('wheel','As4s',[lj,utg,pair,'c10-LJ','c10-UTG',middle,
     step('兩家合起來，有多常至少一家拿到 AA？',[
       '剛才分開看，HJ 的平跟裡 AA 約占 2.565 除以 20.01，也就是 12.82%。把 LJ 開到 2bb 的範圍放回來，HJ 拿 AA 的估計比例反而降到 10.37%。原因是他不能拿走已在 LJ 手裡的牌。',
       '例如你拿 A♠️4♠️，LJ 拿 A❤️A🔷，就只剩一張 A☘️，HJ 不可能再拿 AA。把所有不撞牌的搭配按 LJ 開池、HJ 跟注的比例加權，估計 LJ 拿 AA 占 8.87%。兩件事不會同時發生，合計約 19.24%。',
-      '換成你拿 2♠️2🔷，四張 A 都還在。LJ 拿 A❤️A🔷，HJ 就可能拿 A♠️A☘️。這時把兩家各自有 AA 的比例相加，還要減掉兩人同時拿 AA 的約 0.77%，才是至少一家有 AA 的機率。',
+      '改拿 2♠️2🔷，四張 A 都還在。LJ 拿 A❤️A🔷，HJ 就可能拿 A♠️A☘️。這時把兩家各自有 AA 的比例相加，還要減掉兩人同時拿 AA 的約 0.77%，才是至少一家有 AA 的機率。',
     ],'LJ 開、HJ 跟到 2bb，換 CO 的手牌，兩家有多常拿 AA？',()=>[['A4s','As4s'],['22','2s2d']].flatMap(([label,hero])=>{
       const v=holdingShares(middle,hero,h=>h==='AA');
       return [[label+'，LJ',percent(v.opener)],[label+'，HJ',percent(v.response)],[label+'，至少一家',percent(v.either)]];

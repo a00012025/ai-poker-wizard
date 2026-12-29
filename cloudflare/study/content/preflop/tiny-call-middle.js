@@ -27,7 +27,7 @@ const queenTen=tiny('queen-ten','QsTs',[cutoff,...nextSix,...firstSix],['JTs','K
     step('被大 A 壓到的是哪一張？',[
       '你拿 JTs 擋掉三組 AJo，碰到剩下的九組，配到 J 也可能輸給對手的 A 踢腳，單挑約有 32.64%。你拿 QTs 反而沒擋掉 AJo，卻有約 41.88%，Q 或 T 都有機會反超。',
       '遇到 AQo 情況倒過來，JTs 有約 40.24%，QTs 只剩 31.38%。改看 KJo，JTs 又是被壓制的一手。各自加權算完，QTs 對整段全下約有 42.32%，JTs 約 42.13%。',
-      '兩手只差約 0.19 個百分點，還都高過單挑門檻。這點差距不適合拿來替 CO 做最後決定，尤其還有三家可以跟。',
+      '兩手只差約 0.19%，還都高過單挑門檻。這點差距不適合拿來替 CO 做最後決定，尤其還有三家可以跟。',
     ],'UTG+1 拿這三手全下，QTs 和 JTs 的單挑權益',()=>['AJo','AQo','KJo'].flatMap(v=>
       tens.map(h=>[h+' 對 '+v,duel(cutoff,h,v)])),
     '假設只遇到這一手牌，每對起手牌抽樣 25 萬次，平手算一半。','%'),
@@ -109,7 +109,7 @@ const fours=tiny('fours','4c4h',[cutoffPair,...firstSeven,...nextSeven],['A9o','
     ],'改成 UTG+1 推 7bb，KQo 跟注相對棄牌的 EV',()=>compare(nextSeven,['KQo']),
     'KQo 在四席都跟。A9o 和 44 還要等到 HJ。'),
   ],
-  rule:'換個人推，先找出新出現的弱踢腳對局。拿小口袋對，對手多推的兩張高牌仍有機會反超。換成你的大 A 壓制對手的小 A，他配到一對 A 也未必能贏。',
+  rule:'換個人推，先找出新出現的弱踢腳對局。自己拿小對子，對手多推的兩張高牌仍有機會反超。如果你拿的是踢腳更大的 Ax，他配到一對 A 也未必能贏。',
   transfer:'UTG+1 推 7bb，在 BTN 拿 A9o 多賺 0.422bb。把 9 換成 8，還能跟嗎？',
   resolution:'A8o 跟注少賺 0.01bb，棄牌。原本能贏九組 A8o 的踢腳，現在碰到另一手 A8o 通常只能平分，還可能被對手的 A9o 壓制。',
 });
@@ -120,7 +120,7 @@ const kingJack=tiny('king-jack','KhJh',[earlyEight[3],...earlyEight,...nextEight
   ['KQo','A9o','A8s','QJo'],{
   pushed:'QJo',
   title:'UTG 推 8bb，你在 CO 會先跟 KJs 還是 KQo？',
-  intro:'UTG 推 8bb，連續三家棄牌。你在 CO 拿 K❤️J❤️。上一桌每人 7bb，你連 KQo 都會跟。這次多出 1bb，你要挑哪一手跟？',
+  intro:'UTG 推 8bb，連續三家棄牌。你在 CO 拿 K❤️J❤️。每人 7bb 時，CO 連 KQo 都會跟。多出 1bb，KJs 和 KQo 各能跟多少？',
   question:'只跟 UTG 單挑，KJs 和 KQo 都能分到約 44%。為什麼回到 CO 卻分開打？',
   feedback:'先找兩手各在什麼位置開始跟，再拿牌數一次。你手上的 K 沒變，另一張的點數和花色卻一起換了，連對手有哪些不同花組合都會變。',
   sections:[
@@ -130,9 +130,9 @@ const kingJack=tiny('king-jack','KhJh',[earlyEight[3],...earlyEight,...nextEight
       '兩桌的原解設定有別。8bb 這桌非盲位如果不直接推，開池尺寸限於最小加注。實際看 UTG，7bb 幾乎不開到 2bb，8bb 也沒選這個尺寸。這裡都只看他已經全下的情況。',
     ],'UTG 推 8bb，兩手 K 在五個位置跟注相對棄牌的 EV',()=>compare(earlyEight,kings),
     '每一席都比前一席更想跟。兩手開始跟注的位置差了一席。'),
-    step('這個底池的 0.1 個百分點值多少？',[
+    step('這個底池的 0.1% 值多少？',[
       '全桌都只剩 8bb。兩個人各出 8bb，加上大小盲和前注共 18.5bb。假設最後只有你跟，平均分到 43.24% 就打平。先不管其他位置的牌，你拿哪一手 K，UTG 都剩 224 組全下。',
-      'KJs 單挑估計約 44.39%，KQo 約 44.49%。顯示值只差 0.1 個百分點，乘 18.5bb，不到 0.02bb，這麼小的差還可能受抽樣影響。拿這個數字硬選一手跟，會選到 CO 實際該棄的 KQo。',
+      'KJs 單挑估計約 44.39%，KQo 約 44.49%。顯示值只差 0.1%，乘 18.5bb，不到 0.02bb，這麼小的差還可能受抽樣影響。拿這個數字硬選一手跟，會選到 CO 實際該棄的 KQo。',
       '在 CO，你跟了還有 BTN、小盲和大盲。結果也不只單挑和三人池兩種，後面可能同時有兩家以上跟注。把單挑底池乘上權益，只能當作第一步。',
     ],'假設只有你跟注，兩手牌對 UTG 和 UTG+1 全下範圍的估計權益',
     ()=>compare([earlyEight[3],nextEight[2]],kings,estimate),
@@ -150,7 +150,7 @@ const kingJack=tiny('king-jack','KhJh',[earlyEight[3],...earlyEight,...nextEight
     ],'UTG+1 推 8bb，從 LJ 到 BTN 拿兩手 K 跟注相對棄牌的 EV',()=>compare(nextEight,kings),
     '這桌兩手開始跟的位置仍差一席，只是各自都能比面對 UTG 更早跟。'),
     step('兩手 K 都多了九組會被壓制的 QJo',[
-      'UTG 不推 QJo。UTG+1 卻全推。你拿 KJs 或 KQo，各擋掉三組，對剩下九組都有約 74% 到 75% 權益。假使他不推 QJo，你的單挑估計會分別降約 1.09 和 1.08 個百分點。',
+      'UTG 不推 QJo。UTG+1 卻全推。你拿 KJs 或 KQo，各擋掉三組，對剩下九組都有約 74% 到 75% 權益。假使他不推 QJo，你的單挑估計會分別降約 1.09% 和 1.08%。',
       '還有一批 UTG 不推的牌。UTG+1 會推十二組 A8o 和約 4.2 組 A7o。拿 KQo，假使他唯獨不推這兩手，你的單挑估計會稍微提高，從 45.43% 到 45.64%。',
       '如果你拿 A9o，這兩手正好被你壓制。即使你擋掉一張 A，還剩九組 A8o 和約 3.15 組 A7o。少了它們，權益會從 46.21% 降到 44.97%。',
     ],'對 UTG+1 的推牌，少了 QJo 或少了 A8o、A7o 會差多少？',()=>[...kings,'A9o'].flatMap(h=>{

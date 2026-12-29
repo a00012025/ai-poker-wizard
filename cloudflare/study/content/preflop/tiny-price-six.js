@@ -156,7 +156,7 @@ const fives=tiny('six-fives','5s5d',pressure.concat(three),['22','66','QJo','T8s
   replayFrom:pressure[2].id,
   focusByNode:Object.fromEntries(pressure.concat(three).map(s=>
     [s.reply,s.opener==='UTG+1'?'QJo':s.opener==='LJ'?'22':'T8s'])),
-  intro:'每人 6bb，你在 CO 拿 5♠️5🔷。前兩家棄牌，LJ 開到 2bb，HJ 棄牌。你推不推？假如同樣的 2bb 由更早的 UTG+1 或更晚的 HJ 放進來，你的答案會怎麼變？',
+  intro:'每人 6bb，你在 CO 拿 5♠️5🔷。前兩家棄牌，LJ 開到 2bb，HJ 棄牌。你推不推？假如同樣的 2bb 由更早的 UTG+1 或更晚的 HJ 放進來，55 還值得全下嗎？',
   question:'把位置往後移，開池看起來會更寬。那是不是從 LJ 換到 HJ，55 更可以放心推？',
   feedback:'這三桌恰好不能這樣排。CO 對 LJ，55 推比棄牌多 0.018bb，約 93.5% 推。對 UTG+1 和 HJ，推都比棄牌差。先別把六個盲注時極少見的 2bb，當成一般的開池範圍。',
   sections:[

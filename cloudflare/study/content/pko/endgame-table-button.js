@@ -243,7 +243,7 @@ const smallNine=lesson('small-nine','Ac9c',smallNineSpots,['BB','SB','10bb','A9o
       '大盲兩種 A9 都全跟。再往下找，K5o 也都跟，兩次跟比棄多約 0.076 GTOW EV。換成 76s 卻每次棄。',
     ],'大盲面對小盲直接推，跟注全下的比例',[smallNineSpots[4],smallNineSpots[5]],'A9s A9o K5o 76s',frequency('call'),
       '小盲先推的範圍與只開到 2bb 差很多。不能沿用上一張圖裡 AA 和 T9s 的開池比重。'),
-    view('76s 有翻牌可打時，答案會不同嗎？',[
+    view('如果 76s 能看翻牌，還值得全下嗎？',[
       '拿 7♠️6♠️，只遇到 2bb 時兩次全跟。多花 1bb 爭 5bb，後手還能打 8bb，位置又在你這邊。若是直接推，要現在一次補 9bb。',
       '針對全下，兩桌的跟注比棄牌分別少約 0.264 和 0.309 GTOW EV。即使自己不會出局、贏了有賞金，也不必為了淘汰對手就跟任何同花連張。',
     ],'大盲拿 76s，跟注比棄牌多多少 GTOW EV？',[smallNineSpots[0],smallNineSpots[1],smallNineSpots[4],smallNineSpots[5]],'76s',margin('call'),

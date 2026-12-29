@@ -73,7 +73,7 @@ export const ringSingleGroups=[
   {key:'ring-single-short-pairs',list:[pocketAces,jackRed,att,kingEights],
     name:'10 到 12bb，哪些牌能走到翻牌？',summary:'先把翻前直接全下的手牌移開。回頭看 A99 上的葫蘆、同花面上的頂對，再拿 AK 和 K8 分別算大盲用哪些牌能跟注。'},
   {key:'ring-single-short-draws',list:[fourSeven,eightTurn,upperEnd,sevenHearts],
-    name:'14 到 17bb，從頂對、雙頭順到同花順',summary:'同樣有十六組最大順，大盲從幾乎都過牌變成主動打四成。剩下不夠兩注滿池的籌碼，換一張牌，看手上的聽牌夠不夠強。'},
+    name:'14 到 17bb，從頂對、雙頭順到同花順',summary:'同樣有十六組最大順，大盲從幾乎都過牌變成主動打四成。雙方剩下的籌碼不夠連打兩街滿池。換一張公牌，看原本的聽牌還值不值得繼續打。'},
   {key:'ring-single-broad',list:[lowKicker,royalNine,bottomTwo],
     name:'25bb，翻出兩張高牌，該打很大嗎？',summary:'從前位的小 A、CO 的紅心 JT 到 BTN 的兩對。先分清楚哪些大牌翻前沒有平跟，再推敲大盲遇到不同尺寸願意跟到哪裡。'},
   {key:'ring-single-deep-outs',list:[twoNines,queenJackDraw,secondKing,aceMissing],

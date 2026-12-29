@@ -28,7 +28,7 @@ const pressurePreset={track:'near',remaining:180,hero:5,villain:7};
 
 export const approachFive=[
   {
-    id:'approach-five-ace-ten',title:'ATo 面對全下，權益多了 4 個百分點，怎麼還是得棄牌？',
+    id:'approach-five-ace-ten',title:'ATo 面對全下，權益多了 4%，怎麼還是得棄牌？',
     approachStudy:'approach/near/BTN-BB5-jam/180/ATo/call/250',
     focus:'ATo',tags:['ICM','非對稱碼量','泡沫','BTN','BB','5bet','ATo','ATs'],pressurePreset,
     nodeIds:[after[1],after[0],chip,...before,...shove,equal,'i25-BTN-BB3','ap-9648-BTN-BB-R2-R7.5-R15'],
@@ -47,7 +47,7 @@ export const approachFive=[
         '拿已知兩張牌，扣掉大盲不能有的組合。再把每一手對 ATo 的單挑結果，按他從 8bb 反推到 32bb 的組數加權。平分底池算一半，就得到下面兩個權益估計。',
         '兩次都超過 24.43%。這個試算回答的是，如果大盲照這兩套獎金解推，而你只計算籌碼，跟注能不能賺。真正把整桌換回 Chip EV，大盲自己也會改策略。'
       ],chart:chart('ATo 對 BB 反推範圍的估計攤牌權益',()=>compare(i=>percent(push(i,'ATo').eq)),
-        '跟注價格沒變，剩 180 人時的權益卻多了 4.08 個百分點。先找出大盲哪些牌變多，哪些牌變少。',null,'%',2)},
+        '跟注價格沒變，剩 180 人時的權益卻多了 4.08%。先找出大盲哪些牌變多，哪些牌變少。',null,'%',2)},
       {title:'大盲拿 A5o 推，跟拿 AQo 推，差別在哪？',paragraphs:[
         '兩手都擋住一部分你拿 AK 的機會。可是對 ATo 而言，遇到 AQo，翻一張 A 通常還是輸。遇到 A5o，沒人成對往往已經是你贏。兩種對局裡，ATo 從被壓制的一方變成壓制對方的那一手。',
         '剩 180 人，大盲推的 AQo 少了約 2.48 組，A5o 多了約 2.09 組。連能壓住你一對 T 的 TT，也從約 2.99 組掉到 0.76 組。這幾個變化都對 ATo 有利。',

@@ -82,7 +82,7 @@ const tens=cold('even-ten','TsTd',[ids[2],...ids],[...tags,'99','TT','ATo'],{
     '各自扣掉兩張底牌，按 BTN 再加注的牌加權抽樣。這並沒有假設對手會拿 ATo 跟到 30bb。'),
     step('拿 TT，BTN 的 ATo 只剩一半',[
       '原本 ATo 有 12 組。你拿 T♠️T🔷，只剩兩張 T 可以各配三張不同花的 A，所以剩 6 組。剩 180 人，BTN 約 96% 拿 ATo 加到 5bb，按頻率算，從約 11.52 組變成約 5.76 組。',
-      '剩 180 人這桌，如果盲位推到 30bb，其他人都棄到 BTN，ATo 確實每次都棄。你拿 TT 會擋掉這批棄牌。至於兩家都棄的機率會少多少，下一篇再加進 CO 的牌來算。',
+      '剩 180 人這桌，盲位推到 30bb，其他人都棄到 BTN，ATo 每次都棄。你拿 TT，這批棄牌就少了一半。以小盲推、大盲棄牌為例，只算 CO 和 BTN 的合法配牌，兩家都棄的機率從你拿 99 時的約 70.1%，降到拿 TT 時的約 68.5%。',
     ],'你拿 99 或 TT，BTN 還有幾組 ATo 會再加注？',
     rows(button,stages,pairs,(id,h)=>+versus(id,h,raised(id)).kept.find(t=>t.name==='ATo').w.toFixed(2)),
     '這裡只扣你的手牌。第三桌的 ATo 本來就比第一桌少用非全下加注。',combos,'raise'),
@@ -145,7 +145,7 @@ const tenReturn=cold('ten-return','AsTd',[replies.btn[0],replies.blind,...replie
     rows(replies.btn,replies.labels,pairs,replies.read('ato')),
     '分子只算 CO 棄牌後 BTN 拿 ATo 也棄的配法。還沒把 BTN 棄掉的其他牌算進來。','%','fold'),
     step('把其他會棄的牌補回來，差距縮小了',[
-      '小盲推，CO 和 BTN 都棄的估計從 99 的約 70.1% 變成 TT 的約 68.5%。剛才只看 ATo，少了約 3.6 個百分點。把其他牌一起算，整體只少約 1.6 個百分點。換成大盲推，差距還不到一個百分點。',
+      '小盲推，CO 和 BTN 都棄的估計從 99 的約 70.1% 變成 TT 的約 68.5%。剛才只看 ATo，少了約 3.6%。把其他牌一起算，整體只少約 1.6%。換成大盲推，差距還不到 1%。',
       'BTN 加到 5bb 的 K2s、Q8s、KTo 和 44 合計約 0.026 組，沒有逐手的最終回應。保留這些牌在分母裡，再試一次全部跟、一次全部棄。兩種假設都得到同樣的先後順序。',
     ],'只計 CO 和 BTN 的底牌，兩家都棄的估計範圍',
     replies.bounds,
@@ -157,7 +157,7 @@ const tenReturn=cold('ten-return','AsTd',[replies.btn[0],replies.blind,...replie
     rows(replies.btn,replies.labels,pairs,replies.read('equity')),
     '按兩家加注、CO 棄與 BTN 跟注的組合加權。單挑權益用抽樣值，平手算一半，沒把 CO 棄掉的兩張牌從公共牌裡拿掉。'),
     step('回到原解，大盲拿 TT 還是可以推',[
-      '小盲拿 99 推比棄少約 0.0005，拿 TT 卻少 0.086。大盲拿 TT 推比棄多約 0.018。若只用前面兩家都棄的比例判斷，反而會猜錯大盲 TT，因為它連 68% 都不到。',
+      '小盲拿 99 推比棄少約 0.0005，拿 TT 卻少 0.086。大盲拿 TT 推比棄多約 0.018。大盲拿 TT 時，前面兩家都棄牌的機率連 68% 都不到，全下卻還是比棄牌賺。',
       '換到大盲，你推到底少出 0.5bb，還少一家能跟。剛才兩家都棄的估計沒有把這些條件換算成獎金，也沒有算多人跟注。它能回答 TT 擋掉哪些棄牌，不能單獨解釋全部收益差距。',
     ],'回到兩家已經加注的當下，盲位推到底減掉棄牌的獎金 EV',
     rows([ids[2],ids[3]],['小盲','大盲'],pairs,value),

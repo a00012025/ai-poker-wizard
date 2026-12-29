@@ -41,7 +41,7 @@ const second=dealLesson(ace,'KcQd',[nine,shortNine,shortAce,...buttonFlops,...bu
     riverStudy:{board:nodes[ace].board,seats:['UTG','BTN'],hands:[['KcQd','AdKc'],['As8s','KdJd','7s6s']],initial:'Qh'}},
     {title:'其他跟注的牌也加進來算一次',paragraphs:[
       '現在把每一組會跟的牌都列進來。先扣掉和自己撞牌的組合，再用翻牌走到這裡的比例乘上轉牌跟注率。最後逐組發 44 張河牌，贏的算一份、平分算半份，按剛剛算出的權重取平均。',
-      '拿 K☘️Q🔷 打 3.9bb，轉牌從 9☘️ 換成 A☘️，對手棄牌從約 28% 增加到 36%，跟注從 60% 降到 54%。雖然更容易讓對手棄牌，可是被跟注時，你的攤牌權益從 85.46% 降到 57.40%，少了約 28 個百分點。',
+      '拿 K☘️Q🔷 打 3.9bb，轉牌從 9☘️ 換成 A☘️，對手棄牌從約 28% 增加到 36%，跟注從 60% 降到 54%。雖然更容易讓對手棄牌，可是被跟注時，你的攤牌權益從 85.46% 降到 57.40%，少了約 28%。',
       '換成 A🔷K☘️，方向剛好相反。兩對被跟以後還有 96% 權益。轉牌的 A 讓 KQ 變弱，卻也讓 AK 這類牌更適合下注。這就是為什麼 KQ 的下注頻率降了這麼多，UTG 的整體頻率卻變化不大。'
     ],chart:chart('UTG 打 3.9bb，對上 BTN 跟注範圍的權益',()=>byCard(['KcQd','AdKc'],buttonPrices,(id,h)=>pct(replyEquity(id,h).call.equity)),
       '只算跟注後直接攤牌。對方加注、河牌還有下注，會另外影響這手牌的 EV。')},

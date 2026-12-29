@@ -11,7 +11,7 @@ export const queenJack=lesson('queen-jack','QsJs',[...sb,...next],['UTG','UTG+1'
   question:'UTG 約推 13.22%，UTG+1 約推 16.46%。如果多推的牌裡有 KJo，你希望自己拿的是 QJs 還是 KJs？',
   feedback:'兩手都會擋掉一張 J。拿 QJs 中一對 J，踢腳輸給 KJo。拿 KJs，雙方點數一樣，你還多了同花機會。先分清哪一手更怕對方把 KJo 放進來。',
   sections:[
-    step('只換全下的人，先猜哪一手會少跟',[
+    step('只換全下的位置，哪一手牌會跟得更少？',[
       'UTG 推，你的 QJs 約 81.5% 跟。換 UTG+1 推，QJs 每次棄牌。把 Q♠️ 換成 K♠️，兩桌都每次跟。',
       '拿 QJs 時，很容易把 81.5% 理解成應該很有把握。可是你已經在小盲放了半個大盲，跟注能不能把剩下的 9.5bb 賺回來，還要看對手手上那兩張牌。',
     ],'10bb 小盲跟注全下的頻率，先看 QJs，再看 KJs',()=>['QJs','KJs'].flatMap(h=>
@@ -130,7 +130,7 @@ export const tenOff=lesson('ten','AdTs',[twelve[2],...short,...twelve,...fourtee
     ],'14bb 遇 UTG+1 全下，在 LJ 和 BTN 跟注相對棄牌的 EV',()=>compare([fourteen[0],fourteen[3]],['ATo','ATs','AJo']),
     '在同一個位置內比較換牌，再固定手牌換位置。靠近打平時，優先辨認哪手棄錯的損失大。'),
     step('同樣遇到 AJo 和 KTs，換牌到底幫了什麼忙？',[
-      '對手拿 AJo，ATo 約有 27.33% 單挑權益。換成 ATs，提高到約 31.18%。換成你也拿 AJo，兩人同點數，長期平均各拿一半。',
+      '對手拿 AJo，ATo 約有 27.33% 單挑權益。換成 ATs，提高到約 31.18%。如果自己也拿 AJo，兩人同點數，長期平均各拿一半。',
       '對 KTs 則倒過來。ATo 或 ATs 如果和他同時中一對 T，踢腳 A 占優勢。你換成 AJo，就失去這種同中一對 T 的好處。這也是 AJo 雖然不再輸給對手的 AJ 踢腳，卻不會對整段範圍都更好的原因。',
     ],'只和 UTG+1 的 AJo 或 KTs 單挑，三種底牌各占多少權益？',()=>['AJo','KTs'].flatMap(v=>
       ['ATo','ATs','AJo'].map(h=>[h+' 對 '+v,duel(fourteen[3],h,v)])),

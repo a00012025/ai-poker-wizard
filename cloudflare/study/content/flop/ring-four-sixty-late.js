@@ -38,7 +38,7 @@ export const twoFlushes=cutoff.lesson('two-flushes','97s','AKs',{
       '同一手牌先看加注，接著看跟注。CO 加到 20bb 的比例很低，不能拿這張翻牌當成平常在大盲多跟 97s 的理由。',['raise','call','raise','call'])},
     {title:'兩種比你大的同花聽牌，差一張 K',paragraphs:[
       '你在 J❤️T❤️8🔷 拿紅心 97。對方能有哪兩張紅心？KQo 和 AJo 都是不同花，QQ 最多拿一張。只剩 A❤️K❤️ 和 A❤️2❤️，分別是 0.025 和 0.005 組。',
-      '兩手成花都比你大。可是 A❤️K❤️ 還能用一張 Q 連成 A 高順，A❤️2❤️ 做不到。對上紅心 AK，你的權益比對上紅心 A2 少了約 9.65 個百分點。',
+      '兩手成花都比你大。可是 A❤️K❤️ 還能用一張 Q 連成 A 高順，A❤️2❤️ 做不到。對上紅心 AK，你的權益比對上紅心 A2 少了約 9.65%。',
       '兩手加起來只有 0.03 組。這張翻牌扣掉部分 AJo 和 TT 後，CO 還有 0.45 組。換句話說，你拿紅心 97 碰到這兩手更大同花聽牌的比例，只有約 6.67%。'
     ],chart:chart('大盲拿紅心 97 在 JT8 能分到多少',()=>[
       ...opponents.map((v,i)=>[caption[i],share(jack.board,redNine,v)]),['對全部',cutoff.open.vs(redNine,undefined,jack.board)]],
@@ -120,7 +120,7 @@ export const lastKing=button.lesson('last-king','KQs','AKs',{
       '每一手都用原有的組數乘加到 20bb 的比例。光是把剩餘的花色數相加，會把 KKQ 上的 QQ 算得太多。')},
     {title:'拿回黑桃 Q，再決定拿哪一張 K',paragraphs:[
       '回到 A❤️K🔷K☘️。你拿 Q♠️，剩三張 Q，任選兩張有三種。對手的 QQ 只剩 0.012 組。不管你拿紅心 K 或黑桃 K，QQ 都是這麼多。',
-      '如果你拿 K♠️，對手就沒有別的牌。換成你拿 K❤️，對手的 0.006 組黑桃 AK 還在，現在占 0.018 組裡的三分之一。',
+      '如果你拿 K♠️，對手就沒有別的牌。改拿 K❤️，對手的 0.006 組黑桃 AK 還在，現在占 0.018 組裡的三分之一。',
       '你拿 K❤️Q♠️ 對上 A♠️K♠️，已經沒有任何反超或平分的辦法。最後兩張 K 都在你們手裡。就算轉河連來兩張 Q，你用 KKKQQ，他還是可以用 KKKAA 贏。'
     ],chart:mass('大盲拿同一張黑桃 Q，只換一張 K，BTN 還能拿什麼',()=>[
       ...left(ace.board,blackKQ,'黑桃 K'),...left(ace.board,redKing,'紅心 K')],
@@ -136,14 +136,15 @@ export const lastKing=button.lesson('last-king','KQs','AKs',{
     {title:'換成 KKQ，你拿哪一張 K 都擋不完 AK',paragraphs:[
       '翻牌 K🔷K☘️Q❤️。你拿 K♠️Q♠️，對手可以拿 A❤️K❤️。你拿 K❤️Q♠️，對手改拿 A♠️K♠️。兩次都有一種同花 AK，另有一種 Q🔷Q☘️。',
       '現在你的葫蘆是三張 K 帶一對 Q。碰到 QQ，四張 Q 都用完了，對方翻牌就沒有機會贏或平分。碰到 AK，你也還領先。不像在 AKK，對方只要拿到 AK 就已經穩贏。',
-      '同樣把黑桃 K 換成紅心 K，在 AKK 你的權益從 99.04% 掉到約 66%。改到 KKQ，兩手都接近 90%。仔細看，這次是紅心 K 多了一點點。'
+      '同樣把黑桃 K 換成紅心 K，在 AKK 你的權益從 99.04% 掉到約 66%。改到 KKQ，兩手都接近 90%。仔細看，這次是紅心 K 多了一點點。',
+      '把 K🔷K☘️Q❤️ 換成 K❤️Q🔷Q☘️。大盲拿 K♠️Q♠️，外面只剩一張 Q，這條線上的 BTN 因此只剩 A🔷K🔷 和 A☘️K☘️。你拿三條 Q 配一對 K，對上這兩組 AK，權益約 97%。'
     ],chart:chart('兩種 KQ 對 BTN 所有加到 20bb 的牌',()=>[ace,queen].flatMap(({board},i)=>
       [blackKQ,redKing].map((h,j)=>[(i?'KKQ ':'AKK ')+(j?'紅心 K':'黑桃 K'),button.open.vs(h,undefined,board)])),
       '在 KKQ，對手只剩兩種底牌，仍要照 0.006 組 AKs、0.004 組 QQ 來算。對 AKs 的結果占六成。')},
     {title:'兩種葫蘆只差一種轉河',paragraphs:[
       '桌上的 Q 是紅心。你拿黑桃 K，對手拿紅心 AK，還有一種機會讓他不用葫蘆反超。轉河發 J❤️ 和 T❤️，他會做成皇家同花順。',
       '換你拿紅心 K，對手拿黑桃 AK。Q❤️ 又不會跟著變成黑桃，他最多只有四張黑桃。前一手會輸的那一種轉河，現在你穩贏。',
-      '對紅心 AK，990 種轉河你贏 780 種、平分 80 種。對黑桃 AK，多贏一種，權益提高約 0.10 個百分點。對手有六成拿 AKs，所以兩種 KQ 對整體的權益只差約 0.06 個百分點。'
+      '對紅心 AK，990 種轉河你贏 780 種、平分 80 種。對黑桃 AK，多贏一種，權益提高約 0.10%。對手有六成拿 AKs，所以兩種 KQ 對整體的權益只差約 0.06%。'
     ],chart:chart('在 KKQ 對上唯一能有的 AKs，轉牌 J❤️ 還剩多少權益',()=>['','Jh'].flatMap((t,i)=>
       [blackKQ,redKing].map((h,j)=>[(i?'轉牌 ':'翻牌 ')+(j?'對黑桃 AK':'對紅心 AK'),
         share(queen.board+t,h,j?ak:hearts)])),

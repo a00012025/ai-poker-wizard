@@ -232,7 +232,7 @@ export const topics=[
   {key:'deep-squeeze-exceptions',list:squeezeSixty,
     name:'擠壓到 60bb，誰還想全下？',summary:'先找全下反而變多的兩個盲位，再看 AQo 面對全下怎麼回應。看誰需要被打掉，誰手裡還有更好的平跟或小加。'},
   {key:'deep-squeeze-seats',list:squeezeEighty,
-    name:'80bb，兩家入池以後怎麼選牌？',summary:'先看 QJs 從 LJ 到 BTN 多了幾組擠壓，再拆開 Q9s 和 J9s 的聽牌、A5o 的平跟和 99 對上大盲全下的價錢。'},
+    name:'80bb，兩家入池以後怎麼選牌？',summary:'先看 QJs 從 LJ 到 BTN 多了幾組擠壓，再拆開 Q9s 和 J9s 的聽牌、A5o 的平跟和 99 面對大盲全下時的跟注門檻。'},
   {key:'hundred-squeeze-deuces',list:squeezeHundred,
     name:'100bb 擠壓，哪些牌值得再加一次？',summary:'從 22、88 到大盲的 72s，換座位找平跟和加注的分界。再拆開兩種 A5 和小盲罕見的 100bb 全下。'},
   {key:'deep-button-aq',heading:'4bet 與第三家面對 3bet',list:deepReraises,

@@ -96,7 +96,7 @@ const bySeat=(ids,fn)=>ids.map((id,i)=>[i?'SB':'BTN',fn(id,i)]);
 const second=withSqueezeStudy({
   id:'squeeze-cutoff-blind',title:'BTN 從不推的 QJs，換到小盲推 78%，這個差別有多重要？',
   focus:'QJs',holding:'QsJs',tags:[...tag,'SB','KJs','JTs'],nodeIds:[...blind,...button,...refs],
-  intro:'50bb，UTG 開到 2.3bb，CO 跟，BTN 棄牌。你在小盲拿 Q♠️J♠️，輪到你決定。前一篇坐在 BTN 時，這一桌我們約一半平跟，一半加到 8.1bb。',
+  intro:'50bb，UTG 開到 2.3bb，CO 跟注。BTN 拿 Q♠️J♠️，約一半平跟，一半加到 8.1bb。現在讓 BTN 棄牌，你在小盲拿同樣的 Q♠️J♠️，打法還一樣嗎？',
   question:'現在已經放了 0.5bb，跟注可以更便宜。換成小盲，QJs 會想跟得更多嗎？',
   feedback:'對 UTG，的確從 56% 平跟增加到約 74%。但只要開池的人往後挪一個位置，原本常常可以跟的牌，現在約有八成會推。',
   transfer:'LJ 開池，CO 跟，你在 BTN 拿 KJs。看到小盲在同一桌每次都推，能不能也把這手牌直接當成全下？',
@@ -121,7 +121,7 @@ const second=withSqueezeStudy({
       ()=>bySeat(middle,id=>handEV(id,'QJs','C')),
       '9.4bb 和 8.9bb 假設後面的人全棄。圖裡的原解 EV 也包含身後有人繼續打的情形。','call','bb')},
     {title:'換成全下，位置還有多重要？',paragraphs:[
-      '你如果推，翻後不需要再猜對方過牌的範圍，也沒有辦法靠位置多拿價值。此時要看的是全下的成本、後面還有幾個人，以及大家願意拿什麼跟。',
+      '你如果推，翻後不需要再判斷對手會拿哪些牌過牌，也沒有辦法靠位置多拿價值。此時要看的是全下的成本、後面還有幾個人，以及大家願意拿什麼跟。',
       '在 BTN 要放 50bb，兩個盲位都能跟你。換到小盲，再放 49.5bb 就打光，身後只剩大盲。原解的全下價值從約 0.31bb 增至 0.42bb。'
     ],chart:chart('UTG+1 開、CO 跟，QJs 直接推的 EV',
       ()=>bySeat(middle,id=>handEV(id,'QJs','RAI')),

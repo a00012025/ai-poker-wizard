@@ -37,7 +37,7 @@ export const reraiseFour=[
   reraiseLesson('royal',jack,'AKs',{
     seat:'CO',tags:['雙缺口','皇家同花順','AJo','卡順','下注尺寸','50bb','80bb','100bb'],
     title:'4bet 底池的 JT7，哪一手 A high 可以跟頂對拚？',
-    intro:'60bb，CO 開到 2.3bb，BTN 加到 7.5bb。兩盲蓋，CO 拿 A❤️K❤️ 再加到 17bb，BTN 跟。底池 36.5bb，後手 43bb。翻牌 J❤️9❤️7🔷，如果對手拿的是 AJo，轉牌出一張 A，誰比較開心？',
+    intro:'60bb，CO 開到 2.3bb，BTN 加到 7.5bb。兩盲棄牌，CO 拿 A❤️K❤️ 再加到 17bb，BTN 跟。底池 36.5bb，後手 43bb。翻牌 J❤️9❤️7🔷，如果對手拿的是 AJo，轉牌出一張 A，誰比較開心？',
     question:'把 9❤️ 換成 T❤️。現在出 A 仍然幫對手做成兩對，可是兩手牌願意在翻牌就打光的理由，還一樣嗎？',
     feedback:'先把對手的 AJo 放在桌上。你有同花聽牌，還有幾張 K 能反超。到了第二張翻牌，還有一個點數能直接成順。把重複算到的那張紅心扣掉，看看剩幾張。',
     sections:[
@@ -76,7 +76,7 @@ export const reraiseFour=[
         'CO 拿 A♠️A☘️，KQo 還有 4.8 組，但能做順子的 A 只剩兩張。拿 Q♠️Q☘️，KQo 只剩 2.4 組，碰上時卻連一張 K 都不想看到。少碰到一半和碰到後比較好打，是兩個不同的問題。'
       ],chart:chart('只對上 BTN 的 KQo，AA 和 QQ 各剩多少權益',
         ()=>jackHigh('KQo',[['AA','AsAc'],['QQ','QsQc']]),
-        '兩手遇到這副聽牌都變難打，QQ 掉得更多。下注如果讓他跟，你趁領先多收了一筆。如果他蓋，原本有機會反超你的牌也拿不到轉牌了。')},
+        '兩手遇到這副聽牌都變難打，QQ 掉得更多。他跟注，你能趁領先時向他收費。他棄牌，原本有機會反超你的牌也拿不到轉牌了。')},
       {title:'CO 少打的時候，會多常等到 BTN 下注？',paragraphs:[
         'J97 上，CO 先過的比例有四成多。BTN 看到過牌，大約一半會下注。換成 JT7，BTN 看到過牌仍有將近 57% 會打，比剛才還多。',
         '但從翻牌發出來就開始算，JT7 只有約十二次是 BTN 先打。CO 已經自己先打了七十八次，剩不到十次兩邊都過。手上多了一個卡順，可以拿來施壓，也可以拿來跟注。要留多少給後者，先看這個機會到底常不常來。'
@@ -95,7 +95,7 @@ export const reraiseFour=[
   reraiseLesson('kicker',high,'KQo',{
     seat:'BTN',also:[middle],tags:['50bb','60bb','單 K','單 Q','頂對','踢腳','暗三條'],
     title:'BTN 跟完 4bet，KQ 在 K42 和 Q42 上怕的牌有幾組？',
-    intro:'100bb，CO 開到 2.3bb，BTN 拿 K♠️Q☘️ 加到 8bb。兩盲都蓋，CO 再加到 21bb，BTN 補了 13bb。底池 44.5bb，兩家還有 79bb。翻牌 K❤️4🔷2☘️，CO 過牌。',
+    intro:'100bb，CO 開到 2.3bb，BTN 拿 K♠️Q☘️ 加到 8bb。兩盲都棄牌，CO 再加到 21bb，BTN 補了 13bb。底池 44.5bb，兩家還有 79bb。翻牌 K❤️4🔷2☘️，CO 過牌。',
     question:'把 K❤️ 換成 Q❤️，你會更想下注嗎？兩次都是頂對，都只輸給一種更大的踢腳。',
     feedback:'先把會壓住你的那一手寫下來。K high 牌面要避開 AK，Q high 面要避開 AQ。各有四組同花、十二組不同花。不過從翻前一路走到這裡，兩手已經差了好幾組。',
     sections:[
@@ -177,7 +177,7 @@ export const reraiseFour=[
         '兩家各自算到翻牌，還沒指定對手底牌。100bb 兩家都有機會做出皇家同花順，當然不可能在同一手牌同時做出來。',null,' 組')},
       {title:'換成 9❤️，原本的跟注對象現在是什麼牌？',paragraphs:[
         '假設 CO 拿 A♠️K☘️，BTN 拿 KQo。QJT 上對手有頂對，補一張 9 或 A 都能做成順子。轉牌來 9☘️，他的 K high 順子還輸給你，來 A☘️ 則暫時平分。若來 9❤️，拿著 K❤️ 的對手已經做成同花順。現在打大一點，他得決定願不願意為這副牌再跟注。',
-        '到了 JT9，所有 KQ 都有 K high 順子，A♠️K☘️ 卻只剩卡順。對上 BTN 翻前跟進來的各種 KQo，攤牌權益從約 76% 掉到 11%。以前想讓他跟，現在打出去，這一批牌有多少會蓋？'
+        '到了 JT9，所有 KQ 都有 K high 順子，A♠️K☘️ 卻只剩卡順。對上 BTN 翻前跟進來的各種 KQo，攤牌權益從約 76% 掉到 11%。以前想讓他跟，現在打出去，這一批牌有多常棄牌？'
       ],chart:chart('JT9，把 KQ 留在 4bet 底池的組數',()=>red.flatMap(m=>['CO','BTN'].map(s=>
         [m.depth+'bb '+s,count(range(m,s,'JhTh9h'),r=>r.hand.startsWith('KQ'))])),
         '100bb，BTN 仍然有更多 KQ。K❤️Q❤️ 還能做成 K high 同花順。下面把自己的兩張換回紅心，這副牌就不可能出現了。',null,' 組')},

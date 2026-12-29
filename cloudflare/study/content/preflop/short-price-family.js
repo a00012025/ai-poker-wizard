@@ -16,7 +16,7 @@ export const jackTen=lesson('jack-ten','JsTd',[multi,heads,hj,btn],
   feedback:'可以。多了一位願意跟的玩家，你在底池裡不僅要贏 HJ，還得同時贏過 BTN。這張桌子還有一個特別之處，HJ 很少開 2bb，BTN 更少平跟。',
   focusByNode:{[hj]:'AA',[btn]:'AA'},
   sections:[
-    step('先看同花能不能改變答案',[
+    step('多了同花的機會，能讓棄牌變成跟注嗎？',[
       '單挑時補 1bb，翻牌底池 5.5bb。若現在就攤牌，需約 18.18% 權益。多一位跟注者，底池變成 7.5bb，同樣算法只要 13.33%。但這是翻前，三人都還有 8bb 可以下注。',
       '大盲拿 JTo，對 HJ 一家跟注多 0.249bb，加上 BTN 就少 0.234bb。換 J♠️T♠️，兩桌跟注都賺。你有機會拿兩張黑桃底牌做成同花，這兩手就算翻牌同時中頂對，後面能改善的路也不同。',
     ],'HJ 開到 2bb，大盲補 1bb 跟注相對棄牌的 EV',()=>tables.flatMap(([p,id])=>
@@ -40,7 +40,7 @@ export const jackTen=lesson('jack-ten','JsTd',[multi,heads,hj,btn],
       [h+' 對 HJ',percent(versus(hj,h,'R2').eq)],[h+' 對 BTN',percent(versus(btn,h,'C').eq)]]),
     '兩個估計都只用主角和一名對手的牌，平手各算一半。沒有一列是三人池權益。','%'),
     step('把 J 換 Q，兩手的跟注都更好嗎？',[
-      '這個三人池，QTo 跟注只少 0.149bb，確實比 JTo 好一點，仍然不值得跟。QTs 跟注多 0.329bb，卻比 JTs 的 0.338bb 略低。兩手同花牌跟注的差距只有 0.009bb，不需要硬背順序。',
+      '這個三人池，QTo 跟注只少 0.149bb，確實比 JTo 好一點，仍然不值得跟。QTs 跟注多 0.329bb，卻比 JTs 的 0.338bb 略低。兩手同花牌跟注的 EV 只差 0.009bb，可以一起記成值得跟注的牌。',
       '因此你可以記住這手的分界，但不要把它搬到所有一開一跟的桌子。只要 BTN 的平跟組成不同，剛才占四分之一的 AA 就可能稀釋很多。',
     ],'BTN 已跟，換掉 J 或改成同花，大盲跟注減棄牌的 EV',()=>broadway.map(h=>[h,gap(multi,h,'C','F')]),
     '四手都不值得直接推。這裡的主要決定是要不要補 1bb。'),

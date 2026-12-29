@@ -66,7 +66,8 @@ const sixes=scene('oop_field','sixes',ace,six,[third(ace),king,third(king)],{
     {title:'跟下來的 AJs，在兩張翻牌分別贏誰？',paragraphs:[
       '想像 BTN 拿 AJs。A72 中了頂對，面對 33% 底池當然可以跟。換成 K72，沒中對也有機會贏 UTG 的 QJ、QT，還可能補到 A 或 J。實際上兩張牌面，這手牌都有九成左右只跟。',
       '把 AJs 的道理擴大一點。從 BTN 的跟注裡挑出帶一張 A 的手牌，先拿掉踢腳是 K、7、2 的組合，這些牌在 K72 已經有對。留下 AQ、AJ、AT、A5 等，剛好是從頂對變成 A 高的那批牌。',
-      '在 K72，66 打完被這批牌跟，發到攤牌還有約 74%。換到 A72，對上同一批點數只剩約 8%。這裡每個組合都照實際跟注比重計算，包含各自可以做成的後門牌。'
+      '在 K72，66 打完被這批牌跟，發到攤牌還有約 74%。換到 A72，對上同一批點數只剩約 8%。這裡每個組合都照實際跟注比重計算，包含各自可以做成的後門牌。',
+      'K72 上，66 打 2.35bb 被跟還有約 45% equity，另外約 12% 會被加注。只看跟注的部分，66 已經拿不到一半。小注能讓一些還有機會反超的牌棄掉，也能向較弱的對子收費。把所有回應算回來，打 2.35bb 跟過牌的 EV 只差不到 0.02bb。'
     ],chart:chart('66 被跟以後，假設剩下兩張公共牌免費發完',()=>[
       ...onBoth((label,id)=>[label+' 全部跟注',percent(replyEquity(third(id),six).call.equity)]),
       ...onBoth((label,id)=>[label+' 這批 Ax',subsetEquity(third(id),six,'C',acesExceptTopTwo)])
@@ -141,7 +142,7 @@ const kingQueen=scene('ip_field','king-queen',stab,kq,[answer,t87+'-X',j97,t87],
       'KQ 對這批牌只有 37% 左右，AQ 卻有約 67%。讓較強的牌棄牌和讓較弱的牌棄牌，價值差在這裡。',null,'%',2)},
     {title:'被跟和被加注，KQ 都還有辦法改善',paragraphs:[
       '到這裡可能會擔心，KQ 讓 A 高牌棄牌，卻讓更強的牌留下來，會不會太吃虧？看一下 HJ 願意跟和願意加注的兩批牌。',
-      'HJ 跟注時，KQ 約有 41% 權益，比 AQ 多約 5 個百分點。HJ 加注時，KQ 還有約 38%。這裡的卡順有個特別的好處，對手即使已經拿 T8 做成順子，再發一張 T，KQ 還是能超過他。',
+      'HJ 跟注時，KQ 約有 41% 權益，比 AQ 多約 5%。HJ 加注時，KQ 還有約 38%。這裡的卡順有個特別的好處，對手即使已經拿 T8 做成順子，再發一張 T，KQ 還是能超過他。',
       '如果對方提高過牌加注的頻率，先看他多拿哪些牌加。即使知道對上所有加注約有 38%，碰上某個尺寸能不能跟，還要分開看那個尺寸的牌和價格。'
     ],chart:chart('BTN 打 2.2bb，面對兩種回應的攤牌權益',()=>[
       ...byHand((label,h)=>[label+' 被跟',percent(replyEquity(answer,h).call.equity)]),

@@ -45,7 +45,7 @@ export const kingFlat={
       'KQs 除了推，還有約 0.9% 直接跟。這張圖只列 CO 兩個加注尺寸。',['raise','jam','raise','jam','raise','jam','raise','jam'])},
     {title:'拿 A♠️K♠️，CO 的 AA 和 KK 還剩多少？',paragraphs:[
       '你的 A 和 K 各擋三組大對。剩三組 AA 和三組 KK，乘上剛才的比例，約 5.97 組加到 5.5bb，只有約 0.03 組直接推。',
-      'AQo 原有十二組，扣掉 A♠️ 後剩九組。約 8.29 組推，0.71 組加到 5.5bb。假設 CO 拿 A❤️Q☘️，翻出 A🔷8☘️3♠️，你會希望這種踢腳較小的頂對已經把錢放進底池。'
+      'AQo 原有十二組，扣掉 A♠️ 後剩九組。約 8.29 組推，0.71 組加到 5.5bb。假設 CO 拿 A❤️Q☘️，翻出 A🔷8☘️3♠️，你希望對手拿這種踢腳較小的頂對繼續跟注。'
     ],chart:chart('只扣掉 HJ 的 AKs，CO 兩種加注裡的大對和不同花 AQ 各剩幾組？',()=>
       [[['AA','KK'],'AA、KK'],[['AQo'],'AQo']].flatMap(([list,name])=>
         [['R5.5','加'],['RAI','推']].map(([c,label])=>[name+' '+label,round(combinations(cutoff,c,list,holding),2)])),
@@ -59,7 +59,7 @@ export const kingFlat={
       '加到 5.5bb 後兩家還有後手。圖中假設直接攤牌，不能拿它當成翻前只跟就能實現的收益。')},
     {title:'換到第二桌，開池者變成 50bb',paragraphs:[
       '仍是平均 30bb。UTG 棄牌，UTG+1 有 50bb，開到 2bb。LJ 棄牌，你在 HJ 只有 25bb。後面 CO 有 40bb，BTN 20bb，兩盲 10、15bb。',
-      '兩桌 UTG+1 的籌碼快差一倍，但開到 2bb 的比例只從 20.94% 變成 18.19%。先不考慮其他玩家，兩種 AK 對開池範圍的單挑權益分別都只變動約四分之一個百分點。'
+      '兩桌 UTG+1 的籌碼快差一倍，但開到 2bb 的比例只從 20.94% 變成 18.19%。先不考慮其他玩家，兩種 AK 對開池範圍的單挑權益分別都只變動約 0.25%。'
     ],chart:chart('第一桌和第二桌只留 UTG+1 開池的牌，兩種 AK 平均能分幾成？',()=>
       open.flatMap(id=>hands.map(h=>['對 '+nodes[id].depth+'bb '+h,percent(versus(id,h,'R2').eq)])),
       '這是你剛輪到、還沒決定要不要 3bet 時的估計。不能預先扣掉 UTG+1 以後也許會棄的牌。')},

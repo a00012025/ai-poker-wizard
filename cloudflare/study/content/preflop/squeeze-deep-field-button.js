@@ -63,7 +63,7 @@ export const sharedStraight=fieldLesson('shared-straight','Ts9s',straights,['UTG
       'UTG 開、CO 跟，BTN 拿 T9s 有 14% 加到 9.2bb，另外 86% 平跟。四組同花 T9 裡，加注相當於 0.56 組。換 UTG+1 開，加注約有 0.98 組。',
       '最後由 LJ 開，CO 仍然平跟。這時 T9s 的加注接近兩組，另兩組左右只跟。三次都沒有一次棄牌或直接推。'
     ],chart:chart('固定 CO 跟注和 BTN 的 T9s，換開池者，加到 9.2bb 的比例',()=>frequency(straights,'T9s'),
-      '第一桌和第三桌加注率相差 35.2 個百分點，兩桌跟與加合計都是 100%。','raise')},
+      '第一桌和第三桌加注率相差 35.2%，兩桌跟與加合計都是 100%。','raise')},
     {title:'加注多了，收益有跟著往上嗎？',paragraphs:[
       '你在 BTN 擠到 9.2bb。假設兩盲棄，開池者也棄，剩 CO 補 6.9bb。這時翻牌底池 23.2bb，兩人各剩 70.8bb。若兩家都補，底池變成 30.1bb，籌碼只剩約 2.35 倍底池。',
       '面對三位開池者，擠壓比棄牌多賺的金額都在 0.23bb 到 0.26bb 之間。收益最高是 UTG+1 開的那桌，比最後一桌還多一點點。'
@@ -84,7 +84,7 @@ export const sharedStraight=fieldLesson('shared-straight','Ts9s',straights,['UTG
       tied('QsJsTh9d8c',['QJs','QJo']),
       '三桌從約 3.78% 升到 6.22%。這是指定翻牌與一開一跟的條件估計，未用其他人的棄牌調整，也沒假設誰會跟你加到 9.2bb。')},
     {title:'另一家也能拿到 QJ，就少擠一點嗎？',paragraphs:[
-      '實際上，UTG+1 開時，QJs 有 98.2% 加到 9.2bb，比 UTG 開時高出 34.7 個百分點。換成 LJ 開，還有 80.8% 加。',
+      '實際上，UTG+1 開時，QJs 有 98.2% 加到 9.2bb，比 UTG 開時高出 34.7%。換成 LJ 開，還有 80.8% 加。',
       '若你拿 Q♠️J♠️，翻牌 Q❤️7🔷2♠️，遇到 Q🔷J☘️ 也都是頂對 J 踢腳。轉河若來兩張黑桃，這次輪到你能做同花。光憑剛才特定的順子牌面，沒有辦法判斷整手牌的價值。'
     ],chart:chart('回到翻前，BTN 拿 QJs 擠到 9.2bb 的比例',()=>frequency(straights,'QJs'),
       '三桌加注比棄牌分別多賺約 0.550、0.596、0.629bb。加注收益最高的桌，並非加得最勤的一桌。','raise')},
@@ -121,7 +121,7 @@ export const eightGap=fieldLesson('eight-gap','AsJd',gapHands,['CO','BTN','UTG',
       '按最初的開池與平跟比例，把兩家每一種能同時發出的底牌配在一起。排除你手上的兩張和翻牌，未根據其他人棄牌調整。'
     ],chart:chart('你拿 A♠️J🔷，翻牌 A❤️7🔷2☘️，前兩家至少一家有 AK 或 AQ 的機會',()=>
       byTable(gapHands,t=>share(t,'AsJdAh7d2c',['AKs','AKo','AQs','AQo'])),
-      '從 UTG 到 HJ，約少了 6 個百分點。這只是特定翻牌上的一種麻煩，還沒有算兩對和暗三條。')},
+      '從 UTG 到 HJ，約少了 6%。這只是特定翻牌上的一種麻煩，還沒有算兩對和暗三條。')},
     {title:'換成 T8s，前三桌都有比 AJo 更好的理由跟',paragraphs:[
       '還是 BTN，現在拿 T♠️8♠️。第一桌對 UTG 開、CO 跟，原解有 94% 跟，另外 6% 加到 8.5bb。兩個動作都比棄牌多約 0.08bb。',
       '第三桌對 LJ 開，T8s 跟多約 0.098bb，仍比 AJo 平跟多約 0.097bb。最後換 HJ，T8s 平跟本身也更賺了，卻被 AJo 超過約 0.032bb。'

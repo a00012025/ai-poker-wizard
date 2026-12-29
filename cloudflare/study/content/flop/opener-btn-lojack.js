@@ -72,7 +72,7 @@ const middleKing=lesson('middle-king',[[short,'ATo','KJs'],...middleDepths.map(d
       '這張圖按不同深度的翻前權重重算攤牌，沒有假設每個深度都有這張 AK7 的逐手下注解。')}
   ],
   rule:'從 K high 換到 A high，先數開池方多了哪些強牌。接著找出跟注方原本沒配到的 A，現在有多少變成頂對，小注還能向哪些較弱牌拿價值？',
-  transfer:'如果 BTN 翻前改成把所有 ATo 都推掉，KQ7 和 AK7 的 KJ 都會更舒服嗎？',
+  transfer:'如果 BTN 拿 ATo 在翻前一律全下，KQ7 和 AK7 的 KJ 都會更舒服嗎？',
   resolution:'在 AK7 少面對九組頂對，KJ 的權益從 53.65% 升到 57.5%。在 KQ7，少掉的卻是十二組目前落後的 A high，KJ 的權益從 72.81% 降到 72.25%。拿掉同一手手牌，對 KJ 的影響可以完全相反。'
 });
 

@@ -6,7 +6,7 @@ const hands=['Q3s','Q9s','JTs','QQ'],sizes=['補盲遇 2.5','補盲遇 4','開�
 const face=read=>rows([small,four,big],sizes,hands,read);
 const threeQueen=finalHand('three-queen','Qs3s',[four,big,small,sb,limp,opened],['SB','BB','10bb','補盲',...hands],{
   title:'小盲 Q3s 遇到 4bb 大多棄牌，怎麼對 4.5bb 反而跟了九成多？',
-  intro:'千人 PKO 八人決賽桌，前六家棄牌。你在小盲有 10bb，拿 Q♠️3♠️ 補到 1bb，45bb 的大盲加到 4bb。上次他只加到 2.5bb，你還能推回去。這次多了 1.5bb，還能照打嗎？',
+  intro:'千人 PKO 八人決賽桌，前六家棄牌。你在小盲有 10bb，拿 Q♠️3♠️ 補到 1bb，45bb 的大盲加到 4bb。面對 2.5bb，Q3s 還會 limp jam。加注大了 1.5bb，還值得全下嗎？',
   question:'如果你先開到 2bb，他再加到 4.5bb。哪一次你得多補半個盲注？',
   feedback:'補盲那次要再放 3bb。先開到 2bb 那次只補 2.5bb，而且跟完底池更大。還有一件事要確認，Q3s 多常先開到 2bb？',
   sections:[

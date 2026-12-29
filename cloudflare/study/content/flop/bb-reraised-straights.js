@@ -73,7 +73,7 @@ export const bbStraights=[
       ],chart:chart('同一張紅心 QJT，兩家還有幾組沒有成花的 AK',()=>['BB','HJ'].flatMap(s=>
         [forty,mono].map(m=>[s+' '+m.depth+'bb',count(range(m,s,red),r=>straight(r)&&r.hand.startsWith('AK'))])),
         '60bb 的 HJ 願意拿 59.8% 的 AKs 跟。剩下三組沒有紅心的 AKs，平均留下 1.794 組。',null,' 組')},
-      {title:'大盲還是幾乎都打，可是價錢換了',paragraphs:[
+      {title:'大盲還是幾乎都打，改用多大的尺寸？',paragraphs:[
         '40bb，這張 QJT 上大盲先打約九成三，打超過 40% 底池的不到一半。60bb，總下注頻率多了不到 7%，超過 40% 底池的下注卻多了 31%。',
         '40bb 跟完翻前，身後是底池的一倍半左右。60bb 還有兩倍多。再加上 60bb 這個尺寸多了十一組以上沒成花的 AK，可以考慮用大注向暗三條、兩對和持有大紅心的牌收費。'
       ],chart:chart('固定 Q❤️J❤️T❤️，大盲的總下注頻率和超過 40% 底池的頻率',()=>[false,true].flatMap(big=>

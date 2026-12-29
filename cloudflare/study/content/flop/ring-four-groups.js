@@ -66,7 +66,7 @@ export const ringFourGroups=[
   {key:'ring-four-high-king',list:ringFourHigh,
     name:'盲戰 35bb 和 40bb，A 高翻牌擋了誰？',summary:'AK8 三張紅心，大盲一手同花都沒有，小盲的暗三條卻比頂兩對少分。換到 AA8，為什麼小葫蘆的權益比三條低？再回到 AK8 坐大盲，比較黑桃 AJ 和 AQ。'},
   {key:'ring-four-low-flush',list:ringFourLow,
-    name:'875 和 765，多一張紅心，誰想打光？',summary:'先從小盲的紅心 AK 比較兩種深度。換到大盲拿 AQ，看看兩手權益差了近七十個百分點的牌為什麼都常過牌。再用一對 9 找出該先拿下底池的時候。'},
+    name:'875 和 765，多一張紅心，誰想打光？',summary:'先從小盲的紅心 AK 比較兩種深度。換到大盲拿 AQ，看看兩手權益差了近 70% 的牌為什麼都常過牌。再用一對 9 找出該先拿下底池的時候。'},
   {key:'ring-four-two-sizes',list:[...twoSizes,...sizeCosts,...shoveCallers,...quarterDefence,...lastPrices],
     name:'盲戰 40bb，兩張翻牌都要下注，打多大？',summary:'小盲加到 17bb，大盲跟注。拿 QQ 試打 555 和 QJ2，再看每張翻牌只練一個尺寸，哪幾手牌會少賺。換到大盲，試試 A9 能不能跟全下、為什麼 66 比 99 常推。最後拿 KQ 和 A9 回到小盲，大盲推回來，哪個尺寸讓你更願意跟？'},
   {key:'ring-four-little-boat',list:[littleBoat,aceBlocks,threeHearts,missedQueen,twoMissing,...oneGap,...gapReplies],

@@ -8,7 +8,7 @@ import {blindAce,blindNine,cutoff,deepAce,deepNine,early,earlyAce,earlyNine,runo
 
 const kings=['KdTh','KdQh'];
 const leads=[blindNine,blindAce];
-const probe=dealLesson(blindNine,kings[0],[blindAce,cutoff,deepNine,deepAce],{
+const probe=dealLesson(blindNine,kings[0],[blindAce,cutoff,deepNine,deepAce,blindNine+'-vs-R7p6'],{
   id:'core-turn-king-probe',topic:'turn_xx',title:'K72 兩家都過，大盲拿 KT 什麼時候先打？',
   aim:'換一張轉牌，看對手的哪些牌會從落後你、願意跟注，變成領先你、能向你拿價值',
   tags:['Chip EV','50bb','80bb','CO','BB','UTG','SRP','翻牌雙過','頂對'],
@@ -40,7 +40,8 @@ const probe=dealLesson(blindNine,kings[0],[blindAce,cutoff,deepNine,deepAce],{
     {title:'還有四分之三的權益，為什麼不做價值下注？',paragraphs:[
       'A☘️ 上，這組 KT 對 CO 全範圍還有 74.6% 的攤牌權益。這是從現在免費發到底，連 Q high、J high 都一起拿來比。KT 領先這些牌，拉高了對整個範圍的權益。但如果下注超過底池，這些牌還願意跟注嗎？',
       '在 9☘️ 上，這組 KT 約 47% 打 7.6bb。把同樣的價格搬到 A☘️，和過牌相比，EV 少了約半個大盲。再把下注尺寸加到 12.2bb，損失還會擴大。',
-      '這兩個情境能核對大盲不同打法的 EV。至於 CO 拿 TT 實際會跟多少，這裡沒有對應的跟注解。前面拿 TT 當例子，是要找出有理由跟注的弱牌，實際頻率還不能確定。'
+      '回到 9☘️，BB 打 7.6bb，CO 的 TT 其實只跟約一成，87s 卻每次都跟。TT 拿走兩張 T，會讓大盲少掉不少 JT、T8、QT 這類半詐唬。碰上 KJ，87 還能靠兩張 7 或三張 8 反超，TT 只剩兩張 T。大盲想用 KT 拿價值，除了大口袋對，也值得找一找會跟注的 9x 和 7x。',
+      '轉 A☘️，如果大盲拿的是 K7，剛才 KT 擔心的 Ax 就成了兩對可以收費的對象。當然還得排除 AK、A7 等已經領先 K7 的牌。像 AQ 現在落後，河牌再發 A、Q 或 2 仍然能反超，讓它免費看河牌也有代價。'
     ],chart:chart('K🔷T❤️ 打 7.6bb，比過牌多賺多少？',()=>runouts(leads,id=>gain(id,kings[0],'R7.6','X')),
       '9☘️ 上常用的行動也可能略低於過牌。這條翻牌路線很少出現，細微差距可能受求解收斂影響。','raise','bb')},
     {title:'換成前位開池，還能這樣打嗎？',paragraphs:[
@@ -78,9 +79,9 @@ const caution=dealLesson(earlyNine,queens,[earlyAce,early,deepNine,deepAce],{
     {title:'為什麼還有 193 種組合，範圍圖卻只顯示一格？',paragraphs:[
       '假設一組牌翻前每次都開，這個翻牌也每次都過，算完整的 1 組。Q♠️Q❤️ 剛才只有 0.5% 過，所以它留下來的權重是 0.005 組。換成 Q♠️Q☘️，則只剩約 0.004 組。',
       '轉牌發 9☘️，大盲再過。把 UTG 所有仍有權重的手牌按花色展開，有 193 種，加起來約 0.259 組。逐手策略表只列權重至少 0.005 組的牌，所以只有 Q♠️Q❤️ 達到顯示門檻。',
-      '0.005 除以 0.259，約 1.93%。這才是這一組 QQ 在 UTG 自己的範圍裡占的比重。其他五組 QQ、AQ、TT 等只要還有機會走到這裡，計算範圍時都得保留。'
+      '0.005 除以 0.259，約 1.93%。這是 Q♠️Q❤️ 在 UTG 自己的範圍裡占的比重。把另外五組 QQ 都算進來，合計 0.022 組，約占 8.5%。光是 AQ 就有 0.026 組，約占 10%。大盲要判斷一對 9 是領先還是落後，這些翻牌很少過的手牌都得算進去。'
     ],chart:chart('兩張轉牌上，Q♠️Q❤️ 各占 UTG 自己的範圍多少？',()=>runouts(later,id=>pct(allUTG(id).shownShare)),
-      '換成 A☘️，扣掉原本持有這張 A 的牌，並讓拿著 9☘️ 的組合回來，剩 182 種。兩邊能單獨點開策略的都只有這組 QQ。')},
+      '換成 A☘️，扣掉原本持有這張 A 的牌，並讓拿著 9☘️ 的組合回來，剩 182 種，合計約 0.243 組。兩邊能單獨點開策略的都只有這組 QQ。')},
     {title:'如果只看 QQ，對轉牌的判斷會剛好相反',paragraphs:[
       '9☘️ 上，大盲再過，Q♠️Q❤️ 對他有約 82% 的權益。大盲有不少 9、7 和沒成對的牌，口袋 Q 都贏。轉牌換 A☘️，大盲原本的 A high 反超，這手牌降到約 71%。',
       '再看 A♠️Q♠️。這次轉 A 是自己中頂對，權益從約 48% 跳到 92%。雖然這組 AQ 的權重低於 0.005，沒有逐手行動表，還是能算它跟大盲攤牌有多常贏。',

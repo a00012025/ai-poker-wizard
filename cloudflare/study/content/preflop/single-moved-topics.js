@@ -20,7 +20,7 @@ export const singleMovedTopics=[
   {key:lateOpeners[0].id,list:lateOpeners,
     name:'身後兩盲換人了，CO 和 BTN 還能照原來的價格推嗎？',summary:'先留在 CO 拿 T9s 和 JTs，對照 17bb 的兩桌。再把 BTN 的 22 放到兩盲都短的桌上，算一次主池、邊池和自己的最大損失。'},
   {key:swappedOpeners[0].id,list:swappedOpeners,
-    name:'同一批籌碼交換座位，開池率差不到一個百分點，還看漏了什麼？',summary:'從 UTG+1 的 A9o 和 65s 開始，把開池組合的增加和減少分開，再看 HJ 的 76s 和 Q6s 換到同一張翻牌。'},
+    name:'同一批籌碼交換座位，開池率差不到 1%，還看漏了什麼？',summary:'從 UTG+1 的 A9o 和 65s 開始，把開池組合的增加和減少分開，再看 HJ 的 76s 和 Q6s 換到同一張翻牌。'},
   {key:deepFields[0].id,list:deepFields,
     name:'拿到 125bb，誰能和你打完？',summary:'從 LJ 拿 K6s 開到 2.1bb，換 HJ 的 K4s 和 K9o，再把你留在同樣 29bb 的 UTG+1，檢查 T8s、98s 中對與聽順子的差別。'},
   {key:deepLate[0].id,list:deepLate,

@@ -73,8 +73,8 @@ import {thirdEighteen} from './third-eighteen.js';
 import {thirdFourbetLessons} from './third-fourbet-lessons.js';
 import {thirdStageLessons} from './third-stage-lessons.js';
 
-export const route={key:'icm',label:'ICM',hint:'從 Chip EV 到泡沫前',art:'time',
-  title:'越接近泡沫，誰先收緊？',intro:'全桌 30bb。點選千人賽的剩餘比例，對照 UTG 拿 A9o 的開池策略。',
+export const route={key:'icm',label:'ICM',hint:'泡沫前後與最後兩桌',art:'time',
+  title:'接近泡沫，誰能施壓？',intro:'從全桌 30bb 的 UTG 開池開始，再比較不同碼量的開池、反推與防守。',
   start:'開池與盲位',clock:{track:'equal',spot:'UTG',hand:'A9o',metric:'raise'}};
 
 export const approach=[

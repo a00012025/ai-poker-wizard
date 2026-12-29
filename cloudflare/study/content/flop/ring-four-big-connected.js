@@ -25,7 +25,7 @@ export const hiddenSet=blindFlop('hidden-set',short,pair[0],[deep,sb,nodes[deep]
   sections:[
     {title:'是從哪一步開始，頂對反而落後？',paragraphs:[
       '只看到翻牌，還不知道小盲打不打。你拿 A♠️T☘️ 有 44.51% 權益，換成 A♠️J☘️ 有 47.41%。如果可以挑一手去對他加到 15bb 的所有牌，你會選頂對。',
-      '他過牌以後，兩手都比剛才好。中對的權益提高約 21 個百分點，頂對卻只提高約 14 個百分點。連 A♠️A☘️ 在這裡都只有 63.80%，還比你的一對 T 少一點。',
+      '他過牌以後，兩手都比剛才好。中對的權益提高約 21%，頂對卻只提高約 14%。連 A♠️A☘️ 在這裡都只有 63.80%，還比你的一對 T 少一點。',
       '先想想這次過牌有多難得。你拿 AT，約 9.69% 會遇到小盲過牌。換成 AJ，約 11%。你們有九成左右的機會得先處理他的下注，現在討論的是剩下的這一成。'
     ],chart:chart('同一張 JT9，小盲行動前和過牌後，大盲各能分到多少',()=>pair.flatMap((h,i)=>[
       [faces[i]+' 行動前',percent(facingCheck(short,h).before)],[faces[i]+' 過牌後',percent(dealEquity(short,h))]]),

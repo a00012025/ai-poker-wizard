@@ -114,7 +114,7 @@ const queen=lesson('queen','QcJc',[eightSeats[1],...eightSeats,...sixSeats,...se
     step('把十八組和三十六組分開拿掉',[
       '回到 HJ 推 8bb。先不考慮其他人的牌，QJs 對他整段推牌範圍的單挑權益約 45.72%。假設他唯獨不推那十八組 JTo、QTo，其他牌的推牌頻率都不變，重新按剩下的組合加權，只剩約 44.23%。',
       '把那十八組放回去，改拿掉 A2o、A3o、A4o 各十二組。QJs 對它們各有約 47% 權益，跟原本平均值很接近。少了這三十六組，整體還有約 45.59%。',
-      '換成你拿 JTs，碰到 QTo 反而是你的 T 被壓制，約只有 30.73% 權益。若對手不推 JTo 和 QTo，這次你略占便宜。你手上的 J 和 T 也會改變分母，JTo 只剩六組，QTo 剩九組，合計十五組。',
+      '改拿 JTs，碰到 QTo 反而是你的 T 被壓制，約只有 30.73% 權益。若對手不推 JTo 和 QTo，這次你略占便宜。你手上的 J 和 T 也會改變分母，JTo 只剩六組，QTo 剩九組，合計十五組。',
     ],'只和 HJ 單挑，三種推牌假設下的估計權益',()=>['QJs','JTs'].flatMap(h=>{
       const pool=range(hjEight,h);
       return [[h+' 原範圍',percent(pool.eq)],[h+' 去掉 JTo、QTo',equityWithout(pool,['JTo','QTo'])],

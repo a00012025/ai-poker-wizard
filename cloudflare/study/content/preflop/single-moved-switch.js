@@ -7,7 +7,7 @@ const later=[seat(7914,'LJ'),seat(7803,'HJ'),seat(7914,'HJ'),seat(7923,'HJ')];
 const switchSeats=moved('switch','As9d',[...second,...early,...later],['50bb','A9o','65s','44'],{
   title:'均碼 50bb，左邊同樣坐著 18bb，A9o 怎麼換成 65s？',
   intro:'你在 UTG+1 拿 A♠️9🔷。右邊的 UTG 有 66bb，已經棄牌。你只有 26bb，左手邊的 LJ 有 18bb，從 HJ 到大盲都比你深。把同一批籌碼搬一次，你變成 58bb，LJ 還有 18bb。你的 A9o 會更常開到 2bb 嗎？',
-  question:'一桌開到 2bb 的頻率是 20.16%，另一桌 19.55%。只少了約 0.61 個百分點，真的能讓一手 A9o 消失嗎？',
+  question:'一桌開到 2bb 的頻率是 20.16%，另一桌 19.55%。只少了約 0.61%，真的能讓一手 A9o 消失嗎？',
   feedback:'能。A9o 的開池率從約 58% 降到零，65s 卻從零升到約 61%。要知道座位換完少了什麼，得把退出和新加入的組合分開數。',
   sections:[
     step('先讓 UTG 自己拿 A9o',[

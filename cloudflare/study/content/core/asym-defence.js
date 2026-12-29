@@ -31,7 +31,7 @@ const smallBlindOpen={
       title:'T9s 希望哪些牌現在就棄掉？',
       paragraphs:[
         'T9s 碰到一堆 A high、K high，常常只要五張公共牌都沒幫忙就輸。能把這些牌打掉很好。但 SB 只剩 10bb，假設你推、大盲棄牌，BTN 只需要補 8bb 打 22bb，約 36% 就能跟。',
-        '換成你有 20bb，他要補 18bb 打 42bb，門檻升到約 43%。同樣是開 2bb，被推回來的代價差很多。BTN 自己也會調整，他開池的範圍從約 35% 擴到約 42%。',
+        '如果小盲有 20bb，BTN 要補 18bb 爭 42bb，門檻升到約 43%。同樣是開 2bb，被推回來的代價差很多。BTN 自己也會調整，他開池的範圍從約 35% 擴到約 42%。',
         'T9s 就算被跟，遇到 AK、AQ 之類還能靠中對反超，兩張牌也能一起做順子或同花。10bb 時平跟明顯較好。到 15bb，直接推已經小幅領先平跟，20bb 差距再拉大。',
       ],
       chart:chart('SB 拿 T9s，平跟和全下各賺多少？',()=>[
@@ -72,7 +72,7 @@ const smallBlindOpen={
       chart:chart('面對 UTG，SB 加到 5bb 比直接推多賺多少？',()=>[
         ['AA',delta(early,'AA','R5','RAI')],['A9o',delta(early,'A9o','R5','RAI')],
         ['JTs',delta(early,'JTs','R5','RAI')],['AQo',delta(early,'AQo','R5','RAI')],
-      ],'A9o 小加勝過全下，卻只和棄牌打平。AA 則是加小能多收不少籌碼。相同的動作背後有不同理由。',null,'bb'),
+      ],'A9o 用較小的尺寸加注，EV 比全下高，卻只跟棄牌打平。AA 用同一個尺寸，卻能比全下多賺不少。',null,'bb'),
     },
   ],
   rule:'小盲要先估計開池範圍有多寬，再看推回去讓對手用哪些牌跟注全下。最後逐手比較，這手牌更在乎逼走高牌、便宜看翻牌，還是讓較弱的牌願意跟注。',
@@ -168,12 +168,12 @@ const [,openHJ,openCO,openBTN]=smallOpens;
 
 const bigBlindSplit={
   topic:'chip_bb',id:'core-asym-big-blind-split',
-  title:'BB 只要補 1bb，為什麼對 BTN 反而比對 HJ 蓋得多？',
+  title:'同樣只要補 1bb，為什麼 BB 面對 BTN 開池比面對 HJ 更常棄牌？',
   aim:'把開池和直接推拆開，從 97o、A2o 和 AA 看懂大盲同時多推又多棄的原因',
   tags:[...tags,'BB','UTG','HJ','CO','BTN','11bb','14bb'],
   focus:'97o',nodeIds:[...responses,...smallOpens],
   focusByNode:Object.fromEntries(smallOpens.map(id=>[id,'K9o'])),
-  intro:'你坐 BB 有 11bb，手上 97o。這桌 UTG 17bb、HJ 26bb、CO 32bb、BTN 14bb。假設每次只有一家開到 2bb，其他人都蓋了。你只要再補 1bb 就可以看翻牌。',
+  intro:'你坐 BB 有 11bb，手上 97o。這桌 UTG 17bb、HJ 26bb、CO 32bb、BTN 14bb。假設每次只有一家開到 2bb，其他人都棄牌。你只要再補 1bb 就可以看翻牌。',
   question:'越後面的位置開池越寬，那對 BTN 應該是最好防守的吧？',
   feedback:'在這一桌，BB 面對 HJ 只蓋約 11%，面對 BTN 卻會棄牌約 31%。先把 BTN 願意入池的牌，和他真的會開 2bb 的牌拆開。',
   sections:[
@@ -204,17 +204,18 @@ const bigBlindSplit={
         '翻牌如果是 9♠️5🔷2❤️，你拿 97o 中頂對。遇到 K9、Q9、J9，雙方都中了 9，卻是你的 7 輸掉踢腳。這幾手剛好都常出現在 BTN 的開池裡。',
         'BB 再補 1bb 打 5.5bb，表面看只需要約 18% 的底池份額。但補完 1bb 還有 9bb 要打。中對落後時可能還得跟注，沒中又常常得放棄後面反超的機會。',
         '把 97o 換成 97s。就算遇到同一批大 9，同花和同花聽牌還是多了一些可以繼續的牌面。兩手對上 BTN 的平跟收益都掉了，只有不同花的那一手跌到零以下。',
+        '再往下找一手 86o。平跟只比棄牌少賺約 0.001bb，比 97o 接近打平將近 0.1bb。K9、Q9、J9 都能在 9 高翻牌壓住 97o 的踢腳，86o 配到 8 卻不會讓這些牌一起中對。',
       ],
       chart:chart('大盲補 1bb，跟注相對棄牌的 EV',()=>[
         ['HJ　97o',value(faceHJ,'97o','C')],['BTN　97o',value(faceBTN,'97o','C')],
         ['HJ　97s',value(faceHJ,'97s','C')],['BTN　97s',value(faceBTN,'97s','C')],
-      ],'兩手都會被大 9 壓制，能成同花的那一手還有別的贏法。拿掉同花性，這裡剛好從跟變成蓋。',null,'bb'),
+      ],'兩手都會被大 9 壓制，能成同花的那一手還有別的贏法。拿掉同花性，這裡剛好從跟變成棄牌。',null,'bb'),
     },
     {
-      title:'大盲多蓋的同時，也多推了',
+      title:'大盲棄牌和全下的頻率都提高了',
       paragraphs:[
         '遇到 BTN 這個開池，拿 97o 不容易繼續，換成 A2o 呢？同樣對 K9o、Q9o、J7s，現在是你拿著一張比他們都大的 A。手裡的 A 還能擋掉一些 AA 和 AK。',
-        '把這些弱牌打掉，當下就贏底池。如果平跟，很多牌面 A high 雖然還領先，碰到下注卻很難一路跟下去。直接推就不必在翻後猜對手有沒有中對。',
+        '把這些弱牌打掉，當下就贏底池。如果平跟，很多牌面 A high 雖然還領先，碰到下注卻很難一路跟下去。直接全下就能打掉一部分弱牌，被跟注也能看完五張公牌。',
         'A2o 對 HJ 是平跟，對 BTN 卻幾乎全部直接推。整體看，BB 對 BTN 約四分之一直接推，也有約三成棄牌。這兩塊都是從平跟的空間裡分出來的。',
       ],
       chart:chart('大盲面對 2bb 開池，推 11bb 的比例',()=>atSeat(responses,id=>rate(id,'RAI')),
@@ -247,7 +248,7 @@ const bigBlindCap={
   aim:'把無法跟滿的籌碼退回，從 22 和 A2o 找出真正改變跟注範圍的組合',
   tags:[...tags,'BB','CO','BTN','11bb','14bb','23bb','跟注全下'],
   focus:'22',nodeIds:[vsCOJam,vsBTNJam,openCO,openBTN,responses[2]],
-  intro:'沿用上一桌。你在大盲還有 11bb。先是 CO 有 32bb，開到 23bb，BTN 和 SB 都蓋了。另一次是前面棄牌到 BTN，他推 14bb，SB 也蓋了。兩次你都拿 22。',
+  intro:'8 人桌，你在大盲有 11bb。先是 CO 有 32bb，開到 23bb，BTN 和 SB 都棄牌。另一次是前面棄牌到 BTN，他推 14bb，SB 也棄牌。兩次你都拿 22。',
   question:'CO 推得比較大，跟他是不是需要更高的勝率？',
   feedback:'你總共只有 11bb。兩次跟注全下都只要再補 10bb，打的是相同大小的底池。但這手 22 對 CO 幾乎都蓋，對 BTN 卻可以穩定跟注。',
   sections:[
@@ -280,6 +281,7 @@ const bigBlindCap={
         '大盲拿 22 會擋掉對手自己的 22，卻完全沒擋住 33、44、55。把它換成 44，事情就變了。原本最怕碰到的 33，現在換成對手只剩兩張 3 可以直接反超。',
         '這個差別對 CO 特別大。因為 CO 推的範圍本來就小，22 和 33 兩手加起來，大約占了八分之一。BTN 推的牌裡，同樣兩手合計只占約 3.5%。',
         '所以 22 更歡迎 BTN 推，44 對 CO 卻沒有比較難跟注全下。把牌再升到 66，跟 CO 的 EV 約 3.44bb，跟 BTN 約 2.89bb，方向已經反過來了。',
+        '留意 CO 只開到 2bb 的情況。這次大盲拿 22 主動推 11bb，比棄牌多賺約 1.11bb。CO 先開到 2bb 的牌還有一部分會棄，直接推的牌卻一定會和你攤牌。',
       ],
       chart:chart('大盲拿小對子，跟注相對棄牌的 EV',()=>[
         ['CO　22',value(vsCOJam,'22','C')],['BTN　22',value(vsBTNJam,'22','C')],

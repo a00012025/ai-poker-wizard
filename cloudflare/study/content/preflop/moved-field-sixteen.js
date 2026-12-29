@@ -24,7 +24,7 @@ export const queenTen={
   focusByNode:{[shortOpen]:'QJo'},
   intro:'UTG 只有 16bb，開到 2bb。UTG+1、LJ 棄牌。你坐 HJ 有 28bb，拿 Q♠️T♠️。後面 CO、BTN、小盲和大盲分別有 64、46、52、34bb。',
   question:'你覺得兩張同花高牌值得在有位置時跟一下。假如把 Q♠️ 換成 K♠️，會比較常平跟嗎？',
-  feedback:'平跟反而少了兩個百分點。QTs 大多棄牌，KTs 則大多加到 5bb。先看 QTs 在哪一個位置開始不用棄牌。',
+  feedback:'平跟頻率反而較低，兩邊相差 2%。QTs 大多棄牌，KTs 則大多加到 5bb。先看 QTs 在哪一個位置開始不用棄牌。',
   sections:[
     {title:'只往後移一位，七成棄牌就不見了',paragraphs:[
       '重發五次牌，UTG 都開到 2bb，其他人都棄到你。前兩次你坐 UTG+1 和 LJ，有 58、22bb。即使拿著 58bb，QTs 也只有約 4% 平跟，其餘都棄牌。',
@@ -46,11 +46,11 @@ export const queenTen={
         .map(([label,hands])=>[h+' 對 '+label,round(combinations(shortOpen,'R2',hands,h),2)])),
       '兩手都擋不到 AA。這桌的 AA、KK、AK、QQ、AQ 幾乎全開到 2bb，所以加權組數很接近直接數出來的組數。',null,' 組')},
     {title:'要是真打到攤牌，哪張高牌中對能領先？',paragraphs:[
-      '假設 UTG 拿 A❤️Q🔷，你拿 Q♠️T♠️。翻牌 Q☘️8🔷2❤️，你中頂對卻輸踢腳。換 K♠️T♠️，翻出 K☘️8🔷2❤️ 時就先領先。對 AQo，拿 KTs 的確比 QTs 多近十個百分點的權益。',
+      '假設 UTG 拿 A❤️Q🔷，你拿 Q♠️T♠️。翻牌 Q☘️8🔷2❤️，你中頂對卻輸踢腳。換 K♠️T♠️，翻出 K☘️8🔷2❤️ 時就先領先。對 AQo，拿 KTs 的確比 QTs 多近 10% 的權益。',
       '換成 A❤️K🔷，剛才的好處就倒過來了。別把所有兩張高牌都當成同一種對手，也別把 KTs 較多的 3bet 都歸功於擋到 AK。'
     ],chart:chart('兩手同花 Tx 對 AKo 或 AQo 的單挑權益',()=>
       ['KTs','QTs'].flatMap(h=>['AKo','AQo'].map(v=>[h+' 對 '+v,match(shortOpen,h,v)])),
-      '每列從翻前算到攤牌，不是只看剛才兩張示範翻牌。對 AKo 時，QTs 反而比 KTs 多約九個百分點。')},
+      '每列從翻前算到攤牌，不是只看剛才兩張示範翻牌。對 AKo 時，QTs 反而比 KTs 多約 9%。')},
     {title:'真正要避免的是把 HJ 的 QTs 也加到 5bb',paragraphs:[
       'HJ 拿 QTs，平跟和棄牌只差約 0.001bb，加到 5bb 就會少賺約 0.118bb。KTs 加到 5bb 比棄牌多約 0.054bb，和只跟 2bb 很接近。',
       '到了 CO，拿 QTs 加到 7bb 或平跟都能賺約 0.122bb。拿 KTs 就不同了，加到 7bb 比跟注多約 0.043bb。兩手牌同樣不棄，差別在你願不願意把底池做大。'
@@ -101,13 +101,13 @@ export const tensBehind={
       '所以你若在實戰中比較常加到 5bb，這一手不用急著改。更值得留意的是 5bb 被跟以後。兩次都只有 UTG+1 跟，翻牌底池一樣是 12.5bb，第一桌有效後手 17bb，第二桌只剩 11bb。'
     ],chart:chart('兩桌的 LJ 拿 TT，跟、加到 5bb 和推各比棄牌多賺多少？',()=>
       middle.flatMap(id=>[['C','跟'],['R5','加到 5'],[jam(id),'推']].map(([c,l])=>[nodes[id].depth+'bb '+l,gap(id,'TT',c,'F')])),
-      '標籤是 LJ 的起手籌碼。在原解的對手回應下，推的頻率差了約二十一個百分點，單次改成 5bb 的 EV 變化卻很小。',['call','raise','jam','call','raise','jam'],'bb')},
+      '標籤是 LJ 的起手籌碼。在原解的對手回應下，推的頻率差了約 21%，單次改成 5bb 的 EV 變化卻很小。',['call','raise','jam','call','raise','jam'],'bb')},
     {title:'拿掉兩張 T，誰的高牌少掉一半？',paragraphs:[
       '第二桌 UTG+1 開到 2bb 的範圍裡有十二組 ATo。你拿 T❤️T🔷，留下 T♠️ 和 T☘️ 各配三張不同花的 A，總共六組。換成 9❤️9🔷，十二組又都在。',
       '假設對手拿 A🔷T♠️，翻出 T☘️7❤️3♠️。拿 TT 你已經是暗三條，對手是頂對。拿 99，光是這張 T 就讓你落後。但碰到 AKo 時，無論 99、TT 都得躲兩張高牌。'
     ],chart:chart('對同一位 UTG+1 的 ATo 和 AKo，TT 或 99 有多少單挑權益？',()=>
       ['ATo','AKo'].flatMap(v=>['TT','99'].map(h=>[h+' 對 '+v,match(open16,h,v)])),
-      '看 ATo 時，兩手對子的權益差近十四個百分點。換 AKo，只差不到兩個百分點。這裡沒有把開池直接當成跟注全下。')},
+      '看 ATo 時，兩手對子的權益差近 14%。換 AKo，只差不到 2%。這裡沒有把開池直接當成跟注全下。')},
     {title:'LJ 換成 99，第二桌只剩約 1% 推',paragraphs:[
       '同樣在 LJ，拿 99 對 58bb 的 UTG+1 還有超過一半直接推，對 16bb 的 UTG+1 卻幾乎都加到 5bb。',
       '別把剛才的 ATo 當成唯一理由。兩桌的 UTG+1 都會拿 ATo 開到 2bb。換桌時連自己的籌碼和後面五家的分布都動了。第二桌 99 加到 5bb 確實比推多賺，但也只差約 0.009bb。'

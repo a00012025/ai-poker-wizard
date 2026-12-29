@@ -10,7 +10,7 @@ const combos=(id,h)=>handCombos(id,h,size(id));
 const fives=level('fives','5d5h',[...front,versusUTG],['RFI','BB','44','KTo','ATo','22bb','26bb','28bb','32bb','38bb','45bb'],{
   title:'20bb 和 45bb 的 UTG 都開約 17%，漏掉 55 的代價一樣嗎？',
   intro:'8 人桌各有 20bb。你第一個行動，拿 5🔷5❤️。有時開到 2bb，有時棄牌。如果你把這個位置固定開的口袋對記成 66 以上，對現在這一手影響很小。換成各有 45bb 呢？',
-  question:'45bb 的 UTG 只比 20bb 多用約 0.06 個百分點的牌開到 2bb。要把六組 55 都加進來，有這麼多空位嗎？',
+  question:'45bb 的 UTG 只比 20bb 多用約 0.06% 的牌開到 2bb。要把六組 55 都加進來，有這麼多空位嗎？',
   feedback:'整體多不到一組，光是 55 就多開接近四組。兩個碼量都只能選一個非全下的開池尺寸，都是 2bb。先看中間幾桌，找出哪些牌進來，哪些又離開。',
   sections:[
     step('從 20bb 走到 45bb，先開得多，再開得少',[

@@ -61,7 +61,7 @@ export function buttonLine(board,size){
   return {flop,bet,bb,btn:bb.map(id=>id+'-X')};
 }
 
-const names=['雙過','一注一跟'];
+const names=['雙過','下注被跟'];
 export const lineHands=(ids,hands,labels,read)=>pairedHands(ids,names,hands,labels,read);
 export const lineChecks=(ids,hands,labels)=>lineHands(ids,hands,labels,(id,h)=>rate(id,h,'X'));
 export const lineEquity=(ids,hands,labels)=>lineHands(ids,hands,labels,(id,h)=>pct(equity(id,h)));

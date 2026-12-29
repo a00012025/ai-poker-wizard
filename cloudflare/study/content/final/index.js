@@ -57,7 +57,7 @@ export const seats=[
   {key:'coverage-seats',heading:'換座位與碼量',list:coverageLessons,
     name:'誰的籌碼能淘汰誰',summary:'讓 40 組決賽桌各打三次。同樣的位置和籌碼，從 Chip EV 換成一般賽、再加上賞金，哪些手牌值得改打？'},
   {key:'final-duel-last-blind',list:finalDuelLessons,
-    name:'決賽桌，換回 Chip EV 會怎麼打？',summary:'跟著 BTN 手上的 22 看留下最後 1bb 有什麼用。再換到兩個大碼、能 cover 全桌的 BB 和對稱碼量盲位，對照同一桌、同一個價錢下的選擇。'},
+    name:'決賽桌，換回 Chip EV 會怎麼打？',summary:'跟著 BTN 手上的 22 看留下最後 1bb 有什麼用。再換到兩個大碼、能 cover 全桌的 BB 和對稱碼量盲位，固定桌上碼量和加注尺寸，比較兩種解怎麼選。'},
   {key:'ft-two-left',list:twoLeft,
     name:'大盲只比最短碼多 2bb',summary:'15bb 開池對上 17bb 大盲。從 QJs、A9s 和 AQs 的反轉，找出哪些牌適合打光，哪些想先加到 5bb。'},
   {key:'seat-wheel',list:[...equalSeats,...shortSeats,...middleSeats,...cutoffSeats,...blindSeats],

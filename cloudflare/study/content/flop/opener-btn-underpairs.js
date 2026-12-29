@@ -41,7 +41,8 @@ export const openerButtonUnderpairs=dealLesson(small(ace),three,[ace,small(king)
     {title:'44、55 在小注裡只占約 4%，值得拆開看嗎？',paragraphs:[
       '拿 5❤️5☘️ 當例子。UTG 翻前會開，到了 A72，這手牌有約 37% 打 2.35bb。把所有 55 和 44 的花色都加起來，再按它們開池、選到這個尺寸的頻率折算，合計約 3.94 組。',
       'BTN 拿 33，對上這批牌，發到攤牌只有約 8%。如果能讓它們棄牌，原本常輸的底池就直接拿下來了。拿 66 則有九成權益，對方棄牌的好處只剩下少給他幾次反超的機會。',
-      '兩手都不擋 44 或 55，扣掉自己的手牌後，這 3.94 組都還在。但兩張 3 和兩張 6 會擋到不同的其他下注，分母有一點差別。'
+      '兩手都不擋 44 或 55，扣掉自己的手牌後，這 3.94 組都還在。但兩張 3 和兩張 6 會擋到不同的其他下注，分母有一點差別。',
+      '55 在 A72 也有後門順，轉河來 3 和 4 就能成順。可是碰到 UTG 的 44，55 已經領先，33 卻落後。面對同一注，55 合計約 7% 加注，33 約 33%。想靠加注打掉一手目前領先自己的牌，兩手的機會不同。'
     ],chart:chart('固定 BTN 手牌，先只跟 UTG 下注的 44、55 比',()=>[
       ...byHand((label,h)=>[label+' 對這兩手',againstBet(small(ace),h,{keep:between})]),
       ...byHand((label,h)=>[label+' 看到的占比',share(range(small(ace),h),between)])
@@ -75,7 +76,7 @@ export const openerButtonUnderpairs=dealLesson(small(ace),three,[ace,small(king)
     ],chart:chart('同一手 3♠️3🔷，換碼量後的加注頻率',()=>[
       ['50bb 加注合計',rate(small(short),'bet',three)],['80bb 加注合計',rate(small(ace),'bet',three)],
       ['50bb 到 12.15bb',rate(small(short),'R12.15',three)],['80bb 到 12.15bb',rate(small(ace),'R12.15',three)]
-    ],'只背小對子能加注，很容易連上一次的尺寸也一起照搬。','raise')}
+    ],'小對子想加注，先看對手的下注尺寸，再決定跟注和加注各要投入多少。','raise')}
   ],
   rule:'決定拿哪一手小對子加注，先找夾在兩手之間的牌。再找一手很可能跟注的強牌，算算自己被跟注後還有什麼改善方式。',
   transfer:'換成 55，在 A72 也有後門順子。是不是就能照 33 的打法加注？',

@@ -36,7 +36,7 @@ function both(hands,read){
 }
 
 const sameRate=scene('oop_field','same-rate',high,tens,[highReply,checkedHigh,low,checkedLow],{
-  title:'UTG 和 CO 的下注率差 51 個百分點，到了低張為什麼只差 4 個百分點？',
+  title:'UTG 和 CO 的下注率差 51%，到了低張為什麼只差 4%？',
   aim:'把開池位置、翻牌類型和手上這兩張牌，分三步看',
   tags:['30bb','50bb','80bb','SRP',...seats,'BTN','多高張','低張散面','超對'],
   matchup:{...field,family:'broad'},replyStudy:{id:highReply,combo:tens},
@@ -47,14 +47,14 @@ const sameRate=scene('oop_field','same-rate',high,tens,[highReply,checkedHigh,lo
   sections:[
     {title:'位置往後移，開池方多了什麼？',paragraphs:[
       '固定 30bb，每個位置都開到 2.1bb，唯一的跟注方都是 BTN。UTG 開約 19%，一路放寬到 CO 的約 37%。',
-      '多出來的牌，可以先想成一手不同花的 Q9。UTG 會蓋，CO 十二組都開。AA、KK 呢？換到 CO 還是各六組，跟 UTG 一樣。',
+      '多出來的牌，可以先想成一手不同花的 Q9。UTG 會棄牌，CO 十二組都開。AA、KK 呢？換到 CO 還是各六組，跟 UTG 一樣。',
       '所以「開池範圍裡有多少強牌」可以有兩個意思。一個是手上到底有幾組，一個是把所有開池的牌攤開，平均多久會遇到一次。先看什麼翻牌最容易把這個差距放大。'
     ],chart:chart('前面還沒人入池，四個位置各有多少牌開到 2.1bb？',()=>seats.map(p=>[
       p,pct(opening(spot(30,p,'all')),a=>a.code==='R2.1')
     ]),'這裡看非全下開池。翻牌報表也只跟著這個尺寸和 BTN 的平跟往下看。','raise')},
     {title:'先看兩張大牌加一張小牌',paragraphs:[
       'K❤️T🔷5❤️ 這種多高張翻牌，兩張不同的大牌都在 T 以上，剩下一張離得夠遠。範圍裡的 AK、KQ 可以配到頂對，AA 還是超對。',
-      '這一整組翻牌，UTG 平均約打七成，LJ 降到四成多，到了 CO 只剩不到兩成。開池方和 BTN 的相對位置都沒變，光換開池的位置就差了 51 個百分點。',
+      '這一整組翻牌，UTG 平均約打七成，LJ 降到四成多，到了 CO 只剩不到兩成。開池方和 BTN 的相對位置都沒變，光換開池的位置就差了 51%。',
       '回到 Q9，在 KT5 還沒有一對。發一張 J 能成順，卻還可能遇到更大的 AQ。CO 比 UTG 多帶了不少要追牌的組合。BTN 會不會也剛好多帶很多沒中的牌進來？'
     ],chart:chart('多高張翻牌，開池方先下注的平均頻率',()=>seatRates('broad'),
       '這是整組翻牌的平均。下一步只用一張 KT5 來看兩邊的組成。','raise')},
@@ -86,7 +86,8 @@ const sameRate=scene('oop_field','same-rate',high,tens,[highReply,checkedHigh,lo
     {title:'自己拿了兩張 T，對手能跟的牌也跟著變了',paragraphs:[
       'KT5 上 HJ 拿 AA，除了 K 以外，對手還有不少 T 可以考慮跟一注。換成 T♠️T☘️，公共牌已經有 T🔷，牌堆裡只剩一張 T❤️。',
       '只看 BTN 拿到的牌裡有沒有 T，組合數從約 31 組降到 12 組。中暗三條很強，卻也擋掉不少願意跟小注的牌。過牌可以讓還沒中的牌有機會主動下注。',
-      '到了 973，手裡的 TT 並沒有把對方的一對 9 大量擋掉。反而是 J、Q、K、A 出來都會讓 TT 比較難打。AA 沒有這個顧慮，更有條件把一部分強牌留在過牌裡。'
+      '到了 973，手裡的 TT 並沒有把對方的一對 9 大量擋掉。反而是 J、Q、K、A 出來都會讓 TT 比較難打。AA 沒有這個顧慮，更有條件把一部分強牌留在過牌裡。',
+      '換成同樣是 9 高的 987，TT 仍是超對，這次卻要先看 JT、T6 和 65 有多少組能進底池。兩張 T 能擋到前兩種順子，卻擋不到 65。光記住對手有多少 9x，在 987 就不夠了。'
     ],chart:chart('固定 HJ 底牌，BTN 在 KT5 有幾組帶 T，在 973 有幾組帶 9？',()=>[
       [high,'T'],[low,'9']
     ].flatMap(([id,rank])=>[aces,tens].map(h=>[
@@ -101,7 +102,7 @@ const sameRate=scene('oop_field','same-rate',high,tens,[highReply,checkedHigh,lo
     {title:'換碼量，低張面還是差不多嗎？',paragraphs:[
       '回到整組低張散面。50bb，UTG 和 CO 都約打 43%，CO 還稍微多一點。80bb，前者仍然打約 43%，後者卻降到約 34%。',
       '兩個深度都開 2.3bb，BTN 平跟，底池同為 7.1bb。可是翻牌剩下的籌碼從約六個半底池增加到將近十一個底池。打出去被加注，或者連續幾條街都得先行，後面能再放的錢更多。',
-      '所以實戰先問自己面對哪個位置的平跟，翻牌幫到開池範圍裡的哪一批牌，最後才輪到自己這一手。下篇再把同一手 QJ 拆到不同花色。'
+      '實戰先看哪個位置平跟，再看翻牌幫到開池範圍裡的哪些牌。像 TT 在 973 和 987 都是超對，到了 987 卻還要考慮自己擋到多少 JT 和 T6，才知道面對加注能繼續多常。'
     ],chart:chart('50bb 和 80bb，仍然是 UTG、CO 分別開池，BTN 平跟',()=>[50,80].flatMap(d=>
       ends.map(p=>[d+'bb · '+p,group(spot(d,p,'small')).bet])),
       '除了後手，開池和跟注的組合也會隨深度調整。不能只拿其中一項當成原因。','raise')}
@@ -134,7 +135,7 @@ const diamondJack=scene('oop_field','diamond-jack',low,diamond,[lowReply,checked
       '這裡加總所有下注尺寸。每一列只計指定花色，整格 QJs 還包含另外三種。','raise')},
     {title:'多一個後門花，攤牌權益差了多少？',paragraphs:[
       '後門花是指手上兩張跟公共牌一張同花色，還需要轉牌和河牌連著兩張同花色，才能湊到五張。先假設沒有人再下注，把所有轉河牌發完。',
-      '973 上，方塊的權益比黑桃高約 3.6 個百分點。KT5 上也高約 2.4 個百分點。兩個地方方塊都比較有機會贏，現在卻只有一張翻牌願意常常拿它先打。',
+      '973 上，方塊的權益比黑桃高約 3.6%。KT5 上也高約 2.4%。兩個地方方塊都比較有機會贏，現在卻只有一張翻牌願意常常拿它先打。',
       '想想後面兩條街。即使最後沒有成花，只要轉牌先來一張方塊，河牌就多了成花的機會。反過來，如果現在過牌已經很好打，也有理由把它留在過牌裡。'
     ],chart:chart('固定 HJ 手牌，對 BTN 平跟範圍的攤牌權益',()=>both(qj,(id,h)=>percent(dealEquity(id,h))),
       '兩種 QJ 在 KT5 都有雙頭順，原本就有比較多轉牌能直接改善。')},

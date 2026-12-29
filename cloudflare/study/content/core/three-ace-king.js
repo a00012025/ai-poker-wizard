@@ -21,7 +21,7 @@ export const threeAceKing=[
     matchup,
     intro:'40bb，HJ 拿 K♠️Q☘️ 開到 2.3bb，BTN 再加到 6.8bb。兩盲棄牌，HJ 跟注。翻牌 A❤️K❤️K🔷，底池 16.1bb，後手 33.2bb。拿到三條，又沒位置，要不要過牌讓翻前加注的人先打？',
     question:'如果把 A❤️ 換成 9❤️，對面少了 AA 和 AK 兩種葫蘆。是不是這時候更適合自己下注？',
-    feedback:'先看自己過牌以後，BTN 有多少牌願意打。三條能贏對手大部分的牌，和拿三條要不要主動把錢放進去，是兩個不同的問題。',
+    feedback:'先看自己過牌以後，BTN 有多少牌願意打。三條雖然領先對手大部分的牌，如果過牌能讓他主動下注，就未必需要自己先打。',
     sections:[
       {title:'都是一對 K，怎麼只有一張翻牌會主動打？',paragraphs:[
         '翻前跟注的人在翻牌搶先下注，這裡稱作領打。40bb 這個 3bet 底池，HJ 在高張配對的翻牌平均領打不到 1%。只看這個比例，拿到任何牌都先過，看起來是很合理的簡化。',
@@ -31,7 +31,7 @@ export const threeAceKing=[
         return [['AKK',peer.bet],['KK9',item.bet]];
       },'不到 1% 是同一類翻牌按組合數加權的平均。要了解 AKK 為什麼這麼特別，先看兩家各自能拿到哪些葫蘆。','raise')},
       {title:'拿 AA 的時候，翻前怎麼會想跟？',paragraphs:[
-        '30bb，HJ 開到 2.1bb，BTN 加到 6.3bb。HJ 拿 AA 雖然可以直接推，卻有將近 86% 跟。翻牌底池 15.1bb，後手 23.7bb，先跟也還有機會讓對手把錢打完。現在推，BTN 有些弱牌可以直接棄牌。',
+        '30bb，HJ 開到 2.1bb，BTN 加到 6.3bb。HJ 拿 AA 雖然可以直接推，卻有將近 86% 跟。翻牌底池 15.1bb，後手 23.7bb，先跟，翻後也有機會和對手打光。現在推，BTN 有些弱牌可以直接棄牌。',
         '40bb 多了一個選擇。HJ 可以再加到 14bb，AA 有六成多走這個尺寸，剩下才跟。到了 50 和 60bb，AA 都拿去再加注了。再看 KK 和 AK，這五桌 HJ 都沒拿來跟。對 HJ 來說，一旦 AA 不跟，AKK 上連一組葫蘆都沒有。'
       ],chart:chart('HJ 把多少組 AA 留在 3bet 跟注範圍',()=>pre.map(depth=>
         [depth+'bb',count(caller({...matchup,depth}),'C','AA')]),
@@ -43,7 +43,7 @@ export const threeAceKing=[
         ['AKK 對 AK',showdown('AhKhKd','KsQc','AcKc')],['KK9 對 AK',showdown('KhKd9h','KsQc','AcKc')],
         ['AKK 對 AA',showdown('AhKhKd','KsQc','AsAd')],['KK9 對 AA',showdown('KhKd9h','KsQc','AsAd')]],
         '兩手強牌在 KK9 上都比較好對付，HJ 領打卻消失了。要找原因，接下來要換一個比較的對象。')},
-      {title:'過牌以後，誰會幫忙把錢放進來？',paragraphs:[
+      {title:'過牌以後，對手會拿哪些牌下注？',paragraphs:[
         '換成 BTN 的角度。KK9 上，HJ 過牌後，BTN 幾乎每次都下注。大約四成打 1.6bb，剩下打 4bb。HJ 拿 KQ 可以先讓對方整段下注，接著還能決定跟或加注。現在自己先打，那些原本會拿來下注的空氣，反而有機會直接走掉。',
         'AKK 上，BTN 看到過牌，卻有四成多也會過牌。拿 QQ 只打約 24%，JJ 也只打約 45%。HJ 想讓這些口袋對主動下注，現在可能等不到第一注了。'
       ],chart:chart('40bb，HJ 過牌後 BTN 會多常下注',()=>[

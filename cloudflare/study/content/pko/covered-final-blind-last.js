@@ -58,7 +58,7 @@ const six=again+'-R6',lastSix='after17142-SB-C-R3-R6-R17';
 const kings=['K2o','K8o','KJo','KQo','AKo','QQ'],broad=['JTo','QJo','KTo'];
 const king=finalHand('last-king','Ks2d',[lastSix,six,again,first,deep],[...tags,'17bb',...kings],{
   title:'小盲拿 K2o 加到 6bb，能淘汰大盲，怎麼連 K8o 都不跟他的全下？',
-  intro:'千人 PKO 八人決賽桌，前六家棄牌。你在小盲有 26bb，拿 K♠️2🔷 補盲。17bb 的大盲加到 3bb，你再加到 6bb，他推完 17bb。上次你在大盲拿 JTo 幾乎每次都這樣推，這次換你決定要不要跟。',
+  intro:'千人 PKO 八人決賽桌，前六家棄牌。你在小盲有 26bb，拿 K♠️2🔷 補盲。17bb 的大盲加到 3bb，你再加到 6bb，他推完 17bb。你領先大盲會推的 JTo，但他的全下範圍裡，有多少牌在 K 高的翻牌也能贏你？',
   question:'你的 K 高現在領先 JTo。你贏了能拿他的賞金，輸了還有 9bb，這 11bb 值得補嗎？',
   feedback:'大盲確實可能拿 JTo 推。先看那五組 JTo 旁邊，他還有幾組 AKo 和 KQo。',
   focusByNode:{[six]:'JTo',[first]:'JTo'},
