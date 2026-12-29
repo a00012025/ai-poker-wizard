@@ -9,13 +9,14 @@ const hj='br-'+ljThree+'-R6.3';
 const bb=hj+'-F-F-F-F';
 const utg=bb+'-RAI';
 const lj=utg+'-F';
+const ljAfterCall='course-cold30-utg-call-lj';
 const hands=['AKo','AKs','JJ'];
 const tags=['翻前','Chip EV','冷 4b','UTG','LJ','BB','30bb','JJ'];
 
 
 const aceKing={
   id:'cold-call-ace-king',focus:'AKo',tags:[...tags,'AKo','AKs'],
-  nodeIds:[utg,lj,bb,ljThree],
+  nodeIds:[utg,lj,bb,ljThree,ljAfterCall],
   title:'30bb，大盲推回來，UTG 的 AKo 超過打平門檻，怎麼還要棄牌？',
   holding:'AsKd',
   intro:'你拿 A♠️K🔷 在 UTG 開到 2.1bb，LJ 加到 6.3bb，大盲全下。輪回你，還要補 27.9bb，桌上已經有 39.9bb。你估算自己對大盲的權益約 43%。夠跟了嗎？',
@@ -37,8 +38,9 @@ const aceKing={
       '按大盲的全下組合加權，扣掉自己的底牌。先忽略 LJ 和其他棄掉的暗牌，三手都能超過第一張圖的較高門檻。')},
     {title:'如果你先跟，LJ 還有多少大對子？',paragraphs:[
       '對大盲的 42.98% 乘上 67.8bb，再扣 27.9bb。照這個單挑估算，AKo 應該多賺約 1.24bb。打開 UTG 的原解，跟注卻少賺 1.004bb，十二組 AKo 全部棄牌。',
-      '回頭看 LJ。原本能加到 6.3bb 的 AA 約 4.77 組、KK 約 4.83 組、QQ 約 5.13 組。你拿 AKo，前兩手各擋掉一半，QQ 一組也沒擋。這三手合計還有約十組能做決定。',
-      '這裡只算到 LJ 加到 6.3bb，不能說這十組都會跟，也沒扣大盲手上的牌。剛才估算和原解差的兩個多盲，除了可能三家攤牌，還包含其他人行動透露的牌張資訊。',
+      '如果你仍拿 AKo 跟，LJ 會怎麼做？加到 6.3bb 的 QQ 全部棄牌，跟注全下只剩 AA 和 KK。按這一步的權重，扣掉你手上的 A 和 K，AA 約剩 2.39 組，KK 約剩 2.42 組。',
+      '大盲已經推了，也常拿走一張 A 或 K。把大盲和 LJ 的手牌按各自的行動頻率配對，排除撞牌，LJ 估計約有 8.79% 會跟。三家打光，你對這兩段範圍只剩約 13.1% 權益。雖然能爭 91.5bb，平均拿回約 12bb，補進去的卻是 27.9bb。',
+      '就算 LJ 棄牌，他拿走的那兩張也要從牌堆裡移除。按他的棄牌範圍重算，單挑約有 41.5% 權益，只略高於 41.15%。兩種結果各模擬 200 萬次，按跟注與棄牌的機率加權，約虧 1.2bb。這裡還沒計入其他五家的棄牌資訊，和原解同樣都該棄牌。',
     ],chart:chart('輪到 UTG，跟注大盲全下相對棄牌的 EV',()=>byHand(hands,h=>callEV(utg,h)),
       '這次用的是 UTG 面對全下的完整決策。AKs 每次都跟，JJ 只跟 10.5%，跟注和棄牌幾乎打平。',null,'bb')},
     {title:'換到 LJ，AKo 加到 6.3bb 的有幾組？',paragraphs:[

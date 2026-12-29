@@ -46,7 +46,7 @@ const hearts=lesson('hearts',[[mono,'KJo','KJo'],[high,'JTo','JTo']],{
       ...onAce((b,h)=>count(range(mono,'BTN',b,h),r=>r.category===8)).map(([h,n])=>[h+' 同花順',n])
     ],'後兩列只挑同花順，包含在前兩列裡。',null,' 組')},
     {title:'假設對手一手同花都沒有，K❤️ 還有用嗎？',paragraphs:[
-      '讓兩手 KJ 分別面對整個平跟範圍，依照對手的組合權重把轉河牌發完。K♠️J🔷 約能拿 77%，有 K❤️ 則超過 90%。',
+      '讓兩手 KJ 分別面對整個平跟範圍，依照對手的加權組數把轉河牌發完。K♠️J🔷 約能拿 77%，有 K❤️ 則超過 90%。',
       '現在讓 BTN 不能有兩張紅心。兩手 KJ 都改善了，但有 K❤️ 的那手仍然多約 10%。即使對方沒成花，手裡還可能有一張紅心。',
       '公共牌再出紅心時，沒紅心的順子常常要被反超。有 K❤️，卻可能從原本只能平分變成整池拿走。'
     ],chart:chart('AQT，HJ 的 KJ 對上 BTN 翻前平跟範圍的攤牌權益',()=>[
@@ -106,7 +106,7 @@ const aceNine=lesson('ace-nine',[ace,...aceDepths.filter(m=>m.depth!==60)].map(m
       ...frequencies(ace),...equities(ace)
     ],'A96 增加的主要是小注。不超過 40% 底池的部分從約 26% 升到 47%。')},
     {title:'同花 A9 兩邊都有，不同花呢？',paragraphs:[
-      'HJ 面對前面都棄牌，A9s、A9o 都會開。換到 BTN，面對 HJ，A9s 全部平跟，A9o 卻只有約 14% 跟，約一半加到 7.5bb，剩下的棄牌。',
+      '棄牌到 HJ，A9s、A9o 都會開。換到 BTN，面對 HJ，A9s 全部平跟，A9o 卻只有約 14% 跟，約一半加到 7.5bb，剩下的棄牌。',
       '平跟能利用位置，也保留對手的 A8s、A7s。可是翻到 A，HJ 還有很多踢腳更好的牌。拿 A9o 去加注，可以擋掉一部分 AA、AK，又不需要等到攤牌才能贏。這兩個好處在不同碼量下不一定一樣。',
       '到 80bb、100bb，BTN 拿 A9o 在這組解裡已經沒有平跟。40bb 和 60bb 仍然有，跟注和其他選項的 EV 很接近，比例可能受解算收斂誤差影響。'
     ],chart:chart('HJ 都開 2.3bb，BTN 拿 A9o 的平跟率',()=>aceDepths.map(m=>
@@ -208,7 +208,7 @@ const twoPair=lesson('two-pair',[[connected,'KQo','JTs'],[middle,'KQo','JTs'],[l
     {title:'換到 40bb，三連張越低，開池方就越要少打嗎？',paragraphs:[
       '如果只比較 QJT 和 JT9，很容易記成牌面越高越能打。這次從 9❤️8🔷7☘️ 往上挪一格，變成 T☘️9❤️8🔷。HJ 的下注頻率反而從接近七成降到四成多。',
       '先找最大順。987 要 JT，T98 要 QJ。40bb 時 BTN 面對 HJ，JTo 只有約 18% 平跟，QJo 卻有約 63% 會跟注。翻前看起來很像的兩手 offsuit broadway，現在差了五組以上。',
-      '實戰可以直接問，今天對手願意平跟到哪一手不同花連張？如果他 JTo 幾乎全棄，QJo 卻常常留著，兩張看起來差不多的牌面，對手能拿來打大底池的牌就差很多。'
+      '實戰可以直接問，今天對手願意平跟到哪一手不同花連張？如果他 JTo 幾乎全棄，QJo 卻常常留著，兩張看起來差不多的牌面，對手能拿來把底池造大的牌就差很多。'
     ],chart:chart('40bb，HJ 的下注頻率和 BTN 範圍裡的順子比例',()=>[
       ...frequencies(low),...boards(low).map(r=>[r.label+' BTN 順子',portion(range(low,'BTN',r.board),t=>t.category===4)])
     ],'後兩列包含所有大小的順子。兩張翻牌 HJ 的平均權益都接近 53%，只看這個數字很難分辨。')}

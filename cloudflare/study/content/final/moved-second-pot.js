@@ -48,7 +48,7 @@ export const sideKing=answer('side-king','KhKd',17469,[high,low],null,'call',
     ()=>first.flatMap(h=>['R2','R12'].map((a,i)=>[labels[i]+' '+h,handCombos(open,h,a)])),
     '這是開池的牌，還沒用後面兩盲的行動篩選。CO 也可以一開始就推滿 13bb。',combos,'raise'),
     step('CO 沒拿 AA，換成小盲把六組 AA 都推進來',[
-      'CO 只開到 2bb，小盲拿 AA、KK、QQ、AK 都先加到 4bb。直接推到 16bb 的約 47.76 組裡，有將近四組 KQo、兩組多 ATo，還有不少 88 以下的小口袋對。',
+      'CO 只開到 2bb，小盲拿 AA、KK、QQ、AK 都先加到 4bb。直接推到 16bb 的約 47.76 組裡，有將近四組 KQo、兩組多 ATo，還有不少 88 以下的口袋對。',
       'CO 開到 12bb，小盲直接推到 16bb 的只剩約 28.09 組。這次你要擔心六組 AA，也有約 3.44 組 JJ。另一個很大的變化在 AJ，同花和不同花合計約 13.13 組，將近一半。',
     ],'前面 CO 開的尺寸變了，小盲有幾組推到 16bb？',
     choose(small,labels,first,(id,h)=>handCombos(id,h,'R16')),
@@ -122,7 +122,7 @@ export const sideJack=answer('side-jack','AdJc',17312,action,null,'call',
         stakes[i]+' '+label,j===0?variants[1].total:variants[3].pots[j-1].amount,
       ]));
     },'CO 棄牌時，兩次按籌碼打平分別要 35.29% 和 42.86%。CO 若加入，不能拿單挑權益套在合計金額上。','bb'),
-    step('小盲推到有效全下，第一桌的組數接近第二桌四倍',[
+    step('小盲拿哪些牌全下？第一桌的組數接近第二桌的四倍',[
       '第一桌小盲約 13.83% 推到 13bb，約 183 組。KK 和 QQ 合計接近十二組，AKo 約十組。可是 A5o 也有約 11.66 組，這是你拿 AJo 很喜歡遇到的牌。',
       '第二桌小盲有 4bb、12bb 和 16bb 三個加注選項。推到 16bb 的只有約 3.60%，約 48 組。這次 AKo 和 KK、QQ 都加到 4bb，A5o 也沒有一組直接推。',
     ],'CO 開到 2bb、BTN 棄牌，小盲推到 13bb 或 16bb 的各手組數',
@@ -158,7 +158,7 @@ export const sideJack=answer('side-jack','AdJc',17312,action,null,'call',
     step('第一桌 66 還能跟，55 已經要棄',[
       '原解 66 約 98% 跟注，跟注比棄牌多約 0.079。換 55 只和小盲比也有約 55% 權益，跟卻比棄少約 0.256，原解全部棄牌。這是光看單挑權益會錯過的界線。',
       '第一桌 AJo 有約三成二跟，跟注的 EV 略高。頻率和差額有落差，可能受收斂影響。換成 AJs，這一桌每次都跟注。第二桌兩手跟的 EV 明顯較低，都直接棄。',
-    ],'小盲推到有效全下，兩桌大盲跟注率',
+    ],'小盲分別推到 13bb 和 16bb，大盲各有多常跟注？',
     stakesChart(borders,calls),'圖上只有大盲現在的行動。還沒問 CO 會不會跟。','%','call'),
     step('第二桌大對子的界線移到 99',[
       '換成 16bb 大盲，TT 以上仍然每次跟注。99 約 57% 跟注，88 往下都棄。看到 CO 先開到 2bb，別忘記他也可以拿 AA、KK、QQ 等你先決定要不要打光。',

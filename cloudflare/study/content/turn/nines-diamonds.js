@@ -95,6 +95,7 @@ const betting=(code)=>onTurn(id=>pct(nodes[id].actions.find(a=>a.code===code).fr
 const barrel=dealLesson(checkedDiamond,kings,refs(checkedDiamond),{
   id:'nines-diamond-kings',holding:kings,title:'973 打了三分之一池，轉牌 Q 和 8，KK 還想不想繼續打？',
   tags:[...tags,'KK','JT','第二槍','下注尺寸'],
+  focusByNode:Object.fromEntries([called,...before].map(id=>[id,'JTo'])),
   intro:'35bb，你在 LJ 拿 K❤️K☘️ 開到 2.2bb，大盲跟注。翻牌 9❤️7❤️3🔷，他過牌，你打 1.95bb，他跟注。轉牌 Q🔷，底池 9.8bb，大盲又過牌。',
   question:'你拿 KK，會考慮打 8.15bb 嗎？如果轉牌改成 8🔷，一樣還是超對，也一樣多出方塊聽牌，下注計畫有什麼改變？',
   feedback:'Q🔷 和 Q☘️ 上，這組 KK 幾乎每次都打八成多底池。換成 8🔷，同一個尺寸卻完全不用了。先看整體策略，再把 KK 和 JT 這兩手牌拿出來。',
@@ -130,7 +131,7 @@ const barrel=dealLesson(checkedDiamond,kings,refs(checkedDiamond),{
       '分母是大盲已經過牌而且與 K❤️K☘️ 相容的組合，和翻牌上兩張牌的原始組數不同。'),
     step('兩張 Q 都想打大，8🔷 一次也沒打 8.15bb',[
       '如果只知道 KK 在 8🔷 上還有七成權益，可能會覺得還是可以照樣下大注。可是 8.15bb 打出去時，你特別希望對手用一對跟注。',
-      '現在 Q 換成 8，原本能中頂對的 Qx 有些還是高牌，一部分 9x 和 7x 卻補成兩對，還有剛才的順子。對手跟你打大底池時，KK 想遇到的牌也變了。'
+      '現在 Q 換成 8，原本能中頂對的 Qx 有些還是高牌，一部分 9x 和 7x 卻補成兩對，還有剛才的順子。對手把底池造大時，KK 想遇到的牌也變了。'
     ],'固定 K❤️K☘️，打 8.15bb 的頻率',()=>onTurn(id=>rate(id,kings,'R8.15')),
       'Q☘️ 和 Q🔷 上，其他組合有一部分改用 5.4bb。這組 KK 卻幾乎不受影響。','%','raise'),
     step('先看差多少，再決定要把哪張牌記熟',[
@@ -363,12 +364,13 @@ const facing=dealLesson(diamondJam,kj,jamRefs(diamondJam),{
 
 const overpair=dealLesson(diamondJam,kings,jamRefs(diamondJam),{
   id:'nines-diamond-overpair',holding:kings,
-  title:'KK 兩次都跟全下，為什麼有一次少賺了 16bb？',
+  title:'KK 兩次都跟注全下，為什麼有一次少賺了 16bb？',
   tags:[...tags,'KK','KQ','跟注全下','阻擋效應','兩對'],
+  focusByNode:Object.fromEntries([called,...before,...expensive].map(id=>[id,'KQo'])),
   intro:'35bb，你在 LJ 拿 K❤️K☘️ 開到 2.2bb，大盲跟注。翻牌 9❤️7❤️3🔷，他過牌，你打 1.95bb，他跟。轉牌 Q🔷，他過牌，你打 8.15bb，他推到 30.85bb。',
   question:'如果轉牌改成 Q☘️，大盲還是推到 30.85bb，你會更想跟嗎？',
   feedback:'原解兩次都跟，但 K❤️K☘️ 對全下範圍的權益相差超過 20%。先挑兩手大盲拿到 Q 會推的牌。對手只換了一張踢腳，KK 從幾乎不會輸，變成幾乎追不回來。',
-  transfer:'拿 K❤️K☘️ 在 Q🔷 上跟全下，還能賺 17bb 左右。可以據此推論，對手如果只用兩對以上推，這手也能跟嗎？',
+  transfer:'拿 K❤️K☘️ 在 Q🔷 上跟注全下，還能賺 17bb 左右。可以據此推論，對手如果只用兩對以上推，這手也能跟嗎？',
   resolution:'只保留原解裡大盲會推的兩對和暗三條，KK 對這一段只剩約 16% 權益。要補的 22.7bb 占最後底池約 32%，跟注就不夠了。能不能跟，和他願意推多少較弱的一對和聽牌有關。',
   rule:'同樣是超對遇到全下，先找出還有哪些較弱的一對能主動推，再拿這批組合和兩對以上的數量比。看到公牌多了一個同花聽牌，還要確認強牌用來全下的頻率有沒有一起上升。',
   sections:[
@@ -420,6 +422,7 @@ const aces=dealLesson(eightJam,pockets[0],refs(eightJam,[straightBuy]),{
   id:'nines-diamond-aces',holding:pockets[0],
   title:'轉牌 8🔷，AA 遇到過牌全下，最常碰到的順子是哪一手？',
   tags:[...tags,'AA','65o','65s','順子','跟注全下'],
+  focusByNode:Object.fromEntries([called,...before,straightBuy].map(id=>[id,'65s'])),
   intro:'35bb，LJ 拿 A♠️A❤️ 開到 2.2bb，大盲跟注。翻牌 9❤️7❤️3🔷，LJ 打 1.95bb，大盲過牌跟注。轉牌 8🔷，LJ 打 8.15bb，大盲過牌全下 30.85bb。',
   question:'你在 LJ 有 AA，還要補 22.7bb。桌面是 9❤️7❤️3🔷8🔷。想到大盲可以有順子，你腦中先浮現的是 JT、T6 還是 65？',
   feedback:'三種順子裡，最小的那一種就占了整個全下範圍的四成多。先看哪些組合會從翻牌走到這裡，再比較兩組 AA。它們的跟注率相差超過 70%，權益卻只差不到 0.5%。',
@@ -491,6 +494,7 @@ const shove=dealLesson(straightBuy,'Ad4d',refs(straightBuy,[flushBuy,diamondJam,
   id:'nines-diamond-shove',holding:'Ad4d',
   title:'A🔷5🔷 和 A🔷4🔷 都聽最大同花，推進去最怕對方拿什麼跟？',
   tags:[...tags,'A4s','過牌全下','棄牌率','跟注範圍'],
+  focusByNode:{[eightJam]:'77',[diamondJam]:'77'},
   intro:'35bb，LJ 開到 2.2bb，你在大盲拿 A🔷4🔷 跟注。翻牌 9❤️7❤️3🔷，你過牌跟了 1.95bb。轉牌 8🔷，你過牌，LJ 往 9.8bb 的底池打了 8.15bb。',
   question:'如果把 4🔷 換成 5🔷，你覺得過牌全下能多打掉幾手牌？',
   feedback:'在這張 8🔷，拿 5 或拿 4，讓對手棄牌的機率只差約 0.3%。但兩手牌都推進去，EV 卻相差約 1.8bb。我們可以把這筆差額拆開來算。',
@@ -523,7 +527,7 @@ const shove=dealLesson(straightBuy,'Ad4d',refs(straightBuy,[flushBuy,diamondJam,
       'LJ 只要有一半多會跟，剛才的 3.05bb 差距就會影響到一半多的牌局。再加上前面棄牌率和跟注率那一點差異，兩手推進去平均差了約 1.79bb。',
       '拆開來算，A🔷5🔷 全下可以賺約 1.48bb，A🔷4🔷 則是負的 0.31bb。兩手都有最大同花聽牌，這裡全下的結果卻剛好一正一負。'
     ],'按 LJ 兩種回應重算，大盲全下的 EV',()=>whenRaised(s=>round(s.total,3)),
-      '棄牌機率乘 17.95bb，加上跟注機率乘前一圖的結果。這是用公開組合權重重算的近似值。','bb'),
+      '棄牌機率乘 17.95bb，加上跟注機率乘前一圖的結果。這是用公開加權組數重算的近似值。','bb'),
     step('跟原解核對一次',[
       '回到大盲的決策，原解在 8🔷 給 A🔷5🔷 全下約 1.45bb，給 A🔷4🔷 約負 0.34bb。和前一張圖各差約 0.03bb。這次可以用 LJ 的跟注 EV 來檢查差距從哪裡來。前面算過，LJ 的原解像是最後底池多了 0.2bb，自己要多跟 0.1bb。',
       '假設兩家打光時各多放 0.1bb，大盲拿 A🔷5🔷 被跟注後有 26.62% 權益。多出來的 0.2bb 平均只能拿回 0.053bb，自己卻多放 0.1bb。LJ 約 55% 會跟，所以每次推平均少約 0.026bb，剛好從 1.48bb 降到 1.45bb。這個假設能對上數字，實際成因還不確定。',

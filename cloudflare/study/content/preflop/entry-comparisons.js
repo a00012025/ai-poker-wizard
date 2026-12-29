@@ -143,7 +143,7 @@ export const nearBubbleReshove={
   ],
   chart:chart('同一組對抗，大盲遇到 BTN 開池直接推的比例',()=>
     timeline.map(([label,id])=>[label,pct(id+'-BB-BTN',a=>a.jam)]),
-    '每一列都是當下輪到大盲時，所有手牌裡有多少推。拿 88 的兩次 EV 只在各自牌局內比較，沒有把不同賽程的獎金單位相減。','jam'),
+    '圖中是輪到大盲時整個範圍的全下頻率。拿 88 比較兩個動作的 EV，要在同一桌比，因為兩個賽程的獎金單位不同。','jam'),
 };
 
 export const bountyContinue={

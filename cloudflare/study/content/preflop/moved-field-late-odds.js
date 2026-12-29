@@ -89,7 +89,7 @@ export const wheelAce={
   focus:'A2s',holding:'As2s',tags:[...tags,'A2s','A5s','3bet'],
   nodeIds:[fromCO[2],...moves.flat().filter(id=>id!==fromCO[2]),...cutoffs],
   focusByNode:Object.fromEntries(cutoffs.map(id=>[id,'22'])),
-  intro:'前面都棄牌，CO 有 64bb，開到 2.1bb。你在 BTN 拿 A♠️2♠️，有 52bb，兩盲各有 46、22bb。這桌 A2s 約有 98% 加到 7.35bb。',
+  intro:'棄牌到 CO，他有 64bb，開到 2.1bb。你在 BTN 拿 A♠️2♠️，有 52bb，兩盲各有 46、22bb。這桌 A2s 約有 98% 加到 7.35bb。',
   question:'把你和小盲的 52、46bb 交換，其他位置也調整一下。CO 還是同一個位置、同樣有 64bb，照樣開到 2.1bb。你還會這麼常 3bet 嗎？',
   feedback:'只剩約四分之一。問題在這裡，從幾乎每次變成四次才一次，究竟能不能說明你原本很需要加注？',
   sections:[
@@ -103,7 +103,7 @@ export const wheelAce={
     {title:'九成八都選的動作，實際差距只有 0.002bb',paragraphs:[
       '第三桌你跟 2.1bb，平均比棄牌多賺約 0.248bb。加到 7.35bb，多賺約 0.250bb。對原解的對手來說，這兩個動作幾乎沒有差別。',
       '第二桌略偏向平跟，兩邊也只差約 0.002bb，可能有收斂誤差。三桌裡差距最大的是第一桌，加到 6.3bb 比平跟少約 0.009bb。'
-    ],chart:chart('拿 A2s 平跟或用各桌較小的 3bet，比棄牌多賺多少？',()=>
+    ],chart:chart('拿 A2s 平跟或做非全下 3bet，各比棄牌多賺多少？',()=>
       fromCO.flatMap(id=>['C',size(id)].map(c=>[nodes[id].depth+'bb '+(c==='C'?'跟':'加到 '+c.slice(1)),gap(id,'A2s',c,'F')])),
       '同桌兩列看一次出手的差距。拿第一桌跟第三桌相比，換的不只有自己的動作。',['call','raise','call','raise','call','raise'],'bb')},
     {title:'手上有 A，先別忘了另一張是 2',paragraphs:[
@@ -137,9 +137,9 @@ export const wheelAce={
     ],chart:chart('第三桌，A2s 用較小的尺寸或直接推，各比棄牌多賺多少？',()=>
       moves[2].flatMap(id=>[size(id),nodes[id].actions.find(a=>a.jam).code].map((c,i)=>
         [actor(id)+' 對 '+actor(nodes[id].parent)+(i?' 推':' 加注'),gap(id,'A2s',c,'F')])),
-      '三次較小的 3bet 依序是 7、6.5、7.35bb。直接推則依序是 52、46、52bb。',['raise','jam','raise','jam','raise','jam'],'bb')}
+      '三桌依序能加到 7、6.5、7.35bb。直接推則依序是 52、46、52bb。',['raise','jam','raise','jam','raise','jam'],'bb')}
   ],
   transfer:'第三桌你在 BTN 拿 A2s 面對 CO 的 2.1bb。原解幾乎每次都加到 7.35bb。若改成平跟或直接推 52bb，哪種改法損失比較大？',
   resolution:'直接推要少賺約 0.852bb，改平跟只少約 0.002bb。就算手上的 A 都擋到三組 AA，也不能把 3bet 的兩個尺寸互換。',
-  rule:'同花小 A 用多少比例加注，跟能用多大尺寸加注要分開查。先找哪些牌真的會被你擋到，再比較同一桌的平跟、較小 3bet 和全下。'
+  rule:'拿小同花 A，先看能擋掉對手哪些願意繼續的牌，再比較同一桌平跟、非全下 3bet 和直接推的 EV。加注頻率相近，也可能用完全不同的尺寸。'
 };

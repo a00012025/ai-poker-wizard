@@ -37,7 +37,7 @@ const queenJack=moved('queen-jack','QhJs',[twelve[2],twelve[0],twelve[1],twelve[
   ],
   transfer:'回到 LJ，你把 QJo 和 T9s 全改成只開到 2bb。哪一手損失比較大？',
   resolution:'T9s 會少賺約 0.040bb。QJo 本來就主要這樣開。反過來，全改成推會讓 QJo 少賺約 0.019bb。',
-  rule:'同花連張和不同花大牌先看會被誰壓制，再看兩個尺寸差多少。別用開到 2bb 的頻率替全下排強弱。',
+  rule:'同花連張和 offsuit broadway 先看會被誰壓制，再看兩個尺寸差多少。別用開到 2bb 的頻率替全下排強弱。',
 });
 
 const aces=[seat(8034,'UTG'),seat(8040,'LJ'),seat(8064,'CO')];
@@ -109,7 +109,7 @@ const kingJack=moved('king-jack','KsJs',[front[2],front[3],front[0],front[1],...
     ],'LJ 拿 KJs，推比開到 2bb 多賺多少',()=>compare(jacks,['KJs'],extra),
     '每列先寫你的碼量，再寫大盲的碼量。兩邊的單位都是 bb。自己最短的 15bb 那桌，反而開到 2bb 最有優勢。'),
     step('把 K 換成 Q，能沿用嗎？',[
-      '15bb 的 LJ，身後五家至少都有 20bb，兩種同花大牌都留在 2bb。到了你有 18bb 的那桌，五家只剩 14、2、16、4、6bb，兩種牌都推到 16bb。',
+      '15bb 的 LJ，身後五家至少都有 20bb，兩種 suited broadway 都留在 2bb。到了你有 18bb 的那桌，五家只剩 14、2、16、4、6bb，兩種牌都推到 16bb。',
       '試著再降成 JTs。這次在 18bb 那桌，全下反而少賺約 0.004bb，只有約 5.5% 推。15bb 那桌卻推到約 71%，只是兩種尺寸僅差 0.00002bb。前兩手的規律到了第三手就不穩。'
     ],'LJ 拿 QJs 推，比開到 2bb 多賺多少',()=>compare(jacks,['QJs'],extra),
     'KJs 和 QJs 在五桌的差額方向都相同。JTs 則要重看。'),

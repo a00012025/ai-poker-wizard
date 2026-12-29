@@ -73,7 +73,7 @@ export const contrasts=[
     sections:[
       {title:"QJo 跟得少，佔跟注範圍的比例卻更高",paragraphs:[
         "拿到 QJo，大盲全部跟注，小盲只跟 57.5%。但小盲整體只跟 9.61%，大盲卻跟 65.86%。先不扣掉已知的牌，12 組 QJo 在小盲跟注範圍裡約佔 12 × 57.5% ÷（1,326 × 9.61%）＝5.4%，在大盲卻只佔約 1.4%。所以 J high 面翻出頂對的機會，不能只看單手牌的跟注率。",
-        "另外，SB 拿 AA 有 31.5% 會只跟，BB 的 AA 則全部加注。回到這組翻牌，SB 的整體 equity 有 49.87%，BB 只有 42.94%。當然不能只靠 AA 那幾組解釋完整個差距。",
+        "另外，SB 拿 AA 有 31.5% 會只跟，BB 的 AA 則全部加注。回到這組翻牌，SB 的平均 equity 有 49.87%，BB 只有 42.94%。當然不能只靠 AA 那幾組解釋完整個差距。",
       ],chart:compare(blind,"defender",["SB","BB"],"J、T high 組，盲注先打的比例")},
       {title:"頂對先打小注，想讓哪手牌跟注？",paragraphs:[
         "J🔷9❤️2❤️，小盲拿 Q☘️J♠️，BTN 拿 A♠️K☘️。雙方過牌，AK 就能免費追六張 A、K。小盲先打小注，AK 若跟注，就得投入籌碼看轉牌；若 AK 棄牌，QJ 就不用再躲這六張高牌。",
@@ -105,7 +105,7 @@ export const contrasts=[
     sections:[
       {title:"把 AA 在哪一邊找出來",paragraphs:[
         "BTN 拿 AA 全部 3bet 到 6.9bb。CO 拿 AA 則全部 4bet 到 15bb，拿 QQ 一部分加到 15bb，其餘直接全下。所以 CO 如果只跟，範圍裡連 AA、QQ 都沒有，BTN 卻還有 AA。走這條線，CO 的全翻牌平均 equity 是 42.53%。",
-        "改走 4bet，CO 就獨佔 AA 嗎？BTN 面對 15bb，拿 AA 全部只跟，QQ 反而約九成直接推。這次雙方都有 AA，CO 整體 equity 升到 56.85%。比較兩邊的強牌時，還要查有多少口袋對翻前就全下了，根本看不到翻牌。",
+        "改走 4bet，CO 就獨佔 AA 嗎？BTN 面對 15bb，拿 AA 全部只跟，QQ 反而約九成直接推。這次雙方都有 AA，CO 平均 equity 升到 56.85%。比較兩邊的強牌時，還要查有多少口袋對翻前就全下了，根本看不到翻牌。",
       ],chart:compare(pots,"pot",["SRP","3bet","4bet"],"CO 第一個動作下注的比例")},
       {title:"都快全打了，要打到多大？",paragraphs:[
         "跟 3bet 時，後手 43.1bb、底池 16.3bb，後手與底池的比值（SPR）約 2.64。換成 4bet pot，SPR 只有 35 ÷ 32.5 ≈ 1.08。假設 CO 先打 30% 底池，BTN 跟，轉牌底池 52bb，後手只剩 25.25bb，不到半池就能打光。",

@@ -109,7 +109,7 @@ export const ljThreebetLessons=[
     sections:[
       {title:'同樣加到 5bb，CO 跟 HJ 的分母差多遠？',paragraphs:[
         '先把 HJ 放回來比較。LJ 開到 2bb，HJ 加到 5bb 約 1%，CO 則只有約 0.2%。改看直接推，反而是 CO 稍微多一些。看到 CO 出手時，要先分辨他加到多少。',
-        '回到 LJ 手裡的 KQo。碰到 CO 加到 5bb，LJ 有約四成會跟，跟注的 EV 比棄牌少 0.001bb，可能只是收斂誤差。假如只因為 CO 直接推得比 HJ 寬，拿 KQo 反推這筆小加注，卻要比棄牌少 0.539bb。'
+        '回到 LJ 手裡的 KQo。碰到 CO 加到 5bb，LJ 有約四成會跟，跟注的 EV 比棄牌少 0.001bb，可能只是收斂誤差。CO 直接全下的範圍比 HJ 寬，但面對 CO 加到 5bb，拿 KQo 反推卻比棄牌少賺 0.539bb。'
       ],chart:chart('LJ 開到 2bb，兩個後位怎麼 3bet',()=>['R5','RAI'].flatMap(code=>[draws,top].map(m=>[
         m.defender+(code==='R5'?' 到 5bb':' 全下'),rate(raiser(m),code)])),
         '兩列全下都比加到 5bb 常見。已經看到 5bb，就得回到這條較少出現的分支，重新找對手會拿哪些牌。',['raise','raise','jam','jam'])},

@@ -24,7 +24,7 @@ export const twelveFours={
   focus:'44',holding:'4h4c',tags:[...tags,'44','12bb','跟注全下'],
   nodeIds:[...hj,...called,...prices,...late.flat()],
   focusByNode:Object.fromEntries(prices.map(id=>[id,'33'])),
-  intro:'甲桌，前面三家棄牌，HJ 有 24bb，加到 16bb，已經是有效全下。CO 有 16bb，棄牌。你坐 BTN 有 12bb，拿 4❤️4☘️。小盲 14bb，大盲只有 4bb。',
+  intro:'甲桌，前面三家棄牌，HJ 有 24bb，加到 16bb，已經足以讓後面所有人面對全下。CO 有 16bb，棄牌。你坐 BTN 有 12bb，拿 4❤️4☘️。小盲 14bb，大盲只有 4bb。',
   question:'把 CO 和大盲的 16、4bb 對調，HJ 換成 50bb，還是推 16bb。CO 又棄牌。你要跟的錢沒變，答案也一樣嗎？',
   feedback:'甲桌拿 44 每次都棄，乙桌每次都跟注全下。你可以先把 44 收起來，光看 HJ 拿什麼牌推 16bb，就會發現兩次看起來一樣的開池，裡面藏的牌很不一樣。',
   sections:[
@@ -37,7 +37,7 @@ export const twelveFours={
     {title:'HJ 入池都約四分之一，推的比例卻差了五倍',paragraphs:[
       '甲桌 HJ 有 24bb，後面最深的是 CO 16bb。乙桌 HJ 有 50bb，後面最深的換成大盲 16bb。這就是為什麼你看到同樣的 16bb。',
       '兩位 HJ 率先入池的總頻率只差約 0.06%。但是甲桌有 23.30% 開到 2bb，另有約 2% 推。到了乙桌，直接推就有約 10.66%。'
-    ],chart:chart('棄到 HJ 時，兩種開池方式各占全部起手牌多少？',()=>
+    ],chart:chart('棄到 HJ 時，兩種開池方式各占全部手牌多少？',()=>
       prices.flatMap((id,i)=>[[names[i]+' 開 2',rate(id,'R2')],[names[i]+' 推',rate(id,'R16')]]),
       '把每桌兩列相加才是 HJ 入池的比例。你已經看見他推 16bb，接下來要挑出走這條路的牌。',['raise','jam','raise','jam'])},
     {title:'先找 33，再找贏你的 55 到 88',paragraphs:[

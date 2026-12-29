@@ -41,7 +41,7 @@ const sameRate=scene('oop_field','same-rate',high,tens,[highReply,checkedHigh,lo
   tags:['30bb','50bb','80bb','SRP',...seats,'BTN','多高張','低張散面','超對'],
   matchup:{...field,family:'broad'},replyStudy:{id:highReply,combo:tens},
   focusByNode:{[highReply]:'AJs'},
-  intro:'30bb，前面都棄牌到 HJ，你拿 T♠️T☘️ 開到 2.1bb，BTN 平跟，兩盲棄牌。底池 6.7bb。先看 K❤️T🔷5❤️，再看 9❤️7❤️3🔷。一邊是暗三條，一邊只有超對。',
+  intro:'30bb，棄牌到 HJ，你拿 T♠️T☘️ 開到 2.1bb，BTN 平跟，兩盲棄牌。底池 6.7bb。先看 K❤️T🔷5❤️，再看 9❤️7❤️3🔷。一邊是暗三條，一邊只有超對。',
   question:'兩張翻牌，HJ 整體都差不多三次打一次。那手上這對 T，在哪一張比較想先打？',
   feedback:'先把 T 蓋住，從不同位置的開池範圍開始看。兩組翻牌換位置時，變化的幅度差很多。等到輪到手上的 TT，還會再換一次順序。',
   sections:[
@@ -155,7 +155,7 @@ const diamondJack=scene('oop_field','diamond-jack',low,diamond,[lowReply,checked
     ],'前一張權益圖對的是翻前平跟。這張圖只對翻牌打 2.2bb 的組合。')},
     {title:'如果把轉牌和河牌可能發生的行動算回來呢？',paragraphs:[
       '直接看 HJ 在這個決定點跟注比棄牌多賺多少。973 上，方塊 QJ 約多賺 0.16bb，黑桃卻少賺約 0.27bb。這就解釋了黑桃為什麼會棄牌。',
-      '到 KT5，兩手跟注都明顯優於棄牌。方塊跟注能多賺的錢還更多。先過牌保留一批能扛得住對手下注的雙頭順，轉牌來方塊時，還能多一種成牌的方法。',
+      '換成 KT5，兩手都聽雙頭順，過牌後面對下注都有足夠的理由跟注。拿兩張方塊，轉牌再來一張方塊還能聽花，跟注的 EV 更高。',
       '這裡的收益只比較跟注和棄牌。不能從跟注多賺 0.16bb，就說翻牌一開始過牌比主動下注也多賺 0.16bb。那是前一步的決定。'
     ],chart:chart('各自面對指定下注，跟注相對棄牌的 EV',()=>after([checkedLow,checkedHigh],
       (id,h)=>gain(id,h,'C','F',3)),

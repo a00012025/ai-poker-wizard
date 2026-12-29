@@ -19,6 +19,7 @@ const ace=dealLesson(checks[1],aceNine,[checks[0],...small,...twoKing,called],{
   id:'blind-ten-ace-nine',title:'小盲過牌，大盲拿 A9 打 2bb，想讓誰跟注？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','A9s','同花聽牌','雙頭順'],
   replyStudy:{id:small[1],combo:aceNine},
+  focusByNode:Object.fromEntries([...small,...twoKing].map(id=>[id,'A5s'])),
   intro:'30bb，小盲 limp，你在大盲拿 A☘️9☘️ 加到 3.5bb，小盲跟注。翻牌 T❤️8🔷7☘️，小盲打 6bb，你跟注。轉牌 K🔷，小盲過牌。底池 20bb，兩家還有 20.5bb。',
   question:'現在可以免費看河牌，為什麼還要拿 A high 打十分之一池？如果轉牌換成 2♠️，這一注想達到的效果還一樣嗎？',
   feedback:'把兩張轉牌的大盲整體策略擺在一起，打 2bb 的比例都在 36% 左右。可是單獨看 A9，兩邊相差超過 40%。先看看要遇到什麼情況，大盲才有機會下注。',
@@ -80,6 +81,7 @@ const shove=dealLesson(king,low,[blank,...jams,called],{
   id:'blind-ten-shove',title:'大盲棄牌率提高，全下卻少賺了 1bb？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','76s','全下','棄牌率'],
   replyStudy:{id:jams[1],combo:low},
+  focusByNode:{[jams[0]]:'86o',[jams[1]]:'86o',[called]:'86o'},
   intro:'30bb，你拿 7❤️6❤️ 在小盲 limp，大盲加到 3.5bb，你跟注。翻牌 T❤️8🔷7☘️，你先打 6bb，大盲跟注。轉牌 K🔷，底池 20bb，你還有 20.5bb。',
   question:'如果現在全下，大盲會比轉牌發 2♠️ 的時候更常棄牌。你覺得這一注能多賺多少？',
   feedback:'K🔷 上小盲全下約賺 4.27bb，換成 2♠️ 卻有 5.40bb。先算一件有點反直覺的事。大盲棄牌率提高，真的有比較多組牌棄掉嗎？',
@@ -153,7 +155,7 @@ const spade=dealLesson(quarter,aEight,[bets[0],bets[2],nine,called],{
     ],chart:chart('小盲下注，大盲拿 A♠️8☘️ 有多少 equity？',()=>sizes(id=>pct(equity(id,aEight))),
       '同一張轉牌，大盲的底牌也沒有換。會讓 equity 改變的是小盲用每個尺寸下注的牌。','call')},
     {title:'先把順子依照用到哪一張底牌分開',paragraphs:[
-      '小盲如果有 J，至少是 J 高順。有 6 卻沒有 J，就只有 T 高順。我們的一對 8 對上這兩種順子都不可能獨贏，最多靠桌上的順子平分。例如對手拿 JT，只剩三張 J 能平分。換成 76，剩下三張 6 和四張 J 都能平分。可是對小盲來說，選擇哪一種下注大小，差別就很大。',
+      '小盲如果有 J，至少是 J 高順。有 6 卻沒有 J，就只有 T 高順。我們的一對 8 對上這兩種順子都不可能獨贏，最多靠桌上的順子平分。例如對手拿 JT，只剩三張 J 能平分。換成 76，剩下三張 6 和四張 J 都能平分。可是對小盲來說，選擇哪一種下注尺寸，差別就很大。',
       '面對 2bb，小盲帶 J 的牌超過四分之一。5bb 還有約 16%。打 10bb 的範圍裡，這次已經找不到 J 了。反過來看，手裡有 6 沒有 J 的 T 高順，卻占了小盲半池下注的四成多。',
       '所以不能看到大盲的 equity 提高，就說小盲把所有順子都留去打小注了。小順還在，而且比例更高。'
     ],chart:chart('大盲拿 A♠️8☘️，小盲的下注裡面有幾成順子？',()=>[
@@ -201,6 +203,7 @@ const groupAfterBet=keep=>twoReplies.map((id,i)=>[(i?'5bb':'2bb'),share(range(id
 const response=dealLesson(twoReplies[0],low,[twoReplies[1],checks[0],blank,sevenReply,paired+'-X',paired,called],{
   id:'blind-ten-check-raise',title:'對 2bb 幾乎每次都推，對 5bb 卻只想跟？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','過牌加注','76s','86s'],
+  focusByNode:{[checks[0]]:'A8o',[paired+'-X']:'A8o',[called]:'A8o'},
   intro:'30bb，小盲拿 7❤️6❤️ limp，大盲加到 3.5bb，小盲跟注。翻牌 T❤️8🔷7☘️，小盲領打 6bb，大盲跟。轉牌 2♠️，底池 20bb，小盲過牌。大盲只打 2bb，兩家這一街開始時都還有 20.5bb。',
   question:'如果你想拿這手牌過牌全下，大盲把 2bb 換成 5bb，底池多了 3bb，會不會更想推？',
   feedback:'先看 76，再把 7❤️ 換成 8❤️。兩手都有一對加卡順。大盲下注變大，一手全下的頻率掉了九成多，另一手卻提高了。',
@@ -227,7 +230,7 @@ const response=dealLesson(twoReplies[0],low,[twoReplies[1],checks[0],blank,seven
     {title:'挑一手順子和一手第二對來看',paragraphs:[
       '大盲拿 9❤️6☘️，翻牌就是順子。到了 2♠️，小盲先過牌，他約有 73% 打 2bb，只有 13% 打 5bb。拿到這麼強的牌，小盲肯加注當然很好，跟注也能把很多弱牌留到河牌。',
       '大盲拿 A♠️8☘️，這次約有 65% 打 5bb。小盲拿兩張高牌跟注，大盲能向它們收費。小盲直接把高牌棄掉，也省下被反超的風險。兩手各自偏好的尺寸，剛好能幫我們理解上一張圖的分布。'
-    ],chart:chart('小盲過牌，大盲怎麼選擇下注大小？',()=>['9h6c',aEight].flatMap(h=>
+    ],chart:chart('小盲過牌，大盲怎麼選擇下注尺寸？',()=>['9h6c',aEight].flatMap(h=>
       ['R2','R5'].map((code,i)=>[boardText(h)+(i?' 打 5bb':' 打 2bb'),rate(checks[0],h,code)])),
       '這一張改成固定大盲手牌。96 還有約 14% 過牌，A8 這組每次都打。','raise')},
     {title:'有更多散牌，也有更多順子，哪一邊影響比較大？',paragraphs:[
@@ -268,9 +271,10 @@ function foldsToJack(keep){
 const jackEight=dealLesson(kings[1],jackPair,[...twos,turnJam,fiveOnTwo,kings[0],king,blank,direct+'2s',direct+'Kd',called,first+'-vs-R6'],{
   id:'blind-ten-jack-eight',title:'K🔷 發下來，為什麼有一手 J8 會推，另一手卻過牌？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','SRP','轉牌','J8o','範圍比較'],
+  focusByNode:{[turnJam]:'A5s',[king]:'A5s',[blank]:'A5s'},
   intro:'30bb，小盲開到 3.5bb，你在大盲拿 J❤️8☘️ 跟注。翻牌 T❤️8🔷7☘️，小盲打 6bb，你跟注。轉牌 K🔷，小盲過牌。底池 20bb，兩家剩下 20.5bb。',
-  question:'把翻前改成小盲 limp，你加到 3.5bb，他跟注。翻牌和轉牌都照原本的方式打。最後看到小盲過牌，這手 J8 還有多少理由跟著過牌？',
-  feedback:'小盲開池，大盲有 93% 跟著過牌。小盲先 limp，大盲拿同一組 J8，卻有 96% 全下。要理解這個落差，先把 K🔷 暫時換成 2♠️。',
+  question:'把翻前改成小盲 limp，你加到 3.5bb，他跟注。翻牌和轉牌都照原本的方式打。最後看到小盲過牌，這手 J8 還有多少理由 check back？',
+  feedback:'小盲開池，大盲有 93% check back。小盲先 limp，大盲拿同一組 J8，卻有 96% 全下。要理解這個落差，先把 K🔷 暫時換成 2♠️。',
   sections:[
     {title:'沒有發出高張以前，兩邊都會打',paragraphs:[
       '兩種翻前走法，大盲都會拿這組 J8 跟翻牌的 6bb。到了轉牌 2♠️，小盲過牌，J8 還是第二對，外加一個卡順。兩邊大盲每次都下注。',
@@ -278,7 +282,7 @@ const jackEight=dealLesson(kings[1],jackPair,[...twos,turnJam,fiveOnTwo,kings[0]
     ],chart:chart('轉牌 2♠️，小盲過牌，大盲拿 J❤️8☘️ 怎麼打？',()=>[
       ...routes('打 2bb',twos,id=>rate(id,jackPair,'R2')),
       ...routes('打 5bb',twos,id=>rate(id,jackPair,'R5'))
-    ],'每一列先標小盲翻前的動作，再看大盲的下注大小。兩次大盲手上的 8 都是梅花。','raise')},
+    ],'每一列先標小盲翻前的動作，再看大盲的下注尺寸。兩次大盲手上的 8 都是梅花。','raise')},
     {title:'現在把 K🔷 放回去',paragraphs:[
       '小盲如果有 K，大盲的一對 8 就再往後掉一名。原本只需要擔心 T，現在還多了一張 K。你可能會直覺想，看到這種高張，兩手都可以安心過牌。',
       '但看過上一張圖，我們還少問了一件事。小盲拿到 K 會不會自己先打？既然他選擇過牌，原本擔心的 K 還留了多少？'
@@ -316,13 +320,13 @@ const jackEight=dealLesson(kings[1],jackPair,[...twos,turnJam,fiveOnTwo,kings[0]
     ],'每次各問一個問題。有 KT 的組合會同時符合兩個條件，不用把兩列相加。',['raise','raise','call','call'])},
     {title:'小盲有四分之三棄牌，能打掉一對 T 嗎？',paragraphs:[
       '先看小盲 limp 那桌。這組 J8 遇到過牌會很常推，對手也的確棄了四分之三。可是小盲有一張 T 的牌，這裡一組都不棄。光是 A5 就占過牌範圍約 27%，其中超過九成五都會棄牌。',
-      '所以大盲雖然能讓很多牌棄掉，裡面有相當多原本就輸給 J8。打掉 A5，主要好處是讓對手沒有機會在河牌反超。剩下願意跟全下的牌，讓 J8 只剩約 31% 勝率。',
+      '所以大盲雖然能讓很多牌棄掉，裡面有相當多原本就輸給 J8。打掉 A5，主要好處是讓對手沒有機會在河牌反超。剩下願意跟注全下的牌，讓 J8 只剩約 31% 勝率。',
       '小盲棄牌時，大盲能直接贏 20bb，這一項平均貢獻約 15.06bb。被跟注時，則要拿 20.5bb 去分最後的 61bb。算進被跟注的機會，這一項平均虧約 0.4bb。兩項合併，全下約賺 14.66bb。'
     ],chart:chart('轉牌 K🔷，小盲過牌以後，面對大盲拿 J❤️8☘️ 全下',()=>{
       const {fold,call}=replyEquity(turnJam,jackPair);
       return [['A5 棄牌',foldsToJack(k=>k==='A5')],['帶 T 的牌棄牌',foldsToJack(k=>k.includes('T'))],
         ['小盲整體棄牌',replyPercent(fold.share)],['J8 被跟後勝率',replyPercent(call.equity)]];
-    },'前三列看小盲的棄牌頻率。最後一列只對願意跟全下的牌計算勝率。',['fold','fold','fold','call'])},
+    },'前三列看小盲的棄牌頻率。最後一列只對願意跟注全下的牌計算勝率。',['fold','fold','fold','call'])},
     {title:'換回 2♠️，打完 5bb 被推回來呢？',paragraphs:[
       '回到開頭小盲開池的那桌。轉牌是 2♠️，小盲過牌，大盲拿 J8 打 5bb。這次小盲有三成左右會全下，甚至比跟注還常見。',
       '為什麼只有第二對，還有理由考慮跟？看看小盲的 K9。大盲拿著一張 J，能讓 K9 湊成順子的 J 少了一張。把 K9、97、95、94、93 放在一起，就占小盲全下牌的約 21%。對上這幾手，J8 有八成勝率。',

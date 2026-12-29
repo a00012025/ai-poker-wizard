@@ -50,6 +50,16 @@ function checkedRange(id,h){
     [label+'Q 踢腳',share(r=>!top(r)&&r.key.includes('Q'))]];
 }
 
+// An AQ hand has an ace kicker. Count only the queens that call the actual
+// turn price, as a share of all hands reaching the check after card removal.
+export function quadKickerCalls(hero){
+  const id=quads+'-vs-R5p2';
+  const call=index(id,'C');
+  const rows=answers(id,hero),total=mass(rows);
+  const share=accept=>rows.reduce((s,r)=>accept(r.combo)?s+r.reach*r.freq[call]:s,0)/total;
+  return [share(c=>c.includes('Q')&&!c.includes('A')),share(c=>c.includes('A'))];
+}
+
 // Before fixing either hand, use legal deal marginals for both seats.
 function holdingRank(id,pos,rank){
   return pct(range(id,pos).reduce((sum,r)=>sum+(r.key.includes(rank)?r.p:0),0));
@@ -117,17 +127,15 @@ export const branchTurnKings=[
       ],chart:chart('改轉 A❤️，兩手葫蘆的權益和下注頻率',()=>[lead,queen].flatMap(h=>[
         [boardText(h)+' 權益',equity(ace,h)],[boardText(h)+' 下注',bet(ace,h)],
       ]),'當第四張 K 沒有出現在公共牌上，先查對方哪幾組四條真的會過牌。原來不可能輸的那一手，現在得把這些牌也算進去。',[null,'raise',null,'raise'])},
-      {title:'如果每一手 Q 踢腳都跟 5.2bb，手上的 Q 值多少？',paragraphs:[
-        '回到轉牌 K♠️，四張 K 都在桌上。假設大盲拿 Q 踢腳時每次都跟 5.2bb，河牌雙方過牌。和轉牌也過牌相比，你獨贏時多賺 5.2bb，平分時兩人各自拿回那筆跟注和下注。',
-        '拿 A☘️8🔷，對手約 52% 是 Q 踢腳。碰到這批牌，44 張河牌有 41 張能獨贏。把 5.2bb 乘上這兩個比例，平均多賺約 2.52bb。換成 A☘️Q🔷，平均只多賺約 2.12bb。',
-        '如果只算 Q 踢腳跟注的好處，AA 的收益應該最高。它留住所有 Q，又少一張會平分的 A。可是原解拿 AA 仍常過牌。這筆試算漏了哪些賺頭？例如你過牌後，大盲可能拿小踢腳在河牌詐唬。',
-      ],chart:chart('假設大盲拿 Q 踢腳都跟，下注比過牌平均多賺多少？',()=>byHand([lead,queen,aces],h=>{
-        const rows=legalReplies(h,range(quads,'BB'));
-        const pay=rows.filter(r=>r.key.includes('Q')&&!r.key.includes('A'));
-        return round(5.2*mass(pay)/mass(rows)*(h===aces?42:41)/44);
-      }),'這是對整個過牌範圍平均，其他牌在這項試算裡算零。若只有一半的 Q 踢腳跟，三列也都減半。',null,'bb')},
+      {title:'大盲願意拿哪些 Q 跟注？光算這部分，可以拿多少價值？',paragraphs:[
+        '回到四張 K 的牌面。BTN 打 5.2bb，大盲拿 QJo 跟注約 96%，QTo 約 85%，Q9o 只剩約 47%。同樣用 Q 當踢腳，拿 9 還會擋到對手用來詐唬的 98o、96s 和 95s。',
+        '你拿 A☘️8🔷，大盲的過牌範圍有 52% 用 Q 當踢腳，真的拿 Q 跟注的只占整段範圍約 32.4%。被這些 Q 跟到，44 張河牌有 41 張獨贏、3 張平分。只看雙方這一街各放進去的 5.2bb，平均每次下注能從 Q 拿到 5.2 × 32.4% × 41 ÷ 44，約 1.57bb。',
+        '換成 A☘️Q🔷，大盲拿 Q 跟注的比例降到 26.7%，來自這些 Q 的收益只剩 1.29bb。AA 反而能拿到最多，因為它沒擋 Q，還拿走了一張河牌能讓兩家平分的 A。'
+      ],chart:chart('只看轉牌這筆跟注，BTN 平均能從 Q 踢腳拿到多少？',()=>byHand([lead,queen,aces],h=>
+        round(5.2*quadKickerCalls(h)[0]*(h===aces?42:41)/44)
+      ),'只計算對手拿 Q 跟注的部分。要比較下注跟過牌的 EV，還要算其他手牌的回應和河牌能拿到的價值。',null,'bb')},
     ],
-    rule:'拿到不可能輸的牌，先把只會平分的對手挑出來。再看手裡沒用到的另一張牌，擋掉多少願意跟注的次強牌。',
+    rule:'拿到不可能輸的牌，先把只會平分的對手挑出來。再看手裡沒用到的另一張牌，擋掉多少願意跟注的較弱牌。',
     transfer:'下一手你拿 QQ，轉 A❤️ 做成 K 帶 Q 的葫蘆。換成 66，對上同一手 QJ 明明更弱，整體權益也一定更低嗎？',
     resolution:'不一定。兩張 Q 一起拿走，對手能帶到轉牌的牌就變了。下一篇把兩手各自面對的大盲範圍重新算一次。',
   },
@@ -135,6 +143,7 @@ export const branchTurnKings=[
     id:'branch-turn-kings-pairs',title:'66 拿小葫蘆，怎麼反而比 QQ 更有勝算？',
     aim:'用兩手口袋對，找出對手範圍裡被自己擋掉的那一大塊。',
     ...scene(sixes,'KKK','葫蘆',ace,quads,full,four,kings,paid),
+    focusByNode:{[full]:'QJo',[four]:'QJo',[paid]:'QJo'},
     intro:'30bb，BTN 拿 6🔷6☘️ 開到 2.1bb，BB 跟。翻牌 K❤️K🔷K☘️，大盲過牌跟了 1.9bb。轉牌 A❤️，大盲又過。你手裡是 K 帶 6 的葫蘆，底池 9.5bb。',
     question:'拿 QQ 可以多贏過 77 到 JJ。為什麼 BTN 拿 66 幾乎每次再打，拿 QQ 卻過牌？',
     feedback:'先回頭查一下，大盲會帶著多少 77 到 JJ 走到這裡？這份解裡，他的過牌範圍連一組口袋對都沒有。拿著 QQ 的額外好處，比想像中小很多。',
@@ -230,7 +239,7 @@ export const branchTurnKings=[
       {title:'兩手都拿 2 湊成兩對，怕被反超的程度一樣嗎？',paragraphs:[
         '固定 7☘️ 這張轉牌，把 BTN 所有沒配到 K、7、2，也沒有口袋對的牌放在一起。拿 A🔷2🔷 或 4♠️2♠️ 都很常對到這一群，約占對手整個範圍的六成半。',
         '可是換成 4♠️2♠️，對這批牌的勝率少了約 7%。前面拿 QJ 對照過，發 K 的時候原來的那對 2 會被擠掉。還有一個差別是，拿 A2 會讓對手少一張 A 可以用。',
-        '例如對手拿 A❤️8❤️，河牌出 A，A2 還能分池，42 直接輸。這些牌大盲現在都領先，免費發一張河牌時，42 卻會多棄牌一些底池。兩手都先打時，弱踢腳保護的理由就更充分。',
+        '例如 BTN 拿 A❤️8❤️，大盲的 A🔷2🔷 只怕三張 8，河牌出 A 或 K 都平分。換成 4♠️2♠️，三張 A、三張 K、三張 8 全會輸，一共九張。兩手目前都領先，但如果下注能讓 A8 棄牌，受益比較大的是 42。',
       ],chart:chart('轉牌 7☘️，BTN 有多少散牌？BB 對它們能贏多少？',()=>[bottom,'4s2s'].flatMap(h=>{
         const rows=legalReplies(h,range(seven,'BTN'));
         const air=rows.filter(r=>r.combo[0]!==r.combo[2]&&!/[K72]/.test(r.combo));

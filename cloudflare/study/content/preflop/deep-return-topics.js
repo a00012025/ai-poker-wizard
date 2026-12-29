@@ -17,5 +17,5 @@ export const deepReturnTopics=[
   {key:aceOutside.id,list:[aceOutside,tens,kings],
     name:'40bb 遇到 3bet，想讓哪幾手繼續跟？',summary:'從 AQo 碰到小盲的兩種加注開始，再用中對子和大對子，看你推回去後留下哪些跟注。'},
   {key:smallFour.id,list:[smallFour,aceFour,lateAces,hundred,seventyNine],
-    name:'60bb 和 100bb，還有一次小 4bet 的空間',summary:'從 AA 想讓 AQo 留下，到小同花 A 推回去，分別檢查平跟、較小的 4bet 和全下。再看對手拿 AK 走哪一條路。'},
+    name:'60bb 和 100bb，哪些牌適合 4bet 後保留後手？',summary:'先看 AA 用什麼尺寸能讓 AQo 跟注，再比較小同花 A 平跟、4bet 和直接推的 EV，最後看對手怎麼用 AK 回應。'},
 ];

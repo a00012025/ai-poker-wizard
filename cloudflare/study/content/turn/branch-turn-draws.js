@@ -57,6 +57,7 @@ export const branchTurnDraws=[
     id:'branch-turn-draws-jacks',title:'轉牌 2☘️，BTN 拿暗三條 J 很少下注，拿 AA 卻打超池？',
     tags:[...tags,'J53','JJ','AA','阻擋牌','超池下注'],
     ...example('JsJc',wheel,king,...jack.bb.slice(0,2),jack.flop,jack.facing),
+    focusByNode:{[jack.bb[0]]:'64o',[jack.bb[1]]:'64o',[jack.facing]:'64o'},
     intro:'8 人桌 30bb，按籌碼 EV 打。你在 BTN 拿 J♠️J☘️ 開到 2.1bb，大盲跟。翻牌 J🔷5❤️3❤️，他過牌，你打 1.15bb 被跟。轉牌 2☘️，他再過。底池 8bb，兩家都剩 26.75bb。手上有最大的暗三條，還想收多少？',
     question:'2☘️ 湊出了兩種順子，河牌還可能補花。對手有一對或聽牌都可能願意跟注，為什麼 JJ 反而很少再打？',
     feedback:'先把你手上的兩張 J 從對手可能拿的牌裡刪掉。接著換成 A♠️A☘️ 再算一次。頂對和順子的組數往不同方向走，影響了大注到底向誰收費。',

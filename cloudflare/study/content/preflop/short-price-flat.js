@@ -97,7 +97,7 @@ export const aceJack=lesson('ace-jack','AdJh',[early,first,lojack,later,single,b
       '換成 AJo，這次即使 BTN 跟，推仍比平跟多 0.28bb。剛才在 10bb 學到的比較方式可以照用，動作卻必須重算。',
     ],'14bb 的 LJ 開到 2bb，BTN 有沒有平跟，小盲該選推還是跟？',()=>[[single,'BTN 棄'],[later,'BTN 跟']].flatMap(([id,p])=>
       ['KJs','QJs'].map(h=>[p+' '+h,gap(id,h,'RAI','C')])),
-    '這張圖改成推減跟。正值表示推更好，負值表示跟更好。QJs 遇 BTN 跟，差距只剩 0.008bb。'),
+    '這張圖以平跟為基準，正值代表推更賺，負值代表平跟更賺。BTN 先跟時，拿 QJs 兩個動作只差 0.008bb。'),
     step('跟進來的 BTN 會有幾組 AA？',[
       'BTN 面對 LJ 的 2bb，拿 AA 全部跟，KK 全部推。小盲拿 KJs 一張 A 都沒擋，BTN 可以有六組 AA。拿 AJo 只剩三組，拿 AA 則剩一組。',
       '不只 AA 變少，其他含 A 的平跟也會減少。把整段平跟都扣完牌，三種情況下 AA 各占約 15.50%、8.64%、3.17%。這些差異幫你理解兩手面對的風險，還不足以直接算出推牌的 EV，因為 LJ 和大盲也在場。',

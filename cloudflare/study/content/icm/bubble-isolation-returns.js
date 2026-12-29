@@ -32,7 +32,7 @@ const buttonQueen={
   focusByNode:{[bbFlat]:'AJo',[sbFlat]:'AJo',[co]:'A9o'},
   intro:'千人賽剩 152 人。前面四家棄牌，CO 只剩 4bb，推滿。你在 BTN 有 12bb，拿 A♠️Q🔷 跟到 4bb。小盲有 14bb，棄牌。大盲有 16bb，推到 12bb，現在你要跟就得打光。',
   question:'再來一次，CO 和你都打得一樣，改成小盲推 14bb、大盲棄牌。兩次都要補 8bb。哪一次跟下去能爭的底池比較大？哪一次比較常碰到 AK？',
-  feedback:'面對小盲，你能多爭半個盲注，卻也更常碰到 AK 或大口袋對。小盲推時，BTN 拿 AQo 每次棄牌。換成大盲推，BTN 拿 AQo 還有約 28% 會跟。',
+  feedback:'面對小盲，你能多爭半個盲注，卻也更常碰到 AK 或大對子。小盲推時，BTN 拿 AQo 每次棄牌。換成大盲推，BTN 拿 AQo 還有約 28% 會跟。',
   sections:[
     {title:'對方推 12bb 或 14bb，你能爭到的差多少？',paragraphs:[
       '大盲反推，你跟完就打光了。他手上還留 4bb。三家各放 4bb，加上小盲棄掉的 0.5bb 和 1bb 前注，主池 13.5bb。只有你和大盲能爭的邊池是 16bb。',

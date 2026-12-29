@@ -232,7 +232,7 @@ export const suitlineLessons=[
   },
   {
     id:'suitline-queen-eight',title:'轉牌 9☘️ 剛好成花，為什麼找不到 Q☘️8☘️？',
-    tags:['Chip EV','30bb','BTN','BB','SRP','Q8s','轉牌','過牌加注','組合權重'],
+    tags:['Chip EV','30bb','BTN','BB','SRP','Q8s','轉牌','過牌加注','加權組數'],
     focus:'Q8s',spectrum:bbRaise,nodeIds:[bbRaise,lowBet,low+'-XB',...nines],
     intro:'30bb，BTN 開到 2.1bb，大盲跟。翻牌 7🔷6☘️5☘️，大盲過牌，BTN 打 1.9bb，大盲加到 7.1bb。BTN 跟注，發出 9☘️。大盲過牌，輪到 BTN 時，Q8s 只找得到三組。',
     question:'9☘️ 既沒有用掉 Q☘️，也沒有用掉 8☘️。原本能做成同花的那一組，在哪一步不見了？',
@@ -240,7 +240,7 @@ export const suitlineLessons=[
     sections:[
       {title:'大盲加注之前，哪幾組先打了 1.9bb？',paragraphs:[
         'Q☘️8☘️ 有 5、6、7、8，來 4 或 9 能做成順子。另外手上和桌上各有兩張梅花，再出一張就成花。Q♠️8♠️ 也等 4 和 9，但就算後面連來兩張黑桃，也做不成同花。',
-        '大盲過牌，BTN 拿梅花幾乎都下注。這裡要注意下注大小。整組 Q☘️8☘️ 裡，超過三分之二打的是 3.15bb，只有 28.1% 用我們要追蹤的 1.9bb。',
+        '大盲過牌，BTN 拿梅花幾乎都下注。這裡要注意下注尺寸。整組 Q☘️8☘️ 裡，超過三分之二打的是 3.15bb，只有 28.1% 用我們要追蹤的 1.9bb。',
         '因此走到大盲加注為止，這手牌的權重只剩 0.281 組。黑桃則有 0.198 組。這兩個數字只看 BTN 自己做過的選擇，還沒有把大盲實際拿到什麼、會不會加注算進去。',
       ],chart:chart('大盲過牌，BTN 拿 Q8s 用這兩個尺寸的比例',()=>['R1.9','R3.15'].flatMap((a,i)=>
         ['Qc8c','Qs8s'].map(c=>[boardText(c.slice(0,2))+' 打 '+(i?'3.15':'1.9'),rate(lowBet,c,a)])),

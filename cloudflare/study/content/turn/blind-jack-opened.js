@@ -21,7 +21,7 @@ function breakdown(id,category,points){
 
 const queenSeat=dealLesson(second,qNine,[...route,openedCheck,lead],{
   id:'blind-jack-queen-seat',title:'拿 Q9 面對半池，為什麼在大盲棄牌，換到小盲卻跟注？',
-  tags:[...tag,'Q9o','極化','抓詐唬'],
+  tags:[...tag,'Q9o','極化','抓詐'],
   intro:'30bb，小盲開到 3.5bb，大盲跟注。翻牌 J❤️9🔷7☘️，小盲過牌，大盲打 2bb，小盲跟注。轉牌 A🔷，底池 12bb。先想像你在大盲拿 Q🔷9♠️，小盲主動打 6bb。',
   question:'換一個位置。你在小盲拿同一手 Q🔷9♠️，過牌後大盲打 6bb。這次會不會比較難跟？',
   feedback:'在小盲，跟注以後河牌還要先行動。直覺上比較難受。可是把兩邊的下注範圍拆開，反而是在小盲的時候，這手 9 比較有機會抓到詐唬。',

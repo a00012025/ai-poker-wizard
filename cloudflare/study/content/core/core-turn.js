@@ -105,7 +105,7 @@ const betCalled={
   id:'core-turn-bc',topic:'turn_bc',title:'翻牌下注被跟，第二槍打多大？',
   aim:'分開判斷整體下注頻率和一手牌適合的尺寸',
   tags:[...turnTags,'下注被跟'],nodeIds:[...secondBarrel,IP,facingBet,wetCall],focus:'QQ',
-  focusByNode:{[wetCall]:'A7o'},
+  focusByNode:{[wetCall]:'A7o',[facingBet]:'A7o'},
   intro:'同樣 30bb，BTN 開到 2.1bb，BB 跟注。7🔷6☘️5☘️ 上 BB 過牌，這次 BTN 打 1.9bb，BB 跟注。轉牌底池 9.5bb，BB 再過牌，BTN 拿 QQ。',
   question:'QQ 想向 A7o 拿價值，2❤️ 和 9☘️ 上該打多大？',
   feedback:'2❤️ 上，BTN 拿 QQ 還可以打到 7.9bb。到了 9☘️，整個範圍打第二槍的比例反而更高，QQ 卻得把尺寸縮小。差別要從 BB 願意跟注看轉牌的範圍找起。',

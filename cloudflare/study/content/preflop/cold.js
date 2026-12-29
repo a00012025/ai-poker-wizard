@@ -62,7 +62,7 @@ export const cold=[
         '固定 BTN 開 2bb、小盲推。把大盲的 JTs 升到 QJs，還是不夠跟注全下。再換 KJs 就能跟注全下。試想小盲拿 KJo 或 KTs，這兩手遇到開池都會推。QJs 和 KJo 一起中 J，JTs 和 KTs 一起中 T，都輸踢腳。',
         '換 KJs，碰上 KJo 點數相同還有同花機會，碰上 KTs 一起中 K 又能贏踢腳。這就是為什麼要具體列出對手的高牌。實戰若小盲很少推 KTs 這類牌，光看底池裡已經有兩個人的錢，很容易高估 KJs 跟注全下的好處。'
       ],chart:{
-        label:'BTN 開到 2bb，SB 推 10bb，BB 跟注全下減棄牌',unit:'bb',colors:null,
+        label:'BTN 開到 2bb，SB 推 10bb，BB 跟注比棄牌多賺多少？',unit:'bb',colors:null,
         rows:['JTs','QJs','KJs','KQs'].map(h=>[h,gap(btn[1],h,'C','F')]),
         insight:'還有開池方沒表態，QJs 和 KJs 落在跟注邊界的兩邊。兩家一開始都已經打光時，這四手卻全都能跟。'
       }},
@@ -179,7 +179,7 @@ export const cold=[
         '同樣先看到 LJ 開 2bb、小盲推 20bb。第一手讓 BB 拿 66，第二手讓 BB 棄牌，66 改在 LJ。兩人眼前都有 24bb。大盲要補 19bb，LJ 卻只要補 18bb，還能關門。',
         '這次 LJ 跟注能多賺 0.707bb。換算單挑能分到 (18 + 0.707) ÷ 42，約 44.5%。如果直接把這個比例拿去算 BB，就漏掉 LJ 也可能跟這件事。實戰複習 66，先分清楚自己原本是不是開池方，再用位置決定要從哪裡收緊。'
       ],chart:{
-        label:'小盲推 20bb，66 在大盲或開池方手上，跟注減棄牌',unit:'bb',colors:null,
+        label:'小盲推 20bb，大盲和開池方拿 66 跟注各比棄牌多賺多少？',unit:'bb',colors:null,
         rows:middle.flatMap((seat,i)=>[
           [seat+' 開 · BB 跟注全下',gap(jams[i+2],'66','C','F')],
           [seat+' 自己跟注全下',gap(openerReply[i],'66','C','F')]

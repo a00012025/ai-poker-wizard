@@ -10,7 +10,7 @@ export const rareButton=defence('rare-button','AcJd',rareButtonSpots,['25bb','AJ
   title:'同樣是 25bb，AJo 從大盲看推牌，和 BTN 被推回來差在哪裡？',
   intro:'千人一般賽決賽桌最後八人，都是 25bb。棄到 BTN，他直接推，小盲放棄。你在大盲拿 A☘️J🔷。現在先停一下，這個決定原本有多常出現？',
   question:'如果有人說 25bb 的 AJo 可以混著跟，他究竟指哪個座位、哪一筆全下？',
-  feedback:'兩個位置都有部分跟注，但第一個例子裡，按鈕幾乎從來不會先推。實戰更值得花時間看按鈕原本開到 2bb，遇到大盲推回來的決定。',
+  feedback:'兩個位置都有部分跟注，但第一個例子裡，BTN 幾乎從來不會先推。實戰更值得花時間看 BTN 原本開到 2bb，遇到大盲推回來的決定。',
   sections:[
     view('先把兩種全下分成四列',[
       '前兩列是 BTN 先推，大盲做決定。第一桌全桌 25bb。第二桌 BTN 只有 20bb，大盲有 50bb，小盲 80bb 棄牌。後兩列改由 BTN 開到 2bb，小盲棄牌，大盲才推。',
@@ -38,8 +38,8 @@ export const rareButton=defence('rare-button','AcJd',rareButtonSpots,['25bb','AJ
     ],'ATs 遇到這四筆全下，跟注比例',rareButtonSpots,'ATs','call',
       '前兩列即使有很不一樣的跟注率，也別忘了 BTN 使用直接推的機會極小。較常遇到的後兩列更值得練。'),
   ],
-  transfer:'只說「按鈕和大盲打滿 25bb」，可以直接算大盲跟注的價格嗎？',
-  resolution:'先問誰推。若按鈕先推，大盲補 24bb。按鈕開到 2bb 遇推，輪到按鈕補 23bb。跟完都為 51.5bb。',
+  transfer:'只說「BTN 和大盲打滿 25bb」，可以直接算大盲跟注的價格嗎？',
+  resolution:'先問誰推。若 BTN 先推，大盲補 24bb。BTN 開到 2bb 遇推，輪到 BTN 補 23bb。跟完都為 51.5bb。',
   rule:'先找出第一筆加注、輪到哪家跟，以及真正打到這裡的牌有多少。極低頻率的路線適合驗算，不宜教成固定跟注表。',
 });
 
@@ -56,7 +56,7 @@ const aceFourSpots=[
 export const aceFour=defence('ace-four','As4d',aceFourSpots,['4bet','5bet','AQs'],{
   title:'大盲拿 A4o 遇 4bet 推八成，換成對方先推卻一次都不跟？',
   intro:'千人一般賽八人決賽桌，每人 30bb。BTN 開到 2bb，小盲棄牌。你在大盲拿 A♠️4🔷，已經加到 7bb。現在 BTN 又加到 14bb。',
-  question:'你願意把剩下的 23bb 全推進去嗎？按鈕若跳過 14bb，直接推 30bb 呢？',
+  question:'你願意把剩下的 23bb 全推進去嗎？BTN 若跳過 14bb，直接推 30bb 呢？',
   feedback:'對 14bb，大盲約 86% 推。對 30bb 卻從不跟。兩條路最後都可能讓你冒 23bb 的風險，差別在對手用哪些牌繼續、輪到誰有機會讓他棄牌。',
   sections:[
     view('先把四個價格排在一起',[
@@ -90,9 +90,9 @@ export const aceFour=defence('ace-four','As4d',aceFourSpots,['4bet','5bet','AQs'
     ],'40bb BTN 遇到 9.5bb，拿哪手直接推？',[aceFourSpots[7]],'A4o AQs','jam',
       '同樣兩張底牌，換成另一個座位，問的已經是 4bet 而非 5bet。'),
   ],
-  transfer:'全桌 30bb，按鈕已推滿。你拿 A4o，大盲之前那筆 7bb 還要再算嗎？',
-  resolution:'不需要再算。只補 23bb，按籌碼也還不夠跟。按鈕停在 14bb，你才有機會推回去讓他棄牌。',
-  rule:'把對手加多少、自己先前加過幾組、還有沒有棄牌機會分清楚。能推的阻擋牌不一定能跟全下。',
+  transfer:'全桌 30bb，BTN 已推滿。你拿 A4o，大盲之前那筆 7bb 還要再算嗎？',
+  resolution:'不需要再算。只補 23bb，按籌碼也還不夠跟。BTN 停在 14bb，你才有機會推回去讓他棄牌。',
+  rule:'把對手加多少、自己先前加過幾組、還有沒有棄牌機會分清楚。能推的阻擋牌不一定能跟注全下。',
 });
 
 const tenSuitedSpots=[
@@ -165,8 +165,8 @@ export const twoPrices=defence('two-prices','Ac4d',twoPricesSpots,['4bet','5bet'
     ],'大盲先加到 5bb 的加權組數',[twoPricesSpots[0]],'A4o A6o','reach',
       '還沒算對手開池和再加到 10.5bb 的機會。這裡先找同一個座位怎麼分配自己的兩手牌。'),
     view('同樣擋住一張 A，真正的差別在哪裡？',[
-      'BTN 面對 5bb，AKs 約 93% 加到 10.5bb，AKo 約 99% 直接推。你拿掉一張 A，兩條路都還可能有九組 AKo，但只有約 0.057 組走小加注。',
-      '把 4 換成 6，拿走的 A 沒變。兩手都讓小加注裡的 AKs 留約 2.80 組，KQo 也同樣留約 3.66 組。多擋了幾組 AK 這個猜測，就可以先排除。',
+      'BTN 面對 5bb，AKs 約 93% 加到 10.5bb，AKo 約 99% 直接推。你拿掉一張 A，兩條路都還可能有九組 AKo，但只有約 0.057 組加到 10.5bb。',
+      '把 4 換成 6，拿走的 A 沒變。BTN 加到 10.5bb 的範圍裡，兩次都剩約 2.80 組 AKs、3.66 組 KQo。多擋了幾組 AK 這個猜測，就可以先排除。',
     ],'拿著不同的 A，BTN 再加注留下多少 AKo？',[twoPricesSpots[0],twoPricesSpots[1]],'A4o A6o','kept',
       '兩列 10.5bb 和兩列推滿各自相同。對方改變尺寸，比你把 4 換成 6 更能改變眼前有多少不同花 AK。','AKo'),
     view('找一副 4 比 6 好用的公牌',[
@@ -185,7 +185,7 @@ export const twoPrices=defence('two-prices','Ac4d',twoPricesSpots,['4bet','5bet'
     ],'大盲此時跟注比棄牌多多少 GTOW EV？',[twoPricesSpots[1],twoPricesSpots[4],twoPricesSpots[5],twoPricesSpots[6]],'A4o A6o','ev',
       '四桌 A6o 跟注都比 A4o 少損失一些，仍遠不如棄牌。較大的踢腳到這裡才有一致的方向。','C'),
   ],
-  transfer:'同一桌，大盲從 5bb 加到 20bb，和按鈕先推、大盲補到 20bb，最後都是多放 15bb。能沿用同一個 A4o 推牌率嗎？',
-  resolution:'不能。按鈕停在 10.5bb 時，AKo 大多走另一條路，他也仍能棄牌。按鈕直接推，兩個條件都變了。',
+  transfer:'同一桌，大盲從 5bb 加到 20bb，和 BTN 先推、大盲補到 20bb，最後都是多放 15bb。能沿用同一個 A4o 推牌率嗎？',
+  resolution:'不能。BTN 停在 10.5bb 時，AKo 大多走另一條路，他也仍能棄牌。BTN 直接推，兩個條件都變了。',
   rule:'遇到小踢腳推得更多，先驗算它到底少讓對手拿到哪些牌，再看被跟注時還有哪些贏法。',
 });

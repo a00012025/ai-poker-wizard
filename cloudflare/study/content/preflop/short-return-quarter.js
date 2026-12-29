@@ -34,7 +34,7 @@ const queenHijack=facingRaise('queen-hijack','KhQh',hijack,['AJo','KJs','88'],{
       '先不指定你手裡是哪兩張。HJ 對 UTG 約 3.15% 加到 6.1bb，對 LJ 約 3.17%。這兩個頻率都只數加到 6.1bb 的牌，HJ 直接全下的部分另算。',
       '把 K❤️Q❤️ 放回你手裡。HJ 拿 AJo 的十二種搭配都還在，對 UTG 有 38% 加到 6.1bb，約 4.56 組。對 LJ 有 39%，約 4.68 組。看起來差不多。',
       '換看 AKo。你拿掉一張 K，還剩九種不同花搭配。HJ 對 UTG 用其中 15.6% 加到 6.1bb，約 1.404 組。對 LJ 只有 7.5%，約 0.675 組。看到同樣頻率的加注，撞上更大踢腳的機會已經在變。'
-    ],'輪到 HJ 面對開池，選擇較小尺寸再加注的比例',
+    ],'面對不同位置開池，HJ 有多常加到 6.1bb 或 6.3bb？',
     ()=>compare(hijack,hero,s=>rate(s.id,s.three)),
     '分母是輪到 HJ 面對各位置開池的整段範圍。第三列是加到 6.3bb。','%','raise'),
     step('假如 HJ 手裡就是 AJo，你這一推會怎樣？',[
@@ -54,7 +54,7 @@ const queenHijack=facingRaise('queen-hijack','KhQh',hijack,['AJo','KJs','88'],{
   ],
   transfer:'HJ 對 LJ 連 AJo 都有一部分跟到底，能據此判定 LJ 拿 KQs 推回去更差嗎？',
   resolution:'要分開問他總共棄多少，以及他跟注時你能分到多少。被 AJo 跟和被 AKo 跟，KQs 的勝算不同。下一手就拿這兩桌算一次。',
-  rule:'先固定對手、有效籌碼和加注金額，看全下和平跟的 EV 差距。相同的加注率，仍要逐手查哪些牌進來，哪些牌留下來。'
+  rule:'先固定對手、有效籌碼和加注金額，看全下和平跟的 EV 差。相同的加注率，仍要逐手查哪些牌進來，哪些牌留下來。'
 });
 
 const calls=s=>versus(s.last,'KQs','C');

@@ -42,7 +42,7 @@ const sixes=withSqueezeStudy({
     {
       title:'同一手牌，先看全下比跟注多賺多少',
       paragraphs:[
-        '12bb 拿 66 跟注，從現在棄牌算起，平均可以多拿 0.75bb。推的 EV卻低於棄牌約 0.07bb。把兩個選項放在一起，推會少賺 0.82bb。',
+        '12bb 拿 66 跟注，從現在棄牌算起，平均可以多拿 0.75bb。推的 EV 卻低於棄牌約 0.07bb。把兩個選項放在一起，推會少賺 0.82bb。',
         '到 20bb，跟注也更賺了，有 1.55bb。這次推進去卻有 2.10bb。跟注明明變好，最後一組都沒選到，因為全下的 EV 增加得更多。',
         '光從底池大小看不出來。12、14、20bb 三桌的開池都是 2bb，全桌前注合計 1bb，輪到大盲時每次都能搶同樣的 6.5bb。先回去看前兩家怎麼進來。'
       ],
@@ -125,12 +125,12 @@ const five=withSqueezeStudy({
     'd20-LJ-HJ-2':'AJo',[lateSeat(30)]:'KK',[lateSeat(50)]:'KK',[lateSeat(50)+'-jam']:'99',[lateSeat(50)+'-raise']:'99'},
   intro:'20bb，LJ 開 2bb，HJ 跟注，CO 棄牌。你在 BTN 拿 A♠️A❤️。底池 6.5bb，擠到 5bb，兩家各只要再投入 3bb。假如不想讓兩個人都跟進來，能不能乾脆推？',
   question:'把 AA 換成 KK，再換成 QQ，誰最想讓對手便宜看翻牌？',
-  feedback:'先比較小加注和全下，再換座位看誰真的願意多出這 3bb。這樣才知道用 AA 把注碼壓小，能讓哪些較弱牌跟注並拿到價值。',
+  feedback:'先比較加到 5bb 和直接全下，再換位置看誰真的願意多出這 3bb。這樣才知道用 AA 把注碼壓小，能讓哪些較弱牌跟注並拿到價值。',
   sections:[
     {
       title:'用 KK 想做的事，拿 AA 再試一次',
       paragraphs:[
-        'BTN 拿 KK，約 44% 加到 5bb，56% 推進去。兩個動作的 EV 都是 7.57bb 左右。拿 QQ 幾乎整手都推，卻也只比小加注多賺 0.002bb。',
+        'BTN 拿 KK，約 44% 加到 5bb，56% 推進去。兩個動作的 EV 都是 7.57bb 左右。拿 QQ 幾乎每次都推，卻也只比加到 5bb 多賺 0.002bb。',
         '換成 AA，擠到 5bb 賺 12.22bb，推只剩 11.66bb。兩邊的差距超過半個大盲。即使跟注 2bb 想讓盲位再加，平均也只有 11.74bb。',
         '拿 KK 會在意 A high 用很少的籌碼看到翻牌。拿 AA 就很希望對手拿一手 A high 繼續跟注。先看這個小尺寸裡，還有什麼牌跟 AA 一起打。'
       ],
@@ -180,7 +180,7 @@ const five=withSqueezeStudy({
       ],
       chart:chart('遇到 5bb，跟注比再推多賺多少',()=>[firstRaise,firstRaise+'-F'].flatMap(id=>
         ['AA','KK'].map(h=>[nodes[id].actor+' '+h,gap(id,h,'C','RAI')])),
-        '同樣是 AA 慢打、KK 想推。真正把 KK 的全下和跟注的 EV 差距拉開的是第一家。',null,'bb')
+        '同樣是 AA 慢打、KK 想推。真正把 KK 的全下和跟注的 EV 開始拉開的是第一家。',null,'bb')
     },
     {
       title:'再把 KK 拿回 BTN',
@@ -402,7 +402,7 @@ const kingTen={
       title:'把 K 換成 A，剛好往另一個方向走',
       paragraphs:[
         '拿 KTs 面對小盲，每次都棄牌。對大盲，跟注的 EV 比棄牌低 0.004bb，幾乎一樣，約 25% 跟注。拿 ATs 面對小盲，跟注和棄牌的 EV 幾乎相同，跟注率約 37%。換成大盲，跟注就少賺約 0.26bb，每次都棄牌。',
-        '這裡的 25% 和 37% 都不用硬背。兩個混合決策的 EV 差距很小，還可能受收斂誤差影響。比較有用的線索是 KTs 對小盲差了將近 2bb，換一個人推，這個差額幾乎全部消失。'
+        '這裡的 25% 和 37% 都不用硬背。兩個混合決策的 EV 很接近，還可能受收斂誤差影響。比較有用的線索是 KTs 對小盲差了將近 2bb，換一個人推，這個差額幾乎全部消失。'
       ],
       chart:chart('BTN 原本跟注的 KTs、ATs，現在跟注全下比棄牌多賺多少',()=>['KTs','ATs'].flatMap(h=>
         fifty.map(id=>[h+' 對 '+nodes[id].actor,gap(afterJam(id),h,'C','F')])),
@@ -456,7 +456,7 @@ const traces=withSqueezeStudy({
   nodeIds:[squeezed(9),'c9-BTN',shortFlat(9),squeezed(14),shortFlat(14),squeezed(20),shortFlat(20),
     'd9-BTN-BB-2','c9-BB-BTN'],
   focusByNode:{'c9-BTN':'AA',[shortFlat(9)]:'K8s',[shortFlat(14)]:'K8s',[shortFlat(20)]:'K8s'},
-  intro:'8 人桌，每家 9bb。棄牌到 BTN，BTN 開到 2bb，小盲補到 2bb。大盲拿 7♠️7❤️ 全部推，換成 8♠️8❤️，連 1bb 都不補，六組每次都棄牌。',
+  intro:'8 人桌，每家 9bb。棄牌到 BTN，他開到 2bb，小盲補到 2bb。大盲拿 7♠️7❤️ 全部推，換成 8♠️8❤️，連 1bb 都不補，六組每次都棄牌。',
   question:'兩手只差一個點數，值得特別設一條規則嗎？',
   feedback:'先確認全下和棄牌的 EV 差多少，再倒回去看 BTN 拿什麼開到 2bb、小盲又拿什麼跟注。看到這裡，就會知道這個例子該怎麼用。',
   sections:[
@@ -464,7 +464,7 @@ const traces=withSqueezeStudy({
       title:'這次連 EV 都反過來了',
       paragraphs:[
         '站在大盲，底池 6bb。拿 77，推比棄牌多賺 0.453bb。拿 88，推比棄牌少賺 0.642bb，跟注還少賺 1.24bb。從 77 到 88，推的價值突然少了超過一個大盲。',
-        '相鄰兩手牌一手每次都推，另一手每次都棄，可以先比較全下和棄牌的 EV 差距。這次差距這麼大，就得往上一輪看。'
+        '相鄰兩手牌一手每次都推，另一手每次都棄，可以先比較全下和棄牌的 EV 差。這次差距這麼大，就得往上一輪看。'
       ],
       chart:chart('9bb，BTN 開池、SB 跟注，BB 全下相對棄牌的 EV',()=>byHand(['77','88'],h=>
         gap(squeezed(9),h,'RAI','F')),

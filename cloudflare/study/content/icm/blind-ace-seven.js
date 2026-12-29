@@ -18,7 +18,7 @@ export const blindAceSeven={
   focus:'A7s',holding:'As7s',
   pressurePreset:{track:'far',remaining:152,hero:7,villain:5},
   nodeIds:[sample.decision,sample.jam,...sample.folds],
-  intro:'千人賽剩 152 人。BTN 有 20bb，前面都棄牌，他加到 15bb。小盲 10bb 棄牌。你在大盲有 15bb，拿 A♠️7♠️，還要再補 14bb。把這手牌跟 77 放在一起看，你比較想跟哪一手？',
+  intro:'千人賽剩 152 人。棄牌到 BTN，他有 20bb，加到 15bb。小盲 10bb 棄牌。你在大盲有 15bb，拿 A♠️7♠️，還要再補 14bb。把這手牌跟 77 放在一起看，你比較想跟哪一手？',
   question:'如果你選 77，理由是「對上會推這麼寬的人，一對 7 已經領先很多牌」，這個判斷哪裡可能漏算？',
   feedback:'77 的確更常一個人拿走整個底池。但 A7s 更不容易在這手出局。先看為什麼把兩家的範圍放進勝率計算機，會得到跟原解不同的順序。',
   sections:[
@@ -58,7 +58,7 @@ export const blindAceSeven={
     {title:'A7s 的 equity 比較高，就代表比較常贏嗎？',paragraphs:[
       '把三種結果攤開。拿 77，約 60.4% 能獨贏。換成 A7s，反而只剩約 58.1%。A7s 的優勢來自打平的機會高出很多。',
       '例如 BTN 拿 A🔷8☘️。這桌他拿 A8o 約有 57% 開到 15bb。你在大盲拿 A♠️7♠️，翻前輸他一級踢腳。公牌發出 K♠️K🔷Q❤️Q☘️3🔷，兩家都用桌上的兩對配手上的 A，8 和 7 都用不到，底池平分。77 對上兩張高牌，平手就很少見。',
-      '這手最大的差別在於，輸了會出局，平手還有十幾個大盲。算籌碼時，平手可以當成拿回一半底池。比賽裡，拿回半池的獎金期望不能直接當成贏下整池的一半。',
+      '這手最大的差別在於，輸了會出局，平手還有十幾個大盲。算籌碼時，平手可以當成拿回一半底池。比賽裡，拿回半池的獎金 EV 不能直接當成贏下整池的一半。',
     ],chart:chart('大盲跟注後，獨贏、平手和出局各有多常發生？',()=>duo.flatMap(h=>{
       const v=sample.hands[h].steps.at(-1);
       return [[h+' 獨贏',percent(v.win)],[h+' 平手',percent(v.split)],[h+' 出局',percent(v.loss)]];
@@ -69,7 +69,7 @@ export const blindAceSeven={
     ],chart:chart('拿這四手牌跟注，分別有多少機會被淘汰？',()=>after(main,'loss'),
       'A9o 較不容易出局，88 較常獨贏。兩手各有優勢，最後的跟注 EV 幾乎相同。','fold')},
     {title:'換成 KJs 和 QJs，能不能沿用同一個方向？',paragraphs:[
-      '兩手都是同花大牌，考慮六家棄牌後，公牌這部分都對它們有利。但是 KJs 本來就比 QJs 高了接近 4%。兩手都變好，起點還是有差。',
+      '兩手都是 suited broadway，考慮六家棄牌後，公牌這部分都對它們有利。但是 KJs 本來就比 QJs 高了接近 4%。兩手都變好，起點還是有差。',
       '把 66 也放進來。它和 77 一樣，公牌分布改變之後少了超過 2% 的 equity。算到最後，66 反而跟 QJs 比較接近。',
     ],chart:chart('同樣考慮六家棄牌後，這三手的 equity',()=>after(other,'equity'),
       'KJs 約 61.8%，QJs 和 66 都只有 58% 左右。光記得棄牌效應對兩張高牌有利，還不足以決定要跟到哪裡。','call')},

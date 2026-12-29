@@ -56,7 +56,7 @@ const jacks={
     {title:'再往左移，換大盲推',paragraphs:[
       '這次 BTN 和小盲都棄牌，大盲推 40bb。你在 LJ，單挑門檻又升到 42.65%。可是 TT 已經有 5.64 組，還多了約 2.2 組 99。對這兩手你都有八成多權益。',
       '拿掉所有比 JJ 小的對子，對大盲估計還有 43.42%。把它們放回來，單挑權益第一次高過一半。原解裡 LJ 拿 JJ 跟注也從多賺 0.261bb 增加到多賺 2.434bb。',
-      '拿 TT 卻不能這樣推論。大盲原本約 5.64 組 TT，碰到 LJ 的 JJ 是落後的大口袋對。LJ 自己拿兩張 T，對手的 TT 就只剩約 0.94 組，碰上也只能各分一半。LJ 拿 TT 跟注比棄牌少賺約 2.52bb。',
+      '拿 TT 卻不能這樣推論。LJ 拿 JJ 時，大盲原本有約 5.64 組 TT，這些都是 JJ 明顯領先的牌。LJ 改拿 TT，大盲的 TT 只剩約 0.94 組，碰上也只有約一半的 equity。LJ 拿 TT 跟注比棄牌少賺約 2.52bb。',
     ],chart:chart('小盲和大盲的全下範圍，少了小對子會差多少？',()=>[false,true].flatMap(remove=>[sb,bb].map(spot=>{
       const range=shoves(spot,'JJ');
       return [spot.seat+(remove?' 去掉小對子':' 原本'),remove?equityWithout(range,lowPairs):percent(range.eq)];

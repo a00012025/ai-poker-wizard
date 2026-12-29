@@ -60,7 +60,7 @@ export const threebetContinuations=[
           '12bb 卻把十二組 K8o 都放進開池。直接推比棄牌少賺 0.154bb，開到 2bb 比棄牌多 0.029bb。用比較少的錢起手，遇到反擊還有退出的機會，這一手就能從略虧變成略賺。',
         ],
         chart:{
-          label:'前面都棄牌時，BTN 整體開到 2bb 的比例',unit:'%',colors:'raise',
+          label:'棄牌到 BTN，整體開到 2bb 的比例',unit:'%',colors:'raise',
           rows:byDepth(shortOpens,id=>rate(id,'R2')),
           insight:'10bb 的開池只占全部手牌約 1.4%。到 12bb，AA、KK 和 K8o 都會開池，輪到大盲時看見的 2bb，背後已經是一段寬得多的範圍。',
         },
@@ -156,7 +156,7 @@ export const threebetContinuations=[
           '同樣在 35bb，99 混用兩個尺寸，兩邊都是 3.885bb。77 則全部推。到了 50bb，77 還有約 78% 會推，但推和加到 9.8bb 只差 0.003bb，已經接近收斂誤差。',
         ],
         chart:{
-          label:'大盲不全下的 3bet 減掉直接推的 EV',unit:'bb',colors:null,
+          label:'大盲加到 8.2bb 或 8.8bb，比直接推多賺多少？',unit:'bb',colors:null,
           rows:[['30bb TT',gap(bigBlind[0],'TT','R8.2','RAI')],
             ...['TT','99','77'].map(h=>['35bb '+h,gap(bigBlind[1],h,'R8.8','RAI')])],
           insight:'35bb 從 TT 往下看，先是加到 8.8bb 較好，接著兩邊打平，到了 77 則是推較好。這個順序能協助判斷大盲兩種尺寸各留下了哪些口袋對。',
@@ -181,7 +181,7 @@ export const threebetContinuations=[
         paragraphs:[
           '這次大盲直接推 35bb，BTN 還要補 32.8bb，跟完底池 71.5bb。BTN 沒有機會再讓大盲棄牌，打平就需要約 45.9% 的攤牌勝率。',
           '大盲推的牌裡，66、77、88 在這個深度都是完整六組。33 遇到這些牌很難反超。拿 AJo 則仍有兩張高牌可追，還能壓制大盲會推的 ATo。',
-          '回頭對照 30bb 和 50bb。遇到較小的 3bet，BTN 都棄牌近一半，平跟從約 36% 增到 42%，全下就少了。若大盲直接推，BTN 能跟注全下的反而從約 28% 減到 18%。',
+          '回頭對照 30bb 和 50bb。30bb 面對 8.2bb、50bb 面對 9.8bb，BTN 都棄牌近一半。平跟從約 36% 增加到 42%，全下就少了。若大盲直接推，BTN 能跟注全下的反而從約 28% 減到 18%。',
           '換成 22，大盲加到 8.8bb 時 BTN 約 94% 棄牌，直接推只比棄牌多 0.001bb。大盲直接推時，22 跟注卻虧約 5.17bb。跟 33 最相似的地方，是兩手平跟 8.8bb 都不划算，並非兩手都該反推。'
         ],
         chart:{
@@ -197,7 +197,7 @@ export const threebetContinuations=[
           '大盲原本挑了約 3.48 組 A9o 和 1.08 組 KJo 加注，33 一張都沒擋。若對手習慣用這兩手平跟，等他真的加到 8.8bb 時，33 能靠反推打掉的牌就少了約四組半。'
         ],
         chart:{
-          label:'大盲加到 8.8bb 遇到反推，跟注減棄牌',unit:'bb',colors:null,
+          label:'大盲加到 8.8bb 遇到反推，跟注比棄牌多賺多少？',unit:'bb',colors:null,
           rows:['A9o','ATo','KJo','KQo'].map(h=>[h,ev(facingEight+'-RAI',h,'C')]),
           insight:'這裡能讓部分兩張高牌棄牌，卻不能一概認為 A high 和 K high 都會棄牌。只差一級踢腳，決策就翻過來了。',
         },
@@ -313,7 +313,7 @@ export const threebetContinuations=[
         title:'同樣少補 0.6bb，哪一手真正受惠？',
         paragraphs:[
           '拿 T9s，先想像翻出 J、8、2。小盲如果過牌，HJ 可以跟著過，免費看一張有機會補順的轉牌，也可以下注，嘗試讓一些目前領先的高牌棄牌。',
-          '換成 ATo，最直覺的改善是配到 A。可是一旦小盲的 3bet 範圍裡有很多 AJ、AQ、AK，翻到 A 時面對連續下注，反而有機會輸更多。踢腳的差距會一路影響後面的跟注。',
+          '換成 ATo，最直覺的改善是配到 A。可是一旦小盲的 3bet 範圍裡有很多 AJ、AQ、AK，翻到 A 時面對第二槍，反而有機會輸更多。踢腳的差距會一路影響後面的跟注。',
           '再看 98s。35bb 只有約 7% 會跟，40bb 全部跟注，乍看改變得比 T9s 還多。實際上兩次跟注相對棄牌分別只有負 0.001bb 和正 0.004bb，差距接近收斂誤差。',
         ],
         chart:{
@@ -424,7 +424,7 @@ export const threebetContinuations=[
           '換成 88，同樣這批 99 和 TT 卻全都壓著自己。跟到 14bb 仍比棄牌多賺 0.73bb，既能看翻牌，也保留了面對大盲再下注時棄牌的空間。',
         ],
         chart:{
-          label:'HJ 直接推減平跟的 EV',unit:'bb',colors:null,
+          label:'HJ 從平跟改成直接推，EV 怎麼變？',unit:'bb',colors:null,
           rows:[['JJ · 9.3bb',gap(sizes[0],'JJ','RAI','C')],
             ...['JJ','88','AA'].map(h=>[h+' · 14bb',gap(sizes[1],h,'RAI','C')])],
           insight:'JJ 從幾乎全部跟注變成全部直接推，面對 14bb 改推多賺 0.763bb。AA、88 則仍然全部跟注，一手歡迎對手留下，一手更擔心把底池造大時遇到的口袋對。',
@@ -527,7 +527,7 @@ export const threebetContinuations=[
       },
       jackKicker(inPosition[0]),
     ],
-    rule:'固定尺寸比較位置時，先查對手拿哪些牌加注，再看自己在平跟範圍裡的價值。最後用 EV 差距決定哪些混合比例可以簡化。',
+    rule:'固定尺寸比較位置時，先查對手拿哪些牌加注，再看自己在平跟範圍裡的價值。最後用 EV 差決定哪些混合比例可以簡化。',
     transfer:'拿 AJs 對 HJ，是否也要像 AJo 那樣大多棄牌？',
     resolution:'AJs 跟到 8bb 仍比棄牌多 1.427bb，約 88% 會跟，剩下加到 21bb。同樣是 AJ，多了同花潛力，這次要分配的是跟與加，已經沒有棄牌。',
   },

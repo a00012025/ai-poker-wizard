@@ -65,7 +65,7 @@ export const foldChecksLesson={
         '每個情境抽樣 1,024 萬次，各情境整體權益的 95% 抽樣誤差在正負 0.008% 內。這只說明重發一批牌會有多少波動。光靠匯出的範圍，無法確認解庫怎麼處理其他人的暗牌，別把試算的差額再加進原解。',
       ],
       chart:{
-        label:'同樣跟注 SB 的全下，跟注 EV 減棄牌 EV',unit:'bb',
+        label:'SB 全下，拿 KJs、A5s 跟注各比棄牌多賺多少？',unit:'bb',
         rows:['KJs','A5s'].flatMap(hand=>{
           const {call,spots:{SB:s}}=checks[hand];
           return [

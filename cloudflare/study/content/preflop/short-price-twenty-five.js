@@ -14,8 +14,8 @@ const bySeat=(ids,seats,hands,read)=>ids.flatMap((id,i)=>hands.map(h=>[seats[i]+
 export const kingQueen=lesson('king-queen','KsQs',[...kings,...last,...flank,...after],
   ['UTG+1','LJ','BTN','25bb','KJs','KQs'],{
   title:'KQs 從 LJ 換到 BTN 不再推，KJs 怎麼剛好反過來？',
-  intro:'每人 25bb，UTG+1 開到 2.1bb，你坐 LJ 拿 K♠️Q♠️。你有約 58.5% 直接推。現在改成自己在 BTN，前面都棄牌到你。還是同一家開池，你卻每次都平跟。',
-  question:'把 Q♠️ 換成 J♠️。如果越晚輪到你，越該把同花大牌留下來看翻牌，KJs 也會少推嗎？',
+  intro:'每人 25bb，UTG+1 開到 2.1bb，你坐 LJ 拿 K♠️Q♠️。你有約 58.5% 直接推。換到 BTN，還是 UTG+1 開池，LJ、HJ 和 CO 都棄牌。現在你卻每次都平跟。',
+  question:'把 Q♠️ 換成 J♠️。如果越晚輪到你，越該把 suited broadway 留下來看翻牌，KJs 也會少推嗎？',
   feedback:'KJs 在 LJ 幾乎不推，到了 BTN 卻有 76% 推。先看少推 KQs 是因為全下變差，還是平跟進步得更多。',
   focusByNode:{[last[0]]:'KQs',[last[1]]:'KQs',[after[0]]:'KJs',[after[1]]:'KJs'},
   sections:[
@@ -46,7 +46,7 @@ export const kingQueen=lesson('king-queen','KsQs',[...kings,...last,...flank,...
     step('固定在 BTN，再比 UTG 和 HJ 的 2.1bb',[
       '最後換兩張桌，兩桌的非全下 3bet 都是 6.1bb。UTG 開，KQs 平跟比推多 0.189bb，KJs 則幾乎沒差。HJ 開，KQs 的跟和推相同，KJs 推反而比跟多 0.042bb。',
       '回頭看兩家面對 BTN 推的 KJs。UTG 每次棄，HJ 每次跟。若你拿 KQs，HJ 的三組 KJs 願意留下來，你單挑估計有約 70.78% 權益。但這手的平跟在 HJ 桌也比棄牌多 1.131bb，並不比推差。',
-    ],'25bb 在 BTN，改看 UTG 或 HJ 開池，全下減平跟的 EV',()=>bySeat(flank,['UTG','HJ'],suited,(id,h)=>gap(id,h,'RAI','C')),
+    ],'25bb，面對 UTG 或 HJ 開池，BTN 從平跟改成全下，EV 怎麼變？',()=>bySeat(flank,['UTG','HJ'],suited,(id,h)=>gap(id,h,'RAI','C')),
     '這兩桌內分別比較。和最初 UTG+1 那一桌相比，開池者和可用的非全下 3bet 尺寸都有變化。'),
   ],
   transfer:'回到 UTG+1 開 2.1bb 的第一桌。你在 LJ 拿 KQs，若改加到 6.3bb，比推差多少？',
@@ -97,7 +97,7 @@ export const aceQueen=lesson('ace-queen','AcQh',[...open,...raised,...shoved],
       '在 CO，先加到 6.1bb 的 2.808 組都跟，跟比棄多 1.066bb。BTN 那 1.656 組也都跟，多 1.34bb。這是此刻棄錯的損失，和最初選擇平跟或加注的差距完全不同。',
       '到了 UTG+1，十二組中只有約 43.2% 會跟，跟比棄低 0.002bb，已經近乎打平。剛才的單挑估計和原解相差約 0.12bb，拿它來堅持這裡每次都棄，精度就不夠了。',
       '簡算只保留兩家、使用顯示的組合和估計權益。原解包含前面一路棄牌留下的資訊，也有求解和顯示精度的限制。僅靠這次比較還分不出每項各占多少。要做跟棄決定，以最後這一步的原解為準。',
-    ],'三個座位先加到 6.1bb，遇 UTG 推，原解跟注減棄牌的 EV',()=>shoved.map((id,i)=>
+    ],'同樣先加到 6.1bb，面對 UTG 反推，各位置跟注比棄牌多賺多少？',()=>shoved.map((id,i)=>
       [seats[i]+' 跟注',gap(id,'AQo','C','F')]),
     '即使最初的三種入池方式幾乎打平，CO 或 BTN 加到 6.1bb 以後都不該把 AQo 棄掉。'),
   ],

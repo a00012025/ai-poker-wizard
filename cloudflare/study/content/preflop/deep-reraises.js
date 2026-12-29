@@ -110,10 +110,10 @@ export const deepReraises=[
         chart:{
           label:'BTN 面對非全下的 4bet，推比跟多賺多少？',unit:'bb',colors:null,
           rows:compare(['AQo','AQs'],lateRaise,(id,h)=>gap(id,h,'RAI','C')),
-          insight:'對 CO，AQo 全部直接推，AQs 幾乎全部跟注，兩手各自改用另一個動作都只差很少。對 HJ，兩手改推的代價都接近 1bb。兩桌的小 4bet 價格也差了 1bb。',
+          insight:'對 CO，AQo 全部直接推，AQs 幾乎全部跟注，兩手各自改用另一個動作都只差很少。對 HJ，兩手改推的代價都接近 1bb。兩桌的 4bet 尺寸也不同，CO 加到 17bb，HJ 加到 18bb。',
         },
       },
-      {title:'如果 AKo 都改用小 4bet，還是比較想跟注全下 CO 嗎？',paragraphs:[
+      {title:'假設 HJ 和 CO 拿 AKo 都不推，BTN 拿 AQo 還是更想跟注 CO 的全下嗎？',paragraphs:[
         '實戰碰到有人拿 AKo 喜歡留後手，可以反過來檢查剛才那個理由。固定 BTN 拿 AQo，先把兩個位置的 AKo 全部移到非全下 4bet，其他手牌照原比例推。現在只看碰到全下時，AQo 能分回多少。',
         '遇到 AKo，AQo 只剩約 26% 權益。HJ 全下原本有約 37% 是這手牌，拿掉之後，剩下的 JJ、TT 還有 A4s、A5s，大致分成兩類。遇到兩手口袋對還在拚兩張高牌，遇到小同花 A 則是 AQo 壓著它們打。'
       ],chart:chart('BTN 的 AQo 對開池方全下範圍的估計權益',()=>
@@ -121,7 +121,7 @@ export const deepReraises=[
           const jam=facing(parent(id),'AQo','RAI');
           return [[seat+' 原本',pctOf(jam.eq)],[seat+' 少 AKo',equityWithout(jam,['AKo'])]];
         }),
-        'HJ 從約 41% 提高到 51%，CO 只從約 45% 提高到 49%。原來最難跟注全下的位置反而更容易跟注。這裡用同一套組合權重做前後比較，實際遇到原本的全下仍以跟注全下 EV 為準。')},
+        'HJ 從約 41% 提高到 51%，CO 只從約 45% 提高到 49%。原來最難跟注全下的位置反而更容易跟注。這裡用同一套加權組數做前後比較，實際遇到原本的全下仍以跟注全下 EV 為準。')},
     ],
     rule:'先區分這次跟完能不能攤牌。已經全下時，找出壓制自己的牌占全下範圍多少。還能再加時，要拿全下的收益和只跟注的收益比較。',
     transfer:'換成 AJo，面對 CO 推 60bb，還能像 AQo 一樣跟注全下嗎？',
@@ -183,7 +183,7 @@ export const deepReraises=[
           '假設翻出 T♠️8🔷3♠️。Q♠️J♠️ 可以等 9 補順，還能靠黑桃成花。Q♠️J❤️ 也能等 9，卻要連來兩張黑桃才有同花。BTN 又能等大盲先行動，手裡這些聽牌還能用來跟注或半詐唬。',
         ],
         chart:{
-          label:'BTN 直接推 80bb，減去只跟到 10.2bb 的 EV',unit:'bb',colors:null,
+          label:'BTN 直接推 80bb，比跟到 10.2bb 多賺多少？',unit:'bb',colors:null,
           rows:broadways.map(h=>[h,gap(onButton,h,'RAI','C')]),
           insight:'KQo 直接推能比棄牌多賺 1.407bb，比 QJo 多得多。可是一推就放棄了價值 1.853bb 的跟注。選一手牌拿來推，還要計算原本可以怎麼打。',
         },

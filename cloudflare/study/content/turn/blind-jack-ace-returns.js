@@ -39,17 +39,18 @@ function fewerBluffs(){
 
 const kingCall=dealLesson(jam,king,[...route,nine],{
   id:'blind-jack-king-call',title:'轉牌的 A 讓 KJ 只剩第二對。小盲過牌全下，還要跟嗎？',
-  tags:[...tag,'KJs','JTs','抓詐唬','底池賠率'],
+  tags:[...tag,'KJs','JTs','抓詐','底池賠率'],
+  focusByNode:Object.fromEntries([flop,call,ace,nine].map(id=>[id,'QTs'])),
   intro:'30bb 盲注戰。小盲 limp，你拿 K♠️J♠️ 在大盲加到 3.5bb，小盲跟注。翻牌 J❤️9🔷7☘️，對手過牌跟了你 2bb。轉牌 A🔷，底池 12bb。小盲再過牌，你打 9bb，他把剩下的 24.5bb 全推了。',
   question:'如果他十次裡面有七次拿到 A，你會跟嗎？',
   feedback:'先把已經打進去的 9bb 留在底池。這手最容易估錯的地方有兩個。還要補多少？小盲沒拿到 A 的時候，KJ 有幾次能贏到最後？',
-  rule:'面對過牌全下，先算還要補多少。拿一對抓詐唬，要分開看對手推哪些聽牌，還有自己碰到價值牌時能靠哪些河牌反超。',
+  rule:'面對過牌全下，先算還要補多少。拿一對抓詐，要分開看對手推哪些聽牌，還有自己碰到價值牌時能靠哪些河牌反超。',
   transfer:'小盲認為一對加聽牌已經夠好跟注，所以把所有 T9 都拿去跟 9bb。對手其他牌的打法不變，還能用 K♠️J♠️ 跟注全下嗎？',
   resolution:'應該棄牌。拿掉 T9 後，這手 KJ 對上全下的權益從 27.37% 降到約 24.79%，低於 25.41% 的門檻。',
   sections:[
     step('先分清楚兩個決定',[
       '回到轉牌剛發下來的時候。你有一對 J，小盲過牌，你可以讓 98、T9 或 QT 免費看河牌，也可以現在下注。這一組 KJ 有 94.3% 會打 9bb。',
-      '現在小盲加注了。原本會過牌跟注或過牌棄牌的組合都得重新考慮。只留下他會推的部分，這手 KJ 居然還有 99.1% 會跟。'
+      '小盲過牌後再加注全下，現在只看他會推的牌。KJ 雖然只剩第二對，面對全下仍有 99.1% 跟注。'
     ],'大盲拿 K♠️J♠️，兩次輪到自己會怎麼打？',()=>[
       ['過到你，打 9bb',rate(checked,king,'R9')],['被全下，跟注',rate(jam,king,'C')]
     ],'第二列只算你已經打了 9bb，對手再全下的情況。','%',['raise','call']),
@@ -103,6 +104,7 @@ const eachStraight=(label,read)=>straights.map(h=>[boardText(h)+' '+label,read(h
 const diamondEight=dealLesson(raise,'Tc8d',[...route,six,back],{
   id:'blind-jack-diamond-eight',title:'拿到最大順，小盲又加注了。手裡那張 8🔷 會讓你想慢打嗎？',
   tags:[...tag,'T8o','最大順','同花聽牌','慢打'],
+  focusByNode:{[back]:'A2s'},
   intro:'30bb 盲注戰，小盲 limp，你在大盲隔離加注到 3.5bb，他跟注。翻牌 J❤️9🔷7☘️，你拿 T☘️8🔷 打 2bb，小盲過牌跟注。轉牌 A🔷，底池 12bb，對手過牌，你打 6bb，他加到 13.9bb。',
   question:'小盲加完只剩 10.6bb。牌面多了同花聽牌，現在推，會有多少比你弱的牌願意跟到底？',
   feedback:'對手一對 A 都可能跟注全下。這會讓人很想推。偏偏這組最大順每次都只跟 7.9bb。先弄清楚手上那張方塊擋掉了誰，再比立即全下和留到河牌的差別。',
@@ -181,8 +183,9 @@ function deuceCalls(ev){
   });
 }
 const aceDeuce=dealLesson(back,bluffCatcher,[...route,six,raise],{
-  id:'blind-jack-ace-deuce',title:'A2 對上最大順已經不可能贏，為什麼還要加注再跟全下？',
-  tags:[...tag,'A2s','過牌加注','抓詐唬'],
+  id:'blind-jack-ace-deuce',title:'A2 對上最大順已經不可能贏，為什麼還要加注再跟注全下？',
+  tags:[...tag,'A2s','過牌加注','抓詐'],
+  focusByNode:{[bet]:'T8o',[checked]:'T8o',[raise]:'T8o'},
   intro:'30bb 小盲拿 A☘️2☘️，limp 後跟注大盲加到 3.5bb。翻牌 J❤️9🔷7☘️，你過牌跟了 2bb。轉牌 A🔷，你過牌，大盲打 6bb，你加到 13.9bb。他直接推到 24.5bb。',
   question:'你只剩 10.6bb。翻開他的牌，看到 T8 或 JJ，河牌發什麼你都贏不了。大盲還會拿什麼推？',
   feedback:'先算只要贏幾次就夠了。再看看跟注全下賺到的 EV，有多少來自大盲拿第二對推。',

@@ -87,7 +87,7 @@ const nineCall=blindFlop('red-nine',suited,nines[0],[paired,red,five,nodes[five]
 
 const before=nodes[five].parent,first=nodes[nodes[before].parent].parent;
 const eightCall=blindFlop('eight-of-hearts',suited,eights[0],[red,before,first],{
-  title:'盲戰 40bb，QJ2 上拿 T8 跟全下，紅心在 T 還是 8 有差嗎？',
+  title:'盲戰 40bb，QJ2 上拿 T8 跟注全下，紅心在 T 還是 8 有差嗎？',
   tags:['T8o','後門同花','同花順','卡順'],focusByNode:{[red]:'AKs'},
   intro:'40bb，小盲開到 3.5bb，你在大盲拿 T❤️8🔷 加到 9bb，再跟到 17bb。翻牌 Q❤️J❤️2🔷，底池 35bb。小盲推 23bb。你還沒有一對，連順子也只聽一張 9，跟得下去嗎？',
   question:'原解拿 T8o 約一半跟注。若你想把十二種花色分開打，會先挑哪六種跟？',

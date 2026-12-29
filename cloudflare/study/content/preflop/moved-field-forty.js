@@ -58,7 +58,7 @@ export const eightSize={
       '看最後三列。UTG 15bb 開到 2bb，UTG+1 只約 18% 加到 4.5bb，LJ 幾乎都加到 6bb，HJ 約 62% 加到 5.5bb。坐更前面的 UTG+1 很少用小尺寸，難道都在跟注？'
     ],chart:chart('面對三位 UTG，88 有多常 3bet 但不全下？',()=>
       againstUTG.flatMap((ids,i)=>ids.map(id=>[nodes[early[i]].stacks[0]+'bb 對 '+nodes[id].actor,rate(id,raise(id),'88')])),
-      '每三列固定一位 UTG。第一桌 HJ 幾乎不用較小的 3bet，因為拿 88 有 99.91% 直接推 15bb。','raise')},
+      '每三列固定一位 UTG。第一桌 HJ 拿 88 有 99.91% 直接推 15bb，幾乎沒有非全下 3bet。','raise')},
     {title:'只差一個點數，推 20bb 的理由還夠嗎？',paragraphs:[
       '回到最後一桌。你坐 UTG+1，80% 以上拿 88 直接推。把 88 換成 77，原解一次也不推。這手在另外兩家也沒有全下。',
       '先想一手具體的牌。你拿 88，UTG 只剩 8❤️8🔷 這一組 88，兩手翻前權益相同。你拿 77，他有六組 88 全都領先。再查 UTG+1 的 EV，推 20bb 從比棄牌多約 0.304bb，降到比棄牌少約 0.007bb。'
@@ -117,7 +117,7 @@ export const kingQueen={
       [...options(pairs[1][1],'KQo','30bb'),...options(pairs[2][1],'KQo','35bb')],
       '前後兩桌的 HJ 都會平跟，也都會 3bet。這兩種打法的差距不到 0.001bb，不必解讀細微高低。',triple,'bb')},
     {title:'最後往前坐一位，這次哪手更常加注？',paragraphs:[
-      '三次都改坐 LJ，籌碼依序是 50、35、50bb。前面仍是 UTG+1 開到 2bb。看原解，拿 KQo 至少有三成會用較小的 3bet。拿 KQs 卻三桌都平跟。',
+      '三次都改坐 LJ，籌碼依序是 50、35、50bb。前面仍是 UTG+1 開到 2bb。原解拿 KQo 至少有三成會做非全下 3bet。拿 KQs 卻三桌都平跟。',
       '拿 K♠️Q♠️ 看剛才那張 K❤️7🔷3☘️，還不容易體會同花的好處。把下面兩張改成 7♠️3♠️，遇到 A☘️K🔷，你除了等 Q 還能聽同花。第一桌 LJ 平跟 KQs 比棄牌多 0.461bb，KQo 卻只跟棄牌打平。兩手牌放棄看翻牌的代價很不同。'
     ],chart:chart('LJ 面對 UTG+1，有多常加到 6、5.5、6bb？',()=>
       pairs.flatMap(([id])=>['KQo','KQs'].map(h=>['對 '+nodes[id].stacks[1]+'bb '+h,rate(id,raise(id),h)])),

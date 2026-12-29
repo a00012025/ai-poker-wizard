@@ -131,6 +131,7 @@ export const kingTurnLessons=[
     id:'king-turn-value',title:'20bb 慢打 77、快打 K3，50bb 為什麼反過來？',
     aim:'從 SPR 和對手願意跟注的牌，判斷拿暗三條能打幾街價值注。',
     ...lesson('7h7c',dry.barrel[2],...dry.barrel,...dry.delay,...dry.paid,...dry.free,large),
+    focusByNode:Object.fromEntries([...dry.paid,...dry.free,large].map(id=>[id,'K4o'])),
     intro:'BTN 開池，BB 跟注。翻牌 K♠️7🔷2❤️，BB 過牌跟了約 20% 底池。轉牌 9☘️，BB 再過。現在換到 BTN，分別拿 7❤️7☘️ 和 K☘️3☘️。',
     question:'兩手牌都想跟比較差的牌收費。哪一手可以先讓對手免費看河牌，哪一手更需要趁現在收？',
     feedback:'先看 20bb，暗三條幾乎全過，最弱的頂對反而都打。到了 50bb，兩手的分工剛好對調。要理解這個變化，得把河牌還剩多少錢，以及對方有哪些牌能跟注，一起算進來。',
@@ -189,6 +190,7 @@ export const kingTurnLessons=[
     id:'king-turn-spade',title:'同花面第二槍，為什麼中對常打，TT 卻常過？',
     aim:'比較一對碰上不同同花聽牌的勝算，找出值得用小注保護的牌。',
     ...lesson('ThTd',mono.barrel[1],...mono.barrel,...mono.delay,...dry.barrel,...mono.bets,second),
+    focusByNode:Object.fromEntries([...mono.bets,second].map(id=>[id,'QJo'])),
     intro:'30bb，BTN 開到 2.1bb，BB 跟注。翻牌 K♠️7♠️2♠️，BB 過牌。先看 BTN 過牌，再換成 BTN 打 1.15bb 被跟。轉牌 9☘️，BB 再過。',
     question:'BTN 拿 T❤️T🔷 或 9🔷6🔷，兩手都沒有黑桃。翻牌小注被跟後，哪一手更需要趁現在收費？',
     feedback:'TT 攤牌權益比較高，兩條線都是如此。可是翻牌小注被跟後，積極下注的反而是剛拿到中對的 96。先看對方留下哪些聽牌，再看免費發河牌對這兩手各有什麼影響。',
@@ -196,7 +198,7 @@ export const kingTurnLessons=[
       {title:'先分清楚，這是第一筆還是第二筆下注',followCombo:'ThTd',paragraphs:[
         '翻牌雙過，轉牌底池 5.7bb。TT 最常打 3.15bb，96 多半過。翻牌小注被跟，轉牌底池 8bb，TT 開始常過，96 卻有 84.5% 打 2.65bb。',
         '同樣面對 BB 過牌，TT 的攤牌權益從 73.4% 降到 58.3%，96 從 69.1% 降到 56.1%。兩手都變得比較難贏，下注頻率卻往相反方向走。',
-        '留意 96 真正選的價格。底池變大了，它打的金額反而比前一桌 TT 小。想用這手牌向更弱的牌收一點錢，跟想打到讓頂對為難，得分開討論。',
+        '留意 96 真正選的價格。底池變大了，它打的金額反而比前一桌 TT 小。想向更弱的牌收費，可以先找一對 7 願意跟注的尺寸。想讓頂對難以跟注，這個尺寸就可能太小。',
       ],chart:chart('30bb 同花面，兩手無黑桃的轉牌下注頻率',()=>['ThTd','9d6d'].flatMap(c=>
         paths([mono.delay[1],mono.barrel[1]],handClass(c),id=>bet(id,c))),
         '先沿著同一手牌讀兩列，才看得見翻牌行動的影響。若把兩條線合併，兩手都可能看起來有打有過，實戰卻完全不知道該在哪裡打。','raise','%',0)},

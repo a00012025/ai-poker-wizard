@@ -41,7 +41,7 @@ export const oneMore=answer('one-more','AcAd',17469,big,'BB-CO-size12','jam',
     step('ATo 在哪邊比較少輸踢腳？',[
       '固定大盲拿 ATo。CO 開到 12bb，扣完你的一張 A，AJo、AQo 和 AKo 合起來還有約 11.95 組。推滿 13bb，這三手合計只有約 7.33 組。雙方都有 A 時，直接推的這一邊較少碰到大踢腳。',
       '但你也得看較弱的 Ax 留下幾組，以及對手會用什麼別的牌補上來。光是 KQo，從 12bb 的約 1.24 組增到 13bb 的約 10.68 組。遇上 KQo，你靠 A 高暫時領先。翻牌就算中了 T，對方只要也中 K 或 Q，仍可能領先。',
-    ],'大盲拿 ATo，CO 開到 12bb 或推到 13bb 的四手不同花大牌',
+    ],'大盲拿 ATo，CO 開到 12bb 或推到 13bb 的四手 offsuit broadway',
     sizes(big,['AJo','AQo','AKo','KQo'],(id,h)=>kept(id,'ATo',h)),
     '按 CO 開池的組合加權，只移除大盲底牌。沒有重建其餘六家棄牌的資訊。',combos,bets),
     step('ATo 少碰到大踢腳，單挑權益卻沒升',[

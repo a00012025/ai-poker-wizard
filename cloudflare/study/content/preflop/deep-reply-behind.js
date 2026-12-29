@@ -19,7 +19,7 @@ const bothSeats=h=>()=>sizes.flatMap((label,i)=>[
 ]);
 
 const aceKing={
-  id:'deep-reply-behind-ace-king',title:'大盲冷 4bet 全下，為什麼 HJ 棄 AKo，BTN 卻每次都跟？',
+  id:'deep-reply-behind-ace-king',title:'大盲冷 4b 全下，為什麼 HJ 棄 AKo，BTN 卻每次都跟？',
   tags:[...tags,'AKo','AKs','全下','跟注門檻'],holding:'AsKd',focus:'AKo',
   nodeIds:[...jam,...end,...bb,...open,'d80-HJ-BTN-2','d100-HJ-BTN-2'],
   intro:'八人桌，每人 80bb，只算籌碼。你在 HJ 拿 A♠️K🔷 開到 2.3bb，CO 棄牌，BTN 加到 8bb。小盲棄牌，大盲直接推 80bb。底池 91.8bb，現在輪到你。',
@@ -40,7 +40,7 @@ const aceKing={
     ]),'每列都用該位置現在要補的金額，除以只剩他和大盲攤牌的最後底池。')},
     {title:'這一次，大盲的全下沒有 AA 和 KK',paragraphs:[
       '回到大盲剛看到 BTN 加到 8bb 的時候。他把 AA 和 KK 都放在較小的加注，80bb 加到 20.8bb，100bb 加到 21bb。兩次直接推的牌，最多的都是不同花 AK。',
-      '80bb 還有約 1.62 組 QQ、0.57 組 JJ。到 100bb，QQ 增到約 2.04 組，JJ 全改用較小尺寸。你手上的 A 和 K 擋掉一部分會跟你平分的 AKo，卻一組 QQ 都沒擋掉。',
+      '80bb 還有約 1.62 組 QQ、0.57 組 JJ。到了 100bb，QQ 增到約 2.04 組，JJ 全部改成加到 21bb。你手上的 A 和 K 擋掉一部分會跟你平分的 AKo，卻一組 QQ 都沒擋掉。',
       '100bb 這桌 HJ 棄牌後，BTN 就算拿 AQs 也很難跟。大盲雖然不直接推 AA 和 KK，卻有大量會壓住 AQs 的 AKo。只算兩家約有 31% 勝率，離打平所需的 45.1% 還很遠。原解跟注比棄牌少賺約 29.47bb。'
     ],chart:chart('先不指定你的底牌，大盲用哪些牌直接全下？',
       paired(bb,sizes,['AKo','QQ','JJ'],(id,h)=>handCombos(id,h,'RAI')),
@@ -55,8 +55,8 @@ const aceKing={
       '80bb，HJ 拿 AKo 跟比棄少約 0.62bb。只用上一張圖的 47.01% 乘 169.5bb，再扣 77.7bb，會算成多約 1.98bb。從你面前看，BTN 當初的 3bet 還有完整六組 AA 和六組 KK。你拿走兩張牌後各剩三組。',
       'BTN 可以跟進來跟你爭主池。即使他棄，原本能拿來加到 8bb 再棄的牌，也會影響你和大盲還能拿到哪些牌。所以這兩筆帳的差額不能直接當成 BTN 跟進來的代價。',
       '輪到 BTN，前面只剩大盲的全下，已經沒有第三個人能加入。你補 72bb，原解比棄牌多約 5.09bb。換到 100bb，一樣是 HJ 棄，BTN 跟。'
-    ],chart:chart('原解 AKo 跟注減棄牌，換一個位置差多少？',bothSeats('AKo'),
-      '每個深度先列 HJ，再列 HJ 棄牌以後的 BTN。用同一個決定點的兩個行動相減。',null,'bb')},
+    ],chart:chart('大盲全下，HJ 和 BTN 拿 AKo 跟注各比棄牌多賺多少？',bothSeats('AKo'),
+      '每個深度先看 HJ 的決定，再看 HJ 棄牌後 BTN 的決定。兩個位置都用自己棄牌的 EV 當基準。',null,'bb')},
     {title:'兩張黑桃就夠改變 HJ 的決定',paragraphs:[
       '把 K🔷 換成 K♠️。你照樣擋住一張 A 和一張 K，卻能拿兩張底牌一起成花。對大盲的 QQ，權益從約 43.11% 提高到 46.09%。對 AKo 也從約一半提高到 52.48%。',
       '讓身後的人照原解打，兩次 HJ 拿 AKs 跟都多賺約 4bb。BTN 原本就能跟 AKo，換成同花，跟下去又多了四到五個大盲的優勢。'
@@ -65,10 +65,10 @@ const aceKing={
     {title:'如果大盲只加到二十幾個盲呢？',paragraphs:[
       '回到 HJ 的 AKo。80bb，大盲加到 20.8bb，原解約 99.5% 推回去。100bb，面對 21bb 也約 97% 直接推。兩次都可能打光，主動推卻有機會讓兩家都棄。',
       '更重要的是大盲的牌換了。現在有 AA 和 KK，也有 AQ、KQ、TT 等直接全下時不會看到的牌。把「遇到全下不跟」記成「大盲一加就棄」，會把這裡值得推的牌也放掉。'
-    ],chart:chart('HJ 拿 AKo，面對兩種冷 4bet 有多常打光？',()=>[
+    ],chart:chart('HJ 拿 AKo，面對兩種冷 4b 有多常打光？',()=>[
       ...open.map((id,i)=>[sizes[i]+' 再推',push(id,'AKo')]),
-      ...jam.map((id,i)=>[sizes[i]+' 跟全下',take(id,'AKo')]),
-    ],'前兩列對較小尺寸直接推，後兩列對全下跟注。每列只看先從 HJ 開到 2.3bb 的 AKo。',['jam','jam','call','call'])},
+      ...jam.map((id,i)=>[sizes[i]+' 跟注全下',take(id,'AKo')]),
+    ],'前兩列面對 20.8bb 或 21bb 時直接推，後兩列則是跟注全下。每列只看先從 HJ 開到 2.3bb 的 AKo。',['jam','jam','call','call'])},
   ],
   rule:'算跟注門檻前，先確定這次跟完能不能保證單挑。對手換尺寸時，連同他拿哪些牌用這個尺寸一起換。',
   transfer:'100bb，HJ 棄牌，換你在 BTN 拿 A♠️Q♠️。大盲推牌裡沒有 AA 和 KK，同花 A 還能跟到哪裡？',
@@ -86,7 +86,7 @@ const opener={
     {title:'整體都棄九成，剩下的一成去哪裡？',paragraphs:[
       '80bb，大盲加到 20.8bb。你能棄牌、跟到 20.8bb，或直接推。你先開到 2.3bb 的那批牌裡，約 90.37% 會棄，只有約 0.05% 會跟，留下來的牌幾乎都是直接推。',
       '100bb，加到 37bb 才出現在 HJ 的選擇裡。你仍然棄掉約 90.38%，跟注增加到約 0.63%，另有約 0.47% 加到 37bb。這兩種比例都不到 1%，卻不能推論每手牌都很少這樣打。'
-    ],chart:chart('HJ 看到大盲冷 4bet，先前開到 2.3bb 的牌怎麼分？',()=>open.flatMap((id,i)=>
+    ],chart:chart('HJ 看到大盲冷 4b，先前開到 2.3bb 的牌怎麼分？',()=>open.flatMap((id,i)=>
       nodes[id].actions.map(a=>[sizes[i]+' '+({F:'棄',C:'跟',R37:'加 37',RAI:'推'})[a.code],rate(id,a.code)])),
       '前三列面對 20.8bb，後四列面對 21bb。只有 100bb 可以選加到 37bb。',['fold','call','jam','fold','call','raise','jam'])},
     {title:'六組 QQ 裡，有幾組願意先看 BTN 怎麼打？',paragraphs:[
@@ -111,12 +111,12 @@ const opener={
     {title:'TT 比 JJ 更常跟，是因為它比較強嗎？',paragraphs:[
       '100bb 的 TT 約 2.5% 平跟，另外約 1% 加到 37bb，兩個數字加起來反而超過 JJ 的 1%。但 TT 跟注比棄牌只多約 0.002bb，JJ 則少約 0.019bb。即使把頻率合起來看，多數時候兩手都棄。',
       '這一桌的大盲把全部 JJ、部分 TT 和少量 99 留在 21bb。你拿走兩張 J，大盲的 JJ 就從六組變成一組。換你拿 TT，六組 JJ 都還在，擋掉的卻是他較少加注的 TT。只靠細小的 EV 差，還不足以認定實戰要顛倒這兩手的強弱。'
-    ],chart:chart('如果只跟大盲的冷 4bet，TT 和 JJ 比棄牌差多少？',paired(open,sizes,['TT','JJ'],call),
+    ],chart:chart('如果只跟大盲的冷 4b，TT 和 JJ 比棄牌差多少？',paired(open,sizes,['TT','JJ'],call),
       '原解已算入 BTN 後續能怎麼打。兩次你跟完，都還不能確定會看到翻牌。',null,'bb')},
     {title:'同樣都有阻擋牌，為什麼 KQs 用 37bb？',paragraphs:[
       '100bb，你拿 K♠️Q♠️，能把 BTN 和大盲各自可能拿到的 KK、QQ 都減半。拿 A♠️5♠️，則是把對方的 AA 減半，留下全部 KK、QQ。原解 KQs 有 8% 加到 37bb，A5s 約 2.5%。',
       '換成 AQs，同時擋 AA 和 QQ，卻有約 14.5% 先跟，只有約 1.5% 加到 37bb。擋掉哪些強牌，和跟進去還能靠哪些較弱的牌賺錢，要分兩次看。大盲的 AQo、AJs 和 KQs，都可能被你拿 AQs 壓住。'
-    ],chart:chart('100bb，HJ 每次拿同花大牌或 A5s，多少會跟、多少加到 37bb？',()=>['AQs','KQs','A5s'].flatMap(h=>[
+    ],chart:chart('100bb，HJ 每次拿 suited broadway 或 A5s，多少會跟、多少加到 37bb？',()=>['AQs','KQs','A5s'].flatMap(h=>[
       [h+' 跟',take(open[1],h)],[h+' 加 37',rate(open[1],'R37',h)],
     ]),'這三手都沒選直接推。每個位置的阻擋牌只就該家的可用組合來算。',Array(3).fill(['call','raise']).flat())},
     {title:'如果不加到 37bb，改成棄牌還是直接推？',paragraphs:[
@@ -149,7 +149,7 @@ const sixes={
     {title:'七成的 66，還比三成的 99 少',paragraphs:[
       '在最後這個決定，66 的到達組數約 0.56 組，再乘 72.34%，只剩約 0.41 組會跟。換成 99，約 1.86 組加到 8bb，乘上 30.32%，仍然有約 0.56 組跟到底。',
       'TT 約 2.46 組，全都跟。只看你會跟注的 66 到 TT，光是 TT 就比其他四手加起來多。對手要是看你的跟注範圍，最常遇到的自然也會是 TT。'
-    ],chart:chart('同樣五手，先加到 8bb 又跟全下的有幾組？',rows(pairs,h=>handCombos(end[0],h,'C')),
+    ],chart:chart('同樣五手，先加到 8bb 又跟注全下的有幾組？',rows(pairs,h=>handCombos(end[0],h,'C')),
       '按最後一次決定的到達組數乘跟注率，不再乘一次最初的 3bet 頻率。前後兩次資料的取整可能略有不同。','call',' 組')},
     {title:'如果今天只想把這五手打簡單一點',paragraphs:[
       '先分清楚哪些真的過了打平點。原解的棄牌 EV 是 0.033bb。拿 66 跟注的 EV 是負的 0.099bb，減掉棄牌那一筆，實際少約 0.132bb。77 跟了少約 0.331bb。',
@@ -177,7 +177,7 @@ const sixes={
     {title:'看清楚 0.01bb 和 1.77bb 的差別',paragraphs:[
       '拿 99 跟注的原解 EV 是 0.043bb，扣掉棄牌的 0.033bb，只多 0.01bb。88 多約 0.028bb。兩手都比 80bb 更值得跟，但還是很靠近打平，精確比例可能受收斂或取整影響。',
       'TT 多約 1.77bb，才是兩個深度都值得跟的牌。如果對方少推一部分 AKo，改成只加到 21bb，最先需要重算的是 88 和 99。只要他推進來的 QQ 比重提高，這點優勢就很容易消失。'
-    ],chart:chart('100bb，跟全下比棄牌多賺多少？',rows(pairs,h=>call(end[1],h)),
+    ],chart:chart('100bb，跟注全下比棄牌多賺多少？',rows(pairs,h=>call(end[1],h)),
       '這裡比較的是原解。對手改用較少的 AKo 推，屬於實戰調整，沒有另算新的均衡。',null,'bb')},
   ],
   transfer:'100bb 的 99 已經有約 85% 會跟。拿它去棄牌，和把 TT 也一起棄掉，哪個錯誤比較嚴重？',
@@ -222,15 +222,15 @@ const twoFolds={
   question:'如果你加到 21bb，兩家都棄牌，就能直接拿下這 12.8bb。換成 9♠️9🔷，你會更常得手嗎？還是乾脆推 100bb，讓他們很難跟？',
   feedback:'把兩人真的拿來開池、再加注和後續棄牌的組合配起來，99 約四成能直接拿下，TT 也差不多。改推到 100bb，有六成多能拿下，兩手的全下 EV 卻都低於棄牌。',
   sections:[
-    {title:'同一次加注，要連過兩家',paragraphs:[
-      '先假設你加到 21bb。每一種 HJ 先開、BTN 加到 8bb 的底牌搭配，都要先看 HJ 有多常棄。只有他棄牌，才能接著用 BTN 面對大盲單獨加注的那一次回應。',
-      '這份試算把每種合法配法乘上兩人當初開池和 3bet 的頻率，再乘上剛才兩次棄牌的比例。你拿 TT，估計有 39.60% 兩人都棄。換成 99，約 40.06%。到 80bb 改加到 20.8bb，兩手也差不到 0.5%。'
-    ],chart:chart('大盲用較小尺寸做冷 4bet，兩家都棄的機率',()=>['JJ','TT','99'].flatMap(h=>
+    {title:'BB 加到 21bb，估計有四成能直接贏下底池',paragraphs:[
+      '要讓兩家都棄牌，先看 HJ 開池後面對 21bb 有多常棄牌。接著只看 HJ 已經棄牌的情況，BTN 面對同樣的 21bb 還有多常棄牌。',
+      '先列出 HJ 和 BTN 底牌不重複的組合，依照各自開池和 3bet 的頻率加權，再算每組牌兩家都棄牌的機率。大盲拿 TT，估計有 39.60% 能讓兩家都棄牌。換成 99，約 40.06%。到 80bb 改加到 20.8bb，兩手也差不到 0.5%。'
+    ],chart:chart('HJ 開池、BTN 3bet，BB 4bet 到 20.8bb 或 21bb，兩家都棄牌的機率',()=>['JJ','TT','99'].flatMap(h=>
       sizes.map((d,i)=>[d+' '+h,pairedRate(i,h,'F')])),
       '固定大盲底牌，按 HJ 和 BTN 的手牌組合試算，未估其他五家棄牌的影響。80bb 的 99 是假設大盲改成加注，原解每次都棄牌。','fold')},
-    {title:'先看第一關，到底拿走誰的棄牌？',paragraphs:[
-      '回到 100bb。你拿兩張 T，把 HJ 的六組 TT 減到一組。他拿 TT 面對大盲加到 21bb，約 96.5% 會棄。你也會拿掉幾組他原本能開、看到 21bb 又會棄的 AT 和 KT。',
-      '你換成 AQo 或 AKo，會擋掉三組 AA。拿 AKo 還能再擋三組 KK。這兩手在 HJ 都會繼續打。把 HJ 開池和 BTN 加注的牌配過一遍，估計 HJ 的棄牌率從 TT 的 90.14% 提高到 AKo 的 93.56%。'
+    {title:'BB 拿 TT，會擋掉 HJ 哪些原本要棄的牌？',paragraphs:[
+      '回到 100bb。你拿兩張 T，HJ 的 TT 從六組剩一組。HJ 拿 TT 面對 21bb 約 96.5% 會棄牌，AT 和 KT 裡也有一些是開完會棄的。你手上的 T 剛好擋掉了其中幾組。',
+      '換成 AQo 或 AKo，都能擋掉三組 AA。拿 AKo 還能再擋三組 KK。這些都是 HJ 拿來繼續的牌。把 BTN 已經 3bet 的條件也算進來，BB 從 TT 換成 AKo，HJ 的估計棄牌率就從 90.14% 提高到 93.56%。'
     ],chart:chart('100bb，換大盲底牌，估計 HJ 有多常先棄牌？',rows(blocking,h=>pairedRate(1,h)),
       '保留 BTN 已經加到 8bb 的條件，暫時還不看他面對 21bb 怎麼打。','fold')},
     {title:'再看 BTN，別把兩家的牌重複發',paragraphs:[
@@ -243,20 +243,20 @@ const twoFolds={
       'BTN 先加到 8bb 的 99 和 TT，在這條線都跟注。你拿 TT，對手的 TT 只剩一種花色搭配，99 卻不受影響。你換成 99，倒過來會把對手的 TT 留齊。兩手讓人棄牌的機會接近，跟注進來的對手卻不完全一樣。',
       '而且沒落在前兩種結果裡的，還有 HJ 不棄牌，或 HJ 棄牌後 BTN 再加注。不能把所有剩下的比例都算成 BTN 推回來。'
     ],chart:chart('大盲加到 21bb，估計 HJ 棄、BTN 只跟的比例',rows(blocking,h=>pairedRate(1,h,'C')),
-      '每列都除以剛看到 BTN 加到 8bb 的全部合法配法，還沒有先扣掉 HJ 會留下來的部分。','call')},
+      '分母是所有 HJ 開池、BTN 加到 8bb 的組合，包含 HJ 後來決定繼續的牌。','call')},
     {title:'改成推 100bb，有六成多能直接贏',paragraphs:[
       '現在做另一個試算。固定 HJ 和 BTN 本來的回應，把大盲這五手都改成直接推。原解在 100bb 只有其中的 AKo 真的用這個尺寸，其他四手用來檢查想法。',
       '推 99 估計有約 65% 能讓兩家都棄，推 TT 約 64%，推 AKo 更有約 71%。這一列裡，AQo 也很能打掉對手的牌。哪一次推下去最虧？'
     ],chart:chart('大盲改推 100bb，估計兩家都棄的比例',rows(['JJ',...blocking],h=>pairedRate(1,h,'F',true)),
-      '每次都換成對手面對大盲全下的跟棄決定。這是指定底牌的試算，沒有讓對手重新調整。','fold')},
-    {title:'AQo 讓人棄得多，推了反而最虧',paragraphs:[
+      '依照 HJ 和 BTN 在原解裡面對 BB 全下時的跟注和棄牌頻率試算。','fold')},
+    {title:'AQo 常能讓兩家都棄牌，直接推卻虧最多',paragraphs:[
       '你在大盲改推 100bb，為了直接贏下 12.8bb，還要放 99bb。原解裡 HJ 面對全下拿 AA、KK、QQ 和 AKs 都跟，拿 AKo 卻棄。HJ 棄掉以後，BTN 拿兩種 AK 都會跟。',
       '你拿 AQo，看到 AK 跟進來就輸踢腳。對方拿了 QQ 以上的對子，你也要追。原解裡推 AQo 比棄牌少約 4.82bb，這五手裡代價最大。拿 JJ 推反而還多約 0.37bb，雖然它讓兩家棄牌的比例最低。'
     ],chart:chart('100bb，直接推比棄牌多贏多少？',rows(['JJ',...blocking],h=>gap(bb[1],h,'RAI','F')),
       '這張圖用原解裡大盲推到底的 EV，已計入有人跟注的結果。只看上一張圖兩家都棄牌的機率，還算不出這個數字。',null,'bb')},
-    {title:'最後才把 21bb 放回來比',paragraphs:[
+    {title:'JJ 直接推會賺，為什麼還要加到 21bb？',paragraphs:[
       '100bb，JJ 加到 21bb 比棄牌多約 0.81bb，比直接推又多約 0.44bb。它雖然兩種加注都能贏，原解每次都選較小的尺寸。',
-      'TT、99 和 AQo 加到 21bb 都在打平附近。你不用為了讓對手多棄一點，就把它們改成全下。倒是 AKo，加到 21bb 和直接推只差 0.001bb，比例也可能受收斂影響。要保留混合打法，先找這種兩種尺寸 EV 都高又相近的牌。'
+      'TT、99 和 AQo 加到 21bb 都在打平附近。你不用為了讓對手多棄一點，就把它們改成全下。換成 AKo，加到 21bb 和直接推只差 0.001bb，這點差異也可能來自求解精度。想保留混合打法，可以先挑 AKo 這種兩個尺寸都很賺、EV 又相近的牌。'
     ],chart:chart('同樣五手，改加到 21bb 比棄牌多贏多少？',rows(['JJ',...blocking],h=>gap(bb[1],h,'R21','F')),
       '和上一張圖用相同的棄牌基準，直接比較同一手牌在兩張圖上的差值。',null,'bb')},
   ],
@@ -270,7 +270,7 @@ export {twoFolds};
 
 export const deepBehindGroup={
   key:'deep-reply-behind-ace-king',
-  name:'兩盲冷 4bet，誰還願意留在底池？',
+  name:'兩盲冷 4b，誰還願意留在底池？',
   summary:'同一桌的 AKo，放在 HJ 和 BTN，面對大盲全下要算兩個價格。再看小對子的跟注門檻、兩盲留下的選擇，還有 BTN 怎麼用位置打同花牌。',
   list:[...behindOpeners,...behindButton,twoFolds],
 };

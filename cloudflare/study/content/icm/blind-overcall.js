@@ -27,7 +27,7 @@ const over={
   id:'blind-four-over',title:'大盲拿 AQs，怎麼小盲一跟就要棄牌？',
   focus:'AQs',holding:'AsQs',tags,pressurePreset,
   nodeIds:[last.over,...field.flatMap(t=>[t.btn,t.sb,t.alone,...(t===last?[]:[t.over])])],
-  intro:'千人賽剩 152 人。BTN 有 20bb，前面都棄牌，他直接開到 15bb。你在大盲有 15bb，拿到 A♠️Q♠️。如果 10bb 的小盲棄牌，這手很容易跟。現在他跟了，輪到你。',
+  intro:'千人賽剩 152 人。棄牌到 BTN，他有 20bb，直接開到 15bb。你在大盲有 15bb，拿到 A♠️Q♠️。如果 10bb 的小盲棄牌，這手很容易跟。現在他跟了，輪到你。',
   question:'你一樣只要再補 14bb，底池卻多了 9.5bb。多一個人來跟，對 AQs 到底是好事還是壞事？',
   feedback:'小盲一跟，AQs 就要棄牌。換成 AKo 或 TT，兩手都還能跟。更有趣的是，回到剩 160 人的時候，這三手都能跟，而且當時 AQs 跟 TT 的跟注 EV 幾乎一樣。',
   sections:[
@@ -95,7 +95,7 @@ const payout=(label,s)=>[[label+'・主池',bb(main(s))],[label+'・邊池',bb(s
 const twoPots={
   id:'blind-four-two-pots',title:'TT 和 AQs 跟注都能多賺 5bb，泡沫前要選哪一手？',
   focus:'TT',holding:'TsTd',tags,pressurePreset,nodeIds:finals(last),
-  intro:'千人賽剩 152 人。BTN 有 20bb，前面都棄牌，他開到 15bb，身後還有 5bb。小盲跟了全部的 10bb。你在大盲有 15bb，拿 T♠️T🔷，還要再補 14bb。原解拿 TT 幾乎每次都跟，拿 AQs 卻每次都棄牌。',
+  intro:'千人賽剩 152 人。棄牌到 BTN，他有 20bb，開到 15bb，身後還有 5bb。小盲跟了全部的 10bb。你在大盲有 15bb，拿 T♠️T🔷，還要再補 14bb。原解拿 TT 幾乎每次都跟，拿 AQs 卻每次都棄牌。',
   question:'上一篇看到小盲跟了不少 AK，很容易想到 AQs 被主導。照這個邏輯，TT 的三人 equity 應該比 AQs 高吧？',
   feedback:'算完剛好相反。AQs 從主池分到的籌碼比較多，就連加上邊池之後，跟注平均能多賺的籌碼都還略高於 TT。先把兩個池分開算，再看看這些籌碼是怎麼贏來的。',
   sections:[
@@ -183,7 +183,7 @@ const eight={
     {title:'同樣的 A7s，換到 BTN 看',paragraphs:[
       '剩 250 人，BTN 拿 A7s 大約三成開到 15bb。剩 152 人，幾乎每次都開這個尺寸。旁邊的 A6s 更明顯，原本只有不到 4%，後來每次都加到 15bb。',
       'AQo 和 AKo 卻往另一個方向走。原本 88 要躲兩張高牌，現在這些牌大多去開 2bb。這是理解邊池 equity 為什麼提高的一個線索。',
-    ],chart:chart('前面都棄牌，BTN 開到 15bb 的頻率',
+    ],chart:chart('棄牌到 BTN，他開到 15bb 的頻率',
       ()=>changing('btn','R15',['A6s','A7s','AQo','AKo']),
       '同一手 A7s，BTN 更常拿來推，小盲卻不再拿來跟。要分開看這兩個人，才知道哪個池對你比較有利。','raise')},
     {title:'結果多出來的，是哪一種贏法？',paragraphs:[

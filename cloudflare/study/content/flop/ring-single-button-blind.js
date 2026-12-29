@@ -14,7 +14,7 @@ const jamDraws=(h,t)=>shoveCall(queenHigh,'SB',queenBoards[1],h,4.5,
 export const eightOrSeven=lesson('eight-or-seven',queenHigh,'JTo','88',['雙肚洞','過牌全下','阻擋牌'],{
   lead:{board:queenBoards[1]},holding:pairs[0],
   title:'Q96 被過牌全下，88 擋住更多半詐唬，怎麼還比 77 想跟？',
-  intro:'35bb，前面都棄牌。你在 BTN 拿 8🔷8❤️ 開到 2.2bb，小盲平跟，大盲棄牌。底池 6.4bb，翻出 Q❤️9☘️6🔷。小盲過牌，你打 4.5bb，他推完 32.8bb。',
+  intro:'35bb，棄牌到 BTN，你拿 8🔷8❤️ 開到 2.2bb，小盲平跟，大盲棄牌。底池 6.4bb，翻出 Q❤️9☘️6🔷。小盲過牌，你打 4.5bb，他推完 32.8bb。',
   question:'如果他會拿 JT、T8 和 87 推，拿兩張 8 會同時擋到後兩手。換成 7🔷7❤️，留下所有 T8，跟注會不會好一點？',
   feedback:'先別把聽順的牌全當成你穩贏的詐唬。那手你完全沒擋到的 JT，對上哪一副口袋對還是領先的？',
   sections:[
@@ -143,10 +143,10 @@ const waitQuads=(b,foldPairs=[])=>delayedBet(kings,'SB',b,quads,5,(r,t)=>{
   return category===2&&!b.includes(t[6])&&!foldPairs.includes(r.hand);
 });
 
-export const quadsWait=lesson('quads-wait',kings,'33','KK',['四條','跟著過牌','價值下注'],{
+export const quadsWait=lesson('quads-wait',kings,'33','KK',['四條','check back','價值下注'],{
   lead:{board:kingBoards[0]},holding:quads,
   title:'拿四條 K 要等一張嗎？小盲的 22 和 33 就能讓你改變主意',
-  intro:'100bb，前面都棄牌。你在 BTN 拿 K♠️K❤️ 開到 2.3bb，小盲平跟，大盲棄牌。底池 6.6bb，翻出 A❤️K🔷K☘️。小盲過牌。',
+  intro:'100bb，棄牌到 BTN，你拿 K♠️K❤️ 開到 2.3bb，小盲平跟，大盲棄牌。底池 6.6bb，翻出 A❤️K🔷K☘️。小盲過牌。',
   question:'如果你只能打一次 5bb，現在打，還是等轉牌再打？把 A❤️ 換成 7❤️，還是四條 K，你會選同一街嗎？',
   feedback:'你已經把 K 拿光了。多給他一張牌，確實有機會讓原本沒中的牌多跟一注。也有些牌現在肯跟，等一張就不跟了。',
   sections:[
@@ -166,7 +166,7 @@ export const quadsWait=lesson('quads-wait',kings,'33','KK',['四條','跟著過�
     }),
     '只有一張 A 的牌比只有一張 7 多了二十四組以上。你現在就打，兩桌被跟的機會已經差很多。',' 組'),
     step('先發 A 再發 7，和先發 7 再發 A',[
-      '換你跟著過牌，小盲轉牌還過牌。如果桌上只有一對 K，他仍拿兩對以上跟 5bb。若公牌自己有兩對，就得有三條以上才跟，光拿一副小口袋對全棄。',
+      '換你 check back，小盲轉牌還過牌。如果桌上只有一對 K，他仍拿兩對以上跟 5bb。若公共牌有兩對，就得湊到三條以上才跟，手裡還是小對子就全部棄牌。',
       'AKK 轉 7❤️ 或 KK7 轉 A❤️，現在都是同樣四張牌。小盲從翻牌到轉牌都沒有棄過任何牌，兩次都剩 144.03 組，當中 85.29 組會跟。'
     ],'現在就打和等到指定轉牌再打，小盲會跟幾成？',
     ()=>kingBoards.flatMap((b,i)=>{
@@ -185,7 +185,7 @@ export const quadsWait=lesson('quads-wait',kings,'33','KK',['四條','跟著過�
     step('如果 22 和 33 不跟轉牌，AKK 適合先打，KK7 還能慢打',[
       '假設拿 22，翻牌願跟。等到轉牌，如果他還只有兩對就不跟，中了葫蘆照跟。再讓 33 也這樣打。現在 AKK 等一張只多賺約 2.49bb，低過先打的約 2.53bb。',
       'KK7 等一張仍有約 1.63bb，略高於先打的約 1.60bb。要到連 44 也這樣棄，兩桌才都想提早打。'
-    ],'改變小盲拿小口袋對的跟注條件，等到轉牌才打還能比直接攤牌多賺多少？',
+    ],'改變小盲拿小對子的跟注條件，等到轉牌才打還能比直接攤牌多賺多少？',
     ()=>kingBoards.flatMap((b,i)=>[['22'],['22','33'],['22','33','44']].map((r,j)=>[
       kingName(i)+['棄 22','棄到 33','棄到 44'][j],waitQuads(b,r).gain
     ])),
@@ -217,7 +217,7 @@ function pushJackTen(h,i){
 export const rareJackTen=lesson('rare-jack-ten',rareFlat,'JTo','T9o',['過牌全下','雙頭順','翻前範圍'],{
   lead:{board:jtFlop},holding:jackTen[0],
   title:'14bb 小盲拿不同花 JT 平跟，KQJ 上要推完 12bb 嗎？',
-  intro:'14bb，前面都棄牌。BTN 開到 2bb，你在小盲拿 J♠️T☘️ 平跟，大盲棄牌。底池 6bb，翻出 K🔷Q☘️J❤️。你過牌，BTN 打 2bb。',
+  intro:'14bb，棄牌到 BTN，他開到 2bb，你在小盲拿 J♠️T☘️ 平跟，大盲棄牌。底池 6bb，翻出 K🔷Q☘️J❤️。你過牌，BTN 打 2bb。',
   question:'你有一對和雙頭順，還擋到兩種已經成順的牌。如果你推，他會拿一對 K 跟。再加上 AA，能讓你改成只跟嗎？',
   feedback:'這桌的小盲只有約 0.47% 平跟，拿 JTo 也只有約 2.5% 跟。先弄清楚這麼少見的一次平跟，能帶來哪些 BTN 反而沒有的牌。',
   sections:[
@@ -232,7 +232,7 @@ export const rareJackTen=lesson('rare-jack-ten',rareFlat,'JTo','T9o',['過牌全
     ],'只扣公牌，走這條翻前路線的兩家各有幾組順子？',
     ()=>aceOrJack.flatMap((b,i)=>['BTN','SB'].map(s=>[(i?'KQJ ':'AKQ ')+s,
       count(range(rareFlat,s,b),r=>r.category===4)])),
-    'JTo 在小盲平跟和棄牌的期望值，顯示到小數第三位都是 0bb。這篇只拿已經跟進來的那一次練習。',' 組'),
+    'JTo 在小盲平跟和棄牌的 EV，顯示到小數第三位都是 0bb。這篇只拿已經跟進來的那一次練習。',' 組'),
     step('你拿著 T☘️，對手的順子從 13.12 組減到 9.84 組',[
       'KQJ 上，A☘️T☘️ 沒了。T☘️ 能搭的三種不同花 9 也沒了，各乘 76%，少 2.28 組。剩三組 ATs 和 6.84 組 T9o。',
       '如果還不看他的下注，兩次拿著 J♠️T☘️，AKQ 對整段開池範圍能分約九成，KQJ 只能分一半。只看兩對以上，後一次還不到 21%。'
@@ -259,7 +259,7 @@ export const rareJackTen=lesson('rare-jack-ten',rareFlat,'JTo','T9o',['過牌全
     step('把 J♠️ 換成 J🔷，多了哪一組跟注？',[
       '固定他拿兩對以上、一對 K 和 AA 跟。把 J♠️ 換成 J🔷，BTN 多回來一組會跟的 K♠️J♠️，K🔷 卻在桌上，沒有另一組能扣。推比只跟少賺約 0.04bb。',
       '改拿 J♠️T❤️，放回 T☘️。桌上是 Q☘️，T☘️ 能搭三張不同花 Q，T❤️ 只能搭兩張。多出來的那一種 QTo 翻前有 34.5% 開到 2bb，這裡會打了再棄。'
-    ],'讓 AA 也跟，三手不同花 JT 各自只跟和過牌全下的期望值',
+    ],'讓 AA 也跟，三手不同花 JT 各自只跟和過牌全下的 EV',
     ()=>jackTen.flatMap((h,i)=>{
       const x=pushJackTen(h,2),label=['J♠️T☘️','J🔷T☘️','J♠️T❤️'][i];
       return [[label+' 跟',x.flat],[label+' 推',x.raise]];

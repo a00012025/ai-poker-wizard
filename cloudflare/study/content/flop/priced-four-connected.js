@@ -112,7 +112,8 @@ const blackTens=priced('black-tens',black[0],nines,{
     {title:'先把三種大對子放在一起',paragraphs:[
       '你拿黑色 TT 坐 BTN。CO 打 11.1bb，扣掉你的牌以後，約有 24.26 組下注。其中 AA、KK、QQ 就有約 9.55 組，占 39.35%。',
       '你拿同一手牌坐 CO，翻牌這組 TT 有 15.5% 過牌。過牌後遇到 BTN 打 11.1bb，他約有 17.85 組。這次三種大對子合計只有 2.83 組，占 15.83%。',
-      '再數暗三條。CO 先打約有 0.65 組，BTN 後打約有 0.22 組。這兩次都打四分之一底池，你已經落後的大牌，前一次多出不少。'
+      '再數暗三條。CO 先打約有 0.65 組，BTN 後打約有 0.22 組。這兩次都打四分之一底池，你已經落後的大牌，前一次多出不少。',
+      '如果你推 59bb，兩家拿 88 或只有一對 9 的牌都會跟。問題是，扣掉黑色 TT，CO 只有 0.86 組這樣的跟注，BTN 卻有 3.88 組。你坐 BTN，被 CO 跟注後約有 35% equity。你坐 CO 過牌全下，被 BTN 跟注後還有約 53%。'
     ],chart:mass('扣掉你的黑色 TT，下注裡有幾組大對子和暗三條？',()=>[btnThree,coThree].flatMap((id,i)=>{
       const actor=i?'BTN':'CO';
       return [[actor+' 大對子',left(id,black[0],r=>['AA','KK','QQ'].includes(r.key))],

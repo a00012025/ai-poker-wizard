@@ -49,6 +49,7 @@ export const sevenButton=[
   scene('short',paid[1],'AdTh',[paid[0],...parents(paid)],['卡順','領打'],{
     title:'翻牌都是 1.8bb，9☘️ 上 AT 還能多跟一次嗎？',
     holding:'AdTh',
+    focusByNode:Object.fromEntries(parents(paid).map(id=>[id,'A6s'])),
     intro:'20bb，你在 BTN 拿 A🔷T❤️ 開到 2bb，BB 跟注。翻牌 7🔷6☘️5☘️，BB 過牌跟注 1.8bb。轉牌 9☘️，他對 9.1bb 領打 4.55bb。再打一次，翻牌換成 BB 先打 1.8bb，你跟。轉牌還是 9☘️，底池一樣大，這次他打 3bb。',
     question:'如果現在把 T 換成 6，至少有一對。兩手哪一手更適合跟 3bb？原本打 1.8bb 的那個人，對答案有多大影響？',
     feedback:'BTN 拿這組 AT 遇到 3bb 幾乎每次都跟，遇到 4.55bb 卻幾乎每次都棄牌。沒梅花的 A6 在兩桌都很常棄。先看清楚手中的 T 對哪幾種順子真的有用。',
@@ -119,13 +120,14 @@ export const sevenButton=[
   scene('charge',check,'QsQh',[second,large],['第二槍','超對'],{
     title:'50bb 拿 QQ，打 4.2bb 被跟只剩四成，為什麼還打？',
     holding:'QsQh',
+    focusByNode:{[second]:'A9s',[large]:'A9s'},
     intro:'50bb，你在 BTN 開到 2.3bb，BB 跟。7🔷6☘️5☘️，BB 過牌跟注 3.35bb。9☘️ 上底池 12.8bb，BB 又過。你拿 Q♠️Q❤️，考慮下注 4.2bb。',
     question:'如果你知道 QQ 被跟注只剩約 39% 權益，還願意下注嗎？換成 9❤️8🔷 打同一注，被跟時仍有約七成權益，會更希望 BB 跟注嗎？',
     feedback:'沒梅花的 QQ 約 78% 打 4.2bb，9❤️8🔷 卻約 98% 過牌。先看一手頂對願不願意跟你，再看若大盲把另外四分之一的牌棄掉，哪一手獲利比較多。',
     sections:[
       section('先把第二槍的尺寸選對',[
         '這條線 BB 約 99% 過牌。Q♠️Q❤️ 對這批牌有約 49% 權益，帶一張梅花的 Q🔷Q☘️ 約 60%。兩組打 4.2bb 的比例卻只差約 2%。光看 QQ 對過牌範圍的權益，很容易高估這張梅花對下注頻率的影響。',
-        '再放進拿到順子的 9❤️8🔷。這手牌對 BB 的過牌範圍有約 74% 權益，BTN 卻幾乎每次都跟著過牌。想靠下注多賺，得先問哪些較弱的牌願意跟。這次先找一組大盲的頂對。',
+        '再放進拿到順子的 9❤️8🔷。這手牌對 BB 的過牌範圍有約 74% 權益，BTN 卻幾乎每次都 check back。想靠下注多賺，得先問哪些較弱的牌願意跟。這次先找一組大盲的頂對。',
       ],'BB 過牌以後，BTN 用 4.2bb 開第二槍的比例',()=>frequency(check,queens,'R4.2'),
       'Q♠️Q❤️ 若把尺寸改成 10.6bb，比過牌少約 0.72bb。原解常下注，仍有明確的價格限制。','raise'),
       section('頂對跟得下去，QQ 卻未必靠跟注賺錢',[

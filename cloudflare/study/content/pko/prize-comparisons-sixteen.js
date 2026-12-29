@@ -17,7 +17,7 @@ export function lastCall({two,eight,sbSixteen,last,smallJam,tags}){
     title:'大盲拿 A3o 加到 16bb，對手再推，為什麼還能棄？',
     intro:'千人 PKO 剩 16 人。前面六家棄牌，36bb 的小盲補盲。你在大盲有 34bb，拿 A♠️3🔷 加到 3.5bb。他再加到 8bb，你加到 16bb，他推滿有效 34bb。你還有 18bb，這手每次都棄。',
     question:'既然遇到全下就要棄，為什麼 A3o 遇到 8bb 時還有約 85% 加到 16bb？手上若是 Q♠️3🔷 呢？',
-    feedback:'前一次加注能讓小盲放棄爭奪 12.5bb。輪到你跟全下，只剩攤牌能贏。先查你分別有幾組 A3o 和 Q3o 願意加到 16bb，再看小盲推回來的牌。',
+    feedback:'前一次加注能讓小盲放棄爭奪 12.5bb。輪到你跟注全下，只剩攤牌能贏。先查你分別有幾組 A3o 和 Q3o 願意加到 16bb，再看小盲推回來的牌。',
     focusByNode:{[sbSixteen[0]]:'KQs',[sbSixteen[1]]:'KQs'},
     sections:[
       step('A3o 加到 16bb 的比例接近 Q3o 的兩倍，組數卻差不多',[
@@ -92,7 +92,7 @@ export function thinShove({two,iso,eight,sbSixteen,last,tags}){
   return comparison('limp-queen-ten','QTo','QsTd',[sbSixteen[1],sbSixteen[0],...last,...eight,...iso,...two],
     'call',[...tags,'QTo','T9o','A5o','A6o','5bet'],{
     title:'小盲拿 QTo 擋掉一半 QQ，為什麼反而常跟到 16bb？',
-    intro:'千人 PKO 剩 16 人，前面都棄牌。你在小盲有 36bb，拿 Q♠️T🔷 補盲。34bb 的大盲加到 3.5bb，你再加到 8bb，他又加到 16bb。一般賽這手幾乎全推，PKO 卻約 88% 平跟。',
+    intro:'千人 PKO 剩 16 人，棄牌到小盲，你有 36bb，拿 Q♠️T🔷 補盲。34bb 的大盲加到 3.5bb，你再加到 8bb，他又加到 16bb。一般賽這手幾乎全推，PKO 卻約 88% 平跟。',
     question:'你能淘汰大盲，又擋掉不少跟注。QTo 在 PKO 推回去還有利嗎？如果改拿 T♠️9🔷，最怕少擋到哪一批牌？',
     feedback:'先算有幾組 QTo 真的會從小盲加到 8bb，再看大盲願意用哪些牌跟到底。最後別忘了和補 8bb 看翻牌的價值比較。',
     focusByNode:Object.fromEntries([...last,...eight,...two].map(id=>[id,'Q3o'])),
@@ -111,7 +111,7 @@ export function thinShove({two,iso,eight,sbSixteen,last,tags}){
       '每列只看已經加到 8bb 的那一手。A5o 在 PKO 反而更常推，A6o 在兩場都沒推。','%','jam'),
       step('QTo 推比棄好，為何還要平跟？',[
         'PKO 的 QTo 推比棄多 0.20567 個獎金 EV 單位，平跟卻多 0.21961。每次把平跟改成推，差額是 0.01394。T9o 推比棄少 0.13915，平跟多 0.00662，選錯的代價大得多。',
-        '反過來看一般賽的 A6o。推比跟多 0.00770，但兩者都輸給棄牌。QTo 和 T9o 則很少加到 8bb，微小的 EV 差距可能有收斂誤差，不宜照抄混合比例。'
+        '反過來看一般賽的 A6o。推比跟多 0.00770，但兩者都輸給棄牌。QTo 和 T9o 則很少加到 8bb，微小的 EV 差可能有收斂誤差，不宜照抄混合比例。'
       ],'小盲推滿的獎金 EV 減去平跟到 16bb 的 EV',
       both(sbSixteen,thin,edge('R34','C')),
       '每一場都在同一次決策比較。一般賽的 A6o 推比棄少 0.10182，跟比棄少 0.10952。',ev),

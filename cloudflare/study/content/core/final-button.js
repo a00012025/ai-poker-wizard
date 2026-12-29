@@ -126,7 +126,7 @@ const size={
   rotation:{id:'t17214',hero:5,villain:7,metric:'rp'},
   strategyStudy:'strategy/t17214/5/7/BTN/KJs/jam',
   title:'BTN 25bb，為什麼 KJs 不推了，AJo 卻推得更勤？',
-  aim:'從同一桌的兩種開池尺寸，拆出全下能逼走哪些牌，以及放棄小加注會少賺多少',
+  aim:'比較開到 2bb 和直接全下，看推 25bb 能打掉哪些牌，又會少向哪些牌拿價值',
   intro:'千人賽最後八人，前面五家棄牌。你在 BTN 拿 K♠️J♠️，有 25bb，BB 有 45bb。小盲 15bb 的那桌，KJs 約三次推兩次。換到小盲 20bb 的那桌，KJs 一次都不推。現在把手上的 K♠️ 換成 A❤️，AJo 的變化剛好反過來。',
   question:'KJs 從全下範圍消失，有多少組跟著退回棄牌？',
   feedback:'一組都沒有。兩桌的 KJs 和 AJo 都百分之百開池。要解釋這兩手牌為什麼會換打法，得先知道另一個選項開到 2bb，會讓對手拿哪些牌繼續。',

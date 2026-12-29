@@ -137,7 +137,7 @@ const jackTen={
     'c8-BB-limp':'QQ','c10-BB-limp':'QQ','c12-BB-limp':'QQ','c14-BB-limp':'QQ',
     'c14-SB':'KQo','bc14-C-R2.5':'KQo'
   },
-  intro:'8 人桌 9bb，前面都棄牌。小盲補到 1bb，底池 3bb，你在大盲拿 Q♠️Q🔷。假設小盲剛好拿 JTs。你加到 2.5bb，他會跟注。你加到 3.5bb，他還會推回來。結果大盲的 QQ 全部過牌。',
+  intro:'8 人桌 9bb，棄牌到小盲，他補到 1bb，底池 3bb，你在大盲拿 Q♠️Q🔷。假設小盲剛好拿 JTs。你加到 2.5bb，他會跟注。你加到 3.5bb，他還會推回來。結果大盲的 QQ 全部過牌。',
   question:'把 QQ 換成 TT，會更想 check back 嗎？',
   feedback:'TT 卻全部加到 2.5bb。從小盲拿到 JTs 這一手看，大盲似乎錯過一次可以打光的機會。把其他願意 limp 的牌放回來看看。',
   sections:[
@@ -383,7 +383,7 @@ const sevenPrice={
       ],
       chart:chart('用原解跟注 EV 反推小盲平均分到的底池比例',
         ()=>byHand(ends,allInCall(back).inferred),
-        '35bb 的底池，權益每差 1% 就差 0.35bb。粗估只領先門檻 0.5%，很容易把該棄牌的邊界牌誤判成能跟注。')
+        '35bb 的底池，權益每差 1% 就差 0.35bb。粗估只領先門檻 0.5%，很容易把該棄牌的邊緣牌誤判成能跟注。')
     }
   ],
   transfer:'如果把 K2o 的 2 換成 7，大盲推回來還要棄牌嗎？',
@@ -487,7 +487,7 @@ const deepAceJack={
   focusByNode:{'c80-BB-limp':'AKo',[nineteen]:'AKo',[afterJam(nineteen)]:'AJo',[deepNineteen]:'A4s'},
   intro:'80bb，兩家盲注還在。小盲補到 1bb，大盲加到 6.5bb。你拿 A♠️J♠️，會想再加到 19bb 嗎？把手上的 J 換成 J🔷，會更想加還是更想跟？',
   question:'同花 AJ 全部跟，換成不同花卻有將近六成再加。是不是真的因為 AJo 擋到比較多大盲想推的牌？',
-  feedback:'先把 6.5bb 改回 3.5bb。大盲只加到這裡，AJs 會全部再加到 11bb。這手牌同樣可以打大底池，問題是這次要放進多少，又會留下哪些對手。',
+  feedback:'先把 6.5bb 改回 3.5bb。大盲只加到這裡，AJs 會全部再加到 11bb。這手牌同樣可以把底池造大，問題是這次要放進多少，又會留下哪些對手。',
   sections:[
     {
       title:'同花 AJ 面對兩個尺寸，各自多賺多少？',

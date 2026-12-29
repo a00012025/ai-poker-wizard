@@ -14,7 +14,7 @@ const [button,small]=study.folds.slice(-2);
 export const fivesOut=hunt('fives-out','5h5c',[study.decision,study.jam,...study.folds],
   ['CO','BB','15bb','20bb','KTs','QJs','棄牌效應','平手'],{
   title:'PKO 大盲拿 55 要不要跟注全下？把六家棄牌的影響算進來',
-  intro:'千人 PKO 剩 152 人。前面都棄牌，CO 有 40bb，直接加到 20bb。BTN 和小盲棄牌。你在大盲有 15bb，拿 5❤️5☘️。CO 超過你 15bb 的那 5bb 會退還。你再補 14bb，兩家各投入 15bb，加上小盲和前注，底池共 31.5bb。',
+  intro:'千人 PKO 剩 152 人。棄牌到 CO，他有 40bb，直接加到 20bb。BTN 和小盲棄牌。你在大盲有 15bb，拿 5❤️5☘️。CO 超過你 15bb 的那 5bb 會退還。你再補 14bb，兩家各投入 15bb，加上小盲和前注，底池共 31.5bb。',
   question:'55 對 CO 的全下範圍，單挑有接近六成的 equity，卻要棄牌。KTs 的 equity 還低一點，反而每次都跟。這中間少看了什麼？',
   feedback:'55 有很大一部分優勢來自遇到小對子。把其他六家的棄牌放回來，CO 拿到小對子的機會會降低，公牌也會改變。兩個效果加起來，KTs 的 equity 就超過 55 了。接著還得看兩手牌平手和出局的機率。',
   sections:[
@@ -66,7 +66,7 @@ export const fivesOut=hunt('fives-out','5h5c',[study.decision,study.jam,...study
     ()=>compared.flatMap(h=>[[h+' 獨贏',percent(final(h).win)],[h+' 平手',percent(final(h).split)],[h+' 出局',percent(final(h).loss)]]),
     'KTs 比 55 少贏約 0.7%，卻多了約 3.7% 的平手。出局率少了約 3%。','%',['call','raise','fold','call','raise','fold']),
     step('換成 66，能不能只靠出局率排順序？',[
-      '44、55、66 三手的出局率一手比一手低，66 剛好跨過能跟的邊界。再看 KTs、KJs，KTs 比較不會出局，KJs 卻更常獨贏。哪一手跟注的獎金期望比較高？',
+      '44、55、66 三手的出局率一手比一手低，66 剛好跨過能跟的邊界。再看 KTs、KJs，KTs 比較不會出局，KJs 卻更常獨贏。哪一手跟注的獎金 EV 比較高？',
       '這次就算贏，CO 還有 25bb，大盲拿不到他的賞金。大盲在意的是能不能留下來，還有贏下整個底池之後，下一手多了哪些能夠淘汰的對手。',
     ],'剩 152 人，跟注後大盲被淘汰的機率估計',report('loss',all),
     'KTs 出局率最低。KJs 約 57.06% 獨贏，比 KTs 多了約 1.72%。兩者還要回到原解比較。','%','fold'),

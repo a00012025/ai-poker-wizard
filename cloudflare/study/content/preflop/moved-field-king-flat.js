@@ -33,13 +33,13 @@ export const kingFlat={
       '兩個位置都沒有直接推。HJ 後面有人能跟 36bb，BTN 最多推自己手上的 32bb。',strategies)},
     {title:'兩個位置各改一次，會少賺多少？',paragraphs:[
       'HJ 原本約 76% 跟，但平跟比加到 5.5bb 只多賺約 0.002bb。BTN 有約 87% 加到 6bb，加注比平跟也只多約 0.002bb。這種差距可能有收斂誤差。',
-      '真正影響較大的是直接推。兩次都比小 3bet 少賺約 0.24bb。把 UTG+1 和後面的人一起逼到只能打光或棄牌，會少掉哪些機會？'
+      '改成直接推才有明顯差別。HJ 比加到 5.5bb 少賺約 0.24bb，BTN 比加到 6bb 也少賺約 0.24bb。要是直接推，會打掉哪些原本願意跟注的弱牌？'
     ],chart:chart('固定開池者，HJ 和 BTN 拿 AKs 的三個動作比棄牌多多少 EV？',()=>
       actions(first,(id,c)=>gap(id,holding,c,'F')),
       'HJ 若平跟，還有四家可以加注。接著只看其中最先輪到的 CO。',strategies,'bb')},
     {title:'你只跟 2bb，CO 拿 AQ 反而會主動推',paragraphs:[
       '回到 HJ。你跟完，輪到有 24bb 的 CO，底池 6.5bb。他能平跟，也能擠壓到 5.5bb 或直接推。AQo 約 92% 推，KQs 甚至約 99% 推。',
-      '你也許希望他拿 AA 不要參加，可惜 AA 每次都加到 5.5bb，KK 也幾乎都這樣打。看到 CO 的小 3bet 和看到全下，你要擔心的大對數量完全不同。'
+      'CO 拿 AA 每次都加到 5.5bb，拿 KK 也幾乎都加到這個尺寸。看到 CO 加到 5.5bb，反而比看到他直接推更需要擔心碰上大對子。'
     ],chart:chart('UTG+1 開、HJ 跟，CO 四種手牌加到 5.5bb 或推 24bb 的頻率',()=>
       ['AQo','AA','KK','KQs'].flatMap(h=>[['R5.5','5.5bb'],['RAI','推']].map(([c,label])=>[h+' '+label,rate(cutoff,c,h)])),
       'KQs 除了推，還有約 0.9% 直接跟。這張圖只列 CO 兩個加注尺寸。',['raise','jam','raise','jam','raise','jam','raise','jam'])},
@@ -72,7 +72,7 @@ export const kingFlat={
     {title:'BTN 只有 20bb，一定要直接推嗎？',paragraphs:[
       '第二桌的 HJ 推比加到 5bb 少賺約 0.17bb。BTN 推卻只比加到 4.5bb 多約 0.002bb，沒有必要為了當時只加到 4.5bb 就覺得少賺很多。',
       '若你坐在這桌的 BTN，仍跟第一桌一樣只跟 2bb，那就差得多。只跟比棄牌多約 3.17bb，推卻多約 3.82bb。這次平跟會放掉約 0.65bb。'
-    ],chart:chart('拿 AKs 從較小的 3bet 改成直接推，四個座位各差多少 EV？',()=>
+    ],chart:chart('拿 AKs 從非全下 3bet 改成直接推，四個位置的 EV 各差多少？',()=>
       all.map(id=>[seat(id),gap(id,holding,jam(id),raise(id))]),
       '前兩列是開池者 26bb 的桌子，後兩列是 50bb。座位旁是拿 AKs 的玩家有多少籌碼。',null,'bb')},
     {title:'把 K♠️ 換成 K☘️，第一桌還有那麼多平跟嗎？',paragraphs:[
@@ -83,6 +83,6 @@ export const kingFlat={
       '最後四列雖然都是零，25bb 的 HJ 拿 AKo 有約 65% 直接推，拿 AKs 則每次加到 5bb。','call')}
   ],
   transfer:'第二桌 HJ 拿 AKs，誤跟 2bb 或誤推 25bb，哪個錯誤比較嚴重？',
-  resolution:'加到 5bb 比棄牌多約 3.34bb，推多約 3.17bb，只跟多約 3.04bb。相對於小 3bet，平跟少約 0.30bb，比直接推少掉的 0.17bb 還多。',
+  resolution:'加到 5bb 比棄牌多約 3.34bb，推多約 3.17bb，只跟多約 3.04bb。如果放棄加到 5bb，改平跟少賺約 0.30bb，直接推則少賺約 0.17bb。',
   rule:'有人在你平跟後會拿較弱的牌加注，先看是哪一家，再看身後還有誰。要不要讓這件事發生，最後仍得比較自己平跟與加注的 EV。'
 };

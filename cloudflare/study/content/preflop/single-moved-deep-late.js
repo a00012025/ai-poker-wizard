@@ -74,7 +74,7 @@ const pairs=moved('button','2d2c',[button[1],button[2],button[0],...button.slice
   ],
   transfer:'你有 51bb 那桌，願意把 53s 換成 Q2s 開到 2bb 嗎？',
   resolution:'Q2s 仍虧約 0.028bb。回到兩盲 27 和 53bb 的那桌，你只有 33bb，Q2s 卻賺約 0.016bb。',
-  rule:'先固定開池尺寸，再分別看你跟小盲、大盲的有效碼量。相同的最大有效籌碼，可能是兩個完全不同的對手。',
+  rule:'先固定開池尺寸，再分別看你跟小盲、大盲的有效籌碼。相同的最大有效籌碼，可能是兩個完全不同的對手。',
 });
 
 export const deepLate=[threes,pairs];

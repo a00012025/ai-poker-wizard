@@ -67,7 +67,7 @@ const ten=dealLesson(quarter,'ThTd',[co,slow,firstRaise,fourBet,stay,shoved],{
           CO:{label:'CO 做 4bet',hands:{
             ThTd:'同一副 TT 面對的仍然是 BTN 還沒行動的範圍。換到另一個位置，情況就不一樣了。',
             '9h9d':'兩個圓點在同一條垂直線上，柱子卻不一樣。改變的是 CO 分配到兩個動作的其他手牌。',
-            '8h8d':'固定 CO 拿到這一副 88，BTN 還沒說話，權益不會因為自己先下注就變好。',
+            '8h8d':'固定 CO 拿到這一副 88，BTN 還沒行動，權益不會因為自己先下注就變好。',
             AsAh:'自己打小注和過牌時，A♠️A❤️ 先面對相同對手。等到 BTN 跟注或加注，再算一次。'
           },pattern:'CO 兩次的範圍平均不同，但固定 CO 的某一手牌，它要面對的 BTN 範圍還沒改變。'}
         }
@@ -97,7 +97,7 @@ const ten=dealLesson(quarter,'ThTd',[co,slow,firstRaise,fourBet,stay,shoved],{
       title:'差了 70% 多，選錯要付多少？',
       paragraphs:[
         '先看 T❤️T🔷。平跟約賺 20.61bb，全下約賺 20.61bb。兩個選項差不到 0.01bb，這種程度可能就在收斂誤差裡。換成 T❤️T☘️，全下比跟多約 0.15bb。',
-        '還有一個容易漏掉的選項。你可以加到 33.1bb。這一組 TT 用小加注的 EV 還比直接推高約 0.018bb。最高頻率和最高 EV 沒有完全對上，實戰不需要硬分這兩種加注的比例。',
+        'BTN 還可以加到 33.1bb。T❤️T☘️ 有 92.5% 直接全下，加到 33.1bb 的 EV 卻比全下高約 0.018bb。這麼小的差距可能來自求解誤差，實戰不需要記住兩個尺寸各占多少。',
         '這樣就能把原本的問題縮小。先記得 99 和 TT 有很多想加注的組合，再回頭看帶梅花的這幾手，放棄加注只跟下來，代價到底有多大。'
       ],
       chart:chart('BTN 直接推，比跟 11.1bb 多賺多少？',()=>colours.slice(2).map((c,i)=>[names[i+2],margin(quarter,c,'RAI','C')]),
@@ -156,6 +156,7 @@ const five=dealLesson(facing[0],'As5s',[...lj,...lj.map(k=>k+'-X'),facing[1],bli
   id:'core-mixed-ace-five',topic,title:'A5s 中頂對只跟，怎麼剩一對 5 反而加注？',
   aim:'固定對手與下注尺寸，比較對單一手牌和對整段下注範圍的攤牌權益',
   tags:['Chip EV','80bb','LJ','SB','4bet','底對','過牌加注','保護'],
+  focusByNode:Object.fromEntries([...lj.map(id=>id+'-X'),...raised].map(id=>[id,'AKs'])),
   intro:'80bb，LJ 先開到 2.3bb，小盲加到 10.3bb。大盲棄牌，LJ 又加到 22bb，小盲跟。兩家都有 58bb，底池 46bb。翻牌小盲過牌，LJ 打 4.6bb。',
   question:'你在小盲拿 A♠️5♠️。一次翻出 A🔷6♠️2❤️，一次翻出 7🔷6☘️5☘️。哪一次更想加到 22.8bb？',
   feedback:'先各找兩手對手真的會打的牌。只要知道對面比較常拿哪一手，就可以開始想，這兩種一對各自希望對手怎麼做。',

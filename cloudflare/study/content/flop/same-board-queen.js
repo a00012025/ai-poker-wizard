@@ -76,7 +76,7 @@ export const twoBigHearts=spot('two-big-hearts',after[0],draws[0],[after[1],hj,l
     {title:'拿紅心 AK，先確認自己怎麼走到這裡',paragraphs:[
       '你在 BTN，面對 HJ 開到 2.2bb，AKs 約有 24% 跟注，其他加到 6.6bb。換成 LJ 開一樣大，平跟約有 31%。兩桌的同花 KJ 卻都會平跟。',
       '翻牌 HJ 約 70% 過牌，LJ 約 56% 過牌。兩人過牌時都還留著頂兩對和暗三條。比如 Q♠️T♠️，HJ 約有 62% 過牌，LJ 約 44% 過牌。',
-      '輪到你行動。兩桌原解拿著紅心 AK 都有一半以上跟著過牌。換成紅心 KJ，兩桌都不到 4% 跟著過牌。AK 聽更大的花，KJ 則有更多牌能補順。先看看多出來的那幾張能不能贏。'
+      '輪到你行動。兩桌原解拿著紅心 AK 都有一半以上 check back。換成紅心 KJ，兩桌都不到 4% check back。AK 聽更大的花，KJ 則有更多牌能補順。先看看多出來的那幾張能不能贏。'
     ],chart:chart('開池者過牌，BTN 也過牌的頻率',()=>byDraw((id,h)=>rate(id,'X',h)),
       '先看 HJ，後看 LJ。四列都已經確定前面過牌，沒有把對手過牌的比例再乘一次。','call')},
     {title:'固定他拿頂兩對，轉牌先發 2☘️',paragraphs:[
@@ -103,10 +103,10 @@ export const twoBigHearts=spot('two-big-hearts',after[0],draws[0],[after[1],hj,l
     ],chart:chart('BTN 拿紅心 KJ 打 3.8bb，對手選了各種動作，你的牌還能分多少？',()=>['fold','call','raise'].flatMap((a,i)=>
       bets.map((id,j)=>[(j?'LJ ':'HJ ')+['棄牌','跟注','加注'][i],replyPercent(replyEquity(id,draws[1])[a].equity)])),
       '每列是紅心 KJ 的攤牌權益，先按對手會怎麼做分開計算。棄牌那兩列假設他還能看到河牌。',['fold','fold','call','call','raise','raise'])},
-    {title:'想下注時，先量一下跟著過牌會少多少',paragraphs:[
-      '對 HJ，紅心 KJ 打 3.8bb 比跟著過牌多 0.002bb，紅心 AK 打同樣大小少約 0.03bb。對 LJ，兩手的差距分別只有 0.002bb 和負的 0.003bb。',
+    {title:'想下注時，先量一下 check back 會少多少',paragraphs:[
+      '對 HJ，紅心 KJ 打 3.8bb 比 check back 多 0.002bb，紅心 AK 打同樣大小少約 0.03bb。對 LJ，兩手的差距分別只有 0.002bb 和負的 0.003bb。',
       '這些差距都很小，可能受收斂誤差影響。反過來若拿紅心 KJ 直接推 32.8bb，對 HJ 和 LJ 都比過牌少超過 0.6bb。換成紅心 AK，全下少得更多。',
-      '下一次拿到雙頭順加同花聽牌，跟著過牌可以免費看一張。要打，也還有 2.3bb、3.8bb 這些選擇。剛才對暗三條多追三張，不等於該把四倍多底池全推進去。'
+      '下一次拿到雙頭順加同花聽牌，check back 可以免費看一張。要打，也還有 2.3bb、3.8bb 這些選擇。剛才對暗三條多追三張，不等於該把四倍多底池全推進去。'
     ],chart:chips('打 3.8bb 跟過牌比，差多少 EV？',()=>byDraw((id,h)=>gain(id,h,'R3.8','X',3)),
       '兩張底牌都固定紅心。兩桌開池者都已經過牌，從 BTN 看到這個動作後開始比較。','raise')},
   ],

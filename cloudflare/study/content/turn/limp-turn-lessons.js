@@ -130,6 +130,7 @@ const kingsLesson={
   id:'limp-turn-kings',title:'A high 牌面打第二槍，為什麼輪到 QQ 打，KK 反而停？',
   tags:[...tags,'隔離加注','口袋對','保護'],
   spectrum:barrel,focus:'QQ',nodeIds:[barrel,defend+'-C-9c',defend,iso+'-X',iso,half],
+  focusByNode:Object.fromEntries([defend+'-C-9c',defend,iso,half].map(id=>[id,'KJo'])),
   intro:'30bb，SB 補盲，BB 拿 Q♠️Q❤️ 加到 3.5bb，小盲跟。翻牌 A🔷6♠️2❤️，小盲過牌，大盲打 2bb 被跟。轉牌 9☘️，小盲再過，底池 12bb，兩家各剩 24.5bb。',
   question:'大盲的 QQ 有 79.2% 勝率，約 87% 打 6bb。把底牌往上換一級，K♠️K❤️ 有 80% 勝率，怎麼卻有 98% 過牌？',
   feedback:'不妨先替小盲找一手翻牌會跟、轉牌還沒中對的牌。讓它免費看一張河牌，對這兩手口袋對的威脅差多少？',
@@ -145,7 +146,7 @@ const kingsLesson={
     {title:'小盲拿 K high，跟得過 2bb 嗎？',paragraphs:[
       '先站到小盲這邊。跟 2bb 之後是 12bb 的底池。大盲的小注帶著大量沒中對的牌，K🔷J☘️ 即使一路都沒進步，也有機會抓到比自己小的高牌。',
       '原解這手 KJ 有 91.4% 跟。K❤️T🔷 也跟了近 95%，往下換成 K♠️8🔷，卻有 98.7% 直接棄牌。光計算 K high 翻前有幾組，會把不少踢腳太弱的牌一起算進來。',
-      '另一個常漏掉的地方是頂對。A♠️3☘️ 只有 17.1% 平跟，有 82% 加到 5.95bb。這部分 A 已經先拿去打大底池了，KJ、KT 卻大多留到轉牌。',
+      '另一個常漏掉的地方是頂對。A♠️3☘️ 只有 17.1% 平跟，有 82% 加到 5.95bb。這部分 A 已經先拿去把底池造大了，KJ、KT 卻大多留到轉牌。',
     ],chart:chart('隔離底池裡，SB 面對翻牌 2bb 的平跟頻率',()=>cards(['KdJc','KhTd','Ks8d','As3c'],c=>rate(defend,c,'C')),
       'K8 和 A3 都少平跟，原因剛好相反。要推下一街的範圍，還得回頭看它們去了棄牌還是加注。','call')},
     {title:'河牌發 K，誰需要擔心？',paragraphs:[
@@ -170,7 +171,7 @@ const kingsLesson={
     {title:'打半池以後，那三張 K 真的都不用怕了嗎？',paragraphs:[
       '只看小盲沒有成對的 K high。大盲拿 Q♠️Q❤️ 打 6bb，對方的 K🔷8🔷 有 98.6% 會棄牌，K🔷J☘️ 反而有 62.2% 平跟。面對 QQ，兩手牌都只剩三張 K。換成大盲整個下注範圍，兩手的跟注 EV 分別約 −0.015bb 和 ＋0.017bb，剛好落在棄牌這條線的兩側。頻率差這麼多，實際得失卻很接近。',
       '加總小盲手上的 K high，約七成會被打掉。把上一張圖的 0.25bb 乘上這個比例，約有 0.18bb 是靠對手棄牌就能保住的。這一步只算原本 12bb 的底池，也假設過牌後雙方一路攤牌。',
-      '剩下來的 KJ 呢？它跟了 6bb，QQ 對這一手還有 41 張河牌能贏。站在 QQ 這邊，同一筆下注能從棄牌裡拿到保護，也能從願意跟的牌裡收到價值。換成 7❤️6❤️ 則每次都跟，連 KK 都得讓它看五張能反超的河牌。',
+      '剩下來的 KJ 呢？它跟了 6bb，QQ 對這一手還有 41 張河牌能贏。大盲拿 QQ 下注，打掉 K8 能避免對手反超，讓 KJ 跟注又能拿價值。換成 7❤️6❤️ 則每次都跟，連 KK 都得讓它看五張能反超的河牌。',
     ],chart:chart('大盲拿 Q♠️Q❤️ 打半池，小盲的 K high 怎麼分？',()=>{
       const high=answers(half,'QsQh').filter(({combo:c})=>c[0]!==c[2]&&c.includes('K')&&!/[A962]/.test(c));
       const [fold,call]=['F','C'].map(code=>high.reduce((s,r)=>s+r.reach*r.freq[index(half,code)],0));

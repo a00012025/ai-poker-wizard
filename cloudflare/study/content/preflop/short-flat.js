@@ -46,7 +46,7 @@ const fives=withSqueezeStudy({
       '每手的第一列是小盲已棄牌，第二列是小盲已平跟。兩桌都沒有其他加注尺寸。','jam')},
     {title:'跟注變便宜，哪些牌真的多賺了？',paragraphs:[
       '拿 55，小盲跟進來，你平跟大概多賺 0.02bb。拿 22，增加的幅度更明顯。換成 88 反而少賺約 0.15bb。',
-      '再挑一手 JTs。大盲同樣補 1bb，平跟卻少賺將近 0.4bb。小盲平跟裡有 KJs、QJs、KTs、QTs。翻到一張 J 或 T 就打大底池，很可能碰上同樣的對子和更好的踢腳。'
+      '再挑一手 JTs。大盲同樣補 1bb，平跟卻少賺將近 0.4bb。小盲平跟裡有 KJs、QJs、KTs、QTs。翻到一張 J 或 T 就把底池造大，很可能碰上同樣的對子和更好的踢腳。'
     ],chart:chart('大盲平跟比棄牌多賺多少？',
       ()=>bothPrices(['55','88','22','JTs'],(id,h)=>gap(id,h,'C','F')),
       '這次看原解的平跟 EV，包含翻牌之後的行動。價格改善，還要看多一個人進來，哪些牌的權益比較難實現。','call','bb')},
@@ -65,13 +65,13 @@ const fives=withSqueezeStudy({
     {title:'你拿 88，對手拿 88 的組數就先變了',paragraphs:[
       '你拿 55、66 或 77，對方的 88 和 99 都還能有六組。你拿 88，對方的 88 剩一組，而且打平的對子已經不比你大。99 仍然要擔心。',
       '把 UTG 的開池範圍也放進來，同時排除三家不能共用的底牌。你從 77 換成 88，小盲拿更大對子的機率從約 9.7% 掉到 5.3%。換成 99 就完全沒有了。'
-    ],chart:chart('已知 UTG 開池、小盲跟，小盲有更大口袋對的機率',
+    ],chart:chart('已知 UTG 開池、小盲跟，小盲有更大的口袋對的機率',
       ()=>pocket.map(h=>[h,percent(chance(h).response)]),
       '計算兩家拿到不重複底牌的所有配法，依開池和平跟頻率加權。不把中間已棄牌的人算進來。')},
     {title:'但加上 UTG，55 到 77 幾乎一樣',paragraphs:[
-      '拿 55、66、77，兩家當中至少一人有更大口袋對的機率都在 41% 左右。光靠這張圖，解釋不了為什麼 77 推，55、66 卻跟。',
+      '拿 55、66、77，兩家當中至少一人有更大的口袋對的機率都在 41% 左右。光靠這張圖，解釋不了為什麼 77 推，55、66 卻跟。',
       '回去看 EV。66 推只輸平跟 0.02bb，77 推贏約 0.06bb，正好在兩邊切換的地方。對方還有同花高牌、A8s、65s 這些牌。遇到 65s，55 要擔心再出一張 6。77 已經比這兩張都大。比較點數差一級的牌，不能只數對方口袋對。'
-    ],chart:chart('UTG 和小盲至少一家有更大口袋對的機率',
+    ],chart:chart('UTG 和小盲至少一家有更大的口袋對的機率',
       ()=>pocket.map(h=>[h,percent(chance(h).either)]),
       '如果兩家都有更大的口袋對，只計一次。這是全下前的持牌機率，還沒問他們會不會跟。')},
     {title:'看到小盲沒有 AA，別忘了 UTG',paragraphs:[
@@ -94,7 +94,7 @@ const pairCards=h=>h[0]+'s'+h[0]+'d';
 const lastPrice=id=>nodes[id].pot+7;
 const backHands=Object.keys(nodes[firstBack].hands);
 const overcall=withSqueezeStudy({
-  id:'short-flat-overcall',title:'小盲拿 A8s，跟全下只要 25% 的權益，反而得棄牌？',
+  id:'short-flat-overcall',title:'小盲拿 A8s，跟注全下只要 25% 的權益，反而得棄牌？',
   focus:'A8s',holding:'As8s',tags:[...tags,'UTG','SB','跟注全下','A8s','QJs'],
   nodeIds:[firstCall,firstFold,firstBack,overFirst,sb,parent(sb)],
   intro:'八人桌，大家都剩 9bb。UTG 開到 2bb，小盲拿 A♠️8♠️ 平跟，大盲直接推。先等 UTG 決定。這次輪到你，最希望看到 UTG 做什麼？',
@@ -111,15 +111,15 @@ const overcall=withSqueezeStudy({
       ()=>lastReplies.map((id,i)=>[utgAction[i],percent(7/lastPrice(id))]),
       '兩條線都只算還要補的 7bb。最初跟進去的 2bb 已經在底池裡。')},
     {title:'價格變好，小盲反而少跟了一半以上',paragraphs:[
-      'UTG 棄牌，小盲原先平跟的 13 種起手牌，只有 A9o 會棄牌。連 65s 都願意跟。',
+      'UTG 棄牌，小盲原先平跟的 13 種手牌，只有 A9o 會棄牌。連 65s 都願意跟。',
       'UTG 一跟，剩下 88、99、KJs 和 QJs 跟到底。A8s、A7s、A4s 三手同花 A 全部棄牌。先把原本那 13 種牌固定，才看得出第二次決定改變了多少。'
-    ],chart:chart('小盲先平跟，輪回來有多常再跟全下？',
+    ],chart:chart('小盲先平跟，輪回來有多常再跟注全下？',
       ()=>lastReplies.map((id,i)=>[utgAction[i],rate(id,'C')]),
       '分母是已經跟到 2bb 的小盲範圍。這裡先看原解列出的範圍頻率，最後再指定大盲的兩張牌。','call')},
     {title:'UTG 多放的 7bb，是哪些牌放進來的？',paragraphs:[
       '9bb 的 UTG 很多手牌會直接 open jam。特別挑出只開到 2bb 的，約有 22 組。其中 AA 就有六組。這六組面對大盲全下，沒有一組會棄牌。',
       'A8o、A7o、KJo 和 QJo 開到 2bb 後，遇到全下就棄牌。A9o 也棄掉接近一半。把這些牌扣掉，再看願意跟的範圍，光 AA 就占了約 38%。'
-    ],chart:chart('UTG 從開到 2bb 到跟全下，還剩幾組？',
+    ],chart:chart('UTG 先開到 2bb、再跟注全下的牌有幾組？',
       ()=>[['原先開池',round(backHands.reduce((s,h)=>s+nodes[firstBack].hands[h].reach,0),2)],
         ['繼續跟注',round(combinations(firstBack,'C',backHands),2)],['其中 AA',combinations(firstBack,'C',['AA'])]],
       '先不看自己拿什麼牌。小盲拿 A8s，AA 只剩三組，會比拿 QJs 少遇到 AA。不能把 38% 直接套在每一手牌上。','call',' 組')},
@@ -131,10 +131,10 @@ const overcall=withSqueezeStudy({
       '用原解的跟注 EV 加回 7bb，再除以跟完的總底池，平分底池也計入。UTG 棄牌看 33.33%，跟注看 25%。')},
     {title:'低於 25% 一點點，跟錯一次差多少？',paragraphs:[
       'JTs 只拿回 24.83%，離門檻約 0.17%。底池有 28bb，跟一次大約少賺 0.05bb。QJs 剛好在另一側，跟注比棄牌多賺約 0.05bb。',
-      'A8s 就差得多，跟一次少賺將近 1bb。實戰如果只記得「同花牌在多人底池比較好打」，最容易忽略的反而是這手。這裡只看攤牌，已經沒有翻後靠下注讓對手棄牌的機會。'
+      'A8s 就差得多，跟一次少賺將近 1bb。實戰如果只記得「同花牌在多人池比較好打」，最容易忽略的反而是這手。這裡只看攤牌，已經沒有翻後靠下注讓對手棄牌的機會。'
     ],chart:chart('小盲再跟 7bb，比棄牌多賺多少？',
       ()=>atClose((id,h)=>gap(id,h,'C','F')),
-      '先分出差距大的決定。JTs 和 QJs 靠近邊界，只要對手跟全下的範圍改變一點，兩手牌都要重新評估。',null,'bb')},
+      '先分出差距大的決定。JTs 和 QJs 靠近邊界，只要對手跟注全下的範圍改變一點，兩手牌都要重新評估。',null,'bb')},
     {title:'換到大盲，拿 JJ 會讓誰少跟？',paragraphs:[
       '剛才 UTG 跟注之後，小盲是用哪四手跟？88、99、KJs、QJs。拿 JJ 會同時擋到後面兩手。例如你拿 J♠️J🔷，小盲的 K♠️J♠️、K🔷J🔷、Q♠️J♠️、Q🔷J🔷 都不可能出現。',
       '拿 77 就沒有擋掉這四手。固定 UTG 已經跟注，大盲從 77 換成 JJ，小盲再跟的機率會從約 43% 降到 32%。'
@@ -162,14 +162,14 @@ const smallCompare=[7,8,9,12].map(d=>'d'+d+'-CO-SB-2');
 const coAgain='tiny-flat-CO',smallAgain=coAgain+'-C';
 const suitedFlats=['K9s','K6s','QTs','Q8s','JTs'];
 const stack=id=>nodes[id].depth+'bb';
-const suited=withSqueezeStudy({
+const suited={
   id:'short-flat-suited',title:'CO 開到 2bb，小盲拿 JTs 在 8bb 每次都跟，9bb 為什麼就要棄牌？',
   focus:'JTs',holding:'JsTs',tags:['Chip EV','CO','SB','BB','平跟','JTs','8bb','9bb','12bb'],
   nodeIds:[smallEight,overCutoff,coAgain,smallAgain,...coFirst,...smallCompare.filter(id=>id!==smallEight)],
   intro:'八人桌，對稱碼量 8bb。CO 開到 2bb，BTN 棄牌，你在小盲拿 J♠️T♠️。這手原解每次都平跟。多給全桌 1bb，其他行動都一樣，小盲居然每次都棄牌。',
   question:'這 1bb 讓小盲的價格變差了嗎？',
   feedback:'兩桌都補 1.5bb，前面也都是 4.5bb。真正要回頭看的是 CO。在 8bb 只剩 A3o 偶爾開到 2bb，換成 9bb，只剩 AA 偶爾這樣開。',
-  rule:'相鄰碼量的策略突然相反，先看前一個行動有多常發生、哪些牌會這樣打。只剩一種起手牌偶爾採用的打法，很難拿來推論實戰對手的範圍。',
+  rule:'相鄰碼量的策略突然相反，先看前一個行動有多常發生、哪些牌會這樣打。只剩一種手牌偶爾採用的打法，很難拿來推論實戰對手的範圍。',
   transfer:'在牌桌上看到 CO 剩 9bb 開到 2bb，就可以認定他有 AA 嗎？',
   resolution:'不能。這桌原解拿 AA 也只有 2% 會開到 2bb。實戰只要 CO 還會這樣開幾組別的牌，AA 占的比例就可能完全不同。先判斷他把哪些牌留給 open jam。',
   sections:[
@@ -217,12 +217,12 @@ const suited=withSqueezeStudy({
       '這裡依序查了兩家的回應。CO 先跟了 6bb，小盲才拿得到這麼好的價格。','call')},
     {title:'現在跟得很賺，當初就該跟到 2bb 嗎？',paragraphs:[
       '大盲推完、CO 跟完，K6s 再跟 6bb 比棄牌多賺約 0.83bb。前面卻看到，小盲第一次跟到 2bb 的 EV 是負的。兩次決定的起點不同。',
-      '第一次跟之前，不知道大盲會推、跟還是棄。第二次輪到你，原先的 2bb 已經拿不回來，CO 又多放了 6bb。回頭檢討這手牌，先檢查第一次平跟，再獨立判斷第二次跟全下。'
+      '第一次跟之前，不知道大盲會推、跟還是棄。第二次輪到你，原先的 2bb 已經拿不回來，CO 又多放了 6bb。回頭檢討這手牌，先檢查第一次平跟，再獨立判斷第二次跟注全下。'
     ],chart:chart('已經平跟，又看到大盲推、CO 跟，小盲再跟的 EV',
       ()=>['K6s','Q8s','JTs','K9s','QTs'].map(h=>[h,gap(smallAgain,h,'C','F')]),
       '這是原解顯示的 EV。把三家的牌重新配在一起算，有些數字會對不上。這麼少見的打法，要特別留意原解有哪些資料足夠支持實戰判斷。','call','bb')}
   ]
-});
+};
 
 const hijack=parent(overHijack),early=parent(hijack);
 const btnReplies=['tiny-flat-early-SB','tiny-flat-early-BB','tiny-flat-early','tiny-flat-early-C'];
@@ -266,7 +266,7 @@ const aces=withSqueezeStudy({
       'AKs 也顯示 100%，卻還有一組能走到這裡。兩格看起來一樣，一格能遇到，另一格用目前看得到的範圍根本遇不到。'
     ],chart:chart('先不管能不能同時拿到，BTN 牌表顯示多常推？',
       ()=>possibleHands.map(h=>[h,rate(overHijack,'RAI',h)]),
-      '只看選到某個起手牌之後的行動頻率，讀不出這手牌有沒有機會出現。','jam')},
+      '單看一手牌的行動頻率，還看不出這手牌有多常走到這裡。','jam')},
     {title:'換成發得出來的 KK，把推完的牌局走一次',paragraphs:[
       'BTN 推 9bb，先輪到小盲。小盲棄牌才看大盲的這一欄。假設兩盲都棄牌，接下來輪到原本開池的 UTG+1。UTG+1 拿 AA 每次都跟。輪到 HJ，A8s 看到他跟就每次都棄牌。',
       '現在 KK 要贏的是 UTG+1 的 AA。HJ 平跟的 2bb 留在底池。大小盲、前注、HJ 的 2bb，加上你們兩家各 9bb，一共 22.5bb。'

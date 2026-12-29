@@ -206,7 +206,7 @@ const smallAce={
       paragraphs:[
         '再把時間往前拉。小盲還是只跟到 2.3bb，大盲這次直接推 50bb，BTN 蓋。A9o 在大盲這個全下範圍裡一組也沒有，換成 AJo 全部直接推、ATo 有 73% 推。',
         '換成這批對手，A8s 跟注全下很吃虧，ATs 卻能跟 ATo 平分不少底池，還有機會做成同花。A9s 只有部分跟，和棄牌又很接近。',
-        '所以先跟進來之前，可以先想大盲用不同尺寸時會拿哪些牌。遇到小加注，自己還有機會讓對手棄牌。面對直接推，要看真的推進來的那一批，能不能給自己足夠的攤牌權益。'
+        '所以先跟進來之前，可以先想大盲用不同尺寸時會拿哪些牌。面對非全下 squeeze，還有機會再推讓對手棄牌。面對直接推，要看真的推進來的那一批，能不能給自己足夠的攤牌權益。'
       ],
       chart:chart('大盲直接推 50bb，BTN 蓋牌，小盲跟注相對棄牌的 EV',
         ()=>byHand(suited,h=>callEV(last(big(50)),h)),
@@ -215,7 +215,7 @@ const smallAce={
   ],
   transfer:'換成 50bb 的 A8o，原本有平跟，碰到 10.3bb 還能照 A8s 的方式跟嗎？',
   resolution:'A8o 第一輪有 35.5% 平跟。大盲加到 10.3bb、BTN 蓋之後，跟注比棄牌少賺 1.434bb，這手牌全部放掉。A8s 平跟還比棄牌多賺 0.297bb。',
-  rule:'先看哪些牌在第一輪留下來，再分開算小加注後反推的價值，以及面對直接推的跟注價值。'
+  rule:'先看哪些牌在第一輪留下來，再比較遇到非全下 squeeze 時能不能反推，以及面對全下時能不能跟注。'
 };
 
 const button=d=>'sq'+d+'-LJ-HJ-BTN';
@@ -237,7 +237,7 @@ const pair={
   focusByNode:{[button(50)]:'AKo',[blind(50)]:'JJ',[cutoff(50)]:'TT',
     [hijack(30)]:'TT',[blind(30)]:'JJ',[cutoff(30)]:'JJ'},
   intro:'8 人桌，每人 50bb。LJ 開到 2.3bb，HJ 拿 9♠️9🔷 跟進來。BTN 加到 8.1bb，兩盲和 LJ 都蓋。HJ 全部平跟，選擇推 50bb 還比蓋牌差。',
-  question:'如果 BTN 直接全下 50bb，前面都棄牌，HJ 還能跟注嗎？',
+  question:'如果 BTN 直接全下 50bb，兩盲和 LJ 都棄牌，HJ 還能跟注嗎？',
   feedback:'這一次 99 每次都跟注。兩條路都有機會把整副籌碼放進去，但要先看 BTN 分別拿了哪些牌，再看自己推進去還有哪些牌願意跟。',
   sections:[
     {
@@ -435,7 +435,7 @@ const price=withSqueezeStudy({
   ],
   transfer:'100bb 的 AJo 可以偶爾只跟，換成 AQo 和 AKo 呢？',
   resolution:'AQo、AKo 都加到 12bb，分別比跟多賺 2.317bb、5.141bb。即使三手牌的加注率都超過九成，少加這兩手的代價大得多。',
-  rule:'評估全下時，一起比較平跟和非全下加注。再從 EV 差距判斷，哪些牌值得保留彈性，哪些牌少加一次就很傷。'
+  rule:'評估全下時，一起比較平跟和非全下加注。再從 EV 差判斷，哪些牌值得保留彈性，哪些牌少加一次就很傷。'
 });
 
 export const squeezeDepths=[bigAce,smallAce,pair,price];

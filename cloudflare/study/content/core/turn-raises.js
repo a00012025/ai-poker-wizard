@@ -90,7 +90,7 @@ const turnCard={
 const preflop=['c20-BB-BTN','c30-BB-BTN','c50-BB-BTN'];
 const turnDepth={
   id:'core-turn-raise-depth',topic,title:'翻牌加注被跟，20bb 的 KQo 到哪裡去了？',
-  aim:'從翻前的分流開始，沿著三種後手去找 KJ、K9 想打大底池的條件',
+  aim:'從翻前的分流開始，沿著三種後手去找 KJ、K9 想把底池造大的條件',
   tags:[...shared,'20bb','30bb','50bb','BB','BTN','SRP'],focus:'K9o',spectrum:nine,
   nodeIds:[...depths,...preflop,...depths.map(firstRaise),...depths.map(response)],
   intro:'20bb，BTN 開 2bb，BB 跟。翻牌 K♠️7🔷2❤️，BB 過牌，BTN 打 1.1bb，BB 加到 3.65bb，BTN 跟。轉牌發 9☘️，先來替大盲挑一手能再打一注的頂對。',
@@ -159,6 +159,7 @@ const locations={
   aim:'從 BTN 和 LJ 各自的跟注，走到小盲 limp 再跟加注，檢查 98o 中一對後能跟多大的下注',
   tags:[...shared,'30bb','BTN','LJ','SB','BB','BvB'],focus:'98o',spectrum:nine,
   nodeIds:[...seats,...blindReply,...seats.map(firstRaise),...seats.map(response),'c30-BB-BTN','c30-BB-LJ'],
+  focusByNode:Object.fromEntries([...blindReply,...seats.map(response)].map(id=>[id,'AQo'])),
   intro:'30bb，K♠️7🔷2❤️，前面的人過牌加注，後面的人跟，轉牌 9☘️。先從 BB 防守 BTN 開池開始，把對手移到 LJ。最後兩個人都改坐盲位，小盲先補，大盲加注，小盲再跟。',
   question:'你在沒位置的那一邊，拿 9❤️8♠️。翻牌加注被跟，轉牌中了一對 9，現在還要打嗎？',
   feedback:'三手都要先確認自己為什麼會在這裡。跟 KQ 比較，98 在 K72 上連一對都沒有，卻能走過同一個加注尺寸。到了轉牌，自己改善了多少，還得看對手願意留下來哪些牌。',

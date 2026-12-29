@@ -30,7 +30,7 @@ function lesson(slug,id,holding,others,{tags,...article}){
 const bottom=lesson('diamonds',early,pair[0],[lead38,late,button,...pre],{
   replyStudy:{id:lead38,combo:pair[0]},
   title:'QT4 拿底對，對 HJ 七成打 3.8bb，換 BTN 怎麼只剩 7%？',
-  tags:['A4s','底對','後門同花','持續下注'],
+  tags:['A4s','底對','後門同花','c-bet'],
   intro:'35bb，你在 LJ 拿 A🔷4🔷 開到 2.2bb，下一家 HJ 平跟，其他人棄牌。翻牌 Q❤️T🔷4❤️，底池 6.9bb，兩人各剩 32.8bb。你有底對和後門花，原解有將近七成打 3.8bb。',
   question:'如果 HJ 和 CO 都棄牌，換 BTN 跟你的 2.2bb，這手底對多了將近 10% 的權益。你會不會更想打剛才那一注？',
   feedback:'這次反而有六成多過牌。把剛才拿掉的 HJ 放回來看一眼，他放掉了哪些你原本可以贏的牌？再比較兩桌打錯尺寸會少賺多少。',
@@ -43,13 +43,13 @@ const bottom=lesson('diamonds',early,pair[0],[lead38,late,button,...pre],{
       '3.8bb 約占底池 55%。每桌兩列都以這一家到達翻牌的全部手牌為分母，第一列已經包含第二列。','raise')},
     {title:'先數底對能贏的口袋對',paragraphs:[
       '你拿 A🔷4🔷，最希望對方亮出哪一種口袋對？拿到 22 或 33，他得追你。對 55 到 99，換你落後，下一張中 A 或 4 就能反超。',
-      'HJ 面對 LJ 開池，22 只約 6.5% 平跟，33 約 22%。六組一乘，兩手加起來還不到兩組。等到 BTN 才有人跟，這十二組牌一組也沒少。你對這些小口袋對有約 89% 權益。',
+      'HJ 面對 LJ 開池，22 只約 6.5% 平跟，33 約 22%。六組一乘，兩手加起來還不到兩組。等到 BTN 才有人跟，這十二組牌一組也沒少。你對這些小對子有約 89% 權益。',
       '再看還沒中對的牌。HJ 把 76s 全部棄掉，BTN 留了將近四組。但多留下來的 KJo 也有快十組，這一手拿著雙頭順，可沒那麼好贏。'
     ],chart:mass('同樣是你在 LJ 拿 A🔷4🔷，兩個座位各能帶來幾組牌？',
       ()=>tables.slice(0,2).flatMap((id,i)=>['22','33','KJo','76s'].map(h=>[(i?'BTN ':'HJ ')+h,left(id,pair[0],r=>r.key===h)])),
       '用翻牌的實際權重相加。像 22，HJ 顯示的平跟率有取整，直接乘回六組會差一點。')},
     {title:'多出來的權益，都是那十二組小對子送的嗎？',paragraphs:[
-      '兩次都把 22 和 33 拿掉。只對 HJ 其餘的牌，A🔷4🔷 還有約 36%。換成 BTN，仍接近 44%。剛才那十組多的小口袋對，解釋不了大部分的差距。',
+      '兩次都把 22 和 33 拿掉。只對 HJ 其餘的牌，A🔷4🔷 還有約 36%。換成 BTN，仍接近 44%。剛才那十組多的小對子，解釋不了大部分的差距。',
       '你拿回底牌，HJ 能拿到的總共約 92.75 組，其中沒有成對的約占 33%。到了 BTN，總共約 187.79 組，沒成對的約占 45%。你對這兩批沒成對的牌都有六成以上。',
       '如果他剛好拿 K♠️J☘️，你雖然領先，發完轉河只能分到約 55%。對 HJ 打 3.8bb，他拿這一手有 99.9% 跟注。算進他會跟的其他牌，你被跟注時只剩 33.47% 權益。要贏這一注，也得靠他棄牌的那 30.98%。'
     ],chart:chart('拿 A🔷4🔷，對上全部平跟的牌和去掉 22、33 以後，攤牌權益各有多少？',
@@ -135,7 +135,7 @@ const afterCheck=lesson('five',checked[0],five,[back,...checked.slice(1),...tabl
     {title:'回到你要不要打 3.8bb',paragraphs:[
       '能逼走這麼多口袋對，這一注一定大賺嗎？你打出去的 3.8bb 也會碰到跟注和加注。原解打這一注的 EV 是 1.292bb，過牌也有 1.288bb。相差只有 0.004bb，可能落在收斂誤差裡。',
       '換到 BTN 對 LJ，3.8bb 一次都沒打，比過牌少約 0.022bb。看見有人把這手牌過掉，先看他坐哪裡，也別以為下注頻率相差超過 80%，損失就同樣大。'
-    ],chart:chips('拿 A♠️5♠️ 打 3.8bb，比跟著過牌多賺多少？',
+    ],chart:chips('拿 A♠️5♠️ 打 3.8bb，比 check back 多賺多少？',
       ()=>checkTables((id,s)=>[[s,gain(id,five,'R3.8','X',3)]]),
       '若是 HJ 開池、你在 BTN 跟，這一注又回到幾乎打平。左邊列的都是平跟者。','raise')},
     {title:'你最希望他現在就棄，還是再看一張？',paragraphs:[
@@ -176,12 +176,12 @@ const eights=lesson('eights',back,catches[0],[early,checked[0]],{
       '你拿兩張黑 8，對方打 3.8bb 的牌約有 30.61 組。其中拿 Q 的有 8.55 組，連 22、33、55、66、77 加起來也有 5.09 組。44 在這裡是暗三條，當然要另外算。',
       '你可能會問，66 真有這樣打嗎？你過牌之後，對手拿 6♠️6☘️ 有 41.6% 打這一注。換 A☘️Q🔷 則有 65.5%。這兩種牌你都會碰到。'
     ],chart:mass('固定你手上的牌，HJ 打 3.8bb 的組數',
-      ()=>blackOrDraw.flatMap(h=>[[boardText(h)+' 全部',left(back,h)],[boardText(h)+' 有 Q',left(back,h,withQueen)],[boardText(h)+' 小口袋對',left(back,h,lower)]]),
-      '你改拿 K♠️J🔷，拿走了部分 KQ、QJ。這次打出來的牌不到 28 組，但那五種小口袋對一組都沒擋到。')},
+      ()=>blackOrDraw.flatMap(h=>[[boardText(h)+' 全部',left(back,h)],[boardText(h)+' 有 Q',left(back,h,withQueen)],[boardText(h)+' 小對子',left(back,h,lower)]]),
+      '你改拿 K♠️J🔷，拿走了部分 KQ、QJ。這次打出來的牌不到 28 組，但那五種小對子一組都沒擋到。')},
     {title:'碰到一張 Q，領先的那一手就換了',paragraphs:[
-      '把 HJ 那些小口袋對單獨拿出來，你拿 88 大約能分到九成。拿 KJ 就只有五成多。再看他還沒成對的牌，也是 88 領先。',
+      '把 HJ 那些小對子單獨拿出來，你拿 88 大約能分到九成。拿 KJ 就只有五成多。再看他還沒成對的牌，也是 88 領先。',
       '但只要對方有 Q，黑 8 平均只能分到 9.42%，K♠️J🔷 卻還有 35.09%。對方在轉牌再打一次時，如果拿 Q 這些牌打得更勤，你比較希望自己有哪一手？'
-    ],chart:chart('分別對小口袋對、有 Q 和沒成對的牌，LJ 有多少權益？',
+    ],chart:chart('分別對小對子、有 Q 和沒成對的牌，LJ 有多少權益？',
       ()=>blackOrDraw.flatMap(h=>[[boardText(h)+' 對小對',against(back,h,lower)],[boardText(h)+' 對 Q',against(back,h,withQueen)],[boardText(h)+' 對未成對',against(back,h,r=>madeCategory(board,r.combo)===0)]]),
       '這三列是分開比較的例子。還有他拿一張 T、暗三條 4 或超對的時候，不能把三列直接平均。')},
     {title:'跟一次，翻出 2❤️',paragraphs:[
@@ -363,7 +363,7 @@ const pairBetween=lesson('two-jacks',cutoff,jacks[0],[cutoffCheck,...twoSeats,no
     ],riverStudy:{board:board+'Th',seats:['LJ','CO'],hands:[jacks,jacksRiver],initial:'Ah'}},
     {title:'真正跟一次，要把兩人的位置放回去',paragraphs:[
       '你拿黑 J 在 CO 跟，權益只有 44.45%，但跟注比棄牌多 0.148bb。換到 LJ，有 50.89%，跟注卻只多 0.047bb。兩桌幾乎都跟，前一桌放棄這一注的損失大一點。',
-      '坐在 CO，如果 LJ 轉牌過牌，你可以跟著過牌看河牌。換到 LJ，你得先決定要不要打，過牌也沒辦法保證不再面對下注。不過兩桌連打出來的牌都不同，不能把兩個 EV 相減，就說坐在後面一定值這麼多。',
+      '坐在 CO，如果 LJ 轉牌過牌，你可以 check back 看河牌。換到 LJ，你得先決定要不要打，過牌也沒辦法保證不再面對下注。不過兩桌連打出來的牌都不同，不能把兩個 EV 相減，就說坐在後面一定值這麼多。',
       '反倒是換成 J❤️，兩次跟注都比剛才多賺超過 0.85bb。下一次拿到一對 J，看見兩張紅心，先別急著把兩張 J 疊在一起。'
     ],chart:chips('面對同樣 3.8bb，跟注比棄牌多賺多少？',
       ()=>asCaller((id,h)=>gain(id,h,'C','F',3)),
@@ -401,10 +401,10 @@ const aceAndTen=lesson('heart-ten',hijack,heartAces[0],[cutoff,button,blindButto
       ()=>[heartAces[0],heartAces[2]].flatMap(h=>shifted.map((id,i)=>[shiftNames[i]+' '+boardText(h),rate(id,'bet',h)])),
       '前後三列分別固定紅心 AT 和紅心 A2。開池都到 2.2bb，這兩手翻前也都能走到這一步。','raise')},
     {title:'把 88 留下來，能多拿多少？',paragraphs:[
-      '回到你在 HJ 對 CO。把 22、33 和 55 到 99 放在一起。你拿 A❤️T❤️，對方約有 30.88 組這樣的小口袋對。對上這些牌，你平均能分到約 94%。就算他過牌看下一張，也沒那麼容易追過你。',
+      '回到你在 HJ 對 CO。把 22、33 和 55 到 99 放在一起。你拿 A❤️T❤️，對方約有 30.88 組這樣的小對子。對上這些牌，你平均能分到約 94%。就算他過牌看下一張，也沒那麼容易追過你。',
       '換 A❤️2❤️，對手還有約 29.33 組，你能分到的卻只剩 46.62%。只看 8♠️8☘️ 這一手，若能當場打走他，和直接攤牌相比，多拿的是底池的 52.22%，約 3.60bb。',
       '再想想他只中一對 T 的時候。你拿紅心 AT，除了已經中對，還有最大的踢腳。拿紅心 A2，你對這批牌的權益少了一半左右。'
-    ],chart:chart('只對 CO 的小口袋對，或只對一對 T，你各有多少攤牌權益？',
+    ],chart:chart('只對 CO 的小對子，或只對一對 T，你各有多少攤牌權益？',
       ()=>heartAces.flatMap(h=>[[boardText(h)+' 對小對',against(hijack,h,smallPairs)],
         [boardText(h)+' 對一對 T',against(hijack,h,r=>r.key.includes('T')&&madeCategory(board,r.combo)===1)]]),
       '44 在這裡已經是暗三條。只算一對 T 時，也把兩對 QT 和暗三條 TT 拿掉。')},
@@ -418,11 +418,11 @@ const aceAndTen=lesson('heart-ten',hijack,heartAces[0],[cutoff,button,blindButto
       '換一桌來驗證剛才的想法。你在 HJ 拿 A❤️2❤️，BTN 平跟。這次你有 40.2% 打 5.75bb。BTN 拿 8♠️8☘️ 全棄，跟注比棄牌少約 0.915bb。',
       '再看 BTN 的一對 T 加同花聽牌。四手牌加起來約 3.93 組，這一注全部跟。算上所有會跟注的牌，你還能分到 49.93%。對上加注的牌，也有約 47.35%。',
       '回到 CO 平跟這桌。你拿 A❤️2❤️ 打 5.75bb，CO 拿兩張黑 8 也全棄。四手一對 T 加聽花現在只剩約 3.63 組，仍然全跟。把其他會跟注的牌加回來，你的權益是 48.97%。'
-    ],chart:mass('你拿 A❤️2❤️ 打 5.75bb，BTN 的小口袋對和聽花棄了多少？再對照 CO 的 88',
+    ],chart:mass('你拿 A❤️2❤️ 打 5.75bb，BTN 的小對子和聽花棄了多少？再對照 CO 的 88',
       ()=>[['BTN 小對',smallPairs],['BTN 88',keys('88')],['BTN T 加聽花',heartTen],['CO 88',keys('88'),bigCO]]
         .flatMap(([s,f,id=blindButton])=>[[s+' 原有',left(nodes[id].parent,heartAces[2],f)],
           [s+' 棄牌',responseCount(id,heartAces[2],f,c=>c==='F')]]),
-      'BTN 的 88 已算進第一列的小口袋對。兩桌都是黑色 88 全棄，換成其他花色，還是有少數會跟。',[null,'fold',null,'fold',null,'fold',null,'fold'])},
+      'BTN 的 88 已算進第一列的小對子。兩桌都是黑色 88 全棄，換成其他花色，還是有少數會跟。',[null,'fold',null,'fold',null,'fold',null,'fold'])},
     {title:'回到 CO，轉牌發 J❤️，最大同花還怕什麼？',paragraphs:[
       '先把轉牌發出來比較牌力，不限定前面哪一家下注。CO 拿 K❤️9❤️，現在兩家都成花。你拿 A❤️2❤️ 領先，河牌卻還有一張 T❤️ 會讓他用 9 到 K 連成同花順。',
       '你拿 A❤️T❤️ 就沒有這個問題。再換成對方有 Q♠️Q☘️，你的 T❤️ 同樣有用。原本三張 T 都能讓他補成葫蘆，這次只剩兩張。'
@@ -465,7 +465,7 @@ const twoTens=lesson('two-tens',waits,tens[3],[hijack,afterCO,nodes[hijack].pare
         [[boardText(h)+' '+s+' 原有',left(hijack,h,f,'HJ')],[boardText(h)+' '+s+' 過牌',left(waits,h,f)]])),
       '看前兩列就能驗算拿 A❤️ 的效果。過牌前扣掉三組 AA，過牌後兩手的差距縮小到約 1.36 組。')},
     {title:'換一個踢腳，對一對 T 差到三成多',paragraphs:[
-      '你拿紅心 AT，跟著過牌直接發到底的話，只對那群一對 T，有約 86% 的權益。換紅心 T9，這一次你常常得想辦法追過對方的踢腳，只剩約 54%。',
+      '你拿紅心 AT，check back 直接發到底的話，只對那群一對 T，有約 86% 的權益。換紅心 T9，這一次你常常得想辦法追過對方的踢腳，只剩約 54%。',
       '譬如對方拿 A♠️T♠️。你拿紅心 AT，最差也能平分。你拿紅心 T9，從翻牌發完只能分到約 46%。'
     ],chart:chart('HJ 過牌後，你對他全部的牌、只對一對 T，各有多少攤牌權益？',
       ()=>tens.flatMap(h=>[[boardText(h)+' 對全部',eq(waits,h)],[boardText(h)+' 對一對 T',against(waits,h,onlyTen)]]),
@@ -491,7 +491,7 @@ const twoTens=lesson('two-tens',waits,tens[3],[hijack,afterCO,nodes[hijack].pare
       '現在換 A♠️T♠️。你拿紅心 T9 還能贏十五張，另外二十九張全輸。拿紅心 AT 只能獨贏九張，另外三十五張都平分。別只比獨贏的次數。'
     ],riverStudy:{board:board+'8c',seats:['CO','HJ'],hands:[shortTens,['AcQd','AsTs','4s4c']],initial:'Jc'}},
     {title:'多打到 5.75bb，誰比較吃虧？',paragraphs:[
-      '回到你在 CO 剛看到過牌。打 3.8bb 比跟著過牌多賺多少？紅心 T9 約多 0.002bb，紅心 AT 約多 0.003bb。你若打到 5.75bb，前者少約 0.008bb，後者卻少約 0.145bb。',
+      '回到你在 CO 剛看到過牌。打 3.8bb 比 check back 多賺多少？紅心 T9 約多 0.002bb，紅心 AT 約多 0.003bb。你若打到 5.75bb，前者少約 0.008bb，後者卻少約 0.145bb。',
       '反過來看更小的 1.4bb，這四手的 EV 甚至都比過牌高約 0.02bb，卻只偶爾這樣打。這種差距可能有收斂誤差，別用某一注最高的 EV 取代整手牌的打法。'
     ],chart:chips('CO 下注比過牌多賺多少？比較 3.8bb 和 5.75bb',
       ()=>tens.flatMap(h=>['R3.8','R5.75'].map(code=>[boardText(h)+' 打 '+code.slice(1),gain(waits,h,code,'X',3)])),
@@ -551,7 +551,7 @@ const kingBlock=lesson('king-block',afterCO,swaps[1],[hijack,waits,...fourChecks
         [boardText(h)+' 全下',gain(afterCO,h,'RAI','C',3)]]),
       '兩個選項都從面對 3.8bb 的當下開始算。你若只跟，轉牌底池是 14.5bb，身後還有 29bb。',swaps.slice(1).flatMap(()=>['raise','jam']))}
   ],
-  rule:'拿一張紅心想過牌加注，先分清楚是擋掉哪些聽牌，還是自己有機會補花。再確認跟注和常用加注尺寸的 EV 差距，別把兩者都能選的牌推得太大。',
+  rule:'拿一張紅心想過牌加注，先分清楚是擋掉哪些聽牌，還是自己有機會補花。再確認跟注和常用加注尺寸的 EV 差，別把兩者都能選的牌推得太大。',
   transfer:'同一張 J❤️ 轉牌。你拿 A❤️K❤️，CO 如果拿 4♠️4☘️，原本十張能配對公牌的河牌，哪一張救不了他？',
   resolution:'T❤️。對手有 4 滿 T，你卻從 T❤️ 排到 A❤️，做出皇家同花順。另外九張能讓他補葫蘆或四條的牌才會擊敗你。'
 });

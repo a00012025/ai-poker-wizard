@@ -20,7 +20,7 @@ export const bareSeven=lesson('bare-seven',first,'QJs','77',['單缺口','雙頭
   sections:[
     step('一張 7 能補在中間，另一張要配誰？',[
       '想在 986 直接成順，手上得有 7，再配一張 T 或 5。UTG 拿 T7s 開到 2.1bb 虧約 0.06bb，75s 虧約 0.14bb。即使是同花，兩手都棄。',
-      '按鈕有位置，可是平跟 T7s 仍虧約 0.07bb，75s 虧約 0.08bb，也都棄。兩家連不同花都沒有。你翻牌拿 77，不是靠自己擋掉順子，原本就沒有任何順子走到這裡。'
+      'BTN 有位置，可是平跟 T7s 仍虧約 0.07bb，75s 虧約 0.08bb，也都棄。兩家連不同花都沒有。你翻牌拿 77，不是靠自己擋掉順子，原本就沒有任何順子走到這裡。'
     ],'30bb，BTN 拿哪些帶 7 的牌會平跟 UTG？',()=>calls(first,'T7s','75s','76s','A7s','77'),
     '76s 有約 48% 平跟，EV 在零附近。這手會有底對和雙頭順，還沒做成順子。','%','call'),
     step('沒有順子時，還得看有誰中了兩對',[
@@ -52,7 +52,7 @@ export const bareSeven=lesson('bare-seven',first,'QJs','77',['單缺口','雙頭
   resolution:'你先領先。河牌 T 會讓他做出 Q 高順，河牌 7 會讓公牌直接成順，剩下的牌你都贏。'
 });
 
-export const highGap=lesson('high-gap',split,'KJo','KTo',['單缺口','最大順','不同花高張'],{
+export const highGap=lesson('high-gap',split,'KJo','KTo',['單缺口','最大順','offsuit broadway'],{
   lead:{board:'QhJd9c'},
   title:'QJ9 換成 QT9，UTG 的最大順多了一倍，為什麼先打反而從 86% 降到 62%？',
   holding:'KsTs',

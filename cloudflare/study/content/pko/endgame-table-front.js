@@ -31,7 +31,7 @@ const wheelTwo=lesson('wheel-two','Ah2h',wheelTwoSpots,['UTG','UTG+1','45bb','50
     ],'UTG 開到 2bb 時，這兩手各占幾組？',[wheelTwoSpots[0],wheelTwoSpots[1]],'A2s 55',weight('raise'),
       '這裡只加總指定的兩手。沒有把它們當成全部開池牌，也沒有把大盲會怎麼反應乘進來。'),
     view('大盲拿 77 真的會推嗎？',[
-      '小盲也棄了，讓 15bb 大盲做決定。兩個階段他拿 77 都推到 15bb，你要再補 13bb。若你贏了，他出局。大盲頭上的賞金折算約從 2.38bb 到 2.17bb，淘汰時只有一部分直接入袋。',
+      '小盲也棄了，讓 15bb 大盲做決定。兩個階段他拿 77 都推到 15bb，你要再補 13bb。跟注獨贏就能淘汰大盲。剩 24 人時，這筆賞金折合約 2.38bb，剩 16 人時約 2.17bb。',
       '若大盲拿 KJo，兩次都是平跟。那時你只需要和他打 5.5bb 的翻牌底池，還有位置。先看清楚誰會推，才能挑對手來比較攤牌。',
     ],'UTG 開到 2bb，大盲直接推 15bb 的比例',[wheelTwoSpots[6],wheelTwoSpots[7]],'77 KJo',frequency('jam'),
       '同樣是大盲留下的牌，77 讓你決定要不要攤牌，KJo 卻還有三條街能打。'),
@@ -70,13 +70,13 @@ const suitNineSpots=[
 ];
 const suitNine=lesson('suit-nine','9s8s',suitNineSpots,['LJ','HJ','35bb','25bb','44','K6s'],{
   title:'98s 少開了近一半，LJ 的開池率怎麼還是 23%？',
-  intro:'千人 PKO 剩三桌，你在 LJ 有 35bb，拿 9♠️8♠️。前兩家都棄牌，身後的 HJ、CO、按鈕和兩盲分別有 25、40、20、10、15bb。你通常開到 2bb。',
+  intro:'千人 PKO 剩三桌，你在 LJ 有 35bb，拿 9♠️8♠️。前兩家都棄牌，身後的 HJ、CO、BTN 和兩盲分別有 25、40、20、10、15bb。你通常開到 2bb。',
   question:'還有兩桌時，八家籌碼完全一樣。拿這手或換成一對 4，哪手還能照原來的頻率開？',
   feedback:'兩手都少開了快一半。該跟著調整多少，要先看看它們在棄牌和開池之間究竟差多少，再和下一個位置比較。',
   sections:[
     view('把同樣兩張黑桃交給 HJ',[
       '剩 24 人拿 98s，LJ 和 HJ 都約 98% 開到 2bb。剩 16 人，LJ 降到約 51%，HJ 卻還有約 61%。後移一個座位，也從 35bb 縮成 25bb。',
-      '兩個位置都能淘汰按鈕和兩盲，卻都可能輸給 CO 出局。小盲和大盲短，讓你有爭賞金的機會，不能據此斷定兩家都該繼續全開。',
+      '兩個位置都能淘汰 BTN 和兩盲，卻都可能輸給 CO 出局。小盲和大盲短，讓你有爭賞金的機會，不能據此斷定兩家都該繼續全開。',
     ],'拿 98s，前面棄完時開到 2bb 的比例',[suitNineSpots[0],suitNineSpots[1],suitNineSpots[2],suitNineSpots[3]],'98s',frequency('raise'),
       'LJ 在兩個階段的整體開池率分別是 23.12% 和 23.20%。HJ 約 26.01% 和 25.92%。看整體很難發現這手的變化。'),
     view('一對 4 也要這樣調嗎？',[
@@ -172,7 +172,7 @@ const jackOrTenSpots=[
 ];
 const jackOrTen=lesson('jack-or-ten','AsTs',jackOrTenSpots,['BB','HJ','15bb','25bb','KJs','AA'],{
   title:'同一個 HJ 開到 2bb，為什麼從推 ATs 換成推 KJs？',
-  intro:'千人賞金賽剩 24 人，25bb 的 HJ 開到 2bb。CO、按鈕和小盲棄牌。你在大盲有 15bb，拿 A♠️T♠️。這手約四分之三直接推。還有兩桌時，同一手幾乎不再推。',
+  intro:'千人賞金賽剩 24 人，25bb 的 HJ 開到 2bb。CO、BTN 和小盲棄牌。你在大盲有 15bb，拿 A♠️T♠️。這手約四分之三直接推。還有兩桌時，同一手幾乎不再推。',
   question:'是推牌整體變少了，還是另有一手牌接替原來的全下？',
   feedback:'大盲整體仍有約 13% 反推。換成 K♠️J♠️，反而從約 43% 推到接近每次都推。兩手都能打，尤其要看 ATs 不推時改做什麼。',
   bountyStudy:{id:'k12063-BB-HJ',hand:'ATs',metric:'jam'},
@@ -186,7 +186,7 @@ const jackOrTen=lesson('jack-or-ten','AsTs',jackOrTenSpots,['BB','HJ','15bb','25
       'ATs 從約 75% 降到 0.01%，KJs 從約 43% 升到 99.70%。別只用出局風險高低解讀第一手。'),
     view('先看小一點的加注還能留多少',[
       '剩 24 人，大盲可以加到 4.5bb。對方平跟，底池 10.5bb，你正好也剩 10.5bb。剩 16 人，可選的尺寸換成 5bb。若 HJ 跟，底池變 11.5bb，你只留 10bb。',
-      'ATs 從約 10% 用小加注，升到約 43%。餘下大多平跟。相同局面 KJs 兩次都不用小加注，拿 AA 卻從約一半加到 4.5bb 變成每次加到 5bb。',
+      'ATs 從約 10% 加到 4.5bb，變成約 43% 加到 5bb，其餘大多平跟。KJs 兩次都不用這兩個尺寸，AA 卻從約一半加到 4.5bb 變成每次加到 5bb。',
     ],'大盲選擇非全下 3bet 的比例',[jackOrTenSpots[0],jackOrTenSpots[1]],'ATs KJs AA',frequency('raise'),
       '兩個階段都還能平跟和全下。比較中間尺寸時，別把 4.5bb 與 5bb 當成同一筆風險。'),
     view('先挑出 HJ 常用的兩張 J',[
@@ -227,17 +227,17 @@ const jackOrTen=lesson('jack-or-ten','AsTs',jackOrTenSpots,['BB','HJ','15bb','25
       '一般千人賽保留同樣八家籌碼，HJ 先開到 2bb。你的 ATs 在兩個階段都沒選全下。原先 PKO 常推的三桌，現在也不再照樣打。',
       '兩次都是你贏了還無法淘汰 HJ。即使自己沒有賞金可拿，能淘汰你的那家也會改變打法。還有另一個差別，一般賽三桌時大盲能加到 5bb，PKO 是 4.5bb。',
     ],'同樣面對 HJ，兩種賽制的 ATs 推牌率',[jackOrTenSpots[0],jackOrTenSpots[4],jackOrTenSpots[1],jackOrTenSpots[5]],'ATs',frequency('jam'),
-      '逐一保留賽制、人數與尺寸。單看桌上的有效碼量，無法分辨這四個結果。'),
+      '逐一保留賽制、人數與尺寸。單看桌上的有效籌碼，無法分辨這四個結果。'),
   ],
   transfer:'剩兩桌，HJ 開到 2bb。大盲的 KJs 如果不全下，改加到 5bb 是不是只差一點？',
   resolution:'不是。加到 5bb 比推少約 0.05236 GTOW EV，若不推，平跟的差距只有約 0.00621。',
-  rule:'遇到兩手的全下頻率往相反方向走，分開比較推、平跟和小加注。少推的牌可能改成了兩種不同的打法。',
+  rule:'遇到兩手的全下頻率往相反方向走，分開比較推、平跟和加到 4.5bb 或 5bb 的收益。少推的牌，有些會改成平跟，有些則改用另一個尺寸加注。',
 });
 
 const twoTens=lesson('two-tens','JdTd',[...hijackCalls,...blindPush,...hijackOpen],
   ['HJ','BB','25bb','15bb','跟注全下','KTs','KQo'],{
   title:'面對大盲推 15bb，JTs 從每次都跟降到一成半，KTs 卻跟得更多？',
-  intro:'千人 PKO 剩 24 人。你坐 HJ，有 25bb，拿 J🔷T🔷 開到 2bb。CO、按鈕和小盲都棄牌，大盲直接推 15bb。底池有 18.5bb，你再補 13bb 就能攤牌。',
+  intro:'千人 PKO 剩 24 人。你坐 HJ，有 25bb，拿 J🔷T🔷 開到 2bb。CO、BTN 和小盲都棄牌，大盲直接推 15bb。底池有 18.5bb，你再補 13bb 就能攤牌。',
   question:'你能淘汰大盲，輸了還留 10bb。換到剩 16 人，兩家的碼量和下注都一樣，還要每次跟嗎？',
   feedback:'剩兩桌只跟約 15%。把 J🔷 換成 K🔷，跟注反而從約 71% 升到約 97%。先算出跟錯和棄錯各會差多少，再看大盲拿來推的牌。',
   bountyStudy:{id:'response-12063-HJ-R15',hand:'JTs',metric:'call'},
@@ -245,7 +245,7 @@ const twoTens=lesson('two-tens','JdTd',[...hijackCalls,...blindPush,...hijackOpe
   sections:[
     view('兩手都已經開到 2bb',[
       'JTs 和 KTs 都有四種花色，兩個階段遇到前面棄牌都會開到 2bb。現在你棄牌留 23bb，跟輸留 10bb，跟贏可以拿下 31.5bb 的底池和一份賞金。單算籌碼，13 除以 31.5，打平要約 41.27% 權益。',
-      '大盲頭上的賞金折算值從約 2.38bb 降到 2.17bb。淘汰他時只有一部分直接入袋，平分底池就拿不到。賞金變少，JTs 跟得少了，為什麼 KTs 反而更常跟，兩次跟注率差了約 25%？',
+      '淘汰大盲的賞金折算值從約 2.38bb 降到 2.17bb。平分底池，大盲沒有出局，兩次都拿不到賞金。JTs 跟得少了，為什麼 KTs 反而更常跟，兩次跟注率差了約 25%？',
     ],'HJ 開到 2bb，遇到大盲推 15bb 的跟注率',hijackCalls,'JTs KTs',frequency('call'),
       '先固定同一張 T🔷。在賞金比較選跟注，將 JTs 換成 KTs，逐一讀剩 24 人和 16 人兩列。兩手的分歧在最後一次跟棄。'),
     view('跟到九成七，就表示棄一次很傷嗎？',[

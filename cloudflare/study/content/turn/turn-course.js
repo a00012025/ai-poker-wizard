@@ -80,7 +80,7 @@ function suitEquity(id,seat,hands){
 export const turnCourse=[
   {
     id:'turn-punt',title:'兩槍都打 10%，55 怎麼突然想加到五倍？',
-    tags:[...coTags,'詐唬','小對子'],nodeIds:coLine,focus:'55',focusByNode:{[vsRaise]:'QQ'},
+    tags:[...coTags,'詐唬','小對子'],nodeIds:coLine,focus:'55',focusByNode:{[vsRaise]:'QQ',[co]:'QQ',[co+'-9c']:'QQ'},
     intro:'80bb，CO 開到 2.3bb，BTN 3b 到 8bb，CO 4b 到 21bb，BTN 跟注。翻牌 A🔷6♠️2❤️，CO 打 4.45bb 被跟。轉牌 9☘️，底池 53.4bb，CO 再打 5.35bb。輪到 BTN，先比較 55、77、88。',
     question:'小對子該拿去加注，還是留著攤牌？',
     feedback:'55 和 77 幾乎都加到 26.5bb，88 卻只有約三成這麼做。可以先把三手都當成平跟，分別算改成加注會多賺多少。',
@@ -105,7 +105,7 @@ export const turnCourse=[
         '拿 5♠️5🔷 加注，CO 有 29.2% 棄牌，低於剛才把每次被跟注都當成全輸所需的 31.1%。不過，被跟注還有約 3.4% 勝率，偶爾能在河牌補到暗三條。本來估計只要對手繼續就虧 26.5bb，會低估這手牌加注的 EV。'
       ],chart:{label:'CO 在轉牌打 5.35bb 的口袋對，尚未扣掉 BTN 底牌',unit:' 組',colors:'raise',
         rows:['77','88','QQ','KK'].map(hand=>[hand,handCombos(co+'-9c',hand,'R5.35')]),
-        insight:'CO 打小注的 QQ 接近 77 和 88 合計的四倍。找能打掉的對象時，先查高口袋對願不願意放手，往往比只計算一兩組低對的阻擋更有用。'
+        insight:'CO 打小注的 QQ 接近 77 和 88 合計的四倍。找能打掉的對象時，先查 QQ 這類大對子願不願意棄牌，往往比只算自己拿掉幾組小對子更有用。'
       }},
       {title:'拿 QQ 抓詐，跟拿 AK 有哪裡不同？',paragraphs:[
         'CO 拿 Q❤️Q🔷，約 62% 打這筆小注。BTN 拿 5♠️5🔷 有 98% 加到 26.5bb，換成 6🔷6☘️ 也有 98.8% 這麼做。對上前者，QQ 只怕兩張 5。對上後者，剩兩張 Q 能反超。',
@@ -174,7 +174,7 @@ export const turnCourse=[
   {
     id:'turn-redraw',title:'3bet pot 的 9☘️，AA 推八成，88 做成順反而不推？',
     tags:[...threeTags,'順子','阻擋效應'],nodeIds:[clubs,wet+'9c',wet+'-X',wet+'-XB',clubs+'-vs-R2p7',clubPush],
-    focus:'88',spectrum:wet+'9c',focusByNode:{[clubs+'-vs-R2p7']:'AKo',[clubPush]:'AKo'},
+    focus:'88',spectrum:wet+'9c',focusByNode:{[clubs+'-vs-R2p7']:'AKo',[clubPush]:'AKo',[wet+'9c']:'AKo',[wet+'-XB']:'AKo'},
     intro:'30bb，BTN 開到 2.1bb，BB 3b 到 8.2bb，BTN 跟注。翻牌 7🔷6☘️5☘️，BB 過牌跟注 BTN 的 4.5bb。轉牌 9☘️，底池 26.9bb，雙方各剩 17.3bb，BB 再次過牌。',
     question:'拿 88 做成順子，小注、過牌和推各差多少？',
     feedback:'這手牌最常打的其實是 2.7bb。光是拿全下和過牌比，已經少了約 0.267bb，跟小注比則少約 0.315bb。',
@@ -193,11 +193,11 @@ export const turnCourse=[
         rows:suitEquity(wet+'9c','BTN',['AhAd','AhAc']),
         insight:'把 A🔷 換成 A☘️，權益高約 15%。它同時排除對手的 A high 同花，又讓自己有機會在河牌補花。遇上同花順，補到 A high 花仍然不夠。'
       }},
-      {title:'先把 88 亮給大盲看，跟小注和跟全下差多少？',paragraphs:[
+      {title:'先把 88 亮給大盲看，跟小注和跟注全下差多少？',paragraphs:[
         'BTN 打 2.7bb，若 BB 跟注，底池變 32.3bb。暫時當成跟完就攤牌，BB 只要 8.4% 權益。直接推 17.3bb，這個門檻跳到 28.1%。同樣用順子下注拿價值，兩個尺寸讓對手能繼續的區間差很多。',
         '舉例來說，BB 若拿 A☘️K🔷 面對 8❤️8♠️，九張梅花都能贏，另外還有 8🔷 會讓公共牌成順，兩家平分。把平分算半張，合計 9.5 ÷ 44，約 21.6%。對上這組 88，離跟注全下的門檻還差約 6.5%。',
         '用小注時，BB 有理由為補花再跟注一次。對手若把已經成花的牌，混著只有一張 A☘️ 的聽牌一起推回來，88 就得再決定一次要不要跟。這也是只用底池賠率估算小注效果時漏掉的風險。',
-        '把 BTN 的牌換回 A❤️A🔷。大盲的 A☘️K🔷 還有約 23.9% 的權益，改成沒梅花的 A♠️K🔷 只剩約 4.5%。兩手好像都不值得跟全下。可是大盲只看得見自己的牌，還得把 BTN 會推的其他牌也算進去。'
+        '把 BTN 的牌換回 A❤️A🔷。大盲的 A☘️K🔷 還有約 23.9% 的權益，改成沒梅花的 A♠️K🔷 只剩約 4.5%。兩手好像都不值得跟注全下。可是大盲只看得見自己的牌，還得把 BTN 會推的其他牌也算進去。'
       ],chart:{label:'BTN 拿 88，各尺寸相對過牌的 EV 差',unit:'bb',colors:null,
         rows:[['下注 2.7bb','R2.7'],['下注 6.7bb','R6.7'],['全下 17.3bb','RAI']].map(
           ([name,code])=>[name,+gap(clubs,'88',code,'X').toFixed(3)]),
@@ -241,6 +241,7 @@ export const turnCourse=[
   {
     id:'turn-pair-draw',title:'同樣掉 9☘️，98s 多了一對，87s 多了雙頭順，誰想打？',
     tags:[...threeTags,'第二槍','聽牌'],nodeIds:[nine,dry+'9c',dry+'-X',dry+'-XB'],focus:'98s',
+    focusByNode:{[dry+'9c']:'KQs',[dry+'-XB']:'KQs'},
     intro:'30bb，BTN 跟了 BB 加到 8.2bb 的 3b。翻牌 A🔷6♠️2❤️，BB 過牌跟注 BTN 的 4.5bb。轉牌 9☘️，BB 再過牌。87s 多了八張能成順的牌，值得拿來打第二槍嗎？',
     question:'中了一對和多了聽牌，哪一手更值得免費看河牌？',
     feedback:'固定打 6.7bb，98s 比過牌多賺約 0.73bb，87s 卻少賺約 0.19bb。多了八張能成順的河牌，連過牌的價值也一起提高了。',
@@ -288,6 +289,7 @@ export const turnCourse=[
   {
     id:'turn-club',title:'KQs 跟注有 11.57bb，為什麼還有八成棄牌？',
     tags:['轉牌','Chip EV','80bb','LJ','SB','4bet pot','花色'],nodeIds:[paid,sb+'-9c-X',sb+'-9c',sb+'-B'],focus:'KQs',spectrum:sb+'-9c',
+    focusByNode:{[sb+'-9c-X']:'AKs'},
     intro:'80bb，LJ 開池，SB 3bet 到 10.3bb，LJ 回加到 22bb，SB 跟注。翻牌 7🔷6☘️5☘️，小盲過牌，跟了 LJ 的 4.6bb。轉牌 9☘️，小盲再過，LJ 打 13.8bb。',
     question:'SB 拿 KQs 每次都跟注，能不能賺到和逐一挑選花色相同的 EV？',
     feedback:'KQs 這格裡，有一組已經成花，其他三組只有兩張高牌。要求四種花色採取同一個行動，就放棄了依牌力分別決策的好處。',
@@ -312,7 +314,7 @@ export const turnCourse=[
         colors:['fold','call','jam','fold','call','jam'],
         rows:['KQs','AKo'].flatMap(hand=>[['棄牌','F'],['跟注','C'],['全下','RAI']].map(
           ([name,code])=>[hand+' · '+name,pct(paid,a=>a.code===code,hand)])),
-        insight:'整格跟注收益很接近，能繼續的組合卻相差很遠。遇到這種情形，先判斷自己是哪一種花色，再決定值得花多少錢看河牌。'
+        insight:'把不同花色的跟注 EV 平均起來，會看不出哪些組合能跟。面對同樣的 13.8bb，先把成花的 K☘️Q☘️ 和另外三組分開看。'
       }},
       {title:'K high 對上 AA，補到 K 或 Q 都沒用，還能拿到多少？',paragraphs:[
         'LJ 拿 A🔷A☘️ 有 82.4% 打這個尺寸，A❤️A♠️ 則有 41.1%。現在讓 SB 拿 K🔷Q🔷，先對上沒梅花的 AA。三張 K、三張 Q 都贏不了，只有四張 8 可以靠公共牌成順分池。把對手換成帶 A☘️ 的那一組，連 8☘️ 都要輸給同花。',

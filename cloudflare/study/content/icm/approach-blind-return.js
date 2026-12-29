@@ -38,7 +38,7 @@ export const approachBlindReturn=[
     focus:'TT',tags:['ICM','泡沫','BvB','全桌對稱碼量','SB','BB','TT','limp'],
     pressurePreset:{track:'equal',remaining:250,hero:6,villain:7},
     nodeIds:[tens[1],tens[0],...tens.slice(2),'i25-SB','bi25-C-R3-R8.5','bi25-C-R3-R30','bi15-C-R3-R30'],
-    intro:'千人賽剩 250 人，八家都是 30bb。棄牌到你的小盲位置，你拿 T♠️T❤️ 補到 1bb，大盲加到 3bb。底池現在才 5bb，為什麼會想把剩下 29bb 全推進去？',
+    intro:'千人賽剩 250 人，八家都是 30bb。棄牌到小盲，你拿 T♠️T❤️ 補到 1bb，大盲加到 3bb。底池現在才 5bb，為什麼會想把剩下 29bb 全推進去？',
     question:'如果全下把兩張高牌都趕走，等到對方肯跟，TT 還能領先哪些牌？',
     feedback:'先把大盲的 KQo 跟 99 分開看。兩手都願意繼續打 8.5bb，改成 30bb，KQo 全部放棄，99 全部跟。這正是 TT 很希望看到的結果。到了剩 152 人，肯拿這幾對來跟注的組合卻少了。',
     sections:[
@@ -152,7 +152,7 @@ export const approachBlindReturn=[
     focus:'Q8s',tags:['ICM','泡沫','BvB','SB','BB','10bb','Q8s','limp'],
     pressurePreset:{track:'far',remaining:250,hero:6,villain:7},
     nodeIds:[short[1],short[0],...short.slice(2),...prices.slice(0,2),'t9572-BB-limp',...shortSB],
-    intro:'千人賽剩 250 人，前面都棄牌了。你在小盲只有 10bb，拿 Q❤️8❤️ 補到 1bb。大盲有 15bb，直接推到 10bb。如果跟注全下，要用一手 Q high 決定能不能繼續打這場比賽。',
+    intro:'千人賽剩 250 人，棄牌到小盲，你只剩 10bb，拿 Q❤️8❤️ 補到 1bb。大盲有 15bb，直接推到 10bb。如果跟注全下，要用一手 Q high 決定能不能繼續打這場比賽。',
     question:'同一手 Q8s，遇到 2.5bb 多半跟，碰到 4bb 多半推，大盲直接全下又願意跟注。這三個決定怎麼連起來？',
     feedback:'大盲有三種加注尺寸。最小的那一段放了幾乎所有 AA，最大的那一段反而可以找到不少 K 小牌、A 小牌，甚至被 Q8s 壓住的 Q 小牌。先拆開看每個價格在跟誰打。',
     sections:[
@@ -163,7 +163,7 @@ export const approachBlindReturn=[
       ],chart:chart('小盲所有手牌中，先補到 1bb 的比例',()=>byStage(shortSB,id=>rate(id,'C')),
         '光是從純籌碼換成剩 250 人，limp 已從四分之一降到不到百分之一。後面要討論的是這一小段裡的選擇。','call', '%',2)},
       {title:'越大的加注，裡面的牌一定越強嗎？',paragraphs:[
-        '大盲拿 AA，99.97% 只加到 2.5bb。拿 AQo 也幾乎一樣。這些牌加小一點，既能讓較弱的牌跟注，也給了你再推的機會。換 AJo，99.81% 加到 4bb。換 22，六組都直接推到 10bb。',
+        '大盲拿 AA，99.97% 只加到 2.5bb。拿 AQo 也幾乎一樣。只加到 2.5bb，既能讓較弱的牌跟注，也給了你再推的機會。換 AJo，99.81% 加到 4bb。換 22，六組都直接推到 10bb。',
         '把大盲每一手的組數乘上各自使用這個價格的頻率，扣掉 Q8s 擋住的組合，再用兩手打到底的權益加權。大盲放了 AA 的小注，Q8s 對整段的權益反而最高。原因要從其他幾百組牌裡找。',
         'Q8s 在手，大盲加到 2.5bb 的牌約有 274 組，AA 只佔六組。直接推的牌約有 127 組，雖然沒有 AA，對 Q8s 而言卻聚集了不少現在就領先它的 A high 和 K high。只挑每一段最強的牌當代表，很容易看反。'
       ],chart:chart('Q8s 對大盲各加注範圍的估計攤牌權益',()=>prices.map((id,i)=>[
@@ -201,7 +201,7 @@ export const approachBlindReturn=[
     pressurePreset:{track:'equal',remaining:160,hero:6,villain:7},
     nodeIds:[even[3],even[2],even[0],even[1],even[4],'t10237-SB','t11594-SB','t11594-BB-SB',
       'fu-11594-SB-R4.5-R30','bi15-R3.5-R8-R30'],
-    intro:'千人賽剩 160 人，八家都是 30bb。輪到小盲，你拿 5☘️4☘️ 開到 4.5bb，大盲加到 9bb。只要再補 4.5bb 就能看翻牌，為什麼要推剩下的 25.5bb，冒著錢圈前出局的風險？',
+    intro:'千人賽剩 160 人，八家都是 30bb。輪到小盲，你拿 5☘️4☘️ 開到 4.5bb，大盲加到 9bb。只要再補 4.5bb 就能看翻牌，為什麼要推剩下的 25.5bb，冒著在泡沫期出局的風險？',
     question:'如果願意跟大盲打光，那他一開始就推 30bb，54s 會不會也跟注？',
     feedback:'兩個結果剛好相反。大盲加到 9bb，54s 有 99.99% 推回去。大盲直接推，54s 全部棄牌。光看自己願意放進去多少籌碼，很難解釋這兩個決定。',
     sections:[
@@ -351,7 +351,7 @@ export const approachBlindReturn=[
         '只看剩 250 人跟剩 180 人。壓力升高，43s 卻更常反推。風險的方向要跟對手有沒有機會棄牌、哪些牌會先加進來一起看。',null,' 個百分點')},
     ],
     transfer:'如果大盲只用大對子加到 4bb，J5o、87o 全部平跟，還有理由照搬 43s 這次反推嗎？',
-    resolution:'要重算。對手會加注再棄牌的組合變少了，43s 對大對子的權益也比對兩張高牌差。小加的價格雖然沒變，最影響反推的兩個條件都變了。',
+    resolution:'要重算。對手會加注再棄牌的組合變少了，43s 對大對子的權益也比對兩張高牌差。大盲同樣加到 4bb，43s 推回去能讓他棄牌的機會、被跟注時的勝率卻都變了。',
     rule:'短碼遇到非全下 3bet，先算跟了以後翻牌還能打幾次，再看自己推回去能讓誰難以決定。如果對方根本不拿那些牌再加，就要回頭調整第一次開池的邊界。'
   },
   {

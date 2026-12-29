@@ -35,7 +35,7 @@ export const smallNine=answer('small-nine','9c9s',17312,[...small,...button],'SB
     sizes(small,groups.map(([label])=>label),(id,h)=>shareOf(offered(id,'99'),groups.find(([name])=>name===h)[1])),
     '兩張高牌限 T 到 A 之間且點數不同。這裡只列三類，分母包含該尺寸全部開池牌。','%'),
     step('99 的單挑權益幾乎沒變，ATs 卻多一點',[
-      '把所有可能的對手牌加回來。99 對 12bb 開池的單挑權益約 62.81%，對推滿約 62.23%。更常遇到較小口袋對，整段算完仍沒有更高。',
+      '把所有可能的對手牌加回來。99 對 12bb 開池的單挑權益約 62.81%，對推滿約 62.23%。雖然全下裡更常遇到比 99 小的對子，算進其他牌後，99 的 equity 還是沒有提高。',
       '換成 ATs，你想避開的是 AK、AQ 和 AJ。這三手合計從約 12.58% 減到 7.67%。同時你也能壓住 CO 直接推的 KT、QT 和 JT。ATs 對整段的權益從約 58% 增至約 60%。',
     ],'小盲對 CO 兩個尺寸的單挑權益',
     sizes(small,near,share),

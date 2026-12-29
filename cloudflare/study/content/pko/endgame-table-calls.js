@@ -100,7 +100,7 @@ export const nineSwitch=lesson('nine-switch','JhTh',handHistory,
 export const nineSuit=lesson('nine-suit','As9s',handHistory,
   ['HJ','BB','25bb','15bb','跟注全下','A9o','KQs','KQo'],{
   title:'A9s 每次都跟，A9o 幾乎都棄。換一張花色，擋住的牌一樣嗎？',
-  intro:'千人 PKO 最後三桌，你在 HJ 有 25bb，拿 A♠️9♠️ 開到 2bb。CO、按鈕和小盲都棄牌，15bb 的大盲推滿。現在把 9♠️ 換成 9🔷，再看一次這個決定。',
+  intro:'千人 PKO 最後三桌，你在 HJ 有 25bb，拿 A♠️9♠️ 開到 2bb。CO、BTN 和小盲都棄牌，15bb 的大盲推滿。現在把 9♠️ 換成 9🔷，再看一次這個決定。',
   question:'兩手都拿走一張 A 和一張 9。跟注率相差超過 90%，是不是因為同花 A9 會擋掉更多大盲的強牌？',
   feedback:'這一桌大盲會推的每種手牌，對兩手 A9 剩下的組數都一樣。差別出在同一批對手發完五張公牌後，你能分到多少。先把這個結果算清楚，再把 A9 換成 KQ 試一次。',
   bountyStudy:{id:'response-12063-HJ-R15',hand:'A9s',metric:'call'},

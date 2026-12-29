@@ -136,8 +136,8 @@ const cutoffDepth={
         '開池的人若拿 54s，遇到非全下 3bet 還能比較補多少錢、跟了能再贏多少。遇到全下，連看翻牌再決定要不要投下剩餘籌碼的機會都沒有。兩桌直接被打出底池的壓力差在這裡。',
       ],
       chart:chart('只剩 BB，對 CO 的 3bet 怎麼分？',()=>[
-        ['34bb 小加',rate(deepBig,'R8.4')],['34bb 全下',rate(deepBig,'RAI')],
-        ['22bb 小加',rate(middleBig,'R7.35')],['22bb 全下',rate(middleBig,'RAI')],
+        ['34bb 加到 8.4bb',rate(deepBig,'R8.4')],['34bb 全下',rate(deepBig,'RAI')],
+        ['22bb 加到 7.35bb',rate(middleBig,'R7.35')],['22bb 全下',rate(middleBig,'RAI')],
       ],'兩種加注合起來差約 3%。單看全下，卻從大約四十次一次，增加到八次一次。',['raise','jam','raise','jam']),
     },
     {
@@ -181,7 +181,7 @@ const lastOrbit={
   tags:[...tags,'RFI','LJ','CO','BB','2bb','4bb','短碼'],
   focus:'64s',nodeIds:[twoLJ,twoCO,fourCO,fourHigh,isoButton,isoSmall,closeBig],
   focusByNode:{[isoButton]:'A8o',[isoSmall]:'A8o',[closeBig]:'Q4o'},
-  intro:'剩兩個大盲，前面都棄牌，輪到你。這種時候看到 Q4o，可能會覺得至少有一張大牌。換成 64s，靠做順子或同花的機會好像也不錯。只夠推一次，哪一手比較值得？',
+  intro:'剩兩個大盲，棄牌到你。這種時候看到 Q4o，可能會覺得至少有一張大牌。換成 64s，靠做順子或同花的機會好像也不錯。只夠推一次，哪一手比較值得？',
   question:'如果大盲很少棄牌，把最後 2bb 推進去，需要一半的勝率嗎？',
   feedback:'先假設其他人都蓋，只有大盲跟。底池裡另有小盲的 0.5bb 和 1bb 前注。你出 2bb，可以分 5.5bb，拿到約 36.4% 的底池就回本了。',
   sections:[
@@ -204,7 +204,7 @@ const lastOrbit={
         '再找兩桌 CO 4bb，一桌身後是 18、8、16bb，另一桌是 12、14、16bb。比起只換位置，能不能用 2bb 去爭那 2.5bb，對這幾張表的影響還大得多。',
         '但前兩桌的全下率只差一點點，就表示抓一張 2bb 的表到處用，都會拿同樣的牌推嗎？',
       ],
-      chart:chart('前面都棄牌，直接推的比例',()=>[
+      chart:chart('棄牌到 LJ 或 CO，直接推的比例',()=>[
         ['LJ 2bb',rate(twoLJ,'RAI')],['CO 2bb',rate(twoCO,'RAI')],
         ['CO 4bb 甲',rate(fourCO,'RAI')],['CO 4bb 乙',rate(fourHigh,'RAI')],
       ],'兩個 2bb 的情境連身後碼量也有差別。接下來找的是這兩桌換了哪些牌，不能把差異全算在位置上。','jam'),
@@ -265,7 +265,7 @@ const buttonShortBig={
         '第一桌大盲只有 4bb，第二桌大盲已經有足夠籌碼跟注 12bb 全下。把兩桌 BTN 的全下比例畫出來，幾乎看不出差別。連開池也只從約 13% 降到 11%。',
         'SB 的回應剛好可以當對照。第一桌他跟了約 24%。第二桌除了跟，還可以再推到 14bb，兩個選項加起來約 23%。這一關的總防守量接近。',
       ],
-      chart:chart('BTN 12bb，前面都棄牌時的全下率',()=>[
+      chart:chart('棄牌到 BTN，剩 12bb 時的全下率',()=>[
         ['BB 4bb',rate(shortTable,'RAI')],['BB 16bb',rate(longTable,'RAI')],
       ],'這兩個比例告訴你全下要分到多少組牌。接著才要決定，同花連張和口袋對各占多少。','jam'),
     },

@@ -21,11 +21,11 @@ const probe=(b,wider)=>secondShot(lowCards,'LJ',b,aceKing,0,()=>true,5,(r,t)=>{
   return madeCategory(t,r.combo)>(boardPair?1:0);
 });
 
-export const freeRiver=lesson('free-river',lowCards,'AKo','JTo',['兩張高牌','跟著過牌','轉牌下注'],{
+export const freeRiver=lesson('free-river',lowCards,'AKo','JTo',['兩張高牌','check back','轉牌下注'],{
   lead:{board:lowBoards[0]},holding:aceKing,
   title:'AK 打小注少賺 0.045bb，為什麼還要打？',
   intro:'40bb，前兩家棄牌，LJ 開到 2.3bb，HJ 棄。你在 CO 拿 A♠️K🔷 平跟，後面都棄。底池 7.1bb，翻出 9🔷8❤️2❤️，LJ 過牌。',
-  question:'你打 2.3bb，很多比你差的高牌會棄。既然現在手上還有攤牌價值，為什麼不跟著過牌？',
+  question:'你打 2.3bb，很多比你差的高牌會棄。既然現在手上還有攤牌價值，為什麼不 check back？',
   feedback:'先說清楚過牌能換來什麼。你能免費看轉牌。至於能不能免費看河牌，還要等 LJ 再做一次決定。',
   sections:[
     step('翻牌各發一百次，CO 先下注的次數怎麼差了約二十次？',[
@@ -54,9 +54,9 @@ export const freeRiver=lesson('free-river',lowCards,'AKo','JTo',['兩張高牌',
     }),
     '如果現在兩人都能選擇直接攤牌，982 你會省下這一注。但實戰上，你能選的是過牌。','bb'),
     step('把轉牌交還 LJ，過牌的好處還剩多少？',[
-      '改一個條件。你跟著過牌，轉牌 LJ 只要有一對以上或手上兩張紅心，就打 5bb。只有公對不算。你可以跟或棄，沒有下一注。LJ 如果又過牌，兩人也直接攤牌。',
+      '改一個條件。你 check back，轉牌 LJ 只要有一對以上或手上兩張紅心，就打 5bb。只有公對不算。你可以跟或棄，沒有下一注。LJ 如果又過牌，兩人也直接攤牌。',
       '982 你得等到 A 或 K 才能跟。讓對手有這次下注機會，你從原本的約 3.41bb 只拿回約 3.11bb。翻牌先打 2.3bb，被跟也能看完轉河的話，反而能留下約 3.37bb。'
-    ],'從翻牌輪到 CO 算起的期望值。末列再讓 LJ 拿所有 KQ、KJ 和 QJ 打轉牌',
+    ],'從翻牌輪到 CO 算起的 EV。末列再讓 LJ 拿所有 KQ、KJ 和 QJ 打轉牌',
     ()=>lowBoards.flatMap((b,i)=>{
       const x=probe(b,false);
       return [round(x.once+betLow(b).gain,3),x.once,x.twice,probe(b,true).twice].map((v,j)=>[
@@ -79,7 +79,7 @@ export const freeRiver=lesson('free-river',lowCards,'AKo','JTo',['兩張高牌',
         '再試 J♠️T☘️。他在 982 會跟小注，轉 7☘️ 已經成順，你連一張能平分的河牌都沒有。'
       ],'把三種高牌都算成轉牌多出來的下注，仍要逐手看清楚，哪些已經成牌，哪些真能讓 AK 抓到詐唬。')
   ],
-  rule:'拿高牌想免費攤牌，先找出對手會打哪些轉牌，再算你能跟哪些。若只能免費看一張，翻牌小注就算比直接攤牌少賺，也可能比跟著過牌好。',
+  rule:'拿高牌想免費攤牌，先找出對手會打哪些轉牌，再算你能跟哪些。若只能免費看一張，翻牌小注就算比直接攤牌少賺，也可能比 check back 好。',
   transfer:'982 轉 7☘️，碰到 A❤️Q❤️。河牌除了紅心，他還有幾張能贏你？',
   resolution:'還有三張 Q。九張紅心都讓他成花，另外三張 Q 讓他中對。四十四張河牌裡，他贏十二張，你贏三十二張。'
 });
@@ -93,7 +93,7 @@ const fire=(r,b)=>r.category>=2||r.hand.includes('J')||r.hand==='QQ'||hearts(r)|
 const repeat=(r,t)=>madeCategory(t,r.combo)>=2||hearts(r);
 const callTen=(b,h)=>secondShot(jackHigh,'CO',b,h,5,r=>fire(r,b),12,repeat);
 
-export const jackAgain=lesson('jack-again',jackHigh,'KQo','TT',['抓詐唬','阻擋效應','跟第二槍'],{
+export const jackAgain=lesson('jack-again',jackHigh,'KQo','TT',['抓詐','阻擋效應','跟第二槍'],{
   lead:{board:jackBoards[1]},holding:tens[0],
   title:'紅心 T 讓你跟了翻牌，也讓你在第二張 J 出來時棄牌',
   intro:'60bb，你在 LJ 拿 T❤️T♠️ 開到 2.3bb。HJ 棄，CO 平跟，其他人都棄。翻出 J🔷9❤️4❤️，底池 7.1bb。你過牌，CO 打 5bb。',
@@ -153,7 +153,7 @@ export const jackAgain=lesson('jack-again',jackHigh,'KQo','TT',['抓詐唬','阻
         '換成 Q❤️T❤️，多了三張不同花色的 K 和三張不同花色的 8 能成順。這兩手都在聽花，但你分別能贏三十三張和二十七張。'
       ],'這是在你已經跟完翻牌的前提下練轉牌。如果早知道對手會這樣打兩街，兩張黑 T 在翻牌就不該跟。')
   ],
-  rule:'拿紅心抓詐唬，兩街要分開評估。後門花還在，能幫你多贏幾次。等它消失後，少掉幾手可能再打的聽牌，反而會讓你更難跟。',
+  rule:'拿紅心抓詐，兩街要分開評估。後門花還在，能幫你多贏幾次。等它消失後，少掉幾手可能再打的聽牌，反而會讓你更難跟。',
   transfer:'J94 轉 J♠️，你拿兩張黑 T，CO 是 9☘️9♠️。除了兩張 T，另外哪兩張能贏？',
   resolution:'J❤️ 和 J☘️。桌上變成三張 J，你拿 TT 配成 J 滿 T，贏他的 J 滿 9。若他是 J☘️9☘️，發 J 他有四條，發 T 他仍是 J 滿 9，贏你的 T 滿 J。'
 });
@@ -214,7 +214,7 @@ export const oneMorePair=lesson('one-more-pair',sixHigh,'A5s','33',['再加注',
       '632 上換成 4❤️4♠️ 跟，還能多賺約 0.25bb。再加上 4♠️4☘️ 也跟，再加和只跟都虧，翻牌就可以直接棄給 12bb 了。'
     ],'642 多跟 33、632 多跟 44，各增加零、一或兩種花色後，再加到 27bb 值多少？',
     ()=>sixBoards.flatMap((b,i)=>[0,1,2].map(n=>[sixName(i)+'多 '+n+' 種',round(raiseWheel(b,n).raise+2.3,3)])),
-    '這裡指定花色，方便算出改動一組牌會差多少。實戰真正要估的是，他拿這些小口袋對，會加注後再棄多少次。','bb'),
+    '這裡指定花色，方便算出改動一組牌會差多少。實戰真正要估的是，他拿這些小對子，會加注後再棄多少次。','bb'),
     river(['CO','LJ'],'6h4d2c3d',diamondWheel,['6c5c','5c5h','3h3s'],'2d',
       '轉 3🔷，你補成順子，也讓剛跟進來的 33 中暗三條',[
         '碰到 55 或 65，兩人都能用 5 做成 6 高順。九張方塊讓你獨贏，其餘三十五張平分。',

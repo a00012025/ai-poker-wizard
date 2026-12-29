@@ -36,7 +36,7 @@ export const nineNext={
       first.flatMap(id=>[['R2','2bb'],['RAI','全下']].map(([c,label])=>[nodes[id].actor+' '+label,rate(id,c)])),
       '每一列的分母都是輪到該座位第一個入池的所有手牌。HJ 仍有將近 13% 只開 2bb。',['raise','jam','raise','jam'])},
     {title:'遇上大 A 的組數變多，機會卻變小',paragraphs:[
-      '先拿掉你的 A♠️9♠️，按每手牌會推多少來數。只算 AA 和 AT 以上的 A，LJ 有約 12.5 組，HJ 卻有約 30 組。聽起來 HJ 的全下更容易讓你輸踢腳？',
+      '先拿掉你的 A♠️9♠️。兩家拿 AA 和 ATs 到 AKs 都只開到 2bb。LJ 直接推的大 A 只有 AJo 和 AQo，合計約 12.5 組。HJ 多了 ATo 和一部分 AKo，合計約 30 組。這樣碰到 HJ 全下，中 A 更容易輸踢腳嗎？',
       '再把分母放回去。LJ 約 42 組裡有 12.5 組，將近三成。HJ 約 129 組裡有 30 組，只占約 23%。連最小的三種口袋對，HJ 就多推了十一組以上。'
     ],chart:chart('拿掉 A9s，兩個全下範圍裡大 A 和小對各有幾組？',()=>
       first.flatMap(id=>[[undefined,'全部'],[high,'AA、AT+'],[low,'22 至 44']].map(([hands,label])=>
@@ -66,7 +66,7 @@ export const nineNext={
       '若 HJ 開到 2bb，CO 拿 A9s 約 43% 跟，其餘加到 5bb。等到 CO 棄、輪到 BTN，卻幾乎每次加到 18bb。剛才 HJ 先推 14bb，你大多只跟。對方只放 2bb 時，現在換你能逼他棄牌。'
     ],chart:chart('兩位短碼只開到 2bb，後面的人拿 A9s 會平跟或推多少？',()=>
       min.flatMap((id,i)=>[['C','跟'],[jam(id),'推']].map(([c,s])=>[replies[i].replace('-',' 開，')+' '+s,rate(id,c,'A9s')])),
-      '左邊是開池者，右邊是做決定的人。沒列出的小 3bet，在 HJ 開池、CO 回應時占了 57.30%。',min.flatMap(()=>['call','jam']))},
+      '左邊是開池位置，右邊是回應位置。HJ 開池、CO 拿 A9s 時，圖裡沒列的 57.30% 都加到 5bb。',min.flatMap(()=>['call','jam']))},
     {title:'把 A9s 換成 KJs，CO 還跟得起嗎？',paragraphs:[
       '再讓 HJ 推 14bb。CO 這次拿 K♠️J♠️，跟注比棄牌少約 0.089bb，原解每次都棄。讓 CO 棄牌，BTN 拿同一手跟反而能多約 0.042bb。',
       'BTN 這次還有將近四分之三推到 18bb。只跟和推的 EV 差不到 0.001bb，真正值得記的是哪個位置會打。'
@@ -97,7 +97,7 @@ export const kingStack={
   sections:[
     {title:'先找出自己到底要放幾個大盲',paragraphs:[
       '第二桌 CO 推 17bb，你有 23bb，兩盲 11、26bb。要跟只要 17bb，還可以推 23bb 讓大盲跟滿。KQo 只跟比棄少約 0.049bb，推也差不多。',
-      '第三桌 CO 有 32bb，小盲 23bb 是身後最多的，所以 CO 加到 23bb 就是有效全下。你只有 14bb，大盲 11bb。第四桌 CO 有 16bb，加到 14bb 才能讓小盲打光。你有 12bb，大盲只剩 4bb。',
+      '第三桌 CO 有 32bb，小盲 23bb 是身後最多的，所以 CO 加到 23bb 就能讓後面每個人面對全下。你只有 14bb，大盲 11bb。第四桌 CO 有 16bb，加到 14bb 才能讓小盲打光。你有 12bb，大盲只剩 4bb。',
       '這兩桌你各跟 14、12bb 就打光，原解 KQo 都幾乎每次跟。第一桌跟棄只差約 0.0005bb，那個 56% 先當作兩種打法都行。'
     ],chart:chart('四桌依實際跟注額排序，KQo 只跟比棄牌多多少 EV？',()=>
       tableRows(id=>gap(id,'KQo','C','F')),
@@ -117,7 +117,7 @@ export const kingStack={
     {title:'如果那張 Q 也是黑桃',paragraphs:[
       '拿 K♠️Q♠️，想像 CO 拿 A☘️J🔷，五張公共牌發 9♠️7♠️2❤️5☘️3♠️。你多一個能贏過 A 高牌的黑桃同花。換成 K♠️Q☘️ 就沒了。',
       '實際回到四桌，KQs 只跟都比棄牌多至少 1bb。第二桌也不再需要考慮棄，原解約 44% 跟 17bb、56% 加到 23bb，兩個動作只差約 0.0006bb。'
-    ],chart:chart('放回兩盲，KQs 只跟全下比棄牌多多少 EV？',()=>
+    ],chart:chart('兩盲還沒行動，KQs 跟注 CO 的全下比棄牌多多少 EV？',()=>
       tableRows(id=>gap(id,'KQs','C','F')),
       '第一桌補進 22bb，單是 KQo 換 KQs，跟注就從幾乎打平變成多賺約 1.29bb。','call','bb')},
     {title:'第四桌跟最少，拿 55 卻最怕這桌的對子',paragraphs:[
@@ -164,7 +164,7 @@ const shoveRows=(ids,label)=>ids.flatMap(id=>twoPairs.map(h=>[label(id)+' '+h,ra
 export const jacksMore={
   id:'moved-field-jacks-more',title:'CO 拿 TT 能推 29bb，換成 JJ 卻幾乎只加到 5.5bb？',
   focus:'JJ',holding:'JsJc',tags:[...tags,'LJ','HJ','TT','JJ'],
-  nodeIds:[hero,...middle.filter(id=>id!==hero),...hijack,...outside,...open],
+  nodeIds:[hero,...middle.filter(id=>id!==hero),...hijack,...outside,...open,'course-7992-lj-vs-55','course-7992-lj-vs-29'],
   intro:'前兩家棄牌，LJ 有 29bb，開到 2bb。HJ 棄牌，你在 CO 拿 J♠️J☘️，有 32bb。身後 BTN 和兩盲各有 14、23、11bb。',
   question:'你知道拿 TT 有大約三分之一的機會直接推到 29bb。現在對子大一級，你會更想推，還是更願意讓對方跟進來？',
   feedback:'推 JJ 其實很賺，比推 TT 還多賺約 1.21bb。可是這一桌，JJ 加到 5.5bb 比推又多約 0.20bb。先找出是哪個打法把差距拉開。',
@@ -176,17 +176,18 @@ export const jacksMore={
       twoSizes((h,c)=>rate(hero,c,h)),
       '原解這兩手都不棄。TT 加到 5.5bb 的次數還是比直接推多。',['call','raise','jam','call','raise','jam'])},
     {title:'推大一級的對子，多賺的夠不夠？',paragraphs:[
-      '先把棄牌當零。TT 三種打法都多約 2.45bb，最好和最差只差不到 0.004bb。拿到 JJ，推能賺約 3.66bb，平跟和小 3bet 都能多賺到 3.85bb 左右。',
-      'JJ 相對 TT，推約多 1.21bb，加到 5.5bb 卻多約 1.41bb。真正該比較的是拿同一手 JJ，從小加注改成推，要少賺多少。'
+      '先把棄牌當零。TT 三種打法都多約 2.45bb，最好和最差只差不到 0.004bb。拿到 JJ，推比棄牌多賺約 3.66bb，平跟或加到 5.5bb 都能多賺約 3.85bb。',
+      '把 TT 換成 JJ，直接推的 EV 提高約 1.21bb，加到 5.5bb 卻提高約 1.41bb。兩手牌直接推都能賺錢，但拿 JJ 時，推比加到 5.5bb 少賺了將近 0.20bb。'
     ],chart:chart('固定 CO 和這位 LJ，TT 或 JJ 的各個動作比棄牌多多少 EV？',()=>
       twoSizes((h,c)=>gap(hero,h,c,'F')),
       '從 5.5bb 改成推，TT 多約 0.001bb，JJ 減少約 0.20bb。TT 這點落差可能只是收斂誤差。',['call','raise','jam','call','raise','jam'],'bb')},
     {title:'LJ 有哪些牌，看到 JJ 只剩一張高牌？',paragraphs:[
       '假設 LJ 拿 A❤️J🔷，翻牌 J❤️7♠️2☘️。你拿 T♠️T☘️，已被他的頂對超過。換成 J♠️J☘️，你反而拿到暗三條。翻牌前，這手 AJo 對 TT 有兩張牌高過對子，對 JJ 只剩 A。',
-      '換對手拿 KQo，兩種對子面對的都是兩張高牌，單挑權益幾乎一樣。再試 JTs，只有一張 J 高過 TT，碰到 JJ 更是連一張都沒有。'
+      '換對手拿 KQo，兩種對子面對的都是兩張高牌，單挑權益幾乎一樣。再試 JTs，只有一張 J 高過 TT，碰到 JJ 更是連一張都沒有。',
+      'BTN 和兩盲都棄牌，LJ 拿這三手都不跟 29bb。只加到 5.5bb，你拿 TT，LJ 約有 7.28 組 AJo 平跟。拿 JJ 還有約 3.64 組。JTs 都會跟，但 TT 擋掉兩張 T，JJ 擋掉兩張 J，兩次都只剩兩組。'
     ],chart:chart('如果 LJ 只拿其中一手打到底，TT 和 JJ 各分到幾成？',()=>
       ['AJo','KQo','JTs'].flatMap(v=>twoPairs.map(h=>[h+' 對 '+v,against(open[0],h,'R2',v)])),
-      '這三手都在 LJ 的開池範圍內。圖中依合法花色取平均，還沒假設他會跟哪種 3bet。')},
+      '圖上分別指定 LJ 一手牌，依合法花色取平均。三手跟注的組數不同，不能把三列平均當成對整個範圍的勝率。')},
     {title:'手上有兩張 J，對方的 AJ 也會變少',paragraphs:[
       '把 AJ、KJ、QJ 放一起看，含同花和不同花。這位 LJ 全部用 2bb 開池。你拿 TT，他還有四十八組。換成 JJ，能配上一張 J 的組合只剩二十四組。',
       '同樣算 AT、KT、QT，方向剛好相反。這幾手有些只開一部分，拿 TT 對方能開約二十二組，拿 JJ 卻有約四十三組。不能只看見自己不怕對方中 J，忘了對方更容易拿到 T。'
@@ -208,7 +209,7 @@ export const jacksMore={
       '左邊開池，右邊拿口袋對。換到 BTN 不只少一個人還沒行動，自己也從 32bb 變成 14bb。','jam')},
     {title:'換到第二桌，LJ 一樣有 29bb',paragraphs:[
       '第二桌從 HJ 到 BTN 分別只有 8、17、23bb。LJ 開到 2bb，TT 三家都推，JJ 到了 BTN 也有 77% 推。看看兩桌拿 JJ 的 CO，一位幾乎每次推，一位一次也不推。兩位 LJ 的開池頻率卻只差不到 1%。',
-      '別急著說 23bb 往下，JJ 就該推。第二桌 BTN 推比加到 5bb 只多約 0.001bb。前面 HJ 只有 8bb，卻是連較小的 3bet 都沒有，必須在平跟和全下之間選。'
+      '別急著說 23bb 往下，JJ 就該推。第二桌 BTN 推比加到 5bb 只多約 0.001bb。前面的 HJ 只有 8bb，這組解沒有提供非全下 3bet，想繼續就要在平跟和全下之間選。'
     ],chart:chart('固定 LJ 有 29bb，兩桌各取後面三個位置，拿對子會多常推？',()=>
       backs.flatMap(ids=>shoveRows(ids,id=>nodes[id].actor+' '+nodes[id].depth)),
       '前六列是第二桌，後六列是第一桌，座位旁是自己的籌碼，單位 bb。第二桌 HJ 直接推 8bb，JJ 比平跟多賺約 0.38bb。','jam')},
@@ -217,7 +218,7 @@ export const jacksMore={
       '改成加到 5.5bb，卻能多賺約 11.94bb。一次推太大，少了約 2.15bb。這個差額已經算進其他人可能跟到 5.5bb 或再加注的情況。要算當中有多少來自某一手牌，還得知道拿那手牌的對手後來怎麼打。'
     ],chart:chart('CO 面對 LJ，從加到 5.5bb 改成推到 29bb，EV 怎麼變？',()=>
       [...twoPairs,'AA'].map(h=>[h,gap(hero,h,jam(hero),'R5.5')]),
-      '只看拿這手牌時兩個動作的差。三手裡 AA 推了最賺，也是放棄小 3bet 損失最多的。',null,'bb')}
+      '三手裡直接推的 EV 以 AA 最高，但跟加到 5.5bb 比，直接推少賺最多的也是 AA。',null,'bb')}
   ],
   transfer:'第一桌的 CO 拿 JJ，面對 LJ 開到 2bb。若你想避免直接全下，改平跟會比推差嗎？',
   resolution:'平跟比推還多約 0.19bb。跟加到 5.5bb 比只少約 0.013bb。這三個動作裡，真正需要先改的是每次都推。',

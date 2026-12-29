@@ -4,19 +4,21 @@ import {dealLesson} from '../../lesson-study.js';
 import {pct as frequency} from '../../frequency.js';
 import {jointDeal} from '../../deal-mass.js';
 import {replyEquity} from '../../reply-equity.js';
+import {fixedReply} from './turn-responses.js';
 import {madeCategory} from '../../runout.js';
 import {faces,pct,range,rate,share} from './seated-evidence.js';
 import {blindPrices,callValues,checkedPrice,cutoffFlops,cutoffPrices,delay,pocketAboveSeven,probe,raised,stops} from './ace-four-lines.js';
 
 const [short,deep]=raised;
+const facingLarge=[deep+'-vs-R17p6',deep+'-vs-R26p5'];
 const wheel='5s3s',twoPair='Ad7h',pairDraw='5s4s';
 const player=(id,pos)=>jointDeal(id).find(p=>p.pos===pos);
 const top=(id,pos)=>share(player(id,pos).rows,r=>madeCategory(nodes[id].board,r.combo)>=2);
 const highPrices=[wheel,twoPair];
-const afterRaise=dealLesson(deep,wheel,[short,...blindPrices,...cutoffPrices,...cutoffFlops,probe,delay,stops[1]],{
+const afterRaise=dealLesson(deep,wheel,[short,...blindPrices,...cutoffPrices,...cutoffFlops,probe,delay,stops[1],...facingLarge],{
   id:'ace-four-raise',title:'大盲加到 7.55bb 被跟，轉牌兩對打得比順子還大？',
   tags:['Chip EV','SRP','50bb','80bb','CO','BB','轉牌','過牌加注','53s','A7o','54s'],
-  focusByNode:Object.fromEntries([...cutoffPrices,...cutoffFlops,delay,stops[1]].map(id=>[id,'AJo'])),
+  focusByNode:Object.fromEntries([...cutoffPrices,...cutoffFlops,delay,stops[1],...facingLarge].map(id=>[id,facingLarge.includes(id)?'A7o':'AJo'])),
   intro:'80bb，CO 開到 2.3bb，大盲跟。翻牌 A♠️7🔷2☘️，大盲過牌，CO 打 2bb，大盲加到 7.55bb，CO 跟。轉牌 4❤️，底池 21.2bb。',
   question:'你在大盲，拿 5♠️3♠️ 已經是最大的順子。換成 A🔷7❤️，有什麼理由比剛才打得更大？',
   feedback:'這裡順子約 95% 打 17.6bb，兩對約 90% 打 26.5bb。先看看大盲怎麼拿這兩手牌加到 7.55bb，再把碼量縮到 50bb，這兩手就常常打同一個大小了。',
@@ -52,19 +54,36 @@ const afterRaise=dealLesson(deep,wheel,[short,...blindPrices,...cutoffPrices,...
     {title:'打得更大的 A7，其實還擋到想收費的對象',paragraphs:[
       '固定 5♠️3♠️，CO 手上仍有約 42% 的牌帶 A。換成 A🔷7❤️，因為拿走一張 A，降到約 32%。連對方的 77 都從約 2.60 組剩 0.90 組。前者會少掉一批可能跟注的牌，後者會少掉一批本來贏你的牌。',
       '所以不能說 A7 打大是因為容易遇到頂對。它能遇到的 A 反而更少。回到 EV，A7 打 26.5bb 比 17.6bb 只多約 0.05bb。順子打 17.6bb 比 26.5bb 多約 0.18bb。',
-      '現有解可以看到 CO 跟過翻牌加注的牌，還看不到他面對這兩筆轉牌下注各會留下多少 AK。想驗證他是否願意多跟注一點，下一步要比較的正是兩個價格各自的跟注。'
+      '接下來先換到 CO，把大盲下注 17.6bb 和 26.5bb 的範圍分開。對大盲來說，同一種頂對願意跟注多少，還得加上它有多常直接全下。'
     ],chart:chart('80bb，排除大盲手上的牌後，CO 有多少帶 A？',()=>faces([...highPrices,pairDraw],c=>
       share(range(deep,c),r=>r.key.includes('A'))),
       '同樣一條翻牌路線，指定底牌不同，對手能拿的牌也不同。這裡還沒叫 CO 面對下一筆下注。')},
     {title:'同一手順子，為什麼另一桌卻常常過牌？',paragraphs:[
       '留著大盲的 5♠️3♠️。兩桌都從 80bb 開始，公共牌也一樣。換成 UTG 開 2.3bb，大盲跟，翻牌兩家都過。這一次大盲在 4❤️ 過牌的頻率是 92.6%。剛才加到 7.55bb 的那桌，卻只有 1.6%。',
       '扣掉手上的 5 和 3，UTG 還有約 36% 是 88 到 KK。換成跟過加注的 CO，這段只剩 17%，帶 A 的牌反而從約 29% 增加到 42%。眼前已經有一整批頂對可能願意跟注。',
-      '再看等對手自己打的機會。大盲過牌後，UTG 整體約 54% 會打，CO 只有約 38%。另一邊的 6.1bb 小池可以等對手拿 88 打一筆，這一邊 21.2bb 的池裡有更多 A，自己先往裡放錢的理由也跟著變。位置和前一街的行動一起換了，不能單看一個條件就斷定是它造成全部差距。'
+      '再看等對手自己打的機會。大盲過牌後，UTG 整體約 54% 會打，CO 只有約 38%。底池 6.1bb 的那桌可以等對手拿 88 打一筆。底池 21.2bb 的這桌有更多 Ax，大盲可以主動向這些牌收費。位置和前一街的行動一起換了，不能單看一個條件就斷定是它造成全部差距。'
     ],chart:chart('同樣拿 5♠️3♠️，對手剩下哪兩群牌？',()=>[probe,deep].flatMap((id,i)=>{
       const rows=range(id,wheel),seat=i?'CO':'UTG';
       return [[seat+' 有 A',share(rows,r=>r.key.includes('A'))],
         [seat+' 88 到 KK',share(rows,pocketAboveSeven)]];
-    }),'過牌率差了 91%，最常用的下注和過牌在兩桌卻都只差不到 0.1bb。先學會辨認收費的對象。')}
+    }),'過牌率差了 91%，最常用的下注和過牌在兩桌卻都只差不到 0.1bb。先學會辨認收費的對象。')},
+    {title:'改成 CO 拿 A🔷7❤️，碰上大盲打超池反而更好跟？',paragraphs:[
+      '回到 80bb，CO 這次拿頂兩對。面對 17.6bb，CO 的 A🔷7❤️ 有 70.6% equity。面對 26.5bb 卻有 82.4%。兩種價格都超過 98% 會跟注。',
+      '先扣掉手上的 A 和 7。大盲打 17.6bb，約五次就有一次拿著 53。大盲改打超池，53 只剩不到 0.3%，反而有將近 17% 跟你一樣拿 A7。碰上 53 只有兩張 A 和兩張 7 能反超，碰上 A7 卻每張河牌都平分。',
+      '如果 CO 只拿 K☘️K🔷 呢？A7 和 53 都領先你。面對 17.6bb 還有約 46% 跟注，遇到 26.5bb 卻不再跟。確定對手最強的牌變少之後，還要看多出來的是你能贏的牌、平分的牌，還是照樣輸的牌。',
+    ],chart:chart('CO 拿 A🔷7❤️，大盲下注時還有多少 53 和 A7？',()=>facingLarge.flatMap((id,i)=>{
+      const legal=range(id,twoPair);
+      return ['53','A7'].map(key=>[(i?'26.5bb':'17.6bb')+' · '+key,share(legal,r=>r.key.startsWith(key))]);
+    }),'兩個價格分開算。固定 CO 的底牌，分母是大盲所有能拿到、又會打這個價格的牌。')},
+    {title:'換回大盲拿 A7，CO 的全下裡有多少 AK？',paragraphs:[
+      '還是 A🔷7❤️，現在是大盲拿著這兩張牌打 26.5bb。CO 有約 36% 跟注，只有 2.4% 全下。大盲對上跟注還有 79.4% equity，遇到全下反而有 92.9%。',
+      '拿 AK 的 CO 約 61% 跟注、38% 全下。換成 77，幾乎每次都跟注。把每一手牌全下的頻率乘回去，CO 全下時有 52.5% 是 AK。拿頂兩對碰到 AK 只怕三張 K，遇到 77 卻只剩兩張 A 能贏。',
+      '回到剛才的 5♠️4♠️。CO 拿 A☘️K🔷，大盲這批超池下注裡光是 54 就占約 14%，有九張河牌能反超 AK。換成 CO 拿 77，大盲的 54 卻只剩四張 3 能反超。面對全下，大盲拿 54 約有 99.7% 棄牌。能打掉這手牌，對 AK 的幫助更大。不過，A☘️K🔷 對上大盲願意跟注全下的牌只剩約 12% equity。',
+      '一手 AK 有多常推，跟 CO 推的牌裡多少是 AK，分母不同。這條線很少出現，CO 拿 A☘️K🔷 全下比跟注少賺約 0.21bb，兩種打法的頻率也可能受收斂影響。可以記住的是強牌有時會選擇跟注，不能從加注大小直接推斷對手牌力。',
+    ],chart:chart('大盲 A🔷7❤️ 打 26.5bb，CO 怎麼回應？',()=>{
+      const {call,raise}=fixedReply(facingLarge[1],twoPair);
+      return [['跟注率',pct(call.share)],['對上跟注的 equity',pct(call.equity)],['全下率',pct(raise.share)],['對上全下的 equity',pct(raise.equity)]];
+    },'頻率是 CO 在這個價格下的選擇。兩筆 equity 都站在大盲這邊，分別對上 CO 跟注或全下的牌。',['call',null,'jam',null],'%',0)}
   ],
   transfer:'同樣拿兩張黑桃，如果翻牌是 9♠️8♠️ 走進這次加注，轉牌 4❤️ 也要拿去詐唬嗎？',
   resolution:'這張 4 沒讓 98 聽到順子，連兩張黑桃的機會也沒了。這組 98 在兩桌都全過。80bb 打 17.6bb 的 EV 比過牌少約 2.38bb。翻牌有機會變好的散牌，一張一張看現在還剩哪些出路。',
@@ -128,13 +147,13 @@ const paused=dealLesson(stopped,aceFive,[short,checkedPrice,cutoffPrices[0],blin
     {title:'補 7bb，對整個下注範圍各值多少？',paragraphs:[
       '把對方每組牌打 7bb 的機率放回來，再分別扣掉你手上的兩張牌。76 有約 31% 的攤牌權益，75 約 38%。如果跟完就能攤牌，兩手都高過 7 除以 35.2 的門檻。',
       '實際上，跟完底池 35.2bb，雙方還有 33.15bb。你在大盲要先行動。河牌沒補到，CO 還能用接近一池的籌碼下注。76 的跟注 EV 已經略低於棄牌，75 則多拿約 2.38bb。',
-      '再坐回 CO。A☘️5☘️ 在 50bb 打 7bb 和過牌的 EV 約為 16.02bb、16.23bb。打這筆錢確實能向 75 收到價值，對上其他牌卻未必更有利。尤其這條路很少出現，最高頻的大小也可能受求解收斂程度影響。',
-      '把碼量加到 80bb，翻牌加注到 7.55bb 的行動不變。大盲轉牌過牌的範圍裡，帶 A 的比例從約 28% 增加到 37%。同樣打 7bb 被跟，河牌還多 30bb 可以打。CO 的 A☘️5☘️ 這時過牌約 54%，比 50bb 的 16% 高出不少。這裡只查到 CO 的決策，不能沿用 50bb 時大盲拿 75 的跟注頻率。'
+      '再坐回 CO。A☘️5☘️ 在 50bb 打 7bb 和過牌的 EV 約為 16.02bb、16.23bb。下注確實能向 75 拿價值，對上其他牌卻未必比過牌好。很少走到這個決定，下注頻率也可能受收斂程度影響。',
+      '把碼量加到 80bb，翻牌加注到 7.55bb 的行動不變。大盲轉牌過牌的範圍裡，帶 A 的比例從約 28% 增加到 37%。同樣打 7bb 被跟，河牌還多 30bb 可以打。CO 的 A☘️5☘️ 這時過牌約 54%，比 50bb 的 16% 高出不少。大盲的 75o 從約 99.5% 跟注變成約 84% 跟注，另有約 16% 加到 26.35bb。CO 拿 A☘️5☘️ 被跟注的 equity 也從約 60% 降到 54%。'
     ],chart:chart('大盲跟 7bb 的 EV，比棄牌多多少？',()=>callValues(checkedPrice,[six,five]),
       '跟注後若還有河牌下注，免費攤牌的試算會高估這兩手牌的收益。',null,'bb')}
   ],
   transfer:'換成 80bb，一樣加到 7.55bb 又過牌，CO 拿 A☘️5☘️ 還有多常過？',
-  resolution:'同一組牌從約 16% 過到 54%。80bb 的大盲過牌裡約 37% 含 A，50bb 約 28%。跟完 7bb 的話還會多出 30bb 可以打。這次只看到 CO 的決定，不能沿用剛才大盲拿 75 的回應。',
+  resolution:'同一組牌從約 16% 過到 54%。80bb 的大盲過牌裡約 37% 含 A，50bb 約 28%。跟完 7bb 的話還會多出 30bb 可以打。大盲拿 75o 面對 7bb，這時約有 16% 會加到 26.35bb。',
   rule:'解讀很少出現的過牌，先把先前每個行動的比例乘回去。想判斷某一對能不能跟，用整段下注範圍算，遇到不同頂對再逐手扣掉平分、被壓制的兩對和不能贏的河牌。'
 });
 

@@ -8,7 +8,7 @@ import {rareTen,buttonQueen,thirteen,seventyNine} from './last-price-hundred.js'
 export const lastPriceTopics=[
   {key:fivesPrice.id,list:[fivesPrice,ninePrice,oneHand,nineOff,quarterPrice],
     name:'17bb 到 25bb，剛才加注，現在跟不跟？',
-    summary:'先算兩個盲位的最後底池為什麼差半個大盲，跟著 A9s 和 A9o 走完兩個決定，分清楚哪幾組先加、哪些值得跟全下。'},
+    summary:'先算兩個盲位的最後底池為什麼差半個大盲，跟著 A9s 和 A9o 走完兩個決定，分清楚哪幾組先加、哪些值得跟注全下。'},
   {key:eights.id,list:[eights,jacksPrice,bigQueen,buttonJack],
     name:'30bb 到 40bb，兩個相鄰點數的差別',
     summary:'88 比 99 更常跟，JJ 在盲位的收益相差好幾個大盲。換成 AJo，遇到 14bb 和 40bb 應該算同一筆帳嗎？'},

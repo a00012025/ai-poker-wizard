@@ -5,7 +5,7 @@ import {firstActions} from './field-follow-opening.js';
 
 export const fieldFollowTopics=[
   {key:'pko-field-ten-eight',list:firstActions,
-    name:'錢圈前，誰能開得更寬？',summary:'從 45bb 和 22bb 的 UTG 開始。拿同一手牌，先看身後幾家能讓你出局，再分清哪些開池頻率差很多，棄掉卻沒有太大損失。'},
+    name:'泡沫期，誰能開得更寬？',summary:'從 45bb 和 22bb 的 UTG 開始。拿同一手牌，先看身後幾家能讓你出局，再分清哪些開池頻率差很多，棄掉卻沒有太大損失。'},
   {key:'pko-field-small-six',list:shortActions,
     name:'10bb 的小盲先推，15bb 的大盲怎麼辦？',summary:'同一桌輪流坐在小盲、大盲和開池者的位置。看 66 的推棄怎麼變，再用 55 試算兩個對手全下後的主池和邊池。'},
   {key:'pko-field-queen-five',list:nearActions,

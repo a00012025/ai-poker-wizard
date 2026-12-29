@@ -79,7 +79,7 @@ const suitedTen={
   focus:'ATs',holding:'AsTs',tags:[...tags,'ATs','AJs','3bet jam','跟注全下'],
   pressurePreset,nodeIds:[fourteen,twelve,open,sb,bb,sb+'-R4',sb+'-R14'],
   focusByNode:{[sb]:'AJo',[bb]:'AJo',[sb+'-R4']:'KQo',[sb+'-R14']:'KQo'},
-  intro:'千人賽剩 152 人。前面都棄牌，你在 BTN 拿 A♠️T♠️，12bb 開到 2bb。小盲有 14bb，大盲有 16bb。兩個人都能讓你出局，這裡只看一個盲位全下、另一個棄牌的兩種情況。',
+  intro:'千人賽剩 152 人。棄牌到 BTN，你拿 A♠️T♠️，12bb 開到 2bb。小盲有 14bb，大盲有 16bb。兩個人都能讓你出局，這裡只看一個盲位全下、另一個棄牌的兩種情況。',
   question:'小盲推 14bb，大盲棄牌。另一種情況是小盲棄牌，大盲推到有效 12bb。兩次都要再跟 10bb，哪一次你拿 ATs 比較想跟？',
   feedback:'兩次的底池賠率很接近。對小盲還稍微便宜一點，ATs 卻只跟大盲的全下。先找出兩家是怎麼打 AJo 的，再把手上的 T 換成 J，就比較容易看出原因。',
   transfer:'假設大盲的全下頻率不變，多推一些 AQo、AJo，少推一些弱同花 Kx。拿 ATs 和 AJs，還能跟得一樣寬嗎？',

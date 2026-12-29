@@ -34,8 +34,8 @@ export const queenTen={
       '這桌 CO 的 64bb 是全桌最多，BTN 是最後一位有位置的玩家。換座位時，身後人數與籌碼也會跟著變。','fold')},
     {title:'現在換 K♠️T♠️，同一桌再走一遍',paragraphs:[
       '五個位置都不棄，也都不推。你在 HJ 平跟約 27%，其他都加到 5bb。換成 QTs，平跟差不多，卻一次都不加注。只看平跟的數字，會錯過最大的調整。',
-      '再看 CO 和 BTN。兩家拿 KTs 都只用較小的 3bet。假設你在 CO 加到 7bb，只有 UTG 跟，底池已經有 16.5bb，他只剩 9bb。這一加很容易讓後面一注就打光。'
-    ],chart:chart('把 QTs 換成 KTs，各有多常用較小的 3bet？',()=>
+      '再看 CO 和 BTN。CO 拿 KTs 每次都加到 7bb，BTN 每次都加到 6.5bb。假設你在 CO 加到 7bb，只有 UTG 跟，底池已經有 16.5bb，他只剩 9bb。這一加很容易讓後面一注就打光。'
+    ],chart:chart('從 QTs 換成 KTs，各位置拿 KTs 有多常做非全下 3bet？',()=>
       across(weak,id=>rate(id,raise(id),'KTs')),
       '加注總額依座位順序是 6、5、5、7、6.5bb。每家只跟同一桌的自己比較，對手都只開到 2bb。','raise')},
     {title:'一張 K 擋掉七組，Q 也一樣',paragraphs:[
@@ -54,14 +54,14 @@ export const queenTen={
     {title:'真正要避免的是把 HJ 的 QTs 也加到 5bb',paragraphs:[
       'HJ 拿 QTs，平跟和棄牌只差約 0.001bb，加到 5bb 就會少賺約 0.118bb。KTs 加到 5bb 比棄牌多約 0.054bb，和只跟 2bb 很接近。',
       '到了 CO，拿 QTs 加到 7bb 或平跟都能賺約 0.122bb。拿 KTs 就不同了，加到 7bb 比跟注多約 0.043bb。兩手牌同樣不棄，差別在你願不願意把底池做大。'
-    ],chart:chart('只看 HJ、CO、BTN，兩手牌用較小的 3bet 比棄牌多賺多少？',()=>
+    ],chart:chart('HJ、CO、BTN 拿這兩手做非全下 3bet，各比棄牌多賺多少？',()=>
       weak.slice(2).flatMap(id=>['QTs','KTs'].map(h=>[nodes[id].actor+' '+h,gap(id,h,raise(id),'F')])),
       '最後兩列在 BTN，兩手都是加到 6.5bb。KTs 平跟原本約賺 0.317bb，加注還能多賺約 0.080bb。','raise','bb')},
     {title:'八家都在 28bb 以上，平跟開始變得常見',paragraphs:[
       '換一張同樣平均 40bb 的桌子，UTG 有 37bb，還是開到 2bb。你能換坐的五個位置各有 43、31、46、49、34bb，兩盲有 28、52bb。',
       '這次五家拿 QTs 都不用棄。兩次都坐 HJ，平跟從大約三成變成接近每次。假設後面都棄，前一桌兩人跟完最多再打 14bb，現在能再打 35bb。'
     ],chart:chart('UTG 37bb 開到 2bb，QTs 有多常平跟？',()=>
-      callQueen(utg[0]),'這桌沒跟的 QTs 都改用較小的 3bet。LJ 約有 16% 加到 5.5bb，是這五家中最高的。','call')},
+      callQueen(utg[0]),'這桌 QTs 除了平跟，其餘全做非全下 3bet。LJ 約有 16% 加到 5.5bb，是這五家中最高的。','call')},
     {title:'UTG 已經有 58bb，還有誰要棄？',paragraphs:[
       '把第一桌的籌碼重新分配。讓 UTG 和 UTG+1 交換 16 和 58bb，其他幾家也換座。這次只有 UTG+1 拿 QTs 仍會大量棄牌，跟注不到 4%。',
       '你在 UTG+1 有 16bb，跟完只剩 14bb，還有六家能再加注。就算 UTG 很深，你也不能跟他多贏幾十個 bb。'
@@ -114,7 +114,7 @@ export const tensBehind={
     ],chart:chart('LJ 拿 99，直接推和加到 5bb 各佔多少？',()=>
       ['推','加到 5'].flatMap(l=>middle.map(id=>[nodes[id].depth+'bb '+l,rate(id,l==='推'?jam(id):'R5','99')])),
       '每兩列依序是 22bb 和 28bb 的 LJ。各桌沒有加注的 99 都平跟。',['jam','jam','raise','raise'])},
-    {title:'換到 CO，還能把較小的 3bet 直接改成推嗎？',paragraphs:[
+    {title:'換到 CO，從加到 7bb 改成直接推，會少賺多少？',paragraphs:[
       '回到 TT，把你換到兩桌都有 64bb 的 CO。這兩次都能加到 7bb。第一桌 UTG+1 還能跟到 58bb，第二桌他最多只能跟到 16bb，但後面 BTN 仍能跟到 52bb。',
       '第一桌加到 7bb 比推多賺約 0.985bb，第二桌也多賺約 0.174bb。和 LJ 比起來，籌碼越多，你在這兩個例子越不能隨便把小一點的 3bet 換成全下。'
     ],chart:chart('CO 拿 64bb 的 TT，加到 7bb 和推各比棄牌多賺多少？',()=>
@@ -122,12 +122,12 @@ export const tensBehind={
       '第一桌全下是 58bb，第二桌全下是 52bb。兩桌都沒有人能和 CO 打滿 64bb。',['raise','jam','raise','jam'],'bb')},
     {title:'再試一桌，沒有誰少於 28bb',paragraphs:[
       '第三桌一樣平均 40bb。UTG+1 有 43bb，開到 2bb。LJ、HJ、CO 和 BTN 依序有 31、46、49、34bb，兩盲各有 28、52bb。',
-      '這次四個位置幾乎都只選跟注或較小的 3bet。特別看 HJ，有 46bb，加到 6bb 比推多賺約 0.405bb。跟注卻只比加到 6bb 多賺約 0.001bb。'
-    ],chart:chart('UTG+1 有 43bb，TT 用較小 3bet 的頻率',()=>
+      '這次四個位置幾乎都只選平跟或非全下 3bet。特別看 HJ，有 46bb，加到 6bb 比推多賺約 0.405bb。跟注卻只比加到 6bb 多賺約 0.001bb。'
+    ],chart:chart('UTG+1 有 43bb，後面各位置拿 TT 有多常做非全下 3bet？',()=>
       across(even,id=>rate(id,raise(id),'TT')),
       '四個位置依序加到 5.5、6、6.5、6bb。BTN 全下約 0.02%，其餘三家沒有全下。','raise')}
   ],
   transfer:'第二桌你在 LJ 推 28bb，CO 跟，其他人都棄到 UTG+1。他有 16bb，已經放了 2bb，現在要補多少爭多大的主池？',
   resolution:'補 14bb 爭 50.5bb，約需 27.72% 的主池權益。LJ 和 CO 另外各放 12bb 的邊池和 UTG+1 無關。多一家跟讓主池變大，也讓他得同時打贏兩家才能獨贏主池。',
-  rule:'看推的金額別只看開池的人。先數誰能跟滿，再看改成較小的 3bet 會損失多少 EV。'
+  rule:'看推的金額別只看開池的人。先看誰能跟滿，再比較非全下 3bet 和直接推的 EV。'
 };

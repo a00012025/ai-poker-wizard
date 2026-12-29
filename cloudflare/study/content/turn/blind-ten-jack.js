@@ -22,6 +22,7 @@ const jackTen=dealLesson(openKing,jTen,[openBlank,king,blank,first,first+'-vs-R6
   id:'blind-ten-king-jack-ten',title:'頂對遇到 K，JT 反而從很少全下變成幾乎每次都推？',
   tags:['Chip EV','30bb','SB','BB','盲戰','轉牌','JTo','全下'],
   replyStudy:{id:allKings[1],combo:jTen},
+  focusByNode:{[called]:'K9o',[allKings[0]]:'K9o'},
   intro:'30bb 盲戰。你拿 J♠️T☘️ 在小盲開到 3.5bb，大盲跟注。翻牌 T❤️8🔷7☘️，你打 6bb，他跟。轉牌 K🔷，底池 20bb，兩家各剩 20.5bb。',
   question:'一對 T 從頂對變成第二對。如果轉牌換成 2♠️，手上的牌強了不少。哪一張轉牌更常讓這手 JT 直接全下？',
   feedback:'先講一個前提。翻前拿這組 JT 約有 17% 會直接開池，開池以後，翻牌有約 41% 會打 6bb。現在只看打了 6bb 又被跟注的這一條打法。',
@@ -73,7 +74,7 @@ const jackTen=dealLesson(openKing,jTen,[openBlank,king,blank,first,first+'-vs-R6
     ],'已經乘上對手採取各動作的機會。把同一桌的兩筆加起來，就是 JT 全下的 EV。','bb',['fold','fold','call','call']),
     step('回到同一桌，看看不推能賺多少',[
       '小盲翻前 limp 那桌，過牌也能賺 12.52bb 左右，打半池同樣有 12.52bb。就算全下看起來很好，另外兩種打法都略高一點。',
-      '小盲直接開池那桌，過牌只剩 9.78bb，跟全下一樣。半池則落後約 0.04bb。這次全下才追上過牌。',
+      '小盲直接開池那桌，過牌的 EV 只剩 9.78bb，和直接全下相同。半池則落後約 0.04bb。這次全下才追上過牌。',
       '這些 EV 很接近。求解時的收斂誤差也可能影響動作排序。實戰上比較有用的是看懂，兩桌大盲跟注的牌差很多，自己過牌能賺多少也差很多。單靠這些數字，還無法把每一組牌對過牌 EV 的影響拆開。'
     ],'小盲拿 JT，每個選擇比過牌多賺多少？',()=>[
       ...routes('全下',[king,openKing],id=>gain(id,jTen,'RAI','X',3)),
@@ -95,6 +96,7 @@ const reshove=dealLesson(king,jTen,[blank,called,...matchHalf,...lastCall],{
   id:'blind-ten-ten-reshove',title:'同樣打 10bb 被推回來，JT 的勝率怎麼從 66% 降到 28%？',
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','JTo','跟注全下'],
   replyStudy:{id:matchHalf[1],combo:jTen},
+  focusByNode:{[called]:'K9o',[matchHalf[0]]:'K9o',[matchHalf[1]]:'K9o'},
   intro:'30bb 盲戰。你在小盲拿 J♠️T☘️ limp，跟注大盲加到 3.5bb。翻牌 T❤️8🔷7☘️，你先打 6bb，大盲跟。轉牌 K🔷，你在 20bb 的底池打 10bb，大盲把剩下的 20.5bb 全推了。',
   question:'先想想大盲有哪些牌會走到這裡。如果轉牌換成 2♠️，大盲還是推回來，你會覺得哪一種情況比較好跟？',
   feedback:'兩桌都只要再跟 10.5bb。最容易誤判的地方，是把兩桌全下頻率接近，當成兩次都會碰到差不多的牌。',
@@ -148,7 +150,7 @@ const reshove=dealLesson(king,jTen,[blank,called,...matchHalf,...lastCall],{
     ],'前兩列是 JT，後兩列是 76。同樣兩張轉牌，但大盲能拿到的 JJ 已經不同。'),
     step('核對小盲的最後一次決定',[
       '原解拿 JT 兩次都跟。76 遇到 2♠️ 也跟，遇到 K🔷 卻棄牌。這次勉強跟注，比直接棄牌少賺約 0.30bb。',
-      '如果把一對加卡順都當成同樣的牌來跟，對手推回來時就很容易多跟幾手。先看自己的對子還贏過哪些牌，再看順子補牌有沒有被拿走，最後對照跟注的門檻。'
+      '如果把一對加卡順都當成同樣的牌來跟，對手推回來時就很容易多跟幾手。先看自己的對子還贏過哪些牌，再看能讓你成順的牌還剩幾張，最後對照跟注的門檻。'
     ],'小盲面對全下，跟注 10.5bb 比棄牌多賺多少？',()=>
       afterJam((id,h)=>gain(id,h,'C','F',3)),
       '這次直接從小盲的原解讀出跟注和棄牌的 EV。','bb','call')

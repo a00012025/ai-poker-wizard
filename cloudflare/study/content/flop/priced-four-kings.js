@@ -24,7 +24,7 @@ const oneKing=priced('one-king',one,[kingBtn,kingCo],{
     {title:'先找出兩桌各自少見的動作',paragraphs:[
       '第一桌，BTN 拿 AA 跟完翻前的 21bb，六組都在。CO 打 11.1bb 很常見，約占全部手牌的 81%。',
       '第二桌的關鍵在你先過牌。CO 整體過牌率只有 1.08%，拿 AA 過牌約 1.28%。你拿六組 AA 加到 21bb，翻牌過牌後只剩 0.077 組。',
-      'BTN 看到你過牌，約 84% 跟著過牌，13.83% 打 4.45bb。我們要研究的是這個少見的場景。回到翻牌第一次行動，你拿 AA 更常自己打 11.1bb。'
+      'BTN 看到你過牌，約 84% check back，13.83% 打 4.45bb。我們要研究的是這個少見的場景。回到翻牌第一次行動，你拿 AA 更常自己打 11.1bb。'
     ],chart:chart('CO 拿 AA 是先打，還是等 BTN 下注？',()=>[
       ['整體先打 11.1',rate(before(kingBtn),'R11.1')],['AA 先打 11.1',rate(before(kingBtn),'R11.1','AA')],
       ['整體過牌',rate(before(kingBtn),'X')],['AA 過牌',rate(before(kingBtn),'X','AA')]],
@@ -73,7 +73,7 @@ const aceOrQueen=priced('ace-or-queen',aceQueen[0],[kingSb,kingLj],{
       '桌上的三張 K 已經用了紅心、方塊、梅花。要拿同花 AK，只剩 A♠️K♠️。這組牌到了 LJ 手裡，能先加到 22bb，看到你過牌再打出 4.6bb，折合約 0.32 組。',
       '反而 K♠️Q♠️ 沒有走到 LJ 這一注。LJ 打小注的 KQ 全都是不同花。你拿黑桃 Q，這批牌一手也擋不到。拿方塊 Q，剛好少一手 K♠️Q🔷。',
       '現在把自己移到 LJ。小盲先打 4.6bb 的牌裡，A♠️K♠️ 消失了，K♠️Q♠️ 卻有約 0.43 組。你想拿哪張黑桃，就跟著對調了。'
-    ],chart:mass('對手打 4.6bb 時，兩種 AQ 分別留下哪一組同花大牌？',()=>spadeRows((id,h)=>
+    ],chart:mass('對手打 4.6bb 時，你的 AQ 擋掉黑桃 AK，還是黑桃 KQ？',()=>spadeRows((id,h)=>
       left(id,h,r=>r.combo===(id===kingSb?'AsKs':'KsQs'))),
       '前兩列只看 LJ 的黑桃 AK。後兩列只看小盲的黑桃 KQ。零組的地方，是你拿走了對手需要的那張黑桃。')},
     {title:'還有那些不同花的 AK',paragraphs:[
@@ -83,7 +83,7 @@ const aceOrQueen=priced('ace-or-queen',aceQueen[0],[kingSb,kingLj],{
     ],chart:chart('你的位置和花色，讓對方的四條占這一注多少？',()=>spadeRows((id,h)=>pct(fraction(id,h,quads))),
       '分母已經扣掉你的兩張底牌。前兩列是小盲過牌後遇到下注，後兩列是 LJ 遇到小盲直接領打。')},
     {title:'三張 K 配上 AQ，哪些牌還贏得了？',paragraphs:[
-      '拿 AQ，任何口袋對現在都有葫蘆贏你。可是轉牌如果是一張 A，你也有了葫蘆。只要對手是 TT 之類的小口袋對，現在輪到他追牌。',
+      '翻牌 KKK，對手只要拿一手口袋對，就已經有葫蘆。轉牌發 A，AQ 反而用三張 K 配兩張 A 領先 TT。河牌就算再發 T，對方也贏不了。只有河牌發最後一張 K，兩家才能用桌上的四條 K 和 A 踢腳平分。',
       '若轉牌發最後一張 K，兩家都用桌上四條。你用 A 當踢腳，對方的 TT 只能用一張 T。遇到另一手 AQ 則兩家都用 A 平分。',
       '發完所有轉河，你在小盲拿黑桃 A 有 38.64% 權益，拿黑桃 Q 只有 34.04%。當你坐在 LJ，順序倒過來。這還包含你擋掉的 AA、QQ 和其他手牌，不能只從四條比例直接相減。'
     ],chart:chart('假設不再下注，兩種 AQ 各能分到多少底池？',()=>spadeRows(eq),

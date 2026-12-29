@@ -13,7 +13,7 @@ const queens=finalHand('five-queen','QsTd',[five,ten,back,raise,short],[...tags,
   sections:[
     step('加到 2.5bb 時，74o 比 QTo 多了快十組',[
       '大盲拿 74o 原本可以過牌，這桌卻有約 99.66% 會加到 2.5bb。QTo 也有十二種花色組合，只有約 1.89 組走到這一步。AA 則是六組全在。',
-      '小盲看到 2.5bb，約 6.52% 會加到 5bb，約 19.36% 直接推。現在先看他選了前者。這時大盲的決定，不能拿整張起手牌表當分母。'
+      '小盲看到 2.5bb，約 6.52% 會加到 5bb，約 19.36% 直接推。現在先看他選了前者。這時大盲的決定，不能拿整個手牌範圍當分母。'
     ],'小盲補盲，大盲先加到 2.5bb 的加權組數',
     rows([five],['大盲'],small,reached),
     '每一列只反映大盲前一次的選擇，沒有再乘小盲加到 5bb 的機率。',combos),
@@ -52,7 +52,7 @@ const queens=finalHand('five-queen','QsTd',[five,ten,back,raise,short],[...tags,
   ],
   transfer:'小盲加到 5bb，你只跟，翻牌他把剩下的 5bb 全推。你要補幾成底池？',
   resolution:'翻牌底池 11bb，他推 5bb 後有 16bb。你補 5bb，跟完共 21bb，約占最後底池的 23.81%。能不能跟還要看翻牌和他這時願意推的牌。',
-  rule:'先算前一次加注留下了幾組，再把對手加小和全下分開看。對手還有決定時，不能把他目前的牌都當成會跟到底。'
+  rule:'先算前一次加注留下了幾組，再把小盲加到 5bb 和直接全下分開看。對手還有決定時，不能把他目前的牌都當成會跟到底。'
 });
 
 const deep='f17142-SB',start='ft-17142-SB-BB-C',again='return-17142-SB-C-R3';
@@ -102,7 +102,7 @@ const jacks=finalHand('six-jack','JsTd',[six,seventeen,again,start,deep],[...tag
       '這裡能確定的是同桌跟或棄的 EV。若想知道差了多少是決賽桌的名次壓力，還要把另外六家棄牌的影響和賞金分開，不能把 45.63% 減掉 40% 就當成名次壓力的影響。'
     ],'大盲補 14bb 減掉棄牌的獎金 EV',
     rows([seventeen],['大盲'],bigger,gain('C')),
-    '主動推的牌和能跟全下的牌各有理由。JTo 在兩種情況下的差距最明顯。',ev,'call'),
+    '主動推的牌和能跟注全下的牌各有理由。JTo 在兩種情況下的差距最明顯。',ev,'call'),
   ],
   transfer:'小盲加到 6bb，你拿 JTo 推到 17bb。他棄牌，你最後有多少籌碼？',
   resolution:'你原有 17bb，贏來小盲放的 6bb 和 1bb 前注，最後有 24bb。自己的籌碼只拿回一次，沒有淘汰任何人。',

@@ -23,7 +23,7 @@ export const bountyOpen=[
     aim:'固定八個座位的籌碼，拆開籌碼 EV、名次獎金和淘汰賞金下的開池選擇',
     nodeIds:[hj,co,'s17657-HJ','s17657-CO','i25a-HJ','i25a-CO',vsHJ,vsCO],
     bountyStudy:{id:hj,hand:'54s',metric:'raise'},
-    intro:'千人賽剩 250 人，前面都棄牌。你在 HJ，還有 38bb，左邊依序是 CO 24bb、BTN 32bb、小盲 36bb、大盲 34bb。你拿到 5☘️4☘️。換到下一個位子，你能少過一家，但籌碼也只剩 24bb。',
+    intro:'千人賽剩 250 人，棄牌到 HJ，你還有 38bb，左邊依序是 CO 24bb、BTN 32bb、小盲 36bb、大盲 34bb。你拿到 5☘️4☘️。換到下一個位子，你能少過一家，但籌碼也只剩 24bb。',
     question:'兩家都只開到 2bb，哪個位置比較容易把這兩張小牌放進範圍？',
     feedback:'這桌的 PKO 解在 HJ 拿 54s 開池，換到 CO 就放棄。先把兩張牌蓋住看整段牌，再回來找 54s。這樣才知道它跟著大部分的牌一起移動，還是同花連張有特別的待遇。',
     sections:[

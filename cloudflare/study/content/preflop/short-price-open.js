@@ -52,7 +52,7 @@ export const aceNine=lesson('ace-nine','Ad9d',[buttons[3],...buttons,...opens,..
     step('改成 12bb，還是同一個分界嗎？',[
       '12bb 兩桌也都開到 2bb，BTN 拿 A9s 對 UTG+1 平跟比推多 0.067bb，對 HJ 推比跟多 0.086bb。原來這兩個座位的分界還在。',
       '把 9 換成 8，對 HJ 在 12bb 和 14bb 都更想平跟，但分別只多 0.004、0.012bb。這些小差距比剛才 A9s 的決定輕得多，沒必要把同一套動作硬套到所有同花 A。',
-    ],'BTN 在 12bb 和 14bb 拿 A9s，全下減平跟的 EV',()=>[lower,[buttons[1],buttons[3]]].flatMap((ids,i)=>
+    ],'12bb 和 14bb，BTN 拿 A9s 直接推比平跟多賺多少？',()=>[lower,[buttons[1],buttons[3]]].flatMap((ids,i)=>
       ids.map((id,j)=>[(i?'14bb ':'12bb ')+seat[j],gap(id,'A9s','RAI','C')])),
     '這次直接比較推和跟。正值偏向全下，負值偏向平跟。'),
   ],

@@ -19,7 +19,7 @@ function blindPairs(){
     tags:['30bb','SB','BB','BvB','limp','隔離加注','高疊牌面','低疊牌面'],
     focusByNode:{[second]:'Q9s',['limp-'+queen]:'Q9s',['c30-SB-'+jack]:'A8o',['c30-SB-'+queen]:'AQo',
       [first+'-vs-R2']:'AKo',[second+'-vs-R2']:'AKo'},
-    intro:'30bb，前面都棄牌，輪到小盲。SB 補到 1bb，BB 加到 3.5bb，SB 跟。底池 8bb，後手各 26.5bb。翻牌 J❤️8❤️8🔷，SB 拿 9♠️8♠️ 已經有三條，這手約八成會先打 2bb。',
+    intro:'30bb，棄牌到小盲，他補到 1bb，BB 加到 3.5bb，SB 跟。底池 8bb，後手各 26.5bb。翻牌 J❤️8❤️8🔷，SB 拿 9♠️8♠️ 已經有三條，這手約八成會先打 2bb。',
     question:'如果改成 Q❤️Q🔷6❤️，SB 拿 Q♠️9♠️，也有三條，牌面也有兩張紅心，還想領打嗎？',
     feedback:'這次只有約 3% 會打。要理解差距，回到翻前，看看 BB 拿哪些牌隔離加注，哪些牌會過牌看翻牌。',
     sections:[

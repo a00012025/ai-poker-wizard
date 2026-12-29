@@ -15,7 +15,7 @@ export const bountyEqualBlinds={
   slug:'equal-blinds',focus:'AJo',
   tags:['BvB','對稱碼量','200 人賽','剩 33 人','泡沫期','20bb','30bb','SB','BB','AJo','A9o','44','77'],
   title:'同樣 20bb，為什麼一般賽的小盲反而推得比 PKO 多？',
-  aim:'從大盲願意拿哪些牌跟注全下，回頭找小盲想推、想加小和願意 limp 的牌',
+  aim:'從大盲願意跟注全下的牌，推導小盲怎麼分配全下、開池和 limp 的範圍',
   nodeIds:['k3226-SB','t3295-SB','c20-SB',...facingTwenty,...thirty,'k3226-BB-limp','k3226-BB-SB'],
   bountyStudy:{id:'k3226-SB',hand:'AJo',metric:'jam'},
   intro:'200 人的比賽剩 33 人，前面六家都棄牌。你在小盲有 20bb，拿 A♠️J❤️。大盲也有 20bb。一般賽這手直接推，換到累進賞金賽（PKO），卻有將近九成只 limp 或加到 3bb。',
@@ -73,7 +73,7 @@ export const bountyEqualBlinds={
       ],
       chart:chart('全桌 30bb，小盲先 limp 的比例',
         ()=>thirty.map((id,i)=>[formats[i],rate(id,'C')]),
-        '兩份比賽都很少直接推，limp 卻相差 30% 多。差別還藏在小加注和棄牌。','call')
+        '兩份比賽都很少直接推，limp 卻相差 30% 多。還要對照兩人各有多常選擇非全下加注和棄牌。','call')
     },
     {
       title:'對稱碼量能互相淘汰，能領的錢也一樣嗎？',

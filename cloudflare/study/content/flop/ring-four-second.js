@@ -22,7 +22,7 @@ export const queens=aces.lesson('queens','QQ','KK',{
       '面對 16bb，LJ 拿 QQ 有約 56% 只跟，其餘全下。對著跟注和全下的 EV 看，差距只有 0.002bb，可能有收斂誤差。複盤不需要為了偶爾多推一次傷腦筋。',
       '再看 UTG+1。拿 KK 六組都加到 16bb。拿 JJ 面對你的 3bet，約四分之一跟注，其餘直接全下。再往下看 TT，反而有 3.33 組加到 16bb。',
       '同樣是開池以後再加注，16bb 和全下留下的口袋對差很多。現在你坐在 LJ，翻牌發了三張 A，要抓出願意跟你打一個大底池的較小葫蘆，先把 JJ 劃掉。'
-    ],chart:mass('翻出三張 A，UTG+1 剩下哪些大口袋對',()=>['KK','QQ','JJ','TT'].map(h=>[h,aces.open.n(has(h))]),
+    ],chart:mass('翻出三張 A，UTG+1 剩下哪些大對子',()=>['KK','QQ','JJ','TT'].map(h=>[h,aces.open.n(has(h))]),
       '先不扣你的 QQ，單看加到 16bb 的牌。TT 比 QQ 多，KK 又比 TT 多。')},
     {title:'誰有最後一張黑桃 A？',paragraphs:[
       '只剩 A♠️ 一張。AKs 原本四種花色，只能留黑桃這一種。AKo 則要用 A♠️ 配另外三種花色的 K，按走到 16bb 的比例加權，這三種合起來只剩 0.45 組。',

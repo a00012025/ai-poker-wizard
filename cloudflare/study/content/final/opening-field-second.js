@@ -29,7 +29,7 @@ export const leaveOne=opener('leave-one','6s6d',leaveOneTables,['ChipEV','短碼
     ],'原本六組 66 裡直接推的比例',()=>series(leaveOneTables,'66','jam'),
       '第二桌剩下的部分很小。第一桌剩下的 28.99% 都在 7bb，沒有一組拿去開到 2bb。','jam'),
     panel('留一個大盲真的比較值嗎？',[
-      '第一桌相對棄牌，開到 2bb 多 0.01078，開到 7bb 多 0.02751，推 8bb 多 0.03434。單位是解裡的獎金期望 GTOW EV。',
+      '第一桌相對棄牌，開到 2bb 多 0.01078，開到 7bb 多 0.02751，推 8bb 多 0.03434。單位是解裡的獎金 EV。',
       '表上同時使用兩個較大的價格，但推比 7bb 還多約 0.00683。只看到它留了 1bb，不能解讀成保住那個盲注更有利，也不能假定遇到再加注就會棄。',
     ],'66 最好的加注比棄牌多多少？',()=>series(leaveOneTables,'66','ev'),
       '兩張 14bb 都是負值。15bb 和 16bb 的差距則貼近零，偶爾才開到 2bb。','ev'),
@@ -82,7 +82,7 @@ export const fourMoves=opener('four-moves','Ah8d',fourMovesTables,['ChipEV','A2s
       '換 A❤️2❤️。你還是減少 AA 和 AK，還能在 3、4、5 做成順子。不過，翻出一對 A 時，連對手的 A3 也可能贏你。',
       '這兩桌的順序反轉。大盲 16bb 每次開到 2bb，大盲 4bb 就連一次都不開。後者如果只跟 2bb，翻牌也只剩 2bb 可以再贏。',
     ],'同花 A2 的總開池比例',()=>series(fourMovesTables,'A2s'),
-      '第一桌 A2s 開到 2bb 比棄牌多 0.00205 GTOW EV，第二桌反而少 0.00554。獎金期望的差也換了方向。'),
+      '第一桌 A2s 開到 2bb 比棄牌多 0.00205 GTOW EV，第二桌反而少 0.00554。獎金 EV 的差也換了方向。'),
     panel('弱一點的踢腳能不能留？',[
       '拿 A7o，保持不同花，只把 8 降到 7。第一桌連 1% 都不到，第二桌仍然全開。',
       '再看 27bb 對 18bb，A8o 和剛才的 A2s 都全開，這次 A7o 卻剩四成出頭。能淘汰全桌，不表示每個踢腳都值得用。',
@@ -125,7 +125,7 @@ export const threeQueens=opener('three-queens','QsJd',threeQueensTables,['ChipEV
     panel('把兩張大牌換成同花連張',[
       'T♠️9♠️ 在 J、8、3 聽雙頭順，來 Q 或 7 都能成順。Q♠️J🔷 在同一張翻牌則有頂對，面對更強的 J 得留意踢腳。',
       '17bb 的大盲平跟 2bb 後只剩 15bb，45bb 的大盲跟完，你也還有 33bb。後一桌多了空間，有機會讓同花連張做成大牌後多贏一些。',
-      '再挑兩桌看同花連牌和不同花大牌的開池頻率。UTG+1 有 43bb、大盲 52bb 時，T9s 約開 94%，QJo 只開 13%。換成自己 35bb、大盲 17bb，QJo 約開 83%，T9s 全部棄牌。第一桌兩手開池和棄牌的 EV 都差不到 0.001，精確比例可能受求解精度影響。',
+      '再挑兩桌看同花連張和 offsuit broadway 的開池頻率。UTG+1 有 43bb、大盲 52bb 時，T9s 約開 94%，QJo 只開 13%。換成自己 35bb、大盲 17bb，QJo 約開 83%，T9s 全部棄牌。第一桌兩手開池和棄牌的 EV 都差不到 0.001，精確比例可能受求解精度影響。',
     ],'T9s 在同樣九桌的開池率',()=>series(threeQueensTables,'T9s'),
       '不用把翻牌假設當作兩桌實際發生的結果。看最後一桌，T9s 超過九成、QJo 不到兩成，這才是要檢查的差異。'),
     panel('只算籌碼會先選哪一手？',[
@@ -134,7 +134,7 @@ export const threeQueens=opener('three-queens','QsJd',threeQueensTables,['ChipEV
     ],'拿掉獎金後 QJo 的開池比例',()=>series(threeQueensTables,'QJo','enter',true),
       '35bb 對 17bb 原本也幾乎全開，換到決賽桌仍能保留大部分。桌上籌碼分布比自己多出的 3bb 更值得看。'),
     panel('把放棄 QJo 的損失換成數字',[
-      '假設每桌都拿 QJo 棄牌，最佳加注比棄牌多多少？圖上各自以該桌的 GTOW EV 為單位。正值才代表你錯過獎金期望。',
+      '假設每桌都拿 QJo 棄牌，最佳加注比棄牌多多少？圖上各自以該桌的 GTOW EV 為單位。正值才代表你錯過獎金 EV。',
       '三張 35bb 加注和棄牌都差不到 0.0001，頻率差雖大，卻很難從一次決策分出輸贏。到 41bb 對 30bb，全開才伴隨較明顯的正值。',
     ],'QJo 最佳加注減掉棄牌',()=>series(threeQueensTables,'QJo','ev'),
       '40bb 對 50bb 則是負值。第一家棄牌後，身後六家有五家還比你深，最深有 160bb。','ev'),
@@ -142,11 +142,11 @@ export const threeQueens=opener('three-queens','QsJd',threeQueensTables,['ChipEV
       'QJo 各減少三組 QQ、JJ，KTo 改為各減三組 KK、TT。K 和 T 仍可一起做順子，卻要在翻牌遇到合適的中高張。',
       '41bb 和 43bb 看起來只差兩個大盲，前一桌 KTo 幾乎全開，後一桌卻全部棄牌。剛才的 QJo 也跟著退，T9s 卻上升。',
     ],'KTo 的開池比例',()=>series(threeQueensTables,'KTo'),
-      '三張 35bb 仍然是大盲 17bb 那桌最常開。把同一類不同花大牌放在一起看，再和同花連張比較。'),
+      '三張 35bb 仍然是大盲 17bb 那桌最常開。把同一類 offsuit broadway 放在一起看，再和同花連張比較。'),
   ],
   transfer:'43bb 對 52bb，QJo 和 T9s 選哪個？把大盲換成 17bb、自己 35bb 後，答案還一樣嗎？',
   resolution:'前一桌 T9s 約開 94%，QJo 只開 13%。後一桌就換成 QJo 開約 83%，T9s 全棄。',
-  rule:'先數身後深碼，再比較各手牌靠阻擋、成對或做順取勝的機會。別把混合比例理解成期望值的高低。',
+  rule:'先數身後深碼，再比較各手牌靠阻擋、成對或做順取勝的機會。別把混合比例理解成 EV 的高低。',
 });
 
 
@@ -161,7 +161,7 @@ const jackOrKingTables=[
 export const jackOrKing=opener('jack-or-king','Jc9c',jackOrKingTables,['ChipEV','KTo','55','風險溢價'],{
   title:'兩張 58bb 的桌，J9s 還能開，為什麼 KTo 一次也不開？',
   intro:'千人一般賽決賽桌剩八人。UTG 放棄，你在第二家拿 J☘️9☘️。從 50bb 的兩桌開始看，到了 58bb，你身後的最大籌碼一次在 CO，另一次在 BTN。',
-  question:'一個是 64bb 的 CO，一個是 82bb 的按鈕。你願意同樣頻繁地開到 2bb 嗎？',
+  question:'一個是 64bb 的 CO，一個是 82bb 的 BTN。你願意同樣頻繁地開到 2bb 嗎？',
   feedback:'兩次都是混合，J9s 大約從八成半降到四成多。若拿 KTo，變化更徹底，從全開降到全棄。先看看被跟之後誰有位置。',
   sections:[
     panel('先找出左手還有哪些深碼',[
@@ -185,7 +185,7 @@ export const jackOrKing=opener('jack-or-king','Jc9c',jackOrKingTables,['ChipEV',
     ],'你對 LJ 打光的 RP',()=>series(jackOrKingTables,'LJ','risk'),
       '61bb 這桌從對大盲約 4%，換到對 LJ 變成約 20%。','risk'),
     panel('別忘了還有六組 55',[
-      '同花 J9 翻出 T、8、3 就能聽雙頭順。55 已有攤牌價值，也能中暗三條。這兩手都不擋大口袋對。',
+      '同花 J9 翻出 T、8、3 就能聽雙頭順。55 已有攤牌價值，也能中暗三條。這兩手都不擋大對子。',
       '第二個 58bb 仍留過半 55。到 61bb 對 21bb，55 和 J9s 全部棄牌，KTo 幾乎全開。到 66bb，身後最高只有大盲的 62bb，55 和 J9s 都回來了。',
     ],'55 的開池比例',()=>series(jackOrKingTables,'55'),
       '同樣是深碼，有沒有一位能讓自己出局的玩家尚未行動，對這兩手尤其值得先查。'),

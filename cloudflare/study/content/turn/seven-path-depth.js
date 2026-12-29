@@ -51,6 +51,7 @@ export const sevenDepth=[
   scene('depth-pair',bets[1],'Kh5d',[bets[0],bets[2],short,'xx-9c-X',deep],['20bb','50bb','底對','抓詐'],{
     title:'底對跟注率從 99% 降到 19%，50bb 仍跟注會虧多少？',
     holding:'Kh5d',
+    focusByNode:{[short]:'QJo','xx-9c-X':'QJo',[deep]:'QJo'},
     intro:'30bb，BTN 開到 2.1bb，你在 BB 拿 K❤️5🔷 跟注。翻牌 7🔷6☘️5☘️ 雙方過牌，轉牌 9☘️ 你再過，BTN 對 5.7bb 打 1.9bb。換到 20bb 和 50bb，BTN 分別開到 2bb 和 2.3bb。走同一條線到轉牌，這次他對 5.5bb 打 1.8bb，對 6.1bb 打 2bb。',
     question:'三桌都接近三分之一池。若你在 20bb 會跟，另外兩桌也照跟，哪一桌犯錯的代價最大？',
     feedback:'20bb 約 99% 跟，50bb 只剩約 19%。但把三桌都簡化成跟注，這一手少拿的 EV 幾乎量不到。比起混合頻率，漏看一張 K☘️ 嚴重得多。',
@@ -82,6 +83,7 @@ export const sevenDepth=[
   }),
   scene('depth-bluff',short,'AhKs',[deep,bets[0],bets[2]],['50bb','delayed c-bet','高牌'],{
     title:'兩張高牌和一手同花，為什麼 20bb 到 50bb 換人下注？',
+    focusByNode:{[bets[0]]:'J5o',[bets[2]]:'J5o'},
     intro:'BTN 對 BB，20bb 開到 2bb，50bb 開到 2.3bb。BB 跟注。翻牌 7🔷6☘️5☘️ 雙方過牌，轉牌 9☘️，BB 再過。你在 BTN，考慮對 5.5bb 打 1.8bb，或在深碼那桌對 6.1bb 打 2bb。',
     question:'你拿 A❤️K♠️，現在最想打走大盲哪一手底對？換拿 J☘️T☘️，會希望同一手牌留下來嗎？',
     feedback:'20bb，BTN 拿 A❤️K♠️ 約八成打 1.8bb，拿 J☘️T☘️ 很少下注。到了 50bb，很少下注的換成這組 AK，J☘️T☘️ 反而約四成打 2bb。先分開看兩桌會遇到哪些牌，再看它們會不會跟。',

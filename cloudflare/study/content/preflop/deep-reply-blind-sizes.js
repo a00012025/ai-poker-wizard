@@ -53,7 +53,7 @@ const queen={
     ],chart:chart('小盲拿 AQs，UTG+1 有幾組牌走這兩條路？',()=>[...high,'其他牌'].flatMap(h=>
       [small[2],shoved[2]].map((id,i)=>[h+(i?' 推 100':' 加到 23'),
         h==='其他牌'?part(range(id,'AQs'),k=>!high.includes(k)):weight(id,'AQs',h)])),
-    '先扣小盲的兩張牌，再乘上各手的加注比例。加到 23bb 的有十七種起手牌，推 100bb 的只有三種。',['raise','jam','raise','jam','raise','jam','raise','jam'],' 組')},
+    '先扣小盲的兩張牌，再乘上各手的加注比例。加到 23bb 的有十七種手牌，推 100bb 的只有三種。',['raise','jam','raise','jam','raise','jam','raise','jam'],' 組')},
     {title:'要是他連 AA 都不推，還能跟注全下嗎？',paragraphs:[
       '換個走法。你加到 11bb，大盲棄牌，UTG+1 直接推 100bb。底池是他的 100bb、你的 11bb、大盲和 ante 各 1bb。你要補 89bb 爭 202bb，打平需要 44.06%。小盲的 0.5bb 早已算在 11bb 裡。',
       '把剛才那三手分開看。你拿 AQs，對上其中最有希望的 KK 也只分得到約 32%。即使 AA 全部改成只加到 23bb，剩下的牌怎麼調整比例，平均還是過不了 44%。',
@@ -128,7 +128,7 @@ const ten={
       '到了 100bb，你先加到 11bb，他加到 23bb。這次還可以再加到 40bb。ATs 有 80% 平跟、11% 加到 40bb、9% 棄牌，直接推的比例降到零。',
       '如果翻牌兩家都只中一對 A，你靠 T 踢腳能贏誰？60bb 加到 19.4bb 的牌裡，沒有一手 A 配 9 或更小的牌。80bb 加到 21.2bb 時多了 A8s、A7s、A5s、A4s。扣掉你的 A，合計約 0.204 組。到了 100bb，這四手裡只剩 A5s、A4s 會加到 23bb，合計卻有 0.42 組。只數牌名，會把兩次的多寡看反。',
       '兩次平跟都只比棄牌多 0.007bb。真正拉開的是推到底，100bb 那次推比平跟少約 1.20bb。要是只記得 ATs 適合拿來推，換了籌碼很容易推得太多。',
-    ],chart:chart('面對小 4bet，ATs 推到底和平跟的 EV 差多少？',perStack(small,id=>gap(id,'ATs','RAI','C')),
+    ],chart:chart('面對非全下 4bet，ATs 反推比跟注多賺多少？',perStack(small,id=>gap(id,'ATs','RAI','C')),
     '依序面對 19.4bb、21.2bb、23bb。這次以平跟當基準，負數表示推不如跟。',null,'bb')},
     {title:'要是他先推，兩手都該棄',paragraphs:[
       '回到 60bb。現在 UTG+1 省去 19.4bb 這一步，直接推。你已經放了 9.7bb，一樣要多放 50.3bb。差別是這次沒有人還能被你打到棄牌。',
@@ -231,7 +231,7 @@ const six={
     ],chart:chart('跟到 11bb 比棄牌多贏幾個大盲？',()=>{
       const {cost,final}=priceToContinue(nodes[hundred]);
       return connectors.flatMap(h=>[[h+' 過牌到底',+(final*range(hundred,h).eq-cost).toFixed(3)],[h+' 原解跟注',call(hundred,h)]]);
-    },'第一列用未四捨五入的攤牌權益試算，第二列用原解的跟注 EV 減棄牌 EV。每一手都這樣比。',null,'bb')},
+    },'每手牌的第一列用尚未四捨五入的攤牌權益試算，第二列看原解裡跟注比棄牌多賺多少。',null,'bb')},
     {title:'K♠️9♠️ 中了頂對，還能贏小盲的哪些 K？',paragraphs:[
       '先扣掉你手上的 K♠️9♠️。小盲剩下九組 AKo，其中 68% 加到 11bb，約有 6.12 組。再加上三組 AKs，光是 AK 就有 9.12 組。',
       '把 KQ、KJ、KT 也算進去，踢腳比你大的 K 合計約 17.39 組。比你小的只有 K8s、K7s、K6s，合計約 1.46 組。你還沒看到翻牌，就知道將來一起中 K 得小心。',

@@ -55,7 +55,7 @@ export const biggerAce=reply('bigger-ace','AsJd',covered,['BTN','BB','32bb','34b
   sections:[
     {title:'四次大盲都還能先加到 8bb',paragraphs:[
       '固定八個位置從 UTG 開始依序有 22、26、28、38、24、32、36、34bb。每桌都是 BTN 開 2bb，小盲棄，大盲可以棄牌、平跟、加到 8bb 或推到 32bb。',
-      '先看泡沫前的 180 人，再換成進錢圈後的 100、50、24 人。大盲第一桌只推 1.38%，另外三次都超過 4%。小的再加注一直都在，別把直接推當成大盲全部的強牌。'
+      '先看泡沫前的 180 人，再換成進圈後的 100、50、24 人。大盲第一桌只推 1.38%，另外三次都超過 4%。小的再加注一直都在，別把直接推當成大盲全部的強牌。'
     ],chart:chart('面對 BTN 的 2bb，大盲推到 32bb 的比例',()=>across(covered,x=>frequency(x)),
       '這一手只看大盲選擇全下的那一部分。你在這裡棄牌，和面對 8bb 要不要再跟 6bb，是兩個問題。','jam')},
     {title:'你拿 AJo，每次都要再跟 30bb',paragraphs:[
@@ -86,7 +86,7 @@ export const biggerAce=reply('bigger-ace','AsJd',covered,['BTN','BB','32bb','34b
   ],
   transfer:'回到剩 180 人，若你拿 ATo 也有約 55.86% 權益，略高於 AJo，可以放心跟了嗎？',
   resolution:'ATo 也是只跟 0.01%，跟注少 0.26003。換到 AQo 才是每次都跟。這一桌真正危險的，是拿超過五成的攤牌權益直接當成跟注許可。',
-  rule:'先把對手拿來推的牌找出來，尤其是仍然能用小尺寸加注的強牌。最後比較同一桌跟與棄的獎金 EV，別只看過沒過五成。'
+  rule:'先看對手把哪些強牌留在非全下 3bet 的範圍裡，再算自己對他全下範圍的勝率。最後比較同一桌跟注和棄牌的獎金 EV，別只看攤牌勝率有沒有超過五成。'
 });
 
 export const twoKings=reply('two-kings','KsTs',equal,['對稱碼量','30bb','BTN','BB','KJs','KQs'],{

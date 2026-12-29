@@ -40,7 +40,7 @@ export const tenThree=opener('ten-three','Ts3s',tenThreeTables,['ChipEV','盲戰
       '7bb 對 9bb 加到 2bb 略低於棄牌，原解仍然混合使用。14bb 對 7bb 則連直接推都比棄牌多約 0.152 GTOW EV。','fold'),
     panel('只算籌碼，T3s 還會棄牌嗎？',[
       '五張桌換成 Chip EV 解，小盲拿 T3s 都會入池。先看 8bb 對 16bb，兩種解都可以補盲、加到 2bb 或全下。把獎金考慮進來，小盲就每次都棄牌。',
-      '4bb 那桌的籌碼解另有補盲與加到 2bb。11bb 的小加注也從 2.5bb 變成 2bb。這兩列同時換了選項，不適合用來單獨估計名次影響。',
+      '4bb 那桌的籌碼解另有補盲與加到 2bb。11bb 的開池尺寸也從 2.5bb 變成 2bb。這兩列同時換了選項，不適合用來單獨估計名次影響。',
     ],'只算籌碼，T3s 棄牌比例',()=>series(tenThreeTables,'T3s','fold',true),
       '這張圖只問會不會棄牌。零次棄牌可能先補盲，並非一定推。','fold'),
   ],
@@ -146,7 +146,7 @@ export const tenFour=opener('ten-four','Td4s',tenFourTables,['ChipEV','盲戰','
     ],'T4o 最佳入池選擇減掉棄牌',()=>series(tenFourTables,'T4o','ev'),
       '26bb 對 17bb 那桌只有約 5% 願意玩，最佳選擇和棄牌只差約 0.00001。比較時記得同時看價格。','ev'),
   ],
-  transfer:'80bb 對 50bb，前面六位把籌碼換座，按鈕不動。T4o 的補盲比例有必要大改嗎？',
+  transfer:'80bb 對 50bb，前面六位把籌碼換座，BTN 不動。T4o 的補盲比例有必要大改嗎？',
   resolution:'兩次都約 98%，先保留這個做法。大盲改為 25bb、你變成 88bb 而且能開到 2.5bb，才要換成常加注。',
   rule:'先把只換已棄牌座位的兩桌並排，再看有效籌碼和加注尺寸一起改變的桌。不要把三件事混在一起歸因。',
 });

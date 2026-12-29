@@ -50,7 +50,7 @@ const sixes=scene('oop_field','sixes',ace,six,[third(ace),king,third(king)],{
     ],'這手 66 在 K72 上的下注頻率，大約是 A72 的兩倍。','raise')},
     {title:'BTN 翻前平跟，有哪些 A 高牌跟著進來？',paragraphs:[
       '假設你坐 BTN，面對最前位開池，拿 AQs 想加注還是跟注？加注可以讓兩個盲位少進來，但 UTG 再加一次，很多原本被 AQ 壓住的 AJ、AT 可能已經棄牌了。',
-      '平跟有位置，也保留對手的弱 A。代價是兩個盲位都還沒說話，可能補進來或再加注。這組解裡，連 AKo 都有一半以上平跟。AKs 則全部加注。',
+      '平跟有位置，也保留對手的弱 A。代價是兩個盲位都還沒行動，可能補進來或再加注。這組解裡，連 AKo 都有一半以上平跟。AKs 則全部加注。',
       '所以 A high 牌面雖然對 UTG 有利，BTN 平跟範圍裡還有 AQ、AJ。換到 K high 牌面，AK 依然是頂對，AQ、AJ 卻一起變成沒中對的兩張高牌。'
     ],chart:chart('80bb，BTN 拿到這手牌，面對 UTG 平跟的頻率',()=>['AKs','AKo','AQs','AJs','KQs'].map(h=>
       [h,pct('d80-UTG-BTN-2',a=>a.code==='C',h)]),

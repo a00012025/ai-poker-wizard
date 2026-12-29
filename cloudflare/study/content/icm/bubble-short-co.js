@@ -30,7 +30,7 @@ const nineteen={
   id:'bubble-two-nineteens',title:'一樣開 19%，為什麼 UTG 有 98s，CO 卻換成 A9o？',
   tags:[...tags,'UTG','30bb','A9o','98s','RFI','範圍建構'],
   nodeIds:[short,utg,chip,'c30-BB-UTG'],focusByNode:{'c30-BB-UTG':'AJo'},focus:'A9o',holding:'As9d',pressurePreset:pressure(),
-  intro:'全桌 30bb，只算 Chip EV，UTG 開約 19%，A9o 全部棄牌。換到千人賽剩 152 人，你在 CO 只剩 4bb，前面都棄牌。這桌你也有約 19% 的牌會入池。拿到 A♠️9🔷 呢？',
+  intro:'全桌 30bb，只算 Chip EV，UTG 開約 19%，A9o 全部棄牌。換到千人賽剩 152 人，棄牌到 CO，你只剩 4bb。這桌你也有約 19% 的牌會入池。拿到 A♠️9🔷 呢？',
   question:'兩個範圍差不多大，能不能把之前記得的 UTG 開池表拿出來用？',
   feedback:'這次 A9o 每次都推。假如你照著那張 UTG 的表，除了會棄掉 A9o，還會把 98s 推出去。這兩個錯誤，哪一個比較嚴重？',
   transfer:'如果你已經記住 4bb 的 CO 要推哪些不同花的 A，能不能把 K 也照著同樣的踢腳往下推？',
@@ -40,7 +40,7 @@ const nineteen={
     {title:'兩張表各有約 252 組，重疊幾組？',openingOverlap:contrast,paragraphs:[
       '第一桌 UTG 開到 2.1bb，第二桌 CO 推 4bb。把兩張表裡的 AA 放在一起，兩邊都是六組。換成 A9o，UTG 是零組，CO 有十二組。',
       '遇到混合打法，就只算重疊的部分。譬如 55 在 UTG 六組都開，到了 CO 幾乎全部棄牌。這手能算在兩邊的，連 0.01 組都不到。',
-      '把 169 種起手牌一格一格比完，兩邊重疊約 190 組。每一邊單獨多開的部分都有六十多組。光看 19%，你會以為自己已經記得這個範圍，實際上有將近四分之一的組合要換掉。'
+      '把 169 種手牌一格一格比完，兩邊重疊約 190 組。每一邊單獨多開的部分都有六十多組。光看 19%，你會以為自己已經記得這個範圍，實際上有將近四分之一的組合要換掉。'
     ]},
     {title:'CO 多開的六十多組，全部都是 Ax',paragraphs:[
       '先看不同花的 A。UTG 從 ATo 開始，ATo、AJo、AQo、AKo 四種各十二組，共 48 組。CO 除了這四手，A9o、A8o、A7o 也都會推。光是這三格就多了 36 組。',
@@ -92,7 +92,7 @@ const steal={
   tags:[...tags,'棄牌率','阻擋效應','98s','A9o','55','66','BTN','SB','BB'],
   nodeIds:[short,...behind,chip,...chipBehind],focus:'A9o',holding:deal.A9o,
   focusByNode:{[btn]:'AJo',[sb]:'A9o',[bb]:'A2o'},pressurePreset:pressure(),
-  intro:'千人賽剩 152 人，你在 CO 有 4bb，BTN 12bb、小盲 14bb、大盲 16bb。前面都棄牌，輪到你，你拿 A♠️9🔷。這桌 CO 的 A9o 每次都推，98s 每次都棄牌。這次來看你推了以後，後面三家各會拿什麼跟注。',
+  intro:'千人賽剩 152 人，你在 CO 有 4bb，BTN 12bb、小盲 14bb、大盲 16bb。棄牌到你，手上是 A♠️9🔷。這桌 CO 的 A9o 每次都推，98s 每次都棄牌。這次來看你推了以後，後面三家各會拿什麼跟注。',
   question:'假如你擔心被比較大的 A 跟注，拿 98s 去推，至少兩張牌都有機會反超。這樣想有什麼問題？',
   feedback:'遇到 BTN 的平跟範圍，你想得沒錯。問題是整桌有三個人可以跟。你有多常遇到 BTN？又有多常只剩你跟大盲單挑？',
   transfer:'如果實戰中 BTN 很緊，連 AJo 都不想跟，是否就可以放心用 98s 推？',
@@ -131,7 +131,7 @@ const steal={
     ],chart:chart('身後三家全部棄牌的機會',()=>examples.flatMap(h=>[
       [h+' · Chip EV',round(100*folds(h,chipBehind)[2])],[h+' · 泡沫前',round(100*folds(h)[2])]]),
       '兩桌 CO 都只剩 4bb。兩次估算都使用該桌身後三家的回應，沒有把泡沫前的棄牌率套到 Chip EV。','fold')},
-    {title:'拿到小口袋對，也能用同樣的方式判斷嗎？',paragraphs:[
+    {title:'拿到小對子，也能用同樣的方式判斷嗎？',paragraphs:[
       '換成 55 和 66，這次兩手都沒有 A。你拿 55 推，約 44% 的時候能直接拿走底池。換成 66，只多了不到 0.5%。再看大盲跟注以後的情況。',
       '大盲拿 55 和 66 都會跟。你拿 55，還有六組 66 會壓制你。改拿 66，變成對方有六組 55 明顯落後。大盲拿 A6o 時，發一張 6 就有機會反超你的 55。你拿 66，這張 6 反而會讓你中 set。',
       '55 全下跟棄牌的獎金 EV 相差不到 0.002，66 全下卻多約 0.084。這兩手的分界，從三家的棄牌率很難看出來。下次遇到類似的短碼決策，記得再問一次，最常跟你的那個人會拿哪些牌跟？'

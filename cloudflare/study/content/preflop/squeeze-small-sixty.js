@@ -67,7 +67,7 @@ export const twoJacks=lesson('two-jacks','QsJs',middle,['KJs','UTG+1','LJ','CO']
     {title:'先看這次有沒有平跟',paragraphs:[
       '這六桌都有。前面兩家各出 2.3bb，你在小盲補 1.8bb，底池先到 8.9bb，大盲還能跟注或加注。若你推 60bb，要再投入 59.5bb。',
       '先固定 UTG+1 開池，分別換 HJ、CO、BTN 跟，三桌 QJs 都不推。改成 LJ 開池，HJ 跟的時候 QJs 有 64% 推，CO 跟就每次推。前五桌都能加到 10.3bb。',
-      '最後一桌另外看。換成 HJ 開、CO 跟，原解的擠壓大小變成 10.4bb。QJs 還是每次推，這次推和加到 10.4bb 的 EV 差距拉得更大。'
+      '最後一桌另外看。換成 HJ 開、CO 跟，原解的擠壓大小變成 10.4bb。QJs 還是每次推，這次推和加到 10.4bb 的 EV 相差更多。'
     ],chart:chart('左邊開池，右邊跟注，小盲的 QJs 有多常推 60bb？',()=>rows(middle,({id})=>rate(id,'RAI','QJs')),
       '想只換開池者，可以先比兩次 HJ 跟，再比前兩次 CO 跟。這兩組對照都能加到 10.3bb。','jam')},
     {title:'同樣是每次推，最後兩桌差得多嗎？',paragraphs:[

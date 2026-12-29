@@ -28,7 +28,7 @@ export const closeKingEight=answer('close-king-eight','Ks8d',17530,four,null,'ca
   feedback:'前兩次都跟，最後一次棄牌。最容易看錯的是，最後一次你對上大盲加注的牌，單挑權益反而最高。',
   sections:[
     step('先確認 K8o 會不會開到 2bb',[
-      '原桌從 UTG 到大盲是 50、18、22、24、16、12、14、4bb。你坐 CO 拿 K8o，十二組裡約有 3.37 組開到 2bb。換你坐 BTN，前面都棄牌，這手十二組都開到 2bb。',
+      '原桌從 UTG 到大盲是 50、18、22、24、16、12、14、4bb。你坐 CO 拿 K8o，十二組裡約有 3.37 組開到 2bb。換你坐 BTN，棄牌到你，這手十二組都開到 2bb。',
       '另一桌從 UTG 到大盲是 24、18、22、50、4、12、14、16bb。短碼已經在 CO 棄牌，你在 BTN 仍有 12bb，K8o 約有 8.64 組開到 2bb。以下只問這些已經開到 2bb 的牌該怎麼辦。',
     ],'大盲還沒行動，三次各有幾組開到 2bb？',
     choose(opening,seats,first,open),

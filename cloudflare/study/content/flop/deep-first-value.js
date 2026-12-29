@@ -17,7 +17,7 @@ const smallSet=first('threes',early,threes,[...early.map(checked),...early.map(i
   focusByNode:{'c80-UTG+1':'A2s','c80-HJ':'A2s',...Object.fromEntries(early.map(id=>[checked(id),'A2s']))},
   sections:[
     step('拿到最小的暗三條，對誰比較不想先打？',[
-      '你拿 3❤️3🔷，面對 UTG+1 過牌的 EV 約 19.49bb，先打 2bb 約 18.47bb。這裡是兩個動作的期望值相差一個大盲左右。這手牌其實還有 0.1% 會領打，小到不適合拿來安排固定打法。',
+      '你拿 3❤️3🔷，面對 UTG+1 過牌的 EV 約 19.49bb，先打 2bb 約 18.47bb。這裡是兩個動作的 EV 相差一個大盲左右。這手牌其實還有 0.1% 會領打，小到不適合拿來安排固定打法。',
       '換 HJ，過牌還有 19.36bb，先打卻升到 18.86bb，兩者的差距少了一半左右。改拿 6♠️6❤️，這個方向仍然一樣。兩桌都能先打，原解卻很少這麼做。'
     ],'A63，大盲拿兩種暗三條，過牌比先打 2bb 多賺多少？',()=>subjects(early,[threes,'6s6h'],opener,penalty),
     '每一列都在大盲還沒行動時比較。極低頻的領打可能受收斂誤差影響。',null,'bb'),

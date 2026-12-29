@@ -161,7 +161,7 @@ const five={
   tags:[...tags,'3bet','4bet jam','54s','87o','T4s','Q5o'],pressurePreset,
   focus:'54s',holding:'5h4h',nodeIds:[min,raised,open,iso,overFive],
   focusByNode:{[raised]:'Q5o',[open]:'T4s',[iso]:'87o',[overFive]:'Q5o'},
-  intro:'千人賽剩 152 人，前面都棄牌。你在小盲有 14bb，拿 5❤️4❤️ 加到 2.5bb。16bb 的大盲再加到 5bb。你記得這手牌本來常補盲，但這次已經加注了，還能跟 2.5bb 看翻牌嗎？',
+  intro:'千人賽剩 152 人，棄牌到小盲，你有 14bb，拿 5❤️4❤️ 加到 2.5bb。16bb 的大盲再加到 5bb。你記得這手牌本來常補盲，但這次已經加注了，還能跟 2.5bb 看翻牌嗎？',
   question:'換成 T❤️4❤️，多一張高牌，對上大盲整段再加注範圍的勝率也差不多。兩手都能跟嗎？',
   feedback:'54s 大多直接推到 14bb，T4s 每次棄牌。其實你拿 54s 只跟也比棄牌好。要看懂這個決定，先把大盲的 5bb 拆開，比較哪幾手牌最有可能讓你在全下後吃虧。',
   transfer:'回到補盲那條路。大盲加到 3bb，54s 還會直接推嗎？',

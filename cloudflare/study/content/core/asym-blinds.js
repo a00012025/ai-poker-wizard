@@ -11,9 +11,9 @@ const blindLimp={
   title:'SB 先 limp，T9s 遇到 2.5bb 和 4bb 為什麼換打法？',
   aim:'比較 10、17、34bb BvB，把小盲 limp、面對加注再推，以及大盲過牌的價值串起來',
   tags:[...tags,'SB','BB','BvB','Limp','10bb','17bb','34bb'],
-  focus:'T9s',nodeIds:[ten,overLimp,overLarge,overPush,seventeen,full,...vsLimp,deepLimp],
+  focus:'T9s',nodeIds:[ten,overLimp,overLarge,overPush,seventeen,full,...vsLimp,deepLimp,'course-8011-bb-vs-975','course-8011-bb-vs-34'],
   focusByNode:{[deepLimp]:'88',...Object.fromEntries(vsLimp.map(id=>[id,'55']))},
-  intro:'前面都棄牌，SB 10bb，BB 15bb。你拿 T9s 補到 1bb。大盲加到 2.5bb 時幾乎都跟，改成 4bb 卻幾乎都推回去。平常直覺是對手加得越大，自己應該打得越緊，怎麼這裡反而更積極？',
+  intro:'棄牌到 SB，你有 10bb，BB 有 15bb。你拿 T9s 補到 1bb。大盲加到 2.5bb 時幾乎都跟，改成 4bb 卻幾乎都推回去。平常直覺是對手加得越大，自己應該打得越緊，怎麼這裡反而更積極？',
   question:'有沒有可能一邊棄掉更多牌，同時也把一部分平跟改成全下？',
   feedback:'可以。先看整個 limp 範圍還能繼續多少，再從留下來的牌裡面挑，哪些牌值得跟，哪些牌願意直接打完。',
   sections:[
@@ -24,7 +24,7 @@ const blindLimp={
         '看三張桌子。第一桌 SB 10bb、BB 15bb。第二桌 SB 26bb、BB 17bb。第三桌 SB 36bb、BB 34bb。有效籌碼從 10bb 到 17bb，再到 34bb，小盲直接推的比例從約一半降到約六分之一，最後幾乎消失。',
         '有效 10bb 時小盲整體較少 limp。單看 AA，卻有近九成只補到 1bb，拿 T9s 更有 98% 這樣打。到了 17bb，這兩手大多改成開到 3bb。34bb 更是幾乎都先加注。大盲不能看到同一個 limp 動作，就直接套用同一種反擊。',
       ],
-      chart:chart('前面都棄牌，SB 先補到 1bb 的比例',()=>[
+      chart:chart('棄牌到 SB，先補到 1bb 的比例',()=>[
         ['10bb',rate(ten,'C')],['17bb',rate(seventeen,'C')],['34bb',rate(full,'C')],
       ],'17bb 和 34bb limp 比例很接近。最大的變化在其他牌，原本有些直接推，現在多用 3bb 開池。','call'),
     },
@@ -69,11 +69,12 @@ const blindLimp={
       title:'34bb 也能補完盲再全下嗎？',
       paragraphs:[
         '34bb 的 SB 一開始幾乎不直接推。但先補到 1bb，遇到 BB 加到 3.25bb 以後，卻有約一成直接推到 34bb。對手先放進 3.25bb 和面對還沒表態的大盲，底池大小和手牌範圍都不同。',
-        '88 是其中一手。它 limp 後幾乎全部再推。換成 JJ，更多時候想把 88、99 或其他願意繼續的牌留住，就可以用 9.75bb 這個比較小的再加注。',
+        '88 是其中一手。它 limp 後幾乎全部再推，JJ 卻會加到 9.75bb。大盲的 88、99 面對兩個尺寸都會繼續，差別要往 KJo 和 QJo 找。遇到小盲直接推，兩手都棄牌。遇到 9.75bb，兩手卻幾乎都跟注。',
+        '小盲拿 88，大盲跟到 9.75bb 的 KJo 和 QJo 約有 13.35 組，都是兩張高牌。換成小盲拿 JJ，對方只剩約 6.67 組，還都只剩一張高牌。翻出 J 時，對方有機會中頂對，JJ 卻已經是暗三條。',
         '98s 又回到平跟。多花 2.25bb，跟完還有 30.75bb 能打，保留翻後做大牌的空間比直接推有用得多。這三手的差別，得在先 limp 的前提下看。',
       ],
       chart:chart('34bb limp 再面對 3.25bb，直接推比最佳替代方案多賺多少？',()=>[
-        ['88 對小加',delta(deepLimp,'88','R34','R9.75')],['JJ 對小加',delta(deepLimp,'JJ','R34','R9.75')],
+        ['88 對 9.75bb',delta(deepLimp,'88','R34','R9.75')],['JJ 對 9.75bb',delta(deepLimp,'JJ','R34','R9.75')],
         ['98s 對跟注',delta(deepLimp,'98s','R34','C')],
       ],'JJ 一開始只拿約 18% limp，所以第二格比較的也只是這一小部分 JJ。它加到 9.75bb，比直接推多賺約三分之一個大盲。',null,'bb'),
     },
@@ -92,7 +93,7 @@ const blindRaise={
   title:'SB 開到 3bb，A2o 怎麼敢再加到 15bb？',
   aim:'比較三種深度的大盲 3bet，再看小盲如何分配跟注、小 4bet、4bet jam 和直接跟注全下',
   tags:[...tags,'SB','BB','BvB','10bb','17bb','34bb','3bet','4bet'],
-  focus:'A2o',nodeIds:[full,deepOpen,smallRaise,bigPush,ten,lowOpen,shortCatch,seventeen,midOpen],
+  focus:'A2o',nodeIds:[full,deepOpen,smallRaise,bigPush,ten,lowOpen,shortCatch,seventeen,midOpen,'course-8011-bb-vs-15'],
   focusByNode:{[ten]:'98s',[lowOpen]:'AA',[shortCatch]:'98s',[seventeen]:'AA',[midOpen]:'AA'},
   intro:'SB 有 36bb，BB 34bb。你在小盲拿 A2o，這次選擇加到 3bb。大盲 3bet 到 7.5bb。平跟只要補 4.5bb，看起來還可以接受，怎麼反而要加到 15bb？',
   question:'手裡只有一張 A，跟進去可以看翻牌。把底池再做大，想讓對手哪一段牌為難？',
@@ -138,7 +139,7 @@ const blindRaise={
       title:'A2o 其實在第一步就分過一次了',
       paragraphs:[
         'SB 拿 A2o，約 73% 直接 limp，只有約 27% 開到 3bb。下面只看後面這部分。平跟碰到更好的 A，中頂對容易輸踢腳。遇到 K4o 這種本來打得贏的牌，翻後自己先行動，也不見得能守住 A high。',
-        '加到 15bb 有兩個好處。手裡有 A，少碰到一些 AA 和 AK。另外只要逼走部分有兩張活牌的弱牌，就能讓它們放棄反超的機會。跟直接推相比，遇到對手再加注時，還保留不用把最後 19bb 放進去的選擇。',
+        '跟直接推相比，加到 15bb 還能保留最後 19bb。大盲剛才拿來加注的 K4o、Q3o 和 J5o，合計約 16.97 組都會棄牌。扣掉小盲的 A，還能打掉約 3.65 組踢腳更好的 A3o 和 A6o。',
         '這裡解幾乎全選 15bb。但先前只有約四分之一的 A2o 走到開池，加上大盲也得剛好非全下 3bet，實戰很少會走到這一步。看到底下的數字，不需要特地把每一手 A2o 都拿去開 3bb。',
       ],
       chart:chart('已經用 A2o 開到 3bb，面對 7.5bb 的各項 EV',()=>[

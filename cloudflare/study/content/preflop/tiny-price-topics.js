@@ -14,7 +14,7 @@ export const tinyPriceTopics=[
     name:'9bb 只看見 AA 開到 2bb，能怎麼驗算？',
     summary:'先拿 AA 比較對誰的全下分得更多，再到大盲拿 AKo，驗一次低頻明細能不能直接當成對手範圍。'},
   {key:'tiny-price-nine-ten',list:tinyMiddle,
-    name:'9bb，中間位置開到 2bb 後的邊界牌',
+    name:'9bb，中間位置開到 2bb 後的邊緣牌',
     summary:'用 KTo 和 22 比較一次棄牌的代價，再從 A9o 開池換到對手手裡的 A8o。'},
   {key:'tiny-price-button-queen',list:tinyButton,
     name:'6bb 到 9bb，BTN 開到 2bb 只剩兩盲',

@@ -39,7 +39,7 @@ const middle=dealLesson(dry,seven,[mono,draw,low,...boards.map(checked),...faced
     ],chart:chart('哪些牌對上另一家，有至少 80% 攤牌權益？',()=>boards.flatMap(id=>
       ['BB','LJ'].map(p=>[board(id)+' · '+p,portion(id,p,r=>r.equity>=.8)])),
       '每排各以該位置在這張翻牌上的全部手牌為分母。這裡還沒指定大盲拿哪兩張牌。')},
-    {title:'你先過牌，他有多常跟著過牌？',paragraphs:[
+    {title:'你先過牌，他有多常 check back？',paragraphs:[
       'K72 彩虹面上，大盲一過，LJ 幾乎每手都打。光是 1.15bb 就占了約 77%。你想讓 QJ 投入籌碼，很多時候只要先過牌，他就自己把這一注放進來了。像 Q❤️J❤️ 就有約 81% 打 1.15bb。',
       '三張黑桃時，LJ 約六次有一次會過牌。KT5 又回到約 98% 會打，但最常見的尺寸換成 3.15bb，和 1.15bb、1.9bb 各占三成左右。',
       '765 上你若過牌，反而有超過一半的機會雙方都不下注。這時拿 7❤️4❤️ 先打，能向還沒成對的大牌施壓，自己又有一對加雙頭順。'
@@ -141,7 +141,7 @@ function narrow(){
 const straight=dealLesson(ten,nuts,[nodes[ten].parent,raise,'c30-BTN-BB3','c30-BB-BTN','c30-BTN'],{
   id:'blind-check-straight',holding:nuts,topic:'three_ip',
   focusByNode:{[nodes[ten].parent]:'AQs',[raise]:'AQs','c30-BB-BTN':'AQs'},
-  title:'T87 翻到最大順，你會跟著過牌嗎？',
+  title:'T87 翻到最大順，你會 check back 嗎？',
   tags:['Chip EV','翻牌','30bb','BTN','BB','3bet','J9s','JJ','順子','跟注全下'],
   intro:'8 人桌 30bb，你在 BTN 拿 J♠️9♠️ 開到 2.1bb，小盲棄牌，大盲 3bet 到 8.2bb，你跟注。翻牌 T❤️8🔷7☘️，底池 17.9bb，兩人各剩 21.8bb。大盲過牌，你已經有 7 到 J 的最大順。',
   question:'對方可能拿兩張高牌，也可能拿 AA。你會先打 4.5bb，還是也過牌？如果只把 9♠️ 換成 J☘️ 呢？',
@@ -149,7 +149,7 @@ const straight=dealLesson(ten,nuts,[nodes[ten].parent,raise,'c30-BTN-BB3','c30-B
   sections:[
     {title:'最大順和最大暗三條，先打哪一手？',paragraphs:[
       '翻前大盲面對你的開池，拿 J9s 一律平跟。你在 BTN 拿到 J9s 面對 8.2bb，也全都跟進來。結果這個 3bet 底池裡，四組同花 J9 都在你的範圍，對方一組都沒有。',
-      '大盲在這張牌面約 62% 過牌。輪到你時，整個範圍約 39% 跟著過牌，打 1.8bb 和打 4.5bb 各約三成。先別把最大順放進較大的那一注。J♠️9♠️ 約 98% 過牌，剩下約 2% 打 1.8bb。',
+      '大盲在這張牌面約 62% 過牌。輪到你時，整個範圍約 39% check back，打 1.8bb 和打 4.5bb 各約三成。先別把最大順放進較大的那一注。J♠️9♠️ 約 98% 過牌，剩下約 2% 打 1.8bb。',
       'T♠️T☘️ 拿最大暗三條，卻約 72% 打 1.8bb。再換成 J♠️J☘️，連一次過牌都沒有。這手 JJ 翻前有一部分直接推，這裡只看當時選擇跟注的那一部分。',
       '最大順雖然能慢打，讓對手免費看牌仍有代價。雙方過牌，轉牌 Q❤️，對手拿 Q♠️Q🔷 補到暗三條。你拿 J♠️9♠️ 還得躲最後一張 Q 和三張 T、三張 8、三張 7。每一張都會讓對手做成四條或葫蘆。'
     ],chart:chart('大盲過牌，BTN 拿這四手各有多常過牌？',()=>hands.map(h=>[boardText(h),rate(ten,'X',h)]),
@@ -166,7 +166,7 @@ const straight=dealLesson(ten,nuts,[nodes[ten].parent,raise,'c30-BTN-BB3','c30-B
       '翻牌雙方過牌，轉牌底池還是 17.9bb，後手 21.8bb。假設轉牌你打 8.95bb 被跟，河牌底池 35.8bb，各剩 12.85bb。河牌推不到四成底池，就能把後手打完。',
       '現在的最大順很少在下一張就被反超。要找例外，可以讓大盲拿 8♠️7♠️，轉牌來 8 或 7 就成了葫蘆。相對於過牌，J♠️9♠️ 現在打 4.5bb 的 EV 低約 0.41bb。這組牌原解沒有選這筆下注，不能沿用另一手的被跟注權益來估它。',
       'JJ 則反過來，打 4.5bb 比過牌多約 0.32bb。至於 4.5bb 和 1.8bb，兩者的 EV 只差約 0.005bb，可能含有收斂誤差。想練這手超對，先練打完以後遇到加注怎麼辦。'
-    ],chart:chart('BTN 打 4.5bb 比跟著過牌多賺多少？',()=>hands.map(h=>[boardText(h),gain(ten,h,'R4.5','X',4)]),
+    ],chart:chart('BTN 打 4.5bb 比 check back 多賺多少？',()=>hands.map(h=>[boardText(h),gain(ten,h,'R4.5','X',4)]),
       '用同一組底牌比較兩個動作。正數表示下注較好，負數表示過牌較好。',null,'bb')},
     {title:'拿 JJ 下注，最怕大盲怎麼回應？',paragraphs:[
       '你拿 J♠️J☘️ 打 4.5bb。扣掉這兩張 J，大盲約 35% 棄牌，41% 跟注。他跟注時，你約有 70% 攤牌權益。剛才的 A♠️K🔷 約 77% 會跟這一注，兩張高牌也願意繼續玩。',
@@ -195,7 +195,7 @@ const straight=dealLesson(ten,nuts,[nodes[ten].parent,raise,'c30-BTN-BB3','c30-B
         ['對方只推 QQ 以上',narrow()]];
     },'最後一列只留下指定手牌重新計算攤牌權益，沒有重新求解其他手牌的打法。')},
   ],
-  rule:'過牌之前，看看下一張牌會讓誰反超，剩下兩條街能不能把價值拿完。下注以後，分開估算對方小加注和全下的範圍。',
+  rule:'過牌之前，看看下一張牌會讓誰反超，剩下兩條街能不能把價值拿完。遇到過牌加注，再分開看對手拿什麼牌加到 13.4bb，哪些牌直接推到 21.8bb。',
   transfer:'T❤️8🔷7☘️，雙方過牌，轉牌 Q❤️。你拿 J♠️9♠️，對方拿 Q♠️Q🔷。河牌有多少張能讓他反超？',
   resolution:'十張。最後一張 Q 讓他做四條，三張 T、三張 8、三張 7 各能讓他做葫蘆。其他 34 張你都贏。',
 });

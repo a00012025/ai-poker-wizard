@@ -23,6 +23,7 @@ const depth={
   aim:'把翻牌下注固定在 33% 底池，找出 20、30、50bb 第二槍先少掉哪些牌',
   tags:[...shared,'20bb','30bb','50bb','BTN','BB','SRP'],focus:'QQ',spectrum:third[2],
   nodeIds:[...third,prices[0],...third.map(id=>nodes[nodes[id].parent].parent)],
+  focusByNode:Object.fromEntries([prices[0],...third.map(id=>nodes[nodes[id].parent].parent)].map(id=>[id,'Q6o'])),
   intro:'BTN 開池，BB 跟注。翻牌 A🔷6♠️2❤️，BB 過牌，BTN 打 33% 底池，BB 跟。轉牌 9☘️，BB 又過牌。你拿 QQ，公共牌四個點數裡只有 A 比你大，這手牌還要不要打？',
   question:'把 QQ 降成 TT，會更想過牌嗎？',
   feedback:'先把最容易想到的答案寫完整。假如只打算讓比較差的牌跟，QQ 應該比 TT 更放心。可是現在還有一張河牌。今天多算進一件事，哪些牌你希望它現在就棄牌？',

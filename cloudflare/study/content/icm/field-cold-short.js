@@ -176,7 +176,7 @@ const jacks=cold('short-jack','JhJd',[replies.blind,...last,...replies.co],['CO'
   ],
   transfer:'小盲先推 10bb，大盲棄牌，你是 40bb 的 CO，拿 JJ。要像大盲一樣把牌丟掉嗎？',
   resolution:'CO 大多補 8bb，仍有少數加到 20bb。若改成小盲棄、大盲推 15bb，你反而更常加到 20bb。',
-  rule:'先看已經有誰打光，自己最多還會輸多少，再分開比較平跟、加到下一位對手的有效碼量和棄牌。',
+  rule:'先看已經有誰打光，自己最多還會輸多少，再分開比較平跟、加到下一位對手的有效籌碼和棄牌。',
 });
 
 const starters=['AJo','KQo','A5s','99','TT'];
@@ -231,7 +231,7 @@ const finalCall=cold('short-return','AsJd',[replies.btn[0],replies.btn[1],...las
     rows(last,['小盲','大盲'],kings,value),
     '小盲拿 TT 約 63% 推，推和棄的獎金 EV 只差 0.0004。大盲拿 TT 則幾乎全推，推比棄多約 0.148。',ev,'jam'),
   ],
-  transfer:'你坐回 BTN，拿 99 加到 4.5bb。面對 10bb，CO 棄牌後你會跟。能說 BTN 拿 99 每次都先加小再跟嗎？',
+  transfer:'你坐回 BTN，拿 99 加到 4.5bb。面對 10bb，CO 棄牌後你會跟。能說 BTN 拿 99 每次都先加到 4.5bb 再跟嗎？',
   resolution:'不能。99 只有約 1.7% 先加到 4.5bb。在這少數幾次裡，遇到小盲推就跟，遇到大盲推卻棄。',
   rule:'先看誰能走到這個尺寸，再算哪些牌會棄、哪些牌會跟。被跟時的權益，要用對手願意跟的那一批牌重算。',
 });

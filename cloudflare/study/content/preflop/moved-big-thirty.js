@@ -18,7 +18,7 @@ const ace={
     {title:'大盲和小盲的位置固定，換四家來開池',paragraphs:[
       '這桌有 75bb 的 CO、23bb 的 BTN、26bb 的小盲，和 17bb 的你。現在從前面四家依序挑一位，假設前面都棄、他開 2bb，其餘的人也都棄。',
       'UTG 有 15bb，後面七家都能讓他出局。UTG+1 有 35bb，LJ 有 29bb，HJ 有 20bb。雖然後面都有 75bb 的 CO，輪到比較後面的位置，開到 2bb 的牌還是從約 16% 一路增加到約 26%。',
-    ],chart:chart('這桌的前四家，各有多少起手牌開到 2bb？',bySeat(early,arrival),
+    ],chart:chart('這桌的前四家，各有多少手牌開到 2bb？',bySeat(early,arrival),
     '比較同一桌輪到不同位置先開池的打法。四列都只計入 2bb 的尺寸。',Array(4).fill('raise'))},
     {title:'大盲整體推得更勤，A8s 卻走另一邊',paragraphs:[
       '從 UTG 到 HJ，大盲對 2bb 的整體全下頻率依序約 8%、9%、11%、14%。只看總數，很容易以為碰到後面的人開池，多推幾手同花 A 就對了。',

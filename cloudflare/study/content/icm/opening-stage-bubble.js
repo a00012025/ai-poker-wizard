@@ -66,7 +66,7 @@ export const bubbleTwin=opening('bubble-twin','AsQd',[cutoff],['泡沫','20bb','
     {title:'BTN 和小盲都棄，大盲跟的是哪幾手？',paragraphs:[
       '大盲已經放了 1bb，要補 19bb，爭兩家各 20bb、小盲 0.5bb 和前注 1bb，共 41.5bb。只算籌碼需要 45.78% 權益。這一桌輸了就出局，原解的跟注還要顧慮獎金。',
       '先不扣你的手牌。大盲的 TT 到 AA 每次都跟，三十組。AK 和 AQ 不分花色也都跟，再三十二組。加上 99 的 56.87% 和 88 的 0.35%，總共約 65.43 組。'
-    ],chart:chart('CO 先推，棄到大盲，幾手邊界牌各跟多少？',()=>byHand(['77','88','99','TT','AQo','AKo'],h=>rate(reply,'C',h)),
+    ],chart:chart('CO 先推，棄到大盲，幾手邊緣牌各跟多少？',()=>byHand(['77','88','99','TT','AQo','AKo'],h=>rate(reply,'C',h)),
       '大盲的 AJs 和 KQs 都不跟。先找出真正能跟的範圍，才知道手上的 Q 或 K 究竟擋住哪些牌。','call')},
     {title:'拿紙把那十七組劃掉',paragraphs:[
       '你拿 A♠️Q🔷。六組 AA 和六組 QQ 各剩三組，減六。AK 從十六組剩十二組，再減四。AQ 剩三張 A 配三張 Q，只剩九組，減七。合計正好十七組。',

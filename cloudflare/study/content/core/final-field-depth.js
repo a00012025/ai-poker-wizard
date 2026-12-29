@@ -201,7 +201,7 @@ const position={
     {
       title:'大盲拿 AKo，為什麼還會對 UTG 推 35bb？',
       paragraphs:[
-        '面對 UTG，35bb 的大盲拿 AKo 幾乎全部直接推。手上的 A 擋掉三組 AA，K 也擋掉三組 KK。UTG 的開池範圍裡還有不少中口袋對，對上 AKo 也有接近一半的勝率，直接推可以逼它們考慮要不要打光。',
+        '面對 UTG，35bb 的大盲拿 AKo 幾乎全部直接推。手上的 A 擋掉三組 AA，K 也擋掉三組 KK。UTG 的開池範圍裡還有不少中對子，對上 AKo 也有接近一半的勝率，直接推可以逼它們考慮要不要打光。',
         '換成 BTN 開池，AKo 每次都只加到 9bb。這次對方連 K7o 都能拿來開。要讓這一手棄牌，9bb 已經夠了，還有機會讓對方拿別的牌繼續打。下一步直接去看，BTN 拿 K7o 會怎麼回應。'
       ],
       chart:chart('只看大盲的 AKo，面對誰開池會直接推？',()=>byPair(replies,k=>rate(k,'R'+nodes[k].depth,'AKo')),

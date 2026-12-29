@@ -57,7 +57,7 @@ export const shortReportStrength=[
       ],chart:chart('各發一百次，分別由誰先下注',()=>{
         const {peer,item}=sample(jacks),a=flow(jacks,peer),b=flow(jacks,item);
         return [['前位 JJ6',a.first],['前位 AJJ',b.first],['HJ JJ6',a.second],['HJ AJJ',b.second]];
-      },'AJJ 最常交給 HJ 的功課是面對下注。練習過到自己怎麼打，只涵蓋一小部分牌局。','raise',' 次')},
+      },'AJJ 上 UTG+1 常先下注。HJ 更常要決定的是怎麼防守，等對手過牌再下注的機會相對少。','raise',' 次')},
       {title:'把籌碼放深，重新分配大對子',paragraphs:[
         '現在固定兩個位置，把 T 到 A 疊牌面的 1,440 種翻牌按花色組數平均。20bb 先打約三成，達到九成的只有十二種。剛剛的 AJJ 已經在最上端，不能替其他高疊牌面決定打法。',
         '50bb 和 80bb 都開到 2.3bb，HJ 的 AA、KK 都沒平跟，JJ 卻各帶進約 3.9 和 3.62 組。翻出兩張 J，四條要算回來，翻出 AJJ，剛剛那批 AA 葫蘆則少了一整群。',
@@ -123,7 +123,7 @@ export const shortReportStrength=[
   }),
   lesson('hearts',hearts,'KJs',{
     title:'翻出三張紅心，AQT 換成 KQT，UTG 的順子變多了',
-    tags:['同花面','同花順','阻擋牌','下注大小'],
+    tags:['同花面','同花順','阻擋牌','下注尺寸'],
     extra:depths.slice(1).map(depth=>caller({...hearts,depth})),
     focusByNode:{'c20-UTG':'KJo','d50-UTG-CO-2':'KJo','d80-UTG-CO-2':'AJo'},
     intro:'20bb，UTG 開到 2bb，CO 跟，其他人棄牌。翻牌 A❤️Q❤️T❤️。拿 K♠️J♠️ 已經成順，拿 K❤️J♠️ 還多一張紅心。假設把第一張公共牌換成 K❤️，UTG 能拿去下注的順子會變多還是變少？先數完，再看有幾組在對面。',
@@ -184,7 +184,7 @@ export const shortReportStrength=[
     sections:[
       {title:'真正的分界在 KQo 和 QJo',paragraphs:[
         'HJ 後面還有 CO、BTN 和兩個盲位。面對 LJ 開池，他的平跟率只有約 4.3%。在這麼窄的範圍裡，如果某一手牌就占了十組以上，翻牌能不能幫到它，影響會很大。',
-        'KQo 有 88% 跟，另外 12% 加到 5bb。兩個動作 EV 都約 0.018bb。換成 QJo，平跟要虧 0.125bb，全部棄牌。這兩手都是連在一起的不同花高張，翻前已經分得很開。',
+        'KQo 有 88% 跟，另外 12% 加到 5bb。兩個動作 EV 都約 0.018bb。換成 QJo，平跟要虧 0.125bb，全部棄牌。這兩手都是連張，也都是 offsuit broadway，翻前已經分得很開。',
         '同花的 KQs 和 QJs 呢？兩手都全下。KQs 推比跟多約 0.18bb，QJs 只多約 0.001bb。複盤如果碰到有人把 QJs 留在平跟，先記下他在 T98 有可能做出最大順子。'
       ],chart:chart('HJ 面對 LJ，四種連張各有幾組平跟',()=>['KQo','KQs','QJo','QJs'].map(h=>[h,handCombos(caller(straight),h,'C')]),
         '不要用「同花比較好，所以平跟更多」來補範圍。這次兩手同花牌都走全下，留在平跟的反而是不同花的 KQ。','call',' 組')},

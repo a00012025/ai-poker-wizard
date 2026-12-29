@@ -11,5 +11,5 @@ export const earlyPrizeTopics=[
   {key:'early-prize-last-chip',list:buttonDecisions,
     name:'32bb 的 BTN，遇到大盲兩種再加注',summary:'大盲加到 8bb，BTN 的 AJo 為什麼會留下 0.1bb？再換大盲推到 32bb，拆出 ATo 和 KQo 的組數，看懂跟注時拿 QJs 和 JTs 差在哪裡。'},
   {key:'early-prize-free-flop',list:blindDecisions,
-    name:'36bb 對 34bb，盲戰小口袋對',summary:'從小盲拿同花 A 的第一個決定開始。輪到大盲拿 55，加注要和平跟還是過牌比？再看小盲少見的直接全下，44 和 33 會遇到的對手差在哪裡。'},
+    name:'36bb 對 34bb，盲戰小對子',summary:'從小盲拿同花 A 的第一個決定開始。輪到大盲拿 55，加注要和平跟還是過牌比？再看小盲少見的直接全下，44 和 33 會遇到的對手差在哪裡。'},
 ];

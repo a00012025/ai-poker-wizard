@@ -75,8 +75,8 @@ export const twoPairs=fieldLesson('two-pairs','QsQd',middle,['UTG+1','LJ','HJ','
     {title:'換 LJ 開池，平跟者手上的大對子也變了',paragraphs:[
       'HJ 在這兩桌拿 AA、KK 都不平跟，遇到 UTG+1 開池，QQ 有 36% 先跟。換 LJ 開，QQ 只剩 19.5% 跟。如果你拿 JJ，單看 HJ 的 QQ 就從 2.16 組降到 1.17 組。',
       '你若拿 QQ，就不用擔心被另一手 QQ 壓住。只看 UTG+1 和 HJ 的入池牌，至少一家拿 AA 或 KK 約 5.06%。換 LJ 和 HJ，降到約 4.22%。'
-    ],chart:chart('HJ 先跟，你拿 QQ 或 JJ，前兩家至少一家已有更大口袋對的機會',()=>overpair(middle),
-      '依兩家的行動配對，排除和你或彼此重複的牌，不依其他人棄牌調整。這裡尚未要求對方跟全下，也沒算盲位。')},
+    ],chart:chart('HJ 先跟，你拿 QQ 或 JJ，前兩家至少一家已有更大的口袋對的機會',()=>overpair(middle),
+      '依兩家的行動配對，排除和你或彼此重複的牌，不依其他人棄牌調整。這裡尚未要求對方跟注全下，也沒算盲位。')},
     {title:'比較少撞上 AA 和 KK，QQ 卻更不想推',paragraphs:[
       'UTG+1 開，CO 的 QQ 擠到 8.2bb 比棄牌多約 8.88bb，直接推只再多約 0.001bb。到 BTN，直接推比擠壓少約 0.011bb。這兩次差距很小，可能受收斂影響。',
       '換 LJ 開，BTN 拿 QQ 推多賺約 9.77bb，光看這個數字還比面對 UTG+1 開池高。可是擠到 8.2bb 能多約 10.62bb，放棄這個選項反而更可惜。',
@@ -86,7 +86,7 @@ export const twoPairs=fieldLesson('two-pairs','QsQd',middle,['UTG+1','LJ','HJ','
     {title:'拿 JJ，錯選大小會不會一樣嚴重？',paragraphs:[
       '還是 LJ 開、HJ 跟，你在 BTN。JJ 加到 8.2bb 多賺約 6.234bb，推則多約 6.236bb。若選擇平跟，只多約 5.548bb。',
       '這裡比較值得注意的是只跟會少賺將近 0.69bb。兩種加注的收益卻只差 0.002bb，不能因為原解加到 8.2bb 比推多，就認定推會少賺很多。'
-    ],chart:chart('改拿 JJ，推和擠到 8.2bb 的 EV 差距',()=>byTable(middle,t=>gap(t.id,'JJ','RAI',t.raise)),
+    ],chart:chart('改拿 JJ，推和擠到 8.2bb 的 EV 差',()=>byTable(middle,t=>gap(t.id,'JJ','RAI',t.raise)),
       '四次都在 0.02bb 以內。JJ 不需要照著 QQ 的全下比例一起動。','jam','bb')},
     {title:'只看兩種對子，漏掉了全下裡最大的一部分',paragraphs:[
       '回到 UTG+1 開、HJ 跟、BTN 推。這一桌還有一手 AKo。拿到這手時約 44.78% 推，保留約 5.35 組，比 JJ 和 QQ 合計還多。',

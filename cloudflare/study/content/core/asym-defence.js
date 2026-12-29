@@ -10,7 +10,7 @@ const smallBlindOpen={
   title:'SB 拿 T9s，為什麼 10bb 跟，20bb 反而推？',
   aim:'先固定 BTN 觀察小盲碼量，再改由 UTG 和 CO 開池，比較平跟、非全下 3bet 和全下的分工',
   tags:[...tags,'SB','UTG','CO','BTN','10bb','15bb','20bb','3bet'],
-  focus:'T9s',nodeIds:[ten,fifteen,twenty,early,late,...openers,'f8051-BTN'],
+  focus:'T9s',nodeIds:[ten,fifteen,twenty,early,late,...openers,'f8051-BTN','course-8051-btn-vs-10','course-7941-btn-vs-15','course-7949-btn-vs-20'],
   focusByNode:Object.fromEntries(openers.map(id=>[id,'KTo'])),
   intro:'BTN 25bb 開到 2bb，大盲有 45bb，輪到你在 SB 拿 T9s。假設只剩 10bb，你會花 1.5bb 看翻牌，還是趁對手有機會棄牌直接推？如果你的籌碼加倍呢？',
   question:'籌碼越短，越應該把平跟的牌都拿去推嗎？',
@@ -32,6 +32,7 @@ const smallBlindOpen={
       paragraphs:[
         'T9s 碰到一堆 A high、K high，常常只要五張公共牌都沒幫忙就輸。能把這些牌打掉很好。但 SB 只剩 10bb，假設你推、大盲棄牌，BTN 只需要補 8bb 打 22bb，約 36% 就能跟。',
         '如果小盲有 20bb，BTN 要補 18bb 爭 42bb，門檻升到約 43%。同樣是開 2bb，被推回來的代價差很多。BTN 自己也會調整，他開池的範圍從約 35% 擴到約 42%。',
+        '大盲已棄牌，BTN 在 10bb 那桌拿 K8s 每次跟，開到 2bb 的 Ax 更是一組都不棄。推到 15bb 就能打掉 K8s、A2o 和 A3o。到了 20bb，連 A6o 都棄牌，A7o 卻還是十二組全跟。',
         'T9s 就算被跟，遇到 AK、AQ 之類還能靠中對反超，兩張牌也能一起做順子或同花。10bb 時平跟明顯較好。到 15bb，直接推已經小幅領先平跟，20bb 差距再拉大。',
       ],
       chart:chart('SB 拿 T9s，平跟和全下各賺多少？',()=>[
@@ -42,7 +43,7 @@ const smallBlindOpen={
     {
       title:'A2o 擋住大 A，怎麼沒跟著多推？',
       paragraphs:[
-        '手裡有一張 A，確實會讓兩個對手少拿到一些 AA、AK、AQ。可是 A2o 真被另一手 A 跟到，中 A 也很難靠第二張取勝。讓比較差的 K high、Q high 都棄牌，換來跟更好的 A 打大底池，未必是好交換。',
+        '手裡有一張 A，確實會讓兩個對手少拿到一些 AA、AK、AQ。可是大盲棄牌後，扣掉小盲的 A 和 2，BTN 願意跟注的牌裡，A3 到 AK 從 10bb 的 31.3% 增加到 20bb 的 46.4%。小盲拿 A2o，即使中 A 也常常輸踢腳。',
         '10bb 時 A2o 幾乎都推，跟注其實也只少賺約 0.007bb。到 20bb，跟和推都已經虧，約 2.33% 會加到 5bb，這個尺寸的 EV 接近棄牌。',
         '把 2 換成同花的 5 再看。20bb 的 A5s 推還能賺將近 1bb。兩手都擋 A，但同花、低順和踢腳的差異，會在真的被跟注時一起反映出來。',
       ],
@@ -134,7 +135,7 @@ const isolateEight={
       title:'兩張高牌和大對子，想留下的人不一樣',
       paragraphs:[
         '假設 BTN 只跟 8bb，小盲棄牌，又讓大盲拿 KQs 跟進來。BTN 如果是 77，多了兩張要閃的高牌。換成 AA，反而希望 KQs 這種牌願意跟注。把所有強牌都拿去再推，就少了用強牌平跟、讓後手玩家有機會再加注的選項。',
-        '換一手 ATo。它擋住一些 AA、AK、AQ，不代表再推一定好。LJ 拿它平跟比再推多賺約 0.23bb。後面還有好幾家，其中 CO 甚至能跟滿你的 29bb。對上那一批願意打大底池的牌，ATo 會很不好受。',
+        '換一手 ATo。它擋住一些 AA、AK、AQ，不代表再推一定好。LJ 拿它平跟比再推多賺約 0.23bb。後面還有好幾家，其中 CO 甚至能跟滿你的 29bb。對上那一批願意把底池造大的牌，ATo 會很不好受。',
         '到了 BTN，最多只可能多打 6bb，ATo 也開始常常再推。不過它在這裡跟和推幾乎打平，重點是可以穩定參與主池了。',
       ],
       chart:chart('拿 ATo，平跟比再推多賺多少？',()=>[
@@ -180,11 +181,11 @@ const bigBlindSplit={
     {
       title:'看到尺寸，對手已經告訴你一件事',
       paragraphs:[
-        'HJ 幾乎把所有想玩的牌都開到 2bb，約占全部手牌的 24%。CO 開池約 22%，另外還有約 7% 直接推到身後三家的最大有效碼量。一直到 BTN，願意入池的牌增加到約 38%。',
+        'HJ 幾乎把所有想玩的牌都開到 2bb，約占全部手牌的 24%。CO 開池約 22%，另外還有約 7% 直接推到跟身後三家交手的最大有效籌碼。一直到 BTN，願意入池的牌增加到約 38%。',
         '如果用這 38% 估計大盲平跟的價值，就把一大批根本不會開 2bb 的牌算進去了。BTN 有約 26% 是直接推 14bb。像 A2o、T9s、98s 都走了那一條路。',
         '換句話說，看見 2bb 的瞬間，就要把那些牌拿掉。現在才開始比較面對哪個位置的大盲最好打。',
       ],
-      chart:chart('前面都棄牌，各位置真正開到 2bb 的比例',()=>atSeat(smallOpens,id=>rate(id,'R2')),
+      chart:chart('沒人先入池時，各位置開到 2bb 的比例',()=>atSeat(smallOpens,id=>rate(id,'R2')),
         'BTN 進場最多，卻只拿約 12% 的牌開池。這些牌還得繼續拆，看哪一端最會讓大盲難受。','raise'),
     },
     {

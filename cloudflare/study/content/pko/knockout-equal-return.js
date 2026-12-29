@@ -19,7 +19,7 @@ const checkdown=(id,h)=>percent(pairRange(id,h).eq);
 function article(key,focus,holding,tags,body){
   return {
     id:'ko-equal-return-'+key,focus,holding,
-    tags:['200 人賽','20bb','PKO','一般賽','錢圈前','賞金','翻前','BTN','BB','3bet','4bet',focus,...tags],
+    tags:['200 人賽','20bb','PKO','一般賽','泡沫期','賞金','翻前','BTN','BB','3bet','4bet',focus,...tags],
     nodeIds:[answer[1],answer[0],...raise,...open],
     bountyStudy:{id:answer[1],hand:focus,metric:'call'},
     ...body,
@@ -227,7 +227,7 @@ const kingQueen=article('queen',queen,'KsQd',['KQs','77','AKo','AQs','ATs','阻�
     ()=>[queen,'77'].flatMap(equitySplit),
     '每種對戰按合法花色和公牌抽樣 25 萬次，平分各半，再照扣牌後的跟注組數加權。兩批的組數不同，不能把兩個百分比直接平均。'),
     step('K♠️Q♠️ 讓他棄得更多嗎？',[
-      '在 PKO，同花和不同花的 KQ，對每一種起手牌各擋掉幾組？這批跟注牌裡沒有 KQ，兩手都擋一張 K 和一張 Q，所以大盲肯跟的組數相同。大盲棄掉的牌裡也沒有 KQ，估計的棄牌率同樣是 58.99%。',
+      '在 PKO，同花和不同花的 KQ，對每一種手牌各擋掉幾組？這批跟注牌裡沒有 KQ，兩手都擋一張 K 和一張 Q，所以大盲肯跟的組數相同。大盲棄掉的牌裡也沒有 KQ，估計的棄牌率同樣是 58.99%。',
       '被跟時，KQs 卻能多分回一些底池，權益從 28.05% 升到 31.84%。BTN 拿 KQs 約 95% 推。這裡可以排除「同花讓大盲棄得更多」這個解釋，至於平跟後怎麼打，還會影響兩手各自願意推多少。',
     ],'PKO 的 BTN 拿 KQo 或 KQs，依序比較大盲棄牌率、被跟時 BTN 權益和 BTN 推的頻率',
     ()=>[...['KQo','KQs'].map(h=>[h+' 大盲棄',percent(folds(1,h).share)]),

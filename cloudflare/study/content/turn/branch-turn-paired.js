@@ -6,6 +6,7 @@ import {boardText} from '../../notation.js';
 import {legalReplies} from '../../reply-weights.js';
 import {showdownRates} from '../../runout.js';
 import {suitDecision} from '../../suit-decisions.js';
+import {replyMass} from './turn-responses.js';
 
 function line(board,card){
   const flop='c30-BTN-'+board+'-X',facing=flop+'-vs-R1p15';
@@ -15,6 +16,8 @@ function line(board,card){
 }
 const queens=line('QhQd6h','6d'),jacks=line('Jh8h8d','Jc');
 const [six,aceOnQueens]=queens.bb,[jack,aceOnEights]=jacks.bb;
+const facingSix=six+'-vs-R1p6',facingJack=jack+'-vs-R4';
+const aceKicker=c=>c[0]==='A'&&!/[AQ6]/.test(c[2]);
 const [afterSix,afterQueenAce]=queens.btn,[afterJack,afterEightAce,freeJack,freeAce]=jacks.btn;
 const tags=['Chip EV','30bb','BTN','BB','SRP','轉牌','疊牌面'];
 function scene(combo,id,...more){
@@ -75,9 +78,10 @@ export const branchTurnPaired=[
   {
     id:'branch-turn-paired-six',title:'轉牌又來一張 6，大盲拿到葫蘆，為什麼只收 20% 底池？',
     tags:[...tags,'QQ6','76s','葫蘆','主動下注'],
-    ...scene('7c6c',six,aceOnQueens,queens.facing,queens.flop),
+    ...scene('7c6c',six,aceOnQueens,queens.facing,queens.flop,facingSix),
+    focusByNode:{[facingSix]:'A8o'},
     intro:'8 人桌 30bb，算籌碼 EV。BTN 開到 2.1bb，你在大盲拿 7☘️6☘️ 跟注。翻牌 Q❤️Q🔷6❤️，你過牌，BTN 打 1.15bb，你跟。轉牌 6🔷，底池 8bb，兩家都剩 26.75bb。這手葫蘆想先打多少？',
-    question:'如果 BTN 有很多 A high，你希望他付 1.6bb 還是 4bb？把自己的 7☘️ 換成 A☘️，會更想打大嗎？',
+    question:'如果 BTN 有很多 A high，你希望他跟注 1.6bb 還是 4bb？把自己的 7☘️ 換成 A☘️，會更想打大嗎？',
     feedback:'7☘️6☘️ 有九成多打 1.6bb，A☘️6☘️ 打小的頻率更高。先回到翻牌，看看大盲留了哪些葫蘆在這條線上，再看 BTN 拿什麼跟注。',
     sections:[
       {title:'讓大盲先打的，是哪一張轉牌？',followCombo:'7c6c',paragraphs:[
@@ -111,17 +115,25 @@ export const branchTurnPaired=[
         '他看不到你的葫蘆。你若是 T☘️9🔷，打 1.6bb 的頻率也有 89.5%。對上這手，他能分到 44 份裡的 36 份。A high 有機會抓到這些牌，正好是你拿 6 時想收費的對象。',
         '固定大盲的底牌，從 BTN 走到這裡的組合裡刪掉撞牌的部分。只看拿 A 當踢腳的牌，排除 AA、AQ 和 A6。自己拿 A☘️，這批牌的權重就從約 138 組降到 105 組。這是對手可能拿到的牌，還沒有假設他實際跟多少。',
       ],chart:chart('扣掉 BB 的底牌後，BTN 有多少是 A 踢腳？',()=>byHand(['7c6c','Ac6c'],c=>
-        remaining(six,c,r=>r.key[0]==='A'&&!/[AQ6]/.test(r.key[1]))),
+        remaining(six,c,r=>aceKicker(r.combo))),
         'A6 對別人的 6 有機會獨贏，代價是少了一批拿 A 抓詐的對手。能贏更多河牌，不代表大注更好收。')},
       {title:'真要簡化，先看放錯尺寸會差多少',paragraphs:[
         '這張 6🔷，大盲整體約 86% 打 1.6bb，只有約 6% 打 4bb。7☘️6☘️ 兩個價格的 EV 差不到 0.04bb，換成 A☘️6☘️，硬把小注放大就少約 0.25bb。連 Q♠️6☘️ 這種大葫蘆也更喜歡小注。',
         '公共牌湊成兩對，先看大盲翻牌平跟的牌裡，哪些現在有葫蘆。這次多半是 6 帶 Q 的小葫蘆，得先找出對手願意跟小注的牌。換個牌面，如果大盲多的是大葫蘆，下注尺寸也值得重算。',
       ],chart:chart('轉 6🔷，打 4bb 的 EV 減掉打 1.6bb 的 EV',()=>byHand(['7c6c','Ac6c','Qs6c','Tc9d'],c=>gain(six,c,'R4','R1.6')),
         'T9 和 76 的差距都很小，求解收斂也可能影響分頻。A6 才是這四手裡最該留意尺寸的一手。',null,'bb')},
-      {title:'把價格放大，A 踢腳會在哪裡開始為難？',paragraphs:[
+      {title:'BTN 拿 A 踢腳，實際會跟多少？',paragraphs:[
+        '回到大盲的 1.6bb。BTN 拿 A♠️8🔷 有 98.7% 跟注，剩下的 1.3% 加到 5.3bb。一路過到攤牌，這手牌對大盲整個下注範圍有約 46% equity。算進河牌的行動，跟注仍比棄牌多賺 2.14bb。',
+        '大盲拿 7☘️6☘️，約 138 組 A 踢腳裡會跟注的有 123 組，占所有跟注的 45%。換成 A☘️6☘️，會跟注的 A 踢腳只剩 92 組，占所有跟注的 38%。原來兩手打小注都能向大量高牌拿價值，76 還能多遇到約 31 組跟注。',
+        '大盲拿 76，被跟注後還有 85.5% equity。就算遇到加注，也還有約 67%。因為 BTN 除了會拿 Qx 加注，拿 7♠️7🔷 也有約 65% 加到 5.3bb。大盲手上是葫蘆，當然贏過這手只有兩對的牌。',
+      ],chart:chart('BB 打 1.6bb，BTN 的 A 踢腳有幾組選擇跟注？',()=>['7c6c','Ac6c'].flatMap(c=>[
+        [boardText(c)+' 下注前',remaining(six,c,r=>aceKicker(r.combo),'combos')],
+        [boardText(c)+' 跟注後',round(replyMass(facingSix,c,'C',aceKicker))],
+      ]),'先固定大盲的兩張牌，再把 BTN 每一組牌乘上自己的跟注頻率。拿著 A 的口袋對和葫蘆都不算在內。',[null,'call',null,'call'],'組')},
+      {title:'光看 76 和 T9，能解釋 A8 的跟注嗎？',paragraphs:[
         '只保留兩手 BB 都會拿來打小注的牌，7☘️6☘️ 和 T☘️9🔷。假設 BTN 拿 A♠️8🔷，跟完就不再下注。為了單獨看下注尺寸的影響，先把其他手牌和河牌決策拿掉。',
         '對上 76，A8 只能靠兩張 Q 平分，相當於拿一份。對上 T9 則能拿三十六份。假設大盲每五次下注有一次是 T9，BTN 平均就從 44 份裡拿回八份，約 18%。',
-        '這個比例夠跟注 1.6bb，卻不夠跟注 4bb。反過來問，想讓這手 A high 還願意跟注半池，BTN 得相信 T9 在兩手裡占多少？',
+        '這個比例夠跟注 1.6bb，卻不夠跟注 4bb。實際面對大盲的 1.6bb，A8 還能贏過不少 K 踢腳或 J 踢腳。只拿 76 和 T9 當例子，會漏掉這一大段，所以剛才算出來的 18% 比實際的 46% 低很多。',
       ],chart:chart('只讓 76 和 T9 下注，A8 跟注打平需要幾成 T9？',()=>[1.6,4].map(size=>
         ['打 '+size+'bb',neededDraw(six,'As8d','7c6c',size)]),
         '把跟注門檻換算成 44 份，扣掉遇到 76 也能拿的一份，再除以碰到 T9 多拿的三十五份。還沒用到大盲其他下注的牌。')},
@@ -133,7 +145,8 @@ export const branchTurnPaired=[
   {
     id:'branch-turn-paired-jack',title:'大盲都打九成，換成 J❤️8❤️8🔷 轉 J☘️，T9 為什麼改打半池？',
     tags:[...tags,'J88','T9o','雙頭順','葫蘆','下注尺寸'],
-    ...scene('Tc9d',jack,aceOnEights,jacks.facing,jacks.flop,six,queens.facing),
+    ...scene('Tc9d',jack,aceOnEights,jacks.facing,jacks.flop,six,queens.facing,facingJack,facingSix),
+    focusByNode:{[facingJack]:'QJo',[facingSix]:'QJo'},
     intro:'8 人桌 30bb，按籌碼 EV 打。BTN 開 2.1bb，你在大盲拿 T☘️9🔷 跟。翻牌 J❤️8❤️8🔷，過牌跟了 1.15bb。轉牌 J☘️，底池 8bb，兩家剩 26.75bb。雙頭順還在，但對手有一張 J 就已經是葫蘆，現在該打嗎？',
     question:'如果打算用 T9 施壓，哪些牌有理由跟你用同一個尺寸下注？其中哪一手反而很少打半池？',
     feedback:'先找翻牌跟小注的 J，再把手裡同時有 8 的組合分開看。T9 有九成多打半池，同樣是大葫蘆，KJ 常陪它打，J8 卻很少。',
@@ -171,7 +184,7 @@ export const branchTurnPaired=[
       {title:'T9 對付 A high，有幾張河牌能收費？',paragraphs:[
         '拿 T☘️9🔷 對 A🔷6♠️。四張 7、四張 Q 能成順，再加三張 T、三張 9 可以把桌上的一對 8 換掉，總共 14 張能贏。兩張 J 和兩張 8 則讓公共牌自己成葫蘆，四張平手再算兩份。',
         '現在把 A🔷6♠️ 換成 A♠️8♠️。八張順子牌一張都不管用，只能等兩張 J 落下來分池。再換成 A☘️J🔷，連這兩張也救不了你。來 J 對方四條，來 8 他還是用三張 J 壓過桌上的三張 8。',
-        '半池如果能讓 A 踢腳棄牌，原本只能分到約 36% 的底池直接全拿。若對手拿小葫蘆繼續，T9 自己幾乎沒有勝算。這是下注要爭取的效果，沒有把對手的可能反應當成已知的跟棄頻率。',
+        '大盲打半池，BTN 拿 A🔷6♠️ 有 29.5% 棄牌，這時 T9 可以從原本只分到約 36% 變成直接贏下底池。換成 A♠️8♠️，BTN 每次都會跟，T9 只剩兩張 J 能平分。',
       ],chart:chart('T☘️9🔷 對不同底牌，44 張河牌能拿幾份？',()=>byHand(['Ad6s','As8s','AcJd'],v=>rivers(jack,'Tc9d',v)),
         '平手算半份。同一手雙頭順，從 14 張能贏變成零張能贏。實戰先列出你想打掉哪些牌，再看被跟注後還有幾張河牌能贏。',null,'份'),
         riverStudy:{board:nodes[jack].board,seats:['BB','BTN'],hands:[['Tc9d','KcJs','Js8c'],['Ad6s','As8s','AcJd']],initial:'8c'}},
@@ -181,10 +194,26 @@ export const branchTurnPaired=[
       ],chart:chart('轉 J☘️，BB 各種下注比過牌多賺多少？',()=>['Tc9d','KcJs'].flatMap(c=>[
         [boardText(c)+' 小注',gain(jack,c,'R1.6')],[boardText(c)+' 半池',gain(jack,c,'R4')],
       ]),'兩個價格都能讓 T9 比過牌多賺。看清楚它和哪批強牌一起下注，比追究為什麼這一組花色沒把半池和小注反過來更有用。',null,'bb')},
-      {title:'把兩手牌放進同一筆半池下注',paragraphs:[
+      {title:'輪到 BTN 面對 4bb，為什麼 KQ 棄牌，T9 卻跟注？',paragraphs:[
+        '這次換 BTN 拿 T♠️9🔷。對大盲打半池的範圍約有 26.6% equity，K☘️Q🔷 卻有 32.2%。跟注打平只要 25%，兩手都超過這個門檻。算進河牌的決定，T9 跟注多賺 0.07bb，KQ 卻少賺 0.14bb。',
+        '讓大盲拿 A🔷6♠️。KQ 只剩六張 K 和 Q 能反超。T9 卻有四張 7、四張 Q 可以成順，三張 T、三張 9 也能補成比 8 更大的對子。兩手都能靠桌面成葫蘆分池，能獨贏的河牌卻差了八張。',
+        '遇到大盲拿 J，兩手都沒有機會贏。差別出在大盲較弱的那一段。KQ 對 T9 現在就領先，有些河牌還得用 K 踢腳跟第二次才能贏。換成 T9，補到順子時連 AA 都能贏。',
+        '把數字算完整。KQ 如果跟注後直接攤牌，平均能賺 1.16bb，實際卻虧 0.14bb，少了 1.30bb。T9 從賺 0.25bb 變成賺 0.07bb，只少了 0.18bb。兩手現在的 equity 都夠跟注，真正影響決定的是下一街能實現多少。',
+      ],chart:chart('BTN 面對 4bb，跟注比棄牌多賺多少？',()=>byHand(['KcQd','Ts9d','Ad6s','As8s'],c=>
+        gain(facingJack,c,'C','F')),'前兩手還需要改善，A 踢腳就在跟注邊界，8 已經有小葫蘆。EV 都包含河牌雙方接下來的行動。','call','bb',0)},
+      {title:'BTN 同樣拿 Q♠️J🔷，兩個大葫蘆怎麼打？',paragraphs:[
+        'QQ66，大盲打 1.6bb，BTN 這手 QJ 有約 97% 加到 5.3bb。J88J，大盲打 4bb，同一手 QJ 每次都只跟。這兩桌的 QJ 都有最大的葫蘆，換到對面看才明白差在哪。',
+        'QQ66，固定 Q♠️J🔷，大盲小注裡還有約 21% 拿著 6 帶 Q 的葫蘆。J88J，固定一樣的 QJ，大盲的半池裡卻只剩 1.2% 是小葫蘆。大盲拿著另一張 J 的機會反而有 22%，碰上他現在只能平分。',
+        '大盲面對加注還會用哪些牌跟？第一桌很容易找到一大群 6，第二桌就很難找到夠多的 8。跟注可以把 K 踢腳和聽牌留到河牌。拿這手 QJ 加到 9.3bb，比跟注少賺約 1.73bb。',
+      ],chart:chart('固定 BTN 的 Q♠️J🔷，大盲的領打裡有多少大小葫蘆？',()=>
+        [[facingSix,'QQ66','Q','6'],[facingJack,'J88J','J','8']].flatMap(([id,board,high,low])=>[
+          [board+' 小葫蘆',remaining(id,'QsJd',r=>r.key.length===3&&r.key.includes(low)&&!r.key.includes(high))],
+          [board+' 大葫蘆',remaining(id,'QsJd',r=>r.key.length===3&&r.key.includes(high))],
+        ]),'第一桌看 1.6bb，第二桌看 4bb。只算大盲會打這個尺寸的牌，Q6 和 J8 各算一次，歸在大葫蘆。',null,'%',1)},
+      {title:'同樣拿來抓詐，A6 和 A8 差在哪裡？',paragraphs:[
         '假設大盲只會拿 K☘️J♠️ 和 T☘️9🔷 打 4bb，河牌雙方都過。BTN 要跟 4bb 爭 16bb，換算成 44 份，要分到十一份。先從 A🔷6♠️ 開始算。',
         '碰到 KJ 一份都沒有，碰到 T9 卻能拿二十八份。所以大盲打半池的牌裡，要有十一除以二十八，約 39% 是 T9，A6 才能打平。',
-        '換成 A♠️8♠️，遇到 KJ 至少有一張 8 能贏。遇到 T9 更有四十二張能贏，另兩張平分，等於拿四十三份。這次只需要約 24% 的 T9。假如每十次半池有三次是 T9，兩個抓詐的選擇就分開了。',
+        '換成 A♠️8♠️，遇到 KJ 至少有一張 8 能贏。遇到 T9 更有四十二張能贏，另兩張平分，等於拿四十三份。這次只需要約 24% 的 T9。回頭看完整範圍，A6 的跟注 EV 幾乎是零，A8 跟注能多賺約 3.38bb。這兩手雖然都會跟，只有 A6 接近棄牌的邊界。',
       ],chart:chart('只讓 KJ 和 T9 打半池，BTN 打平需要幾成 T9？',()=>byHand(['Ad6s','As8s'],c=>neededDraw(jack,c,'KcJs',4)),
         '這是兩手牌的價格練習。實戰要把大盲其他的 J、8、聽牌和河牌下注一起放回去考慮。')},
     ],
@@ -323,6 +352,7 @@ export const branchTurnPaired=[
     tags:[...tags,'J88','QQ6','77','99','delayed c-bet','口袋對'],
     ...scene('7s7d',freeJack,freeAce,jacks.bb[2],jacks.bb[3],jacks.flop,jack,afterEightAce,
       queens.bb[2],queens.bb[3],queens.btn[2],queens.btn[3],queens.flop),
+    focusByNode:Object.fromEntries([...jacks.bb.slice(2),jack,...queens.bb.slice(2)].map(id=>[id,'A6o'])),
     intro:'8 人桌 30bb，算籌碼 EV。你在 BTN 拿 7♠️7🔷，開到 2.1bb，大盲跟。翻牌 J❤️8❤️8🔷，他過，你也過。轉 J☘️，他再過，底池仍是 5.7bb，兩家各剩 27.9bb。現在 77 連 A high 都贏不了，還能不能打一注？',
     question:'如果 77 和 99 都會打 1.9bb，兩手各自希望大盲拿 A♠️6☘️ 做什麼？',
     feedback:'77 最樂於看到這手 A high 棄牌，99 卻很希望它多跟注一次。單看下注頻率，會錯過兩手牌已經在做完全不同的事。',
@@ -343,8 +373,8 @@ export const branchTurnPaired=[
         '只差兩個點數，發 J☘️ 後兩手的權益差到 50% 以上。A❤️ 上反而只差約 7%。能否取代公共牌的小對子，決定你還能贏過哪些牌。')},
       {title:'河牌再配一次，誰能換掉公共牌上的那一對？',paragraphs:[
         '轉 J☘️，大盲 A♠️6☘️ 有超過 99% 過牌。77 對上它，兩張 7 可以做葫蘆，兩張 J 和兩張 8 能平手。44 張河牌全部發一次，平手算半份，只能拿四份。換成 99，輸給三張 A，兩張 8 平手，其餘 39 張都贏。',
-        '為什麼來 J 沒有平分？桌上成了三張 J 帶兩張 8，99 可以把那對 8 換成 9。這件事連對上大盲已經拿到小葫蘆的 8♠️5☘️ 都有用。兩張 J 加兩張 9，讓 99 有四張可以贏。',
-        '77 對這手 8 卻連中 7 都沒用，三張 7 輸給三張 8，只剩兩張 J 能分池。再把大盲換成 K☘️J♠️，它有 99% 過牌，兩手口袋對卻都一張也贏不了。千萬別因為對手連過兩次就刪掉他的 J。',
+        '為什麼來 J 沒有平分？公共牌是 JJJ88，99 可以把那對 8 換成 9。就算大盲拿 8♠️5☘️，轉牌已經有葫蘆 888JJ，99 還是有四張牌能反超。兩張 J 能做出 JJJ99，兩張 9 能做出 999JJ。',
+        '換成 77，河牌補到 7 做出的 777JJ 還是輸給 888JJ，只剩兩張 J 能分池。再讓大盲拿 K☘️J♠️，他有 99% 過牌，兩手口袋對卻都沒機會贏。別因為大盲連過兩次就排除他拿 J 的可能。',
       ],chart:chart('轉 J☘️，BTN 對這兩手能拿到 44 份裡的幾份？',()=>['As6c','8s5c'].flatMap(v=>
         ['7s7d','9s9c'].map(c=>[boardText(c)+' 對 '+boardText(v),rivers(freeJack,c,v)])),
         '對 A6，77 主要希望它現在棄牌。對 85，99 至少還有四張活牌。兩手都剩兩張能補到自己口袋對的點數，最後的輸贏卻差很多。',null,'份'),

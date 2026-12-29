@@ -38,7 +38,7 @@ const twoPair=dealLesson(ace,pair[0],[potBet,root(ace),shortAce,root(shortAce),f
   feedback:'先讓轉牌再來一張 7。你拿 A7，現在有葫蘆。你拿 A2，自己手上那張 2 已經擠不進最好的五張。這張 7 還沒出現以前，AK 對你的兩手牌就有不同的勝算。',
   sections:[
     {title:'把同一種花色的兩對並排看',paragraphs:[
-      'UTG 過牌後，BTN 整體有約 77% 跟著過牌。A❤️7❤️ 卻每次都打，約六成直接打一池，還有約三分之一打到一池半。',
+      'UTG 過牌後，BTN 整體有約 77% check back。A❤️7❤️ 卻每次都打，約六成直接打一池，還有約三分之一打到一池半。',
       '同樣兩張紅心，A❤️2❤️ 有七成過牌。你拿兩對看起來夠強，實際上連先不收費、讓對手免費看轉牌，都是很常見的選擇。',
       '兩手翻前也走了不同的路。80bb，A7s 約 74% 平跟，另有一部分 3bet。A2s 則全部平跟。圖裡的比較從兩手都選了平跟開始。'
     ],chart:chart('80bb，拿到哪一手比較常打？',()=>[
@@ -90,7 +90,7 @@ const twoPair=dealLesson(ace,pair[0],[potBet,root(ace),shortAce,root(shortAce),f
     ],chart:chart('A2s 換了花色，BTN 的總下注率',()=>faces(['Ah2h','Ad2d'],h=>rate(ace,'bet',h)),
       '這張翻牌只有兩組 A2s。黑桃 A 和梅花 2 已經在桌上。','raise')},
     {title:'縮到 50bb，A7 還要趕著造大底池嗎？',paragraphs:[
-      '50bb 拿 A❤️7❤️，約四分之一跟著過牌。這桌能打 5.9bb 和 8.9bb，沒有剛好一池。假設打 5.9bb 被跟，轉牌底池 18.9bb，後手 41.8bb。',
+      '50bb 拿 A❤️7❤️，約四分之一 check back。這桌能打 5.9bb 和 8.9bb，沒有剛好一池。假設打 5.9bb 被跟，轉牌底池 18.9bb，後手 41.8bb。',
       '80bb 打 7.1bb 被跟，底池 21.3bb，後手卻還有 70.6bb。你拿 A7 想多向頂對收費，深碼過掉一條街，還要靠後面兩次下注把這麼多籌碼放進去。',
       '50bb 打 5.9bb 和過牌的 EV 很接近。80bb 拿紅心 A7 打一池則多約 0.16bb。兩桌的翻前範圍和下注選項也都變了，深碼拿到頂兩對時，值得多算一次少打一街會損失多少價值。'
     ],chart:chart('紅心兩對，主動下注比過牌多賺幾 bb？',()=>[[shortAce,'R5.9'],[ace,'R7.1']].flatMap(([id,code])=>
@@ -150,7 +150,7 @@ const aceVsKing=dealLesson(king,high[0],[root(king),shortKing,root(shortKing),ac
       high.map(h=>['A'+h[2]+' 打 '+code.slice(1)+'bb',gain(king,h,code,'X',4)])),
       '原解 EV 已經包含後續行動。幾個千分之一 bb 的差別可能包含收斂誤差。',null,'bb')},
     {title:'50bb 時，AQ 還會用小注多打一些',paragraphs:[
-      '50bb，BTN 整體約一半跟著過牌，到了 80bb 增加到約 57%。A♠️Q♠️ 也是越深越常過牌，下注率從約 36% 降到約 17%。A♠️3♠️ 則往反方向走。',
+      '50bb，BTN 整體約一半 check back，到了 80bb 增加到約 57%。A♠️Q♠️ 也是越深越常過牌，下注率從約 36% 降到約 17%。A♠️3♠️ 則往反方向走。',
       '50bb 能打 1.4bb，這一組 AQ 大約 22% 選了這個尺寸。80bb 沒有這麼小的注，所以不能把兩桌的差異全部歸給碼量。',
       '實戰如果 UTG 習慣拿 AJ 和 AT 先下注，輪到他過牌，已經少了一批可以被 A3 打掉的更好踢腳。先確認這些牌還在，再判斷他願不願意棄。'
     ],chart:chart('同樣是 UTG 過牌，換碼量後有多常下注？',()=>[shortKing,king].flatMap(id=>
@@ -160,7 +160,7 @@ const aceVsKing=dealLesson(king,high[0],[root(king),shortKing,root(shortKing),ac
       '最後換成 A🔷3🔷。保留 7🔷，讓兩張翻牌都有後門方塊。80bb 在 K♠️7🔷2❤️，這組 A 高只有約 15% 過牌。到 A♠️7🔷2☘️ 中了頂對，卻有約 99% 過牌。',
       '假設 UTG 拿 K☘️Q❤️。在 A72，他有 93% 過牌，你有約 97% 攤牌權益。他若願意跟注，你可以向他收費。他若只會棄牌，你打掉的是一手很難反超的牌。',
       '反過來，對手的 A☘️J🔷 在 A72 已經有頂對，你的權益約 19%。原本在 K72 可以嘗試打掉的一手 A 高，現在換成他拿好踢腳等你下注。'
-    ],chart:chart('換一張翻牌，A3s 有多常跟著過牌？',()=>[shortAce,ace,shortKing,king].map(id=>[
+    ],chart:chart('換一張翻牌，A3s 有多常 check back？',()=>[shortAce,ace,shortKing,king].map(id=>[
       nodes[id].depth+'bb · '+nodes[id].board[0]+'72',rate(id,'X','A3s')]),
       '合併所有合法花色。A72 的黑桃 A 在桌上，只有另外三組 A3s。K72 則有四組。','call')}
   ],
@@ -183,13 +183,13 @@ const wheel=dealLesson(ace,draw,[potBet,king,shortAce,shortKing,...depths.map(ro
   question:'如果 UTG 兩次都拿 A☘️K❤️，兩次都是頂對頂踢腳。你都只有 5 高，也都有後門黑桃。哪一次你比較願意打一整池？',
   feedback:'先找一張能立刻幫你的轉牌。A72 來一張 3 就成順，K72 來一張 3 卻還要再等一張。接著看看多了這條路，能不能讓一手 5 高進到 BTN 那批很少出現的大注裡。',
   sections:[
-    {title:'過牌到你，和你也跟著過牌',paragraphs:[
-      '80bb，UTG 在 A72 約有 48% 過牌，換成 K72 只有約 25%。看到對方過牌，才輪到你選。你在 A72 約 77% 跟著過牌，在 K72 則是約 57%。',
+    {title:'過牌到你，和你也 check back',paragraphs:[
+      '80bb，UTG 在 A72 約有 48% 過牌，換成 K72 只有約 25%。看到對方過牌，才輪到你選。你在 A72 約 77% check back，在 K72 則是約 57%。',
       '如果從一百次發到 A72 算起來，先有約四十八次 UTG 過牌，裡面約十一回 BTN 會下注。換成 K72，只有約二十五次 UTG 過牌，BTN 主動下注也有約十一回。',
       '從翻牌剛發下來算，兩邊差不多常看到 BTN 打第一注。可是你已經看到 UTG 過牌，現在該比較的，就是那四十八次和二十五次裡各有多常下注。'
     ],chart:chart('UTG 已經過牌，BTN 也過牌的機率',()=>depths.map(id=>[
       nodes[id].depth+'bb · '+label(id),rate(id,'X')]),
-      '四列都從輪到 BTN 開始算。50bb 換成 80bb，兩張牌面都更常跟著過牌。','call')},
+      '四列都從輪到 BTN 開始算。50bb 換成 80bb，兩張牌面都更常 check back。','call')},
     {title:'A72 留給大注的比例反而比較高',paragraphs:[
       '80bb 在 A72，BTN 合計只有約 23% 下注。光是打 7.1bb 就有約 15%，打 10.65bb 又有將近 5%。也就是說，真的下注時，超過八成至少打一池。',
       '換成 K72，BTN 約 43% 下注。打 2.35bb 和 4.7bb 的牌合計占整個範圍約 37%。單看有下注的牌，打一池以上的只占約一成三。',
@@ -220,10 +220,10 @@ const wheel=dealLesson(ace,draw,[potBet,king,shortAce,shortKing,...depths.map(ro
     ],chart:chart('5♠️4♠️ 主動下注，和同一桌過牌差幾 bb？',()=>[
       [shortAce,'R5.9'],[shortKing,'R5.9'],[ace,'R7.1'],[king,'R7.1']
     ].map(([id,code])=>[nodes[id].depth+'bb · '+label(id),gain(id,draw,code,'X',4)]),
-      '50bb 沒有剛好一池，取 5.9bb。80bb 取 7.1bb。小幅 EV 差距可能包含收斂誤差。',null,'bb')},
+      '50bb 沒有剛好一池，取 5.9bb。80bb 取 7.1bb。小幅 EV 差可能包含收斂誤差。',null,'bb')},
     {title:'面對滿池下注，66 棄牌，33 卻能跟注看轉牌',paragraphs:[
       '你在 A72 拿 5♠️4♠️ 打滿一池，UTG 約 50.75% 棄牌。假如過牌一定輸、下注有人接就一定輸，拿 7.1bb 爭 7.1bb，打掉一半才打平。實際被跟，發完五張公牌你還能分到約 22.79%。',
-      'KQ 有將近 99% 會放棄。66 和 44 的棄牌率也超過九成。到了 33，方向整個翻過來，約九成願意跟。先別就此認定對方很愛用小對子抓詐唬。',
+      'KQ 有將近 99% 會放棄。66 和 44 的棄牌率也超過九成。到了 33，方向整個翻過來，約九成願意跟。先別就此認定對方很愛用小對子抓詐。',
       '看實際有幾手能走到這裡。翻前開池又在 A72 過牌，66 還有約 4.26 組，33 只剩 0.42 組。33 跟得這麼勤，加起來也不到半組。'
     ],chart:chart('扣掉 5♠️4♠️，UTG 各有多常棄牌？',()=>['KQ','66','44','33'].map(k=>
       [k,pct(fixedReply(potBet,draw,c=>handClass(c).startsWith(k)).fold.share)]),

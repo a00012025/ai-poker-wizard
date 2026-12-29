@@ -88,6 +88,7 @@ export const blindTurnLessons=[
     id:'blind-turn-king-nine',title:'大盲翻牌多跟 2bb，轉牌拿 K9 怎麼從很少下注變成幾乎每次都打？',
     tags:['Chip EV','30bb','轉牌','BvB','SB','BB','薄價值','K9o'],
     nodeIds:[quarter,half,free,ace,smallFlop,bigFlop],spectrum:quarter,focus:'K9o',
+    focusByNode:{[smallFlop]:'KK',[bigFlop]:'KK'},
     intro:'30bb，SB 開到 3.5bb，BB 拿 K♠️9❤️ 跟注。翻牌 A🔷6♠️2❤️，底池 8bb。小盲打 2bb 或 4bb，大盲都願意跟。轉牌同樣發 9☘️，小盲都過牌。',
     question:'這裡想用中對下價值注，為什麼要先回頭看翻牌打了多少？',
     feedback:'K9 能贏單對 6、單對 2 和踢腳比較小的一對 9。小盲手上這幾類牌有多少，得先看他拿哪些牌打第一槍，再看其中哪些會停下來。',
@@ -116,7 +117,7 @@ export const blindTurnLessons=[
         '跟 4bb 後，較弱的一對超過三分之一，贏 K9 的牌只占約七分之一。這是下注前可能跟注的對象，還要看價格能留下其中幾手。',null,'%',2)},
       {title:'從很少打到經常打，漏打一次會少賺多少？',paragraphs:[
         '回到大盲。翻牌跟了 4bb，K♠️9❤️ 在轉牌最常打 8bb。要衡量漏掉這一注的代價，可以把下注的 EV 減掉同一局過牌的 EV。另一條線也打半池，下注額就改成 6bb。',
-        '再換一手踢腳很小的頂對 A❤️3♠️。現在對手拿 KK 也落後了，剛才讓 K9 頭痛的那批高口袋對，有機會變成願意跟注的牌。'
+        '再換一手踢腳很小的頂對 A❤️3♠️。現在對手拿 KK 也落後了，原本能贏 K9 的大對子，現在有機會成為 A3 可以拿價值的對象。'
       ],chart:chart('大盲打半池，和過牌差多少 EV？',()=>['Ks9h','Ah3s'].flatMap(c=>[
         [boardText(c)+' · 2bb',overCheck(quarter,c,'R6')],[boardText(c)+' · 4bb',overCheck(half,c,'R8')]]),
         'K9 翻牌跟 2bb，轉牌打半池比過牌少賺約 0.15bb。翻牌跟 4bb 後，打半池只少賺 0.004bb，這種小差距可能來自求解收斂誤差。實戰先留意翻牌只跟了 2bb 的情況。',null,'bb')},
@@ -140,6 +141,7 @@ export const blindTurnLessons=[
     id:'blind-turn-ten-eight',title:'同樣是 T high 順，梅花拿在 8 還是 T，差在哪裡？',
     tags:['Chip EV','30bb','轉牌','BvB','SB','BB','順子','同花','阻擋效應','T8o'],
     nodeIds:[called,checked,low+'-X',low+'-X-vs-R4',called+'-X',afterCheck],spectrum:called,focus:'T8o',
+    focusByNode:{[called+'-X']:'A8o'},
     intro:'30bb，SB 開到 3.5bb，BB 跟。翻牌 7🔷6☘️5☘️，小盲過牌，大盲打 4bb，小盲跟。轉牌發 9☘️，底池 16bb，兩家都剩 22.5bb。小盲拿 T8，剛好做成這張牌面最大的順子。',
     question:'拿 T☘️8🔷 還有機會在河牌做成更大的同花，為什麼反而是 T🔷8☘️ 常常自己先打？',
     feedback:'先把兩手牌放回翻牌那一刻。大盲拿兩張梅花願意打半池的牌裡，究竟有幾手帶著 8☘️，幾手帶著 T☘️？',
@@ -176,11 +178,11 @@ export const blindTurnLessons=[
         '小盲拿 T🔷7❤️，翻牌有頂對，轉牌只剩中對。大盲打 4bb，這手牌每次都跟。把 7❤️ 換成 7♠️ 也一樣，但大盲手上如果有 7♠️，小盲就不可能拿到第二組。',
         '把小盲的單對 7 都算進來。排除已經成花的兩張梅花，也要扣掉有順子、兩對或三條的 7。接著把直接跟注和加到 11.9bb 分開看，拿一對 7 繼續打還有別的方式。',
         '為什麼 T🔷7❤️ 願意跟注？假設大盲剛好拿 8♠️7♠️，河牌來 8，小盲就有 T high 順。三張都能贏。換成 A☘️8♠️，8☘️ 卻會讓大盲成花，只剩兩張能贏。光靠兩三張牌，遠遠不夠跟注 4bb、爭取 24bb。大盲也會拿 Q❤️J☘️ 下注。對這一手，小盲的一對 7 本來就在前面，44 張河牌裡還有 30 張能贏。',
-        '再把小盲換成 J🔷8❤️，翻出 T☘️，看大盲拿哪一手能把輸變成贏。最後換成 T🔷8❤️，現在大盲沒補到花，光等河牌來 T 最多只能平分。'
+        '把小盲的牌換成 J🔷8❤️，河牌發 T☘️，看看大盲哪一手能反超。最後換成 T🔷8❤️，現在大盲沒補到花，光等河牌來 T 最多只能平分。'
       ],chart:chart('大盲打 4bb，小盲用幾組單對 7 跟注或加到 11.9bb？',()=>
         [['C','跟'],['R11.9','加']].flatMap(([code,label])=>['8s7s','As8d'].map(c=>
           [boardText(c)+' · '+label,responded(afterCheck,c,code,sevens)])),
-        '大盲拿 A♠️8🔷，光跟注的單對 7 就多出約一組。像小盲的 J❤️7♠️ 還有約四成會加注。少拿走一張 7，收得到的跟注變多，也要多面對一些加注。',null,' 組'),
+        '大盲拿 A♠️8🔷，光跟注的單對 7 就多出約一組。像小盲的 J❤️7♠️ 還有約四成會加注。少擋住一張 7，對手能跟注的組合變多，也要多面對一些加注。',null,' 組'),
         riverStudy:{board:nodes[called].board,seats:['BB','SB'],hands:[['8s7s','Ac8s','As8d'],['Td7h','Jd8h','Td8h']],initial:'8c'}},
     ],
     rule:'要靠阻擋牌決定主動下注，先找出對手在哪一街把那些組合分走了，再看自己擋掉的是會跟注的小順子，還是會讓自己賠一大注的同花。',

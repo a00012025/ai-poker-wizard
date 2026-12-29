@@ -19,7 +19,7 @@ function visibleFold(id){
 }
 
 export const rareCheck=example('rare-check',[before(four),four,before(two),two,before(queens),queens],
-  hand,['T8s','過牌','詐唬','組合權重'],{
+  hand,['T8s','過牌','詐唬','加權組數'],{
     title:'大盲在 A64 很少過牌。真過了，打 1.8bb 能讓他棄多少？',
     intro:'30bb，你在 BTN 拿 T♠️8♠️ 開到 2.1bb，大盲加到 8.2bb，你跟。翻牌 A❤️6🔷4❤️，底池 17.9bb。你準備好面對一注，結果大盲過牌。你手裡連一張紅心也沒有。',
     question:'只打一成底池左右，你需要他棄幾次？如果把所有加權後不到 0.005 組的過牌略過，會不會改變你的結論？',
@@ -53,7 +53,7 @@ export const rareCheck=example('rare-check',[before(four),four,before(two),two,b
       step('你也可以不花這 1.8bb',[
         '你有位置。大盲已經過牌，你跟著過，能保留手上 T8 的一些價值。在 A64，過牌的 EV 約 1.91bb，打小注約 1.49bb。就算兩個數字都大於零，主動打小注仍少賺約 0.42bb。',
         'QQ6 就不同了。光靠對手接近三成的棄牌，這一注就能贏回不少底池。算進被跟、被加以後的打法，打 1.8bb 比過牌多約 0.44bb。'
-      ],'同樣拿 T♠️8♠️，打 1.8bb 比跟著過牌多賺幾 bb？',
+      ],'同樣拿 T♠️8♠️，打 1.8bb 比 check back 多賺幾 bb？',
       ()=>checks.map(([label,id])=>[label,gain(before(id),hand,'R1.8','X',3)]),
       'A64 仍能看到這手牌偶爾打 1.8bb。大盲過牌太少，這類分支的混合頻率與 EV 可能有收斂誤差，別照著比例硬打。','bb')
     ],

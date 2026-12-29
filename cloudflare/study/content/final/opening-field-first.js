@@ -93,7 +93,7 @@ export const threeSeventeens=opener('three-seventeens','Ad3d',threeSeventeensTab
   ],
   transfer:'大盲 16bb 那桌，換成同花 QT，能不能和同花 A3 一起開到 2bb？',
   resolution:'QTs 只開約 0.14%。同樣兩張同花牌，Q 和 T 沒有減少 AA、AK 的組數，頂多在少數情況嘗試。',
-  rule:'先列出誰能淘汰你，再把小加注和直接推分開比。遇到只有一桌在推的牌，至少再用一手口袋對檢查。',
+  rule:'先列出誰能淘汰你，再把開到 2bb 和直接推分開比較。遇到只有一桌在推的牌，至少再用一手口袋對檢查。',
 });
 
 
@@ -133,7 +133,7 @@ export const offTen=opener('off-ten','AhTd',offTenTables,['ChipEV','風險溢價
     panel('把棄牌的損失算出來',[
       '30bb 對 50bb 加注比棄牌只少約 0.00009 GTOW EV。把少數開池改為直接棄牌，很難看出實質差距。另一桌若不開，卻會少約 0.01179。',
       '再看 29bb，身後有 61、45、125、37、69bb 五家都比你多。連最好的加注也低於棄牌。單靠 1bb 的深度變化不適合拿來訂開池起點。',
-    ],'ATo 最佳加注減棄牌的期望值',()=>series(offTenTables,'ATo','ev'),
+    ],'ATo 最佳加注減棄牌的 EV',()=>series(offTenTables,'ATo','ev'),
       '同是全開的後六桌都在正值一側，換成小一點的踢腳還剩多少空間？','ev'),
     panel('只降一點，變成 A9o',[
       '兩手都擋三組 AA 和四組 AK，差別之一是 AT 可以用兩張底牌做最大順，A9 做不到。翻到 A 高，遇到 AT，原先可能平分的底池也會變成常常落後。',

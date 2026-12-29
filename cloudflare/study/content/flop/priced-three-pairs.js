@@ -8,7 +8,7 @@ const button=['Ts8s','9s9c','JsTs'],queens='QsQc';
 export const straight=example('straight',[half,tenth],'Ts8s',['T8s','QQ','最大順','慢打'],{
   title:'J97 面對半池，BTN 有一半會推，怎麼最好的四組牌都躲在跟注裡？',
   intro:'30bb，你在 BTN 拿 T♠️8♠️ 開到 2.1bb，大盲加到 8.2bb，你跟。翻牌 J❤️9🔷7☘️，底池 17.9bb，你中了最大順。大盲這次先打 8.95bb。',
-  question:'你一跟，剩下的 21.8bb 就用掉四成。對手看起來願意打大底池，你要跟，還是直接推？',
+  question:'你一跟，剩下的 21.8bb 就用掉四成。對手看起來願意把底池造大，你要跟，還是直接推？',
   feedback:'你如果跟，轉牌底池 35.8bb，只剩 12.85bb。就算對方只願意再跟三分之一底池左右，也有機會把籌碼都放進來。先看看哪些牌反而不想等。',
   sections:[
     step('只跟才是少見的行動',[

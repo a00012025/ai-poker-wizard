@@ -14,7 +14,7 @@ export const singleMovedTopics=[
   {key:shortKings[0].id,list:shortKings,
     name:'只剩 6 到 11bb，先動手能推哪些弱踢腳？',summary:'從 A2o 的單挑價格出發，再看 K5o 三桌不同的打法。換成 K5s，與 K2s 比較全下和開到 2bb 的收益。'},
   {key:middleOpeners[0].id,list:middleOpeners,
-    name:'12 到 17bb，同花大牌全下更賺，為什麼還要留給 2bb？',summary:'讓 QJo 和 T9s 遇到同一手 AQo。再看 A2s 和 AJs 換座位，KJs 的全下次數差很多，打錯一手損失多少？'},
+    name:'12 到 17bb，suited broadway 全下更賺，為什麼還要留給 2bb？',summary:'讓 QJo 和 T9s 遇到同一手 AQo。再看 A2s 和 AJs 換座位，KJs 的全下次數差很多，打錯一手損失多少？'},
   {key:mediumSeats[0].id,list:mediumSeats,
     name:'想用全下省掉翻後，哪一次代價最高？',summary:'看清楚 HJ 能與四個人各打多少。再拿 55 和 44 算一次，只靠中三條來贏，翻牌之後還需要對手再輸多少籌碼？'},
   {key:lateOpeners[0].id,list:lateOpeners,

@@ -32,15 +32,15 @@ export const jacks={
       onSeats(left,id=>jam(id)==='RAI'?nodes[id].depth:Number(jam(id).slice(1))),
       '每列先把前一家當成已經棄牌。加到超過所有對手的金額，多出來的部分會退回。','jam','bb')},
     {title:'同樣和 UTG 打 23bb，換到後面比較想推？',paragraphs:[
-      'UTG+1 的 JJ 約 27% 推，LJ 約 39%，輪到 HJ 已經過了一半。只看這三個數字，好像越晚說話，JJ 就越適合推。',
+      'UTG+1 的 JJ 約 27% 推，LJ 約 39%，輪到 HJ 已經過了一半。只看這三個數字，好像位置越後面，JJ 就越適合推。',
       '先把另外一個 3bet 尺寸找出來。UTG+1 和 HJ 都能加到 5bb，LJ 可以加到 5.5bb。LJ 拿 JJ 最常選的就是 5.5bb，約有 49%，平跟還有接近 12%。'
     ],chart:chart('固定 UTG 開池，三個位置拿 JJ 有多常直接推？',()=>
       onSeats(left,id=>rate(id,jam(id),'JJ')),
       '全下金額沿用上一張圖。分母是每一個位置拿到 JJ 且已輪到自己做決定的時候。','jam')},
     {title:'如果你在 HJ 幾乎都選加到 5bb，會少賺多少？',paragraphs:[
       '看原解的單次決定。HJ 拿 JJ，加到 5bb 比棄牌多賺 3.180bb，推到 26bb 多賺 3.178bb。就算後者出現比較多，兩者的 EV 都接近。',
-      '再回頭看另外兩家，選較小的 3bet 也都略高一點。三個差距連 0.005bb 都不到，可能受收斂誤差影響。真要改自己的整段策略，還要考慮對手看到你總是加到 5bb 後會怎麼調整。'
-    ],chart:chart('拿 JJ 推到底，減去較小 3bet 的 EV',()=>
+      'UTG+1 加到 5bb、LJ 加到 5.5bb，也都比直接推略好。三個差距連 0.005bb 都不到，可能受收斂誤差影響。真要改自己的整段策略，還要考慮對手看到你總是加到 5bb 後會怎麼調整。'
+    ],chart:chart('拿 JJ 直接推，比加到 5bb 或 5.5bb 多賺多少？',()=>
       onSeats(left,id=>gap(id,'JJ',jam(id),raise(id))),
       '只比較當下兩個動作。原解的對手回應固定，沒有模擬你長期只用同一個尺寸。',null,'bb')},
     {title:'換成 QQ，先從兩張高牌想一次',paragraphs:[
@@ -49,13 +49,13 @@ export const jacks={
       '換成 UTG 的 AKo，兩手對子面對的都是兩張高牌，對手的十二組也都在。讓對方把這些牌留下來的風險，要看是哪一種高牌。'
     ],chart:chart('只和 UTG 的 AQo 或 AKo 單挑，JJ 和 QQ 能分到多少？',()=>
       ['AQo','AKo'].flatMap(v=>handsAgainst(utg,['JJ','QQ'],[v])),
-      '每兩列固定 UTG 的起手牌種類。單挑權益沒有指定對手會怎麼回應 3bet。')},
+      '每兩列固定 UTG 的手牌種類。單挑權益沒有指定對手會怎麼回應 3bet。')},
     {title:'這次選錯尺寸，三家都差了至少 0.2bb',paragraphs:[
       '假如你推，其他人都棄到 UTG，他要補 21bb 爭 48.5bb。要是你在 LJ 只加到 5.5bb，UTG 補 3.5bb 就能進翻牌，跟完底池 13.5bb，他還有 17.5bb。',
       '這個價格有機會留下原本不想打光的牌。拿 QQ，三個位置一律是加到 5bb 或 5.5bb 比直接推好，差距也比剛才的 JJ 大得多。拿哪手高牌會跟小一點的 3bet、碰到全下就棄，還得另看 UTG 的回應。'
-    ],chart:chart('仍然面對同一個 UTG，QQ 推比用較小的 3bet 多賺多少？',()=>
+    ],chart:chart('同樣面對 UTG，QQ 直接推比加到 5bb 或 5.5bb 多賺多少？',()=>
       onSeats(left,id=>gap(id,'QQ',jam(id),raise(id))),
-      '三個位置全都很少直接推 QQ。UTG+1 和 LJ 改用較小的 3bet，各能多賺約 0.28 和 0.21bb。',null,'bb')},
+      '三個位置全都很少直接推 QQ。UTG+1 加到 5bb、LJ 加到 5.5bb，各比直接推多賺約 0.28 和 0.21bb。',null,'bb')},
     {title:'換一桌，仍然讓 UTG 開到 2bb',paragraphs:[
       '第二桌把同一組籌碼換了位置，UTG 只剩 15bb。沿著剛才的順序，UTG+1 有 35bb、LJ 有 29bb、HJ 有 20bb。這次 CO 的 75bb 還在後面，三家都有可能被他打光。',
       '只跟 UTG 單挑時，這次開池者補 13bb 爭 32.5bb 就夠。三個位置的 JJ 都更常推。其中 LJ、HJ 已經每次都推。'
@@ -67,11 +67,11 @@ export const jacks={
       '再看 HJ 拿 QQ。這次也幾乎每次推，推 20bb 比加到 4.5bb 多約 0.055bb。前一桌 QQ 直接推反而少賺。開池位置和身後碼量都變了，兩種 3bet 的優劣也跟著互換。'
     ],chart:chart('第二桌拿 JJ 推，和只跟 2bb 的 EV 差多少？',()=>
       onSeats(right,id=>gap(id,'JJ',jam(id),'C')),
-      '這一次比較的是平跟。前面兩張 EV 圖比較的是較小的 3bet，基準不同。',null,'bb')}
+      '這一次比較的是平跟。前面兩張圖以加到 5bb 或 5.5bb 為基準，跟這裡不同。',null,'bb')}
   ],
   transfer:'第二桌 UTG 有 15bb，LJ 推 29bb。只有 CO 跟注，UTG 最後棄牌。LJ 和 CO 爭多大的底池？',
   resolution:'兩家各 29bb，UTG 的 2bb 加上前注和兩盲共 4.5bb，底池 62.5bb。換成只有 UTG 跟，就只爭 32.5bb。',
-  rule:'即使你可以蓋過開池者，後面仍可能有人蓋過你。先確認誰能跟到多少，再分開比推、較小的 3bet 和平跟。'
+  rule:'即使你可以蓋過開池者，後面仍可能有人蓋過你。先確認誰能跟到多少，再分開比較直接推、非全下 3bet 和平跟。'
 };
 
 const trio=t=>[respond(t,'UTG+1','LJ'),respond(t,'UTG+1','HJ'),respond(t,'LJ','HJ')];
@@ -100,7 +100,7 @@ export const kingTen={
     {title:'把加注的收益和原本能賺的比',paragraphs:[
       '你拿 KTs 加到 5.5bb，和棄牌比多賺 0.159bb。換成 KQs，加注能多賺 0.332bb，明明好得多。',
       '可是 KQs 平跟可以賺 0.381bb。你改成加注反而平均少拿 0.049bb。KJs 和 KTs 兩手在跟與加之間都只差不到 0.001bb。這麼小的 EV 差可能來自收斂誤差。'
-    ],chart:chart('把三手同花 Kx 的平跟與加到 5.5bb 各自減去棄牌 EV',()=>
+    ],chart:chart('拿這三手同花 Kx，平跟和加到 5.5bb 各比棄牌多賺多少？',()=>
       kings.flatMap(h=>[[h+' 跟',gap(near[0],h,'C','F')],[h+' 加注',gap(near[0],h,'R5.5','F')]]),
       '加注本身賺得最多的是 KQs，為了加注而放棄的平跟收益也最高。',['call','raise','call','raise','call','raise'],'bb')},
     {title:'如果讓 KJo、QJo 留下來',paragraphs:[
@@ -121,12 +121,12 @@ export const kingTen={
       '拿掉後用其餘組合重新加權。兩個比較都先把還沒行動的五個人放在一旁。')},
     {title:'輪到你拿 29bb，對方有 35bb',paragraphs:[
       '第二桌由 UTG+1 拿 35bb 開到 2bb，輪到你在 LJ 有 29bb。這次能直接加到 5bb，也能推 29bb。CO 現在有 75bb，這次連你也可能被他打光。',
-      '換桌後，KTs 仍有九成多選擇較小的 3bet。KJs 約七成，KQs 仍然不會選。拿 KQs 平跟賺約 0.381bb，推 29bb 卻也賺約 0.378bb。上桌推比跟少約 0.063bb，這桌就接近打平了。'
+      '換桌後，KTs 仍有九成多加到 5bb。KJs 約七成，KQs 仍然不會選。拿 KQs 平跟賺約 0.381bb，推 29bb 卻也賺約 0.378bb。上桌推比跟少約 0.063bb，這桌就接近打平了。'
     ],chart:chart('換成 LJ 29bb 對 UTG+1 35bb，拿這三手牌有多常加到 5bb？',()=>
       kingRows(far[0]),
-      '兩桌在較小 3bet 的排序一樣。LJ 自己和後面幾個人都換了籌碼，全下的代價也不同。','raise')},
+      '兩桌拿這三手牌加到 5bb 的頻率高低順序一樣。LJ 自己和後面幾個人都換了籌碼，全下的代價也不同。','raise')},
     {title:'換到 HJ，還是拿 KTs 加注嗎？',paragraphs:[
-      '第一桌 HJ 有 35bb。面對 UTG+1 或 LJ 的 2bb，KTs 很常用較小的 3bet。第二桌你換成 20bb，遇到同兩個位置開池，較小 3bet 只剩兩成左右。',
+      '第一桌 HJ 有 35bb，面對 UTG+1 開到 2bb，KTs 經常加到 5bb，面對 LJ 開到 2bb 則常加到 5.5bb。第二桌 HJ 只有 20bb，面對這兩個位置開池，都只剩兩成左右加到 4.5bb。',
       '少掉的部分去了哪裡？第二桌遇到 LJ 開池，KTs 約 59% 改推，19% 平跟。這次三個選項各自比棄牌多賺 0.137 到 0.141bb。頻率差很大，手上這一個決定的收益卻很接近。'
     ],chart:chart('HJ 拿 KTs，各有多常做非全下 3bet？',()=>
       fromHJ.map(id=>[where(id),rate(id,raise(id),'KTs')]),

@@ -44,7 +44,7 @@ export const rareEight={
     ],chart:chart('開到 2bb 的組合有多少，其中 AA 有多少？',()=>
       first.flatMap(id=>[[undefined,'全部'],[['AA'],'AA']].map(([hands,label])=>
         [actor(id)+' '+label,round(combinations(id,'R2',hands),4)])),
-      '用 UTG+1 當例子，所有起手牌共 1,326 組，只有約 0.047 組開到 2bb。AA 的占比很高，這個開池本身仍然很少。',null,' 組')},
+      '用 UTG+1 當例子，所有手牌共 1,326 組，只有約 0.047 組開到 2bb。AA 的占比很高，這個開池本身仍然很少。',null,' 組')},
     {title:'你手上有 88，還是有一張 A？',paragraphs:[
       '你拿 8♠️8☘️，六組 AA 都還在。少掉的反而有部分 A8o、K8s、T8s，第一桌的分母縮成約 0.0452 組。這一小段開池牌裡，AA 約占三分之一。',
       '換成 A♠️K♠️，對方只能從剩下三張 A 裡挑兩張，六組 AA 變成三組。也要把撞到 A♠️ 或 K♠️ 的其他牌扣掉，所以 AA 的占比降到兩成左右，沒有直接減半。'
@@ -73,7 +73,7 @@ export const rareEight={
     {title:'到了 CO 和 BTN，哪些說法可以保留？',paragraphs:[
       '第一桌 CO 有 32bb，後面最大的籌碼是小盲 23bb，推到 23bb 就夠。BTN 只有 14bb。若只加一點，兩個位置分別加到 5、4bb。第二桌 CO 和 BTN 則能推 17、23bb，或分別加到 4.5、5bb。',
       '這四個座位兩種加注的 EV 都高於棄牌。可是第二桌 BTN 加到 5bb 的比例接近八成，推卻多約 0.024bb。可以指出這四次加注都比棄牌好，還不能拿這個八成當作實戰配方。'
-    ],chart:chart('兩桌的 CO、BTN 拿 88，小 3bet 或推比棄牌多多少 EV？',()=>
+    ],chart:chart('CO 和 BTN 拿 88，非全下 3bet 和直接推各比棄牌多賺多少？',()=>
       risks([...early.slice(2),...late]),
       '前四列面對 UTG+1，後四列面對 HJ。原本只放 2bb 的人最多和你打 8bb，其餘風險來自還沒行動的人。',[...lines,...lines],'bb')},
     {title:'把真正常見的 8bb 全下放回來',paragraphs:[

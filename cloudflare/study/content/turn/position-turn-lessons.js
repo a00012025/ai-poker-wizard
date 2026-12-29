@@ -70,6 +70,7 @@ export const positionTurnLessons=[
     ...examples(ace,againstAce,0,'6d5d',[
       ...raised,...differentPrices.map(([id])=>id),ace[0]+'-X-vs-R1p15',ace[1]+'-X-vs-R3p15',
     ]),
+    focusByNode:Object.fromEntries([...raised,...differentPrices.map(([id])=>id),...ace.map(id=>id+'-X')].map(id=>[id,'A5s'])),
     intro:'30bb，LJ 開到 2.1bb，其他人棄牌，大盲拿 6🔷5🔷 跟。翻牌 A🔷6♠️2❤️，過牌跟 1.9bb。轉牌 9☘️，你又過牌，對方在 9.5bb 裡打了 7.9bb。現在只剩第三對。',
     question:'如果把開池的人換成 BTN，兩街都打同樣大小，大盲會多守一些牌嗎？',
     feedback:'大盲面對 BTN 這一注，整體棄牌率還稍微高一點。單看 6🔷5🔷，跟注率卻比對 LJ 高了 73%。連加注一起算，繼續打的比例多了 87.2%。',
@@ -105,8 +106,8 @@ export const positionTurnLessons=[
       ],chart:chart('攤開雙方底牌，發完 44 張可能的河牌',()=>duels(againstAce[0],['6d5d','6d3d'],['As5s','As3s']),
         '每兩列只換大盲的踢腳。對上 A5，3 比 5 多三張勝牌。把對手換成 A3，原本的優勢就消失了。先確認對手哪一手更常走到這裡。'),
         riverStudy:{board:nodes[againstAce[0]].board,seats:['BB','LJ'],hands:[['6d5d','6d3d'],['As5s','As3s']],initial:'5h'}},
-      {title:'如果翻牌收的錢不一樣，還能照搬嗎？',paragraphs:[
-        '換到開池那一邊，自己拿 A♠️5♠️。翻牌改打 LJ 更常用的 1.15bb，大盲跟。轉牌同樣發 9☘️，大盲過牌。底池變成 8bb，打 6.65bb 也是八成三池。',
+      {title:'翻牌改打小注，LJ 還會用 A5 打第二槍嗎？',paragraphs:[
+        '換到 LJ，手上是 A♠️5♠️。翻牌改打 LJ 更常用的 1.15bb，大盲跟注。轉牌同樣發 9☘️，大盲過牌。底池變成 8bb，打 6.65bb 也是八成三池。',
         '這次 LJ 有八成多過牌。拿掉手裡的 A♠️ 和 5♠️ 後，大盲沒配到公共牌、也沒有口袋對的部分，從先前約 23% 增加到 29%。這些高牌有些本來就很難再跟注大注。過牌也能帶著頂對看河牌。',
         '不過這手在小底池裡過牌比打 6.65bb 只多約 0.019bb。實戰看到對手換了翻牌價格，應該先重估他有哪些頂對還會用較大的尺寸下注。沒有大盲面對這個新價格的回應資料，先別替 65 指定跟注率。',
       ],chart:chart('翻牌各打多少後，A♠️5♠️ 轉牌會打八成三池？',()=>differentPrices.map(([id,label,code])=>[
@@ -131,6 +132,7 @@ export const positionTurnLessons=[
     id:'turn-position-club',title:'大盲拿 Q4 同時聽順子和同花，為什麼梅花在 Q 上就幾乎都加注？',
     tags:['Chip EV','30bb','轉牌','SRP','LJ','BTN','BB','Q4o','同花聽牌','過牌加注'],
     ...examples(low,againstLow,1,'Qc4d',low.map(k=>k+'-X-vs-R3p15')),
+    focusByNode:Object.fromEntries(low.flatMap(root=>[root+'9c-X',root+'-X']).map(id=>[id,'T8s'])),
     intro:'30bb，BTN 開到 2.1bb，大盲拿 Q☘️4🔷 跟。翻牌 7🔷6☘️5☘️，過牌跟 1.9bb。轉牌 9☘️，大盲過牌，BTN 在 9.5bb 裡打 3.15bb。',
     question:'把梅花從 Q 換到 4，兩手都還有機會做成同花或順子。差別有大到要改變現在的打法嗎？',
     feedback:'先想一下，你希望河牌發什麼？如果第一個想到的是梅花，接下來得看對手靠哪一張牌繼續。碰到某幾手順子，你拿 4☘️ 連一張勝牌都沒有。',

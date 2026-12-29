@@ -16,7 +16,7 @@ export const squeezeBigTopics=[
     summary:'算一算 CO 有幾組 AKo 平跟，再拿 KTs 比較 40bb 和 50bb 兩桌同樣的加注。最後拿 TT 檢查一張九高翻牌上，超對和暗三條哪個更常見。'},
   {key:buttonJack.id,list:[buttonJack,buttonQueen,buttonNines,buttonNine],
     name:'BTN 平跟，讓開池者換座位',
-    summary:'按鈕位拿 AA 也可能只跟。大盲的 AJo、AQs、99 和 T9s 會怎麼打？固定開池金額，分別比較加注與直接全下的價值。'},
+    summary:'BTN 拿 AA 也可能只跟。大盲的 AJo、AQs、99 和 T9s 會怎麼打？固定開池金額，分別比較加注與直接全下的價值。'},
   {key:smallSevens.id,list:[smallSevens,smallKings,smallDeuce],
     name:'小盲先跟，大盲能從哪裡拿價值？',
     summary:'先查小盲能用哪些大對子和同花 K 平跟，最後拿 A2o 走到河牌，看懂手上的小兩對為什麼會被反超。'},

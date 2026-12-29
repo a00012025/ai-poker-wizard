@@ -69,8 +69,8 @@ export const smallWheel=opener('small-wheel','Ad5s',smallWheelTables,['ChipEV','
       '17bb 對 30bb 約 53% 推、38% 開到 2bb，約 9% 棄。18bb 對 16bb 全開到 2bb。若只剩大盲願意玩，大盲這一次連你所有的籌碼都跟不滿。',
     ],'拿到 A5o 立刻推的比例',()=>series(smallWheelTables,'A5o','jam'),
       '兩桌的 CO 和 BTN 也換了籌碼。不能把推牌差距全歸因於哪個盲位比較深。','jam'),
-    panel('不推的理由能從期望值看出來嗎？',[
-      '17bb 那桌，推相對棄牌多 0.00616，開到 2bb 多 0.00516。18bb 開到 2bb 多 0.00937，推卻少 0.02352。這裡都用解裡的獎金期望 GTOW EV。',
+    panel('不推的理由能從 EV 看出來嗎？',[
+      '17bb 那桌，推相對棄牌多 0.00616，開到 2bb 多 0.00516。18bb 開到 2bb 多 0.00937，推卻少 0.02352。這裡都用解裡的獎金 EV。',
       '再看最前面的 14bb。A5o 約六成開到 2bb，顯示的期望卻低於棄牌約 0.0035。頻率和最高期望的動作沒有完全吻合，可能有收斂誤差。',
     ],'A5o 較有利的加注比棄牌多多少？',()=>series(smallWheelTables,'A5o','ev'),
       '14bb 若推還會少約 0.07039。即使對小額加注保留看法，也不應該把六成當成全下的理由。','ev'),
@@ -135,7 +135,7 @@ export const differentSix=opener('different-six','Kd6d',differentSixTables,['Chi
     ],'只看籌碼時的 K6s 入池比例',()=>series(differentSixTables,'K6s','enter',true),
       '大盲 4bb、11bb 的兩桌 K6s 仍然全部棄牌。把大盲淺直接等同於可以推寬，會在這裡推錯。'),
     panel('多久會開，和不開少多少？',[
-      '各桌都用獎金期望 GTOW EV 比較，取最好的加注減掉棄牌。大盲 9bb 那張桌 K6s 全下比棄牌多約 0.01216，另一個 23bb 只多約 0.00009。',
+      '各桌都用獎金 EV 比較，取最好的加注減掉棄牌。大盲 9bb 那張桌 K6s 全下比棄牌多約 0.01216，另一個 23bb 只多約 0.00009。',
       '28bb 對 34bb 和第二張 30bb 又回到混合。不要把不同桌上的兩三成出手解讀為對方剛好會棄多少次。',
     ],'K6s 最佳加注比棄牌多多少？',()=>series(differentSixTables,'K6s','ev'),
       '兩張 21bb 則最佳加注都低於棄牌。最後試一手有兩張高牌的不同花牌。','ev'),
@@ -146,7 +146,7 @@ export const differentSix=opener('different-six','Kd6d',differentSixTables,['Chi
       '記住兩個例外。21bb 要先分桌，23bb 兩張桌則得再分價格。'),
   ],
   transfer:'你拿 23bb，大盲只有 9bb。K6s 每次都打到 19bb，A6o 也每次都玩，能把兩手放在同一個推牌範圍嗎？',
-  resolution:'不能。A6o 全部開到 2bb，仍能觀察 CO 和按鈕的行動，K6s 才會把後面四家都置於全下的選擇。',
+  resolution:'不能。A6o 全部開到 2bb，仍能觀察 CO 和 BTN 的行動，K6s 才會把後面四家都置於全下的選擇。',
   rule:'面對幾個短碼，分別算清楚跟大盲和跟最深一家能打多少。一手牌即使每次都開池，也要分清楚用哪種尺寸。',
 });
 
@@ -222,7 +222,7 @@ export const reachTwo=opener('reach-two','Kd2d',reachTwoTables,['ChipEV','33','T
   sections:[
     panel('全桌最大籌碼跟身後最大籌碼',[
       '圖上分別標你和大盲的籌碼。46bb 那桌後面有 49、34、28、52bb。50bb 那桌最深只剩 16bb 的大盲。另一個極端是最後一桌，你有 160bb，後面最深的是 90bb 的 CO。',
-      '這幾張桌中，只有 66bb 那桌的小加注是 2.1bb，其餘都是 2bb。先看 K2s，入池時都用小的尺寸。',
+      '只有 66bb 那桌開到 2.1bb，其餘都開到 2bb。拿 K2s，只要入池就選開池，沒有直接推。',
     ],'HJ 拿 K2s 用非全下尺寸開池的比例',()=>series(reachTwoTables,'K2s','raise'),
       '50、75、160bb 都開滿。53bb 那桌你也是第一，身後四家依次是 20、37、19、12bb，卻一次也不開。'),
     panel('BTN 輸了，你能贏多少？',[
@@ -247,11 +247,11 @@ export const reachTwo=opener('reach-two','Kd2d',reachTwoTables,['ChipEV','33','T
       '160bb 那桌 33 也全玩，卻只開到 2bb。若加到上限就要拿出 90bb，跟前兩桌差很多。','jam'),
     panel('用 T9o 再驗一次價格',[
       '三桌都願意玩 33，現在換 T♠️9☘️。手上沒有對子，也沒擋住 AA 和 KK，但兩張連在一起，翻出 8、7、2 就能聽雙頭順，來 J 或 6 都有用。',
-      '50、75、160bb 三桌這手都幾乎每次開，沒有一次打到最大。跟口袋 3 一起進場，不等於想用同一種方式拿下底池。',
-    ],'拿 T9o 開小尺寸的比例',()=>series(reachTwoTables,'T9o','raise'),
+      '50、75、160bb 三桌這手都幾乎每次開，沒有一次打到最大。33 和 T9o 都能開池，想用的尺寸卻不同。',
+    ],'HJ 拿 T9o 開到 2bb 或 2.1bb 的比例',()=>series(reachTwoTables,'T9o','raise'),
       '80bb 對 40bb 的桌，CO 有 90bb。K2s 和 T9o 仍混著開，少了讓所有對手出局的條件也能保留部分弱牌。'),
   ],
-  transfer:'53bb 那桌按鈕有 37bb。K2s、A2o 和 33，哪一手可以常開？',
-  resolution:'只有 A2o。K2s 和 33 都全棄。回到按鈕只有 12bb 那桌，三手才一起全開。',
+  transfer:'53bb 那桌 BTN 有 37bb。K2s、A2o 和 33，哪一手可以常開？',
+  resolution:'只有 A2o。K2s 和 33 都全棄。回到 BTN 只有 12bb 那桌，三手才一起全開。',
   rule:'看自己打輸後留下多少，再看對手打輸是否出局。決定要開之後，另外核對有沒有理由一次加到最大有效籌碼。',
 },'BTN');
