@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
+import rare from './study/content/preflop/rare-responses.json' with {type:'json'};
+import showdown from './study/showdown.json' with {type:'json'};
+import {classes} from './study/hand-classes.js';
 import {asymmetric} from './study/course/preflop/asymmetric.js';
 import {responses} from './study/course/preflop/responses.js';
 
@@ -96,6 +99,27 @@ test('20bb 大盲冷推，UTG 先棄或先跟會改變小盲 99 的回應',async
   assert.deepEqual(last.map(n=>[n.actor,n.line[0].split('-').at(-1),outcome(n,'99')[1]]),[
     ['SB','F',1],['SB','C',0],
   ]);
+});
+
+test('100bb 小盲已經加到 25bb，TT 遇 40bb 會推、遇全下會跟，AA 卻常平跟 40bb',async()=>{
+  const {blindLimp}=await import('./study/course/preflop/blind-limp.js');
+  const key='br-c100-SB-C-R10-R25-R40';
+  const [raise,allIn]=selectedRange(blindLimp,'limp-six-half',key,'core-bvb-preflop');
+  assert.equal(raise.parent,allIn.parent);
+  assert.deepEqual(raise.actions.map(a=>a.code),['F','C','RAI']);
+  assert.deepEqual(allIn.actions.map(a=>a.code),['F','C']);
+  for(const [hand,bet,delta] of [['TT',.93562,.604],['AA',.18014,-.337]]){
+    const {freq,ev}=raise.hands[hand];
+    assert.equal(freq[2],bet);
+    assert.equal(+(ev[2]-ev[1]).toFixed(3),delta);
+    assert.equal(outcome(allIn,hand)[1],1);
+  }
+  const bb=rare[key+'-RAI'];
+  assert.equal(bb.parent,key);
+  assert.deepEqual(['AJo','KQo','AKo','KK'].map(hand=>outcome(bb,hand)[1]),[0,0,1,1]);
+  assert.equal(+Object.values(bb.hands).reduce((v,h)=>v+h.reach,0).toFixed(3),.042);
+  const equity=hero=>['AJo','KQo'].map(h=>Math.round(showdown.matrix[classes.indexOf(h)][classes.indexOf(hero)]/100));
+  assert.deepEqual([equity('TT'),equity('AA')],[[43,43],[8,13]]);
 });
 
 test('同一個 80bb 冷推，先做決定的 HJ 和確定單挑的 BTN 拿 AKo 有不同答案',async()=>{
