@@ -17,7 +17,7 @@ import {rangeFigure} from './study/course/range-view.js';
 
 const id='br-d40-CO-SB-2-R8.6',spot=nodes[id];
 
-test('補齊的 64 個賞金與決賽桌決策可查逐手 EV，40bb 第三家異常解則保留缺漏',()=>{
+test('賞金與決賽桌的 64 個決策及 40bb 大盲都有逐手 EV，與權重是否可用分開驗證',()=>{
   const missing=new Map();
   for(const tree of [branches,knockouts])for(const key of Object.keys(tree)){
     const n=nodes[key];
@@ -35,8 +35,8 @@ test('補齊的 64 個賞金與決賽桌決策可查逐手 EV，40bb 第三家�
       }
     }
   }
-  assert.equal(missing.get(id),124);
   const completed=[
+    id,
     "k12471-UTG","k12478-UTG","k12208-UTG","k9828-UTG","k11580-UTG","t3316-UTG","k3185-UTG","k12471-UTG+1",
     "k12478-UTG+1","k12208-UTG+1","k9828-UTG+1","k11580-UTG+1","t3316-UTG+1","k3185-UTG+1","k3254-UTG+1","k12471-LJ",
     "k12478-LJ","k12208-LJ","k9828-LJ","k11580-LJ","t3316-LJ","k3185-LJ","k3254-LJ","k12478-HJ",
