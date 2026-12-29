@@ -48,7 +48,7 @@ export function pricedRows(id,source,listed){
        !(reach>0&&reach<.005)||[listed,rows].some(t=>t.has(combo)||t.has(b+a))||
        freq.some(x=>x<0||x>1)||Math.abs(freq.reduce((sum,f)=>sum+f,0)-1)>freq.length*.0000051)
       throw new Error('Invalid priced suit row '+id+' '+combo);
-    rows.set(combo,row);
+    rows.set(combo,{...row,priced:true});
   }
   return rows;
 }

@@ -32,7 +32,7 @@ export const unevenDefence=unit('core-chip-open',[
           comparison:comparison('小盲拿 T9s，BTN 原本開到 2bb 的牌裡有幾組會棄？',['小盲','A 高','K 高'],()=>
             Object.entries(buttonReplies).map(([label,id])=>[label,['A','K'].map(rank=>
               round(combinations(id,'F',classes.filter(h=>h.length===3&&h[0]===rank),'T9s'),2))]),
-            '只計算不同點數的起手牌。AK 算在 A 高，口袋對不在表內。',{unit:'組',after:2})},
+            'AK 算在 A 高。兩欄都已經扣掉小盲手上的 T 和 9，不計口袋對。',{unit:'組',after:2})},
       {title:'A2o 原本就贏一部分高牌，被跟時更怕大 A',
         paragraphs:[
           'A2o 讓 K 高棄牌，可以避免對手靠中一對反超，但自己原本就有 A 高領先。大盲棄牌後，扣掉小盲手上的 A 和 2，BTN 跟注的範圍裡，A3 到 AK 從 10bb 的 31.3% 增加到 15bb 的 46.8%。到了 20bb 仍占 46.4%，卻少了 A4o、A5o、A6o 這些踢腳較小的牌。',
@@ -109,7 +109,7 @@ export const unevenDefence=unit('core-chip-open',[
         paragraphs:[
           '回到第一桌，LJ 有 29bb，開到 2bb，CO 32bb，後面最多 23bb。CO 拿 TT 約三分之一推到 29bb，拿 JJ 卻約 98% 加到 5.5bb。',
           'BTN 和兩盲棄牌，輪回 LJ。CO 推 29bb，LJ 的 AJo、KQo 和 JTs 都棄牌。只加到 5.5bb，CO 拿 TT，LJ 約有 7.28 組 AJo 平跟。換成 CO 拿 JJ，擋掉一半，還有約 3.64 組 AJo 會跟。JTs 剛好兩次都被擋掉一半，還有兩組願意跟注。',
-          '對 LJ 的 AJo，TT 約有 57% 勝率，JJ 約有 69%。對 JTs，TT 約有 61%，JJ 卻有 82%。翻出一張 J，對方中頂對，TT 已經落後，JJ 卻中暗三條。JJ 願意讓這些牌進來，加到 5.5bb 比推多賺約 0.20bb，TT 三種入池方式則都只差約 0.004bb。'
+          '對 LJ 的 AJo，TT 約有 57% 勝率，JJ 約有 69%。對 JTs，TT 約有 61%，JJ 卻有 82%。想像翻牌 J❤️7♠️2☘️，對方中頂對，TT 已經落後，JJ 卻中暗三條。JJ 願意讓這些牌進來，加到 5.5bb 比推多賺約 0.20bb，TT 三種入池方式則都只差約 0.004bb。'
         ],range:grid('其他人都棄牌，LJ 的 AJo 願意跟到多少？','AJo',{'CO 到 5.5bb':'course-7992-lj-vs-55','CO 到 29bb':'course-7992-lj-vs-29'},2),
           chart:figure('moved-field-jacks-more',2,'比較 AJo、KQo 和 JTs。兩張都是高牌的 KQo，對 TT 或 JJ 的勝率幾乎一樣。')}
     ],

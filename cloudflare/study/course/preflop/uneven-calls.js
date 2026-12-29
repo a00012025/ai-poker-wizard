@@ -1,4 +1,16 @@
 import {unit,grid,figure} from './evidence.js';
+import {chart} from '../../lesson-chart.js';
+
+// src/study/button_three.cpp. Each row fixes 5s5d, As8d or AsAd in that order.
+// Slot 1 = f8003-HJ jam, slot 2 = course-8003-bb-vs-23 fold or call, weighted
+// by reach × action frequency per legal combo. Retain BB's dead cards on a fold.
+// Seed 2026123007 + 4*row + 2*call, 2M deals each. Divide ties per pot.
+// Columns: heads-up main share, three-way main share, heads-up side share.
+const isolateShares=[
+  ['55',.51501525,.27417708333333335,.3691725],
+  ['A8o',.49401075,.20872741666666667,.2963525],
+  ['AA',.852125,.71891225,.83568925],
+];
 
 export const unevenCalls=unit('core-chip-open',[
   {
@@ -15,13 +27,28 @@ export const unevenCalls=unit('core-chip-open',[
       {title:'大盲跟滿 23bb，邊池比主池還大',
         paragraphs:[
           'BTN 推 23bb，SB 棄，BB 跟滿。第一個 8bb 由三家各出一份，加小盲和前注，主池 25.5bb。剩下 BTN 和 BB 各放 15bb，兩家另爭 30bb。HJ 就算贏了主池，這 30bb 還是只由 BTN 和 BB 爭。',
-          'A8o 可以領先 HJ 的一部分短碼全下，卻不希望拿著弱 A，跟願意投入 23bb 的大盲再打一個更大的邊池。原解選擇跟注。55 推能打掉許多有兩張高牌的手牌，但跟和推其實都比棄牌多賺約 0.45bb。九成多的全下頻率，在這裡不代表跟注會少賺很多。'
+          '如果 HJ 拿 KK、BTN 拿 55、大盲拿 AJo，公共牌是 9♠️7🔷4☘️3❤️2☘️，主池歸 HJ，邊池歸 BTN。BTN 輸了主池，仍然能拿回 30bb，比自己投入的 23bb 還多。'
         ],chart:figure('moved-field-ace-eight',2,'只有兩盲都棄時，BTN 超過 8bb 的部分才全部退回。大盲跟滿就多出一個 30bb 的邊池。')},
+      {title:'BTN 拿 55 再推，真的能讓大盲多棄很多高牌嗎？',
+        paragraphs:[
+          '先固定小盲棄牌。BTN 平跟，大盲約 91.7% 棄牌。BTN 推，大盲仍然約 91.7% 棄牌。看到 KQo 最清楚，BTN 只跟到 8bb，大盲就已經棄牌。換成 AJo，BTN 跟 8bb，大盲會加到 23bb。BTN 先推 23bb，大盲也會跟。',
+          '這裡兩張圖的 91.7% 都是整體頻率。固定 BTN 拿 55，排除重複底牌，再按 HJ 全下的頻率加權，估計大盲兩次棄牌率分別約 91.5% 和 91.6%。即使 55 有 95% 再推，推和跟的 EV 只差 0.00035bb，可能受收斂誤差影響。',
+          '兩個動作最大的差別在於，BTN 只跟 8bb，遇到身後有人再推，還能決定要不要繼續。自己先推，遇到大盲跟就一定要拿 23bb 打光。'
+        ],range:grid('小盲棄牌，對照大盲的 AJo 和 KQo','AJo',{'BTN 跟 8bb':'course-8003-bb-vs-call','BTN 推 23bb':'course-8003-bb-vs-23'},1)},
+      {title:'大盲跟滿 23bb，誰最想跟他打邊池？',
+        paragraphs:[
+          '固定小盲棄牌，從 HJ 推 8bb 的範圍和大盲回應 23bb 的範圍一起抽牌，排除撞牌。每手牌分成大盲棄牌、跟注兩種情況，各模擬 200 萬次。先看大盲跟注時，BTN 在 30bb 邊池能分到多少。',
+          '拿 A8o，大盲願意跟注的 AJo、AQo、AKo 各有九組。A8o 平均只分到邊池的 29.6%，主池也只分到約 20.9%。把兩筆加起來，拿回約 14.2bb，扣掉投入的 23bb，平均虧約 8.8bb。',
+          '換 55，碰到 AJo 這些兩張高牌反而稍微領先。把大盲的 66 到 AA 也算進去，55 還能分回邊池的 36.9%。換成 AA，邊池平均能拿 83.6%，三家打光反而比單挑多賺約 12.6bb。這次最希望大盲跟注。',
+          '回到完整解，A8o 平跟比直接推多賺約 0.055bb，保留選擇有價值。AA 雖然也大多先跟，但跟和推都能賺將近 9bb。拿 AA 不怕大盲再加注，也不需要靠全下先把他趕走。'
+        ],chart:chart('BTN 推 23bb，小盲棄牌，分開看大盲棄牌或跟注時的平均淨收益',()=>isolateShares.flatMap(([h,hu,main,side])=>[
+          [h+' 單挑',+(18.5*hu-8).toFixed(2)],[h+' 三家',+(25.5*main+30*side-23).toFixed(2)]
+        ]),'只算小盲已棄牌，未計入其餘五家的底牌。單挑和三家打光的機率不同，不能把兩列平均當成全下的 EV。',null,'bb',2)},
       {title:'同樣有人推 8bb，開池位置往前移',
         paragraphs:[
           '另一桌是 UTG+1 推 8bb，範圍約 24%。BTN 有 14bb，A8o 跟注和再推都要虧約 0.25bb。跟第一桌比，連是否值得繼續都變了。',
           '拿 55 平跟，LJ 要虧 0.45bb，從 CO、BTN 到 SB 則約賺 0.09、0.37 和 0.92bb。位置後移時，身後可能再加注的人變少。到了 BTN，55 約 78% 再推，77 約 96% 再推，AA 卻只約六成再推。',
-          'AA 平跟比較不怕兩盲一起進來，還可能有人自己再加注。55、77 則更願意先把兩張有機會反超自己的高牌打掉。'
+          '這桌只要推到 14bb，兩盲也換成 23bb 和 11bb。55 和 77 都比較常推，卻不能直接從頻率推論大盲會多棄哪些牌。就像前一桌，拿 55 時要特別注意，對手有哪些高牌本來就不會跟。'
         ],range:grid('UTG+1 推 8bb，固定 55，從 LJ 一路換到 BTN','55',{LJ:'ft-7992-UTG+1-LJ-RAI',HJ:'ft-7992-UTG+1-HJ-RAI',CO:'ft-7992-UTG+1-CO-RAI',BTN:'ft-7992-UTG+1-BTN-RAI'})},
       {title:'如果推的是 14bb，自己只有 8bb 呢？',explains:['moved-field-sixes'],
         paragraphs:[
@@ -29,7 +56,7 @@ export const unevenCalls=unit('core-chip-open',[
           '只有 HJ 跟時，UTG+1 多出的 6bb 會退回，HJ 只需投入 8bb 爭 18.5bb，也沒有再被隔離加注後要不要繼續的問題。CO 和 BTN 雖然要跟滿 14bb，但後面的人變少，兩家拿 66 跟也分別多賺約 0.09 和 0.19bb。'
         ],chart:figure('moved-field-sixes',1,'固定 UTG+1 推 14bb，HJ 只需跟 8bb，LJ、CO 和 BTN 則能跟滿。')}
     ],
-    rule:'有人先推，先算自己能爭的主池，再查身後誰能跟滿隔離加注。拿中小對子想趕走兩張高牌，拿大對子有時想讓它們進來。若額外投入的金額很大，別讓主池能賺掩蓋了邊池的風險。'
+    rule:'面對短碼全下，先算自己能爭的主池，再查身後誰能跟滿。若先跟和再推都會遇到同一批高牌，關鍵就變成被加注時想不想繼續，以及額外的邊池能拿多少價值。'
   },
   {
     id:'moved-field-five-call',sources:'moved-field-jack-ten moved-field-eight-jack moved-field-half-stack',

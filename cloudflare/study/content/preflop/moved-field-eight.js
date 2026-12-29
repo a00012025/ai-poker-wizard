@@ -24,7 +24,7 @@ function pots(){
 export const aceEight={
   id:'moved-field-ace-eight',title:'HJ 推 8bb，A8o 在 CO 要棄，換到 BTN 卻每次都跟？',
   focus:'A8o',holding:'As8d',tags:['非對稱碼量','Chip EV','HJ','CO','BTN','8bb','A8o','A8s','邊池'],
-  nodeIds:[button,cutoff,late,earlyButton,early],focusByNode:{[late]:'A6o',[early]:'A6o'},
+  nodeIds:[button,cutoff,late,earlyButton,early,'course-8003-bb-vs-call','course-8003-bb-vs-23'],focusByNode:{[late]:'A6o',[early]:'A6o'},
   intro:'8 人桌，前面棄到 HJ，他直接推 8bb。CO 還有 17bb，棄牌。你在 BTN 拿 A♠️8🔷，手上有 23bb。小盲 11bb，大盲 26bb。這裡只算籌碼 EV。',
   question:'你可以跟 8bb，也可以把 23bb 都推進去。假設上一家拿到你這手 A8o，他在 CO 也會想跟嗎？',
   feedback:'CO 每次都棄，你卻每次都跟。兩個位置都要跟 8bb，對手也是同一個 HJ。先假設能和他單挑，看看 A8o 本來有多少空間。',
@@ -44,13 +44,14 @@ export const aceEight={
       both(neighbors,(id,h)=>gap(id,h,'C','F')),
       '每兩列固定一手牌。看 A8o 那兩列，單挑都足夠的價格，回到整桌卻分出了跟和棄。','call','bb')},
     {title:'如果推到 23bb，能多贏 HJ 多少？',paragraphs:[
-      '回到 BTN。假設你推，兩盲都棄。多放的 15bb 退給你，最後仍是和 HJ 爭 18.5bb。你讓兩盲更難跟進來，卻沒辦法讓 HJ 放棄他的牌。',
+      '回到 BTN。假設你推，兩盲都棄。多放的 15bb 退給你，最後仍是和 HJ 爭 18.5bb。這 15bb 只會影響兩盲的決定，沒辦法讓 HJ 棄牌。',
       '現在只改成小盲棄、大盲跟。他有 26bb，跟到 23bb 就夠了。三家各出 8bb，加上前注和小盲的半個大盲，主池是 25.5bb。你和大盲各多出 15bb，邊池有 30bb。',
       '假如最後 HJ 的牌最大，你比大盲大，還能拿回邊池。反過來，只要大盲贏你，兩個底池你都拿不到。先分清楚在跟誰拚哪一筆，再評估要不要多冒這 15bb 的風險。'
     ],chart:chart('BTN 推到 23bb，小盲棄牌後，底池怎麼分？',pots,
       '第一列是大盲也棄牌。後三列是大盲跟注時的主池、邊池和合計，HJ 只能爭主池。',null,'bb')},
-    {title:'能讓兩盲難跟，多推這 15bb 值得嗎？',paragraphs:[
-      '用整桌的結果看。A8o 推比棄牌仍多賺 0.083bb。可是你原本只跟 8bb 就能多賺 0.138bb。為了趕走兩盲改推，平均反而少賺 0.055bb。',
+    {title:'多推這 15bb，大盲真的會多棄很多牌嗎？',paragraphs:[
+      '小盲已經棄牌。你跟 8bb 或推 23bb，大盲兩次整體棄牌率都約 91.7%。例如 KQo，兩次都棄牌。AJo 卻剛好相反，看到你跟注會加到 23bb，看到你推也會跟。',
+      '差別在於自己先跟 8bb，遇到大盲再加注，還能決定要不要繼續。用整桌的結果看，A8o 推比棄牌多賺 0.083bb，但只跟 8bb 能多賺 0.138bb。直接推平均少賺 0.055bb。',
       'A9o 的跟注也優於推，兩者距離已經縮到約 0.018bb。這兩手原解都選跟注，不需要為了單挑就把更好的選項放掉。'
     ],chart:chart('同一個 BTN，把跟 8bb 和推 23bb 各自跟棄牌比',()=>
       neighbors.slice(1).flatMap(h=>[[h+' 跟',gap(button,h,'C','F')],[h+' 推',gap(button,h,'RAI','F')]]),

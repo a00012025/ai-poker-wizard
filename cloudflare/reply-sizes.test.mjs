@@ -5,7 +5,7 @@ import charts from './study/equity.json' with {type:'json'};
 import priced from './study/priced-replies.json' with {type:'json'};
 import replies from './study/reply-equity.json' with {type:'json'};
 import {handClass} from './study/hand-classes.js';
-import {suitDecision,suitDecisions} from './study/suit-decisions.js';
+import {listedSuitDecision,suitDecision,suitDecisions} from './study/suit-decisions.js';
 import {suitPanel} from './study/suit-action.js';
 import {replyEquity} from './study/reply-equity.js';
 import {replyFlow,replyViewHTML} from './study/reply-flow.js';
@@ -105,6 +105,7 @@ test('two thin turn wagers retain each verified bettor decision, outside the pub
     for(const [combo,,weight] of extra){
       const source=suitDecision(parent,combo);
       assert.ok(source?.reach>0&&source.reach<.005,combo);
+      assert.equal(listedSuitDecision(parent,combo),null);
       assert.equal(suitDecision(parent,combo.slice(2)+combo.slice(0,2)),source);
       const price=replySizes(parent,p.actor,combo,id).current;
       assert.equal(price.reason,'',combo);
@@ -118,6 +119,8 @@ test('two thin turn wagers retain each verified bettor decision, outside the pub
     const doc=studyText('/study/'+path);
     assert.ok(doc.includes(ev+'bb'),id);
     assert.ok(!doc.includes('沒有收錄行動資料'),id);
+    assert.equal(doc.match(/補列原解/g)?.length,1,id);
+    assert.ok(doc.includes(cards==='Td9c'?'0.038%':'0.0087%'),id);
     for(const text of [doc,replyViewHTML(menu),suitPanel(parent,handClass(cards),p.actor,cards)]){
       assert.ok(text.includes('0.005 組'),id);
       assert.ok(text.includes(p.actor+' '),id);
