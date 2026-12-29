@@ -63,6 +63,7 @@ test('a third player with two aces cannot sit behind an AA-only open and an A8s-
 import {articleById} from './study/catalog.js';
 import {articleText} from './study/documents.js';
 import {lessonStudy} from './study/lesson-study.js';
+import {workedHand} from './study/course/compile.js';
 
 function read(name,id,h){
   const e=articleById.get('squeeze-lojack-'+name);
@@ -131,5 +132,19 @@ test('KQs 對 UTG 的跟注範圍在兩種深度勝率相同，對 LJ 則不同�
   assert.ok(table);
   assert.deepEqual(table.rows.map(([h,v])=>[h,...v.map(n=>+(n*100).toFixed(1))]),[
     ['UTG',29.4,29.4],['LJ',41,41.5]
+  ]);
+});
+
+test('50bb KQs 舊例第一張表先對照 UTG 開池的兩種深度，不能只看 UTG+1 的 45.5% 全下',()=>{
+  const l=workedHand(articleById.get('squeeze-lojack-fifty').lesson);
+  const [table]=lessonStudy(l).ranges;
+  assert.deepEqual([table.hand,table.index],['KQs',0]);
+  assert.deepEqual(table.spots.map(({id,hands})=>{
+    const n=nodes[id];
+    return [n.actor,n.depth,n.line[0],hands.KQs.at(-1)];
+  }),[
+    ['BTN',40,'R2.3-F-C-F-F',1],
+    ['BTN',50,'R2.3-F-C-F-F',0],
+    ['BTN',50,'F-R2.3-C-F-F',.455]
   ]);
 });

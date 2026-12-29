@@ -146,7 +146,7 @@ export const fieldSqueeze=unit('core-squeeze',[
           'CO TT 對 UTG':['br-d35-UTG-HJ-2-C','TT','RAI','C'],'CO TT 對 LJ':['br-d35-LJ-HJ-2-C','TT','RAI','C'],
           'CO JTs 對 UTG':['br-d35-UTG-HJ-2-C','JTs','RAI','C'],'CO JTs 對 LJ':['br-d35-LJ-HJ-2-C','JTs','RAI','C'],
           'BTN JTs 對 UTG':['br-d35-UTG-CO-2-C','JTs','RAI','C'],'BTN JTs 對 LJ':['br-d35-LJ-CO-2-C','JTs','RAI','C']
-        },'CO 前面是 HJ 平跟，BTN 前面則是 CO 平跟。JTs 從推會明顯少賺，逐漸接近推跟打平。',2)},
+        },'CO 前面是 HJ 平跟，BTN 前面則是 CO 平跟。換成 LJ 開池，JTs 推和平跟的 EV 更接近。',2)},
       {title:'到 50bb，前兩家拿 JJ 以上的機會沒有同步增加',
         paragraphs:[
           '50bb，LJ 開到 2.3bb，HJ 跟。HJ 平跟 JJ 的比例從 35bb 時的 20% 增加到 28%，KK 和 AA 卻都改成每次 3bet。CO 拿 TT，前兩家至少一家拿 JJ 以上的機會反而降到約 10.4%。',
@@ -218,7 +218,7 @@ export const fieldSqueeze=unit('core-squeeze',[
         paragraphs:[
           'UTG 開 2.2bb，HJ 平跟，BTN 拿 KQs 推約賺 0.72bb，平跟只有 0.62bb。換成 LJ 開，推仍然約賺 0.72bb，平跟卻提高到 0.76bb。',
           '扣掉自己的 KQ，HJ 平跟的 KJ 和 QJ 從約 5 組增加到 7.3 組。翻牌兩家都中 K 或 Q，KQs 能利用位置向較弱的踢腳拿價值。換成 KJs，對上 KJ 常會平分，碰到 KQ 還落後。',
-          'AQo 也能這樣比較。35bb，UTG 開、UTG+1 跟。自己從 LJ 移到 BTN，身後從五家減到兩家。推有正 EV，還要看原本能靠平跟或加到 7.6bb 賺多少。'
+          'AQo 也能這樣比較。35bb，UTG 開、UTG+1 跟。自己從 LJ 移到 BTN，身後從五家減到兩家。AQo 全下從虧 0.60bb 變成賺 0.11bb，為什麼到了 BTN 還是不推？因為平跟和加到 7.6bb 都能賺約 0.44bb。'
         ],range:grid('35bb，固定 HJ 平跟，BTN 的 KQs 和 KJs','KQs',{UTG:'x-MTTGeneral-35.0-R2.2-F-F-C-F','UTG+1':'br-d35-UTG+1-HJ-2-C-F',LJ:'br-d35-LJ-HJ-2-C-F'})},
       {title:'同樣有位置，怎麼 AQs 在 BTN 更少平跟？',explains:['squeeze-lojack-ace','field-squeeze-queens'],
         paragraphs:[

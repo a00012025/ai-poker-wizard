@@ -127,11 +127,13 @@ const suited=lesson('suited','QsJs',lj50,all,['TT','KQs','JTs'],{
   question:'先假設最後只會有一家跟注。願意跟的是 LJ 或 HJ，你能分回的底池差多少？如果兩家都棄牌，你打掉了什麼？',
   feedback:'單挑 LJ 願意跟注的牌，你只有約 32% 權益。改成 LJ 棄牌、HJ 跟，估計有約 42%。兩家原先都放了 2.3bb，剩下的牌差很多。',
   sections:[
-    step('先查這手全下在別桌也常見嗎',[
-      '固定 HJ 跟、CO 棄牌，從 40bb 開始。UTG 開池，BTN 有約四分之一的 QJs 推。開池的人換到 UTG+1 或 LJ，都有六成以上推。',
+    {...step('換了開池位置，BTN 的 QJs 還會推嗎？',[
+      '固定 HJ 平跟、CO 棄牌。先看 40bb，UTG 開池，BTN 拿 QJs 約 23% 會推。換成 UTG+1 或 LJ 開，QJs 都有六成以上會推。',
       '到 50bb，對 UTG、UTG+1 的全下都消失，只有 LJ 開的這桌還有約 77% 推。這個比例甚至比 40bb 高。先別把它記成碼量越深，對 LJ 越該推。'
     ],'開池後 HJ 平跟，BTN 拿 QJs 直接推的比例',()=>rows(all,id=>rate(id,'RAI','QJs')),
     '六桌都開到 2.3bb。輪到 BTN 時，前面已有 7.1bb。','%','jam'),
+      range:{label:'HJ 平跟、CO 棄牌。固定 BTN 拿 QJs，先換開池位置，再比較碼量',hand:'QJs',
+        ids:all.map(s=>s.id),labels:all.map(s=>s.label)}},
     step('有些桌子少推一次，損失很小',[
       '40bb 對 LJ，推比平跟多賺 0.004bb，50bb 只多約 0.003bb，差距可能受收斂影響。就算這次沒有推，拿去平跟也很接近。',
       '真正值得分清楚的是 50bb 對 UTG。推的 EV 是負 0.048bb，平跟賺 0.278bb，兩邊相差 0.326bb。若把對 LJ 的打法照搬到這桌，錯在開池位置。',

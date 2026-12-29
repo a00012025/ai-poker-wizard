@@ -7,13 +7,16 @@ const vsButton=['sq-middle-40-UTG-BTN-UTG','course-sq40-UTG-LJ-BTN-jam-flat'];
 const squeezers=['br-d40-UTG-LJ-2-C','br-d40-UTG-LJ-2-C-F-F'];
 const hjAfterFold=['mid-50-UTG-HJ-BTN-jam-F','course-sq50-UTG-HJ-SB-jam-flat'];
 
+const smallJam=['UTG','UTG+1'].map(seat=>'br-d50-'+seat+'-HJ-2-C-F-F');
+const hijackReply=[hjAfterFold[1],'course-sq50-UTG+1-HJ-SB-jam-flat'];
+
 function calls(ids,hands){
   return hands.map(h=>[h,ids.map(id=>pct(id,a=>a.code==='C',h)/100),'call']);
 }
 
 export const lastCaller={
   id:'core-squeeze-last-call',additional:true,sources:'',
-  focus:'TT',holding:'TsTd',nodeIds:[vsButton[1]],
+  focus:'TT',holding:'TsTd',nodeIds:[vsButton[1],'course-sq50-UTG-HJ-SB-jam-BB','course-sq50-UTG+1-HJ-SB-jam-BB'],
   tags:['翻前','Chip EV','squeeze','對稱碼量','40bb','50bb','UTG','LJ','HJ','CO','BTN','SB','TT','99','AQs'],
   title:'40、50bb，平跟後遇到 squeeze，最後一家能多跟哪些牌？',
   intro:'40bb，UTG 開到 2.3bb，你在 LJ 拿 TT 平跟。BTN 推，兩盲和 UTG 都棄牌。剩下 37.7bb，這裡每次都跟。換個位置，改成你在 UTG 拿 TT 開池，LJ 平跟。BTN 推，兩盲棄牌。一樣要補 37.7bb，這裡卻每次都棄。',
@@ -34,14 +37,17 @@ export const lastCaller={
         '拿 A♠️Q♠️，對上 AKo 只有約 30% 勝率，對 KQs 卻有約 71%。HJ 和 BTN 推的 AKo 都有六組多，但四組 KQs 被你擋掉一組之後，HJ 只推其中約一組，BTN 剩下三組全推。',
         '把 JJ、QQ 等其他牌也算進來，AQs 對 HJ 的全下範圍約有 38.6% 勝率，對 BTN 約 44.3%，才接近能跟的門檻。這裡只依對手全下的組合加權，沒推算其他人棄掉了哪些牌，所以和原解會有些落差。',
         '再看 99。對 HJ 只有約 2% 跟，對 BTN 卻約 91% 跟。但這兩桌跟注和棄牌的 EV 差都不超過 0.03bb。99 對 AKo 和 KQs 都領先，人家多推 KQs，對 99 的幫助遠不及對 AQs 大。'
-      ],range:grid('40bb，UTG 開、LJ 跟。哪一家拿 KQs 推得更多？','KQs',{HJ:squeezers[0],BTN:squeezers[1]}),
-      comparison:comparison('LJ 拿 A♠️Q♠️，兩家各剩多少組全下？',['手牌','HJ','BTN'],
+      ],range:grid('UTG 開、LJ 跟。先看 40bb 的 KQs，換到 50bb 還會推嗎？','KQs',{
+        '40bb HJ':squeezers[0],'40bb BTN':squeezers[1],
+        '50bb HJ':'br-d50-UTG-LJ-2-C','50bb BTN':'br-d50-UTG-LJ-2-C-F-F'
+      }),
+      comparison:comparison('40bb，LJ 拿 A♠️Q♠️，兩家各剩多少組全下？',['手牌','HJ','BTN'],
         ()=>['AKo','KQs'].map(h=>[h,squeezers.map(id=>versus(id,'AQs','RAI').kept.find(x=>x.name===h).w),'jam']),
         '扣掉一張 A 和一張 Q，再乘上對手這手牌的全下頻率。表裡只列出一手領先 AQs、一手落後 AQs 的牌。',{unit:'組',after:1})},
     {title:'BTN 只加到 8bb，LJ 連 AQo 都能跟',
       paragraphs:[
         '還是 40bb，改成 BTN 加到 8bb。兩盲棄牌後，UTG 拿 AQo 每次都棄，拿 AQs 卻約 57% 跟，另外 43% 直接推。換到 UTG 棄牌後的 LJ，這兩手都每次跟。',
-        'LJ 再補 5.7bb，翻牌底池就有 20.8bb，而且不會再被加注。翻後要在沒位置的情況下打剩下 32bb，能實現多少勝率仍然重要。把 BTN 換成 HJ，一樣加到 8bb，AQo 就只剩約七成跟，跟注比棄牌多賺 0.007bb。',
+        'LJ 再補 5.7bb 就能看到翻牌，底池有 20.8bb。兩家還有 32bb，LJ 翻後沒有位置，能實現多少勝率仍然重要。把 BTN 換成 HJ，一樣加到 8bb，AQo 就只剩約七成跟，跟注比棄牌多賺 0.007bb。',
         '從 BTN 拿 KQs 的角度再看一次。加到 8bb，UTG 棄牌後，LJ 的 AQo 每次都跟。直接推 40bb，這些壓制自己的 AQo 就全部棄牌。但 LJ 的 AQs 還有一半會跟，同樣有 AQ 兩張高牌，差在能不能多靠同花贏下一些底池。'
       ],range:grid('40bb，HJ 或 BTN 加到 8bb。先看 UTG 的決定，再看 UTG 棄牌後的 LJ','AQo',{
         'BTN 加注，UTG':'course-sq40-UTG-LJ-BTN-raise-open','UTG 棄，LJ 對 BTN':'course-sq40-UTG-LJ-BTN-raise-flat',
@@ -74,13 +80,29 @@ export const lastCaller={
       paragraphs:[
         '50bb，UTG 開到 2.3bb，改成 HJ 平跟。CO 和 BTN 棄牌，小盲推，大盲棄牌。UTG 拿 99 每次棄，換到 UTG 棄牌後的 HJ，原本平跟的約 4.51 組 99 全跟。',
         '把小盲推換成 BTN 推，兩盲和 UTG 都棄牌。HJ 的 99 只剩約 9% 跟，66 卻從約 16% 跟變成幾乎每次跟。66 這兩次跟注和棄牌只差約 0.04 到 0.06bb。實戰比較值得記的是 TT 兩邊都跟、99 跟小盲推多賺約 0.31bb。',
-        '再把開池者換成 UTG+1，仍由小盲推。等大盲和 UTG+1 都棄牌，HJ 拿 99 還是每次都跟，AQs 卻從約 3% 跟變成每次都跟。換個開池位置，連小盲願意全下的牌也跟著變了。'
+        '固定小盲推，改成 UTG+1 開池。等大盲和開池者都棄牌，HJ 的 99 還是每次都跟。再往範圍圖右上角看，變化最大的是 AQs。'
       ],range:grid('HJ 平跟、小盲推 50bb、大盲棄牌。分開查 99 和 AQs','99',{
         'UTG 開池':'course-sq50-UTG-HJ-SB-jam-open','UTG 棄，HJ':hjAfterFold[1],
-        'UTG+1 開池':'course-sq50-UTG+1-HJ-SB-jam-open','UTG+1 棄，HJ':'course-sq50-UTG+1-HJ-SB-jam-flat'
+        'UTG+1 開池':'course-sq50-UTG+1-HJ-SB-jam-open','UTG+1 棄，HJ':hijackReply[1]
       }),comparison:comparison('UTG 已經棄牌，HJ 的對子有多常跟注 50bb 全下？',['手牌','BTN 推','小盲推'],
         ()=>calls(hjAfterFold,['66','88','99','TT']),
         '固定 UTG 開到 2.3bb、HJ 平跟。66 的頻率差距很大，兩邊選錯行動的損失卻都不大。',{after:1})},
+    {title:'兩次小盲都拿 KQs 全下，HJ 拿 AQs 就都能跟嗎？',
+      paragraphs:[
+        '還是 50bb，HJ 平跟，小盲全下。固定大盲和開池者都棄牌。開池者是 UTG 時，HJ 的 AQs 只跟約 3%。換成 UTG+1 開池，HJ 卻每次都跟。兩次都要補 47.7bb，最後的底池是 104.3bb，需要約 45.7% 勝率。',
+        '扣掉 HJ 手上的 A 和 Q，兩桌小盲都會推剩下的三組 KQs。可是換成 UTG+1 開池，光 AKo 就從約 5.3 組增加到 7.4 組，JJ 也從 3.6 組增加到 5.8 組。同樣三組 KQs，原本占小盲全下範圍的 24%，現在只占 16%。只用小盲推的這些牌來算，AQs 的勝率反而從 46% 降到 44.9%。',
+        '再查 HJ 當下的 EV。UTG 開池，跟注比棄牌少賺 0.092bb。換 UTG+1 開池，跟注多賺 0.253bb。兩次跟注的 EV 都很接近棄牌，但只看小盲的全下範圍，會判斷錯哪一桌比較值得跟。',
+        '如果把其他人棄掉的牌也考慮進去呢？兩桌的大盲都只用 JJ 以上和 AK 跟注。把六家各自的棄牌範圍都算進去，每桌模擬 450 萬次，AQs 仍然是第一桌有約 46.2% 勝率，第二桌只有 45.0%。目前還無法解釋原解為什麼反過來。遇到這種邊界，先看 AQs 能壓制對手全下範圍裡的幾成牌，再看跟錯一次會損失多少。單憑對手會推 KQs，或開池者往後移了一個位置，都不足以決定要不要跟。'
+      ],range:grid('HJ 平跟之後，小盲會拿哪些牌推 50bb？','KQs',{
+        'UTG 開池':smallJam[0],'UTG+1 開池':smallJam[1]
+      }),comparison:comparison('HJ 拿 AQs，估計勝率和實際跟注頻率怎麼變？',['HJ','UTG 開池','UTG+1 開池'],()=>[
+        ['估計勝率',smallJam.map(id=>versus(id,'AQs','RAI').eq),'call'],
+        ['跟注頻率',hijackReply.map(id=>pct(id,a=>a.code==='C','AQs')/100),'call']
+      ],'勝率按小盲每手牌全下的組合數加權。跟注頻率取自 HJ 最後做決定的原解。',{after:1}),
+      chart:gains('輪到 HJ，AQs 跟注全下比棄牌多賺多少？',{
+        'UTG 開池':[hijackReply[0],'AQs','C'],
+        'UTG+1 開池':[hijackReply[1],'AQs','C']
+      },'同樣要補 47.7bb，兩次跟注的 EV 都和棄牌相差不到 0.3bb。',2)},
     {title:'最後換 CO 平跟，拿 AQs 能不能跟到 50bb？',
       paragraphs:[
         '先固定 BTN 推、兩盲和開池者都棄牌。UTG 開池，CO 拿 AQs 跟注會少賺約 7.2bb。換成 LJ 開池，CO 拿同一手牌跟注卻多賺約 2.95bb。兩次所需勝率相同，推的人也相同。',

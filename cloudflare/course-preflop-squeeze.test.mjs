@@ -283,6 +283,9 @@ test('UTG 開、LJ 跟，將 40bb 和 50bb 的跟注者放回兩種尺寸，不�
 test('用 LJ 的 AQs 看全下範圍，40bb 推的 KQs 多寡與 50bb 的反例都要扣掉 Q',()=>{
   const guide=lastCaller();
   const part=guide.sections.find(s=>s.range?.ids.includes('br-d40-UTG-LJ-2-C-F-F'));
+  assert.deepEqual(part.range.ids.map(id=>{
+    const n=nodes[id];return [n.depth,n.actor,n.hands.KQs.freq.at(-1)];
+  }),[[40,'HJ',.33],[40,'BTN',1],[50,'HJ',0],[50,'BTN',0]]);
   const rows=part.comparison.rows.map(([h,v])=>[h,...v.map(w=>+w.toFixed(3))]);
   assert.deepEqual(rows,[['AKo',6.165,6.48],['KQs',.99,3]]);
   const deep=guide.sections.find(s=>s.range?.ids.includes('course-sq50-UTG-LJ-HJ-jam-flat'));
@@ -315,4 +318,26 @@ test('50bb 平跟者換成 CO，要等 UTG 或 LJ 棄牌後再比較 BTN 或小�
     [0,0],[0,.82517],[.29348,1],[1,1]
   ]);
   assert.deepEqual(part.chart.rows.map(([,v])=>v),[-7.213,.042,2.947,2.959]);
+});
+
+test('50bb 小盲兩次都推 KQs，HJ 拿 AQs 的單挑勝率估計和跟注 EV 往相反方向變化',()=>{
+  const {range,comparison,chart}=section('core-squeeze-last-call','br-d50-UTG-HJ-2-C-F-F','KQs');
+  const blinds=range.ids.map(id=>nodes[id]);
+  assert.deepEqual(blinds.map(n=>[n.actor,n.hands.KQs.freq.at(-1)]),[['SB',1],['SB',1]]);
+  const responses=section('core-squeeze-last-call','course-sq50-UTG-HJ-SB-jam-flat','99').range.ids;
+  const hj=responses.map(k=>nodes[k]).filter(n=>n.actor==='HJ');
+  for(const [i,sb] of blinds.entries()){
+    const bb=lastCaller().nodeIds.map(k=>nodes[k]).find(n=>n.line[0]===sb.line[0]+'-RAI');
+    assert.equal(bb?.actor,'BB','單挑試算要能查到大盲面對小盲全下的棄牌範圍');
+    assert.equal(hj[i].line[0],bb.line[0]+'-F-F');
+    assert.deepEqual(Object.keys(bb.hands).filter(h=>bb.hands[h].freq[0]!==1).sort(),
+      ['AA','AKo','AKs','JJ','KK','QQ']);
+  }
+  assert.deepEqual(comparison.rows.map(([,v])=>v.map(x=>+(100*x).toFixed(1))),[[46,44.9],[3,100]]);
+  assert.deepEqual(chart.rows.map(([,v])=>v),[-.092,.253]);
+  for(const [i,n] of hj.entries()){
+    const hand=n.hands.AQs;
+    assert.equal(chart.rows[i][1],+(hand.ev[1]-hand.ev[0]).toFixed(3));
+    assert.equal(n.pot,56.6);
+  }
 });

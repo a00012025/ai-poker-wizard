@@ -65,12 +65,14 @@ const kings=lesson('kings','KsQs',lj50,spots,['AQs','AKs','頂對'],{
   question:'你希望前面有人拿 KJ 或 KT。把這張 K 換成 A，自己拿 A♠️Q♠️，遇到 AJ 或 AT 的機會也一樣多嗎？',
   feedback:'兩手都是頂對、Q 踢腳，卻有不同的對手會和你中同一對。先回到翻前，看看哪一手更值得保留平跟，再用兩張翻牌核對你的直覺。',
   sections:[
-    step('全桌從 35bb 加深到 50bb，AQs 還要直接推嗎？',[
-      '先交換底牌，讓你拿 A♠️Q♠️。35bb 時，分別讓 UTG、UTG+1、LJ 開到 2.2bb，HJ 平跟。在這三種情況下，直接推都比平跟好一點。對 LJ，推和加到 7.6bb 又只差 0.001bb。',
+    {...step('從 35bb 加深到 50bb，CO 的 AQs 還要直接推嗎？',[
+      '先把手上的 K♠️ 換成 A♠️。35bb，分別看 UTG、UTG+1 或 LJ 開到 2.2bb，HJ 平跟，輪到 CO 拿 A♠️Q♠️。在這三種情況下，直接推都比平跟好一點。對 LJ，推和加到 7.6bb 又只差 0.001bb。',
       '50bb 時，三桌都改成開到 2.3bb，推反而都比平跟少賺。對 UTG 和 UTG+1，原解每次都平跟。對 LJ，約四分之三平跟，其他加到 8.1bb。'
     ],'HJ 平跟後，CO 拿 AQs 全下比平跟多賺多少？',
     ()=>rows(spots,id=>jamLead(id,'AQs')),'固定 CO 和 HJ，各列換開池位置與碼量。負數代表平跟的 EV 較高。'),
-    step('把 A 換回 K，直覺會把你帶去哪裡？',[
+      range:{label:'HJ 平跟，CO 先看 AQs，再點 KQs 比較',hand:'AQs',
+        ids:spots.map(s=>s.id),labels:spots.map(s=>s.label)}},
+    step('換回 KQs，哪一桌直接推比平跟賺？',[
       '如果連 AQs 都不推，KQs 被人用 AK 或 AQ 跟注全下，總有一張牌中對還輸踢腳。先算這手牌如果也改成平跟，能替你多賺多少。',
       '50bb 對 UTG，平跟比推多賺 0.290bb。換到 UTG+1，只剩 0.009bb。對 LJ，平跟反而少賺 0.047bb。你手上的 KQs 在這一桌每次都推。'
     ],'同樣是 CO，拿 KQs 全下比平跟多賺多少？',

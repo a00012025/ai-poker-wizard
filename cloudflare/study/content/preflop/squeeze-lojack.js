@@ -195,9 +195,11 @@ const fifty=withSqueezeStudy({
   resolution:'CO 沒有推。不過全下也只比平跟少約 0.007bb。移到 HJ，差距才擴大到 0.27bb。看到全下消失，還要分辨是在兩個很接近的打法裡選了別的，還是真的差了一截。',
   sections:[
     {title:'先固定 UTG 開池，把三個座位排在一起',paragraphs:[
-      'LJ 跟注後，你在 HJ 拿 KQs，40bb 還會推約三分之一。等前面的人棄到 CO 或 BTN，KQs 每次都推。',
-      '改成全桌 50bb，從 HJ 一路到 BTN，一次也不推了。你在 BTN 最有位置，身後也只剩兩個盲位，怎麼多了 10bb 就有這麼大的差別？'
-    ],chart:chart('UTG 開、LJ 跟，各位置拿 KQs 直接全下的比例',
+      '先改成 UTG 開到 2.3bb、LJ 跟注。40bb，HJ 拿 KQs 約三分之一會推。前面都棄牌，換到 CO 或 BTN 拿 KQs，每次都推。',
+      '開池者仍是 UTG，改成全桌 50bb，從 HJ 一路到 BTN，一次也不推了。圖裡第三桌是開場那手，UTG+1 開池，BTN 仍有 45.5% 全下。先固定 UTG 開池，看看多出來的 10bb 會怎麼影響決定。'
+    ],range:{label:'LJ 平跟，BTN 拿 KQs。先換碼量，再換開池位置',hand:'KQs',after:0,
+      ids:[onButton,tables(50)[2],later],labels:['40bb，UTG 開','50bb，UTG 開','50bb，UTG+1 開']},
+      chart:chart('UTG 開、LJ 跟，各位置拿 KQs 直接全下的比例',
       ()=>deeperSeats(id=>rate(id,'RAI','KQs')),
       '同一個位置上下對照。兩桌都能平跟、加注或直接全下。','jam')},
     {title:'如果所有人都棄牌，你多贏了多少？',paragraphs:[
