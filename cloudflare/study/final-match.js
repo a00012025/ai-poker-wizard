@@ -1,4 +1,4 @@
-import {seatOrder as seats,frequencyText,events} from './notation.js';
+import {jamTo,seatOrder as seats,frequencyText,events} from './notation.js';
 import {actionKind,actionShares,lineName} from './strategy-profile.js';
 import {pair,exposure} from './pressure-pair.js';
 
@@ -35,7 +35,7 @@ function offer(n,nodes,codes,i){
       if(!Number.isFinite(amount)||(!limp&&(amount<=1||amount>cap||jam!==(amount===cap))))return;
       const primary=p.actions.filter(a=>a.code.startsWith('R')&&!a.jam).sort((a,b)=>b.freq-a.freq)[0];
       const suffix=jam?'-jam':primary?.code!==code?'-size'+amount:'';
-      const title=limp?'limp':jam?(amount<p.depth?'全下有效籌碼 ':'全下到 ')+amount+'bb':'開到 '+amount+'bb';
+      const title=limp?'limp':jam?jamTo(amount,p.depth):'開到 '+amount+'bb';
       return {i,amount,jam,freq,limp,title:p.actor+' '+title,key:limp?'limp':p.actor+suffix};
     }
     n=p;

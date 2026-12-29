@@ -18,7 +18,7 @@ function depthOptions({book,depth,bookDepths}){
 }
 
 function depthControl(s){
-  return s.bookSwitch(s.book)+`<label>全桌碼量<select data-depth-select data-source="${s.book}">${depthOptions(s)}</select></label>`;
+  return s.bookSwitch(s.book)+`<label>對稱碼量<select data-depth-select data-source="${s.book}">${depthOptions(s)}</select></label>`;
 }
 
 function mix(n,key,markup=false){
@@ -31,7 +31,7 @@ function mix(n,key,markup=false){
 }
 
 export function openingState(lesson,data){
-  if(!lesson.openingStudy&&lesson.id!=='core-rfi')return;
+  if(!lesson.openingStudy&&(lesson.sourceId??lesson.id)!=='core-rfi')return;
   // The server already has full nodes. In the reader, build each grid only
   // when the table or depth ribbon first shows its seat.
   if(data.keys){

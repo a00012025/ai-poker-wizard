@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -107,7 +108,7 @@ test('each opening table restores the exact actor and cards in its reference and
       assert.ok(nodes[id].hands[examples[i]].reach>0,id);
       assert.equal(nodes[id].street,'flop');
     }
-    const doc=studyText('/study/lesson/'+l.id);
+    const doc=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(doc.includes('/study/'+equityPath(...spectrum)),l.id);
     for(const {chart:c} of l.sections){
       assert.ok(doc.includes(c.insight),l.id);

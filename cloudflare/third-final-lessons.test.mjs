@@ -85,7 +85,7 @@ test('same 7bb price, opposite BF/RP directions and different AJo versus A3s beh
   assert.deepEqual(replies,[12.47,.69,21.7,26.69]);
   assert.deepEqual(pressure,[13.6,7.24,14.34,12.82]);
   const section=lessons.find(l=>l.id==='third-final-near-ace').sections[1];
-  const increase=text=>+text.match(/(\d+\.\d+) 個百分點/)?.[1];
+  const increase=text=>+text.match(/相差約 (\d+\.\d+)%/)?.[1];
   assert.equal(increase(section.paragraphs.at(-1)),round(pressure[3]-pressure[1]));
   assert.equal(increase(section.chart.insight),round(pressure[2]-pressure[0]));
   for(const [i,t] of [bubble,ft].entries()){

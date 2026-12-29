@@ -59,7 +59,7 @@ export function enableTrends(el){
 }
 
 function grid(lesson,chart){
-  const phases=lesson.id==='bubble-defend';
+  const phases=(lesson.sourceId??lesson.id)==='bubble-defend';
   const rows=new Map();
   const {unit}=chart;
   const max=Math.max(...chart.rows.map(([,v])=>v));
@@ -127,7 +127,7 @@ function bars(chart){
     const span=zoom?`calc(${x}% * var(--magnify,1))`:`${Math.abs(x)*scale}%`;
     const mark=end&&x>0&&x<.5?' class="small-positive"':'';
     return `<div class="bar-row">
-      <span>${inlineCards(name)}</span>
+      <span>${inlineCards(name+(chart.rowUnit??''))}</span>
       <strong title="${x}${displayUnit(unit)}">${x>0&&min<0?'+':''}${format(x)}${displayUnit(unit)}</strong>
       <span class="track" aria-hidden="true"><i style="left:${-min*scale}%"></i>
       <b${mark} style="left:${(Math.min(x,0)-min)*scale}%;width:${span};background:${color}"></b>${i===rows.length-1?ticks:''}</span>
@@ -141,8 +141,8 @@ export function figure(lesson,chart){
   let visual;
   if(chart.splits)visual=splitWindow(chart.splits);
   else if(chart.folds)visual=foldWindow(chart.folds,chart.foldHand,chart.foldSeat,chart.foldOpener);
-  else if(long&&lesson.id==='sb-ace-five')visual=blinds(chart);
-  else if(long&&['position-depth','bubble-defend'].includes(lesson.id))visual=grid(lesson,chart);
+  else if(long&&(lesson.sourceId??lesson.id)==='sb-ace-five')visual=blinds(chart);
+  else if(long&&['position-depth','bubble-defend'].includes((lesson.sourceId??lesson.id)))visual=grid(lesson,chart);
   else if(long&&chart.rows.every(([x])=>/^\d+( 人)?$/.test(x)))visual=timeline(chart);
   else visual=bars(chart);
   return `<figure class="chart"><figcaption>${inlineCards(chart.label)}</figcaption>${visual}<p class="chart-note">${inlineCards(chart.insight)}</p></figure>`;

@@ -54,8 +54,8 @@ for(const [url,trigger,ready] of [
   ['/ladder/SB/11/A9o/single',null,'.depth-row'],
   ['#tools','a[href="#matchups"]','.report-figure'],
   ['/lesson/jam-depth','[data-material=hands] summary','.ev-lab [data-ev-hand]'],
-  ['/lesson/third-cover-ace-ten','[data-material=third] summary','[data-third-hand]'],
-  ['/lesson/jam-jack','[data-material=jam] summary','[data-jam-equity]'],
+  ['/lesson/case-third-cover-ace-ten','[data-material=third] summary','[data-third-hand]'],
+  ['/lesson/case-jam-jack','[data-material=jam] summary','[data-jam-equity]'],
   ['/spot/d30-CO-SB-2/66',null,'[data-ev-hand]'],
   ['/equity/c30-BTN-7d6c5c-X/88/80',null,'.eq-graph canvas'],
   ['/equity/c30-BTN-7d6c5c-X/88/80/joint/1/8s8c',null,'.deal-readout'],
@@ -139,8 +139,8 @@ test('a turn hand can enter the full tree without downloading preflop data befor
 });
 
 for(const [lesson,menus,spot,hand] of [
-  ['core-turn-xx',['meta-boards'],/轉牌 2.*，BB 過牌，輪到 BTN/,'KQo'],
-  ['core-ip-blinds',['meta','meta-boards'],/BTN 開到 2\.1bb，SB 棄牌，輪到 BB/,'88'],
+  ['case-core-turn-xx',['meta-boards'],/轉牌 2.*，BB 過牌，輪到 BTN/,'KQo'],
+  ['case-core-ip-blinds',['meta','meta-boards'],/BTN 開到 2\.1bb，SB 棄牌，輪到 BB/,'88'],
 ]){
   test('article hands cover all and only the streets in '+lesson,async t=>{
     const mixed=menus.length===2;

@@ -83,7 +83,7 @@ export function openingPairFigure(model){
       <div class="op-lock">
         <button type="button" data-pair-reset aria-label="回到 Multi Size 的 ${hand}">回到 ${hand}</button>
         <output aria-live="polite" aria-atomic="true">${detail(books,hand)}</output>
-        <p>點手牌比較兩邊的打法。兩套解都以棄牌為 0bb，極小的 EV 差距可能來自收斂或取整誤差。</p>
+        <p>點手牌比較兩邊的打法。兩套解都以棄牌為 0bb，極小的 EV 差可能來自收斂或取整誤差。</p>
       </div>
     </div>
     ${movement(model)}

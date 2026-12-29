@@ -48,7 +48,7 @@ export function ladderText(path){
   };
   return ['# Chip EV 8 人桌對稱碼量 · '+bookTitle(book)+' · '+seat+' '+depth+'bb · '+(hand||'全範圍'),
     bookNote,
-    '前面的人都已棄牌。非盲位不允許 open limp，SB 依原解決定是否提供 limp。開池合計所有非全下加注。不同深度的可選尺寸可能改變。每個位置都收錄 169 種手牌。估值接近時，最高頻行動與 EV 排名的差異可能來自求解精度。',
+    '前面的人都已棄牌。非盲位不允許 open limp，SB 依原解決定是否提供 limp。開池合計所有非全下加注。不同深度的可選尺寸可能改變。每個位置都收錄 169 種手牌。估值接近時，最常用的打法與 EV 排名的差異可能來自求解精度。',
     trend(state),
     '## 固定 '+seat+'，比較碼量',bookDepths(book).map(d=>line(seat,d)).join('\n'),
     '## 固定 '+depth+'bb，換到不同位置',seatList.map(p=>line(p,depth)).join('\n'),

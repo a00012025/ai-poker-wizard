@@ -1,7 +1,7 @@
 import nodes from './data.js';
 import {actionOverlap,overlapParts} from './action-overlap.js';
 import {classes} from './hand-classes.js';
-import {precisePct,stageText} from './notation.js';
+import {jamTo,precisePct,stageText} from './notation.js';
 import {handBreakdown,portionNames,portionKeys,comboText,totalText} from './opening-overlap-display.js';
 
 const cache=new WeakMap();
@@ -17,7 +17,7 @@ function caption(n,other,count,i){
   const actions=n.actions.filter((a,j)=>a.code!=='F'&&(a.freq>0||classes.some(h=>n.hands[h].freq[j]>0)));
   const pricing=actions.map(({code,jam,freq})=>{
     const amount=code==='RAI'?depth:Number(code.slice(1));
-    return (jam?(amount<depth?'全下有效籌碼 ':'全下 '):'開到 ')+amount+'bb'+(freq<.0001?'（＜0.01%）':'');
+    return (jam?jamTo(amount,depth,'全下 '):'開到 '+amount+'bb')+(freq<.0001?'（＜0.01%）':'');
   });
   return {
     name:(i?'乙桌':'甲桌')+' · '+actor+' '+depth+'bb',

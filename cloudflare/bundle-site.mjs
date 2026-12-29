@@ -2,6 +2,7 @@ import {compileFunction} from 'node:vm';
 import {unpackStudy} from './study-wire.mjs';
 import {applySlice,readSlices,sliceStudy} from './study-slices.mjs';
 import {decisionMenu} from './study-store.mjs';
+import {includeLowReach} from './study/low-reach.js';
 import {census} from './study/coverage.js';
 import {build} from "esbuild";
 import {browserPrograms} from "./browser-programs.mjs";
@@ -10,6 +11,7 @@ import {readFile} from "node:fs/promises";
 import {basename} from "node:path";
 import {pathToFileURL} from "node:url";
 import {gzipSync} from "node:zlib";
+import {pipeline} from 'node:stream/promises';
 
 // esbuild's ASCII mode leaves regular expressions untouched. Escape *all*
 // non-ASCII code units so one localized regex cannot widen a 20 MiB script.
@@ -21,7 +23,7 @@ async function renderIndex(source,files,paths,layout,coverage,hash){
   const inputs=Object.defineProperties({...files},{
     $chunks:{value:layout.chunks},$related:{value:layout.related},$spreads:{value:layout.reportSpreads},
   });
-  const {toolRoutes,equityIndex,publication,studySources,solutionLinks,turnShapes,bookStyle,readerMenu}=compileFunction(source+'\nreturn studyPages;',
+  const {toolRoutes,equityIndex,publication,studySources,solutionLinks,turnShapes,bookStyle,readerMenu,courseCounts}=compileFunction(source+'\nreturn studyPages;',
     ['STUDY_PATHS','STUDY_COVERAGE','STUDY_DATA'])(paths,coverage,inputs);
   const client=await browserPrograms(files,solutionLinks(),turnShapes());
   const byTable=new Map(Object.entries(files).map(([name,tab])=>[tab,name]));
@@ -34,7 +36,7 @@ async function renderIndex(source,files,paths,layout,coverage,hash){
     assets[path+(type==='text/html'?'.html':'')]=body;
     tags[path]={type,etag:'W/"'+hash(body)+'"'};
   }
-  return {assets,tags,order,client,readerMenu,toolRoutes,equity:equityIndex(client.programs)};
+  return {assets,tags,order,client,readerMenu,toolRoutes,courseCounts,equity:equityIndex(client.programs)};
 }
 
 // Public URLs always describe the original text. Keep directories and
@@ -82,11 +84,17 @@ export async function bundleSiteModules() {
     // Count the snapshots imported by the decision index, using this build's
     // JSON. Reconstructing every solver URL per directory visit is expensive.
     ctx.onResolve({filter:/\.json$/},({path,importer})=>{
-      if(importer===nodeIndex)decisions.add(basename(path));
+      if(importer===nodeIndex&&path==='./'+basename(path))decisions.add(basename(path));
     });
     ctx.onLoad({filter:/\/study\/[^/]+\.json$/}, async ({path})=>{
       const key=basename(path);
-      if(!files.has(key))files.set(key,JSON.parse(await readFile(path,"utf8")));
+      if(!files.has(key)){
+        const data=JSON.parse(await readFile(path,"utf8"));
+        if(key==='lesson-actions.json'){
+          const excerpts=new URL('study/content/preflop/rare-responses.json',import.meta.url);
+          files.set(key,includeLowReach(data,JSON.parse(await readFile(excerpts,'utf8'))));
+        }else files.set(key,data);
+      }
       return {contents:"export default STUDY_DATA["+JSON.stringify(key)+"]",loader:"js"};
     });
   }}];
@@ -130,7 +138,7 @@ export async function bundleSiteModules() {
   const {text,boards,bounds,registry,staticFiles}=storeSlices(layout);
   const unpack='const unpackStudy='+unpackStudy.toString()+';const applySlice='+applySlice.toString()+';\n';
   const pageSource=pages.outputFiles[0].text;
-  const {assets,tags,order,client,readerMenu,toolRoutes,equity}=await renderIndex(pageSource,sorted,paths,layout,report,hash);
+  const {assets,tags,order,client,readerMenu,toolRoutes,courseCounts,equity}=await renderIndex(pageSource,sorted,paths,layout,report,hash);
   const {programs,bodies:modules,shell}=client;
   const etags=Object.fromEntries(Object.entries(modules).map(([path,text])=>[path,'W/"'+hash(text)+'"']));
   const browser='const STUDY_PROGRAMS='+JSON.stringify(programs)+';\n';
@@ -145,10 +153,9 @@ export async function bundleSiteModules() {
   const renderer=wire+browser+'const STUDY_PATHS='+JSON.stringify(paths)+';\n'+unpack+
     'const STUDY_MEMO=new Map();const STUDY_DATA=('+readSlices.toString()+')(DATA,'+
     JSON.stringify(bounds)+','+JSON.stringify(layout.manifest)+',unpackStudy,STUDY_MEMO);\n';
-  const lessonCount=Object.keys(tags).filter(p=>p.startsWith('/study/lesson/')&&!p.endsWith('.md')).length;
   const cacheVersion=hash(main+JSON.stringify(etags)+lightweight+tools.outputFiles[0].text+JSON.stringify(tags)).slice(0,16);
   return {
-    'site.js':'const TOOL_ROUTES='+JSON.stringify(toolRoutes)+';const EQUITY_INDEX='+JSON.stringify(equity)+';const CACHE_VERSION='+JSON.stringify(cacheVersion)+';const DEAL_SCRIPT='+JSON.stringify("/*"+license+"*/\n"+film.outputFiles[0].text)+';const STUDY_LESSON_COUNT='+lessonCount+';const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
+    'site.js':'const TOOL_ROUTES='+JSON.stringify(toolRoutes)+';const EQUITY_INDEX='+JSON.stringify(equity)+';const CACHE_VERSION='+JSON.stringify(cacheVersion)+';const DEAL_SCRIPT='+JSON.stringify("/*"+license+"*/\n"+film.outputFiles[0].text)+';const STUDY_COUNTS='+JSON.stringify(courseCounts)+';const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
       ';const STUDY_ASSETS='+JSON.stringify(registry)+';\n'+entry.outputFiles[0].text,
     assets:{...assets,...staticFiles,...modules},
     'study-pages.js':renderer+tools.outputFiles[0].text+'\nexport const {renderStudy}=toolPages;\n',
@@ -192,11 +199,26 @@ export async function bundleSite(prebuilt){
   return Buffer.from(ascii(result.outputFiles[0].text));
 }
 
+// The local deployment pipe accepts one JSON object. A course can exceed
+// V8's string limit, so never concatenate the asset bodies into one string.
+export function* deploymentChunks({assets,...modules}){
+  yield '{"assets":{';
+  let first=true;
+  for(const [path,body] of Object.entries(assets)){
+    yield (first?'':',')+JSON.stringify(path)+':'+JSON.stringify(body);
+    first=false;
+  }
+  yield '}';
+  for(const [name,body] of Object.entries(modules)){
+    yield ','+JSON.stringify(name)+':';
+    yield JSON.stringify(name==='study-boards.bin'?body.toString('base64'):body);
+  }
+  yield '}';
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   if(process.argv[2]==='--modules'){
     const modules=await bundleSiteModules();
-    // Only the local JSON pipe to deploy_site.py needs a text encoding.
-    modules['study-boards.bin']=modules['study-boards.bin'].toString('base64');
-    process.stdout.write(JSON.stringify(modules));
+    await pipeline(deploymentChunks(modules),process.stdout);
   }else process.stdout.write(await bundleSite());
 }

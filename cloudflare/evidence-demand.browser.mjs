@@ -25,6 +25,25 @@ async function open(t,path){
   return {page,errors,assets};
 }
 
+test('lesson hand details keep EV and comparisons without follow-up quizzes',async t=>{
+  for(const [id,key] of [['core-rfi','A9o'],['core-turn-bc','QQ']]){
+    const {page,errors}=await open(t,'lesson/'+id);
+    const panel=page.locator('[data-material="hands"]');
+    await panel.locator(':scope > summary').click();
+    const detail=panel.locator('[data-ev-hand]');
+    await detail.waitFor();
+    assert.equal(await detail.inputValue(),key);
+    const headings=await panel.locator('.ev-lab :is(summary,h3,.ev-head)').allTextContents();
+    assert.doesNotMatch(headings.join('\n'),/相鄰牌型|頻率和 EV 怎麼看|？/);
+    assert.ok(await panel.locator('[data-ev-value]').isVisible());
+    const compare=panel.locator('.ev-more');
+    await compare.locator('summary').click();
+    await compare.locator('[data-node]').first().waitFor();
+    assert.ok(await compare.locator('[data-node]').count()>1);
+    assert.deepEqual(errors,[]);
+  }
+});
+
 test('opponent details stay idle until requested, then track the chosen reply and hero hand',async t=>{
   const {page,errors,assets}=await open(t,'spot/d30-CO-SB-2/66');
   const hand=page.locator('[data-ev-hand]');
@@ -35,6 +54,7 @@ test('opponent details stay idle until requested, then track the chosen reply an
   assert.equal(await panel.locator('.op-groups').count(),0);
   await page.locator('details:has(>.ev-opposition) > summary').click();
   await panel.locator('a[href="#line/d30-CO-SB-3jam"]').waitFor();
+  assert.doesNotMatch(await panel.textContent(),/？/);
   const opponent=panel.locator('[data-opponent]');
   await opponent.selectOption('1');
   await panel.locator('a[href="#line/d30-CO-SB-3"]').waitFor();

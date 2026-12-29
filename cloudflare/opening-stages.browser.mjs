@@ -224,3 +224,24 @@ test('SB action columns match fold, call, raise and all-in swatches on its range
   assert.equal(new Set(legend).size,4);
   assert.deepEqual(tiles,[fold,call,raise,jam]);
 });
+
+test('跨賽程與六位置比較，窄螢幕上低於 0.1% 和超過 99.9% 的數字都留在原格內',async t=>{
+  const {articleById:course}=await import('./study/course/library.js');
+  const page=await browser.newPage({viewport:{width:320,height:844}});
+  t.after(()=>page.close());
+  for(const key of ['icm-20-open-by-seat','icm-utg-depth']){
+    const entry=course.get(key),path='/study/lesson/'+key;
+    await page.setContent(documentPage({
+      title:entry.lesson.title,path,page:frame('advanced',readingPage(entry.lesson,entry)),
+      extraStyle:tableStyle+readingStyle+figureStyle,
+    }));
+    const tables=page.locator('.lesson-comparison');
+    assert.ok(await tables.count()>=3);
+    for(const width of [320,390,1280]){
+      await page.setViewportSize({width,height:844});
+      const clipped=await tables.locator('td,td small').evaluateAll(list=>
+        list.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.innerText));
+      assert.deepEqual(clipped,[],key+' at '+width);
+    }
+  }
+});

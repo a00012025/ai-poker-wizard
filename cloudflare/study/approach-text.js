@@ -2,18 +2,30 @@ import {approachPath,approachState,inspectApproach,moveApproach,metricName,stepN
 import {exposure as duelExposure} from './pressure-pair.js';
 import {priceReading} from './approach-returns.js';
 import {openerComparison} from './approach-shift.js';
-import {pct,historyText} from './notation.js';
+import {pct,precisePct,historyText} from './notation.js';
 import {actionLabel} from './evidence.js';
 
 const base='https://ai-poker-wizard.app/study/';
 export const seatsOf=n=>n.positions.map((seat,i)=>seat+' '+n.stacks[i]+'bb');
 export const heroName=p=>p.node.actor+' '+p.node.stacks[p.hero]+'bb';
 export const priceMenu=p=>p.node.actions.map(a=>actionLabel(a,p.node)).join('、');
-export const rpValue=p=>p.rp==null?'缺資料':+(100*p.rp).toFixed(2)+'%';
+export const rpValue=p=>p.rp==null?'無資料':+(100*p.rp).toFixed(2)+'%';
 export const missingStages=d=>d.missing.length?'這條線尚未收錄 '+d.missing.map(stepName).join('、')+'。':'';
-export function exposureNote({exposure,extra,current:{opponent,node,hero,villain}}){
+function priorWager({current,reference,extra}){
+  const points=[reference,current].filter(Boolean);
+  const label=p=>p.step==='chip'?'打 Chip EV 時':'剩 '+stepName(p.step)+' 時';
+  const rare=p=>p.wagerRate<.001;
+  const rate=p=>rare(p)?'只有 '+Number((100*p.wagerRate).toFixed(4))+'%':'有 '+precisePct(p.wagerRate);
+  const [a,b]=points;
+  return current.opponent+' 面對 '+extra.facing+'，'+label(a)+rate(a)+' 會'+extra.action+
+    (b?'，'+label(b)+rate(b):'')+'。'+
+    (points.some(rare)?'這個動作的頻率低於 0.1% 時，後續的回應範圍只供核對。':'');
+}
+
+export function exposureNote(d){
+  const {exposure,extra,current:{opponent,node,hero,villain}}=d;
   if(!exposure)return '';
-  if(extra&&!extra.first)return duelExposure(node,hero,villain);
+  if(extra&&!extra.first)return priorWager(d)+duelExposure(node,hero,villain);
   const {left,behind,effective}=exposure;
   const risk=left?'輸了還剩 '+left+'bb':'輸了就出局';
   const later=behind.length?'身後的 '+behind.join('、')+(left?' 能':' 也能')+'讓 '+node.actor+' 出局。':
@@ -51,7 +63,10 @@ export const evRule='各階段分開看。只比較同一行動點的 EV，Chip 
 export function changeLine(d){
   const {current:c,reference:r,hand,metric}=d;
   const name=metricName(metric,c.node,d.points);
-  if(!r)return hand+' 的'+name+'率是 '+formatRate(c)+'，整體範圍是 '+pct(c.total)+'。目前只收錄這個階段。';
+  if(!r){
+    const detail=c.rate==null?'沒有 '+hand+' 的策略資料。':hand+' 的'+name+'率是 '+formatRate(c)+'。';
+    return detail+c.node.actor+' 整體'+name+'率是 '+pct(c.total)+'。目前只收錄這個階段。';
+  }
   if(r.total==null||c.total==null){
     const missing=c.total==null?c:r;
     const where=r.total==null&&c.total==null?'這兩個階段都':'剩 '+stepName(missing.step)+' 時';
@@ -92,6 +107,18 @@ export function priceNote(d){
   const {current:c,reference:r}=d;
   if(!r)return '';
   const a=stepName(r.step),b=stepName(c.step);
+  if(d.opening){
+    const seat=c.node.actor==='BB'?c.opponent:c.node.actor;
+    if(r.openSize&&c.openSize&&r.openSize!==c.openSize){
+      const at=step=>step==='chip'?'Chip EV（Single Size）':'剩 '+stepName(step)+' 時';
+      return at(r.step)+' '+seat+' 開到 '+r.openSize+'bb，'+at(c.step)+' 則開到 '+c.openSize+
+        'bb。開池尺寸也會影響 BB 的防守範圍，不能把頻率差異都歸給 ICM。';
+    }
+    const setup=(r.step==='chip'||c.step==='chip')?'Chip EV 採用 Single Size 解。':'';
+    const start=c.openSize?seat+' 的開池尺寸都是 '+c.openSize+'bb。':'兩邊都是 SB limp。';
+    return setup+start+(d.priceChange?'兩邊可選的行動或尺寸不同，也會影響 BB 的策略。':
+      '兩邊可選的行動和尺寸相同，還要考慮獎金壓力和桌外的碼量分布。');
+  }
   return d.priceChange?a+' 和 '+b+' 的下注尺寸或可選行動不同。換了價格，對手繼續的範圍也會變。不能把整段差距都歸給 ICM。':
     '這兩個情境在這一步面對相同價格、也有相同的加注選項。桌外的籌碼分布和獎金壓力仍可能一起變動。';
 }
@@ -158,10 +185,12 @@ export function approachText(parts){
   result.push('## 固定位置與手牌，'+(r?'比較':'查看')+metric+'頻率',
     d.points.map(p=>'- '+stageLabel(p.step)+' · '+historyText(p.node)+'。可選 '+priceMenu(p)+'。'+
       '全範圍'+metric+' '+(p.total==null?'無此行動':pct(p.total))+'。'+d.hand+' '+mixLine(p)+'。'+detail(p)+
-      riskRows(p,d.defence||d.extra).map(([direction,bf,rp])=>direction+' 的 BF '+bf+'，RP '+rp+'。').join('')+
+      riskRows(p,d.defence||d.extra||d.opening).map(([direction,bf,rp])=>direction+' 的 BF '+bf+'，RP '+rp+'。').join('')+
       '[逐手策略]('+base+'spot/'+p.id+(p.mix?'/'+d.hand:'')+')').join('\n'),caveat,evRule,
       (d.points.some(p=>p.step==='chip')?'同一桌以 Chip EV 為籌碼基準。':'')+'各站百分比為剩餘人數占起始人數的比例。缺少的決策不作內插。');
   if(d.points.some(p=>p.mix?.scaled))result.push(scaleNote);
+  if(d.sides.length)result.push(d.sides.filter(s=>s.spot!==d.spot).map(s=>
+    '['+s.title+']('+base+approachPath(moveApproach(state,{spot:s.spot}))+')').join(' · '));
   result.push('[比較其他手牌]('+base+approachPath(d)+')');
   return result.join('\n\n');
 }

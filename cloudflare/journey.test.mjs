@@ -77,6 +77,8 @@ test('an unselected tree link already compares the played mix and the closest EV
 
 test('A9o high-frequency shove is not presented as worth more than the call',()=>{
   const text=treeText(['tree','c30-BB-BTN','A9o']);
+  assert.doesNotMatch(text,/^## .*？$/m);
+  assert.match(text,/比較 ATo.*c30-BB-BTN\/ATo\.md/);
   assert.match(text,/全下.*58\.5%.*跟注.*0\.001/);
   assert.match(text,/收斂/);
 });

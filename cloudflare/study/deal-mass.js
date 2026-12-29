@@ -5,6 +5,7 @@ import {handClass} from './hand-classes.js';
 
 // The chart row array is decoded lazily and released after a Worker request.
 // Do not attach decoded deals to the permanent snapshot or index every scene.
+export const strategyCutoff=.005;
 const cache=new WeakMap();
 const empty=Object.freeze([]);
 const pair=(a,b)=>a<b?a+b:b+a;
@@ -48,7 +49,7 @@ function marginal(id,{pos,mass,rows,expected},other){
     row.weight=reach/mass;
     joint+=row.p;
     plainEquity+=row.equity*row.weight;
-    if(reach>=.005){
+    if(reach>=strategyCutoff){
       shown+=reach;
       shownPoints+=reach*row.equity;
     }

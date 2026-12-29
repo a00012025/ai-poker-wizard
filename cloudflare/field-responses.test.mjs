@@ -89,7 +89,7 @@ test('each chart and its source hands are available in both formats from the ope
     const {examples,nodeIds}=study.controls;
     assert.equal(examples[0],lesson.focus,lesson.id);
     const chapter={name:'對稱碼量翻前',list:[lesson]};
-    const context={lesson,kind:'core',chapter,unit:chapter,chapterNumber:1,number:1,related:[]};
+    const context={lesson,kind:'core',chapter,unit:chapter,chapterNumber:1,index:0,number:1,related:[]};
     const html=readingPage(lesson,context,study),markdown=articleText(context,study);
     const visible=html.replace(/<[^>]+>/g,'')+markdown.replace(/\]\([^)]+\)/g,']');
     assert.doesNotMatch(visible,/undefined|NaN|\bRAI\b|\bR[0-9.]+\b/,lesson.id);

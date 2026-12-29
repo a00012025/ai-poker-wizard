@@ -1,3 +1,4 @@
+import {exampleId,articleById as articles} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {studyText} from './study/documents.js';
@@ -66,7 +67,7 @@ test('ICM chapters link to ChipEV and 25% or, on return decisions, strictly the 
       assert.ok(state.points.some(p=>p.step==='chip'),lesson.id);
     }
     assert.equal(state.hand,lesson.focus);
-    const md=studyText('/study/lesson/'+lesson.id);
+    const md=studyText('/study/lesson/'+exampleId(lesson.id));
     assert.ok(md.includes('/study/'+settings.approachStudy));
   }
 });
@@ -78,9 +79,11 @@ test('the response lesson reaches equal and asymmetric first defences, each pric
   const study=l=>approachState(l?.approachStudy?.split('/')||[]);
   const routes=related.filter(l=>l?.approachStudy&&study(l)?.lines.get(study(l).spot).defence);
   assert.deepEqual(new Set(routes.map(l=>study(l).track)),new Set(['equal','near','far']));
-  const copied=studyText('/study/lesson/'+start.id);
+  const copied=studyText('/study/lesson/'+exampleId(start.id));
+  assert.ok(copied.includes('/study/lesson/'+start.id+'.md)'));
   for(const route of routes){
-    assert.ok(copied.includes('/study/lesson/'+route.id),route.id);
+    assert.ok(copied.includes('/study/lesson/'+exampleId(route.id)+'.md)'),route.id);
+    assert.ok(articles.get(exampleId(route.id)).parent,route.id);
     assert.deepEqual(study(route).points.map(p=>p.step),['chip','250','180','160','152']);
   }
   const groups=collections.flatMap(c=>c.topics).filter(t=>t.list[0]?.id.match(/^approach-(even|near|far)-(early|late)-/));

@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {library,neighbors} from './study/catalog.js';
@@ -52,7 +53,7 @@ test('a paid turn reply can rewind the same player to their check, but cannot gi
 
 test('copied lesson Markdown opens the same seat, comparison axis and cards as the direct article',()=>{
   for(const id of ['post-pair','deep-reply-rejam','deal-shove']){
-    const text=studyText('/study/lesson/'+id);
+    const text=studyText('/study/lesson/'+exampleId(id));
     const matches=[...text.matchAll(/\[([^\]]+)\]\(https:\/\/ai-poker-wizard\.app\/study\/(turns\/[^)]+)\.md\)/g)];
     assert.equal(matches.length,1,id);
     const [,label,path]=matches[0];

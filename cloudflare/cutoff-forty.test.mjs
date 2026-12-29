@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleById} from './study/catalog.js';
@@ -52,7 +53,7 @@ test('the featured hands, RP seats and weighted comparisons survive replay and M
     assert.deepEqual([pressure.id,pressure.hero,pressure.villain],['t17214',hero,villain]);
     assert.ok(l.intro.includes(boardText(l.holding)));
     nodeIds.forEach((id,i)=>assert.ok(nodes[id].hands[examples[i]]?.reach>0,id));
-    const html=readingPage(l),doc=studyText('/study/lesson/'+l.id);
+    const html=readingPage(l),doc=studyText('/study/lesson/'+exampleId(l.id));
     for(const {chart:c} of l.sections){
       assert.ok(html.includes(c.insight)&&doc.includes(c.insight),c.label);
       assert.equal(new Set(c.rows.map(([s])=>s)).size,c.rows.length,c.label);
@@ -121,7 +122,7 @@ test('The ICM button acts before either blind. The last two lessons return to ef
     assert.equal(controls.holding,holding);
     assert.ok(l.intro.includes(boardText(holding)));
     controls.nodeIds.forEach((k,i)=>assert.ok(nodes[k].hands[controls.examples[i]]?.reach>0,k));
-    const html=readingPage(l),doc=studyText('/study/lesson/'+l.id);
+    const html=readingPage(l),doc=studyText('/study/lesson/'+exampleId(l.id));
     for(const {chart:c} of l.sections){
       assert.ok(html.includes(c.insight)&&doc.includes(c.insight),c.label);
       assert.equal(new Set(c.rows.map(([s])=>s)).size,c.rows.length,c.label);
@@ -210,7 +211,7 @@ test('The matched ICM blinds speak before the distinct 30bb and 45bb CO calls',(
     assert.equal(controls.holding,hole);
     assert.ok(l.intro.includes(boardText(hole)));
     for(const [i,n] of controls.nodeIds.entries())assert.ok(nodes[n].hands[controls.examples[i]]?.reach>0,n);
-    const html=readingPage(l),doc=studyText('/study/lesson/'+l.id);
+    const html=readingPage(l),doc=studyText('/study/lesson/'+exampleId(l.id));
     for(const {chart:c} of l.sections){
       assert.ok(html.includes(c.insight)&&doc.includes(c.insight),c.label);
       assert.equal(new Set(c.rows.map(([s])=>s)).size,c.rows.length,c.label);

@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -13,11 +14,11 @@ import showdown from './study/showdown.json' with {type:'json'};
 const board=id=>articleById.get(id).lesson;
 function lastChart(id){
   const c=board(id).sections.at(-1).chart;
-  assert.ok(studyText('/study/lesson/'+id).includes(c.insight),id);
+  assert.ok(studyText('/study/lesson/'+exampleId(id)).includes(c.insight),id);
   return c.rows.map(([,value])=>value);
 }
 function visible(id,...items){
-  const text=studyText('/study/lesson/'+id);
+  const text=studyText('/study/lesson/'+exampleId(id));
   for(const term of items)assert.ok(text.includes(term),id+' '+term);
 }
 const rate=(n,h,code)=>handFrequency(h,n.hands[h])[n.actions.findIndex(a=>a.code===code)];

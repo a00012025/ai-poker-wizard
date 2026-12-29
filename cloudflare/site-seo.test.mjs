@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bundleSite} from './bundle-site.mjs';
-import {library,routeByKey} from './study/catalog.js';
+import {articleById,core,routeByKey} from './study/course/library.js';
+const library=Array.from(articleById.values(),e=>e.lesson);
+const guides=library.filter(l=>l.guide);
 
 const bundle = await bundleSite();
 const {default: site} = await import('data:text/javascript;base64,' + bundle.toString('base64'));
@@ -74,23 +76,22 @@ test('HTTP and trailing-slash URLs 301 redirect to canonical HTTPS URLs and set 
   }
 });
 
-test('/study links all topic hubs and published lessons via HTML and keeps exactly one H1', async () => {
+test('/study links each primary lesson and all topic hubs, with only one H1', async () => {
   const html = await (await req('/study')).text();
   assert.equal(h1Count(html), 1);
   const beforePolicy = html.split('<details class="policy">')[0];
   for (const key of TOPIC_KEYS) {
     assert.ok(beforePolicy.includes(`href="/study/topic/${key}"`), `/study must visibly link /study/topic/${key}`);
   }
-  const policy = html.match(/<details class="policy">([\s\S]*?)<\/details>/)?.[1] ?? '';
-  assert.equal((policy.match(/href="https:\/\/ai-poker-wizard\.app\/study\/[^"]*\.md"/g) || []).length, 0);
-  for (const {id} of library) {
-    assert.ok(policy.includes(`href="${ORIGIN}/study/lesson/${id}"`), id);
-  }
+  const contents = html.match(/<noscript>([\s\S]*?)<\/noscript>/)?.[1] ?? '';
+  for (const {id} of core) assert.ok(contents.includes(`href="/study/lesson/${id}"`),id);
+  assert.equal((contents.match(/href="\/study\/lesson\//g) || []).length,core.length);
+  assert.equal(html.includes('class="policy"'),false);
   assert.equal(canonical(html), `${ORIGIN}/study`);
   const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? '';
   assert.match(title, /德州撲克/);
   assert.match(title, /MTT/);
-  assert.ok(meta(html, 'description')?.includes(String(library.length)));
+  assert.ok(meta(html, 'description')?.includes(String(core.length)));
   assert.match(meta(html, 'description') ?? '', /德州撲克/);
   const ld = jsonLdBlocks(html);
   assert.ok(ld.some(x => x['@type'] === 'CollectionPage'));
@@ -228,7 +229,8 @@ test('static pages expose canonical, description, OG tags, 48x48 favicon and acc
       assert.match(desc, /德州撲克/);
       assert.match(desc, /MTT/);
       assert.match(desc, /GTO/);
-      assert.ok(html.includes(library.length.toLocaleString('en-US')), 'home copy must reflect actual lesson count');
+      assert.ok(html.includes(guides.length.toLocaleString('en-US')), 'home copy must reflect guide count');
+      assert.ok(html.includes((library.length-guides.length).toLocaleString('en-US')), 'case count is separate');
       assert.doesNotMatch(html, /逾 600 篇/);
       assert.ok(jsonLdBlocks(html).some(x => x['@type'] === 'WebSite' && x.url === `${ORIGIN}/`));
     } else {

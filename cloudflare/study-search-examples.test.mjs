@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {searchData} from './study/browse.js';
-import {articleById} from './study/catalog.js';
+import {articleById} from './study/course/library.js';
 import {matching,lessonSequence} from './study/learning.js';
 import {spotPriority,spotQuery} from './study/spot-search.js';
 
@@ -40,11 +40,32 @@ test('each indexed example uses the actual preflop line and leaves the visible t
   for(const {lesson:l} of articleById.values()){
     if(!l.flopLead)continue;
     const {opener,defender,pot,depth}=l.matchup;
+    if(l.guide)assert.equal(l.matchup.role,l.flopLead.actor===l.flopLead.hero?'oop':'ip',l.id);
     const query=[depth+'bb',opener,'vs',defender,pot,l.flopLead.board].join(' ');
     assert.equal(spotPriority(l.flopLead,spotQuery({query})),2,l.id);
     assert.ok(finds(l.id,query),l.id);
     const row=index.get(l.id);
     assert.deepEqual(row.tags.slice(0,4),l.tags.slice(0,4),l.id);
     assert.deepEqual(row.nodeIds,lessonSequence(l),l.id);
+  }
+});
+
+test('用牌局縮寫和實際花色搜尋，必須符合該位置、街道與翻牌花色分布',()=>{
+  const id='co-bb-a74-rainbow';
+  for(const q of ['Eff 30bb CO vs BB A74r flop c bet','30 BB CO vs BB A74r cbet 大注','CO 對 BB A74r c-bet']){
+    assert.ok(finds(id,q),q);
+  }
+  assert.equal(finds(id,'30bb CO vs BB A74tt'),false);
+  assert.equal(finds(id,'30bb CO vs BB A74r turn'),false);
+  assert.equal(finds(id,'30bb CO vs BB A74r 4bet'),false);
+  assert.ok(finds('ring-three-gaps','40bb SB vs BB 3bet T87r'));
+  assert.equal(finds('ring-three-gaps','40bb SB vs BB 3bet T87tt'),false);
+});
+
+test('765 與 7❤️6🔷5☘️ 在完整課文和精簡索引都能找到同一篇大盲防守',()=>{
+  const id='ring-four-lead';
+  for(const query of ['765','7❤️6🔷5☘️','98s','9♠️8♠️']){
+    assert.ok(finds(id,query),query);
+    assert.ok(matching(articleById.get(id).lesson,nodes,{query}),query);
   }
 });

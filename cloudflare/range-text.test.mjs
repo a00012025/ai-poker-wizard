@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {rangeText} from './study/range-text.js';
 
-test('A9o at 30bb separates jam rate in A9o–A2o from their share of jams and compares ATo',()=>{
-  const text=rangeText(nodes['c30-BB-BTN'],'A9o');
+test('the A9o export keeps its EV and weighted family data without unsolicited adjacent-hand prompts',async()=>{
+  const {toolText}=await import('./study/tool-documents.js');
+  const text=toolText('/study/spot/c30-BB-BTN/A9o');
   assert.match(text,/全下 .*33\.96 .*35\.4% .*22\.0%/);
-  assert.match(text,/A9o.*41\.5%.*ATo.*0\.0%/);
+  assert.match(text,/跟注.*A9o 41\.5%.*EV 1\.8/);
+  assert.doesNotMatch(text,/相鄰手牌|相鄰牌|？/);
   assert.equal(text.split('\n').filter(s=>/^[AKQJT2-9] ( [0-9·]){13}$/.test(s)).length,13);
 });
 

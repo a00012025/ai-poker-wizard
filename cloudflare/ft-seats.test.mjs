@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
@@ -64,7 +65,7 @@ test('each comparison links to the same first-in seat, hand and tournament, with
 test('reader and Markdown preserve opponent examples and notes on all lazy charts',()=>{
   const notes=new Set();
   for(const [name] of cases){
-    const l=article(name),html=readingPage(l),md=studyText('/study/lesson/'+l.id);
+    const l=article(name),html=readingPage(l),md=studyText('/study/lesson/'+exampleId(l.id));
     assert.equal((html.match(/<figure class="chart">/g)||[]).length,l.sections.length);
     assert.ok(html.includes('href="/study/'+l.strategyStudy+'"'));
     assert.ok(md.includes('/study/'+l.strategyStudy+'.md)'));

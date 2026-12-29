@@ -47,7 +47,7 @@ test('44 and 55 have different overpairs in front of them while BTN 66 never tak
   assert.deepEqual(result.map(r=>[r.hand,r.before,+(100*r.eq).toFixed(2)]),[['44',12,40.9],['A8s',9,42.82]]);
   // Removing AKo puts 44 just below 18/44. Subtract before rounding the two percentages.
   const shortfall=100*(18/44-result[0].eq);
-  const reported=article(key).sections[5].paragraphs.join('').match(/(低約|少約|不到) ([\d.]+) 個百分點/);
+  const reported=article(key).sections[5].paragraphs.join('').match(/(低約|少約|不到) ([\d.]+)%/);
   assert.equal(reported?.[2],shortfall.toFixed(3));
   assert.notEqual(reported[1],'不到');
 });

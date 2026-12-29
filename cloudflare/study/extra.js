@@ -206,7 +206,7 @@ function depthControls(el,depths,id,hand,draw){
   el.innerHTML=`<p class="sq-reading">${insight}</p>
     ${keyItems(squeezeLabels,actionColors)}
     <div class="sq-switch">
-      <div aria-hidden="true"><span>碼量</span><span>開到 → 加到 (bb)</span><span>最高頻行動</span></div>
+      <div aria-hidden="true"><span>碼量</span><span>開到 → 加到 (bb)</span><span>最常用的打法</span></div>
       ${buttons.join('')}
     </div>
     <small>${note}</small>
@@ -226,7 +226,7 @@ export function extraText(parts){
     `# ${names[kind]} · ${row.label} · ${hand}`,
     `GTO Wizard 8 人桌，${modeLabel(n.mode)}，${row.setupTitle}。座位與起始籌碼依序為 ${seats.map((p,i)=>p+' '+n.stacks[i]+'bb').join('、')}。`,
     '每一節以當前行動者的範圍為分母。鎖定同一手牌是在不同位置分別觀察，每一家各自獨立決策。',
-    'EV 差距取同手牌在該節點的最佳 EV 減去該行動 EV。ICM 與 PKO 使用解庫原單位，不能跨節點直接相減。約值按 5% 分配，— 表示缺資料或到達權重不足。',
+    'EV 差取同手牌在該節點的最佳 EV 減去該行動 EV。ICM 與 PKO 使用解庫原單位，不能跨節點直接相減。約值按 5% 分配，— 表示無資料或到達權重不足。',
     branchInsight(n,hand),guide(kind,n),
     branchText(kind,id,hand,'選取節點')
   ];

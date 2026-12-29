@@ -1,4 +1,4 @@
-import {articleById,publicTracks,routeByKey,seriesByKey,topicURL} from './catalog.js';
+import {articleById,chapters,readingTracks,routeByKey,seriesByKey,topicURL,aliases} from './course/library.js';
 import {census,coverage} from './coverage.js';
 import {bookDepths} from './opening-book.js';
 import {articleLink,icon} from './navigation.js';
@@ -6,9 +6,7 @@ import nodes from './data.js';
 import {approachPath,stepName,stageLabel} from './approach-model.js';
 import {pathStyle} from './path-style.js';
 import {pad} from './content/core/index.js';
-import {lessonSequence} from './learning.js';
-import {handClass} from './hand-classes.js';
-import {searchText} from './notation.js';
+import {lessonSequence,searchTags} from './learning.js';
 import {searchNode} from './spot-search.js';
 
 const routes=[...routeByKey.values()];
@@ -21,6 +19,13 @@ function stageLinks({track,spot,hand,metric}){
     return `<a href="/study/${path}" aria-label="${stageLabel(step)}，比較 ${stageLabel(ref)}">${stepName(step)}</a>`;
   });
   return `<div class="path-clock">${links.join('')}</div>`;
+}
+
+function continueReading(key){
+  const last=chapters.findLastIndex(c=>c.route===key);
+  const next=last>=0&&chapters[last+1];
+  if(!next)return '';
+  return articleLink(next.list[0],'<span><small>下一章 · '+next.name+'</small>'+next.list[0].title+'</span>'+icon('forward',22),'next-read');
 }
 
 function routePage(current){
@@ -38,29 +43,29 @@ function routePage(current){
         ${articleLink(first,'<span>第一篇</span><b>'+first.title+'</b>'+icon('forward',20),'path-first')}
       </div>
       ${hubSeries(current,false)}
+      ${continueReading(current.key)}
     </div>
   </section>`;
 }
 
 export function advanced(key){
-  const track=seriesByKey.get(key);
-  if(!track||track.href)return routePage(routeByKey.get(key)||routes[0]);
+  const target=aliases[key]??key;
+  const track=seriesByKey.get(target);
+  if(!track)return routePage(routeByKey.get(target)||routes[0]);
   const parent=routeByKey.get(track.route);
+  const returnTo=parent?['#advanced/'+parent.key,'回到 '+parent.label+' 專題']:['#advanced','回到進階專題'];
   return `<section class="hub small-hub" data-return-track="${key}">
-    <a class="back" href="#advanced/${parent.key}">← 回到 ${parent.label} 專題</a>
+    <a class="back" href="${returnTo[0]}">← ${returnTo[1]}</a>
     <h1>${track.name}</h1><p>${track.summary}</p>
-    ${track.list.map((lesson,i)=>articleLink(lesson,
-      `<span class="lesson-no">${pad(i+1)}</span><b>${lesson.title}</b>${icon('next',16)}`)).join('')}
+    ${track.primer?articleLink(track.primer,'<span><small>先讀主課</small><b>'+track.primer.title+'</b></span>'+icon('next',16)):''}
+    ${topicEntries(track)}
   </section>`;
 }
 
-// The replay may name a suit or class absent from the introduction. Keep
-// the visible labels in order, and don't infer cards from the chart focus.
-function searchTags({tags,intro,flopLead,spectrum,holding}){
-  if(!flopLead&&!spectrum)return tags;
-  const text=searchText(intro);
-  const terms=[flopLead?.board.replace(/[cdhs]/g,''),holding,holding&&handClass(holding)];
-  return tags.concat(terms.filter(t=>t&&!tags.includes(t)&&!text.includes(t.toLowerCase())));
+function topicEntries(track){
+  const starts=new Map(track.groups.map(g=>[g.first,g.title]));
+  return track.list.map((lesson,i)=>(starts.has(lesson.id)?`<h2 class="group-title">${starts.get(lesson.id)}</h2>`:'')+articleLink(lesson,
+      `<span class="lesson-no">${pad(i+1)}</span><b>${lesson.title}</b>${icon('next',16)}`)).join('');
 }
 
 // Search covers the same visible courses and filters as the full program.
@@ -68,7 +73,7 @@ function searchTags({tags,intro,flopLead,spectrum,holding}){
 export function searchData(){
   const lessons=[...articleById.values()].filter(e=>e.kind!=='history').map(({lesson:l,kind})=>({
     id:l.id,title:l.title,aim:l.aim,intro:l.intro,question:l.question,rule:l.rule,
-    tags:searchTags(l),nodeIds:lessonSequence(l),core:kind==='core',
+    tags:searchTags(l),nodeIds:lessonSequence(l),core:kind==='core',example:kind==='case'||undefined,
     matchup:l.matchup&&{opener:l.matchup.opener,defender:l.matchup.defender,depth:l.matchup.depth,pot:l.matchup.pot,
       board:l.flopLead?.board},
     family:!!l.family,pressurePreset:!!l.pressurePreset
@@ -105,9 +110,8 @@ function hubSeries({topics,start,key},standalone){
     </div>`:'';
     if(!standalone)return `${heading}
       <a href="${topicURL(t)}"><span class="lesson-no">${pad(i+1)}</span>
-        <b>${t.name}</b><small>${t.list.length} 篇</small>${icon('next',16)}</a>`;
-    const items=t.list.map((lesson,j)=>articleLink(lesson,
-      `<span class="lesson-no">${pad(j+1)}</span><b>${lesson.title}</b>${icon('next',16)}`)).join('');
+        <span><b>${t.name}</b><small class="topic-aim">${t.summary}</small></span><small>${t.list.length} 篇</small>${icon('next',16)}</a>`;
+    const items=topicEntries(t);
     return `${heading}<details class="hub-series"${i===0?' open':''}>
       <summary><span>${pad(i+1)}</span><b>${t.name}</b><small>${t.list.length} 篇</small>${icon('next',16)}</summary>
       ${t.summary?`<p>${t.summary}</p>`:''}<div class="topic-rows">${items}</div>
@@ -141,9 +145,9 @@ export function topicHubPage(current){
 }
 
 export function topicData(report){
-  const keys=[...routeByKey.keys(),...publicTracks.map(t=>t.key)];
+  const keys=[...routeByKey.keys(),...readingTracks.map(t=>t.key)];
   const topics=Object.fromEntries(keys.map(key=>[key,advanced(key)]));
-  return {pathStyle,advanced:topics[routes[0].key],topics,about:about(report)};
+  return {pathStyle,aliases,advanced:topics[routes[0].key],topics,about:about(report)};
 }
 
 export function about(report=census(Object.values(nodes))){
@@ -152,7 +156,7 @@ export function about(report=census(Object.values(nodes))){
     <p>非盲位未開池時採 no limp，先學棄牌、加注與全下。小盲對大盲保留 limp。有人開池後，仍會討論平跟和再加注。</p>
     <p>翻前涵蓋 Chip EV、ICM 與 PKO，翻後只分析 Chip EV 單挑。每個解都限定位置、碼量和可用尺寸。教學用的例子取自 GTO Wizard，對決策原因的解釋是依據數據做的推論。</p>
     ${coverage(report,bookDepths)}
-    <h2>怎麼讀圖表</h2><p>內文的圖表經過四捨五入。打開各課的解庫資料，可以對照行動頻率和 EV。混合策略中，最高頻行動偶爾會比最高 EV 略低，可能來自求解收斂誤差。</p>
+    <h2>怎麼讀圖表</h2><p>內文的圖表經過四捨五入。打開各課的解庫資料，可以對照行動頻率和 EV。同一手牌有幾種打法時，最常用的選項偶爾會比其他選項少一點 EV，可能是 solver 的收斂誤差。</p>
     <h2>把圖表帶給 AI</h2>
     <p>把文章網址貼給 AI，就能接著討論。若 AI 讀不到網頁，按頁首的「複製文章」，再貼上含圖表數值與來源的全文。網站不會自行傳送內容。</p>
     <a class="back" href="/llms.txt">AI 閱讀索引</a>　<a class="back" href="/study.md">課程文字目錄</a></section>`;

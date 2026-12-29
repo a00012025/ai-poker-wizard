@@ -62,7 +62,7 @@ export function compareFolds(s){
 export function method(s){
   return [
     '原解這裡跟完就攤牌。跟注金額加上跟注相對棄牌多出的 EV，再除以跟完後的底池，就能反推攤牌權益。試算只改全下的組成。手牌組數依原本的全下頻率加權，扣除你手上兩張牌後，再按剩下的比例分配。沒有重新求解，也沒有計入其他人棄牌透露的資訊。',
-    '每兩類手牌用 25 萬次隨機發牌估算攤牌勝率，平手分池。可能受抽樣及組合權重取整影響。試算盈虧等於勝率與門檻的差乘上最終底池。',
+    '每兩類手牌用 25 萬次隨機發牌估算攤牌勝率，平手分池。可能受抽樣及加權組數取整影響。試算盈虧等於勝率與門檻的差乘上最終底池。',
     s.precise?'': '這一條線有些手牌只提供概略頻率，以每 5% 一格重建。請留意少數組合的誤差。',
   ].filter(Boolean).join('');
 }
@@ -82,7 +82,7 @@ export function jamText(parts){
     ['| '+seat+' 全下牌 | 原本組數 | 調整後組數 | '+s.hero+' 勝率 | 對原試算的貢獻（bb） |',
       '|---|---:|---:|---:|---:|',...s.rows.map(r=>`| ${r.name} | ${combosText(r.w)} | ${combosText(r.weight)} | ${pct(r.eq)} | ${signed(r.impact)} |`)].join('\n'),
     '## 哪些牌接近跟棄分界？',
-    '按已收錄手牌的跟注與棄牌 EV 差距排序。各列都沿用原解。',
+    '按已收錄手牌的跟注與棄牌 EV 差排序。各列都沿用原解。',
     jamEdges(s.link).slice(0,6).map(r=>`- ${r.name}　跟注 ${pct(r.hold)}，跟減棄 ${signed(r.delta)}bb，到達約 ${combosText(r.reach)} 組`).join('\n'),
     '## 如何解讀',method(s),
     ...(compareFolds(s)?['[如果計入另外六家的蓋牌呢？]('+host+'lesson/'+compareFolds(s)+'.md)']:[]),

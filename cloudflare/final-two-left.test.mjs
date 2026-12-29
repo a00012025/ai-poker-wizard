@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -15,7 +16,7 @@ function data(slug,first,hand){
   const {controls}=lessonStudy(a);
   assert.equal(controls.nodeIds[0],first);
   assert.equal(a.focus,hand);
-  const text=studyText('/study/lesson/'+a.id);
+  const text=studyText('/study/lesson/'+exampleId(a.id));
   assert.ok(text.includes(a.rule));
   for(const id of a.nodeIds){
     const n=nodes[id];

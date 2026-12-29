@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
@@ -40,7 +41,7 @@ test('the reader links to all three selected seats and the focus hand in the squ
 
 test('the seven squeeze lessons share their exact seats, depth and example via Markdown',()=>{
   for(const l of squeezeThirty){
-    const md=studyText('/study/lesson/'+l.id);
+    const md=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(md.includes('/study/'+l.squeezeStudy+'.md)'),l.id);
     assert.ok(md.includes('/study/spot/'+l.nodeIds[0]+'/'+l.focus+'.md)'),l.id);
   }

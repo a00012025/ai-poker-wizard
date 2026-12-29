@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fourbetTextures} from './study/content/flop/fourbet-textures.js';
@@ -64,7 +65,7 @@ test('article anchors reopen the original checked player, range and family even 
 
 test('the published report keeps the exact comparison when a reader copies the article',async()=>{
   const {studyText}=await import('./study/documents.js');
-  const doc=studyText('/study/lesson/fourbet-texture-checked');
+  const doc=studyText('/study/lesson/'+exampleId('fourbet-texture-checked'));
   assert.ok(doc?.includes('/study/report/80/4bet/HJ/CO/ip/king/spread/matched)'));
   assert.ok(doc.includes('K❤️9🔷3☘️')&&doc.includes('Q❤️9🔷3☘️'));
   assert.ok(doc.includes('11.34')&&doc.includes('67.64'));

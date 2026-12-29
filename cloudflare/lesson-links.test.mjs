@@ -1,3 +1,4 @@
+import {articleById as articles,exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {core,neighbors,articleById} from './study/catalog.js';
@@ -34,17 +35,15 @@ test('individual lessons on the same street or format point to their own compari
     'turn-raise-depth':'raised-turn-depth','turn-raise-seats':'raised-turn-queens',
   };
   for(const [slug,target] of Object.entries(targets)){
-    const {lesson,next,related:comparisons}=articleById.get('core-'+slug);
+    const {lesson,parent,related:comparisons}=articles.get(exampleId('core-'+slug));
     const html=readingPage(lesson),text=studyText('/study/lesson/'+lesson.id);
-    const links=Array.from(html.matchAll(/class="see-also" href="\/study\/lesson\/([^"]+)"[^>]*><small>([^<]+)<\/small>/g),m=>[m[1],m[2]]);
-    assert.ok(links.some(([id])=>id===target),slug+' → '+target);
-    assert.deepEqual(links,comparisons.map(r=>[r.lesson.id,r.via]),slug);
-    const primary=html.indexOf('class="next-read"');
-    assert.ok(primary>=0&&primary<html.indexOf('class="see-also"'),slug);
-    const related=text.slice(text.lastIndexOf('進階選讀'),text.lastIndexOf('[互動文章]'));
-    const prompts=Array.from(related.matchAll(/^- (.+?)　\[.*\]\(.*\/lesson\/([^\s)]+)\.md\)/gm),m=>[m[2],m[1]]);
-    assert.deepEqual(prompts,links,slug);
-    const nextAt=text.indexOf('/lesson/'+next.id+'.md');
-    assert.ok(nextAt>=0&&nextAt<text.lastIndexOf('進階選讀'));
+    const ids=comparisons.map(r=>r.lesson.id);
+    assert.ok(ids.includes(exampleId(target)),slug+' → '+target);
+    for(const id of ids){
+      assert.ok(articles.has(id));
+      assert.ok(html.indexOf('class="next-read"')<html.indexOf('href="/study/lesson/'+id+'"'),id);
+      assert.ok(text.includes('/study/lesson/'+id+'.md)'),id);
+    }
+    assert.ok(text.indexOf('/lesson/'+parent.id+'.md')<text.lastIndexOf('進階選讀'));
   }
 });

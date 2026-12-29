@@ -38,7 +38,7 @@ test('both the article and LLM copy keep the two branches, signed point differen
     const start=text.indexOf('你在按鈕開到 2bb。'),end=text.indexOf('再看不同的分法。');
     assert.ok(start>=0&&end>start);
     const values=text.slice(start,end);
-    for(const clue of ['K5s','A9o','4bb','4.5bb','百分點','獨贏','平分','出局',
+    for(const clue of ['K5s','A9o','4bb','4.5bb','差距（%）','獨贏','平分','出局',
       '0.428%','12.26%','−0.13','−32.53','99.12%','67.39%','12.75bb',
       '3.505%','+0.799','3.502%','+0.795','99.999%','99.998%']){
       assert.ok(values.includes(clue),clue);

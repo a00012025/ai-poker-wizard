@@ -46,7 +46,8 @@ export function spotQuery({query='',depth,position,mode}){
     if(spec[key]&&spec[key]!==value)spec.invalid=true;
     spec[key]=value;
   }
-  const rest=searchText(query.replace(found[0],' ')).replace(/(\d)\s+bb\b/g,'$1bb').replace(/\bchip\s+ev\b/g,'chipev');
+  const rest=searchText(query.replace(found[0],' ')).replace(/(\d)\s+bb\b/g,'$1bb')
+    .replace(/\beff\.?\s*(?=\d+(?:\.\d+)?bb\b)/g,'').replace(/\bchip\s+ev\b/g,'chipev');
   for(const word of rest.split(/\s+/).filter(Boolean)){
     if(/^\d+(?:\.\d+)?bb$/.test(word))set('depth',parseFloat(word));
     else if(['chipev','icm','pko'].includes(word))set('mode',word);
@@ -54,6 +55,11 @@ export function spotQuery({query='',depth,position,mode}){
     else if(word==='srp'){set('bet',2);spec.pot=true;}
     else if(word==='pot'||word==='底池')spec.pot=true;
     else if(word==='open'||word==='開池')spec.open=true;
+    else if(word==='flop'||word==='turn')set('street',word==='flop'?3:4);
+    else if(/^[akqjt2-9]{3}(r|tt|mono)$/.test(word)){
+      set('board',word.slice(0,3));
+      set('suits',{r:3,tt:2,mono:1}[word.slice(3)]);
+    }
     else if(seatOrder.includes(word.toUpperCase())&&![a,b].includes(word.toUpperCase()))spec.invalid=true;
     else if(/^(?:[akqjt2-9][cdhs]){3,4}$|^[akqjt2-9]{3,4}$/.test(word))set('board',word);
     else spec.words.push(word);
@@ -76,19 +82,20 @@ export function spotPriority(example,q){
   if(q.pot&&!post)return 0;
   // The BB's first raise in a blind battle comes after a limp.
   if(q.open&&(post||n.raises!==1||other==='BB'))return 0;
+  if(q.street&&n.board?.length!==q.street*2)return 0;
   if(q.board){
     const board=n.board?.toLowerCase();
     if(!board||!(board.startsWith(q.board)||board.replace(/[cdhs]/g,'').startsWith(q.board)))return 0;
+    if(q.suits&&new Set([board[1],board[3],board[5]]).size!==q.suits)return 0;
   }
   const bet=report?pots[n.pot]:n.raises+1;
   if(!q.bet||q.bet===bet)return 2;
   return !post&&n.canRaise&&q.bet===bet+1?1:0;
 }
 
-export function spotMatch(lesson,examples,q,copy){
+export function spotMatch(lesson,examples,q,text){
   if(q.invalid)return false;
   if(mentions[q.bet]||q.words.length){
-    const text=searchText(copy.join(' '));
     if(mentions[q.bet]&&!mentions[q.bet].test(text))return false;
     if(!q.words.every(word=>containsWord(text,word)))return false;
   }

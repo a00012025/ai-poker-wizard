@@ -105,18 +105,44 @@ function variants(t,final,key){
   return result;
 }
 
+// Non-final comparisons match the decision type, not necessarily its price.
+// List all sizes contributing to the non-all-in column, including options
+// such as a covering BTN's 14.9bb raise before a 15bb effective all-in.
+const prices=list=>list.filter(a=>a.code.startsWith('R')&&!a.jam).map(a=>a.code.slice(1)+'bb');
+function offeredSizes(n){
+  const sizes=prices(n.actions);
+  return sizes.length?(/[CR]/.test(n.line[0])?'加到 ':'開到 ')+sizes.join('、'):'';
+}
+
+function sizeCaution(data,t,final){
+  if(final)return '';
+  // On identical stacks a shove has the same effective price whether one
+  // source records the stack or uses its all-in code. Earlier opens can vary.
+  const signature=({id})=>prices(events(nodes[id])).join('/')+'|'+offeredSizes(nodes[id]);
+  const selected=signature(data.find(d=>d.table===t));
+  const diff=data.find(d=>signature(d)!==selected);
+  const limit=diff?(diff.table?'其他階段若':'這兩列的')+'開池或加注尺寸不同，不能把頻率差異全歸因於 ICM。':'';
+  const mixed=data.some(({id})=>prices(nodes[id].actions).length>1);
+  return limit+(mixed?'「非全下加注」是各個加注尺寸的頻率合計。':'');
+}
+
 function row({id,title,table},t,hand,h,v,metric,final){
   const n=nodes[id],s=actionShares(n,hand);
   const mix=s?strategySegments(s):'';
   const rp=table?.rp[h*8+v];
   const caption=table===t?'ICM':title;
-  const line=events(n).filter(a=>a.code!=='F').map(describe).join(' → ')||'未開池';
+  const earlier=events(n).filter(a=>a.code!=='F').map(describe).join(' → ');
+  const line=[earlier,!final&&offeredSizes(n)].filter(Boolean).join(' · ')||'未開池';
   const approx=hand&&!n.hands[hand]?'約 ':'';
   const value=s&&(!final||available(n,metric))?approx+numeric(s[metric]):'—';
   const names=final?finalLabels(n):labels;
   const distribution=s?Object.entries(s).filter(([,p])=>p>0).map(([a,p])=>names[a]+' '+numeric(p)).join('，'):'沒有資料';
-  return `<button data-review="${id}" class="icm-row" aria-label="${caption}，${approx}${distribution}，查看範圍與 EV">
-    <span>${caption}<small>${n.actor} ${n.depth}bb · ${line}${rp!=null?' · RP '+(100*rp).toFixed(1):''}</small></span>
+  const seat=n.actor+' '+n.depth+'bb';
+  const risk=rp!=null?' · RP '+(100*rp).toFixed(1):'';
+  const detail=final?`<small>${seat} · ${line}${risk}</small>`:
+    ` <small class="icm-seat">${seat}${risk?risk+'%':''}</small><small>${line}</small>`;
+  return `<button data-review="${id}" class="icm-row" aria-label="${caption}，${line}，${approx}${distribution}，查看範圍與 EV">
+    <span>${caption}${detail}</span>
     <span class="icm-bar" title="${distribution}">${mix}</span><b>${value}</b></button>`;
 }
 
@@ -140,7 +166,8 @@ export function comparison(t,h,v,final,state,panel=(_ids,render)=>render()){
       ${r.risk?`<p>${r.risk}</p>`:''}<small>${r.note}</small></div>`:'';
     return lead+items.map(render).join('');
   });
-  return group(primary)+seatsPanel+formats+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
+  const caution=sizeCaution(data,t,final);
+  return (caution?`<small>${caution}</small>`:'')+group(primary)+seatsPanel+formats+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
     <small>${detail}</small>${group(more)}</details>`:'');
 }
 
@@ -218,7 +245,8 @@ export function strategyText(parts){
     const source=base+'spot/'+key+(hand?'/'+hand:'')+'.md';
     const tag=table===t?'◆ ':group?'對照桌 '+(choices.findIndex(d=>d.id===key)+1)+' · ':'';
     return [table?tag+stageText(n)+' · 剩 '+table.remaining+' 人':'Chip EV',
-      n.stacks.join(' / '),historyText(n),n.actor,bf??'—',rp==null?'—':(100*rp).toFixed(3),
+      n.stacks.join(' / '),[historyText(n),!final&&offeredSizes(n)].filter(Boolean).join(' · '),
+      n.actor,bf??'—',rp==null?'—':(100*rp).toFixed(3),
       ...Object.keys(names).map(k=>mix&&(!final||available(n,k))?approx+frequencies(mix[k]):'—'),'[節點]('+source+')'];
   });
   const reference=baseline(t,spot);
@@ -226,22 +254,23 @@ export function strategyText(parts){
   return [
     `# ICM 翻前比較 · ${finalTitle(route,spot)} · ${hand||'全範圍'} · ${names[metric]}`,
     `GTO Wizard 8 人桌，${t.field} 人賽，${stageText(t)}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
-    `表中的壓力方向為 ${seats[actor]} → ${seats[opponent]}。BF 是打光時損失與收益的獎金期望比值。RP 是相對 Chip EV 額外需要的勝率，以 % 表示。策略欄是輪到行動者時的分配，會受其餘玩家影響，不能單靠這一對的 RP 推論。`,
+    `表中的壓力方向為 ${seats[actor]} → ${seats[opponent]}。BF 是打光時損失與收益的獎金 EV 比值。RP 是相對 Chip EV 額外需要的勝率，以 % 表示。策略欄是輪到行動者時的分配，會受其餘玩家影響，不能單靠這一對的 RP 推論。`,
     ...(reading?[reading.delta,reading.risk,reading.note].filter(Boolean):[]),
     '## '+(final?'決賽桌籌碼分布':t.track?'固定八家籌碼看不同賽程':'同桌 ICM 與 Chip EV'),
     [header,header.map(()=>'---'),...rows].map(row=>'| '+row.join(' | ')+' |').join('\n'),
     '全下包含已投入全部有效籌碼的加注。跟到全下仍計入跟注。約值取 5% 一格，— 表示無此行動或缺少資料。'+
       (final&&reference?'同桌 Chip EV 使用 Single Size 解，EV 只在同一解內比較。':''),
     (final?'決賽桌只列同一賽事規模、相同行動與價格的比較。保留行動者碼量、同一批籌碼換座位的配置優先，另列有解的基準桌。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
-      (reading?'':referenceNote(reference)),
+      (reading?'':referenceNote(reference,final))+sizeCaution(data,t,final),
     ...seatingText(data.find(d=>d.table===t),choices,actor,opponent,s),
     ...formats,
     '[同桌壓力矩陣]('+base+'pressure/'+id+'/'+h+'/'+v+(t.stage==='FT'&&!final?'/timeline':'')+'.md) · [互動策略比較]('+base+path(t,h,v,final,s)+')'
   ].join('\n\n');
 }
 
-function referenceNote(id){
-  return id?'Chip EV 對照採用 '+bookTitle(chipBook(nodes[id]))+'，八家籌碼與行動類型相同。可選尺寸和到達範圍可能不同。':
+function referenceNote(id,final){
+  return id?'Chip EV 對照採用 '+bookTitle(chipBook(nodes[id]))+'，八家籌碼與行動類型相同。'+
+    (final?'可選尺寸和到達範圍可能不同。':''):
     '沒有相同籌碼分布和行動類型的 Chip EV 解。';
 }
 
@@ -261,7 +290,7 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
     const route=final&&finalRoute(t,spot);
     const [actor,opponent]=finalDirection(route,h,v);
     const names=final?finalLabels(n):labels;
-    const desc=route&&route.kind!=='later'?'':referenceNote(ref);
+    const desc=route&&route.kind!=='later'?'':referenceNote(ref,final);
     const filters=selectControl(state,'spot','行動線',Object.fromEntries(lines.map(k=>{
       const r=final&&finalRoute(t,k);
       return [k,finalTitle(r,k)+(r?.open&&r.reference?' · 同價':'')];

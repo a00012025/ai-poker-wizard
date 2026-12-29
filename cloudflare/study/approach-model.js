@@ -1,4 +1,5 @@
 import nodes from './data.js';
+import pressure from './approach-pressure.json' with {type:'json'};
 import {strategyTables,baseline} from './strategy-panel.js';
 import {actionKind,lineName} from './strategy-profile.js';
 import {classes,handFrequency} from './hand-classes.js';
@@ -6,23 +7,32 @@ import {approximate} from './evidence.js';
 import {actionOverlap} from './action-overlap.js';
 import {pair} from './pressure-pair.js';
 import {events} from './notation.js';
-import {defenceIndex,firstResponses} from './approach-defences.js';
+import {defenceIndex,firstResponses,openingDepthTables,openingSides} from './approach-defences.js';
 import {returnIndex,returnsAt,priceToContinue,equalPrice} from './approach-returns.js';
 
-export const tracks={near:'碼量相近',equal:'全桌 30bb',far:'盲位短碼'};
+export const tracks={
+  near:'碼量相近',equal20:'全桌 20bb',equal25:'全桌 25bb',equal:'全桌 30bb',
+  equal35:'全桌 35bb',equal40:'全桌 40bb',equal50:'全桌 50bb',far:'盲位短碼',
+};
 export const metrics={raise:'非全下加注',jam:'全下',call:'跟注',fold:'棄牌'};
 const stages=['chip','750','500','250','180','160','152','100'];
 const core=new Set(['chip','250','180','160','152']);
 const start=['approach','near','HJ','250','33','raise','chip'];
 
-function minraiseOnly(node){
+function openingAction(node){
+  if(/[RC]/.test(node.line[0]))return;
   const raises=node.actions.filter(a=>actionKind(a)==='raise');
-  return !/[RC]/.test(node.line[0])&&raises.length===1&&raises[0].code==='R2';
+  if(raises.length===1)return raises[0];
 }
 
 export function metricName(metric,node,points){
   // A shared timeline label describes every point, including the reference.
-  if(metric==='raise'&&minraiseOnly(node)&&(!points||points.every(p=>minraiseOnly(p.node))))return '最小加注';
+  if(metric==='raise'){
+    const price=openingAction(node)?.code;
+    if(price&&(!points||points.every(p=>openingAction(p.node)?.code===price))){
+      return price==='R2'?'最小加注':'開到 '+price.slice(1)+'bb';
+    }
+  }
   if(metric!=='call')return metrics[metric];
   if(node.actions.some(a=>a.code==='X'))return '過牌';
   return node.actor==='SB'&&!node.line[0].includes('R')?'limp':'跟注';
@@ -41,7 +51,7 @@ const order=key=>{
 let index;
 function allTracks(){
   if(index)return index;
-  const tables=strategyTables();
+  const tables=[...strategyTables(),...openingDepthTables(nodes,pressure)];
   const replies=defenceIndex(nodes),returns=returnIndex(nodes);
   const result=new Map();
   for(const track of Object.keys(tracks)){
@@ -51,12 +61,12 @@ function allTracks(){
     const lines=new Map();
     function addLine(spot,points,defence=false,extra){
       const actions=Object.keys(metrics).filter(k=>points.some(p=>p.node.actions.some(a=>actionKind(a)===k)));
-      const missing=defence||extra?[...core].filter(k=>!points.some(p=>p.step===k)):[];
+      const missing=defence||extra||first.chipLines?[...core].filter(k=>!points.some(p=>p.step===k)):[];
       lines.set(spot,{spot,points,actions,defence,extra,missing,title:extra?.title||lineName(spot)});
     }
     const keys=new Set(set.flatMap(t=>Object.keys(t.lines)));
     for(const spot of [...keys].sort((a,b)=>order(a)-order(b))){
-      const chip=baseline(first,spot,true);
+      const chip=first.chipLines?first.chipLines[spot]:baseline(first,spot,true);
       const points=stages.flatMap(step=>{
         const table=set.find(t=>String(t.remaining)===step);
         const id=step==='chip'?chip:table?.lines[spot];
@@ -68,16 +78,20 @@ function allTracks(){
       if(points.filter(p=>core.has(p.step)).length<2||!points.some(p=>p.step==='250'))continue;
       addLine(spot,points);
     }
-    for(const {spot,points} of firstResponses(replies,set,core))addLine(spot,points,true);
-    // The button already has a full timeline. Keep new exact-price responses
-    // without repeating a group already offered by the main decision menu.
-    const listed=new Set([...lines.values()].flatMap(row=>row.points.map(p=>p.id)));
-    for(const {extra,points} of returnsAt(returns,set,core)){
-      if(points.some(p=>!listed.has(p.id)))addLine(extra.spot,points,false,extra);
+    if(!first.chipLines){
+      for(const {spot,points} of firstResponses(replies,set,core))addLine(spot,points,true);
+      // The button already has a full timeline. Keep new exact-price responses
+      // without repeating a group already offered by the main decision menu.
+      const listed=new Set([...lines.values()].flatMap(row=>row.points.map(p=>p.id)));
+      for(const {extra,points} of returnsAt(returns,set,core)){
+        if(points.some(p=>!listed.has(p.id)))addLine(extra.spot,points,false,extra);
+      }
     }
     if(lines.size)result.set(track,lines);
   }
-  if(result.size===Object.keys(tracks).length)index=result;
+  // Both menus may arrive after import. An unrecorded decision is not a
+  // pending request once the two menus and the preflop catalogue are present.
+  if(pressure.length&&result.has('equal'))index=result;
   return result;
 }
 
@@ -95,7 +109,7 @@ export function approachState(parts=start){
   const single=(row.defence||row.extra)&&ref==='only'&&!changes;
   const reference=row.points.find(p=>single?p.step!==step:p.step===ref);
   if(!current||(!reference&&!single))return null;
-  const absent=row.defence||row.extra?Object.keys(tracks).filter(k=>!index.get(k)?.has(spot)):[];
+  const absent=Object.keys(tracks).filter(k=>!index.get(k)?.has(spot));
   const openers=[];
   if(row.defence)for(const other of lines.values()){
     if(!other.defence)continue;
@@ -104,7 +118,9 @@ export function approachState(parts=start){
     openers.push({...point,spot:other.spot,opener:other.spot.split('-')[1]});
   }
   const match=metric==='call'?equalPrice(row,current,lines):undefined;
-  return {track,lines,...row,absent,step,hand,metric,match,ref:reference?.step??ref,current,reference,changes,byHand,openers};
+  const sides=track.startsWith('equal')?openingSides(lines,spot,step,ref):[];
+  const opening=!!(sides.length||(current.table??reference?.table)?.chipLines);
+  return {track,lines,...row,absent,step,hand,metric,match,ref:reference?.step??ref,current,reference,changes,byHand,openers,opening,sides};
 }
 
 export function approachPath({track,spot,step,hand,metric,ref,changes,byHand}){
@@ -114,11 +130,14 @@ export function approachPath({track,spot,step,hand,metric,ref,changes,byHand}){
 export function moveApproach(state,update){
   const next={...state,...update};
   const lines=allTracks().get(next.track);
-  if((state.defence||state.extra)&&!lines.has(next.spot))return state;
-  const row=lines.get(next.spot)||lines.get('BTN');
-  next.spot=row.spot;
+  const row=lines?.get(next.spot);
+  if(!row)return state;
   if(!row.defence)next.byHand=false;
-  if(!row.actions.includes(next.metric))next.metric=row.actions[0];
+  // Calling is unavailable to an unopened CO. Temporarily show its raise,
+  // then restore the chosen BB action unless the reader selected a new one.
+  const paired=state.sides.some(choice=>choice.spot===next.spot);
+  const preferred=update.metric??(paired&&state.preferredMetric||state.metric);
+  next.metric=row.actions.includes(preferred)?preferred:row.actions[0];
   if(!row.points.some(p=>p.step===next.step)){
     next.step=['250','152'].find(k=>row.points.some(p=>p.step===k))||
       (row.points.find(p=>p.step!=='chip')??row.points[0]).step;
@@ -128,7 +147,9 @@ export function moveApproach(state,update){
     next.ref=row.points.find(p=>p.step!==next.step)?.step??'only';
   }
   if(next.ref==='only')next.changes=false;
-  return approachState(approachPath(next).split('/'));
+  const selected=approachState(approachPath(next).split('/'));
+  if(selected&&paired&&preferred!==next.metric)selected.preferredMetric=preferred;
+  return selected;
 }
 
 // Pick a visible change in actual combos. One tiny, almost absent hand
@@ -205,6 +226,8 @@ function measure(point,hand,metric){
   const hero=node.positions.indexOf(node.actor),villain=node.positions.indexOf(opponent);
   const risk=table?pair(table,hero,villain):{rp:0,bf:1};
   const reverse=table?pair(table,villain,hero):risk;
+  const opening=live.length?live[0]:openingAction(node);
+  const openSize=opening?.code.startsWith('R')&&!opening.jam?Number(opening.code.slice(1)):null;
   const mix=conditionalMix(node,hand);
   const total=kindRate(node,node.actions.map(a=>a.freq),metric);
   const rate=kindRate(node,mix?.freq,metric);
@@ -212,7 +235,7 @@ function measure(point,hand,metric){
   const reach=mix&&handRow?handRow.reach:null;
   const count=reach==null||rate==null?null:reach*rate;
   const ev=reach&&handRow.ev?.every(Number.isFinite)?handRow.ev:null;
-  return {...point,hero,villain,opponent,...risk,reverse,mix,total,rate,reach,count,ev,metric};
+  return {...point,hero,villain,opponent,...risk,reverse,mix,total,rate,reach,count,ev,metric,openSize};
 }
 
 // After action returns from the big blind the other six players have folded.

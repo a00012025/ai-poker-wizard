@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {familyLessons} from './study/content/flop/family-lessons.js';
@@ -66,9 +67,9 @@ test('each family keeps its own flop and a real priced line from each hand to it
     assert.equal(links.length,rows.length,l.id);
     assert.ok(visible(html).includes(boardText(flop))&&md.includes(boardText(flop)),l.id);
     for(const [i,[turn,chapter,seat,hand,code,rate]] of rows.entries()){
-      const [,href,content]=anchors[i],path='/study/lesson/branch-turn-'+chapter;
+      const [,href,content]=anchors[i],path='/study/lesson/'+exampleId('branch-turn-'+chapter);
       assert.equal(href,path);
-      assert.equal(links[i][2],base+'/lesson/branch-turn-'+chapter+'.md');
+      assert.equal(links[i][2],base+'/lesson/'+exampleId('branch-turn-'+chapter)+'.md');
       assert.ok(visible(content).includes(boardText(turn)),href);
       assert.ok(links[i][1].includes(boardText(turn)),href);
       assert.ok(visible(content).includes(links[i][1].split('　').at(-1)),href);

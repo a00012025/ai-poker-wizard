@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
@@ -78,7 +79,7 @@ test('the follow-up readings enter from the related core unit and preserve their
     const start=library.find(l=>l.topic===topic);
     const reading=neighbors(start).related.find(r=>r.lesson.id===follow)?.lesson;
     assert.ok(reading,follow);
-    const text=studyText('/study/lesson/'+follow);
+    const text=studyText('/study/lesson/'+exampleId(follow));
     for(const s of reading.sections)assert.ok(text.includes(s.chart.insight));
   }
 });

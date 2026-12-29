@@ -138,7 +138,7 @@ const home = `
   </div>
   <div>
     <details name="portal" open><summary><span aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M4 11Q12 10 20 15Q28 10 36 11V29Q28 28 20 33Q12 28 4 29Z M20 15V33 M7 15L16 18 M7 20L16 23 M33 15L24 18 M33 20L24 23 M20 2L21 6L25 7L21 8L20 12L19 8L15 7L19 6Z"/></svg></span>網頁 · MTT 學堂</summary>
-      <div><p>免登入免費閱讀，收錄 ${STUDY_LESSON_COUNT.toLocaleString("en-US")} 篇文章（含歸檔）。從你常打的籌碼深度開始，對照不同位置的起手牌範圍。</p><a href="/study">進入學堂 ↗</a></div>
+      <div><p>先讀 ${STUDY_COUNTS.core} 堂主課，從翻前範圍一路學到轉牌。全站共 ${STUDY_COUNTS.guides.toLocaleString("en-US")} 篇教學，另有 ${STUDY_COUNTS.cases.toLocaleString("en-US")} 則牌例可查。免費閱讀，免登入。</p><a href="/study">進入學堂 ↗</a></div>
     </details>
     <details name="portal"><summary><span aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3L32 15L20 36L8 15Z M8 15H32 M20 3L15 15L20 36L25 15Z"/><ellipse cx="20" cy="21" rx="18" ry="5" transform="rotate(-21 20 21)"/></svg></span>Telegram · 個人教練</summary>
       <div><p>私訊傳送賽後手牌截圖，或用 <code>/review</code> 回顧最近一場線上對局的關鍵決策。查詢解庫與同步訓練需先配對本人 GTO Wizard 帳號。</p><a href="${bot}">私訊教練 ↗</a></div>
@@ -257,7 +257,7 @@ const support = `
 const pages = new Map([
   ["/", [
     "AI 德州撲克教練｜MTT 策略學堂與 GTO 復盤系統",
-    `專為德州撲克 MTT 玩家設計的賽後 AI 教練系統：收錄 ${STUDY_LESSON_COUNT.toLocaleString("en-US")} 篇 GTO Wizard 策略教材、實戰牌譜漏洞分析、個人化訓練課表與 ChatGPT/Claude MCP 查詢工具。`,
+    `德州撲克 MTT 賽後 AI 教練系統，從 ${STUDY_COUNTS.core} 堂主課學習 GTO 策略。收錄 ${STUDY_COUNTS.guides.toLocaleString("en-US")} 篇教學，提供實戰牌譜分析、個人化訓練與 ChatGPT 和 Claude 的 MCP 查詢工具。`,
     home,
   ]],
   ["/privacy", ["隱私權政策", "了解 AI Poker Wizard 如何處理 Telegram 配對、GTO Wizard 授權同步、手牌分析與資料保存刪除方式。", privacy]],
@@ -437,7 +437,7 @@ async function fetchPage(request,env,ctx){
       return studyResponse(studyScript([raw]),'text/javascript',200,etag,true,extra);
     }
     if(path==='/study.js'){
-      const reader=['1','2','3'].includes(url.searchParams.get('reader'));
+      const reader=['1','2','3','4'].includes(url.searchParams.get('reader'));
       const etag=reader?STUDY_READER.etag:STUDY_ETAG;
       const cached=currentScript(request,etag);
       const cc="public, max-age=3600, s-maxage=604800";

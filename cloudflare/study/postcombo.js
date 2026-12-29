@@ -4,7 +4,7 @@ import {comboMass,fractionalRange} from './equity-note.js';
 import nodes from './data.js';
 import samples from './equity.json' with {type:'json'};
 import {actionLabel,bar,pct,frequencyText} from './evidence.js';
-import {suitDecision,suitDecisions} from './suit-decisions.js';
+import {suitDecision,suitDecisions,suitFrequency} from './suit-decisions.js';
 import {boardText,inlineCards} from './notation.js';
 
 const display=cards=>inlineCards(boardText(cards));
@@ -30,6 +30,11 @@ function postflop(){
 }
 
 const idOf=node=>postflop().ids.get(node);
+
+export function postflopFrequency(node,hand){
+  return suitFrequency(idOf(node),hand)??node.hands[hand].freq;
+}
+
 export function branches(node){
   if(!node?.board)return [];
   const {ids,lines}=postflop();
@@ -252,7 +257,7 @@ export function removalText(node,combos){
 }
 
 function blocker(node,d){
-  const reason=d.combos.every(c=>c.flush)?"這些組合都已成花。對手若拿較小的花，願意跟到多大？手上的兩張牌又擋掉哪些原本會跟的同花聽牌？":d.kind.straight?'拿順子下注，哪些較弱的牌願意跟注？如果手上的牌正好擋住對方的跟注組合，下注能拿到的價值就會變少。':
+  const reason=d.combos.every(c=>c.flush)?"這些組合都已經是同花。比較下注尺寸時，先看對手會用哪些較小的同花跟注，再扣掉自己擋住的組合。":d.kind.straight?'拿順子下注時，如果底牌擋住較弱的跟注組合，能拿到的價值就會變少。':
     ['兩對','三條','暗三條','葫蘆','四條','超對','頂對'].includes(d.kind.made)?
       '先找出哪些更差的牌願意跟注。若手上兩張牌剛好擋住一批跟注，就要比較慢打能不能留下更多詐唬。':
     d.kind.next.length?'拿聽牌下注，有機會逼走目前領先的牌，被跟還能靠下一張反超。但若被加注就得棄牌，原本過牌可能看到下一張的機會也要算進成本。':
@@ -260,7 +265,7 @@ function blocker(node,d){
   const facing=node.actions.some(a=>a.code==='F');
   const canRaise=node.actions.some(a=>a.code.startsWith('R'));
   const check=!facing?reason:canRaise?
-    '面對下注，跟注能留下哪些詐唬？改成加注，哪些較弱的牌願意跟注，又能打掉哪些更強的牌？':
+    '拿強牌時，跟注能留下對手的詐唬。想加注拿價值，就要看扣掉自己的底牌後，還有多少較弱的牌願意跟注。':
     '現在只能跟到全下或棄牌。把對手拿來全下的價值牌和詐唬分開，再看手上的牌各自擋住了多少。';
   return removalText(node,d.combos).split('\n\n').map(p=>'<p>'+inlineCards(p)+'</p>').join('')+`<p>${check}</p>`;
 }
@@ -274,7 +279,7 @@ function reaction(node,key){
     return `<p>${key} 選擇「${name}」的頻率是 ${pct(freq)}。<a href="#line/${id}">換到 ${child.actor} 看 →</a><br>${response}</p>`;
   });
   if(!rows.length)return '';
-  return `<details><summary>同一街對手怎麼回應？</summary>${rows.join('')}<small>這些比例反映對手面對整個範圍的回應，尚未依照手上的 ${key} 扣掉對手不可能持有的組合。</small></details>`;
+  return `<details><summary>對手在同一街的回應</summary>${rows.join('')}<small>這些比例反映對手面對整個範圍的回應，尚未依照手上的 ${key} 扣掉對手不可能持有的組合。</small></details>`;
 }
 
 function splitChoice(node,hand,rows){
@@ -298,10 +303,10 @@ function splitChoice(node,hand,rows){
 export function suitGap(node,key,rows){
   const hand=node.hands[key],top=Math.max(...hand.freq),best=Math.max(...hand.ev);
   if(!hand.freq.some((f,i)=>f===top&&hand.ev[i]<best))return '';
-  if(!rows.length)return '最高頻行動和最高平均 EV 不完全一致。不同花色各有偏好，合併後的數字也可能受解算收斂誤差影響。';
+  if(!rows.length)return '最常用的打法和最高平均 EV 不完全一致。不同花色各有偏好，合併後的數字也可能受解算收斂誤差影響。';
   const split=splitChoice(node,hand,rows);
-  return (split||'最高頻行動和最高平均 EV 不完全一致。比較前，先確認不同花色各自適合什麼行動。')+
-    '若同一種花色的 EV 差距很小，也要考慮解算收斂與取整誤差。';
+  return (split||'最常用的打法和最高平均 EV 不完全一致。比較前，先確認不同花色各自適合什麼行動。')+
+    '若同一種花色的 EV 很接近，也要考慮解算收斂與取整誤差。';
 }
 
 function contrast(node,key,d,rows){
@@ -325,7 +330,7 @@ export function renderPostcombo(el,node,key,onPick){
   el.innerHTML=`<section class="post-combo">
       <h3>拆開 ${key} 看　${display(node.board)}</h3>
       ${texture(node,key,d,rows)}${contrast(node,key,d,rows)}
-      <details><summary>怎麼計算阻擋效應？</summary>${blocker(node,d)}</details>
+      <details><summary>阻擋效應與剩餘組合數</summary>${blocker(node,d)}</details>
       ${chart?`<a href="/study/${chart}">在勝率圖上追蹤 ${node.actor} 的 ${key} →</a>`:''}
       ${reaction(node,key)}
     </section>`;

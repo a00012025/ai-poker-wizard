@@ -6,7 +6,7 @@ import {precisePct} from './notation.js';
 import {initialRate,shiftRows,shiftLabels} from './jam-shift-display.js';
 
 const cache=new WeakMap();
-const method='增減先算勝率差再四捨五入。+1% 表示多 1 個百分點。扣掉和你底牌衝突的組合，按到達權重和全下頻率估算單挑攤牌勝率，平手各算一半。忽略前面棄掉的牌，不重算策略或 EV。';
+const method='先算兩個勝率的差，再四捨五入。例如從 40% 升到 41%，圖上顯示 +1%。扣掉和你底牌衝突的組合，按到達權重和全下頻率估算單挑攤牌勝率，平手各算一半。忽略前面棄掉的牌，不重算策略或 EV。';
 const valid=keys=>Array.isArray(keys)&&keys.length&&keys.every(h=>classes.includes(h))&&new Set(keys).size===keys.length;
 
 // The server keeps all 169 hands. The browser needs only two totals per hero
@@ -43,8 +43,7 @@ export function jamShiftData(spec){
       return {hand,rate,rows};
     })
   };
-  const size=Number(code.slice(1));
-  const action=size<n.depth?'全下有效籌碼 '+size+'bb':actionLabel(n.actions[index],n);
+  const action=actionLabel(n.actions[index],n);
   const title=n.actor+' '+action+'，勝率怎麼變？';
   const model={reader,title,method};
   cache.set(spec,model);

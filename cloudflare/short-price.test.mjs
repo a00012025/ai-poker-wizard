@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {topics} from './study/content/preflop/index.js';
@@ -38,7 +39,7 @@ test('short-stacked players can reach all 81 specified open, jam and overcall de
     assert.equal(l.focus,handClass(l.holding));
     assert.ok(first.hands[l.focus]?.reach>0,l.id);
     assert.ok(l.intro.includes(boardText(l.holding)),l.id);
-    const md=studyText('/study/lesson/'+l.id);
+    const md=studyText('/study/lesson/'+exampleId(l.id));
     for(const id of l.nodeIds){
       const n=nodes[id];
       assert.ok(n&&!n.board&&n.mode==='ChipEV'&&n.stacks.every(s=>s===n.depth),id);

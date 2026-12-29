@@ -99,7 +99,9 @@ export function potNavigator(root,onStreet,onPayment){
     }
     // A long history can leave the table offscreen. Make the payment visible
     // before the first animation frame without moving a table already in view.
-    root.closest('.replay').querySelector('.snapshot').scrollIntoView({block:'nearest',behavior:'instant'});
+    const table=root.closest('.replay').querySelector('.snapshot');
+    const bounds=table.getBoundingClientRect();
+    if(bounds.top<0||bounds.bottom>innerHeight)table.scrollIntoView({block:'nearest',behavior:'instant'});
     if(button.dataset.seek!=null)onStreet(+button.dataset.seek);
     else if(button.dataset.payment)onPayment(+button.dataset.payment);
   };

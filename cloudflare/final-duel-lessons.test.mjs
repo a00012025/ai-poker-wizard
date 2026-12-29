@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
@@ -53,7 +54,7 @@ test('a link from the article and its Markdown reaches the identical price contr
   assert.equal(seriesByKey.get('final-duel-last-blind')?.list,series);
   for(const [name] of examples){
     const l=lesson(name),path='/study/'+l.strategyStudy;
-    const html=readingPage(l,neighbors(l)),md=studyText('/study/lesson/'+l.id);
+    const html=readingPage(l,neighbors(l)),md=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(html.includes('href="'+path+'"'),name);
     assert.equal(md.split(path+'.md)').length-1,1,name);
     assert.equal((html.match(/<figure class="chart">/g)||[]).length,l.sections.length);
@@ -172,7 +173,7 @@ test('a counterparty example points to a hand actually studied on the response, 
     const doc=readerData(l).lesson;
     assert.equal(doc.examples[doc.nodeIds.indexOf(reply)],hand,reply);
     assert.ok(nodes[reply].hands[hand].reach>0);
-    const md=studyText('/study/lesson/'+l.id);
+    const md=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(md.includes('/spot/'+reply+'/'+hand+'.md)'),reply);
   }
 });

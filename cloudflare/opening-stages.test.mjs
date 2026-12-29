@@ -1,3 +1,4 @@
+import {articleById as articles,sourceOwners} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById,seriesByKey} from './study/catalog.js';
@@ -57,11 +58,11 @@ for(const [i,[key,seats]] of chapters.entries())test(key+' shows an inline 13×1
 });
 
 test('the last opening article continues into the BB response and SB follow-up with no extra exercise',()=>{
-  const entry=articleById.get(ids.at(-1));
+  const entry=articles.get(ids.at(-1));
   const pages=[readingPage(entry.lesson,entry),studyText('/study/lesson/'+entry.lesson.id)];
   for(const id of ['approach-blind-queens','approach-blind-return-tens']){
     assert.equal(articleById.get(id).kind,'advanced');
-    for(const page of pages)assert.ok(page.includes('/study/lesson/'+id),id);
+    for(const page of pages)assert.ok(page.includes('/study/lesson/'+sourceOwners.get(id)),id);
   }
 });
 

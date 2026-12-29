@@ -74,7 +74,7 @@ export function stageRangeFigure(model){
     </div>
     <div class="open-legend">${legend(seat,n,opener)}</div>
     <div class="hand-matrix range-actions" role="group" aria-label="${matrixLabel(model,seat,index)}">${grid(books,index,hand,opener)}</div>
-    ${opener?'':'<div class="stage-key"><span>相較 Chip EV，開池頻率相差至少 25 個百分點</span><b>▲ 多開</b><b>▼ 少開</b></div>'}
+    ${opener?'':'<div class="stage-key"><span>開池頻率與 Chip EV 相差至少 25%</span><b>▲ 多開</b><b>▼ 少開</b></div>'}
     <output aria-live="polite" aria-atomic="true">${readout(model,books,seat,index,hand)}</output>
     ${opener?'':'<p>點選手牌看各階段的頻率。格子底部的色條是混合策略。'+(isBlind(seat)?'開池和 open jam 分開計算。':'')+'</p>'}
   </figure>`;

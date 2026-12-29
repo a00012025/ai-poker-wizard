@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -7,6 +8,7 @@ import {equityPath} from './study/equity-lines.js';
 import nodes from './study/data.js';
 import decisions from './study/suit-decisions.json' with {type:'json'};
 import deals from './study/deals.json' with {type:'json'};
+import thin from './study/thin-replies.json' with {type:'json'};
 import {riverOutcomes} from './study/runout.js';
 
 const co='srp50-co-bb-Ks7d2h-X-X-',utg='srp80-utg-bb-Ks7d2h-X-X-';
@@ -36,7 +38,7 @@ test('the K72 check-through sequence keeps its exact card, role, turn and price 
     const {lesson:{nodeIds,spectrum},rivers}=readerData(lesson);
     assert.deepEqual([nodeIds[0],spectrum[0],spectrum[5],lesson.replyStudy?.id],[id,id,combo,reply]);
     assert.ok(JSON.parse(decisions[id].rows).some(([c])=>c===combo));
-    const doc=studyText('/study/lesson/'+name);
+    const doc=studyText('/study/lesson/'+exampleId(name));
     assert.ok(doc.includes('/study/'+equityPath(...spectrum)));
     for(const ref of nodeIds){
       const node=nodes[ref];
@@ -135,4 +137,114 @@ test('equal mean equities after the BB check hide substantially different tails'
   assert.deepEqual(chart(id,0),[56.67,56.7]);
   assert.deepEqual(chart(id,1),expected);
   assert.deepEqual(wins(id),[[0,3,6],[4,38,38],[4,38,38]]);
+});
+
+test('80bb K72 雙過後，UTG 下注與至少兩倍池都要以全部手牌為分母',async()=>{
+  const {lessons}=await import('./study/course/turn/index.js');
+  const id='core-turn-king-queens',readers=[entry(id).lesson,lessons.find(l=>l.id===id)];
+  for(const reader of readers){
+    const table=reader.sections.find(s=>s.comparison?.rows.some(([h])=>h==='全範圍'))?.comparison;
+    assert.ok(table);
+    const total=table.rows.find(([h])=>h==='全範圍')[1];
+    for(const [i,card] of ['9c','Ac'].entries()){
+      const n=nodes[utg+card+'-X'];
+      const bet=1-n.actions.find(a=>a.code==='X').freq;
+      const big=n.actions.filter(a=>a.jam||Number(a.code.slice(1))>=n.pot*2).reduce((m,a)=>m+a.freq,0);
+      assert.ok(Math.abs(total[i]-bet)<1e-6);
+      assert.ok(Math.abs(total[2+i]-big)<1e-6);
+      for(const [,values] of table.rows)assert.ok(values[2+i]<=values[i]);
+    }
+  }
+});
+
+test('193 與 182 種花色都按 UTG 自身權重計入，八類手牌可重建原解的下注與大注總頻率',()=>{
+  const rows=entry('core-turn-king-queens').lesson.sections
+    .find(s=>s.comparison?.rows.some(([h])=>h==='全範圍')).comparison.rows;
+  const groups=new Map(rows);
+  assert.equal(groups.size,9);
+  for(const [i,card] of ['9c','Ac'].entries()){
+    const cards=pool(utg+card+'-X','UTG'),shares=[0,0];
+    const mass=cards.reduce((n,[,w])=>n+w,0);
+    for(const [hand,w] of cards){
+      const key=hand[0]+hand[2];
+      const name=[...groups.keys()].find(t=>t.split('、').includes(key))??'其他';
+      const rates=groups.get(name);
+      shares[0]+=rates[i]*w/mass;
+      shares[1]+=rates[i+2]*w/mass;
+    }
+    const totals=groups.get('全範圍');
+    assert.ok(Math.abs(shares[0]-totals[i])<1e-6,card+' bet');
+    assert.ok(Math.abs(shares[1]-totals[i+2])<1e-6,card+' large');
+    assert.equal(groups.get('AQ')[i]>groups.get('AJ')[i],i===1);
+    assert.equal(groups.get('66、55')[i]>groups.get('JJ、TT')[i],i===1);
+  }
+  assert.deepEqual(groups.get('66、55').map(percent),[4.54,62.62,0,16.53]);
+  assert.deepEqual(groups.get('AK').map(percent),[81.02,99.98,2.06,58.02]);
+});
+
+test('K72，轉 A☘️ 擋住的八組 AQ 和 AJ 都確實在轉 9☘️ 的過牌範圍裡',()=>{
+  const hands=card=>pool(utg+card+'-X','UTG').map(([h])=>h).filter(h=>/^A.[QJ]/.test(h));
+  const nine=hands('9c'),ace=hands('Ac');
+  assert.equal(nine.length,24);
+  assert.equal(ace.length,16);
+  assert.deepEqual(nine.filter(h=>!h.includes('Ac')),ace);
+  for(const [id,match] of [['core-turn-king-queens','90%'],['king-check-tens','T🔷T☘️']]){
+    const section=entry(id).lesson.sections.find(s=>s.comparison?.rows.some(([label])=>label.includes(match)));
+    assert.ok(section,id);
+    // The previous graph answers a separate question. Putting both at
+    // the same insertion point obscures which denominator readers need.
+    assert.equal(section.chart,undefined,id);
+    assert.ok(section.paragraphs[section.comparison.after],id);
+  }
+});
+
+test('大盲拿 Q🔷J❤️ 面對同樣的 7.6bb，CO 和 BTN 的詐唬都要排除撞牌與一對',async()=>{
+  const {lessons}=await import('./study/course/turn/index.js');
+  const original=entry('king-check-price').lesson;
+  const main=lessons.find(l=>l.id==='core-turn-king-queens');
+  const row=main.sections.find(s=>s.range?.ids.includes(button+'-vs-R7p6'));
+  assert.equal(row.range.hand,'QJo');
+  assert.ok(original.nodeIds.includes(co+'9c-X-vs-R7p6'));
+  assert.deepEqual(original.sections.find(s=>s.comparison)?.comparison.rows,row.comparison.rows);
+  for(const [i,[pos,id]] of [['CO',co+'9c-X'],['BTN',button]].entries()){
+    const hands=pool(id+'-vs-R7p6',pos).filter(([h])=>!h.includes('Qd')&&!h.includes('Jh'));
+    const total=hands.reduce((n,[,w])=>n+w,0);
+    let king=0,high=0,weaker=0;
+    for(const [h,w] of hands){
+      const ranks=h[0]+h[2];
+      if(ranks.includes('K'))king+=w;
+      if(new Set('K729'+ranks).size!==6)continue;
+      if(ranks.includes('A'))high+=w;
+      else if(ranks!=='QJ')weaker+=w;
+    }
+    const [seat,shown]=row.comparison.rows[i];
+    assert.equal(seat,pos);
+    assert.deepEqual(shown.map(percent),[king,high,weaker].map(v=>percent(v/total)));
+  }
+});
+
+test('CO 對 BB 的 7.6bb 用 87s 示範跟注，保留 BB 的 K🔷T❤️ 和三組合法 87s',()=>{
+  const actor=co+'9c',reply=actor+'-vs-R7p6';
+  const {lesson}=entry('core-turn-king-probe');
+  const {lesson:{nodeIds,examples,spectrum}}=readerData(lesson);
+  const selection=key=>examples[nodeIds.indexOf(key)];
+  assert.deepEqual([nodes[actor].actor,selection(actor),spectrum[5]],['BB','KTo','KdTh']);
+  assert.deepEqual([nodes[reply].actor,selection(reply)],['CO','87s']);
+  const n=nodes[reply];
+  assert.equal(n.parent,actor);
+  assert.deepEqual(n.line.slice(1),['X-X','R7.6']);
+  const row=n.hands[selection(reply)],call=n.actions.findIndex(a=>a.code==='C');
+  assert.ok(row.freq[call]>.99);
+  assert.ok(n.hands.TT.freq[call]<.11);
+  const tens=n.hands.TT;
+  const tail=thin[reply].rows.filter(([h])=>/^T.T.$/.test(h));
+  assert.deepEqual(tail.map(([h])=>h),['TsTh']);
+  const [[,mass,...freq]]=tail;
+  const full=(tens.reach*tens.freq[call]+mass*freq[call])/(tens.reach+mass);
+  assert.equal(percent(tens.freq[call]),10.13);
+  assert.equal(percent(full),9.01);
+  const live=pool(reply,'CO').filter(([h])=>/^8(.)7\1$/.test(h));
+  assert.deepEqual(live.map(([h])=>h).sort(),['8c7c','8h7h','8s7s']);
+  assert.ok(live.every(([,w])=>w>.005));
+  assert.ok(Math.abs(live.reduce((s,[,w])=>s+w,0)-row.reach)<1e-5);
 });

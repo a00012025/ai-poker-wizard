@@ -103,6 +103,50 @@ def test_equity_export_preserves_the_actor_combo_and_zero_frequency_cost(mono):
     ]
 
 
+@pytest.mark.parametrize("bad", [None, "reach", "line", "ev"])
+def test_only_the_actual_thin_bettor_gets_a_price_lookup_outside_the_grid(mono, bad):
+    from src.study.course import postflop_params
+
+    sources, before = mono
+    node = sources["foundations"]["mono"]
+    # 9sTs takes the same price at low frequency but already has an ordinary
+    # row. 9hTh reaches this decision below the cutoff and needs its own EV.
+    i = combo_index_for_hand("Th9h")
+    for action, rate in zip(before["action_solutions"], (0, 0.8, 0.2), strict=True):
+        action["strategy"][i] = rate
+    after = deepcopy(before)
+    after["game"].update(active_position="BTN", pot="10.75")
+    bb, _ = after["players_info"]
+    bb["range"][combo_index_for_hand("Tc9c")] = 0
+    bb["range"][combo_index_for_hand("Ts9s")] *= 0.01
+    bb["range"][i] *= 0.2
+    if bad == "reach":
+        bb["range"][i] += 0.0001
+    if bad == "ev":
+        before["action_solutions"][1]["evs"][i] = None
+    for action, rate in zip(after["action_solutions"], (0.2, 0.5, 0.3), strict=True):
+        action["strategy"][combo_index_for_hand("AsQs")] = rate
+    params = postflop_params(node)
+    params["flop_actions"] = ("X-R2" if bad == "line" else "X-R1.9") + "-R5.05"
+    child = extract(after, params, "mono")
+    sources = {"priced-replies": {"reply": child}, **sources}
+
+    def replay(**query):
+        return after if query == params else before
+
+    if bad:
+        with pytest.raises(ValueError):
+            build_equity(sources, replay)
+        return
+    result = build_equity(sources, replay)
+    source = result["suit-decisions"]["mono"]
+    assert [r[0] for r in json.loads(source["rows"])] == ["Tc9c", "Ts9s"]
+    assert json.loads(source["priced"]) == [
+        ["Th9h", 0.00499999, 200, 0, 80000, 20000, 0, 900000, 900000]
+    ]
+    assert set(result["foundations"]["mono"]["hands"]) == {"T9s"}
+
+
 @pytest.mark.parametrize(
     "kind,value",
     [

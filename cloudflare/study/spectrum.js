@@ -114,10 +114,10 @@ function splitTail(players,cut,hero,holding,active){
   const name=hero.pos+' 的 '+holding;
   if(active.every(p=>p.eq<cut)){
     const strong=examples(a.list.filter(p=>p.eq>=cut));
-    return first+`${name} 沒進這一段。考慮打大底池時，先比較它和 ${a.pos} 的 ${strong} 能向哪些牌拿價值。`;
+    return first+`${name} 沒進這一段。考慮把底池造大時，先比較它和 ${a.pos} 的 ${strong} 能向哪些牌拿價值。`;
   }
   return first+name+(active.every(p=>p.eq>=cut)?
-    ' 也在這一段，想打大底池得先找到願意跟注的次強牌。':
+    ' 也在這一段，要把底池造大，先找出哪些較弱的牌願意跟注。':
     ' 只有部分花色達到門檻，面對加注時要分開評估。');
 }
 

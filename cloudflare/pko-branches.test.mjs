@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -9,7 +10,7 @@ const lesson=id=>articleById.get(id).lesson;
 function chart(id,index){
   const c=lesson(id).sections[index]?.chart;
   assert.ok(c?.insight,id+' missing comparison '+index);
-  assert.ok(studyText('/study/lesson/'+id).includes(c.insight),id+' missing Markdown caption');
+  assert.ok(studyText('/study/lesson/'+exampleId(id)).includes(c.insight),id+' missing Markdown caption');
   return c.rows.map(([,v])=>v);
 }
 
@@ -139,7 +140,7 @@ for(const [slug,id,code,heroes,affected,weight,expected] of [
       return +(100*earned/rest).toFixed(2);
     });
     assert.deepEqual(equities,expected);
-    const article=studyText('/study/lesson/return-bounty-'+slug);
+    const article=studyText('/study/lesson/'+exampleId('return-bounty-'+slug));
     for(const value of equities)assert.ok(article.includes(value+'%'),slug+' missing '+value);
   });
 }

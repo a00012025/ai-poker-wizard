@@ -1,3 +1,4 @@
+import {articleById,exampleId,sourceOwners} from './study/course/library.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {core,neighbors,collections} from './study/catalog.js';
@@ -18,8 +19,8 @@ test('the first chapter exposes the optional depth sequence without changing the
   assert.ok(path);
   assert.equal(neighbors(core[0]).next,core[1]);
   for(const l of [core[0],...openingCourse]){
-    const text=studyText('/study/lesson/'+l.id);
-    const html=readingPage(l,neighbors(l));
+    const text=studyText('/study/lesson/'+exampleId(l.id));
+    const html=readingPage(articleById.get(exampleId(l.id)).lesson);
     const preset=l.openingStudy||{seat:'UTG',depth:30,hand:'A9o'};
     const id='c'+preset.depth+'-'+preset.seat;
     assert.ok(nodes[id]?.hands[preset.hand]);
@@ -29,13 +30,19 @@ test('the first chapter exposes the optional depth sequence without changing the
     assert.equal((html.match(/data-bb="/g)||[]).length,depths.length,l.id);
     assert.match(html.match(/<div class="ribbon-body">[\s\S]*?<figcaption>(.*?)<\/figcaption>/)?.[1]||'',/Multi Size/,l.id);
   }
-  const intro=readingPage(core[0],neighbors(core[0]));
+  const first=articleById.get('core-rfi');
+  const intro=readingPage(first.lesson);
   const summary=studyText('/study/lesson/core-rfi');
-  for(const l of openingCourse){
-    assert.ok(intro.includes('/study/lesson/'+l.id));
-    assert.ok(summary.includes('/study/lesson/'+l.id+'.md'));
+  for(const {lesson} of first.related){
+    assert.ok(intro.includes('/study/lesson/'+lesson.id+'"'));
+    assert.ok(summary.includes('/study/lesson/'+lesson.id+'.md)'));
   }
-  assert.ok(courseMap().includes('/study/lesson/'+openingCourse[0].id));
+  for(const l of openingCourse){
+    const owner=sourceOwners.get(l.id);
+    assert.ok(studyText('/study/lesson/'+owner).includes('/study/lesson/'+exampleId(l.id)+'.md)'),l.id);
+  }
+  assert.ok(courseMap().includes('/study/lesson/'+first.lesson.id+'"'));
+  assert.equal(first.next.id,'core-short-rfi');
 });
 
 test('the tree exposes all 169 classes for both opening books and matched final-table seats',()=>{
@@ -85,10 +92,10 @@ test('the Single Size sequence keeps the same solution and spot in its ribbon an
     assert.ok(collections[0].topics.some(t=>t.list.includes(l)),l.id);
     const {seat,hand,book,depth}=l.openingStudy;
     const link='/study/'+ladderPath(book,seat,depth,hand);
-    const html=readingPage(l,neighbors(l));
+    const html=readingPage(articleById.get(exampleId(l.id)).lesson);
     assert.ok(html.includes(link+'"'),l.id);
     assert.equal((html.match(/data-bb="/g)||[]).length,bookDepths('single').length);
-    const text=studyText('/study/lesson/'+l.id);
+    const text=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(text.includes(link+'.md'));
     assert.ok(text.includes(nodes[l.nodeIds[0]].url));
     assert.doesNotMatch(text,/2bb 到 100bb/);
@@ -107,7 +114,7 @@ test('the shareable RFI comparison names the hand, seat, and mixed actions at ea
 
 test('the opening lesson isolates the check-down against two BB calls from the value of the whole 17bb tree',()=>{
   const lesson=core[0],bb='c17-BB-BTN',jam='d17-BTN-BB-2jam';
-  const text=studyText('/study/lesson/'+lesson.id);
+  const text=studyText('/study/lesson/'+exampleId(lesson.id));
   for(const id of [bb,jam]){
     assert.equal(nodes[id].parent,'c17-BTN');
     assert.ok(text.includes('/spot/'+id+'/Q9o.md'),id);

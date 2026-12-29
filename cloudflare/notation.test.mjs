@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
@@ -119,7 +120,7 @@ test('four-color suits survive article sharing, rendered board selection and han
   assert.ok(studyText('/study/board/7d6c5c').includes('7🔷 6☘️ 5☘️'));
   const {library}=await import('./study/catalog.js');
   for(const {id} of library){
-    const doc=studyText('/study/lesson/'+id);
+    const doc=studyText('/study/lesson/'+exampleId(id));
     assert.doesNotMatch(doc,/[♦♥♣]|[♠❤☘](?!\uFE0F)|\uFE0F\uFE0F/u,id);
   }
 });
@@ -132,4 +133,21 @@ test('search understands copied cards, compact solver notation and plain ranks',
     assert.ok(matching(l,pool,{query:q}),q);
   }
   assert.ok(!matching(l,pool,{query:'7🔷6❤️5☘️'}));
+});
+
+test('較多籌碼的一方推到對手的碼量，範圍圖、重播和文字區分本人和對手的全下',async()=>{
+  const {historyText}=await import('./study/notation.js');
+  const {actionLabel}=await import('./study/evidence.js');
+  const {sceneAt,tableMarkup}=await import('./study/table.js');
+  const sb=nodes['bp25-C-R3.25'],bb=nodes['bp25-C-R3.25-R34'];
+  assert.equal(sb.actor,'SB');
+  assert.equal(actionLabel(sb.actions.find(a=>a.code==='R34'),sb),'全下有效籌碼 34bb');
+  assert.match(historyText(bb),/SB 全下有效籌碼 34bb/);
+  const seat=sceneAt(bb).seats.find(s=>s.name==='SB');
+  assert.equal(seat.behind,2);
+  assert.equal(seat.action.jam,true);
+  assert.ok(tableMarkup([bb]).includes('推到34bb'));
+  const open=nodes['i25a-BB-UTG'];
+  assert.equal(actionLabel(open.actions.find(a=>a.code==='R22'),open),'全下有效籌碼 22bb');
+  assert.equal(actionLabel({code:'R34',jam:true},open),'全下到 34bb');
 });

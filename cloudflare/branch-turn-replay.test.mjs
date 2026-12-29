@@ -70,12 +70,14 @@ test('a guaranteed floor for a nut straight flush does not transfer to 65 of hea
 });
 
 const kings=key=>branchTurnKings.find(l=>l.id==='branch-turn-kings-'+key);
-test('the queen kicker pays on quad kings only when the river does not force a split',()=>{
+test('only the queens that call 5.2bb pay on quad kings, excluding forced river splits',()=>{
   const l=kings('nuts');
   compare(l,'Ac8d','QhJd',[41,3,0]);
   compare(l,'AdAc','QhJd',[42,2,0]);
   compare(l,'AcQd','As6s',[0,44,0]);
-  assert.deepEqual(lastPlot(l),[2.52,2.12,2.86]);
+  // 13.701 / 42.279, 10.235 / 38.319 and 14.127 / 40.492 are the
+  // respective shares of the checked range that pay with a Q kicker.
+  assert.deepEqual(lastPlot(l),[1.57,1.29,1.73]);
 });
 
 test('two extra weighted eights are insufficient to reverse the 66-QQ order, three are enough',()=>{
@@ -93,6 +95,11 @@ test('in the same group of unpaired hands an ace protects the second pair on a r
   const b=compare(l,'4s2s','QhJd',[35,0,9]);
   assert.equal(a('Kd')[1],1);
   assert.equal(b('Kd')[1],-1);
+  const split=compare(l,'Ad2d','Ah8h',[36,5,3]);
+  const lose=compare(l,'4s2s','Ah8h',[35,0,9]);
+  for(const card of ['As','Kd'])assert.deepEqual([split(card)[1],lose(card)[1]],[0,-1]);
+  const explanation=l.sections.at(-1).paragraphs.find(p=>p.includes('A❤️8❤️'));
+  assert.match(explanation,/[九9]張/);
   assert.deepEqual(lastPlot(l),[64.32,86.75,65.15,79.77]);
 });
 
@@ -167,7 +174,12 @@ test('with top pair versus aces a lower kicker gains clean outs, but only ties a
   compare(l,'Kc9d','AsAh',[9,0,35]);
   compare(l,'Kc8d','AsAh',[13,0,31]);
   compare(l,'KcQd','AsAh',[5,0,39]);
-  compare(l,'Kc8d','9s8s',[0,3,41]);
+  const nine=compare(l,'Kc9d','9s8s',[0,3,41]);
+  const eight=compare(l,'Kc8d','9s8s',[0,3,41]);
+  assert.deepEqual([nine('8h')[1],eight('8h')[1],nine('9h')[1],eight('9h')[1]],[0,-1,-1,0]);
+  const note=l.sections.find(s=>s.riverStudy).chart.insight;
+  assert.match(note,/K☘️9🔷/);
+  assert.match(note,/K☘️8🔷/);
 });
 
 test('protection against a fold and actually wanting a call at 26bb are distinct questions',()=>{
@@ -193,6 +205,11 @@ test('a small flush can beat 98 of clubs on a fourth club but not 87',()=>{
   const loss=compare(l,'3c2c','8c7c',[0,0,44]);
   assert.equal(win('4c')[2],8);
   assert.equal(loss('4c')[4],8);
+  const turn=l.nodeIds.find(k=>nodes[k].board==='7d6c5c9c');
+  const nine=riverOutcomes(nodes[turn].board,'3c2c','8c7c');
+  assert.ok(nine.every(r=>r.villain.category===8&&r.result===-1));
+  const grouping=l.sections[1].paragraphs.find(p=>p.includes('8☘️7☘️'));
+  assert.match(grouping,/9☘️[^。]*同花順/);
   assert.deepEqual(lastPlot(l),[99.97,51.59,89.01,42.11]);
 });
 

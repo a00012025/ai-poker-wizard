@@ -20,13 +20,13 @@ test('30bb limp and face 3.5bb — the 87o comparison concerns a non-all-in rais
 test('6bb to 10bb CO first-in jam frequency change is given in percentage points',()=>{
   const {rows,insight}=opening('open-rare').sections[1].chart;
   assert.ok(Math.abs(rows[0][1]-rows.at(-1)[1]-4.1)<.01);
-  assert.match(insight,/4(?:\.1)? 個百分點/);
+  assert.match(insight,/4(?:\.1)?%/);
 });
 
 test('CO open at 2.1 or 2.3bb — BB equity requirements change by about 2 points, not 2% relative',()=>{
   const section=opening('open-price').sections[0];
   assert.ok(Math.abs((1.3/6.1-1.1/5.7)*100-2)<.02);
-  assert.match(section.chart.insight,/2 個百分點/);
+  assert.match(section.chart.insight,/2%/);
 });
 
 import {preflop} from './study/content/preflop/preflop.js';
@@ -120,8 +120,8 @@ test('AJo gains 7.1 percentage points when BB is allowed its full jam range inst
   assert.equal(+(100*(mixed.equity-held.equity)).toFixed(1),7.1);
   const s=buttonFolds.find(l=>l.focus==='AJo').sections[3];
   assert.match(s.title,/範圍|可能|不限|全部/);
-  assert.match(s.title,/7(?:\.1)? 個百分點/);
-  assert.match(s.paragraphs.at(-1),/4\.29 個百分點/);
+  assert.match(s.title,/7(?:\.1)?%/);
+  assert.match(s.paragraphs.at(-1),/4\.29%/);
 });
 
 test('25bb ATo and KTs versus QQ — making two spades on a rainbow T74 takes two suit changes',()=>{
@@ -198,7 +198,7 @@ test('A5s and A4s equity gap shrinks by 0.36 percentage points when 44 is exclud
   const step=denial.find(l=>l.id==='deny-wheel').sections[4];
   const [a,b,c,d]=step.chart.rows.map(r=>r[1]);
   assert.ok(Math.abs((b-a)-(d-c)-.36)<.001);
-  assert.match(step.paragraphs.join(''),/0\.75 個百分點[^。]*0\.39 個百分點/);
+  assert.match(step.paragraphs.join(''),/0\.75%[^。]*0\.39%/);
 });
 
 import {blindRarePrices} from './study/content/preflop/blind-rare-prices.js';
@@ -242,7 +242,7 @@ test('In the bounty squeeze SB response is conditional on BTN folding and increa
   assert.ok(Math.abs(rows[1][1]-rows[0][1]-7)<.1);
   assert.match(label,/BTN 棄牌.*SB.*跟注/);
   assert.doesNotMatch(label,/全下.*全下/);
-  assert.match(l.sections[1].paragraphs.join(''),/7 個百分點/);
+  assert.match(l.sections[1].paragraphs.join(''),/7%/);
 });
 
 import {limpDeeper} from './study/content/preflop/limp-deeper.js';
@@ -267,7 +267,7 @@ test('AJo in position on A73 ties AJ for now, but a suited AJ can win with runne
   assert.ok(Math.abs(a[1]-b[1]-5.5)<1e-6);
   assert.doesNotMatch(step.paragraphs.join(''),/AJ 只能跟你平分/);
   assert.match(step.paragraphs.join(''),/A☘️J☘️.*成花/);
-  assert.match(step.chart.insight,/5\.5 個百分點/);
+  assert.match(step.chart.insight,/5\.5%/);
 });
 
 import {deepReraises} from './study/content/preflop/deep-reraises.js';
@@ -293,7 +293,7 @@ test('CO on a bubble after the BTN 3bet cuts flat calls by 35.61 points, not 35 
   const [chip,icm,chipJam,icmJam]=step.chart.rows.map(r=>r[1]);
   assert.ok(Math.abs(chip-icm-35.61)<1e-6);
   assert.ok(Math.abs(icmJam-chipJam-1.12)<1e-6);
-  assert.match(step.paragraphs.join(''),/1\.12 個百分點.*35\.61 個百分點/);
+  assert.match(step.paragraphs.join(''),/1\.12%.*35\.61%/);
 });
 
 test('TT takes the jam line against UTG and LJ only in the BB comparison',()=>{

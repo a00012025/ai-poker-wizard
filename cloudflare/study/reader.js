@@ -1,3 +1,5 @@
+import {rangeFigure} from './course/range-view.js';
+import {share} from './share.js';
 import {lessonVideo} from './video-lesson.js';
 import {stageRangeFigure} from './opening-stages.js';
 import {comparisonFigure} from './lesson-comparison.js';
@@ -26,7 +28,7 @@ import {inlineCards,boardText} from './notation.js';
 import {boardLesson,boardViews} from './board-lesson.js';
 import nodes from './data.js';
 import {experiments} from './experiments.js';
-import {openingTrack,neighbors,nextLabel,unitPosition} from './catalog.js';
+import {neighbors,nextLabel,unitPosition} from './course/library.js';
 import {pad} from './content/core/index.js';
 import {articleLink,icon} from './navigation.js';
 import {tableMarkup} from './table.js';
@@ -38,19 +40,20 @@ import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
 import {blindTree} from './blind-trees.js';
 import {blindWalk} from './blind-walk.js';
-import {unitSection} from './lesson-sections.js';
 import {lessonStudy} from './lesson-study.js';
 
 function support(id,name){
   return `<details class="support" data-material="${id}"><summary>${icon('labs',18)}${name}${icon('down',18)}</summary><div></div></details>`;
 }
 
-function passage(l,opening,stageRange){
-  return l.sections.map(({title,paragraphs,chart,comparison,replyRange,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
-    `<section class="passage"><h2>${inlineCards(title)}</h2>
+function passage(l,opening,{stageRange,ranges}){
+  let rangeIndex=0;
+  return l.sections.map(({title,paragraphs,chart,range,comparison,replyRange,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
+    `<section class="passage" id="part-${i+1}"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>`+
         (chart&&j===(chart.after??0)?figure(l,chart):'')+
         (comparison&&j===comparison.after?comparisonFigure(comparison):'')+
+        (range&&j===(range.after??0)?rangeFigure(ranges[rangeIndex++]):'')+
         (replyRange&&j===replyRange.after?stageRangeFigure(stageRange.reply):'')+
         (openingPair&&j===afterSetup(paragraphs)?openingPairFigure(openingPairData(openingPair)):'')+
         (openingOverlap&&j===afterSetup(paragraphs)?openingOverlapFigure(openingOverlapData(openingOverlap)):'')+
@@ -64,7 +67,7 @@ function passage(l,opening,stageRange){
         (replyPair&&j===afterSetup(paragraphs)?replyPairFigure(replyPair,i):'')+
         (openingGrid&&j===0?openingMap(opening):'')).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
-      ${l.id==='core-bvb-preflop'&&i===2?blindWalk(blindTree()):''}
+      ${(l.sourceId??l.id)==='core-bvb-preflop'&&i===2?blindWalk(blindTree()):''}
       ${l.approachStudy&&!l.stageRange&&i===0?support('approach','用 13×13 範圍圖逐階段比較 '+l.focus):''}
       ${l.squeezeStudy&&i===0?`<a class="back" href="/study/${l.squeezeStudy}">${icon('layers')} <span>拿 ${l.focus} 看擠壓範圍與可選碼量</span> ${icon('next',16)}</a>`:''}
       ${jamExample?support('jam',jamExample):''}
@@ -73,17 +76,19 @@ function passage(l,opening,stageRange){
       ${riverStudy?riverLesson(riverData(riverStudy)):''}
       ${showBoards?boardLesson(showBoards):''}
       ${depthTrack||l.openingStudy&&i===0?depthFigure(opening):''}
-      ${experiments[l.id]&&i===0?'<div class="lab"></div>':''}</section>`
+      ${experiments[l.sourceId??l.id]&&i===0?'<div class="lab"></div>':''}</section>`
   ).join('');
 }
 
-function sidebar(l,{chapter,chapterNumber,kind,unit,index:chapterIndex=0,number=1,back='#advanced'}){
-  const items=unit?.list||chapter.list;
-  const index=unit?items.indexOf(l):chapterIndex;
+function sidebar(l,context){
+  const {chapter,chapterNumber,kind,number=1,back='#advanced',parent}=context;
+  if(parent)return sidebar(parent,neighbors(parent));
+  const items=chapter.list;
+  const index=items.indexOf(l);
   const start=items.length>7?Math.max(0,Math.min(items.length-5,index-2)):0;
   const nearby=items.length>7?items.slice(start,start+5):items;
   const history=kind==='history';
-  const link=`<a href="${back}" class="back">${icon('order',18)} ${chapterNumber?'第 '+chapterNumber+' 章　':''}${history?'進階專題':unit?.name||chapter.name}${kind==='advanced'&&items.length>7?' · 共 '+items.length+' 篇':''}</a>`;
+  const link=`<a href="${back}" class="back">${icon('order',18)} ${chapterNumber?'第 '+chapterNumber+' 章　':''}${chapter.name}${kind==='advanced'&&items.length>7?' · 共 '+items.length+' 篇':''}</a>`;
   const list=history?'':`<ol>${nearby.map((a,i)=>{
     const no=pad(number-index+start+i);
     const text=`<span>${no}</span>${a.title}`;
@@ -92,19 +97,38 @@ function sidebar(l,{chapter,chapterNumber,kind,unit,index:chapterIndex=0,number=
   return `<div class="chapter-column"><aside class="lesson-nav">${link}${list}</aside></div>`;
 }
 
+function relatedLinks(entry){
+  const {related,lesson}=entry;
+  const track=entry.unit?.track;
+  const more=track&&entry.unit.extensions.length>related.length?
+    `<a class="back" href="#advanced/${track}">閱讀本單元全部 ${entry.unit.extensions.length} 篇專題 ${icon('next',16)}</a>`:'';
+  return related.length?`<nav class="related-reading" aria-label="進階選讀">
+      <h2>進階選讀</h2>
+      ${related.map(({lesson,via})=>articleLink(lesson,
+        `<small>${inlineCards(via)}</small><span>${inlineCards(lesson.title)}</span>${icon('next',16)}`,'see-also')).join('')}
+      ${lesson.id==='core-ip-blinds'?'<a class="back" href="#advanced/boards">依十三種翻牌結構學習 '+icon('next',16)+'</a>':''}
+      ${more}
+    </nav>`:'';
+}
+
 function onward(entry){
-  const {previous,next,kind,back='#advanced',related}=entry;
+  const {previous,next,kind,back='#advanced',parent,primer,cases=[]}=entry;
+  if(parent)return `<section class="onward">
+    <a class="case-section" href="/study/lesson/${parent.id}#part-${entry.passage}">回到對應段落 · ${inlineCards(parent.sections[entry.passage-1].title)} ${icon('forward',17)}</a>
+    ${articleLink(parent,
+    `<span><small>回到主題文章</small>${inlineCards(parent.title)}</span>${icon('forward',22)}`,'next-read')}
+    ${relatedLinks(entry)}</section>`;
   const required=kind==='core';
   return `<section class="onward">
     ${next?articleLink(next,`<span><small>${nextLabel(entry)}</small>${inlineCards(next.title)}</span>${icon('forward',22)}`,'next-read'):
       `<a href="#advanced" class="next-read">${required?'學完基礎，探索進階專題':'回到進階專題'} ${icon('forward',22)}</a>`}
     <div class="return-row">${previous&&kind!=='history'?articleLink(previous,'回到上一'+(required?'課':'篇'),'back'):''}
-      <a href="${back}" class="back">${required?'單元目錄':'返回目錄'}</a></div>
-    ${related.length?`<nav class="related-reading" aria-label="進階選讀">
-      <h2>進階選讀</h2>
-      ${related.map(({lesson,via})=>articleLink(lesson,
-        `<small>${via}</small><span>${inlineCards(lesson.title)}</span>${icon('next',16)}`,'see-also')).join('')}
-    </nav>`:''}
+      <a href="${back}" class="back">${required?'單元目錄':'返回目錄'}</a>
+      ${primer?articleLink(primer,'回到主課','back'):''}</div>
+    ${relatedLinks(entry)}
+    ${cases.length?`<details class="case-index"><summary>查詢相關牌例 <span>${cases.length}</span> ${icon('down',17)}</summary>
+      ${cases.map(l=>articleLink(l,`<span>${inlineCards(l.title)}</span>${icon('next',16)}`,'case-row')).join('')}
+    </details>`:''}
   </section>`;
 }
 
@@ -122,31 +146,28 @@ function references(l){
 }
 export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
   const {number,kind}=context;
-  const section=unitSection(context);
-  const landmark=section?`<a class="section-back" href="/study${context.back}/${section.key}">${section.label}</a>`:'';
   const {turn,compare,bounty,stageRange,controls:{nodeIds:order}}=study;
   const opening=openingState(l,{nodes,stems});
   return `<article class="reader">
     ${sidebar(l,context)}
     <div class="reading-column">
+      ${share('lesson/'+l.id)}
       <div class="reading-title">
-        <div class="reading-index">${kind==='core'?`第 ${number} 課<span class="unit-position">${unitPosition(context)}</span>${landmark}`:kind==='history'?'歷史復盤':'進階專題'}</div>
+        <div class="reading-index">${kind==='core'?`第 ${number} 課<span class="unit-position">${unitPosition(context)}</span>`:kind==='history'?'歷史復盤':kind==='case'?'牌例　'+articleLink(context.parent,inlineCards(context.parent.title),'case-back'):unitPosition(context)}</div>
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>
-      ${!stageRange&&order?.length?'<div class="example-table">'+tableMarkup(exampleRows(order.map(id=>nodes[id]),opening,l.flopLead,l.holding),opening?.seats?opening:undefined)+'</div>':''}
-      <section class="lead-in"><h2>${inlineCards(l.question)}</h2><p>${inlineCards(l.feedback)}</p></section>
+      ${!stageRange&&!l.hideReplay&&order?.length?'<div class="example-table">'+tableMarkup(exampleRows(order.map(id=>nodes[id]),opening,l.flopLead,l.holding),opening?.seats?opening:undefined)+'</div>':''}
+      ${l.question?`<section class="lead-in"><h2>${inlineCards(l.question)}</h2><p>${inlineCards(l.feedback)}</p></section>`:''}
       ${stageRange?stageRangeFigure(stageRange):''}
-      ${passage(l,opening,stageRange)}
-      <section class="transfer"><h2>${inlineCards(l.transfer)}</h2><p>${inlineCards(l.resolution)}</p></section>
+      ${passage(l,opening,study)}
+      ${l.transfer?`<section class="transfer"><h2>${inlineCards(l.transfer)}</h2><p>${inlineCards(l.resolution)}</p></section>`:''}
       <section class="takeaway"><h2>帶回牌桌</h2><p>${inlineCards(l.rule)}</p></section>
-      ${lessonVideo(l.id)?.html??''}
-      ${l.id==='core-rfi'?`<details class="depth-reading"><summary>逐段比較開池深度 · ${openingTrack.list.length} 篇延伸閱讀</summary>
-        <p>想繼續看同一個問題，可以從自己最常打的碼量讀起。照課程順序閱讀，直接點下方的下一課。</p>
-        ${openingTrack.list.map((a,i)=>articleLink(a,'<span>'+pad(i+1)+'</span><b>'+a.title+'</b>'+icon('next',16),'read-depth')).join('')}</details>`:''}
+      ${lessonVideo(l.sourceId??l.id)?.html??''}
       ${l.flopStudy?`<a class="back" href="/study/${compare}">${icon('layers')} 延伸比較同一手牌在不同對局的策略 ${icon('next',16)}</a>`:''}
+      ${l.exploreStages?`<a class="back" href="/study/${l.exploreStages.path}">${icon('layers')} <span>${l.exploreStages.label}</span> ${icon('next',16)}</a>`:''}
       ${familyTurnGuide(l)}
-      ${l.family?`<a class="back" href="/study/${compare}">${icon('layers')} <span>換位置看 ${inlineCards(boardText(l.sections[0].followCombo))} 的打法</span> ${icon('next',16)}</a>`:''}
+      ${l.family?`<a class="back" href="/study/${compare}">${icon('layers')} <span>換位置看 ${inlineCards(l.sections[0].followCombo?boardText(l.sections[0].followCombo):l.focus??'這手牌')} 的打法</span> ${icon('next',16)}</a>`:''}
       ${bounty?`<a class="back" href="/study/${bounty}">${icon('wave')} 對照各階段的 PKO 與一般賽範圍 ${icon('next',16)}</a>`:''}
       ${l.strategyStudy?`<a class="back" href="/study/${l.strategyStudy}">${icon('layers')} <span>同桌對照 ${l.focus} 的 Chip EV 與決賽桌策略</span> ${icon('next',16)}</a>`:''}
       ${turn?`<a class="back" href="/study/${turn.path}">${icon('layers')} <span>${inlineCards(turn.label)}</span> ${icon('next',16)}</a>`:''}
@@ -167,7 +188,7 @@ function replayNode({positions,stacks,actor,depth,board,line,mode,stage,gametype
 }
 
 function openingData(l){
-  if(!l.openingStudy&&l.id!=='core-rfi')return;
+  if(!l.openingStudy&&(l.sourceId??l.id)!=='core-rfi')return;
   const seats=l.openingStudy?[l.openingStudy.seat]:nodes[l.nodeIds[0]].positions.slice(0,-1);
   const keys=l.openingStudy?[l.openingStudy.hand]:classes;
   const samples={};
@@ -178,7 +199,7 @@ function openingData(l){
   return {nodes:samples,keys,stems};
 }
 
-export function readerData(lesson,{controls,stageRange}=lessonStudy(lesson)){
+export function readerData(lesson,{controls,stageRange,ranges}=lessonStudy(lesson)){
   const growth=lesson.sections.filter(s=>s.growth).map(s=>growthData(s.growth));
   const pots=lesson.sections.filter(s=>s.potStudy).map(s=>potData(s.potStudy));
   const rivers=lesson.sections.filter(s=>s.riverStudy).map(s=>riverData(s.riverStudy));
@@ -189,10 +210,11 @@ export function readerData(lesson,{controls,stageRange}=lessonStudy(lesson)){
   return {
     lesson:controls,
     lead:lesson.flopLead,
-    rows:stageRange?undefined:controls.nodeIds?.map(id=>replayNode(nodes[id])),
+    rows:stageRange||lesson.hideReplay?undefined:controls.nodeIds?.map(id=>replayNode(nodes[id])),
     stageRange,
+    ranges:ranges.length?ranges:undefined,
     opening:openingData(lesson),
-    blind:lesson.id==='core-bvb-preflop'?blindTree():undefined,
+    blind:(lesson.sourceId??lesson.id)==='core-bvb-preflop'?blindTree():undefined,
     growth:growth.length?growth:undefined,
     pots:pots.length?pots:undefined,
     rivers:rivers.length?rivers:undefined,

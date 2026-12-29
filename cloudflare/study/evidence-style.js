@@ -138,10 +138,9 @@ export const evidenceStyle=`
 .ev-lab .combo-picks i,.op-result .ev-row i{
   display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;background:var(--ink);
 }
-.ev-lab .combo-insight,.ev-lab .combo-counts>div,.ev-lab .op-result{
+.ev-lab .combo-counts>div,.ev-lab .op-result{
   padding:14px;border-radius:10px;background:var(--paper);color:var(--fg)
 }
-.ev-lab .combo-insight{max-width:46em;line-height:1.85;margin-bottom:12px}
 .ev-lab .combo-counts,.ev-lab .op-groups{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:10px 0
 }

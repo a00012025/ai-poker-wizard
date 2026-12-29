@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {studyText} from './study/documents.js';
@@ -67,7 +68,7 @@ test('every linked PKO decision uses its own eight stacks, stage and preceding a
       assert.equal(a.gametype.replace('ICMPKO','ICM'),b.gametype);
       for(const prop of ['actor','stacks','line'])assert.deepEqual(a[prop],b[prop]);
     }
-    assert.ok(studyText('/study/lesson/'+lesson.id).includes('/study/'+path+'.md)'));
+    assert.ok(studyText('/study/lesson/'+exampleId(lesson.id)).includes('/study/'+path+'.md)'));
     assert.equal(typeof studyText('/study/'+path),'string');
   }
 });

@@ -61,7 +61,7 @@ for(const [hand,first,values] of [
     const data=charts.find(c=>c.label.includes(hand)&&c.unit==='%'&&c.rows.length===values.length);
     assert.deepEqual(data?.rows.map(([,v])=>v),values,hand);
     const chapter={name:'ICM',list:[lesson]};
-    const entry={lesson,chapter,unit:chapter,chapterNumber:3,kind:'core',number:1,related:[]};
+    const entry={lesson,chapter,unit:chapter,chapterNumber:3,kind:'core',index:0,number:1,related:[]};
     const html=readingPage(lesson,entry,study);
     const markdown=articleText(entry,study);
     assert.equal(html.match(/<figure class="chart">/g)?.length,charts.length);

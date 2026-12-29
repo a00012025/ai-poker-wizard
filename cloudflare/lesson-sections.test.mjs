@@ -1,42 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chapters,neighbors} from './study/catalog.js';
-import {syllabus} from './study/course-map.js';
-import {studyText,articleText} from './study/documents.js';
+import {chapters,articleById,sourceOwners} from './study/course/library.js';
+import {syllabus,chapterLinksByPath} from './study/course-map.js';
+import {studyText} from './study/documents.js';
 import {readingPage} from './study/reader.js';
 
-const key='1/bvb-preflop/bvb-limp-back';
-const blind=chapters[0].units.find(u=>u.key==='bvb-preflop');
-const example=blind.list.find(l=>l.id==='core-bvb-limp-nine');
-
-test('blind battles separate the first decision from subsequent raises, with entry points in both formats',()=>{
-  const html=syllabus(0);
-  assert.ok(html.includes('href="#chapter/'+key+'"'));
-  const page=readingPage(example);
-  assert.ok(page.includes('href="/study#chapter/'+key+'"'));
-  const section=html.match(/<h4 [^>]*data-start="bvb-limp-back"[^>]*>([^<]+)<\/h4>/)[1];
-  const txt=studyText('/study');
-  const index=txt.indexOf('#### '+section);
-  assert.ok(index>txt.indexOf('/lesson/core-bvb-isolate.md'));
-  assert.ok(index<txt.indexOf('/lesson/core-bvb-limp-back.md'));
-  assert.ok(articleText(neighbors(example)).includes(section));
+test('原本指向小盲補盲後的書籤仍通到該決策，牌例可直接回完整分析',()=>{
+  const key='chapter/1/bvb-preflop/bvb-limp-back';
+  const id=chapterLinksByPath[key];
+  assert.equal(id,'core-bvb-limp-back');
+  const owner=sourceOwners.get(id);
+  const html=readingPage(articleById.get(id).lesson);
+  const txt=studyText('/study/lesson/'+id);
+  assert.ok(html.includes('/study/lesson/'+owner+'"'));
+  assert.ok(txt.includes('/study/lesson/'+owner+'.md)'));
+  assert.ok(syllabus(0).includes('/study/lesson/core-bvb-preflop"'));
 });
 
-test('each section starts at an existing lesson, preserves the reading order, and has one shortcut within the unit',()=>{
+test('課程只列每個單元的主課，舊段落書籤仍可用且不會在目錄重複',()=>{
   for(const [i,c] of chapters.entries()){
     const html=syllabus(i);
-    for(const u of c.units){
-      const unit=html.split('data-unit-lessons="'+u.key+'"')[1].split('</section>')[0];
-      const ids=Array.from(unit.matchAll(/data-read="(core-[^"]+)"/g),m=>m[1]);
-      assert.deepEqual(ids,u.list.map(l=>l.id));
-      const stops=Array.from(unit.matchAll(/data-start="([^"]+)"/g),m=>m[1]);
-      if(!stops.length)continue;
-      const jumps=Array.from(unit.matchAll(/href="#chapter\/[^/"]+\/[^/"]+\/([^"]+)"/g),m=>m[1]);
-      assert.deepEqual(jumps,stops);
-      assert.equal(stops[0],u.key);
-      assert.ok(stops.length>1);
-      const at=stops.map(s=>ids.indexOf('core-'+s));
-      assert.ok(at.every((n,j)=>j===0?n===0:n>at[j-1]));
-    }
+    assert.deepEqual([...html.matchAll(/data-read="([^"]+)"/g)].map(m=>m[1]),c.list.map(l=>l.id));
+    assert.deepEqual([...html.matchAll(/data-unit="([^"]+)"/g)].map(m=>m[1]),c.units.map(u=>u.key));
+  }
+  for(const [path,id] of Object.entries(chapterLinksByPath)){
+    assert.equal(id,'core-'+path.split('/').at(-1));
+    assert.ok(articleById.has(id),id);
   }
 });

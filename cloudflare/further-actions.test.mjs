@@ -103,13 +103,13 @@ test('the SSR and on-demand browser slices preserve every action EV, reach and m
 
 test('far shoves and 4bet decisions have catalogue, previous-step, source and stable per-hand Markdown links',()=>{
   for(const [id,phase,price,hand,ev] of [
-    ['fu-8026-CO-R20-BTN','ChipEV-20','CO 全下到 20bb','AKo',7.17263],
+    ['fu-8026-CO-R20-BTN','ChipEV-20','CO 全下有效籌碼 20bb','AKo',7.17263],
     ['fu-8026-CO-R20-SB','ChipEV-10','BTN 棄牌','AKo',4.6427],
-    ['fu-8026-BTN-R15-SB','ChipEV-10','BTN 全下到 15bb','AKo',5.15803],
-    ['fu-11601-CO-R20-BTN','ICM-1000PTBUBBLE152PT','CO 全下到 20bb','AKo',.45506],
+    ['fu-8026-BTN-R15-SB','ChipEV-10','BTN 全下有效籌碼 15bb','AKo',5.15803],
+    ['fu-11601-CO-R20-BTN','ICM-1000PTBUBBLE152PT','CO 全下有效籌碼 20bb','AKo',.45506],
     ['fu-11601-CO-R20-SB','ICM-1000PTBUBBLE152PT','BTN 棄牌','AKo',.40902],
-    ['fu-11601-BTN-R15-SB','ICM-1000PTBUBBLE152PT','BTN 全下到 15bb','AKo',.60778],
-    [sample,'ICM-1000PTBUBBLE152PT','CO 全下到 20bb','AKo',1.99707],
+    ['fu-11601-BTN-R15-SB','ICM-1000PTBUBBLE152PT','BTN 全下有效籌碼 15bb','AKo',.60778],
+    [sample,'ICM-1000PTBUBBLE152PT','CO 全下有效籌碼 20bb','AKo',1.99707],
     ['fu-11601-cold-BTN-R9','ICM-1000PTBUBBLE152PT','CO 加到 9bb','AKo',2.11956],
   ]){
     const url='spot/'+id+'/'+hand;

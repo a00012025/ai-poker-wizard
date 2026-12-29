@@ -64,6 +64,29 @@ test('the same QTo checks back or bets a quarter, and a river queen can lose to 
   assert.deepEqual(values(s.at(-1)),[-.117,.114]);
 });
 
+test('J978 大盲面對半池，K9 和 A9 遇到的順子一樣多，河牌 K 的結果卻相反',async()=>{
+  const {lessons}=await import('./study/course/turn/index.js');
+  const {rangeData}=await import('./study/course/range-data.js');
+  const {jointDeal}=await import('./study/deal-mass.js');
+  const {riverOutcomes}=await import('./study/runout.js');
+  const id=iso+'8s-vs-R6',n=nodes[id];
+  const section=lessons.find(l=>l.id==='blind-jack-queen-ten').sections.find(s=>s.range?.ids.includes(id));
+  const defence=rangeData(section.range).spots.find(s=>s.id===id);
+  assert.equal(defence.example,'K9o');
+  for(const [i,h] of ['Kd9h','Ad9h'].entries()){
+    const decision=suitDecision(id,h),call=n.actions.findIndex(a=>a.code==='C');
+    assert.equal(decision.freq[call],[.989,.419][i]);
+    assert.equal(+decision.ev[call].toFixed(3),[.109,-.053][i]);
+    const live=jointDeal(id).find(p=>p.pos==='SB').rows.filter(r=>!r.combo.includes(h.slice(0,2))&&!r.combo.includes('9h'));
+    const mass=rs=>rs.reduce((t,r)=>t+r.reach,0);
+    const share=p=>+(100*mass(live.filter(r=>p.test(r.key)))/mass(live)).toFixed(2);
+    assert.equal(share(/T|65/),[43.74,43.77][i]);
+    assert.equal(share(/^K[Q2-6]/),[13.38,16.42][i]);
+    assert.ok(live.some(r=>r.combo==='Kc6c'&&r.reach>.18));
+    assert.equal(riverOutcomes(n.board,h,'Kc6c').find(r=>r.card==='Kh').result,[1,-1][i]);
+  }
+});
+
 test('after betting 3bb with QT, distinguish raises by weaker Tx from raises per full checked range',()=>{
   const lesson=articleById.get('blind-jack-queen-ten').lesson;
   for(const [line,freq] of [[iso,0],[open,.976]]){

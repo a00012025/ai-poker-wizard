@@ -50,20 +50,23 @@ function seatStrip({current:{node:n,hero,villain},exposure,extra}){
 
 function config(d){
   const n=d.current.node;
+  const missing=d.absent.length>2?'部分碼量只收錄開池和 BB 的回應。':
+    d.absent.length?d.absent.map(k=>tracks[k]).join('、')+' 尚未收錄這個決策。':'';
   return `<div class="phase-config">
     ${group(Object.entries(tracks),'碼量（bb）','track',d.track,d.absent)}
     ${decisions(d)}
     ${group(d.actions.map(k=>[k,metricName(k,n,d.points)]),'追蹤頻率','metric',d.metric)}
     ${group(d.points.filter(p=>p.step!==d.step).map(p=>[p.step,abbrev(p.step)]),'比較基準','ref',d.ref)}
-    </div>${d.absent.length?`<small>${d.absent.map(k=>tracks[k]).join('、')} 的這條線尚未收錄。</small>`:''}
+    </div>${missing?`<small>${missing}</small>`:''}
     <div class="phase-seats" aria-label="固定八家籌碼，單位 bb">
       ${seatStrip(d)}
     </div>`;
 }
 
 function timeline(d){
+  const varied=d.opening&&d.points.some(p=>p.openSize!==d.current.openSize);
   const row=point=>`<button data-at="${point.step}" aria-pressed="${d.step===point.step}" title="${stageLabel(point.step)}">
-    <span>${stepName(point.step)}</span>
+    <span>${stepName(point.step)}${varied?`<small>${point.openSize}bb</small>`:''}</span>
     <span class="phase-tube">${point.total==null?'':`<i style="width:${100*point.total}%"></i>`}</span>
     <b>${point.total==null?'—':pct(point.total)}</b>
     <span class="phase-tube ink">${point.rate==null?'':`<i style="width:${100*point.rate}%"></i>`}</span>
@@ -73,7 +76,7 @@ function timeline(d){
   const points=d.points.filter(p=>!d.primary.includes(p));
   return `<section class="phase-timeline" aria-label="各階段${metric}頻率">
     <h3>${heroName(d.current)} 的${metric}頻率</h3>
-    <div class="phase-cols"><span>剩餘比例</span><span>全範圍</span><span>${d.hand}</span></div>
+    <div class="phase-cols"><span>剩餘比例${varied?'<small>開池尺寸</small>':''}</span><span>全範圍</span><span>${d.hand}</span></div>
     ${d.primary.map(row).join('')}
     ${points.length?`<details data-extra ${points.includes(d.current)?'open':''}><summary>比較更早的階段與錢圈內</summary>${points.map(row).join('')}</details>`:''}
     ${weights(d)}
@@ -228,7 +231,7 @@ function openingPrice(d){
 }
 
 function risk(d){
-  const c=d.current,r=d.reference,both=d.defence||d.extra;
+  const c=d.current,r=d.reference,both=d.defence||d.extra||d.opening;
   const directions=p=>`<table class="phase-directions" aria-label="${stageLabel(p.step)}兩家風險">
     <thead><tr><th scope="col">對抗</th><th scope="col">BF</th><th scope="col">RP</th></tr></thead>
     <tbody>${riskRows(p,true).map(([direction,bf,rp])=>`<tr><th scope="row">${direction}</th><td>${bf}</td><td>${rp}</td></tr>`).join('')}</tbody>
@@ -237,7 +240,7 @@ function risk(d){
     ${both?directions(p):
       `<span>BF　${p.bf?.toFixed(2)??'—'}　·　RP　${rpValue(p)}</span>`}</section>`;
   const cRisk=c.table?c:r;
-  const links=cRisk?.table?`/study/pressure/${cRisk.table.id}/`:'';
+  const links=cRisk?.table&&!cRisk.table.chipLines?`/study/pressure/${cRisk.table.id}/`:'';
   return `<section class="phase-risk"><h3>${both?'兩家打光的風險':c.node.actor+' 對 '+c.opponent+'，打光多冒多少風險？'}</h3>
     <div>${r?table(r):''}${table(c)}</div>${r?`<p>${priceNote(d)}</p>`:''}<small>${caveat}</small>
     ${links?`<a href="${links}${cRisk.hero}/${cRisk.villain}">${both?stepName(cRisk.step)+' · '+c.node.actor+' 的風險':'換個對手，比較兩個方向的風險'} →</a>`:''}
@@ -245,20 +248,30 @@ function risk(d){
   </section>`;
 }
 
+function sideSwitch(d){
+  if(!d.sides.length)return '';
+  return `<div class="phase-pair" role="group" aria-label="同一手牌局的開池與大盲回應">
+    ${d.sides.map(s=>`<button type="button" data-side="${s.spot}" aria-label="${s.title}"
+      aria-pressed="${s.spot===d.spot}" title="${s.title}">${s.short}</button>`).join('')}
+  </div>`;
+}
+
 function render(d,embedded){
   const title=embedded?'h3':'h1',path=approachPath(d);
+  const size=d.opening&&d.current.node.actor!=='BB'&&d.current.openSize;
   const strip=d.primary.map(p=>`<button data-at="${p.step}" aria-pressed="${p.step===d.step}" title="${stageLabel(p.step)}">${stepName(p.step)}</button>`).join('');
   return `<style>${approachStyle}</style><div class="approach"><div class="phase-inner">
     <${title}>從 Chip EV 走到泡沫期</${title}>
     <p class="phase-lead"><strong>${d.reference?abbrev(d.ref)+' → ':''}${abbrev(d.step)}</strong>　${changeLine(d)}</p>
     ${config(d)}
-    <div class="phase-message"><strong>${stageLabel(d.step)}</strong>${historyText(d.current.node)}
+    <div class="phase-message"><strong>${stageLabel(d.step)}</strong>${historyText(d.current.node)}${size?'，開池尺寸 '+size+'bb':''}
       ${d.price?`<small class="phase-exposure">${priceReading(d)}</small>`:''}
       ${d.exposure?`<small class="phase-exposure">${exposureNote(d)}</small>`:''}
     </div>
     <div class="phase-columns"><div class="phase-left">
       <nav class="phase-rail" aria-label="千人賽剩餘比例">${strip}</nav>
       ${d.missing.length?`<small>${missingStages(d)}</small>`:''}
+        ${sideSwitch(d)}
       ${chart(d)}
     </div><div class="phase-right">${focus(d)}${openingPrice(d)}${openerPanel(d)}${timeline(d)}${moves(d)}</div></div>
     ${risk(d)}${share(path)}
@@ -274,6 +287,10 @@ export function approach(el,parts,embedded=false){
     const showAll=el.querySelector('[data-extra]')?.open;
     const showWeights=el.querySelector('[data-weights]')?.open;
     withDecisions(el,approachDecisions(next),()=>{
+      // The other player's legal actions may wrap onto another line. Read
+      // the current position after any request, so a scroll in flight survives.
+      const grid='.phase-cards .hand-matrix';
+      const before=selector?.startsWith('[data-side=')?el.querySelector(grid)?.getBoundingClientRect().top:null;
       state=next;
       el.innerHTML=render(inspectApproach(state),embedded);
       const more=el.querySelector('[data-extra]');
@@ -281,6 +298,10 @@ export function approach(el,parts,embedded=false){
       const weights=el.querySelector('[data-weights]');
       if(weights&&showWeights)weights.open=true;
       if(selector)el.querySelector(selector)?.focus({preventScroll:true});
+      if(before!=null){
+        const shift=el.querySelector(grid).getBoundingClientRect().top-before;
+        if(shift)window.scrollBy({top:shift,behavior:'instant'});
+      }
       el.dispatchEvent(new Event('study-hand',{bubbles:true}));
     });
   }
@@ -296,7 +317,8 @@ export function approach(el,parts,embedded=false){
   el.onclick=e=>{
     const btn=e.target.closest('button');
     if(!btn)return;
-    const {at,mode,hand,pick,byHand,opener,openerMetric}=btn.dataset;
+    const {at,mode,hand,pick,byHand,opener,openerMetric,side}=btn.dataset;
+    if(side)open(moveApproach(state,{spot:side}),'[data-side="'+side+'"]');
     if(btn.dataset.source)open(moveApproach(state,{spot:btn.dataset.source}),'[data-source="'+btn.dataset.source+'"]');
     if(openerMetric)open(moveApproach(state,{metric:openerMetric}),'[data-opener-metric="'+openerMetric+'"]');
     if(byHand)open(moveApproach(state,{byHand:byHand==='1'}),'[data-by-hand="'+byHand+'"]');

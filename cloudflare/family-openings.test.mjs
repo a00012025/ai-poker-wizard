@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {familyIndex} from './study/families.js';
@@ -71,7 +72,7 @@ test('every family introduction can reopen its hand on the same board with a dif
   assert.ok(studyText('/study').includes('/study/compare-flops.md)'));
   for(const l of familyLessons){
     const path='/study/compare-flops/board/c30-BTN/'+l.family+'/ip/'+l.focus+'/'+l.sections[0].followCombo;
-    const edition=studyText('/study/lesson/'+l.id);
+    const edition=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(edition.includes(path+'.md)'),path);
     assert.ok(readingPage(l,neighbors(l)).includes('href="'+path+'"'),path);
     assert.ok(studyText(path)?.includes(path+')'),path);

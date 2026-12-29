@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleById,neighbors} from './study/catalog.js';
@@ -109,7 +110,7 @@ test('each comparison opens the featured hand and a matched control from the pub
       assert.ok(article.nodeIds.includes(sample?.id)&&!sample.approx&&Number.isFinite(sample.value),id);
     }
     for(const node of article.nodeIds)assert.ok(nodes[node]?.hands[article.focus]?.reach>0,node);
-    const text=studyText('/study/lesson/'+id);
+    const text=studyText('/study/lesson/'+exampleId(id));
     assert.ok(text.includes('/study/'+path+'.md)'),id);
     assert.doesNotMatch(text.replace(/https?:\/\/\S+/g,''),/F-F-|\bR(?:AI|\d)|undefined|NaN/);
   }

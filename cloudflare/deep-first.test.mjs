@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleById,library} from './study/catalog.js';
@@ -40,7 +41,7 @@ test('each opening replay shows the actual blind hand on that board, including t
     assert.ok(l.intro.includes(boardText(nodes[l.spectrum].board)));
     assert.ok(suitDecision(l.spectrum,l.holding)?.reach>0);
     assert.equal(spectrum[5],suitDecision(l.spectrum,l.holding).combo);
-    const doc=studyText('/study/lesson/'+l.id);
+    const doc=studyText('/study/lesson/'+exampleId(l.id));
     assert.ok(doc.includes('/study/'+equityPath(...spectrum)),l.id);
     nodeIds.forEach((id,i)=>assert.ok(nodes[id].hands[examples[i]]?.reach>0,id+' '+examples[i]));
     for(const {chart} of l.sections){

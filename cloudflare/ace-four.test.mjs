@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -41,7 +42,7 @@ test('the eight A72 turn lessons replay the right seat, suit pair and selected p
     assert.equal(spectrum[0],id);
     assert.equal(spectrum[5],combo);
     assert.ok(JSON.parse(decisions[id].rows).some(([hand])=>hand===combo));
-    const doc=studyText('/study/lesson/'+key);
+    const doc=studyText('/study/lesson/'+exampleId(key));
     assert.ok(doc.includes('/study/'+equityPath(...spectrum)),key);
     for(const item of nodeIds){
       assert.equal(nodes[item].mode,'ChipEV');
@@ -154,4 +155,74 @@ test('after the rare check the bettor faces all BB responses, including hands wi
   const fold=response(stopped,'Ac5c','F'),call=response(stopped,'Ac5c','C');
   assert.deepEqual(rows(key,2),[rounded(100*fold.share),rounded(100*call.share),rounded(100*(1-fold.share-call.share))]);
   assert.deepEqual(rows(key,4),[4.02,-.05,6.3,2.38]);
+});
+
+test('80bb A724，CO 持 A7 面對兩個價格，BB 的順子和頂兩對如何換位',async()=>{
+  const {deepRaise}=await import('./study/course/turn/deep-raise.js');
+  const deep=raised.replace('50','80');
+  const sizes=[deep+'-vs-R17p6',deep+'-vs-R26p5'];
+  const {sections}=deepRaise.find(l=>l.id==='ace-four-raise');
+  const s=sections.find(s=>s.range?.ids.includes(sizes[0]));
+  assert.deepEqual(s?.range.ids,sizes);
+  assert.equal(s.range.hand,'A7o');
+  const mix=sizes.flatMap((id,i)=>{
+    assert.equal(nodes[id].actor,'CO');
+    assert.equal(nodes[id].pot,i?47.7:38.8);
+    assert.ok(read('ace-four-raise').nodeIds.includes(id));
+    const legal=JSON.parse(deals[id].players.BB.rows).filter(([h])=>!h.includes('Ad')&&!h.includes('7h'));
+    const sum=group=>group.reduce((n,[,w])=>n+w,0);
+    return ['53','A7'].map(key=>rounded(100*sum(legal.filter(([c])=>c[0]+c[2]===key))/sum(legal)));
+  });
+  assert.deepEqual(mix,[19.21,.62,.27,16.82]);
+  assert.deepEqual(s.chart.rows.map(([,n])=>n),mix);
+  assert.deepEqual(rows('ace-four-raise',6),mix);
+});
+
+test('同一組 A7 換到大盲，對上 CO 全下的勝率比對上跟注還高',async()=>{
+  const {deepRaise}=await import('./study/course/turn/deep-raise.js');
+  const id=raised.replace('50','80')+'-vs-R26p5';
+  const resolve=code=>response(id,'Ad7h',code);
+  const actual=['C','RAI'].flatMap(code=>{
+    const result=resolve(code);
+    // The public reaction store serializes equity to five decimals before converting to %.
+    if(code==='RAI')assert.equal(rounded(result.eq,8),.92874828);
+    return [rounded(result.share*100),rounded(rounded(result.eq,5)*100)];
+  });
+  assert.deepEqual(actual,[36.4,79.41,2.41,92.88]);
+  assert.deepEqual(rows('ace-four-raise',7),actual);
+  const all=deepRaise.find(l=>l.id==='ace-four-raise').sections;
+  assert.ok(all.some(s=>JSON.stringify(s.chart?.rows.map(([,x])=>x))===JSON.stringify(actual)));
+  const {rows:physical,actions}=decisions[id];
+  const combos=JSON.parse(physical).map(([c,w,,...v])=>[c,w,...v.slice(0,actions.length).map(f=>f/1e5)]);
+  let jam=0,ak=0;
+  for(const [c,w,...freq] of combos.concat(thin[id].rows)){
+    if(c.includes('Ad')||c.includes('7h'))continue;
+    const allIn=w*freq[actions.indexOf('RAI')];
+    jam+=allIn;
+    if(/^A.K/.test(c))ak+=allIn;
+  }
+  assert.equal(rounded(ak/jam*100),52.46);
+  const behind=JSON.parse(deals[id].players.BB.rows).filter(([h])=>!h.includes('Ac')&&!h.includes('Kd'));
+  const total=rows=>rows.reduce((s,[,w])=>s+w,0);
+  assert.equal(rounded(100*total(behind.filter(([h])=>/^5.4/.test(h)))/total(behind)),13.85);
+  assert.deepEqual(['AcKd','7s7c'].map(h=>riverOutcomes('As7d2c4h','5s4s',h).filter(r=>r.result>0).length),[9,4]);
+});
+
+test('CO 拿 A7 時由 BB 防守，50bb 轉牌跟 7bb 的頂對以 AT 和 A9 為例',async()=>{
+  const {deepRaise}=await import('./study/course/turn/deep-raise.js');
+  const {sections}=deepRaise.find(l=>l.id==='ace-four-raise');
+  const decision=sections.find(s=>s.range?.ids.includes(raised+'-X'));
+  const response=sections.find(s=>s.range?.ids.includes(stopped));
+  assert.equal(nodes[stopped].actor,'BB');
+  assert.equal(nodes[stopped].pot-nodes[raised+'-X'].pot,7);
+  const call=nodes[stopped].actions.findIndex(a=>a.code==='C');
+  assert.deepEqual(['ATo','ATs','A9o'].map(k=>rounded(nodes[stopped].hands[k].freq[call]*100,1)),[98.9,99.5,100]);
+  const legal=JSON.parse(deals[raised+'-X'].players.BB.rows).filter(([c])=>!c.includes('Ad')&&!c.includes('7h'));
+  assert.equal(legal.filter(([c])=>/^A.[KQ]/.test(c)).length,0);
+  for(const k of ['T','9']){
+    assert.ok(legal.some(([c,w])=>c[0]==='A'&&c[2]===k&&w>0));
+  }
+  assert.match(decision.paragraphs.join(''),/AT.+A9/);
+  assert.doesNotMatch(decision.paragraphs.join(''),/向 AK、AQ/);
+  assert.match(response.range.label,/ATo/);
 });

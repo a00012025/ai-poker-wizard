@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
@@ -46,7 +47,7 @@ test('the reusable blind line preserves depth, actors and both sides of a 3bb co
 
 test('the reader and exported article walk a 30bb limp through the 3.18 combos left',()=>{
   const page=readingPage(primer);
-  const doc=studyText('/study/lesson/'+primer.id);
+  const doc=studyText('/study/lesson/'+exampleId(primer.id));
   assert.equal(doc.match(/## BvB 行動樹/g)?.length,1);
   for(const text of [doc,page]){
     assert.ok(text.includes('/study/tree/bc30-C-R3.5/66'));
@@ -66,7 +67,7 @@ test('The blind reader sends only the chosen depth, including hands beyond the t
 
 test('A limp shove with 66 removes more folds than calls from the BB, even after the BB has raised',()=>{
   const page=readingPage(primer);
-  const doc=studyText('/study/lesson/'+primer.id);
+  const doc=studyText('/study/lesson/'+exampleId(primer.id));
   // Enumerating the legal BB holdings under its previous raise leaves
   // 327.58 folds and 155.7 calls, compared with 31.118% calls beforehand.
   for(const text of [page,doc]){

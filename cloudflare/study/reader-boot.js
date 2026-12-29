@@ -1,3 +1,4 @@
+import {enableDecisionRanges} from './course/range-view.js';
 import {enableGrowth} from './growth-display.js';
 import {enableStageRange} from './opening-stages.js';
 import {decodeAliases} from './lesson-aliases.js';
@@ -101,7 +102,8 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,lead,boards,blind,pots,rivers,growth,openingPairs,openingOverlaps,jamShifts,stageRange},state){
+function attachLesson({lesson,rows,lead,boards,blind,pots,rivers,growth,openingPairs,openingOverlaps,jamShifts,stageRange,ranges},state){
+  if(ranges)enableDecisionRanges(view,ranges);
   if(stageRange)enableStageRange(view.querySelector('.stage-range'),stageRange);
   if(stageRange?.reply)enableStageRange(view.querySelector('.reply-range'),stageRange.reply);
   if(growth)enableGrowth(view,growth);
@@ -114,7 +116,7 @@ function attachLesson({lesson,rows,lead,boards,blind,pots,rivers,growth,openingP
   enableTrends(view);
   if(boards)enableBoardLesson(view,boards);
   const lab=view.querySelector('.lab');
-  if(lab)experiment(lab,lesson.id);
+  if(lab)experiment(lab,lesson.sourceId??lesson.id);
   const example=state?.seats?state:undefined;
   let refreshHands;
   if(rows?.length){
@@ -180,27 +182,23 @@ function chapter(hash){
     chapters[current].setAttribute('aria-current','step');
     list.innerHTML=page.chapters[current];
   }
-  const groups=[...list.querySelectorAll('[data-unit]')];
-  const selected=groups.find(a=>a.dataset.unit===unit)||groups[0];
-  for(const a of groups){
-    if(a===selected)a.setAttribute('aria-current','location');
-    else a.removeAttribute('aria-current');
+  const old=page.bookmarks?.[hash];
+  if(start&&old){
+    location.replace('/study/lesson/'+old);
+    return;
   }
-  for(const group of list.querySelectorAll('[data-unit-lessons]')){
-    group.hidden=group.dataset.unitLessons!==selected.dataset.unit;
-  }
-  if(start&&unit===selected.dataset.unit&&key===chapters[current].dataset.chapter){
-    const stops=list.querySelectorAll('[data-unit-lessons]:not([hidden]) h4[data-start]');
-    const target=[...stops].find(h=>h.dataset.start===start);
-    if(target){
-      target.focus({preventScroll:true});
-      target.scrollIntoView({block:'start'});
-      return;
-    }
+  let selected;
+  for(const group of list.querySelectorAll('[data-unit]')){
+    const a=group.querySelector('[data-read]');
+    if(group.dataset.unit===unit){
+      a.setAttribute('aria-current','location');
+      selected=group;
+    }else a.removeAttribute('aria-current');
   }
   if(hash==='path'||hash.startsWith('chapter/')){
     const target=matchMedia('(max-width:760px)').matches?list:document.getElementById('path');
     target.scrollIntoView();
+    if(selected)selected.scrollIntoView({block:'nearest'});
   }else if(hash)window.scrollTo(0,0);
 }
 
@@ -234,7 +232,10 @@ function hub(section,key,anchor){
   copy.disabled=true;
   load(el,data=>{
     if(section==='search')search(el,data);
-    else el.innerHTML=section==='advanced'&&Object.hasOwn(data.topics,key)?data.topics[key]:data[section];
+    else{
+      if(section==='advanced'&&Object.hasOwn(data.aliases??{},key))key=data.aliases[key];
+      el.innerHTML=section==='advanced'&&Object.hasOwn(data.topics,key)?data.topics[key]:data[section];
+    }
     if(section==='advanced'){
       const active=el.querySelector('.path-menu [aria-current] b');
       if(active){
@@ -243,7 +244,8 @@ function hub(section,key,anchor){
         el.prepend(style);
         document.title=active.textContent+' · '+document.title;
         const row=from&&key&&el.querySelector('.topic-rows [href="#advanced/'+from+'"]');
-        const target=anchor&&document.getElementById(anchor);
+        const slug=anchor?.startsWith('series-')&&anchor.slice(7);
+        const target=anchor&&document.getElementById(slug&&data.aliases?.[slug]?'series-'+data.aliases[slug]:anchor);
         if(target&&el.contains(target)&&target.matches('.hub-heading,.hub-jump')){
           const menu=target.matches('.hub-jump');
           if(menu)target.open=true;
@@ -282,7 +284,8 @@ function navigate(){
     hub(...hash.split('/'));
     return;
   }
-  if(map||page.lesson&&!hash&&path==='/study/lesson/'+page.lesson.id){
+  const passage=/^part-[1-9]\d*$/.test(hash);
+  if(map||page.lesson&&(!hash||passage)&&path==='/study/lesson/'+page.lesson.id){
     if(home){
       document.title=home.title;
       root.replaceChildren(...home.content);
@@ -290,6 +293,7 @@ function navigate(){
       home=null;
     }
     if(map)chapter(hash);
+    if(passage)document.getElementById(hash)?.scrollIntoView({block:'start'});
     return;
   }
   const status=document.createElement('div');

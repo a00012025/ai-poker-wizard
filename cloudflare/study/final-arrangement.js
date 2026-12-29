@@ -91,7 +91,7 @@ function seating(current,choice,h,v,{hand,metric}){
   const sizing=hand&&decisions.every(d=>d.hands[hand]&&available(d,'raise')&&available(d,'jam'))&&
     mixes.every(({shares:s})=>s&&!s.fold&&!s.call)&&
     amount(mixes[0].shares.jam)!==amount(mixes[1].shares.jam);
-  const note=sizing?'這手牌在兩桌都會加注，差在加小和全下怎麼分。':
+  const note=sizing?'兩桌拿這手牌都會加注，差別在於有多常直接全下。':
     actions.some(a=>a.code!=='F')?'面對相同價格，對手走到這裡的範圍仍可能不同。':
     '先看身後還有誰，再對照開池。其餘位置和可選的加注尺寸也可能改變。';
   return {hero:seats[h],positions,exposure,pressure,mixes,caption,wider,note};

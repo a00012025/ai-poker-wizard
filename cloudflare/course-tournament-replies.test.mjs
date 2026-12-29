@@ -333,7 +333,7 @@ test('CO 面對 BTN 推 20bb，兩盲都棄牌以後只看這次的跟注決定'
   for(const h of ['KJs','KQo'])assert.equal(frequency(id,h,'C'),1);
   assert.equal(frequency(id,'QJo','C'),0);
   const sample=source('core-pko-bubble').sections.find(s=>s.chart?.unit===' 組');
-  assert.ok(sample.title.includes('10bb')&&sample.chart.title.includes('10bb'));
+  assert.ok(sample.title.includes('10bb')&&sample.chart.label.includes('10bb'));
   for(const t of [story('core-pko-bubble'),original('core-pko-bubble')]){
     assert.ok(t.includes((nodes[small].pot+4.5-2)+'bb'));
     assert.ok(t.includes((-advantage(id,'KJo','C','F')).toFixed(3)));

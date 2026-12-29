@@ -1,3 +1,4 @@
+import {exampleId} from './course/library.js';
 import {familyOpenings} from './families.js';
 import {articleLink,icon} from './navigation.js';
 import {boardText,faceCards,inlineCards} from './notation.js';
@@ -48,13 +49,13 @@ const paths={
 
 const title='接著看轉牌';
 
-function guide({family,id}){
-  if(id!=='family-'+family||!Object.hasOwn(paths,family))return;
+function guide({family,id,sourceId}){
+  if((sourceId??id)!=='family-'+family||!Object.hasOwn(paths,family))return;
   const [actor,size,links]=paths[family];
   return {
     flop:familyOpenings[family][0],
     price:'30bb · '+actor+' 打 '+size+'bb，'+(actor==='BTN'?'BB':'BTN')+' 跟',
-    links:links.map(([card,key,text])=>({id:'branch-turn-'+key,card,text}))
+    links:links.map(([card,key,text])=>({id:exampleId('branch-turn-'+key),card,text}))
   };
 }
 
