@@ -1,7 +1,8 @@
 import {gap} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
 import {step} from './jam-small-evidence.js';
-import {tables,lesson,rows,raise,jamLead,either,againstOpen,actions} from './squeeze-middle-evidence.js';
+import {percent,versus} from '../core/defence-ranges.js';
+import {tables,lesson,rows,raise,jamLead,either,actions} from './squeeze-middle-evidence.js';
 
 const spots=tables([35,50],'HJ','CO');
 const lj35=spots[2],lj50=spots[5];
@@ -35,14 +36,16 @@ const tens=lesson('tens','TsTd',lj35,spots,['99','JJ'],{
     ],'TT 加到 7.6bb 或 8.1bb，比平跟多賺多少？',
     ()=>rows(spots,id=>gap(id,'TT',raise(id),'C')),
     '35bb 加到 7.6bb，50bb 加到 8.1bb。兩種打法只差千分之幾個大盲時，可能受收斂誤差影響。'),
-    step('如果只有 LJ 跟注全下，TT 想看到什麼牌？',[
-      '假設你推，身後三家和 HJ 都棄牌。35bb 時分到 74.7bb 裡的 35bb 就打平，需要約 46.9% 權益。50bb 則要分回 104.8bb 裡的 50bb，約 47.7%。',
-      '拿 LJ 原本開池的牌做個試算。如果他只拿 JJ 以上和 AK 跟注，TT 單挑約有 33.7% 權益。再把同花、不同花的 AQ 都加進來，變成約 40.2%。即使單挑 AQo 有約 57%，整段範圍仍沒達到門檻。',
-      '所以看到對手願意拿兩張高牌跟注，別立刻認定推進去就能靠攤牌賺錢。還要看另外有多少對局能讓五家都棄牌，直接拿走底池。'
-    ],'假設只有 LJ 跟，TT 對指定牌組的單挑權益',
-    ()=>[['JJ 以上、AK',[...larger,'AKs','AKo']],['再加 AQ',[...larger,'AKs','AKo','AQs','AQo']],['單看 AQo',['AQo']]]
-      .map(([name,group])=>[name,againstOpen(lj50.id,'TT',group)]),
-    '用開池範圍裡的組合試算，平手各分一半。這幾組是練習條件，沒有把它們當成 LJ 實際跟注全下的範圍。','%'),
+    step('CO 推 35bb，TT 比較希望誰跟注？',[
+      'BTN 和兩盲都棄牌，先看開池者。UTG 拿 TT 以上、AK 和 AQs 跟注，換成 LJ 開池，還多了六組 99 願意跟。TT 對這兩個跟注範圍的勝率就從約 36% 提高到 41%。',
+      '如果開池者棄牌，剩下的 HJ 呢？以 LJ 開池這桌來看，HJ 還會拿約四組 99、四組 88 和七組 AQo 跟。對上這個範圍，TT 的勝率就有 58%。',
+      '單挑時，CO 推 35bb 爭 74.7bb，需要約 46.9% 勝率。所以同樣都有人跟，跟注者是 HJ 時，TT 光靠攤牌就有利。換成開池者跟，TT 就要靠其他時候讓大家都棄牌，才能補回差距。'
+    ],'扣掉兩張 T，TT 對各家跟注 35bb 的範圍有多少勝率？',
+    ()=>['UTG','LJ'].flatMap(open=>{
+      const id='mid-35-'+open+'-HJ-CO-jam';
+      return [[open+' 跟',percent(versus(id,'TT','C').eq)],[open+' 棄，HJ 跟',percent(versus(id+'-F','TT','C').eq)]];
+    }),
+    '每列只拿 TT 跟一家比較。開池者跟注時 HJ 還沒決定，圖裡沒有算三人底池，也沒有推估其他人棄掉哪些牌。','%'),
     step('換成 JJ，能把哪一手跟注變成好消息？',[
       '對手拿 TT 跟，自己拿 TT，雙方權益各半。自己換成 JJ，就能壓制對方的 TT。原本怕碰到的六組 JJ 也只剩一組。',
       '回到 50bb 對 LJ，JJ 推比平跟多賺 0.601bb，和加到 8.1bb 則只差 0.003bb。要放棄平跟的理由比選哪個加注尺寸強得多。'

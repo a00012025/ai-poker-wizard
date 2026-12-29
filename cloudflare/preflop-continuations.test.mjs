@@ -26,7 +26,7 @@ verify(facingBlinds,[
   ['three-utg-queen',1,'bb',[2.589,2.614,1.943,1.938],compared],
   ['three-utg-queen',2,'%',[1.2,21.8,13,0],['d25-UTG-SB-2','c25-BB-UTG']],
   ['three-utg-queen',3,' 組',[3.11,4.96,1.49,0],compared.map(id=>id+'-RAI')],
-  ['three-utg-queen',4,'%',[38.03,40.33,38.51,35.83],compared],
+  ['three-utg-queen',4,'%',[38.04,40.34,38.51,35.83],compared],
   ['three-utg-queen',5,'%',[38.51,35.83,37.53,37.26],compared],
   ['three-utg-queen',6,'%',[33.2,31.48,63.01,67.63],compared],
   ['three-utg-queen',7,'bb',[.025,-.005,0,-.285],compared],

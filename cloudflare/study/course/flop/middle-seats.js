@@ -1,6 +1,7 @@
 import {grid,exhibit,firstBets,defence,comboEV} from './evidence.js';
 
 const hj='srp35-lj-hj-QhTd4h',co='srp35-lj-co-QhTd4h',btn='srp35-lj-btn-QhTd4h';
+const btnAfterHJ='srp35-hj-btn-QhTd4h-X';
 const first={'對 HJ':hj,'對 CO':co,'對 BTN':btn};
 const reply=hj+'-X-vs-R3p8';
 const aj8='srp60-co-btn-AhJd8c',aj8ip='srp60-co-sb-AhJd8c-X';
@@ -35,29 +36,41 @@ export const openseat={
       '轉牌一張 2🔷，對上 Q☘️J☘️，A♠️4♠️ 靠三張 A 和兩張 4，還有五張河牌能贏。A🔷4🔷 則多九張方塊。對方拿 A☘️Q🔷，河牌 A 反而讓他拿到更大的兩對，還得扣掉他手裡的 Q🔷。真正能贏的只剩十張。',
       '回頭核對翻牌 EV，對 HJ 或 BTN，3.8bb 和過牌都只差約 0.005bb，可能受收斂影響。兩桌都改打 8.6bb，損失反而都超過 0.1bb。實戰上先避免把能偶爾下注的底對，打成每次都要下大注。',
     ],chart:exhibit('middle-flat-diamonds',5,'縱使下注頻率相差超過 60%，真正值得避免的尺寸卻一樣。',1)},
-    {title:'換到 HJ，沒中的 A5 能打掉哪些更好的牌？',paragraphs:[
+    {title:'開池者過牌，哪些沒中對的牌值得下注？',paragraphs:[
       'LJ 過牌。HJ 拿 A♠️5♠️，連後門花都沒有，卻有約三分之二打 3.8bb。這一注打掉了約二十三組 55 到 99，還有約十五組 A6s 到 A9s、A9o。這些牌目前全部贏你。AK 和 KJ 幾乎打不掉。',
       '再站回 LJ。8♠️8☘️ 對這一注約有 42% equity，K♠️J🔷 只有約 40%。只挑 HJ 有 Q 的時候，88 卻降到約 9%，KJ 還有約 35%。對方願意再投入籌碼的時候，KJ 還有 A 和 9 讓自己補順，88 對頂對往往只剩兩張 8。',
-    ],range:grid('LJ 過牌，HJ 下注 3.8bb，再看 LJ 怎麼分配 88 和 KJo','88',{'HJ 下注':hj+'-X','LJ 回應':reply}),
+      '現在換成 BTN 平跟。LJ 過牌後，BTN 拿 A❤️K❤️ 有 59.6% 跟著過，換成 K❤️J❤️ 卻只剩 3.6%。把開池位置換成 HJ，同樣過牌到 BTN，兩手的過牌率分別是 86.8% 和 2.7%。為什麼聽最大同花的 AK 反而更常過牌？',
+      'BTN 拿 K❤️J❤️ 打 3.8bb，光看 A8 和 A9，就能打掉 LJ 約 13 組、HJ 約 24 組。這些牌目前都贏 K high，卻都輸給 AK。就算對手跟注，KJ 還有雙頭順加同花聽牌，對兩家的跟注範圍各有約 61% equity。',
+      '兩手都有很強的聽牌，打掉 A high 對 KJ 卻更有幫助。兩種情境裡，K❤️J❤️ 打 3.8bb 和過牌的 EV 都只差約 0.002bb，不需要硬記下注頻率。',
+    ],range:grid('HJ 打 3.8bb，先看 LJ 的 88 和 KJo。換到 BTN，選 AKs 和 KJs 裡的紅心組合，再看開池方拿 A8、A9 怎麼回應。','88',{
+      'HJ 對 LJ':hj+'-X','LJ 回應 HJ':reply,
+      'BTN 對 LJ':btn+'-X','LJ 回應 BTN':btn+'-X-vs-R3p8',
+      'BTN 對 HJ':btnAfterHJ,'HJ 回應 BTN':btnAfterHJ+'-vs-R3p8',
+    },2),
     chart:comboEV('LJ 過牌後遇到 3.8bb，跟注比棄牌多賺多少？',[
       ['8♠️8☘️',reply,'8s8c','C','F'],['K♠️J🔷',reply,'KsJd','C','F'],
-    ],'前者全棄，後者約 96% 跟。翻牌看的整體勝率沒有反映兩手牌在轉牌繼續的難度。',1)},
+    ],'8♠️8☘️ 每次都棄牌，K♠️J🔷 約有 96% 跟注。兩手的翻牌勝率很接近，但對上頂對時，KJ 有更多能反超的轉牌。',1)},
     {title:'平跟的人換到小盲，連過牌的代價都變了',explains:['same-board-lead-nine'],paragraphs:[
       '60bb，CO 開到 2.3bb，A❤️J🔷8☘️，手上 A♠️K❤️。BTN 平跟時還有 AJo。換成小盲跟，AJo 全去 3bet。手上的 A♠️ 擋掉 A♠️J♠️，對小盲能減少的 AJ 比例更高。',
       '對 BTN，CO 打 5.9bb 或 8.9bb 和過牌相差不到 0.01bb。換成小盲過牌，CO 打 5.5bb 或 8.25bb 都比過牌多賺 0.4bb 以上。前一桌過牌還可能等到 BTN 下注，後一桌過牌就直接發轉牌。少了不同花 AJ 和自己有最後行動權，兩件事都會影響頂對想不想現在收費。',
-      '那小盲可以直接領打嗎？拿 T❤️9❤️ 聽雙頭順，對 CO 全部過牌，對 BTN 卻有約三成先打。對 CO，小盲的 AJo 全部拿去 3bet，T9o 全棄。換成對 BTN，平跟以後卻有約 5.2 組 AJo 頂兩對，還有約 4.4 組 T9o 聽雙頭順。這時 T❤️9❤️ 領打 2.2bb 和過牌差不到 0.01bb，對 CO 卻少賺約 0.16bb。',
-    ],range:grid('前兩欄看 CO 拿 AK，後兩欄換小盲的 T9s','AKo',{
-      '對 BTN':aj8,'對 SB 過牌':aj8ip,'SB 對 CO':'srp60-co-sb-AhJd8c','SB 對 BTN':'srp60-btn-sb-AhJd8c',
-    }),
+      '先看 BTN 平跟那一桌。CO 過牌後，這次換 BTN 打 5.9bb。CO 的 A♠️K❤️ 幾乎每次都加注，8♠️8🔷 卻有 69.2% 只跟。假設 BTN 拿 T🔷9🔷，轉牌 Q☘️ 讓他成順。頂對只剩三張 T 能反超，暗三條卻有十張牌能補葫蘆或四條。讓對手再看一張，兩手承擔的風險不同。',
+      '換到小盲平跟那一桌。小盲過牌，CO 打 5.5bb。小盲拿 T♠️9♠️ 有 99% 跟注，拿 K♠️Q♠️ 也有 98.8%。跟注比棄牌多賺的 EV 卻分別是 3.42bb 和 0.32bb。還是看轉牌 Q☘️，T9 已經反超 AK，KQ 雖然中對，卻還是輸給每一手 Ax。',
+      '那小盲拿 T9s 可以直接領打嗎？拿 T❤️9❤️ 聽雙頭順，對 CO 全部過牌，對 BTN 卻有約三成先打。對 CO，小盲的 AJo 全部拿去 3bet，T9o 一律棄牌。換成對 BTN，平跟以後卻有約 5.2 組 AJo 頂兩對，還有約 4.4 組 T9o 聽雙頭順。這時 T❤️9❤️ 領打 2.2bb 和過牌差不到 0.01bb，對 CO 卻少賺約 0.16bb。',
+    ],range:{...grid('CO 拿 AK，過牌之後還有機會加注嗎？換到小盲，先比較 T9s 和 KQs 怎麼跟注，再看 T9s 會不會領打。','AKo',{
+      'CO 對 BTN':aj8,'SB 過牌後的 CO':aj8ip,
+      'CO 面對 5.9bb':aj8+'-X-vs-R5p9','SB 面對 5.5bb':aj8ip+'-vs-R5p5',
+      'SB 對 CO':'srp60-co-sb-AhJd8c','SB 對 BTN':'srp60-btn-sb-AhJd8c',
+    },2),handsBySpot:['AKo','AKo','AKo','T9s','T9s','T9s']},
     chart:exhibit('same-board-which-ace',1,'兩組 AK 的另一張都是 K❤️。在小盲那一桌，A♠️ 比 A🔷 多擋掉一半 AJ。',1)},
     {title:'輪到暗三條拿價值，小盲能有幾組頂對跟注？',explains:['same-board-red-ten','same-board-one-royal','same-board-fourth-queen'],paragraphs:[
       '回到 35bb 的 Q❤️T🔷4❤️。這次 HJ 開到 2.2bb，小盲跟注後過牌。底池 6.4bb，HJ 拿黑色 44 打 2.1bb，小盲約有 15.4 組頂對願意跟，還有約 3.1 組會過牌加注。HJ 拿黑色 QQ，前者只剩約 5.4 組，後者連一組都不到。',
       '拿黑色 44 下注比過牌多賺約 0.29bb，QQ 只多約 0.003bb。不過黑色 TT 也能留下同樣多的頂對，下注卻只多約 0.005bb。算組合能指出價值來自哪裡，還要跟過牌的 EV 一起看。',
-      '換成 LJ 開池，黑色 QQ 更會擋到小盲想加注的頂兩對。最後一張 Q🔷 配不到桌上的 T🔷，而小盲面對 LJ 不會平跟 QTo。換成 Q♠️Q🔷，小盲還有一組 Q☘️T☘️。這一組遇到 2.1bb，真的會加注。',
+      '換成 LJ 開池。小盲過牌，LJ 拿 Q♠️Q☘️ 有 18.8% 跟著過，換成 Q♠️Q🔷 卻只過牌 2.6%。差別之一是留給小盲的最後一張 Q。拿兩張黑 Q，只剩 Q🔷，偏偏 T🔷 在桌上，小盲又不會平跟 QTo，於是一組頂兩對都沒有。拿走 Q🔷，就留給小盲一組 Q☘️T☘️。這一組遇到 2.1bb，每次都會加注。',
       '現在換到小盲面對 HJ 的 2.1bb。拿 Q♠️T☘️ 約九成加到 7.95bb，拿 Q♠️T❤️ 只有 14%。後者擋掉對手的 A❤️T❤️、T❤️9❤️，兩手跟注和加注其實都差不到 0.01bb。拿黑色 44 就不同了。加到 7.95bb 比跟注多賺約 0.49bb。這才是實戰值得優先把握的加注。',
     ],chart:exhibit('same-board-one-royal',4,'上三列是小盲用一對 Q 跟注的組數，下三列是加注，分別扣掉 HJ 的兩張黑色底牌。'),
-    range:grid('小盲過牌，先看 HJ 的 44、QQ，再比較小盲拿 QTs 的回應','44',{
-      'HJ 下注':'srp35-hj-sb-QhTd4h-X','SB 對 HJ':'srp35-hj-sb-QhTd4h-X-vs-R2p1','SB 對 LJ':'srp35-lj-sb-QhTd4h-X-vs-R2p1',
+    range:grid('先比較 HJ 和 LJ 的 44、QQ。小盲拿 QTo，面對 HJ 開池有 30.4% 平跟，面對 LJ 則在翻前就一律棄牌。','44',{
+      'HJ 下注':'srp35-hj-sb-QhTd4h-X','LJ 下注':'srp35-lj-sb-QhTd4h-X',
+      'SB 對 HJ':'srp35-hj-sb-QhTd4h-X-vs-R2p1','SB 對 LJ':'srp35-lj-sb-QhTd4h-X-vs-R2p1',
     },2)},
   ],
   rule:'後位平跟越寬，先辨認多出來的是怕小注的高牌，還是能繼續的聽牌。整體可以多打小注，已經贏過前一批牌的底對卻未必跟著多打。換到有位置時再問一次，自己過牌會不會錯過這一街唯一能收費的機會？',

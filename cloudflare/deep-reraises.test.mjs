@@ -99,7 +99,7 @@ test('a 100bb five-bet to 40bb has a different price and reach from a shove',()=
   assert.deepEqual(responses.map(n=>{
     const g=opposition(n,'KTs');
     return [n.actor,...[g.find(a=>a.code==='F').share,g.find(a=>a.code==='C').eq].map(x=>Math.round(x*1000)/10)];
-  }),[['UTG',29.5,27.6],['HJ',27.9,34.7]]);
+  }),[['UTG',29.5,27.6],['HJ',28,34.7]]);
 });
 
 test('at 24, 40 and 100bb the big blind can fold A5s after the five-bet while TT calls the last 60bb',()=>{
@@ -178,9 +178,16 @@ test('a one-in-a-hundred substitution replaces a draw from the whole existing ja
 test('weak calls are measured relative to calls, not all four-bets or all deals',()=>{
   const share=i=>{
     const g=branch('blind-forty',i,'KTs','C');
-    return g.kept.filter(t=>t.eq>.4).reduce((a,t)=>a+t.w,0)/g.weight;
+    return g.kept.filter(t=>t.eq>=.4).reduce((a,t)=>a+t.w,0)/g.weight;
   };
   example('blind-forty','40%','KTs',pc(share(6)),pc(share(7)));
+  const hj=nodes['br-c100-BB-HJ-R11.5-R24-R40'];
+  const K9s=hj.hands.K9s;
+  assert.equal(K9s.reach,.64);
+  assert.equal(K9s.freq[hj.actions.findIndex(a=>a.code==='C')],.4375);
+  const kept=branch('blind-forty',7,'KTs','C').kept.find(t=>t.name==='K9s');
+  assert.equal(kept.w.toFixed(2),'0.21');
+  example('blind-forty','K9s',kept.w.toFixed(2)+' 組');
 });
 test('replacing a king leaves more AK and doubles the available kings',()=>{
   const rows=h=>{

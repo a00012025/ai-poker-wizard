@@ -30,6 +30,13 @@
 
 [25bb 做 squeeze](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-price) → [面對全下誰還沒行動](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-behind) → [第三家的冷 4b](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-ten-block) → [平跟方再度面對加注](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-twice) → [做 squeeze 的 BB 遇到全下](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-open-stays) → [已經一推一跟](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-paid-tens)。這六課按誰做決定來讀。再換成 [50bb LJ 的 ATs 和 AJs](https://ai-poker-wizard.app/study/lesson/field-squeeze-ten)，檢查哪一張牌會擋到 BTN 本來要棄的組合。如果你是先平跟的那一家，讀[40、50bb 面對 squeeze](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call)，比較前面還有人沒決定和自己最後行動的差別。
 
+把「誰先跟」當成下一個變數。圖表有底線的列名或數字可以直接查到那一手的範圍與 EV。
+
+1. [30bb，LJ 先跟，HJ 拿 99](https://ai-poker-wizard.app/study/lesson/squeeze-inside-nines#part-8)。跟注需要的勝率降了，為什麼拿 99 反而要棄？換成 TT，先數 LJ 和 BTN 的 99。
+2. [35bb，拿 TT 的位置從 BTN 換到 BB](https://ai-poker-wizard.app/study/lesson/squeeze-middle-tens#part-2)。對照背後還有幾家能跟注，再比較對手的全下範圍。
+3. [40bb，CO 的 88](https://ai-poker-wizard.app/study/lesson/squeeze-thirty-five-queen#part-9)。LJ 先跟，BTN 加到 8.1bb 或直接全下，CO 跟了以後還有沒有機會在翻牌向兩家拿價值？
+4. [50bb，八個三人底池的 AKo](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call#part-9)。先數拿掉一張 A 和一張 K 之後還有多少大對子，再看有幾組 AQ 會跟。回到 [KQs 面對 4bet](https://ai-poker-wizard.app/study/lesson/squeeze-thirty-five-queen#part-11)，試著把勝率相近、跟注價格不同的兩個決定分開。
+
 ### 翻牌打大注，轉牌還能接著打嗎？
 
 從 [A 高乾面](https://ai-poker-wizard.app/study/lesson/family-aceDry)看整類牌面的趨勢，再進 [30bb CO 對 BB 的 A74 彩虹面](https://ai-poker-wizard.app/study/lesson/co-bb-a74-rainbow)看不同尺寸各留下哪些牌。接著換成 [BB 防守](https://ai-poker-wizard.app/study/lesson/core-blinds-ip)和[轉牌第二槍](https://ai-poker-wizard.app/study/lesson/core-turn-bc)。如果翻牌雙方過牌，改從 [K72 的轉牌](https://ai-poker-wizard.app/study/lesson/core-turn-king-probe)看 BB 主動下注和 CO 延後下注。換牌面後重新確認底池和前一街行動，不能把不同牌局的數字接在一起。
@@ -104,6 +111,7 @@
 
 ## 保留的資料與限制
 
+- [本輪查核紀錄](../MTT_STUDY_TODO.md#這一輪補了什麼) 分開記錄新增的決策和補齊的逐手資料。網站收錄 8,047 個翻前、1,025 個翻牌、707 個轉牌決策。一張 13×13 範圍圖的 169 種手牌屬於同一個決策。
 - 非盲位開池用 no limp 的解。小盲保留 limp、加注和直接全下，分開比較後續回應。全下的跟注和主動全下分開計算。
 - 翻後只講單挑 Chip EV。ICM、決賽桌和 PKO 的專題分析到翻前。當解的下注尺寸、桌外籌碼分布或獎金表不同，正文標明差異，無法把所有變化歸因於剩餘人數。
 - 整批報表只支持對應位置、碼量與行動下的整體趨勢。單一牌面要查精確解。沒有回應、沒有到達該分支和頻率低到顯示 0%，三者要分開。勝率重算、發牌模擬和原解 EV 也要分開讀。

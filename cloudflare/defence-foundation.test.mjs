@@ -34,7 +34,7 @@ test('the 25bb opener with kings can receive almost the same fold rate from BB w
   const [raise,edge,reply,opponents,without,callers,seats,aces]=figures('opener-kings');
   assert.deepEqual(raise,[4.59,5.26,2.63,14.64]);
   assert.deepEqual(edge,[10.186,10.223,9.499,8.927]);
-  assert.deepEqual(reply,[42.21,43,64.5,63.87]);
+  assert.deepEqual(reply,[42.21,43.02,64.5,63.87]);
   assert.deepEqual(opponents,[71.75,70.94,87.12,88.79]);
   assert.deepEqual(without,[78.04,82.96,88.44,87.99]);
   assert.deepEqual(callers,[0,7.19,21.49,26.08]);

@@ -1,5 +1,6 @@
 import {actionColors} from './action-colors.js';
 import {pct} from './notation.js';
+import {rowHTML,rowMarkdown} from './course/range-links.js';
 
 // A baseline only applies when each row follows one decision across stages.
 export function comparison(label,columns,read,note,{after=0,columnColors,unit='%',baseline=false}={}){
@@ -20,9 +21,9 @@ function change(v,ref){
   return {direction:up?'up':'down',text:(up?'+':'−')+d+'%'};
 }
 
-function cell(v,i,values,color,{columnColors,unit,baseline},max){
+function cell(v,i,values,color,{columnColors,unit,baseline},max,link){
   // The ASCII signs fit six position columns even on a 320px phone.
-  const text=cellText(v,unit).replace('＜','&lt;').replace('＞','&gt;');
+  const text=rowHTML(cellText(v,unit).replace('＜','&lt;').replace('＞','&gt;'),link);
   if(baseline){
     if(!i)return `<td data-change="base">${text}</td>`;
     const {direction,text:delta}=change(v,values[0]);
@@ -38,16 +39,17 @@ export function comparisonFigure(table){
   return `<figure class="lesson-comparison">
     <table><caption>${label}${baseline?`<small>第二行是跟 ${columns[1]} 的頻率差</small>`:''}</caption>
       <thead><tr>${columns.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(([name,values,color='raise'])=>
-        `<tr><th scope="row">${name}</th>${values.map((v,i)=>cell(v,i,values,color,table,max)).join('')}</tr>`).join('')}</tbody>
+      <tbody>${rows.map(([name,values,color='raise'],r)=>
+        `<tr><th scope="row">${rowHTML(name,table.links?.[r])}</th>${values.map((v,i)=>
+          cell(v,i,values,color,table,max,table.cellLinks?.[r][i])).join('')}</tr>`).join('')}</tbody>
     </table>
     <figcaption>${note}</figcaption>
   </figure>`;
 }
 
-export function comparisonText({label,columns,rows,note,unit,baseline}){
-  const lines=[columns,columns.map(()=> '---'),...rows.map(([name,values])=>[name,...values.map((v,i)=>
-    cellText(v,unit)+(baseline&&i?'（'+change(v,values[0]).text+'）':''))])];
+export function comparisonText({label,columns,rows,note,unit,baseline,links,cellLinks}){
+  const lines=[columns,columns.map(()=> '---'),...rows.map(([name,values],r)=>[rowMarkdown(name,links?.[r]),...values.map((v,i)=>
+    rowMarkdown(cellText(v,unit),cellLinks?.[r][i])+(baseline&&i?'（'+change(v,values[0]).text+'）':''))])];
   const legend=baseline?['括號內為與 '+columns[1]+' 的頻率差。']:[];
   return ['### '+label,...legend,lines.map(c=>'| '+c.join(' | ')+' |').join('\n'),note].join('\n\n');
 }

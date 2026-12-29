@@ -1,5 +1,5 @@
 import nodes from './data.js';
-import {classes,classSize,handClass,handFrequency,ranks} from './hand-classes.js';
+import {classes,classSize,handClass,handFrequency,ranks,requireUsableWeights} from './hand-classes.js';
 import {suits} from './notation.js';
 import {comboWeight} from './third-weights.js';
 
@@ -24,6 +24,7 @@ function pairsAfter(holding){
 function actionRange([id,code],pairs){
   const n=nodes[id],index=n.actions.findIndex(a=>a.code===code);
   if(n.board||index<0)throw Error('Missing preflop action '+id+' '+code);
+  requireUsableWeights(n);
   const choices=[];
   for(const k of classes){
     const detail=n.hands[k];

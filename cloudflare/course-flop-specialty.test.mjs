@@ -3,8 +3,12 @@ import test from 'node:test';
 import {lessons} from './study/course/flop/index.js';
 import {articleById} from './study/catalog.js';
 import {assign,casePassage} from './study/course/compile.js';
+import {rangeData} from './study/course/range-data.js';
 import {riverOutcomes} from './study/runout.js';
 import nodes from './study/data.js';
+import {handClass} from './study/hand-classes.js';
+import {boardText} from './study/notation.js';
+import {suitDecision} from './study/suit-decisions.js';
 
 const {owners,drafts}=assign(lessons);
 function passage(id){
@@ -213,7 +217,6 @@ test('三黑桃 K72 的平跟底池，兩家都能查 QJs 在 HJ 過牌後的回
 
 test('973 的黑色 TT 對照過牌後下注與過牌加注，並區分下注和跟推範圍',async()=>{
   const {fraction}=await import('./study/content/flop/ring-four-spot.js');
-  const {suitDecision}=await import('./study/suit-decisions.js');
   const hand=drafts.get('priced-four-black-tens').holding;
   assert.equal(hand,'TsTc');
   const s=passage('priced-four-black-tens');
@@ -286,8 +289,68 @@ test('35bb QT4 暗三條留給小盲的頂對跟注量，須同時看 HJ 的下�
   const s=passage('same-board-one-royal');
   assert.deepEqual(s.chart?.rows.slice(0,3).map(([,n])=>n),[15.404,15.404,5.355]);
   assert.equal(s,passage('same-board-fourth-queen'));
-  for(const key of ['srp35-hj-sb-QhTd4h-X','srp35-hj-sb-QhTd4h-X-vs-R2p1','srp35-lj-sb-QhTd4h-X-vs-R2p1']){
+  const [hj,lj]=['hj','lj'].map(pos=>'srp35-'+pos+'-sb-QhTd4h-X-vs-R2p1');
+  const open=articleById.get('same-board-fourth-queen').lesson.nodeIds[0];
+  for(const key of ['srp35-hj-sb-QhTd4h-X',open,hj,lj]){
     assert.ok(s.range?.ids.includes(key),key);
+  }
+  for(const hand of ['QsQc','QsQd']){
+    const rate=100*suitDecision(open,hand).freq[nodes[open].actions.findIndex(a=>a.code==='X')];
+    assert.ok(s.paragraphs.some(p=>p.includes(boardText(hand))&&p.includes(+rate.toFixed(1)+'%')),hand);
+  }
+  for(const combo of ['QsTc','QsTh']){
+    assert.ok(s.paragraphs.some(t=>t.includes(boardText(combo))));
+    assert.ok(suitDecision(hj,combo)?.reach>0);
+    assert.equal(suitDecision(lj,combo),null);
+    assert.ok(s.range.label.includes(handClass(combo)),combo+' 對應的牌格');
+  }
+  // The suited class reaches both flops and would hide the preflop difference.
+  assert.ok(nodes[hj].hands.QTs.reach>0&&nodes[lj].hands.QTs.reach>0);
+  const call=seat=>{
+    const n=nodes['d35-'+seat+'-SB-2'];
+    return n.hands.QTo.freq[n.actions.findIndex(a=>a.code==='C')];
+  };
+  assert.ok(s.range.label.includes((100*call('HJ')).toFixed(1)+'%'));
+  assert.equal(call('LJ'),0);
+});
+
+for(const [example,action,reply,spots] of [
+  ['middle-deep-which-straight','R1.95','-vs-R1p95',[
+    ['srp35-hj-bb-7h5d4c','6s3s'],['srp35-hj-bb-5d4c2h','6s3s'],
+  ]],
+  ['same-board-two-big-hearts','X','-vs-R3p8',[
+    ['srp35-hj-btn-QhTd4h-X','AhKh'],['srp35-hj-btn-QhTd4h-X','KhJh'],
+    ['srp35-lj-btn-QhTd4h-X','AhKh'],['srp35-lj-btn-QhTd4h-X','KhJh'],
+  ]],
+]){
+  test(example+' 的主文能核對同位置、同花色的單牌面頻率與對手回應',()=>{
+    const section=passage(example),text=section.paragraphs.join('');
+    for(const [key,hand] of spots){
+      assert.ok(section.range.ids.includes(key),key);
+      assert.ok(section.range.ids.includes(key+reply),key+reply);
+      assert.ok(text.includes(boardText(hand)),hand);
+      const i=nodes[key].actions.findIndex(a=>a.code===action);
+      const rate=+(100*suitDecision(key,hand).freq[i]).toFixed(1);
+      assert.ok(text.includes(rate+'%'),key+' '+hand);
+    }
+  });
+}
+
+test('AJ8 的 CO 過牌後面對 5.9bb 和小盲過牌後面對 5.5bb 能查到各自的跟注',()=>{
+  for(const [example,key,hand] of [
+    ['same-board-fifth-club','srp60-co-btn-AhJd8c-X-vs-R5p9','8s8d'],
+    ['same-board-three-black-hands','srp60-co-sb-AhJd8c-X-vs-R5p5','Ts9s'],
+  ]){
+    const part=passage(example);
+    assert.ok(part.range.ids.includes(key),key);
+    const rate=100*suitDecision(key,hand).freq[nodes[key].actions.findIndex(a=>a.code==='C')];
+    assert.ok(part.paragraphs.some(p=>p.includes(boardText(hand))&&p.includes(+rate.toFixed(1)+'%')),hand);
+  }
+  const {spots,hand}=rangeData(passage('same-board-three-black-hands').range);
+  for(const s of spots){
+    const example=s.example??hand;
+    assert.equal(example,s.actor==='SB'?'T9s':'AKo',s.id);
+    assert.ok(s.hands[example],s.id);
   }
 });
 
@@ -334,9 +397,7 @@ test('高疊牌面少一組 T9s 的影響要連第二槍一起看，TT9 的假�
   assert.ok(payoff[1]>0&&payoff[3]<0&&payoff[4]>0);
 });
 
-test('盲戰的 A64 與 KT5 都從小盲過牌面對 2bb 觀察，換牌面後比較正確的手牌與加注 EV',async()=>{
-  const {suitDecision}=await import('./study/suit-decisions.js');
-  const {rangeData}=await import('./study/course/range-data.js');
+test('盲戰的 A64 與 KT5 都從小盲過牌面對 2bb 觀察，換牌面後比較正確的手牌與加注 EV',()=>{
   const s=passage('blind-high-low-heart'),spots=rangeData(s.range).spots;
   for(const [prefix,delta] of [['iso-',-.106],['c30-SB-',.013]]){
     const a=spots.find(x=>x.id===prefix+'Ah6d4h-X-vs-R2');

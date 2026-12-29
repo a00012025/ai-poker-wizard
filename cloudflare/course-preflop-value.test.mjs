@@ -3,10 +3,63 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {lessons} from './study/course/preflop/index.js';
 import {handCombos,gap} from './study/frequency.js';
+import {opposition} from './study/opposition.js';
 import cold from './study/content/preflop/cold-bb.json' with {type:'json'};
 import {articleById} from './study/catalog.js';
+import {figure} from './study/figures.js';
+import {comparisonFigure} from './study/lesson-comparison.js';
+import {studyText} from './study/documents.js';
 
 const section=(key,id)=>lessons.find(l=>l.id===key).sections.find(s=>s.range?.ids.includes(id));
+
+test('從跟注 EV 和防守頻率的同一列，網頁及複製文章都查得到正確的行動線與手牌',()=>{
+  const thirties=section('squeeze-inside-nines','sq30-LJ-HJ-BTN-open-calls');
+  const forties=section('squeeze-thirty-five-queen','mid-40-LJ-CO-BTN-raise-open-calls');
+  for(const [slug,html,pairs] of [
+    ['squeeze-inside-nines',figure({},thirties.chart),[
+      ['UTG+1 跟 CO','sq30-UTG+1-HJ-CO-open-calls/TT'],
+      ['LJ 跟 BTN','sq30-LJ-HJ-BTN-open-calls/TT']
+    ]],
+    ['squeeze-thirty-five-queen',comparisonFigure(forties.comparison),[
+      ['SB 對 8.1bb','mid-40-LJ-CO-BTN-raise-SB/KQs'],
+      ['BB 對全下','mid-40-LJ-CO-BTN-jam-BB/KQs']
+    ]]
+  ]){
+    const doc=studyText('/study/lesson/'+slug);
+    for(const [name,spot] of pairs){
+      const path='/study/spot/'+spot;
+      const link=Array.from(html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g))
+        .find(([,url,text])=>text===name);
+      assert.equal(link?.[1],path,name);
+      assert.ok(doc.includes('['+name+'](https://ai-poker-wizard.app'+path+'.md)'),name);
+      assert.ok(studyText(path),path);
+    }
+  }
+});
+
+test('跟注表同一排有四個決策，數字要連到自己的位置、碼量和手牌',()=>{
+  for(const [id,index,pairs] of [
+    ['core-squeeze-last-call',4,[
+      ['TT',0,'course-sq40-UTG-LJ-BTN-jam-open-calls/TT'],
+      ['JJ',2,'course-sq50-UTG-LJ-BTN-jam-open-calls/JJ'],
+      ['QQ',3,'course-sq50-UTG-LJ-HJ-jam-open-calls/QQ']
+    ]],
+    ['squeeze-middle-tens',5,[
+      ['UTG',0,'course-sq50-UTG-HJ-BTN-jam-SB/AKo'],
+      ['UTG+1',1,'course-sq50-UTG+1-HJ-BTN-jam-BB/AKo']
+    ]]
+  ]){
+    const table=lessons.find(l=>l.id===id).sections[index].comparison;
+    const doc=studyText('/study/lesson/'+id);
+    const html=comparisonFigure(table);
+    for(const [hand,column,spot] of pairs){
+      const row=html.split('<th scope="row">'+hand+'</th>')[1].split('</tr>')[0];
+      const cell=row.split('<td ')[column+1].split('</td>')[0];
+      assert.ok(cell.includes('href="/study/spot/'+spot+'"'),spot);
+      assert.ok(doc.includes('](https://ai-poker-wizard.app/study/spot/'+spot+'.md)'),spot);
+    }
+  }
+});
 
 test('50bb CO 拿 AK，BTN 對 4bet 的回應須扣除前序平跟及手上那張 A 或 K',()=>{
   const s=section('core-defence-four-ak','d50-CO-BTN-4');
@@ -445,6 +498,21 @@ test('20bb 的 TT 兩張 T 都會擋到 QTo 及 T9o，加到 7bb 仍能留下各
   for(const h of ['QTo','T9o'])assert.deepEqual(['bc20-C-R3-R7','bc20-C-R3-RAI'].map(id=>handCombos(id,h,'C')),[1.8,0]);
   const body=section('core-bvb-limp-kq','bc20-C-R3').paragraphs.join(' ');
   for(const n of ['QTo','T9o','0.9 組'])assert.ok(body.includes(n),n);
+});
+test('25bb SB 拿 A2s，BB 從加到 5bb 改為 7bb，SB 推回去較常被跟，勝率仍相近',()=>{
+  const ids=[5,7].map(q=>'br-bc25-C-R'+q+'-RAI');
+  const calls=ids.map(id=>opposition(nodes[id],'A2s').find(g=>g.code==='C'));
+  const text=section('core-bvb-limp-kq',ids[0]).paragraphs.join('');
+  const weaker=calls.map(g=>g.kept.filter(k=>['KQo','98s'].includes(k.name)));
+  assert.ok(weaker.flat().every(k=>k.eq>.5));
+  assert.deepEqual(weaker.map((rows,i)=>+(100*rows.reduce((s,k)=>s+k.w,0)/calls[i].weight).toFixed(2)),[11.86,27.25]);
+  assert.deepEqual([5,7].map(size=>gap('bc25-C-R'+size,'A2s','RAI','C')),[.007,-.004]);
+  for(const value of ['12%','27%','0.007bb','0.004bb'])assert.ok(text.includes(value),value);
+  for(const [metric,expected] of [['share',[48.1,59.2]],['eq',[39.3,40.0]]]){
+    const rates=calls.map(g=>+(100*g[metric]).toFixed(1));
+    assert.deepEqual(rates,expected);
+    for(const n of rates)assert.ok(text.includes(n+'%'));
+  }
 });
 test('40bb A9o 補盲再加到 10bb 可以留下 A5s，44 推 6bb 隔離加注則更常被兩張高牌跟',()=>{
   const id='br-c40-SB-C-R3.5';

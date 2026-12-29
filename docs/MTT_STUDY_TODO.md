@@ -1,16 +1,16 @@
-# MTT 學堂待補課題
+# MTT 學堂課題與資料查核
 
 [最新閱讀路徑](handoffs/2026-12-23-mtt-range-path.md) · [原選題核對](#原選題核對) · [資料缺口](#資料缺口) · [上一輪交接](handoffs/2026-12-27-mtt-scope.md)
 
-## 12 月 29 日收尾與接手順序
+## 這一輪補了什麼
 
-**正式站目前是 [#515](https://github.com/a00012025/ai-poker-wizard/pull/515) 的 522 篇。** [#517](https://github.com/a00012025/ai-poker-wizard/pull/517) 已合併到 `main` 的 `c7bca93b`，共 39 篇基礎課和 486 篇進階課。原有 3,022 篇都已歸入課程，保留的 3,008 則獨立牌例不重複計入篇數。以下兩個 PR 尚未合併或上線。手牌抓取已暫停。
+**七章主課 39 篇、進階專題 486 篇，共 525 篇。** 原先 3,022 個網址都保留閱讀入口。另列 3,008 則牌例與 5 篇歷史復盤，合計 3,538 頁。這次把新的比較放回原課，沒有把一個決策拆成一篇。
 
-1. [ ] **先驗 [#518](https://github.com/a00012025/ai-poker-wizard/pull/518) 的部署修正與牌例。** #517 的正式部署在 Cloudflare 測試階段停止，6,825 項測試只有 `bubble-middle.test.mjs` 這一項失敗。原測試只預期 24 個回應，補入桌 8026 後，UTG+1、LJ、HJ 各多一個面對大盲加到 5bb 和面對 15bb 全下的決定。修正後逐筆檢查 30 個回應、底池、位置及跟注成本。連同翻前、ICM、決賽桌、賞金賽、翻牌與轉牌的重播圖、比較對象、底池門檻和用語，末次相關測試 271 項通過。手動抽查 [765 的 K♠️8♠️](https://ai-poker-wizard.app/study/lesson/post-face-bet#part-2)，圖上 BB 棄牌 14%，固定 BTN 的兩張底牌後約 16.5%。
-2. [ ] **在最後一版重跑瀏覽器檢查。** #518 初版檢查 3,538 頁、80,293 個連結目標，無失效連結。截圖中止前完成 2,709 張。這些結果只適用於初版，合併前須重建並核對全站手機和桌面圖、圖表順序及複製文章內容。
-3. [ ] **再整合 [#519](https://github.com/a00012025/ai-poker-wizard/pull/519)。** 這批只包含 64 個已核對的獎金與賞金決策，補回 7,567 格。相關測試 108 項通過。合併前先同步 #518，檢查重疊牌例是否同時保留重播手牌和新的逐手 EV。核對 [決賽桌的大盲](https://ai-poker-wizard.app/study/lesson/ft-last-chip#part-6)、[100bb 賞金桌的 TT](https://ai-poker-wizard.app/study/lesson/core-pko-deep#part-4)。
-4. [ ] **合併後從乾淨的 main 完整測試、部署與驗站。** 依 [部署流程](../.claude/skills/deploy-production/SKILL.md) 執行，確認 [ICM 的 3bet](https://ai-poker-wizard.app/study/lesson/icm-early-threebet)、[碼量覆蓋](https://ai-poker-wizard.app/study/lesson/icm-cover-threebet) 和 [50bb squeeze](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call#part-7) 的 HTML、Markdown、範圍圖與實際部署版本一致。
-5. [ ] **翻前逐手明細另計。** 687 筆中已查到 117 筆。扣掉 #519 的 64 筆，另有 53 筆已取得原解但尚未核對課文，570 筆尚未取得。下次先離線核對這 53 筆的組數、EV、棄牌率與文字，再決定是否恢復查詢。原始快取在原機的 `~/.local/state/apw-study-20261229/partial`，不進 Git。用 `uv run python -m scripts.study_expand_tables --published --cache-dir ~/.local/state/apw-study-20261229/partial` 先試算，不要自動發布。異常的 40bb 解、兩組無法重現的跟注 EV 和 26 份整批報表仍見[資料缺口](#資料缺口)。這些數量不能換算成待寫篇數。
+- [x] [牌局重播與範圍圖](https://github.com/a00012025/ai-poker-wizard/pull/518) 從同一手牌開始。先看 [BTN 拿 K♠️8♠️](https://ai-poker-wizard.app/study/lesson/post-face-bet#part-2)，BB 在 765 上整體棄牌 14%，扣掉 BTN 的兩張底牌後，約有 16.5% 棄牌。
+- [x] [獎金與賞金桌](https://github.com/a00012025/ai-poker-wizard/pull/519) 補回 64 個決策、7,567 格明細。[決賽桌的 KJo 和 KJs](https://ai-poker-wizard.app/study/lesson/ft-last-chip#part-6) 讓大盲棄牌的機會相同，差在被跟注時能分回多少底池。[100bb 賞金桌的 TT](https://ai-poker-wizard.app/study/lesson/core-pko-deep#part-4) 對上大盲整段 3bet 有 59.80% 勝率，對上會跟注全下的範圍只剩 48.89%。
+- [x] [30 至 50bb squeeze](#延伸比較) 多看 50 個決策，補回兩盲、開池者和平跟者在不同順序下的回應。正文有底線的列名或數字可以直接打開該手牌的 13×13 範圍圖和 EV。
+- [x] [25bb 大盲的 99](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-open-stays#part-7) 和 [50bb HJ 的 AQs](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call#part-7) 分開列出原解、獨立試算、哪些判斷兩邊都成立。
+- [x] [單一牌面的翻牌策略](#缺整批報表時可以先讀哪些牌面) 可從 13 組對抗直接進入相同行動的範圍圖。
 
 **12 月 26 日的 4 條草稿線索與 20 個建議題目都已有對應內容。** 下表四個原本優先補強的問題也已寫回正文。若要安排下一批，先從需要驗證的判斷選題。整個解庫沒有固定的逐篇分母，不能拿已完成的題目、收錄的解或牌例數推算還剩幾篇。
 
@@ -27,14 +27,14 @@
 
 ## 延伸比較
 
-以下按位置、碼量列出課文已經比較哪些決策，還有哪幾家先跟注或再加注的情境尚待查核。每列都能延伸原課，無法直接換算成待寫的篇數。
+先確認還有誰能行動，再比較有人跟注前後，自己要補多少、對手還有多少更弱的牌。下面每一列都可以在原課裡換條件核對。
 
-| 主題 | 要固定的條件與下一個問題 |
+| 主題 | 值得一起看的兩個決定 |
 | --- | --- |
-| 30bb squeeze | [CO 和 BTN 的 99，第 3 至 6 節](https://ai-poker-wizard.app/study/lesson/squeeze-inside-nines#part-3)有三個開池位置的逐家跟注表與範圍圖。固定 HJ 平跟，假設全下後前面的人都棄牌，UTG、UTG+1、LJ 開池共 27 個決策已核對。LJ 開池、BTN 推，兩盲棄牌後，LJ 和 HJ 各自面對全下都會棄 AJs。若 LJ 棄牌，HJ 卻會拿約 1.94 組 66 和 3.37 組 88 跟。尚未推算有人先跟注的分支。 |
-| 35、40bb squeeze | [35bb 的 TT、JTs、QJs、KQs，第 2、3 節](https://ai-poker-wizard.app/study/lesson/squeeze-middle-tens#part-2)有兩組位置的範圍圖與 EV 比較。HJ 跟、CO 推，UTG 拿 99 全棄，換 LJ 開池就全跟。[CO 跟、BTN 推，第 6 至 8 節](https://ai-poker-wizard.app/study/lesson/squeeze-thirty-five-queen#part-6)接著比較開池者棄牌後 CO 的 KQs，從全棄變成約 97% 跟。40bb 固定 LJ 開、CO 跟，兩盲棄牌後，LJ 和 CO 各自面對 BTN 加到 8.1bb 都不棄 KQs、AJs，面對全下卻都棄。兩組未逐家核對身後玩家的回應。 |
-| 40、50bb 同花牌 | [UTG 開、LJ 跟，第 3、4 節](https://ai-poker-wizard.app/study/lesson/squeeze-thirty-five-queen#part-3)對照 KQs 的推與平跟。40bb，HJ 拿 KQs 推比平跟少賺 0.003bb。換成 BTN，推反而多賺 0.107bb。50bb 兩個位置都不推。已補 13 個回應，涵蓋 HJ 和 BTN 全下或加注後，UTG 及 UTG 棄牌後 LJ 的決定。40bb 兩家都加到 8bb，50bb 分別加到 9.2bb 和 8.1bb。另看[最後決定的 LJ](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call)。40bb 面對 BTN 推，UTG 的 TT 每次棄牌，輪到 LJ 拿 TT 卻每次跟注。 |
-| 50bb 的 QQ 和 KQs | [HJ 或 CO 平跟，第 6 至 9 節](https://ai-poker-wizard.app/study/lesson/squeeze-middle-tens#part-6)比較 BTN 和 SB 的加注 EV 及對手的範圍。UTG 開、HJ 跟、BTN 推，兩盲棄牌後，UTG 棄 TT，輪到 HJ 的 3.91 組 TT 卻全跟。另補 8 個回應。前四個固定 HJ 平跟、SB 推，比較 UTG、UTG+1 及其棄牌後的 HJ。後四個看 UTG 或 LJ 棄牌後，[CO 面對 BTN 或 SB 推](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call#part-8)的決定。UTG 開池時，CO 拿 AQs 遇到 BTN 推，每次棄牌。換 SB 推，CO 卻有約 83% 跟注。這組只比較開池者先棄牌的分支。沒有用單挑的結果替代多人跟注或後續 4bet。 |
+| 30bb squeeze | [CO 和 BTN 拿 99，誰會用更小的對子跟？](https://ai-poker-wizard.app/study/lesson/squeeze-inside-nines#part-3) 先固定 HJ 平跟，比較 UTG、UTG+1 和 LJ 開池。再看 [LJ 已跟，輪到 HJ](https://ai-poker-wizard.app/study/lesson/squeeze-inside-nines#part-8)。BTN 推，兩盲都棄，HJ 都要補 27.9bb。LJ 從棄牌換成跟注，HJ 需要的勝率從 43.2% 降到 30.2%，拿 99 跟注的 EV 卻從 +2.11bb 降到 −2.98bb。換成 TT，LJ 還能拿幾組 99 跟注？ |
+| 35、40bb squeeze | [35bb，CO 推後誰能拿 TT 跟？](https://ai-poker-wizard.app/study/lesson/squeeze-middle-tens#part-2) 面對 UTG 開池、HJ 平跟，若前面都棄牌，BTN、SB 和 BB 裡只有 BB 跟。再看 [CO 平跟、BTN 推](https://ai-poker-wizard.app/study/lesson/squeeze-thirty-five-queen#part-6)，換成 LJ 開池，兩盲開始拿 99 跟注。到 [40bb，LJ 先跟了](https://ai-poker-wizard.app/study/lesson/squeeze-thirty-five-queen#part-9)，再比較 CO 拿 88 面對 BTN 推和加到 8.1bb。 |
+| 40、50bb 同花牌 | [UTG 開、LJ 跟，HJ 和 BTN 怎麼打 KQs？](https://ai-poker-wizard.app/study/lesson/squeeze-thirty-five-queen#part-3) 在 40bb，HJ 拿 KQs 推比平跟少賺 0.003bb，換成 BTN，推反而多賺 0.107bb。到 [50bb，UTG 4bet](https://ai-poker-wizard.app/study/lesson/squeeze-thirty-five-queen#part-11)，BTN 拿 KQs 對 16bb 和全下各有約三成勝率，卻只跟 16bb。再看 [UTG 只跟，輪回 LJ](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call#part-4)，比較 AQo 面對兩種 squeeze 尺寸的跟注 EV。 |
+| 50bb 的 QQ、AKo 和 AQs | [HJ 平跟，BTN 拿 QQ](https://ai-poker-wizard.app/study/lesson/squeeze-middle-tens#part-6)，把開池者從 UTG 換成 UTG+1，兩盲開始拿 AKo 跟注。再換成 [CO 平跟，BTN 或 SB 推](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call#part-8)。UTG 棄牌，CO 的 AQs 對 BTN 每次棄牌，對 SB 約 83% 跟注。[開池者也跟了](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call#part-9)，HJ 或 CO 在這八個三人底池只拿 JJ 和 QQ 跟，連 AKo 都棄牌。 |
 | 泡沫前其他位置對 BB | 從 [CO 對 BB](https://ai-poker-wizard.app/study/lesson/cutoff-even-five)回到 UTG 至 HJ。先固定[全桌 30bb，比較同價的 3bet](https://ai-poker-wizard.app/study/lesson/icm-early-threebet)，再看[同樣 8bb，LJ、HJ 的跟注範圍](https://ai-poker-wizard.app/study/lesson/icm-cover-threebet)。後者要分清楚輸給 BB 會被淘汰，還是能剩下 4bb。 |
 
 ## 已補進原課的對照
@@ -55,13 +55,13 @@
 
 ## 資料缺口
 
-- [ ] **40bb CO 開池，SB 3bet 到 8.6bb，輪到 BB。** [第三家面對 3bet](https://ai-poker-wizard.app/study/lesson/cold-raise-price) 的決策 `br-d40-CO-SB-2-R8.6` 共有 12 種手牌的權重大於 1。A9s 恰好是 1.01，另外 11 種超過[重播檢查](../src/study/published_details.py)的容許上限 1.01，包括 ATs 1.435 和 AA 1.28。全範圍的權重加總相當於 1,333.21 組，已超過實際可能的 1,326 組。保留已核對的 45 格，另外 124 格只有概略頻率，沒有可核對的 EV。12 月 29 日用相同參數重查，異常仍在。等來源修正後再獨立驗證。名稱最後多一個 `-F` 的資料已輪回 CO，不能拿來補 BB。
+- [x] **40bb CO 開池，SB 3bet 到 8.6bb，輪到 BB。** [第三家面對 3bet](https://ai-poker-wizard.app/study/lesson/cold-raise-price) 的大盲已從 45 格補到 169 格。兩次原解逐手核對，行動頻率及 EV 一致。12 種有跟注的牌權重都超過實際組數，AA 甚至有 7.68 組。加總得到 1,333.21 組，超過兩張底牌的 1,326 種組合。因此保留原解的行動和 EV，在範圍圖與 Markdown 標明限制，停用依賴這批權重的組數、扣牌及勝率推算。[重播檢查](../src/study/published_details.py) 仍會拒絕整筆異常權重。重新核對時用 `br-d40-CO-SB-2-R8.6`，大盲棄牌後才輪到 CO。
 
-- [ ] **翻前手牌明細（#517 合併時的基準）。** 原清單有 702 筆已收錄相同行動線，其中 15 筆翻後已核對到顯示門檻。687 筆翻前有整體策略及 13×13 範圍（381 筆獎金與賞金桌、306 筆翻前行動），尚有 51,619 格可補精確頻率與各行動 EV。這些格子在補齊前只顯示估計，沒有明細不等於棄牌。
-- [ ] **原清單的 154 筆後續回應都已查過，9 筆沒有精確解。** 先前核對的 70 筆包括 68 筆 30 到 50bb squeeze，另有 50bb 的 BTN 回應 LJ 全下、100bb PKO 的 BB 回應 BTN 全下。這次查的是 UTG 到 HJ 開池，遇到 BB 3bet 或全下的 84 筆。70 筆加入公開範圍表。其餘 14 筆的 BB 全下率都低於 0.01%，其中 5 筆取得精確解，僅用來查核。最後 9 筆收到警告或替代解，BB 原本用這條線的頻率最高只有 0.0003%，工具不提供這些選項。另核對 BB 3bet 後遇到 4bet 的 14 筆回應，以及剩 152 人、SB 只剩 10bb 時的 7 筆回應。這 21 筆都取得精確解，獨立計數。
-- [ ] **保留 99 尚未解釋的 EV 差異。** [25bb 大盲拿 88 和 99](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-open-stays#part-4) 已補入 UTG 只有約 0.024 組的 77，無論大盲跟注或棄牌都有下一步。獨立發牌試算也支持 88 更適合跟注，但 99 算出約 +0.016bb，原解卻是 −0.077bb。漏掉 UTG 的 77、忽略前面玩家的棄牌或只改跟注成本，都無法同時重現 88 與 99 的 EV。保留兩種結果，現有資料還不能判定原因。
-- [ ] **50bb，HJ 拿 AQs 跟注小盲全下。** [小盲都推三組 KQs](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call#part-7)。UTG 改成 UTG+1 開池，跟注相對棄牌從 −0.092bb 變成 +0.253bb，單看小盲的牌，勝率估計卻從 46.0% 降到 44.9%。固定 HJ 的 A♠️Q♠️，按六家棄牌玩家各自的行動範圍發牌，每桌 450 萬次，仍約 46.2% 和 45.0%。兩桌的大盲都只跟 JJ 以上和 AK。模擬得到的跟注 EV 約 +0.44bb 和 −0.78bb，方向和原解相反。已核對底池、價格及各家當下的選擇，差異仍無法歸因。
-- [ ] **整批翻牌報表另追。** 原 330 份都已核對，另查 28 份。35bb 和 60bb 的單加注底池、40bb HJ 對 BB 的 4bet 底池仍有 13 組對抗共 26 份拿不到整批結果。13 組都有單牌面解，見[各組可讀的牌例](#缺整批報表時可以先讀哪些牌面)。[報表編號與位置](handoffs/2026-12-27-mtt-scope.md#報表查核結果)及[單一決策去重方式](handoffs/2026-12-27-mtt-scope.md#單一決策查詢去重)分開記錄。
+- [ ] **翻前手牌明細。** 以 #517 為基準的 702 筆中，15 筆翻後已核對到顯示門檻。其餘 687 筆翻前有 51,619 格待補逐手策略及行動 EV。已核對 132 筆、9,362 格，包含 #519 的 64 筆、7,567 格，以及盲戰與深碼等 68 筆、1,795 格。尚有 238 筆翻前行動、317 筆獎金與賞金桌，共 42,257 格。40bb 大盲的 124 格及延伸比較新增的 50 個決策另外計算。
+- [x] **原清單的 154 個回應。** 68 個 squeeze 與 2 個獎金相關回應都能核對。另有 84 個是 UTG 到 HJ 開池後面對 BB 的回應，其中 70 個加入範圍圖。剩下 14 個決策裡，BB 全下的頻率都不到 0.01%。其中 5 個只用來核對，另外 9 個在 12 月 30 日重查時全都收到警告，BB 全下頻率最高也只有 0.0003%。不拿替代解推論跟注範圍。額外核對的 14 個 BB 面對 4bet、7 個剩 152 人小盲 10bb 的回應都有精確解。
+- [x] **25bb 大盲跟注 99。** [把 UTG 的牌分開](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-open-stays#part-7)。UTG 棄其他手牌時，BB 拿 99 跟注平均賺約 0.92bb。UTG 剛好棄掉另兩張 9，則虧約 7.95bb。把這種情況和 UTG 拿 AA 跟注都算進去，獨立試算仍是 +0.016bb，原解是 −0.077bb。補入低頻的 77、考慮先前的棄牌或調整跟注成本，都無法同時重現 88 和 99 的 EV。兩種算法都支持 88 更適合跟注，99 的正負仍有分歧。
+- [x] **50bb HJ 拿 AQs 跟注小盲全下。** [固定 HJ，換 UTG 或 UTG+1 開池](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call#part-7)。兩桌 77 個比較中，只看小盲範圍有 6 次判斷和原解相反，都是 77、88、99 或 AQs，原解跟注與棄牌最多差 0.305bb。再把六家棄牌範圍算進去，AQs 跟注的估計值仍約 +0.44bb 和 −0.78bb，原解是 −0.092bb 和 +0.253bb。這個反轉仍無法歸因。兩桌都能驗證，AQs 比 AQo 多約 3bb 的跟注價值。
+- [x] **整批翻牌報表已重查。** 原 330 份都已核對，另查 28 份。12 月 30 日再查缺少的 26 份，每份間隔至少 120 秒，全部回傳 HTTP 204，沒有報表內容，沒有遇到 429。涉及 35bb 和 60bb 的單加注底池，以及 40bb HJ 對 BB 的 4bet 底池。13 組對抗都有[單一牌面解](#缺整批報表時可以先讀哪些牌面)，不能由此推算所有翻牌的平均頻率。等解庫更新，再按[報表編號與位置](handoffs/2026-12-27-mtt-scope.md#報表查核結果)核對。另見[單一決策去重方式](handoffs/2026-12-27-mtt-scope.md#單一決策查詢去重)。
 
 ### 缺整批報表時可以先讀哪些牌面
 
@@ -77,10 +77,10 @@
 | 289–290 | 35bb SRP LJ 對 HJ | Q❤️T🔷4❤️ | [過牌後的 A5s](https://ai-poker-wizard.app/study/lesson/middle-flat-five) · [主文 §5](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-5) | LJ 過牌，HJ 拿 A♠️5♠️ 有 87.4% 下注。把跟注位置換到 BTN，這手只打 4.9%。兩個位置的整體下注率只差 4.5 個百分點。 |
 | 297–298 | 35bb SRP LJ 對 CO | Q❤️T🔷4❤️ | [面對 1.4bb 的 76s](https://ai-poker-wizard.app/study/lesson/middle-flat-two-backdoors) · [主文 §3](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-3) | LJ 打 1.4bb，CO 拿 7🔷6🔷 有 61.9% 加注。換到 BTN 只加注 5.5%，多數棄牌。 |
 | 305–306 | 35bb SRP LJ 對 SB | Q❤️T🔷4❤️ | [暗三條拿價值](https://ai-poker-wizard.app/study/lesson/same-board-fourth-queen) · [主文 §7](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-7) | SB 過牌，LJ 拿 Q♠️Q☘️ 有 18.8% 過牌。換成 Q♠️Q🔷 只過牌 2.6%，也讓 SB 有機會拿到 Q☘️T☘️ 兩對。 |
-| 61–62 | 35bb SRP HJ 對 BTN | Q❤️T🔷4❤️ | [兩種紅心聽牌](https://ai-poker-wizard.app/study/lesson/same-board-two-big-hearts) · [主文 §1](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-1) | HJ 過牌，BTN 拿 A❤️K❤️ 有 86.8% 跟著過。K❤️J❤️ 多了雙頭順聽牌，只有 2.7% 過牌。 |
+| 61–62 | 35bb SRP HJ 對 BTN | Q❤️T🔷4❤️ | [兩種紅心聽牌](https://ai-poker-wizard.app/study/lesson/same-board-two-big-hearts) · [主文 §5](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-5) | HJ 過牌，BTN 拿 A❤️K❤️ 有 86.8% 跟著過。K❤️J❤️ 多了雙頭順聽牌，只有 2.7% 過牌。 |
 | 93–94 | 35bb SRP HJ 對 SB | Q❤️T🔷4❤️ | [兩對要不要加注](https://ai-poker-wizard.app/study/lesson/same-board-one-royal) · [主文 §7](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-7) | HJ 打 2.1bb，SB 拿 Q♠️T☘️ 有 90.7% 加到 7.95bb。換成 Q♠️T❤️，跟注占 83.1%。 |
 | 313–314 | 35bb SRP HJ 對 CO | Q❤️T🔷4❤️ | [平跟 AA 後全下](https://ai-poker-wizard.app/study/lesson/middle-flat-shoving-aces) · [主文 §2](https://ai-poker-wizard.app/study/lesson/middle-flat-five-raises#part-2) | HJ 打 3.8bb，CO 只有 0.77% 全下。固定 CO 拿 A🔷A☘️，這手卻有 75.9% 全下。 |
-| 73–74 | 60bb SRP CO 對 BTN | A❤️J🔷8☘️ | [頂對與暗三條](https://ai-poker-wizard.app/study/lesson/same-board-fifth-club) · [主文 §6](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-6) | CO 過牌，BTN 打 5.9bb。CO 的 A♠️K❤️ 幾乎每次都加注，8♠️8❤️ 卻有 75.7% 跟注。 |
+| 73–74 | 60bb SRP CO 對 BTN | A❤️J🔷8☘️ | [頂對與暗三條](https://ai-poker-wizard.app/study/lesson/same-board-fifth-club) · [主文 §6](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-6) | CO 過牌，BTN 打 5.9bb。CO 的 A♠️K❤️ 幾乎每次都加注，8♠️8🔷 卻有 69.2% 跟注。 |
 | 105–106 | 60bb SRP CO 對 SB | A❤️J🔷8☘️ | [小盲防守大注](https://ai-poker-wizard.app/study/lesson/same-board-three-black-hands) · [主文 §6](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-6) | CO 打 5.5bb，SB 的 T♠️9♠️、K♠️Q♠️ 都有超過 98% 跟注，4♠️4☘️ 則每次都棄牌。 |
 | 325–326 | 60bb SRP BTN 對 SB | A❤️J🔷8☘️ | [小盲領打](https://ai-poker-wizard.app/study/lesson/same-board-lead-nine) · [主文 §6](https://ai-poker-wizard.app/study/lesson/same-board-two-more-queens#part-6) | SB 拿 T❤️9❤️，對 BTN 有 29.5% 領打 2.2bb，對 CO 每次都先過牌。整體領打率分別是 4.17% 和 0.02%。 |
 | 203–204 | 40bb 4bet HJ 對 BB | K❤️T❤️T🔷 | [罕見的 4bet 範圍](https://ai-poker-wizard.app/study/lesson/same-board-fold-a-boat) · [主文 §6](https://ai-poker-wizard.app/study/lesson/sb-four-ace-ten#part-6) | HJ 4bet 到 17bb，被 BB 跟注。這條線的 HJ 在 K❤️T❤️T🔷 只留下 KK，三組合計約 0.15 組。BB 拿 K🔷T☘️ 已經是葫蘆，面對 3.55bb 仍棄牌。 |

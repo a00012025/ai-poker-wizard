@@ -54,7 +54,7 @@ test('TT stops shoving even as the two joint ranges hold fewer overpairs against
   assert.deepEqual(figures[1],[14.73,13.1,11.21,15.83,13.75,10.44]);
   assert.deepEqual(figures[2],[0.181,0.344,0.763,-0.724,-0.438,-0.089]);
   assert.deepEqual(figures[3],[0.181,0.342,0.759,-0.002,0.008,0.007]);
-  assert.deepEqual(figures[4],[33.7,40.16,57.01]);
+  assert.deepEqual(figures[4],[35.89,56.16,41.3,58.21]);
   assert.deepEqual(figures[5],[77.5,90.5,74,37,36,69.8]);
   assert.deepEqual(figures[6],[1.707,1.708,1.707]);
 });
@@ -73,7 +73,7 @@ test('QQ can raise more against fewer premiums while KQs shoves every combo',()=
   assert.deepEqual(figures[1],[-0.135,-0.225,0,-0.242]);
   assert.deepEqual(figures[2],[18.25,15.91,18.87,16.23]);
   assert.deepEqual(figures[3],[21.73,19.46,22.37,19.83]);
-  assert.deepEqual(figures[4],[40.24,47.39,48.39]);
+  assert.deepEqual(figures[4],[42.43,42.43,47.39,73.09,47.39,47.39,47.39,75.01]);
   assert.deepEqual(figures[5],[100,100,29.6,100]);
 });
 test('J9s has lower raw equity but a better flat and more open-ended straight draws on T82',()=>{
@@ -101,7 +101,7 @@ test('JTs can shove after LJ opens 35bb but abandons the shove at 40bb with the 
   assert.deepEqual(figures[0],[0,0,40.5,0,0,0]);
   assert.deepEqual(figures[1],[24,21.18,17.48,25.18,21.98,18.91]);
   assert.deepEqual(figures[2],[-0.352,-0.112,-0.001,-0.676,-0.393,-0.051]);
-  assert.deepEqual(figures[3],[65.8,68.36]);
+  assert.deepEqual(figures[3],[58.78,36.46,63.37,43.53]);
   assert.deepEqual(figures[4],[0.001,0.002,0.003,0.002,0.003,0.079]);
   assert.deepEqual(figures[5],[81,4,0,100,84.2,23.5]);
   assert.deepEqual(figures[6],[.615,.681,.896,.894]);
@@ -117,7 +117,7 @@ test('Q9s frequently reraises despite near-indifference and a better kicker stay
   assert.deepEqual(figures[6],[-.001,-.001,-.667,.238,.236,.128]);
 });
 
-test('50bb BTN 的 QQ，UTG 跟注全下只到 JJ，放入 AQs 會高估勝率。HJ 收尾可以跟 TT',()=>{
+test('50bb BTN 的 QQ，UTG 跟注全下只到 JJ 並棄掉 AQs。HJ 收尾可以跟 TT',()=>{
   const controls=lessonStudy(articleById.get('squeeze-middle-queens').lesson).controls;
   const opener='mid-50-UTG-HJ-BTN-jam',flat=opener+'-F';
   assert.ok(controls.nodeIds.includes(opener)&&controls.nodeIds.includes(flat));

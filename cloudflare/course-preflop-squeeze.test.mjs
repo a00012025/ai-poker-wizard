@@ -4,6 +4,7 @@ import {quarterSqueeze} from './study/course/preflop/quarter-squeeze.js';
 import {fieldSqueeze} from './study/course/preflop/field-squeeze.js';
 import {rangeData} from './study/course/range-data.js';
 import nodes from './study/data.js';
+import {versus} from './study/content/core/defence-ranges.js';
 
 const section=(id,key,hand)=>{
   const part=fieldSqueeze.find(l=>l.id===id).sections
@@ -125,6 +126,24 @@ test('25bb HJ 平跟再推，區分 BB 的 99 與 UTG 的 77，後者兩次跟�
   ]);
   const [,single,,three]=atOpen.chart.rows;
   assert.deepEqual([single[1],three[1]],[29.95,20.25]);
+});
+
+test('25bb，UTG 棄掉同點數的口袋對、棄其他牌或拿 AA 跟注時，大盲的損益要依機率加權',()=>{
+  const lesson=quarterSqueeze.find(l=>l.id==='squeeze-quarter-open-stays');
+  const part=lesson.sections.find(s=>s.chart?.rows.some(([name])=>name.includes('棄 99')));
+  assert.ok(part,'大盲 99 應區分 UTG 棄掉 99 和棄其他牌的損益');
+  const id='sq25-BB-R8.1-UTG-C-RAI',reply=nodes[id+'-C'];
+  assert.deepEqual(Object.keys(reply.hands).filter(h=>reply.hands[h].freq[1]>0),['AA']);
+  const {rows,unit}=part.chart;
+  assert.equal(unit,'bb');
+  // Independent 512M deal check. Order by UTG's action, then BB's pair.
+  assert.deepEqual(rows.map(([,v])=>v),[.766,.762,-.021,-.136,-.529,-.61]);
+  const net=['88','99'].map(h=>rows.filter(([label])=>label.startsWith(h))
+    .reduce((sum,[,value])=>sum+value,0));
+  assert.deepEqual(net.map(v=>+v.toFixed(3)),[.216,.016]);
+  const [fold,call]=nodes[id].hands['99'].ev;
+  assert.equal(+(call-fold).toFixed(3),-.077);
+  assert.ok(net[1]>0&&call<fold);
 });
 
 test('LJ 與 HJ 的 KQs、88 面對 BTN squeeze 全下，兩家的棄牌 EV 都要先扣除',()=>{
@@ -334,10 +353,26 @@ test('50bb 小盲兩次都推 KQs，HJ 拿 AQs 的單挑勝率估計和跟注 EV
       ['AA','AKo','AKs','JJ','KK','QQ']);
   }
   assert.deepEqual(comparison.rows.map(([,v])=>v.map(x=>+(100*x).toFixed(1))),[[46,44.9],[3,100]]);
-  assert.deepEqual(chart.rows.map(([,v])=>v),[-.092,.253]);
+  assert.deepEqual(hj.map(n=>Object.keys(n.hands).length),[39,38]);
+  const disagreements=hj.map((n,i)=>{
+    const call=n.depth-2.3;
+    const reversals={};
+    for(const [key,hand] of Object.entries(n.hands)){
+      const estimate=versus(range.ids[i],key,'RAI').eq*(n.pot+call)-call;
+      const gain=hand.ev[1]-hand.ev[0];
+      if(estimate*gain<0)reversals[key]=+gain.toFixed(3);
+    }
+    return reversals;
+  });
+  assert.deepEqual(disagreements,[{77:.031,99:.305,AQs:-.092},{88:.009,99:.246,AQs:.253}]);
+  assert.deepEqual(chart.rows.map(([,v])=>v),[8.122,9.494,-.092,.253,-3.281,-3.04]);
   for(const [i,n] of hj.entries()){
-    const hand=n.hands.AQs;
-    assert.equal(chart.rows[i][1],+(hand.ev[1]-hand.ev[0]).toFixed(3));
     assert.equal(n.pot,56.6);
+    for(const [j,key] of ['AKo','AQs','AQo'].entries()){
+      const hand=n.hands[key];
+      const [label,delta]=chart.rows[2*j+i];
+      assert.ok(label.includes(key)&&hand.reach>0);
+      assert.equal(delta,+(hand.ev[1]-hand.ev[0]).toFixed(3));
+    }
   }
 });

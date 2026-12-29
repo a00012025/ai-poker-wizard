@@ -84,13 +84,30 @@ test('after the 8bb BB isolates to 3.5bb the better of calling or jamming J4o st
   assert.ok(lesson('limp-eight-price').sections[4].paragraphs.some(p=>p.includes(pct+'%')&&p.includes('棄牌')));
 });
 
-test('25bb 73o and 62o folds against A2s use the approximate grid rather than individual replies',()=>{
+test('25bb 73o and 62o fold to the entire limp jam range, but surrender different equity against A2s',()=>{
   const id='br-bc25-C-R7-RAI',group=versus(id,'A2s','F');
   const hands=['73o','62o'];
-  assert.ok(hands.every(h=>!nodes[id].hands[h]));
+  assert.deepEqual(hands.map(h=>nodes[id].hands[h].freq),[[1,0],[1,0]]);
+  assert.deepEqual(hands.map(h=>nodes[id].hands[h].ev),[[0,-3.233],[0,-3.957]]);
   assert.deepEqual(hands.map(h=>+group.kept.find(k=>k.name===h).w.toFixed(2)),[1.08,.9]);
   const section=lesson('limp-suited-wheel').sections[2];
-  assert.match(section.chart.insight,/範圍圖|概算|概略/);
+  assert.deepEqual(rows('limp-suited-wheel',2),[35.74,32.89,32.88]);
+  assert.doesNotMatch([...section.paragraphs,section.chart.insight].join(' '),/概算|概略|缺少逐手/);
+  for(const h of hands){
+    const r=group.kept.find(k=>k.name===h);
+    const loss=(-nodes[id].hands[h].ev[1]).toFixed(2);
+    assert.ok(section.paragraphs.some(p=>p.includes(h)&&p.includes(loss+'bb')&&p.includes((100*(1-r.eq)).toFixed(1)+'%')));
+  }
+});
+
+test('40bb BB calls the limp jam more often after 6bb but 44 faces fewer pairs among those calls',()=>{
+  const groups=[3.5,6].map(size=>versus('br-c40-SB-C-R'+size+'-RAI','44','C'));
+  const pairs=groups.map(g=>g.kept.filter(r=>r.name.length===2).reduce((s,r)=>s+r.w,0)/g.weight);
+  assert.deepEqual(pairs.map(percent),[41.56,24.62]);
+  assert.deepEqual(rows('limp-fours-size',1),[26.81,43.05,38.2,44.07]);
+  const {paragraphs,chart}=lesson('limp-fours-size').sections[1];
+  assert.doesNotMatch(chart.insight,/範圍圖近似|概略/);
+  for(const pair of pairs)assert.ok(paragraphs.join('').includes((100*pair).toFixed(1)+'%'));
 });
 
 test('50bb ATo in BB faces a smaller share of reraises to 10bb than to 15bb',()=>{

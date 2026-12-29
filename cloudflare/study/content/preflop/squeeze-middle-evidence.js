@@ -1,7 +1,7 @@
 import nodes from '../../data.js';
-import {handClass,classes} from '../../hand-classes.js';
+import {handClass} from '../../hand-classes.js';
 import {gap,handEV} from '../../frequency.js';
-import {versus,equityWithout,percent} from '../core/defence-ranges.js';
+import {versus,percent} from '../core/defence-ranges.js';
 import {holdingShares,premiumAtTable} from './joint-folds.js';
 import {withSqueezeStudy} from './field-squeeze-evidence.js';
 
@@ -36,10 +36,15 @@ export const actions=(id,h)=>['C',raise(id),'RAI'].map((a,i)=>[
 export const either=(id,cards,hands)=>percent(holdingShares(nodes[id].parent,cards,h=>hands.includes(h)).either);
 export const premium=(id,hero,behind)=>percent(premiumAtTable(nodes[id].parent,hero,behind));
 
-// Compare to a subset of the actual opening range alone, never a presumed response.
-export function againstOpen(id,h,subset){
+export function againstOpen(id,h){
   const flat=nodes[nodes[id].parent];
   const action=flat.line[0].split('-').find(c=>c.startsWith('R'));
-  const range=versus(flat.parent,h,action);
-  return subset?equityWithout(range,classes.filter(x=>!subset.includes(x))):percent(range.eq);
+  return percent(versus(flat.parent,h,action).eq);
 }
+
+// HJ flats and BTN shoves 50bb. Each seat is first to call after the intervening folds.
+export const buttonJamFifty=['UTG','UTG+1'].map(open=>{
+  const blind='course-sq50-'+open+'-HJ-BTN-jam-';
+  const opener='mid-50-'+open+'-HJ-BTN-jam';
+  return {open,ids:[blind+'SB',blind+'BB',opener,opener+'-F']};
+});

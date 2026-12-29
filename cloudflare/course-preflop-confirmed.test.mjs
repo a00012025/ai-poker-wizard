@@ -55,15 +55,17 @@ test('22bb 面對 BTN open jam 的試算用全範圍，另列 A4s 與 A5s 兩種
   assert.ok(prices.paragraphs.every(line=>!line.includes('46.2%')));
 });
 
-test('40bb CO 開、SB 3bet，異常權重和近似手牌不能用來推論 BB 的實際組數',()=>{
+test('40bb CO 開、SB 3bet，原解的逐手 EV 與不可信的 BB 組數分開說明',()=>{
   const key='cold-raise-price',p=passage(key),old=articleById.get(exampleId(key)).lesson;
   const n=nodes[old.nodeIds[0]];
   assert.equal(n.actor,'BB');
   assert.deepEqual([n.hands.A4s.reach,n.hands.AQo.reach,n.hands.ATs.reach],[4,12,5.74]);
-  assert.deepEqual([Object.keys(n.hands).length,n.hands.QTs],[45,undefined]);
+  assert.equal(Object.keys(n.hands).length,169);
+  assert.equal(n.hands.QTs.reach,4.08);
   assert.ok(p.paragraphs.some(t=>t.includes('A4s')&&t.includes('權重')));
   const note=old.sections[0].chart.insight;
-  for(const token of ['ATs','5.74','45','124','EV'])assert.ok(note.includes(token),token);
+  for(const token of ['ATs','5.74','169','原解','EV'])assert.ok(note.includes(token),token);
+  assert.doesNotMatch(note,/45 格|124 格|概略頻率/);
 });
 
 test('HJ 只加到 13bb 之後，CO 推 40bb 能向小對子拿價值，ATo 和 KQo 會棄牌',()=>{

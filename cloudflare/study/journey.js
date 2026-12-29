@@ -215,7 +215,7 @@ function branchList(id,pick){
 function strategy(n,key,pick){
   const rows=strategyRows(n,key);
   const {peer,tip}=lesson(n,key);
-  const note=thinRange(n);
+  const note=thinRange(n)+weightNote(n)+weightNote(n,key);
   const selected=rows[pick];
   const mix=x=>`<span><i aria-hidden="true" style="--amount:${x*100}%"></i>${rate(x)}</span>`;
   return `<div class="tree-heading">

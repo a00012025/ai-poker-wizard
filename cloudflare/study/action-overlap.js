@@ -1,4 +1,4 @@
-import {classes,classSize,handFrequency} from './hand-classes.js';
+import {classes,classSize,handFrequency,excessWeight} from './hand-classes.js';
 import {actionKind} from './strategy-profile.js';
 
 // Only compare the first voluntary action outside the blinds. A 3bet or
@@ -13,7 +13,7 @@ function unopened(node){
 function actionWeights(node,kind){
   const {mass,hands,actions}=node??{};
   if(!Array.isArray(mass)||mass.length!==classes.length||!hands||!Array.isArray(actions))return null;
-  if(kind==='open'&&!unopened(node))return null;
+  if((kind==='open'&&!unopened(node))||excessWeight(node))return null;
   const selected=actions.map(a=>kind==='open'?a.code.startsWith('R'):actionKind(a)===kind);
   if(!selected.includes(true))return null;
 

@@ -10,45 +10,54 @@ const reply=cutoff.bb+'-jam',choices=['55','KQs','AQo','AKo'];
 const called=h=>versus(reply,h,'C');
 
 export const bubbleJack=opening('bubble-jack','QsJd',field,['泡沫','20bb','200 人賽','KTo','KJs'],{
-  title:'200 人賽剩 33 人，QJo 比 KTo 先進開池範圍？',
-  intro:'一般獎金賽，200 人剩 33 人，進入泡沫期。這桌八家各有 20bb。你在 UTG 拿 Q♠️J🔷，可以開到 2bb，也可以直接推 20bb。',
-  question:'棄到哪一個位置，QJo 才有一半以上會開？換成 K♠️T🔷，多一張 K 能擋住 KK，會更早開始開嗎？',
-  feedback:'QJo 到 LJ 已開八成多，KTo 卻只開一成多。把這兩手放回 20bb 的同一份解，會發現身後人數減少，大盲用來施壓的高牌也在換。',
+  title:'200 人賽剩 33 人，QJo 為什麼比 KTo 早一個位置開池？',
+  intro:'泡沫期，八人桌，對稱碼量 20bb。你在 UTG 拿 Q♠️J🔷，這手牌每次都棄。前面兩家棄牌，換你在 LJ 拿到同一手牌，開池頻率已經超過八成。K♠️T🔷 能擋掉部分 KK 和 AK，在 LJ 卻只開一成多。差在哪裡？',
+  question:'如果只能記一個位置，LJ 的 QJo 和 KTo 要怎麼分？',
+  feedback:'先看大盲用什麼牌跟注和 3bet，再比較兩手牌開池和棄牌的 EV 差距。',
   sections:[
-    {title:'從七個人還能反擊，走到只剩四個',paragraphs:[
-      '前四個位置都有 20bb，開 2bb 後還有 18bb。大家一樣深，誰和你單挑打光，都有機會淘汰你。你從 UTG 換到 HJ，改變的是已有三家棄牌。',
-      '這四個位置都幾乎不用直接推，主要比較開小注和棄。UTG 開 15.98%，到 HJ 開 20.35%。多出來約 4.37%，若按 1,326 組粗估，約多 58 組。'
-    ],chart:chart('各自棄到前四個位置，先開到 2bb 的比例',()=>across(field,x=>frequency(x)),
-      '這是已經輪到你時的開池頻率。牌局還沒開始前，能不能一路棄到 HJ 是另一件事。','raise')},
-    {title:'十二組 QJo，先從哪一家進來？',paragraphs:[
-      'UTG 拿 QJo 每次都棄。UTG+1 開 31.51%，相當於約 3.78 組。LJ 已開 82.87%，約 9.94 組。到了 HJ 才十二組全開。',
-      '若只剩大盲跟，你拿 Q♠️J🔷，翻牌 T❤️9☘️8🔷，已經是 Q 高順。換 K♠️T🔷 就只有一對 T。兩手牌能贏大底池的方式本來就不同。'
-    ],chart:chart('把範圍縮到 QJo，開到 2bb 的比例',()=>across(field,x=>frequency(x,'QJo')),
-      '從 UTG+1 移到 LJ，光是 QJo 就增加超過六組。','raise')},
-    {title:'隔兩個點數的 KTo，還差一個座位',paragraphs:[
-      'KTo 在 LJ 只有 13.43% 開，到了 HJ 卻有 98.45%。同一張 K 能擋掉三組 KK，這件事從 UTG 開始就成立，開池次數仍然差很遠。',
-      '反過來，翻牌若是 K❤️7☘️2🔷，KTo 確實能中頂對。大盲拿 K🔷Q☘️ 卻會贏你踢腳。這四個位置開到 2bb，大盲拿 KQo 都是每次跟注。'
-    ],chart:chart('同樣的前四個位置，KTo 開 2bb 的比例',()=>across(field,x=>frequency(x,'KTo')),
-      'UTG+1 那一格只有 0.01%。實戰不用為這一點頻率指定要開哪個花色。','raise')},
-    {title:'大盲有 KJs，遇到誰最常推？',paragraphs:[
-      '你開 2bb，假設中間的人都棄到大盲。大盲拿 KJs 面對 UTG 時有 92.98% 推，面對 LJ 降到 0.01%，對 HJ 就每次平跟。四桌他都還能加到 6bb。',
-      '你拿 Q♠️J🔷，少一組 K🔷J🔷。改拿 K♠️T🔷，少一組 K♠️J♠️。兩手都只剩三組 KJs 能發給大盲，卻因為你從不同位置開池，會遇到很不同的打法。'
-    ],chart:chart('大盲拿 KJs，面對 2bb 直接推 20bb 的比例',()=>across(field,x=>rate(x.bb,'RAI','KJs')),
-      'UTG 本來不開 QJo。這一列是大盲對 UTG 整個開池範圍的反應，沒有假設他看得到你的牌。','jam')},
-    {title:'QJs 也在 UTG 推最多嗎？',paragraphs:[
-      '換 QJs，面對 UTG 有 58.29% 推。面對 UTG+1 反而多到 64.59%，到 LJ 才掉到 2.68%。這兩手高牌的推牌比例沒有完全同步。',
-      '大盲整體推牌則分別是 4.79%、4.99%、4.75%、4.51%。總量幾乎沒變，並不代表每手牌都差不多。前面 CO、BTN 和小盲的反應，也還沒算在內。'
-    ],chart:chart('大盲改拿 QJs，面對各位置開池直接全下的比例',()=>across(field,x=>rate(x.bb,'RAI','QJs')),
-      'QJo 能同時擋住 Q 和 J，但兩張不同花，四組 QJs 仍然有兩組能發給對方。','jam')},
-    {title:'回到 UTG，差一個花色比差一個點數重要嗎？',paragraphs:[
-      'UTG 拿 QJo 開池比棄少 0.00095，換成 KTo 少 0.01317。兩手都不開，偶爾誤開 KTo 的損失大得多。',
-      '若把 J🔷 換成 J♠️，QJs 每次都開，比棄多 0.02791。即使是牌面較大的 KJo，雖然也每次開，收益差仍然比較小。'
-    ],chart:chart('剩 33 人，UTG 各拿四手高牌開 2bb 減棄牌的 EV',()=>byHand(['QJo','KTo','QJs','KJo'],h=>difference(field[0],h)),
-      '這是 200 人賽泡沫期的獎金解，保留各動作的 GTOW EV，不能把數值當作幾個大盲。','raise',prize)}
+    {title:'從 UTG 到 HJ，多開的 58 組是哪些牌？',paragraphs:[
+      'UTG 開池，後面七家都還沒行動。換成 HJ，只剩 CO、BTN 和兩盲。每個人都有 20bb，誰跟你打光都可能讓你出局，差別在於還有幾家有機會拿到強牌。',
+      '這四個位置都沒有 open jam，只要比較最小加注和棄牌。UTG 約開 16%，HJ 約開 20.4%。用 1,326 組起手牌估算，兩個位置相差約 58 組。光是 QJo，就占了其中 12 組。'
+    ],chart:chart('前面都棄牌，輪到各位置時開到 2bb 的頻率',()=>across(field,x=>frequency(x)),
+      '每往後一個位置，開池範圍都多了一些牌。同一類牌也可能分好幾個位置才加進來。','raise')},
+    {title:'同樣是不同花大牌，先看 QJo',paragraphs:[
+      'UTG 不開 QJo。往後一個位置，UTG+1 開 31.51%，約 3.78 組。到了 LJ，82.87% 相當於 9.94 組。再往後到 HJ，12 組就全部開池了。',
+      '假設 LJ 開池，只有大盲跟注。翻牌 T❤️9☘️8🔷，Q♠️J🔷 已經是最大的順子，K♠️T🔷 只有頂對。兩張底牌都用上時，QJ 可以在 AKT、KT9、T98 成順。KT 則需要 AQJ 或 QJ9。'
+    ],chart:chart('QJo 在哪裡開始常常開池？',()=>across(field,x=>frequency(x,'QJo')),
+      '從 UTG+1 換到 LJ，光是 QJo 就多開了六組左右。','raise','%',0),
+    range:{label:'固定一個位置，切換 QJo 和 KTo 看開池頻率',ids:field.map(x=>x.id),labels:field.map(x=>x.seat),hand:'QJo',after:1}},
+    {title:'為什麼拿到 K，還要再等一個位置？',paragraphs:[
+      'KTo 在 LJ 只有 13.43% 開池，到了 HJ 卻有 98.45%。手上的 K 在兩個位置都能擋掉三組 KK，光看這個阻擋效果，很難解釋為什麼開池頻率會差這麼多。',
+      '再看大盲跟進來的牌。LJ 開池，大盲拿 KQo、KJo 都會跟注。你拿 K♠️T🔷，少了一張 K，對手的 KQo、KJo 還是各有九組。翻牌 K❤️7☘️2🔷，這 18 組都跟你一樣中頂對，踢腳卻比你好。這就是開池前要考慮的反向隱含賠率。',
+      '當然，QJo 中 Q 也可能輸給 KQ。要比較兩手牌，還得看跟注以外，你會碰到什麼樣的 3bet。'
+    ],chart:chart('KTo 開到 2bb 的頻率',()=>across(field,x=>frequency(x,'KTo')),
+      'LJ 還常棄 KTo，HJ 已經幾乎每次都開。','raise')},
+    {title:'大盲同樣拿 KJs，對 UTG 推，對 LJ 卻跟注',paragraphs:[
+      '開到 2bb，其他人都棄牌，輪到大盲。大盲拿 KJs，面對 UTG 有 92.98% 推 20bb，面對 LJ 幾乎每次都跟注。換成 HJ 開池，KJs 就每次都跟注了。',
+      '你拿 Q♠️J🔷，擋住 K🔷J🔷。換 K♠️T🔷，擋住的是 K♠️J♠️。兩手都讓大盲少一組 KJs。可是當大盲把 KJs 留在平跟範圍，擋住它就很少能幫你避開全下了。'
+    ],chart:chart('面對各位置開池，大盲拿 KJs 直接全下的頻率',()=>across(field,x=>rate(x.bb,'RAI','KJs')),
+      '這裡比較的是大盲面對整段開池範圍的回應。UTG 本身不開 QJo。','jam','%',0),
+    range:{label:'大盲面對 2bb 開池，KJs 和 QJs 都改成平跟嗎？',ids:field.map(x=>x.bb),labels:field.map(x=>'對 '+x.seat),hand:'KJs',after:1}},
+    {title:'大盲換了全下的牌，整體全下率卻很接近',paragraphs:[
+      '換成 QJs，對 UTG 有 58.29% 直接推，對 UTG+1 反而增加到 64.59%，對 LJ 才降到 2.68%。KJs 和 QJs 並沒有一起減少全下。',
+      '大盲對這四個位置的全下率依序是 4.79%、4.99%、4.75%、4.51%。如果只看這四個數字，很容易以為手上那張 J 在哪裡都能擋掉差不多的全下組合。實際上，你要先知道對手拿哪些 Jx 推，才能估計自己少遇到多少次全下。'
+    ],chart:chart('面對各位置開池，大盲拿 QJs 直接全下的頻率',()=>across(field,x=>rate(x.bb,'RAI','QJs')),
+      '拿 Q♠️J🔷 時，大盲還能拿到 Q❤️J❤️ 和 Q☘️J☘️。擋掉兩組，要再乘上對應位置的全下頻率。','jam')},
+    {title:'回到 UTG，換成同花差多少？',paragraphs:[
+      'UTG 拿 QJo 開池比棄牌少 0.00095 獎金 EV，KTo 則少 0.01317。兩手都棄，但誤開 KTo 的損失明顯大得多。',
+      '把 J🔷 換成 J♠️，Q♠️J♠️ 每次都開。除了兩張牌連在一起，現在還多了成同花的機會。QJs 開池比棄牌多 0.02791，甚至高過同樣每次都開的 KJo。'
+    ],chart:chart('UTG 開到 2bb 比棄牌多多少獎金 EV？',()=>byHand(['QJo','KTo','QJs','KJo'],h=>difference(field[0],h)),
+      '數字沿用這場比賽的獎金 EV 單位，不能直接當成 bb。','raise',prize)},
+    {title:'在 LJ 把兩手都棄掉，損失會差很多嗎？',paragraphs:[
+      'LJ 拿 QJo 有八成多開池，KTo 只有一成多。但把這兩手各自的開池 EV 減掉棄牌 EV，差距都非常接近零。這麼小的差異，求解時的收斂誤差或四捨五入就可能影響比較。',
+      '往後到 HJ，QJo 和 KTo 幾乎都開，開池能多賺的獎金 EV 卻又拉開了。實戰可以先記 LJ 常開 QJo、少開 KTo，到了 HJ 兩手都開。檢討一手牌時，再看選錯行動會損失多少 EV。'
+    ],chart:chart('固定位置，各自比較開池和棄牌的獎金 EV',()=>field.slice(2).flatMap(x=>
+      ['QJo','KTo'].map(h=>[x.seat+' '+h,difference(x,h)])),
+      'LJ 的兩手牌都接近打平。到了 HJ，棄掉 QJo 的損失比棄掉 KTo 大。','raise',prize)}
   ],
-  transfer:'LJ 拿 QJo 開 82.87%，KTo 只開 13.43%。在這一家把兩手都改棄，損失有差到幾十倍嗎？',
-  resolution:'開比棄分別多 0.0002、0.00002，都非常接近打平。收斂和四捨五入就可能影響這種微小差距，不宜拿倍數排重要性。',
-  rule:'前位換一張高牌，先看能做什麼順子、中對後會輸給哪些踢腳，再看對手的再加注組成。比較收益，記得固定是誰先開。'
+  transfer:'往後換一個位置，KJs 還在大盲的全下範圍裡嗎？',
+  resolution:'面對 LJ，KJs 幾乎都平跟。這時手上的 J 主要擋到平跟。',
+  rule:'評估阻擋效果，先看你擋到的牌會平跟、3bet 還是全下。對手多半跟注時，還要比較翻後中頂對會被哪些牌壓制，以及兩張底牌一起成強牌的機會。'
 });
 
 export const bubbleTwin=opening('bubble-twin','AsQd',[cutoff],['泡沫','20bb','200 人賽','CO','BB','AKo','KQs'],{

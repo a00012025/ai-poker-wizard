@@ -1,5 +1,5 @@
 import nodes from '../../data.js';
-import {available,classes,classSize} from '../../hand-classes.js';
+import {available,classes,classSize,requireUsableWeights} from '../../hand-classes.js';
 import {comboWeight} from '../../third-weights.js';
 
 // Apply card removal to each class before summing. A reply's reach already
@@ -7,6 +7,7 @@ import {comboWeight} from '../../third-weights.js';
 export function combinations(id,code,hands=classes,hero){
   const n=nodes[id],index=n.actions.findIndex(a=>a.code===code);
   if(index<0)throw new RangeError('Unavailable action '+id+' '+code);
+  requireUsableWeights(n);
   return hands.reduce((sum,h)=>{
     const detail=n.hands[h];
     if(!detail){

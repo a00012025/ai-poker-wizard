@@ -231,7 +231,14 @@ test('同一張回應圖裡，根本沒開池的牌算零組，缺尺寸和有�
   assert.equal(combinations(noOpen,'R20',['QQ','AJo','KQo'],'AKo'),6);
   assert.throws(()=>combinations(noOpen,'R9',['KQo'],'AKo'),RangeError);
   assert.throws(()=>combinations(noOpen,'R20',['KQ'],'AKo'),RangeError);
+  const source=nodes[noOpen],hands=source.hands;
+  source.hands={...hands};
+  delete source.hands.QQ;
+  try{
+    assert.throws(()=>combinations(noOpen,'R20',['QQ'],'AKo'),RangeError);
+  }finally{source.hands=hands}
   assert.throws(()=>combinations('br-d40-CO-SB-2-R8.6','C',['A8s'],'AKo'),RangeError);
+  assert.throws(()=>combinations('br-d40-CO-SB-2-R8.6','C',['AA'],'AKo'),RangeError);
 });
 
 test('公開的 squeeze 連結都能回到同一位置的實際行動，只有開池和防守的 8bb JTs 仍可查單手',async()=>{
