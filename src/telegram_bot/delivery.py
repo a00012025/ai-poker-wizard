@@ -4,6 +4,8 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 import re
 
+from src.telegram_bot.markup import TelegramRateLimitError
+
 
 # Telegram message limit
 MAX_MESSAGE_LENGTH = 4096
@@ -255,6 +257,8 @@ async def _send_reply(send, text, log, label, reply_markup=None):
         options["reply_markup"] = reply_markup if index == len(chunks) - 1 else None
         try:
             await send(chunk, parse_mode="Markdown", **options)
+        except TelegramRateLimitError:
+            raise
         except Exception:
             log.warning("[%s] Markdown send failed, retrying plain text", label)
             plain = _strip_markdown(chunk)

@@ -11,7 +11,7 @@ from src.gtow.worker import Provider
 from src.worker_io import Services
 
 
-def fixture(status, data):
+def fixture(status, data, headers=None):
     calls = []
 
     async def fetch(url, **options):
@@ -20,7 +20,7 @@ def fixture(status, data):
         async def text():
             return json.dumps(data)
 
-        return SimpleNamespace(status=status, text=text)
+        return SimpleNamespace(status=status, text=text, headers=headers or {})
 
     return Services(fetch, SimpleNamespace(BOT_TOKEN="mock")), calls
 
@@ -131,3 +131,58 @@ def test_telegram_bad_request_reveals_only_known_error_codes(reason):
     with pytest.raises(BadRequest) as caught:
         asyncio.run(service.tg("answerCallbackQuery", {}))
     assert str(caught.value) == reason
+
+
+@pytest.mark.parametrize("telegram", [False, True])
+def test_worker_retries_only_the_throttled_request(monkeypatch, telegram):
+    from unittest.mock import AsyncMock
+
+    sleep = AsyncMock()
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    limited = {"parameters": {"retry_after": 3}} if telegram else {"error": {"code": "rate_limit_exceeded"}}
+    success = {"ok": True, "result": 7} if telegram else {"output": [], "id": "ok"}
+    fetch = AsyncMock(side_effect=[
+        SimpleNamespace(status=429, headers={} if telegram else {"retry-after": "4"},
+                        text=AsyncMock(return_value=json.dumps(limited))),
+        SimpleNamespace(status=200, text=AsyncMock(return_value=json.dumps(success))),
+    ])
+    service = Services(fetch, SimpleNamespace(OPENAI_API_KEY="mock", BOT_TOKEN="mock"))
+    if telegram:
+        assert asyncio.run(service.tg("sendMessage", {"text": "answer"})) == 7
+    else:
+        assert asyncio.run(service.client.responses.create(input="image")).id == "ok"
+    sleep.assert_awaited_once_with(3 if telegram else 4)
+    assert fetch.await_args_list[0] == fetch.await_args_list[1]
+
+
+@pytest.mark.parametrize("code,delay,attempts", [
+    ("insufficient_quota", None, 1),
+    ("rate_limit_exceeded", "120", 1),
+    ("rate_limit_exceeded", None, 3),
+])
+def test_openai_limit_is_bounded_and_safe_for_chat(monkeypatch, code, delay, attempts):
+    from unittest.mock import AsyncMock
+    from src.provider_errors import LLMAPIUnavailableError
+
+    monkeypatch.setattr(asyncio, "sleep", AsyncMock())
+    service, calls = fixture(429, {"error": {"code": code, "message": "private"}}, {"retry-after": delay})
+    service.env.OPENAI_API_KEY = "mock"
+    with pytest.raises(LLMAPIUnavailableError) as error:
+        asyncio.run(service.client.responses.create(input="image"))
+    assert "private" not in str(error.value)
+    assert len(calls) == attempts
+
+
+@pytest.mark.integration
+def test_telegram_long_wait_does_not_resend_as_plain_text():
+    import logging
+    from src.telegram_bot.delivery import _send_reply
+
+    service, calls = fixture(429, {"parameters": {"retry_after": 90}})
+
+    async def send(text, **kwargs):
+        await service.tg("sendMessage", {"text": text, **kwargs})
+
+    with pytest.raises(RuntimeError, match="Telegram"):
+        asyncio.run(_send_reply(send, "answer", logging.getLogger(), "test"))
+    assert len(calls) == 1

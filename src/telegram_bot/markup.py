@@ -1,6 +1,10 @@
 """Telegram Bot API payloads and errors."""
 
 
+class TelegramRateLimitError(RuntimeError):
+    pass
+
+
 class BadRequest(Exception):
     pass
 
