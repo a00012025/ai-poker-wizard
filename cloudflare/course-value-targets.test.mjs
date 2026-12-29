@@ -9,7 +9,7 @@ import {suitDecision,suitDecisions} from './study/suit-decisions.js';
 import {replyEquity} from './study/reply-equity.js';
 import {legalReplies,weightShowdowns,withThinReplies} from './study/reply-weights.js';
 import thin from './study/thin-replies.json' with {type:'json'};
-import {showdownRates} from './study/runout.js';
+import {riverOutcomes,showdownRates} from './study/runout.js';
 
 function displayed(lessons,article,reply) {
   const lesson=lessons.find(l=>l.id===article);
@@ -109,4 +109,66 @@ test('原牌例的 A♠️2❤️ 打 4.5bb 被推，跟注損失要用 BB 回�
   const excerpt=sections.flatMap(s=>s.paragraphs).find(p=>p.includes('A♠️2❤️'));
   assert.ok(excerpt.includes((100*hand.equity).toFixed(1)+'%'));
   assert.ok(excerpt.includes(loss.toFixed(2)+'bb'));
+});
+
+test('765 面對 4.5bb 只有帶梅花的 KQo 跟到 9☘️。兩張高牌對 JJ 仍有勝率，對帶 A☘️ 的 AA 只能平分',()=>{
+  const flop='c30-BB3-7d6c5c-B',turn=flop+'-C-9c';
+  const small=turn+'-vs-R6p7',allIn=turn+'-vs-RAI';
+  const {spots,hand}=displayed(turns,'core-turn-barrel-three',small);
+  assert.equal(hand,'KQo');
+  assert.deepEqual(spots.map(s=>s.id),[small,allIn]);
+  const noClub=suitDecisions(flop,'KQo').filter(r=>!r.combo.includes('c'));
+  assert.equal(noClub.length,6);
+  assert.ok(noClub.every(r=>r.freq[0]===1));
+  assert.equal(suitDecisions(small,'KQo').length,6);
+  assert.ok(suitDecisions(small,'KQo').every(r=>r.combo.includes('c')));
+  assert.equal(suitDecision(small,'KsQc').freq[1],.268);
+  assert.equal(suitDecision(allIn,'KsQc').freq[0],1);
+  assert.equal(suitDecision(small,'KcQh').freq[2],.972);
+  assert.equal(suitDecision(small+'-vs-RAI','AsAc').freq[1],1);
+  assert.deepEqual([...showdownRates(nodes[turn].board,'KsQc',['JsJc','AsAc'])],[14.5/44,1.5/44]);
+});
+
+test('80bb 4bet pot 的 CO 轉牌有順子和同花，但直接推的範圍裡沒有這兩種牌',()=>{
+  const turn='f80-co-btn-7d6c5c-9c';
+  const {spots}=displayed(flops,'priced-four-queen-clubs',turn);
+  const id=spots.find(s=>s.id===turn).id;
+  const push=nodes[id].actions.findIndex(a=>a.code==='RAI');
+  const hands=suitDecisions(id).filter(r=>r.reach>0);
+  for(const isMade of [h=>h.includes('8')||h[0]==='4'&&h[2]==='3',h=>h[1]==='c'&&h[3]==='c']){
+    const made=hands.filter(r=>isMade(r.combo));
+    assert.ok(made.length);
+    assert.ok(made.every(r=>r.freq[push]===0));
+  }
+  for(const combo of ['AhJc','KdQc'])assert.ok(suitDecision(id,combo).freq[push]>.98);
+  const kq=suitDecisions(id,'KQo').filter(r=>r.freq[push]>0);
+  assert.equal(kq.length,3);
+  assert.ok(kq.every(r=>r.combo.endsWith('Qc')));
+  assert.equal(legalReplies('AcQh',kq).length,3);
+  assert.equal(legalReplies('AhQc',kq).length,0);
+  assert.ok(suitDecision(id+'-B','AcQh').equity>.37);
+});
+
+test('765 轉 2，85 擋住一張 8，BB 的兩張高牌未必有六張可反超',()=>{
+  const bb='c30-BTN-7d6c5c-vs-R1p9-C-2h',btn=bb+'-X';
+  const cases=['QcTd','Ad8c','QcTc'];
+  for(const combo of cases)assert.ok(suitDecision(bb,combo).freq[0]>.9);
+  assert.ok(suitDecision(btn,'8s5s').freq[nodes[btn].actions.findIndex(a=>a.code==='R7.9')]>.69);
+  const holding=nodes[btn].board;
+  assert.deepEqual([...showdownRates(holding,'8s5s',cases)],[38/44,37/44,29/44]);
+  const rivers=riverOutcomes(holding,'8s5s','Ad8c');
+  assert.equal(rivers.filter(r=>r.result===-1).length,3);
+  assert.equal(rivers.filter(r=>r.result===0).length,8);
+  assert.ok(rivers.filter(r=>r.card[0]==='8').every(r=>r.result===1));
+});
+
+test('973 兩張紅心，大盲拿 AKs 過牌後，只有部分花色會出現在過牌全下',()=>{
+  const id='c30-BB3-9h7h3d-X-vs-R4p5';
+  const {spots}=displayed(flops,'priced-three-spade-queen',id);
+  const point=spots.find(s=>s.id===id);
+  assert.ok(rate(point,'AKs','RAI')>0);
+  assert.equal(suitDecision(id,'AsKs').freq[3],.412);
+  assert.equal(suitDecision(id,'AhKh').freq[1],1);
+  const [black,red]=showdownRates(nodes[id].board,'Ts8s',['AsKs','AhKh']);
+  assert.ok(black>.48&&black<.5&&red>.27&&red<.29);
 });

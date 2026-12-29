@@ -157,7 +157,7 @@ export const checkedThree={
     chart:exhibit('priced-three-spade-queen',3,'彩虹面兩組都常加，三張黑桃時才開始明顯分開。',1)},
     {title:'大盲本來很少過牌，還值得用小注偷底池嗎？',explains:['priced-three-rare-check','priced-three-check-draw'],paragraphs:[
       '換回 BTN。A❤️6🔷4❤️ 拿 T♠️8♠️，大盲整體只有約 0.6% 過牌。遇到這一小部分牌，打 1.8bb 只讓對方棄牌約 3%，比 check back 少賺約 0.42bb。要判斷這次過牌有沒有示弱，先看哪些牌願意過牌。',
-      '在 973 兩張紅心，BTN 打 4.5bb，還會遇到大盲拿沒有紅心的 AK 過牌全下。A♠️K♠️ 選擇過牌以後，面對這一注約 41% 會推。若 BTN 拿 T♠️8♠️，對上它約有 49% equity，對 A❤️K❤️ 卻只有約 28%。能不能把 A high 算進去，會直接改變雙頭順跟注的價值。',
+      '在 973 兩張紅心，BTN 打 4.5bb，還會遇到大盲拿沒有紅心的 AK 過牌全下。A♠️K♠️ 選擇過牌以後，面對這一注約 41% 會推。若 BTN 拿 T♠️8♠️，對上它約有 49% equity，對 A❤️K❤️ 卻只有約 28%。但 A❤️K❤️ 面對 4.5bb 每次都只跟。BTN 真的遇到過牌全下時，要把這手最大同花聽牌拿掉，留下會推的那些 AK。',
     ],range:grid('973，BTN 打 4.5bb，大盲的 AKs 會不會過牌加注？','AKs',{'BB 對 4.5bb':'c30-BB3-9h7h3d-X-vs-R4p5'})},
     {title:'把更多詐唬算進去，哪一手聽花值得跟注？',explains:['ring-three-two-hearts-ace','ring-three-king-pairs-four'],paragraphs:[
       '同樣的問題也適用於大盲直接下注。60bb，UTG+1 開池，跟大盲的 10.3bb。A❤️A🔷4❤️，假設對手打半池，跟完都能直接看到攤牌，需要 25% equity。若大盲只拿帶 A 的牌打，K❤️Q❤️ 有 24.8%，8❤️7❤️ 只有 23%。現在把他翻前 3bet 的同花聽牌也全放進來。',
