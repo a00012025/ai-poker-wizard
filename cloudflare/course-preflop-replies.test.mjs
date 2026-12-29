@@ -75,6 +75,21 @@ test('35bb ATo 和 40bb AQo 反推後，兩張範圍圖都要回到 SB，不能�
   for(const n of ['3.42 組','2.11 組','0.004bb'])assert.ok(text.includes(n),n);
 });
 
+test('盲戰主課用 SB 第一次再加注的組數比較 35 和 40bb，100bb 則比較 BB 面對兩個尺寸的回應',async()=>{
+  const {blindLimp}=await import('./study/course/preflop/blind-limp.js');
+  const ranges=(slug,key)=>selectedRange(blindLimp,slug,key,'core-bvb-preflop');
+  const raises=ranges('limp-single-fives','br-c35-SB-C-R3.5');
+  assert.deepEqual(raises.map(n=>[n.actor,n.depth,n.actions.find(a=>a.code==='R10').freq]),
+    [['SB',35,.007835],['SB',40,.027896]]);
+  const [small,jam]=ranges('limp-six-half','br-c100-SB-C-R10-R25');
+  assert.equal(small.parent,jam.parent);
+  assert.deepEqual([small.actor,jam.actor],['BB','BB']);
+  for(const h of ['AA','KK']){
+    assert.equal(small.hands[h].freq[small.actions.findIndex(a=>a.code==='RAI')],0);
+    assert.equal(outcome(jam,h)[1],1);
+  }
+});
+
 test('20bb 大盲冷推，UTG 先棄或先跟會改變小盲 99 的回應',async()=>{
   const {coldDecisions}=await import('./study/course/preflop/cold-decisions.js');
   const last=selectedRange(coldDecisions,'core-field-cold-shove','after20-UTG-SB-BB-F-SB');

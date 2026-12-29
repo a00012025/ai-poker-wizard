@@ -67,6 +67,43 @@ test('limp-raise articles distinguish the actor and do not round away the rare 1
   assert.deepEqual(rows('limp-tiny-ten',0),[.0136,.0407,.0027]);
 });
 
+test('BB 拿 ATo，SB 加到 10bb 的 TT 組數變多，占比卻下降。把更大的對子加回來，方向又反過來',()=>{
+  const raises=[35,40].map(d=>versus('br-c'+d+'-SB-C-R3.5','ATo','R10'));
+  const counts=raises.map(g=>{
+    const sum=hands=>g.kept.filter(k=>hands.includes(k.name)).reduce((s,k)=>s+k.w,0);
+    const t=sum(['TT']),big=sum(['TT','JJ','QQ','KK','AA']);
+    return [+g.weight.toFixed(3),+t.toFixed(3),percent(t/g.weight),percent(big/g.weight)];
+  });
+  assert.deepEqual(counts,[[4.26,.33,7.75,10],[16.316,.768,4.71,15]]);
+  const l=lesson('limp-ten-price');
+  assert.deepEqual(rows(l.id,2),[7.75,4.71,10,15]);
+  const body=l.sections[2].paragraphs.join('');
+  for(const value of ['4.26 組','16.32 組','JJ','QQ','10%','15%'])assert.ok(body.includes(value),value);
+});
+
+test('35bb 的 A9o 加到 10bb 和遇到 17bb，兩次顯示的組數有落差',()=>{
+  const start='br-c35-SB-C-R3.5';
+  const n=nodes[start],a=n.hands.A9o;
+  const first=+(a.reach*a.freq[n.actions.findIndex(x=>x.code==='R10')]).toFixed(3);
+  assert.deepEqual([first,nodes[start+'-R10-R17'].hands.A9o.reach],[.312,.288]);
+  const text=lesson('limp-seventeen-pot').sections[0].paragraphs.join('');
+  for(const value of ['A9o','0.312 組','0.288 組'])assert.ok(text.includes(value),value);
+});
+
+test('35bb BB 第一次加到 10bb，最後只有 72o 和 83o 棄牌，合計仍占三分之一以上',()=>{
+  const n=nodes['br-c35-SB-C-R10-RAI'];
+  assert.equal(n.actor,'BB');
+  const fold=Object.entries(n.hands).filter(([,h])=>h.freq[0]);
+  assert.deepEqual(fold.map(([h,k])=>[h,k.reach,k.freq[0],k.ev[1]]),[
+    ['72o',.12,1,-5.912],['83o',.072,1,-4.684]
+  ]);
+  const total=Object.values(n.hands).reduce((s,k)=>s+k.reach,0);
+  const folded=fold.reduce((s,[,k])=>s+k.reach,0);
+  assert.equal(percent(1-folded/total),64.44);
+  const body=lesson('limp-tiny-ten').sections[1].paragraphs.join('');
+  for(const clue of ['72o','83o','0.192 組','0.54 組','64.44%'])assert.ok(body.includes(clue),clue);
+});
+
 test('at 8bb the BB folds more combinations to T9s but less often after the bigger raise',()=>{
   const folds=[2.5,3.5].map(q=>versus('bc8-C-R'+q+'-RAI','T9s','F'));
   const mass=folds.map(g=>+g.weight.toFixed(2));
@@ -146,6 +183,26 @@ test('deeper blind routes keep the original iso, limp-raise and all-in alternati
   assert.deepEqual(rows('limp-final-price',0),[13.07,68.03]);
   assert.deepEqual(rows('limp-thirty-four',0),[61.82,9.03]);
   assert.deepEqual(rows('limp-forty-response',0),[90.05,6.45,0]);
+});
+
+test('100bb 先補再加到 25bb 的 TT 會跟注全下，但遇到大盲加到 10bb 並不直接推',()=>{
+  const id='br-c100-SB-C-R10',start=nodes[id],reply=nodes[id+'-R25-RAI'];
+  assert.deepEqual(start.hands.TT.freq,[0,.31971,.68029,0]);
+  assert.deepEqual(reply.hands.TT.freq,[0,1]);
+  const [fold,,raise,jam]=start.hands.TT.ev;
+  assert.deepEqual([raise-fold,jam-fold,+(raise-jam).toFixed(3)],[6.752,6.339,.413]);
+  const ajo=[nodes[id+'-R25'],nodes[id+'-RAI']].map(n=>n.hands.AJo.freq[n.actions.findIndex(a=>a.code==='C')]);
+  assert.deepEqual(ajo,[.83333,0]);
+  assert.deepEqual(Object.keys(start.hands).filter(k=>start.hands[k].freq.at(-1)>0),['AQo']);
+  const allIn=versus(id+'-R25','TT','RAI');
+  assert.deepEqual([+allIn.weight.toFixed(3),percent(allIn.eq)],[.356,49.56]);
+  const tens=lesson('limp-final-price');
+  assert.deepEqual(rows(tens.id,1),[.027,-.014,-.010,.002,.024,.006]);
+  assert.deepEqual(rows(tens.id,3),[0,100,0,100,80,100,70,10]);
+  const text=tens.sections[3].paragraphs.join('');
+  for(const clue of ['AA','KK','AQo','0.413bb','0.0325%'])assert.ok(text.includes(clue),clue);
+  assert.equal(nodes[id+'-RAI'].hands.J9s.ev[1],-2.213);
+  assert.ok(text.includes('2.213bb'));
 });
 
 test('the 60bb BB also raises QQ to 26bb even though only AKs has individual call details',()=>{
