@@ -19,9 +19,9 @@ import {extraText} from './extra.js';
 import {treeText} from './journey.js';
 import {visualText} from './visual-text.js';
 import {actionLabel,approximate,strategyRows,frequencyText as pct} from './evidence.js';
-import {opposition,paths,reconstructionWarning} from './opposition.js';
+import {opposition,paths,opponentNote} from './opposition.js';
 import {boardText} from './board.js';
-import {hasGridHand,initialClass} from './hand-classes.js';
+import {hasGridHand,initialClass,estimateNote} from './hand-classes.js';
 import {potText} from './pot-history.js';
 import nodes from './data.js';
 
@@ -33,7 +33,7 @@ function spot(id,key){
   const hand=key||initialClass(n);
   if(!Object.hasOwn(n.hands,hand)&&!hasGridHand(n,hand))return null;
   const rows=strategyRows(n,hand);
-  const mix=approximate(n,hand);
+  const mix=rows?null:approximate(n,hand);
   const equity=Object.entries(n.equity);
   const note=decisionNote(id);
   const parts=['# '+source(n)+' · '+hand,
@@ -47,7 +47,7 @@ function spot(id,key){
       return '- '+actionLabel(a,n)+'　全範圍 '+pct(a.freq)+'　'+hand+' '+
         (r?pct(r.freq)+'　EV '+r.ev+'　比最佳少 '+(r.loss==null?'—':r.loss.toFixed(4))+' '+n.unit:mix?'約 '+pct(mix[i]):'未收錄');
     }).join('\n'),
-    '僅限同節點比較 EV。翻後按實際到達的組合加權。未附 EV 的翻前牌按 5% 一格近似。'];
+    'EV 只在同一個決策下比較。'+(n.board?'翻後按實際到達的組合加權。':mix?hand+' 的'+estimateNote:'')];
   const history=potText(n);
   if(history)parts.push(history);
   if(n.mode==='PKO')parts.push('起始賞金（解庫 bb）　'+n.positions.map((s,i)=>s+' '+(n.bounties[i]??'—')).join(' / '));
@@ -56,7 +56,7 @@ function spot(id,key){
     let modeled=false;
     for(const target of paths(n)){
       const groups=opposition(target.n,hand);
-      const warning=reconstructionWarning(target.n,groups);
+      const warning=opponentNote(target.n,groups);
       if(!groups.length&&!warning)continue;
       if(groups.length)modeled=true;
       parts.push('## '+historyText(target.n),

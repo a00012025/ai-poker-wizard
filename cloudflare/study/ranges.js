@@ -173,7 +173,7 @@ export function pairText(parts){
     table(['開池 ↓',...seats.slice(1)],rows),
     ...[insight.headline,insight.detail,insight.context,insight.example,insight.ev].filter(Boolean),
     `## 鎖定 ${hand} · 比較${axes[axis]}`,
-    '第一組為選取的情境。精確手牌以同節點最高 EV 減該行動 EV，單位 bb。約值按 5% 分配，可能略去低頻行動。— 表示無資料或未達取樣門檻。切換座位或深度時，尺寸和範圍可能同時改變。',
+    '第一組是你選的情境。EV 差是這手牌在同一個決策下最高的 EV 減去各行動的 EV，單位為 bb。— 表示無資料或到達權重不足。換位置或碼量時，加注尺寸和範圍也可能跟著變。',
     ...[id,...alternatives(s)].map(key=>comparisonText(key,hand)),
     '[開啟互動對照]('+base+pairPath(s,hand)+')'
   ].join('\n\n');

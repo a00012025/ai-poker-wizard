@@ -1,4 +1,4 @@
-import {classes as cellNames,initialClass,handFrequency,weightNote,excessWeight} from './hand-classes.js';
+import {classes as cellNames,initialClass,handFrequency,weightNote,excessWeight,estimateNote} from './hand-classes.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
 import {postGrid,tendency} from './post-grid.js';
 import {jamTo,pct,frequencyText,events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
@@ -62,8 +62,8 @@ export function bar(node, frequencies) {
   return `<span aria-hidden="true" class="ev-bar">${parts.join('')}</span>`;
 }
 
-function actionMix(node, freq) {
-  return node.actions.flatMap((a,i)=>freq[i]?[`${actionLabel(a,node)} ${pct(freq[i])}`]:[]).join(' · ');
+function actionMix(node,freq,estimated=false) {
+  return node.actions.flatMap((a,i)=>freq[i]?[`${actionLabel(a,node)} ${estimated?'約 ':''}${pct(freq[i])}`]:[]).join(' · ');
 }
 
 export function caption(node) {
@@ -134,20 +134,24 @@ function matrix(node,key,choice) {
     <button data-cost="-1" aria-pressed="${!costs}">最常用的打法</button>
     ${node.actions.map((a,i)=>`<button data-cost="${i}" aria-pressed="${choice===i}">都${actionLabel(a,node)}</button>`).join('')}</div>`:'';
   const colors=node.actions.map(a=>actionColor(a,node));
-  const partial=Object.keys(node.hands).length<cellNames.length;
-  const buttons=matrixCells(node).map(({name,action},i)=>{
+  const cells=matrixCells(node);
+  // A grey slash means the hand did not reach the display threshold. It
+  // never needs an EV dot or an estimated action, even in a short range.
+  const partial=!costs&&cells.some(({name,action})=>action&&!node.hands[name]);
+  const buttons=cells.map(({name,action},i)=>{
     const tint=costs?lossColors[costs[i]]:action&&actionColor(action,node);
     const text=costs?lossBands[costs[i]]&&'損失 '+lossBands[costs[i]]+' bb':action&&actionLabel(action,node);
-    const label=name+' · '+(text||'無資料')+(node.hands[name]?' · 含 EV':'');
-    const frequency=handFrequency(name,node.hands[name])||approximate(node,name);
+    const hand=node.hands[name];
+    const label=name+' · '+(text||'無資料')+(hand?' · 含 EV':action&&!costs?' · 估計頻率':'');
+    const frequency=handFrequency(name,hand)||approximate(node,name);
     const strip=action&&!costs?rangeMix(frequency,colors):'';
     const fold=action?.code==='F'&&!costs?' data-fold':'';
-    const ev=partial&&node.hands[name]?' data-exact':'';
+    const ev=partial&&hand?' data-exact':'';
     return `<button data-hand="${name}" type="button"${fold}${ev} tabindex="${name===key?0:-1}"
       ${tint?`style="--ink:${tint}"`:'class="ev-missing"'} aria-label="${label}" title="${label}" aria-pressed="${name===key}">${name}${strip}</button>`;
   });
   const legend=costs?lossBands.map((b,i)=>`<span><i style="--ink:${lossColors[i]}"></i>${b}</span>`):[];
-  const evHint=partial?'有圓點的牌另附 EV。':'';
+  const evHint=partial?'有圓點的牌可查 EV，其餘有底色的牌只提供概略頻率。':'';
   const hint=costs?'各手牌固定採取這個行動的 EV 損失，以 bb 表示。區間含下界、不含上界，未重算對手的回應。':
     '對角線是口袋對，右上同花，左下不同花。底色代表最常用的行動，色條顯示混合比例。'+evHint;
   return `<div class="ev-head">翻前範圍圖</div>${controls}
@@ -165,7 +169,8 @@ function handSelect(node,key) {
 
 function mainAction(node,key) {
   const freq=approximate(node,key);
-  if(freq)return bar(node,freq)+actionMix(node,freq)+'<small>此牌沒有 EV 資料。頻率以 5% 一格估算，極低頻行動可能顯示為零。</small>';
+  if(freq)return bar(node,freq)+actionMix(node,freq,true)+'<small>這手牌的 EV 未收錄。'+estimateNote+'</small>';
+  if(node.grid?.[cellIndex.get(key)]==='-')return key+' 沒有到達這一步，或到達權重低於收錄門檻。';
   const action=node.grid&&node.actions[node.grid[cellIndex.get(key)]];
   return action?'最高頻 '+actionLabel(action,node)+'（未收錄明細）':'這個情境沒有 '+key+' 的資料，請換一手牌。';
 }
@@ -186,7 +191,7 @@ function detail(node,key,raw) {
     </div>${cells}
     <div class="ev-row ev-detail-note"><small>${reach} · EV 單位 ${node.unit}</small>
       <button data-ev-value>${raw?'看 EV 差':'看 EV 原值'} ⇄</button></div>
-    <small>EV 差以這手牌在此處的最高 EV 為準。微小差距可能來自收斂或取整誤差，— 表示未收錄。</small>
+    <small>EV 差以這手牌在此處的最高 EV 為準。微小差距可能來自收斂或取整誤差。${rows.some(r=>r.loss==null)?'— 表示未收錄。':''}</small>
     ${note?`<small class="ev-warning">${note}</small>`:''}`;
 }
 
@@ -309,8 +314,9 @@ function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
     if(!inTree)get('.ev-share').innerHTML=present?share('spot/'+nodeIds[index]+'/'+key):'這個情境沒有這手牌的資料，請選其他手牌再分享。';
     const cell=choice<0?null:costCell(node,choice,key);
     get('.ev-detail').innerHTML=(cell?`<small class="ev-warning">${key} · ${cell.description}</small>`:'')+detail(node,key,raw);
-    const mix=(node.board?node.hands[key]?.freq:handFrequency(key,node.hands[key]))||approximate(node,key);
-    get('.ev-peek').innerHTML=`<strong>${key}</strong><span>${cell?cell.description:mix?actionMix(node,mix):'未收錄'}</span>
+    const exact=node.board?node.hands[key]?.freq:handFrequency(key,node.hands[key]);
+    const mix=exact||approximate(node,key);
+    get('.ev-peek').innerHTML=`<strong>${key}</strong><span>${cell?cell.description:mix?actionMix(node,mix,!exact):'未收錄'}</span>
       <button data-ev-show>看明細 ↑</button>`;
     more.querySelector('summary').textContent=key+' 在不同情境的行動頻率';
     compareAll();

@@ -1,7 +1,7 @@
-import {available,handFrequency,classSize,weightNote,excessWeight} from './hand-classes.js';
+import {available,handFrequency,classSize,weightNote,excessWeight,rangeEstimateNote} from './hand-classes.js';
 import nodes from './data.js';
 import eq from './showdown.json' with {type:'json'};
-import {historyText} from './notation.js';
+import {historyText,frequencyText as pct} from './notation.js';
 import {actionColor} from './action-colors.js';
 import {actionLabel,matrixCells,approximate} from './evidence.js';
 import {withDecisions} from './on-demand.js';
@@ -43,8 +43,10 @@ function holdingRows(n){
   const hands=n.hands;
   if(!cache.has(hands)){
     const mass=n.mass;
-    const rows=matrixCells(n).map(({name},i)=>({name,i,mass:hands[name]?.reach??mass[i]/100,
-      freq:handFrequency(name,hands[name])||approximate(n,name)}));
+    const rows=matrixCells(n).map(({name},i)=>{
+      const hand=hands[name],exact=handFrequency(name,hand);
+      return {name,i,mass:hand?.reach??mass[i]/100,freq:exact||approximate(n,name),approx:!exact};
+    });
     cache.set(hands,rows);
   }
   return cache.get(hands);
@@ -57,13 +59,14 @@ export function opposition(n,hero){
   if(!equity)return [];
   const groups=n.actions.map(a=>({...a,raw:0,weight:0,won:0,blocked:[],kept:[]}));
   let before=0,after=0;
-  for(const {name,i,mass,freq} of rows){
+  for(const {name,i,mass,freq,approx} of rows){
     if(!mass||!freq)continue;
     const w=mass*available(hero,name)/classSize(name);
     before+=mass;after+=w;
     freq.forEach((p,j)=>{
       if(!p)return;
       const g=groups[j];
+      if(approx)g.approx=true;
       g.raw+=mass*p;
       g.weight+=w*p;
       g.won+=w*p*equity[i]/10000;
@@ -86,13 +89,18 @@ export function reconstructionWarning(n,groups){
   return note+`只用約 ${mass.toFixed(2)} 組重建範圍。移除底牌前，行動頻率和原解最多已差 ${(gap*100).toFixed(2)}%。這是重建誤差，請勿把它算進阻擋效應。`;
 }
 
-const pct=x=>(x*100).toFixed(1)+'%';
+// A previous raise can show only one action. Its precision depends on the
+// contributing hands, while the reconstruction check needs every action.
+export function opponentNote(node,groups,shown=groups){
+  return reconstructionWarning(node,groups)+(shown.some(g=>g.approx)?rangeEstimateNote:'');
+}
+
 const example=arr=>arr.slice(0,4).map(x=>x.name+' × '+x.w.toFixed(1)).join('、')||'無';
 function evidence(g,hero,node){
   const change=(g.share-g.baseShare)*100;
   return `<div class="op-result" style="--ink:${actionColor(g,node)}">
     <div class="ev-row"><strong><i></i>${actionLabel(g,node)}</strong><b>${pct(g.share)}</b></div>
-    <div class="op-rail" aria-hidden="true"><i style="width:${pct(g.share)}"></i></div>
+    <div class="op-rail" aria-hidden="true"><i style="width:${100*g.share}%"></i></div>
     <small>原本 ${pct(g.baseShare)}，相差 ${change>0?'+':''}${change.toFixed(2)}%</small>
     <p>${hero} 對這段範圍的勝率　<b>${g.eq==null?'—':pct(g.eq)}</b></p>
     <details><summary>保留與被擋住的組合</summary>
@@ -140,7 +148,7 @@ export function renderOpposition(el,node,hero){
     const {n}=target;
     const all=opposition(n,hero);
     const groups=all.filter(g=>!target.earlier||g.code===target.code);
-    const warning=reconstructionWarning(n,all);
+    const warning=opponentNote(n,all,groups);
     const context=`<small>${historyText(n)}　<a href="#line/${target.id}">回到這一手 ↗</a></small>`;
     if(!all.length&&warning)return context+`<p class="ev-warning">${warning}</p>`;
     const lead=target.earlier?`只看 ${n.actor} 當時選擇這個行動的牌。占比的分母是 ${n.actor} 當時的整個範圍。`:
@@ -151,7 +159,7 @@ export function renderOpposition(el,node,hero){
       ${warning?`<p class="ev-warning">${warning}</p>`:''}
       <div class="op-groups">${groups.map(g=>evidence(g,hero,n)).join('')}</div>
       <details><summary>勝率與組合數的計算方式</summary>
-      <p>保留對手在這一步的到達權重與各牌打法，移除跟 ${hero} 衝突的組合，再按餘下組合數重算。例子取各段權重最大的四類。有明細的牌按各手的權重與頻率計算。缺明細時才以 5% 一格估算，組數取到 0.01。計算沒有重建其他玩家棄牌的暗牌分布。這是單一對手的條件估計，無法推算其他人都棄牌的機率。</p>
+      <p>先按對手每手牌的到達權重與行動頻率計算組合數，再扣掉與 ${hero} 衝突的組合，重算各行動的占比。每個行動列出權重最高的四種牌。試算只考慮這位對手，沒有還原其他人棄掉的牌，無法由此推算所有人都棄牌的機率。</p>
       <p>權益另用 eval7 模擬，每對不同手牌抽 ${eq.trials.toLocaleString()} 次合法花色與五張公共牌，平手分半，單一對局最大標準誤約 0.1%。只估兩家一路攤牌，沒有計入第三家或翻後下注。這是獨立估計，不能代替上方解庫的 EV。對手仍在對抗整個範圍，並未針對這一手牌重新求解。</p></details>
     `;
   }

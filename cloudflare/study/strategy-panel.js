@@ -3,6 +3,7 @@ import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
 import {seats,selectControl} from './pair-grid.js';
 import {renderEvidence} from './evidence.js';
+import {estimateNote} from './hand-classes.js';
 import {withDecisions} from './on-demand.js';
 import {actionShares,lineKey,lineName,handOptions} from './strategy-profile.js';
 import {chipBook,bookTitle} from './opening-strategy.js';
@@ -15,6 +16,7 @@ import {strategyLegend,strategySegments} from './strategy-bars.js';
 import {events,describe,historyText,stageText} from './notation.js';
 
 const numeric=x=>(x*100).toFixed(1)+'%';
+const estimate='標示「約」的'+estimateNote;
 const labels={fold:'蓋牌',call:'跟注／limp／過牌',raise:'非全下加注',jam:'全下'};
 // The tool can be imported while the pressure table array is still empty.
 // Join each exact table only after the selected route has supplied the data.
@@ -133,7 +135,7 @@ function row({id,title,table},t,hand,h,v,metric,final){
   const caption=table===t?'ICM':title;
   const earlier=events(n).filter(a=>a.code!=='F').map(describe).join(' → ');
   const line=[earlier,!final&&offeredSizes(n)].filter(Boolean).join(' · ')||'未開池';
-  const approx=hand&&!n.hands[hand]?'約 ':'';
+  const approx=hand&&s&&!n.hands[hand]?'約 ':'';
   const value=s&&(!final||available(n,metric))?approx+numeric(s[metric]):'—';
   const names=final?finalLabels(n):labels;
   const distribution=s?Object.entries(s).filter(([,p])=>p>0).map(([a,p])=>names[a]+' '+numeric(p)).join('，'):'沒有資料';
@@ -141,9 +143,9 @@ function row({id,title,table},t,hand,h,v,metric,final){
   const risk=rp!=null?' · RP '+(100*rp).toFixed(1):'';
   const detail=final?`<small>${seat} · ${line}${risk}</small>`:
     ` <small class="icm-seat">${seat}${risk?risk+'%':''}</small><small>${line}</small>`;
-  return `<button data-review="${id}" class="icm-row" aria-label="${caption}，${line}，${approx}${distribution}，查看範圍與 EV">
+  return {approx,html:`<button data-review="${id}" class="icm-row" aria-label="${caption}，${line}，${approx}${distribution}，查看範圍與 EV">
     <span>${caption}${detail}</span>
-    <span class="icm-bar" title="${distribution}">${mix}</span><b>${value}</b></button>`;
+    <span class="icm-bar" title="${approx}${distribution}">${mix}</span><b>${value}</b></button>`};
 }
 
 export function comparison(t,h,v,final,state,panel=(_ids,render)=>render()){
@@ -164,7 +166,8 @@ export function comparison(t,h,v,final,state,panel=(_ids,render)=>render()){
     const lead=r?`<div class="ft-contrast">
       ${r.delta?`<b>${r.delta}</b>`:`<strong>${r.title}</strong>`}
       ${r.risk?`<p>${r.risk}</p>`:''}<small>${r.note}</small></div>`:'';
-    return lead+items.map(render).join('');
+    const rows=items.map(render);
+    return lead+rows.map(r=>r.html).join('')+(rows.some(r=>r.approx)?'<small>'+estimate+'</small>':'');
   });
   const caution=sizeCaution(data,t,final);
   return (caution?`<small>${caution}</small>`:'')+group(primary)+seatsPanel+formats+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
@@ -238,10 +241,12 @@ export function strategyText(parts){
   const header=['情境','UTG 到 BB 籌碼','行動線','行動者','BF','RP %',...Object.values(names),'資料'];
   const data=variants(t,final,spot);
   const choices=data.filter(d=>d.group);
+  let estimated=false;
   const rows=data.map(({id:key,table,group})=>{
     const n=nodes[key],mix=actionShares(n,hand);
     const bf=table?.bf[actor*8+opponent],rp=table?.rp[actor*8+opponent];
-    const approx=hand&&!n.hands[hand]?'約 ':'';
+    const approx=hand&&mix&&!n.hands[hand]?'約 ':'';
+    if(approx)estimated=true;
     const source=base+'spot/'+key+(hand?'/'+hand:'')+'.md';
     const tag=table===t?'◆ ':group?'對照桌 '+(choices.findIndex(d=>d.id===key)+1)+' · ':'';
     return [table?tag+stageText(n)+' · 剩 '+table.remaining+' 人':'Chip EV',
@@ -258,7 +263,7 @@ export function strategyText(parts){
     ...(reading?[reading.delta,reading.risk,reading.note].filter(Boolean):[]),
     '## '+(final?'決賽桌籌碼分布':t.track?'固定八家籌碼看不同賽程':'同桌 ICM 與 Chip EV'),
     [header,header.map(()=>'---'),...rows].map(row=>'| '+row.join(' | ')+' |').join('\n'),
-    '全下包含已投入全部有效籌碼的加注。跟到全下仍計入跟注。約值取 5% 一格，— 表示無此行動或缺少資料。'+
+    '加注到有效碼量上限就算全下，跟注全下仍算跟注。'+(estimated?estimate:'')+'— 表示無此行動或缺少資料。'+
       (final&&reference?'同桌 Chip EV 使用 Single Size 解，EV 只在同一解內比較。':''),
     (final?'決賽桌只列同一賽事規模、相同行動與價格的比較。保留行動者碼量、同一批籌碼換座位的配置優先，另列有解的基準桌。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
       (reading?'':referenceNote(reference,final))+sizeCaution(data,t,final),
@@ -309,7 +314,7 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
       <details class="risk-extra risk-details"><summary>查看範圍與 EV</summary><div class="node-data"></div></details>
       <details class="risk-extra"><summary>數據怎麼算？</summary>
         <p>RP 以 % 表示。右側數字是選定行動的頻率，含全下有效籌碼的下注都歸在「全下」。例如 BTN 有 20bb，兩盲最多只剩 15bb，推到 15bb 就已經足夠。跟注全下仍算跟注。</p>
-        <p>「約」表示沒有該手的個別 EV，策略以 5% 一格近似。長條顏色代表各種行動的比例。— 表示無此行動或缺少資料。${final&&ref?'同桌 Chip EV 使用 Single Size 解，EV 只在同一解內比較。':''}</p>
+        <p>長條顏色代表各種行動的比例。— 表示無此行動或缺少資料。${final&&ref?'同桌 Chip EV 使用 Single Size 解，EV 只在同一解內比較。':''}</p>
       </details><div class="strategy-share"></div></section>`;
     const details=el.querySelector('.risk-details');
     function refreshComparison(open){

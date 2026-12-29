@@ -164,3 +164,19 @@ test('a delayed tournament change cannot replace a newer tree or its share link'
     release.resolve();
   }
 });
+
+test('未到達的 22 保留空格，有逐手資料的牌不顯示估算標記',async t=>{
+  const {page,errors,assets}=await open(t,'spot/d30-CO-SB-3/QQ');
+  const grid=page.locator('.ev-matrix');
+  await grid.waitFor();
+  assert.equal(await grid.locator('[data-hand]').count(),169);
+  assert.equal(await grid.locator('[data-exact]').count(),0);
+  assert.equal(await grid.locator('.ev-missing').count(),88);
+  assert.doesNotMatch(await page.locator('.ev-lab').textContent(),/有圓點|5% (?:一格|為單位)/);
+  await grid.locator('[data-hand="22"]').click();
+  const detail=await page.locator('.ev-detail').innerText();
+  assert.match(detail,/到達/);
+  assert.doesNotMatch(detail,/估算|100%/);
+  assert.ok(!assets.includes('showdown'));
+  assert.deepEqual(errors,[]);
+});
