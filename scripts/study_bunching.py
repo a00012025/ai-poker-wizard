@@ -9,6 +9,7 @@ From the repository root, with a C++20 compiler on PATH:
   uv run python -m scripts.study_bunching --blind-sixty --verify
   uv run python -m scripts.study_bunching --bubble --verify
   uv run python -m scripts.study_bunching --button-return --verify
+  uv run python -m scripts.study_bunching --symmetric-return --verify
   uv run python -m scripts.study_bunching --button-reshove --verify
   uv run python -m scripts.study_bunching --blind-reraise --verify
   uv run python -m scripts.study_bunching --five-jam --verify
@@ -33,6 +34,7 @@ from src.study.bubble_showdown import (
     bubble_study,
     button_return_study,
     short_blind_study,
+    symmetric_return_study,
 )
 from src.study.bunching import CHECKS, blind_study, button_study, study
 from src.study.button_reshove import study as reshove_study
@@ -60,6 +62,7 @@ def main(argv=None):
     variant.add_argument("--big-seventeen", action="store_true", help="CO or BTN faces a 17bb BB")
     variant.add_argument("--short-return", action="store_true", help="UTG through HJ call the 17bb BB")
     variant.add_argument("--short-queen", action="store_true", help="KQs vs the 25bb HJ three-bet")
+    variant.add_argument("--symmetric-return", action="store_true", help="20bb CO and BTN vs BB shove in ICM")
     variant.add_argument("--equal-return", action="store_true", help="20bb BB vs BTN 4bet jam in ICM and PKO")
     variant.add_argument("--covering-blind", action="store_true", help="34bb BB faces a 36bb SB at 180 left in PKO")
     variant.add_argument("--blind", action="store_true", help="Study the last 3bb after six folds")
@@ -117,6 +120,8 @@ def main(argv=None):
         names = ("knockouts", "lesson-actions")
     if args.button_return or args.button_reshove:
         names = ("field-tables", "final-actions", "tournament", "lesson-actions")
+    if args.symmetric_return:
+        names = ("approach-depths",)
     for path in [FOLDER / f"{k}.json" for k in names] + args.extra:
         for key, node in json.loads(path.read_bytes()).items():
             if key in nodes:
@@ -151,6 +156,9 @@ def main(argv=None):
 
         data = covering_study(nodes, verify=args.verify)
         name = "content/pko/covering-blind-folds.json"
+    elif args.symmetric_return:
+        data = symmetric_return_study(nodes, verify=args.verify)
+        name = "course/icm/symmetric-returns.json"
     elif args.equal_return:
         from src.study.equal_return import study as equal_study
 

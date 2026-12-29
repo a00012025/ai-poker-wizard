@@ -16,6 +16,7 @@ APPROACH = FOLDER / "approach-actions.json"
 SHARED = FOLDER / f"{DEFENCES}.json"
 FINAL = FOLDER / "final-actions.json"
 LESSON_ACTIONS = FOLDER / "lesson-actions.json"
+APPROACH_DEPTHS = FOLDER / "approach-depths.json"
 STAGE = Path("data/study-expand-tables.json")
 CACHE = Path("../ai-poker-wizard-report-fill/.gto_cache")
 PUBLISHED = (
@@ -26,6 +27,7 @@ PUBLISHED = (
     "further-actions",
     FINAL.stem,
     LESSON_ACTIONS.stem,
+    APPROACH_DEPTHS.stem,
 )
 
 
@@ -55,7 +57,7 @@ def _sources(
     files = {}
     base = {}
     for path in paths:
-        if path in (APPROACH, SHARED, FINAL, LESSON_ACTIONS) and not path.exists():
+        if path in (APPROACH, SHARED, FINAL, LESSON_ACTIONS, APPROACH_DEPTHS) and not path.exists():
             originals[path] = None
             continue
         originals[path] = path.read_bytes()

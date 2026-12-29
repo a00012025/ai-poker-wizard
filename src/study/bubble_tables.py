@@ -113,7 +113,7 @@ class PressureJob:
     def replay(self, record):
         if record["params"] != self.params:
             raise ValueError(f"Stale pressure request for {self.table['id']}")
-        data = pressure_evidence(record["response"])
+        data = pressure_evidence(record["response"], tree=self.family["name"])
         table = table_summary(self.table, data, self.family, self.mode)
         _matrix(table)
         return table
@@ -140,14 +140,14 @@ def pressure_jobs(matches, modes):
     return jobs
 
 
-def pressure_evidence(raw):
+def pressure_evidence(raw, *, tree=TREE):
     """Retain only the response fields needed to verify seats and directional values."""
     game = (raw or {}).get("game") or {}
     if (
         not raw
         or raw.get("warning")
         or game.get("is_hand_spot_substitute")
-        or game.get("gametype", TREE) != TREE
+        or game.get("gametype", tree) != tree
     ):
         raise ValueError("No exact bubble pressure")
     players = raw.get("players") or []

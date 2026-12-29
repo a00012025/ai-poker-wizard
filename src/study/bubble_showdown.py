@@ -4,6 +4,7 @@ from src.hands.position_constants import POSITION_ORDER
 from src.study.bunching import (
     BUBBLE_GAME,
     BUBBLE_PKO_GAME,
+    QUARTER_GAME,
     Profile,
     _check,
     _seat_study,
@@ -224,3 +225,49 @@ def bubble_study(nodes, *, batches=128, per_batch=80000, seed=20261226, verify=F
     )
     result["shortCutoff"]["fixedOpponent"] = fixed
     return result
+
+SYMMETRIC_STAGES = {"PCT25": (9634, QUARTER_GAME), "BUBBLE152PT": (11571, BUBBLE_GAME)}
+SYMMETRIC_HANDS = {
+    "CO": ("77", "88", "AJo", "ATs", "ATo", "A5s"),
+    "BTN": ("66", "77", "88", "ATo", "AJo", "ATs", "A5s", "KJs", "A9o"),
+}
+
+
+def symmetric_return_profile(nodes, stage, seat):
+    """All eight players start with 20bb. The same six opponents fold in seat order."""
+    tid, game = SYMMETRIC_STAGES[stage]
+    hands = SYMMETRIC_HANDS[seat]
+    pos = POSITION_ORDER.index(seat)
+    prefix = f"ic-{tid}-"
+    opener = prefix + seat
+    stacks = [20] * 8
+    _, late, jam, folds = _bubble_line(
+        nodes, 2, early=[prefix + s for s in POSITION_ORDER[:pos]], opener=opener,
+        late=[f"{opener}-{s}-R2" for s in POSITION_ORDER[pos + 1:-1]],
+        stacks=stacks, bb=opener + "-BB-R2", game=game,
+    )
+    decision = jam + "-R20"
+    _check(nodes[decision], seat, nodes[jam]["line"][0] + "-R20", 23.5, game, stacks)
+    _validate_jam(nodes, jam, decision, hands, "R20")
+    opened = _strategy(nodes[opener], "R2", include_reach=True)
+    if any(not opened[h] for h in hands):
+        raise ValueError(f"All selected hands must reach the {seat} raise to 2bb")
+    shoves = _strategy(nodes[jam], "R20", include_reach=True)
+    return Profile("BB", jam, decision, 41.5, late, [], shoves, folds)
+
+
+def symmetric_return_study(nodes, *, batches=128, per_batch=80000, seed=20261229, verify=False):
+    """Equity first, then the chances of losing the entire stack, tying and winning."""
+    results = {}
+    for stage in SYMMETRIC_STAGES:
+        for seat, hands in SYMMETRIC_HANDS.items():
+            spot = symmetric_return_profile(nodes, stage, seat)
+            opener = nodes[spot.jam]["parent"]
+            prefix = opener.removesuffix(seat)
+            early = [prefix + s for s in POSITION_ORDER[:POSITION_ORDER.index(seat)]]
+            results[opener] = _seat_study(
+                spot, hands, early + spot.late, 18, batches, per_batch, seed, verify,
+                opener=opener, track_splits=True, track_composition=True,
+            )
+            seed += 2 * len(hands)
+    return results
