@@ -79,7 +79,7 @@ export const route={key:'icm',label:'ICM',hint:'從 Chip EV 到泡沫前',art:'t
 
 export const approach=[
   {key:'approach-open-ace',list:approachOpen,
-    name:'從 Chip EV 到剩 25% · 對稱碼量開池',summary:'把 30bb 的八個位置固定，從剩 250 人追到剩 152 人。先看 UTG，再把同一手牌帶到 HJ 和 BTN。'},
+    name:'從 Chip EV 到泡沫期 · 30bb 對稱碼量開池',summary:'先看剩 25% 時 UTG 少開哪些牌，再一路往後加到 BTN。追到剩 15.2%，看兩盲的防守如何影響開池，最後回到 SB 比較加注和 limp。'},
   {key:'approach-blind-nine',list:approachBlind,
     name:'大盲防守 · 越靠近泡沫越緊嗎？',summary:'先看大盲哪些牌剛好能跟，再換開池位置，最後拿盲戰作比較。'},
   {key:'approach-cover-hijack',list:approachCover,

@@ -146,9 +146,9 @@ export const followUps={
   'asym-blind-raise':[['raise-call','先看怎麼開'],['blind-seventeen','4bet 後遇推']],
 
   // 先辨認 ICM 壓力落在哪一家，再跟到下一次選擇。
-  'icm-rfi':[['approach-cover-hijack','拆開 HJ 範圍'],['approach-open-connectors','比較同花連張'],['bubble-clock','估算風險溢價']],
+  'icm-rfi':[['approach-cover-hijack','拆開 HJ 範圍'],['approach-open-connectors','從 UTG 往後加到 HJ'],['bubble-clock','估算風險溢價']],
   'stage-button':[['approach-open-button','再靠近泡沫'],['approach-open-connectors','換到 HJ']],
-  'bubble-early':[['approach-open-ace','UTG 改比 A9o 和 QJo'],['bubble-early-jack','UTG 變成最大碼'],['seat-wheel','98s 走到決賽桌']],
+  'bubble-early':[['approach-open-ace','UTG 各階段的開池調整'],['bubble-early-jack','UTG 變成最大碼'],['seat-wheel','98s 走到決賽桌']],
   'bubble-captain':[['approach-cover-queens','大盲對 UTG 開池'],['prize-comparisons-twos','拿 22 改打 PKO'],['seat-eights','決賽桌換座位']],
   'stage-cutoff':[['late-hj','換到 HJ'],['late-lj','換到 LJ'],['rotation-bounty','決賽桌 CO 比 24bb 和 40bb']],
 

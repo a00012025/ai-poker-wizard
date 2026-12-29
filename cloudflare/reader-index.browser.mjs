@@ -29,7 +29,7 @@ async function visit(t){
 test('the map fetches its full Markdown on copy only, and a failed download can be retried from a chapter',async t=>{
   const {page,copy,requests}=await visit(t);
   const origin=new URL(url).origin;
-  assert.deepEqual(requests.toSorted(),[url,url+'.js?reader=2',origin+'/logo.png',origin+'/cinzel.woff2'].sort());
+  assert.deepEqual(requests.toSorted(),[url,url+'.js?reader=3',origin+'/logo.png',origin+'/cinzel.woff2'].sort());
   const read=()=>page.evaluate(()=>navigator.clipboard.readText());
   await page.evaluate(()=>navigator.clipboard.writeText('keep'));
   await page.route('**/study.md',route=>route.fulfill({status:503,body:'offline'}),{times:1});

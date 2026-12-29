@@ -357,7 +357,13 @@ test('program import failures do not disable rendering, reader downloads or ETag
   const head=await open('/study.js','HEAD');
   assert.equal(head.status,200);
   assert.equal((await open('/study.js','GET',{'If-None-Match':head.headers.get('etag')})).status,304);
-  assert.equal((await open('/study.js?reader=1')).status,200);
+  // Old HTML can outlive a release. Every version must still get the reader,
+  // while a fresh stage lesson must bypass cached scripts without its controls.
+  const lesson=parts.assets['/study/lesson/approach-open-ace.html'];
+  const current=lesson.match(/src="(\/study\.js\?reader=\d+)"/)?.[1];
+  const legacy=['/study.js?reader=1','/study.js?reader=2'];
+  assert.ok(current&&!legacy.includes(current),current);
+  for(const path of [...legacy,current])assert.equal((await open(path)).status,200,path);
   assert.equal((await open('/study')).status,200);
 });
 

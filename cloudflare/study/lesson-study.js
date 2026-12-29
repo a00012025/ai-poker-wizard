@@ -1,4 +1,5 @@
 import nodes from './data.js';
+import {stageRangeData} from './opening-stages-study.js';
 import {handClass} from './hand-classes.js';
 import {lessonExample,lessonSequence} from './learning.js';
 import {lessonEquity} from './equity-lines.js';
@@ -29,6 +30,7 @@ export function lessonStudy(l){
       id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,approachStudy,examples,
       spectrum,pressure,final:!!rotation,matchup:m,family,holding:l.holding,
     },
+    stageRange:stageRangeData(l),
     turn:turnContext(l),
     compare:family||l.flopStudy?compareLesson(l):undefined,
     bounty:l.bountyStudy?bountyPath(l.bountyStudy):undefined,

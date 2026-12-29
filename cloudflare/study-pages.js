@@ -86,14 +86,16 @@ export function* publication(sheet,programs){
     const path=lesson?'/study/lesson/'+lesson.id:'/study';
     if(lesson)sitemapUrls.push(path);
     const doc=lesson?articleText(entry,study):studyText(path);
-    const {html,title}=documentContent(doc,{demoteHeadings:true,htmlLinks:true});
+    // A focused stage lesson already renders each range and comparison in the article.
+    // Keep the evidence appendix in the copy and alternate Markdown, without a second body.
+    const {html,title}=lesson?.stageRange?{title:lesson.title}:documentContent(doc,{demoteHeadings:true,htmlLinks:true});
     const state=lesson?readerData(lesson,study):{chapters:chapters.map((_,i)=>syllabus(i))};
     if(lesson)state.doc=doc;
     const json=JSON.stringify({...state,preload:{panels:preload.reader(state,study?.report).panels}}).replaceAll('<','\\u003c');
     const reader='<script type="application/json" id="reader-data">'+json+'</script>';
     const view=lesson?readingPage(lesson,entry,study):courseMap()+topicLinksStrip();
     const summary=lesson?'圖表數值與解庫來源':'全部課程文字索引';
-    const reference='<details class="policy"><summary>'+summary+'</summary><article class="document">'+html+'</article></details>';
+    const reference=lesson?.stageRange?'':'<details class="policy"><summary>'+summary+'</summary><article class="document">'+html+'</article></details>';
     const routeKey=entry?.kind==='advanced'?entry.chapter?.route:null;
     const route=routeKey?routeByKey.get(routeKey):null;
     const crumbItems=lesson

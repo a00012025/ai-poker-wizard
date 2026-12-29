@@ -15,7 +15,14 @@ const stages=['chip','750','500','250','180','160','152','100'];
 const core=new Set(['chip','250','180','160','152']);
 const start=['approach','near','HJ','250','33','raise','chip'];
 
-export function metricName(metric,node){
+function minraiseOnly(node){
+  const raises=node.actions.filter(a=>actionKind(a)==='raise');
+  return !/[RC]/.test(node.line[0])&&raises.length===1&&raises[0].code==='R2';
+}
+
+export function metricName(metric,node,points){
+  // A shared timeline label describes every point, including the reference.
+  if(metric==='raise'&&minraiseOnly(node)&&(!points||points.every(p=>minraiseOnly(p.node))))return '最小加注';
   if(metric!=='call')return metrics[metric];
   if(node.actions.some(a=>a.code==='X'))return '過牌';
   return node.actor==='SB'&&!node.line[0].includes('R')?'limp':'跟注';

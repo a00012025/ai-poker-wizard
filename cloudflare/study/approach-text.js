@@ -50,7 +50,7 @@ export const evRule='各階段分開看。只比較同一行動點的 EV，Chip 
 
 export function changeLine(d){
   const {current:c,reference:r,hand,metric}=d;
-  const name=metricName(metric,c.node);
+  const name=metricName(metric,c.node,d.points);
   if(!r)return hand+' 的'+name+'率是 '+formatRate(c)+'，整體範圍是 '+pct(c.total)+'。目前只收錄這個階段。';
   if(r.total==null||c.total==null){
     const missing=c.total==null?c:r;
@@ -149,7 +149,7 @@ export function approachText(parts){
     }
     result.push(overlapNote(d));
   }
-  const metric=metricName(d.metric,c.node);
+  const metric=metricName(d.metric,c.node,d.points);
   const detail=p=>{
     if(!p.ev)return '';
     const choices=evChoices(p).map(([a,v])=>a+' '+v).join('、');
