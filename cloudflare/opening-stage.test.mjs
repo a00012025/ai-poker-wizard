@@ -200,6 +200,12 @@ test('33 left in the 200-player bubble: QJo enters before KTo despite having the
   assert.deepEqual(v(3,'jam'),[92.98,44.37,.01,0]);
   assert.deepEqual(v(4,'jam'),[58.29,64.59,2.68,.11]);
   assert.deepEqual(v(5,'raise',prize),[-.00095,-.01317,.02791,.00388]);
+  assert.deepEqual(v(6,'raise',prize),[.0002,.00002,.00566,.00023]);
+  const {sections}=lessons.find(l=>l.id==='opening-stage-bubble-jack');
+  const seats=['UTG','UTG+1','LJ','HJ'];
+  assert.deepEqual(sections[1].range.ids,seats.map(pos=>'t3295-'+pos));
+  assert.deepEqual(sections[3].range.ids,seats.map(pos=>'t3295-BB-'+pos));
+  assert.equal(sections[3].range.hand,'KJs');
 });
 
 test('When CO can open jam, AQo and AKo remove the same number of BB calls but split differently',()=>{
