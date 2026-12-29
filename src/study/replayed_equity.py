@@ -7,9 +7,11 @@ from src.study.deals import _verify_total
 
 _LEAD_50 = ("MTTGeneral", 50.125, "F-F-F-F-F-R2.3-F-C", "7d6c5c9c", "X-R3.35-C", "R2.55")
 _LEAD_20 = ("MTTMRonlyGeneral", 20.125, "F-F-F-F-F-R2-F-C", "7d6c5c9c", "X-R1.8-C", "R4.55")
+_SHOVE_50 = ("MTTGeneral", 50.125, "F-F-F-F-F-R2.3-F-R9.8-C", "7d6c5c9c", "R5.3-C", "RAI")
 # The same nine-high straight flush has a different reported equity and
-# reach at each depth. Neither row is interchangeable with the other.
+# reach for each depth and line. No row is interchangeable with another.
 _STRAIGHT_FLUSH = {
+    _SHOVE_50: (1.00000119, 1.0),
     _LEAD_50: (1.00000632, 0.448000013828),
     _LEAD_20: (1.00000197, 0.340000003576),
 }
@@ -65,11 +67,24 @@ _REVIEWED = {
         {"BTN": 0.580985024, "BB": 0.419015},
         {"BTN": 0.5809850240915049, "BB": 0.41901497590849474},
     ),
+    # 36,232 pairs × 44 rivers after CO bets 22.25bb. Both all-hand
+    # enumerations (410 combos, eval7 and replay) agree. The original
+    # sum of 1.000001092 is outside the standard tolerance.
+    ("MTTGeneral", 100.125, "F-F-F-F-R2.3-R8-F-F-R21-C", "7d6c5c9c", "X-X", "R22.25"): (
+        {"CO": 0.53938758, "BTN": 0.460613512},
+        {"CO": 0.539387531886517, "BTN": 0.46061246811348355},
+    ),
     # 142,053 legal pairs × 44 rivers after LJ bets 5.4bb. The original
     # sum is 1.000001052. All 846 hand equities also agree with eval7.
     ("MTTGeneral", 35.125, "F-F-R2.2-F-F-F-F-C", "9h7h3dQd", "X-R1.95-C", "X-R5.4"): (
         {"LJ": 0.59256219, "BB": 0.407438862},
         {"LJ": 0.5925622006379343, "BB": 0.40743779936206637},
+    ),
+    # 15,306 pairs after BB shoves in the 3bet pot. The totals pass
+    # but BTN's 8c7c exceeds 1. Verified all 305 hands with eval7.
+    _SHOVE_50: (
+        {"BB": 0.49255183, "BTN": 0.507447925},
+        {"BB": 0.49255190990277775, "BTN": 0.507448090097222},
     ),
     # 276,438 pairs after BB leads 2.55bb. The source totals sum to
     # 0.999998668. KdJc crosses the 26.5% boundary on exact enumeration.

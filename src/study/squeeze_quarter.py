@@ -163,8 +163,8 @@ def backjam_ranges(nodes):
         called[hand] = opened[hand] * row["freq"][1]
 
     # Unlike the initial open, UTG's second choice is shown to five decimals.
-    # Its 77 reaches 0.004 per combo but has no final action. Carry that mass
-    # separately, without pretending those hands were folded.
+    # Without the verified low-weight excerpt, e.g. 77 at 0.004 per combo,
+    # keep that mass separate instead of silently assuming a fold.
     last = _arrivals(nodes, keys[-1], called, differences, allow_missing=True)
     reply = {code: dict.fromkeys(last, 0.0) for code in ("F", "C")}
     unknown = dict.fromkeys(last, 0.0)
