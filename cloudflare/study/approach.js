@@ -90,7 +90,7 @@ function weights(d){
     ${p.ev?`<p>${p.count==null?'無此行動':counts(p)}。</p>
       <small>${historyText(p.node)} · EV（${p.node.unit}）</small>
       ${evChoices(p).map(([label,v])=>`<div><span>${label}</span><b>${v}</b></div>`).join('')}`:
-      '<small>這手沒有逐手明細。</small>'}
+      `<small>${p.mix?'這手沒有逐手明細':mixLine(p)}。</small>`}
   </section>`;
   return `<details data-weights>
     <summary>查看 ${d.hand} 的組數與各行動 EV</summary>

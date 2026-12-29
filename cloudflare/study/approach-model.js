@@ -235,7 +235,8 @@ function measure(point,hand,metric){
   const reach=mix&&handRow?handRow.reach:null;
   const count=reach==null||rate==null?null:reach*rate;
   const ev=reach&&handRow.ev?.every(Number.isFinite)?handRow.ev:null;
-  return {...point,hero,villain,opponent,...risk,reverse,mix,total,rate,reach,count,ev,metric,openSize};
+  const zeroShown=!mix&&node.mass?.[classes.indexOf(hand)]===0;
+  return {...point,hero,villain,opponent,...risk,reverse,mix,total,rate,reach,count,ev,metric,openSize,zeroShown};
 }
 
 // After action returns from the big blind the other six players have folded.

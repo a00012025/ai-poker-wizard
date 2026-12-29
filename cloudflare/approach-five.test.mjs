@@ -35,6 +35,23 @@ test('BTN faces a priced BB five-bet after exactly two prior raises of its own',
   assert.ok(studyText('/study/'+path).includes('5bet 全下'));
 });
 
+test('32bb 的 ATo 在 Chip EV 幾乎不加到 16bb，表上的零組與剩 180 人跟注率為零是兩回事',()=>{
+  const before=nodes['s17657-BTN-BB3'];
+  const {freq,reach}=before.hands.ATo;
+  const weight=reach*freq[before.actions.findIndex(a=>a.code==='R16')];
+  assert.equal(+weight.toFixed(4),.0036);
+  const path=base+'ATo/call/chip';
+  const {reference,current}=inspectApproach(approachState(path.split('/')));
+  assert.equal(reference.rate,null);
+  assert.equal(current.rate,0);
+  const text=studyText('/study/'+path);
+  assert.match(text,/Chip EV .*ATo.*組數.*0.*無法比較/);
+  assert.match(text,/- 剩 180 人.*ATo 棄牌 100%.*EV/);
+  const section=find('ace-ten').sections[0];
+  assert.equal(section.chart.rows[0][1],.03);
+  assert.match(section.paragraphs.join(''),/0\.0036 組/);
+});
+
 test('equity against the actual caller excludes A9o and differs from equity against the 4bet',()=>{
   const old=library.find(l=>l.id==='approach-four-blockers');
   const [f,c]=['F','C'].map(code=>['A5o','K5o'].flatMap(h=>jams.map(n=>{
