@@ -123,3 +123,19 @@ test('UTG 先跟全下，LJ 在 40bb 跟 JJ，50bb 幾乎只跟 QQ',()=>{
     assert.equal(nodes[id].hands.AKo.freq[0],1);
   }
 });
+
+test('50bb HJ 平跟、開池者又跟注全下，四個三人底池都只跟 JJ、QQ，AKo 都棄',()=>{
+  const {range}=passage('core-squeeze-last-call','course-sq50-UTG-HJ-BTN-jam-open-calls');
+  const replies=range.ids.map(id=>nodes[id]);
+  assert.deepEqual(replies.map(n=>[n.actor,n.line[0],n.pot]),[
+    ['HJ','R2.3-F-F-C-F-RAI-F-F-C',104.8],['HJ','R2.3-F-F-C-F-F-RAI-F-C',104.3],
+    ['HJ','F-R2.3-F-C-F-RAI-F-F-C',104.8],['HJ','F-R2.3-F-C-F-F-RAI-F-C',104.3]
+  ]);
+  assert.ok(rangeData(range).spots.every(s=>s.hands.AKo[0]===1));
+  for(const n of replies){
+    assert.deepEqual(Object.keys(n.hands).filter(h=>n.hands[h].freq[1]>0).sort(),['JJ','QQ']);
+  }
+  assert.deepEqual(replies.map(n=>+(n.hands.AKo.ev[1]-n.hands.AKo.ev[0]).toFixed(3)),[-14.194,-10.83,-11.453,-8.249]);
+  const {kept}=versus('course-sq50-UTG-HJ-SB-jam-open','AKo','C');
+  assert.deepEqual(['AA','KK','QQ','JJ','AKo','AKs'].map(h=>kept.find(a=>a.name===h).w),[3,3,6,6,7,2]);
+});

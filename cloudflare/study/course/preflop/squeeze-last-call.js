@@ -17,7 +17,7 @@ function calls(ids,hands){
 export const lastCaller={
   id:'core-squeeze-last-call',additional:true,sources:'',
   focus:'TT',holding:'TsTd',nodeIds:[vsButton[1],'course-sq50-UTG-HJ-SB-jam-BB','course-sq50-UTG+1-HJ-SB-jam-BB'],
-  tags:['翻前','Chip EV','squeeze','對稱碼量','40bb','50bb','UTG','LJ','HJ','CO','BTN','SB','TT','99','AQs'],
+  tags:['翻前','Chip EV','squeeze','對稱碼量','40bb','50bb','UTG','LJ','HJ','CO','BTN','SB','TT','99','AQs','AKo'],
   title:'40、50bb，平跟後遇到 squeeze，最後一家能多跟哪些牌？',
   intro:'40bb，UTG 開到 2.3bb，你在 LJ 拿 TT 平跟。BTN 推，兩盲和 UTG 都棄牌。剩下 37.7bb，這裡每次都跟。換個位置，改成你在 UTG 拿 TT 開池，LJ 平跟。BTN 推，兩盲棄牌。一樣要補 37.7bb，這裡卻每次都棄。',
   sections:[
@@ -145,7 +145,16 @@ export const lastCaller={
         'UTG 開，SB 推':['course-sq50-UTG-CO-SB-jam-flat','AQs','C'],
         'LJ 開，BTN 推':['course-sq50-LJ-CO-BTN-jam-flat','AQs','C'],
         'LJ 開，SB 推':['course-sq50-LJ-CO-SB-jam-flat','AQs','C']
-      },'小盲推的時候，BTN 已經棄牌。比較同一個全下位置，開池者換成 LJ，CO 都更常拿 AQs 跟。',1)}
+      },'小盲推的時候，BTN 已經棄牌。比較同一個全下位置，開池者換成 LJ，CO 都更常拿 AQs 跟。',1)},
+    {title:'開池者也跟了 50bb，AKo 擋住 AA 和 KK 還不夠嗎？',
+      paragraphs:[
+        '回到 UTG 開池、HJ 平跟、小盲推、大盲棄牌。UTG 棄牌，HJ 拿 AKo 跟注多賺 8.12bb。UTG 先跟，HJ 只要補 47.7bb 爭 152bb，跟注卻會少賺 10.83bb。',
+        '手上的 A 和 K 確實讓 UTG 的 AA、KK 各剩三組。可是 JJ、QQ 還有十二組，另外九組 AK 也都跟。碰上 UTG 拿 AK，兩家想中的 A 和 K 一樣，能反超小盲口袋對的牌又少了兩張。就算中了，還很可能平分底池。',
+        '換 UTG+1 開池，或改成 BTN 推，這四桌只要開池者也跟，HJ 就只拿原本平跟的 JJ 和 QQ 繼續。想用阻擋效應判斷能不能跟，除了算自己擋掉幾組大對子，也要看還剩多少同樣的 AK 會一起打光。'
+      ],range:grid('開池者已跟注全下，比較 HJ 的 AKo、TT 和 JJ','AKo',{
+        'UTG 開，BTN 推':'course-sq50-UTG-HJ-BTN-jam-open-calls','UTG 開，SB 推':'course-sq50-UTG-HJ-SB-jam-open-calls',
+        'UTG+1 開，BTN 推':'course-sq50-UTG+1-HJ-BTN-jam-open-calls','UTG+1 開，SB 推':'course-sq50-UTG+1-HJ-SB-jam-open-calls'
+      })}
   ],
   rule:'平跟後再遇到全下，先確認跟了能不能單挑。拿中對，先看對方推的大對子占多少。拿 AQs，再看有多少 KQs、QJs 願意推，能不能抵銷碰到 AK 的損失。同樣 50bb，先前誰開、誰跟，都會改變你願意跟注的範圍。'
 };
