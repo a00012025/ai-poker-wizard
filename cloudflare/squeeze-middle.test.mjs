@@ -73,7 +73,7 @@ test('QQ can raise more against fewer premiums while KQs shoves every combo',()=
   assert.deepEqual(figures[1],[-0.135,-0.225,0,-0.242]);
   assert.deepEqual(figures[2],[18.25,15.91,18.87,16.23]);
   assert.deepEqual(figures[3],[21.73,19.46,22.37,19.83]);
-  assert.deepEqual(figures[4],[40.24,47.39,48.39]);
+  assert.deepEqual(figures[4],[42.43,42.43,47.39,73.09,47.39,47.39,47.39,75.01]);
   assert.deepEqual(figures[5],[100,100,29.6,100]);
 });
 test('J9s has lower raw equity but a better flat and more open-ended straight draws on T82',()=>{
@@ -117,7 +117,7 @@ test('Q9s frequently reraises despite near-indifference and a better kicker stay
   assert.deepEqual(figures[6],[-.001,-.001,-.667,.238,.236,.128]);
 });
 
-test('50bb BTN 的 QQ，UTG 跟注全下只到 JJ，放入 AQs 會高估勝率。HJ 收尾可以跟 TT',()=>{
+test('50bb BTN 的 QQ，UTG 跟注全下只到 JJ 並棄掉 AQs。HJ 收尾可以跟 TT',()=>{
   const controls=lessonStudy(articleById.get('squeeze-middle-queens').lesson).controls;
   const opener='mid-50-UTG-HJ-BTN-jam',flat=opener+'-F';
   assert.ok(controls.nodeIds.includes(opener)&&controls.nodeIds.includes(flat));

@@ -3,13 +3,11 @@ import {rate} from '../../third-weights.js';
 import {percent,versus} from '../core/defence-ranges.js';
 import {jointFolds} from './joint-folds.js';
 import {step} from './jam-small-evidence.js';
-import {tables,lesson,rows,raise,jamLead,either,premium,againstOpen,actions} from './squeeze-middle-evidence.js';
+import {tables,lesson,rows,raise,jamLead,either,premium,againstOpen,actions,buttonJamFifty} from './squeeze-middle-evidence.js';
 
 const all=tables([40,50],'HJ','BTN');
 const early=all.filter(s=>s.opener!=='LJ');
 const utg50=early[2],lj50=all[5];
-const big=['AA','KK','QQ','AKs','AKo'];
-const buttonJamReply='mid-50-UTG-HJ-BTN-jam';
 
 const queens=lesson('queens','QsQd',utg50,early,['KQs','KK'],{
   title:'BTN 拿 QQ 對 UTG 偶爾推 50bb。換成 UTG+1，哪個選項更賺？',
@@ -41,15 +39,14 @@ const queens=lesson('queens','QsQd',utg50,early,['KQs','KK'],{
     ],'加上兩盲，四個對手至少一人有 QQ 以上或 AK 的機率',
     ()=>rows(early,id=>premium(id,'QsQd',2)),
     '發給盲位的牌也不能和前兩家重複。這張圖只看持牌，不假設這些牌會怎麼回應。','%'),
-    step('QQ 推 50bb，哪一家會拿 TT 跟？',[
-      'BTN 推完，兩盲都棄牌。UTG 會跟 QQ 以上、AK，還有六組 JJ。QQ 對前面那 29 組只有約 40% 勝率，對 JJ 卻有八成以上。算進這六組，QQ 對 UTG 跟注範圍的勝率就提高到約 47.4%。',
-      'UTG 也會拿 AQs 開池，但這裡都棄牌。誤把剩下兩組 AQs 算進來，會把 QQ 的勝率高估到 48.4%。只算一家跟注的底池，BTN 投 50bb 爭 104.8bb，打平需要約 47.7%。差這一點，對被跟時賺不賺的判斷就會改變。',
-      '如果 UTG 棄牌，輪到原本平跟的 HJ。UTG 不跟的 TT，HJ 有 3.91 組願意跟，連部分 66、88、99 都留了下來。扣掉手上的兩張 Q，QQ 對 HJ 這段跟注範圍約有 73% 勝率。開池者沒拿來跟的那些對子，仍然能讓 QQ 向 HJ 拿價值。'
-    ],'BTN 拿 QQ，UTG 跟注範圍中的 JJ 有多重要？',
-    ()=>[['QQ 以上、AK',againstOpen(utg50.id,'QQ',big)],
-      ['實際跟注，含 JJ',percent(versus(buttonJamReply,'QQ','C').eq)],
-      ['誤把 AQs 也算進來',againstOpen(utg50.id,'QQ',[...big,'JJ','AQs'])]],
-    '只有中間一列是 UTG 的完整跟注範圍。這裡逐一計算單挑勝率，沒有把其他人的棄牌或多人跟注算進去。','%'),
+    step('同樣推 50bb，QQ 希望哪一家跟？',[
+      'UTG 開池，HJ 平跟，BTN 推。先看兩盲，兩家都只拿 JJ 以上和 AKs 跟。扣掉你手上的兩張 Q，這裡剩 23 組，其中 12 組是 KK 和 AA。QQ 單挑這個範圍只有約 42.4% 勝率。',
+      '兩盲都棄牌，輪到 UTG。除了這 23 組，UTG 還拿 12 組 AKo 跟，但會棄掉 AQs。QQ 的勝率提高到約 47.4%。換成 UTG+1 開池，連兩盲都願意拿 AKo 跟。',
+      '如果 UTG 棄牌，輪到 HJ，還有 3.91 組 TT 願意跟，連部分 66、88、99 都留了下來。QQ 對 HJ 的跟注範圍有約 73% 勝率。只要跟注的是 HJ，那些原本選擇平跟的中對，就能讓 QQ 拿到價值。'
+    ],'BTN 推 50bb，QQ 單挑各家跟注範圍的勝率',
+    ()=>buttonJamFifty.flatMap(({open,ids})=>ids.map((id,i)=>[
+      open+' 開 · '+['SB','BB',open,'HJ'][i],percent(versus(id,'QQ','C').eq)])),
+    '每一列都假設前面還沒有人跟注全下。扣掉 BTN 的兩張 Q，沒推估其他人的棄牌，也沒有計算多人跟注。','%'),
     step('把一張 Q 換成 K，哪一桌會改成每次推？',[
       '同樣是 50bb，改拿 K♠️Q♠️。對 UTG，推、加到 8.1bb、平跟各賺 0.691、0.685、0.687bb。三種都能用，幾個千分之一大盲可能受收斂誤差影響。',
       '對 UTG+1，推賺 0.902bb，平跟賺 0.785bb，加到 8.1bb 賺 0.762bb。這次全下才真正拉開差距。換牌後，你也擋住了三組 KK、四組 AK，卻多放回兩組 QQ。',
@@ -60,7 +57,7 @@ const queens=lesson('queens','QsQd',utg50,early,['KQs','KK'],{
   rule:'看到開池位置往後移、直接推的 EV 變好，再看加到 8bb 或 8.1bb 能賺多少。只要另一個尺寸多賺得更多，全下頻率就可能下降。',
   transfer:'50bb，UTG 開、HJ 跟、CO 棄牌。你在 BTN 換成 KK，能沿用 QQ 約四分之一的全下嗎？',
   resolution:'KK 加到 8.1bb 約賺 13.498bb，推 50bb 約賺 12.436bb。這桌 QQ 兩邊打平，KK 直接推卻會少賺超過 1bb。'
-},[buttonJamReply,buttonJamReply+'-F','mid-50-UTG+1-HJ-BTN-jam']);
+},buttonJamFifty.flatMap(({ids})=>ids));
 
 const jack=lesson('jack','Js9s',utg50,early,['J9s','Q9s','平跟'],{
   title:'Q9s 單挑的權益比 J9s 高，BTN 卻先把 Q9s 棄掉？',

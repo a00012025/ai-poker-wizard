@@ -3,6 +3,7 @@ import {lastCaller} from './squeeze-last-call.js';
 import {comparison} from '../../lesson-comparison.js';
 import {pct} from '../../frequency.js';
 import {jointFolds} from '../../content/preflop/joint-folds.js';
+import {buttonJamFifty} from '../../content/preflop/squeeze-middle-evidence.js';
 import {versus} from '../../content/core/defence-ranges.js';
 import {unit,grid,figure,gains,distribution} from './evidence.js';
 
@@ -187,16 +188,20 @@ export const fieldSqueeze=unit('core-squeeze',[
           'UTG、UTG+1 或 LJ 開池，HJ 平跟。CO 拿 TT 加到 8.1bb 和平跟的 EV 都只差不到 0.01bb。對 UTG 也能加注，直接推卻比平跟少賺約 0.72bb。',
           '只比較平跟和推，有時連最好的打法都會漏掉。LJ 開池這桌，CO 拿 AKs 推比平跟多賺 0.441bb。改成加到 8.1bb，比推又多賺 0.415bb。'
         ],range:grid('固定 50bb 和 HJ 平跟，比較 8.1bb 與平跟','TT',{UTG:'br-d50-UTG-HJ-2-C','UTG+1':'br-d50-UTG+1-HJ-2-C',LJ:'br-d50-LJ-HJ-2-C'})},
-      {title:'再拿大兩級的 QQ 看例外',explains:['squeeze-middle-queens'],
+      {title:'50bb，BTN 拿 QQ 推得更賺，為什麼反而不推？',explains:['squeeze-middle-queens'],
         paragraphs:[
           '還是 HJ 跟，這次 CO 棄牌，輪到 BTN。UTG 開池，QQ 推和加到 8.1bb 都賺 8.41bb。換 UTG+1 開，QQ 推能賺 8.92bb，反而不推了。因為加到 8.1bb 可以賺到 9.16bb。',
           '先看推 50bb 誰願意跟。兩盲棄牌後，UTG 拿 TT 跟注會少賺約 0.73bb，每次都棄。等到 UTG 棄牌，HJ 平跟進來的 3.91 組 TT 卻都跟到底。兩家都補 47.7bb，HJ 跟了就確定單挑。',
           '扣掉兩張 Q，單看 QQ 對 UTG 的跟注範圍約有 47% 勝率，對 HJ 卻有約 73%。除了 TT，HJ 還有一些更小的對子願意跟，這些都是 QQ 推能拿到的價值。',
-          '回到 UTG 開池那桌，BTN 拿 KK 就不同了。推還有 12.44bb，加到 8.1bb 卻有 13.50bb。越不怕對手看翻牌，越應該留意直接推可能少拿多少價值。'
+          '換成 UTG+1 開池，兩盲還會多拿 AKo 跟。從盲位拿 AKo 的角度看，扣掉手上的 K，BTN 推的 KQs 從不到一組增加到三組，QQ 卻從約一組半減到零。AKo 單挑 BTN 的勝率從約 49% 提高到 55%。',
+          '看到兩盲願意多跟，能解釋 QQ 有機會多拿價值。最後還是得比較加到 8.1bb 能賺多少。回到 UTG 開池那桌，BTN 拿 KK 推能賺 12.44bb，加到 8.1bb 卻有 13.50bb。越不怕對手看翻牌，越應該留意直接推可能少拿多少價值。'
         ],range:grid('BTN 推 50bb，開池者和最後的 HJ 怎麼跟？','TT',{
           'UTG 開池':'mid-50-UTG-HJ-BTN-jam','UTG 棄，HJ':'mid-50-UTG-HJ-BTN-jam-F',
           'UTG+1 開池':'mid-50-UTG+1-HJ-BTN-jam','UTG+1 棄，HJ':'mid-50-UTG+1-HJ-BTN-jam-F'
-        },2),chart:figure('squeeze-middle-queens',1,'BTN 拿 QQ，這次用非全下加注作為基準。UTG 那一桌加深後，推的相對收益反而提高。')},
+        },2),chart:figure('squeeze-middle-queens',1,'UTG 開池那桌加深到 50bb，推和加到 8.1bb 賺得一樣多。'),
+        comparison:comparison('HJ 平跟、BTN 推 50bb，誰會拿 AKo 跟？',['開池','SB','BB','開池者','HJ'],
+          ()=>buttonJamFifty.map(({open,ids})=>[open,ids.map(id=>pct(id,a=>a.code==='C','AKo')/100),'call']),
+          '每欄都是全下之後尚未有人跟注的情況。輪到 HJ 時，開池者已經棄牌。',{after:3})},
       {title:'同樣是 HJ 平跟，換成小盲的 QQ 和 KQs 怎麼分？',
         paragraphs:[
           'UTG 開、HJ 跟，輪到小盲。QQ 推比加到 9.8bb 少賺約 0.34bb。換成 KQs，這裡卻每次都推。小盲平跟，翻後沒有位置，KQs 平跟約賺 0.62bb，加到 9.8bb 約賺 0.71bb，推有 0.89bb。',

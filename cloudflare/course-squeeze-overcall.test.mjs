@@ -156,3 +156,20 @@ test('50bb CO 平跟，開池者已跟全下，四桌都只跟 JJ、QQ。兩家�
     assert.deepEqual([queens(sb),queens(call)],open==='UTG'?[1.18,.07]:[7.79,5.03]);
   }
 });
+
+test('50bb HJ 平跟、BTN 推，只有兩盲的 AKo 在 UTG 換成 UTG+1 開池時改跟，兩個原入池位置都會跟',()=>{
+  const {comparison}=passage('squeeze-middle-tens','mid-50-UTG-HJ-BTN-jam');
+  assert.deepEqual(comparison?.rows.map(([open,v])=>[open,...v]),[
+    ['UTG',0,0,1,1],['UTG+1',1,1,1,1]
+  ]);
+  const shares=['UTG','UTG+1'].map(open=>{
+    const start='br-d50-'+open+'-HJ-2-C-F';
+    for(const seat of ['SB','BB']){
+      const blind=nodes['course-sq50-'+open+'-HJ-BTN-jam-'+seat];
+      assert.equal(blind.line[0],nodes[start].line[0]+(seat==='SB'?'-RAI':'-RAI-F'));
+      assert.equal(blind.hands.AKs.freq[1],1);
+    }
+    return percent(versus(start,'AKo','RAI').eq);
+  });
+  assert.deepEqual(shares,[49.08,54.68]);
+});
