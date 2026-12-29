@@ -92,13 +92,13 @@
 - [從 25% 到泡沫期](https://ai-poker-wizard.app/study/approach/near/HJ/250/33/raise/chip) 固定八家的籌碼、位置、行動線和手牌，對照 ChipEV、剩 250、180、160、152 人。千人賽另可展開較早的階段與錢圈內的解。30bb 優先使用開到 2bb 的 Single Size。後續價格不一定相同，先看兩邊的行動與尺寸。例子可從 [HJ 的 33](https://ai-poker-wizard.app/study/lesson/approach-cover-hijack) 讀到 [BB 跟注全下的 JJ](https://ai-poker-wizard.app/study/approach/equal/BB-BTN4-jam/160/JJ/call/180)。同一手的頻率高，不代表有很多組走到這裡。看「頻率變化」時，綠色代表增加，橘色代表減少。沒有該尺寸或缺少一側的牌，均不以零補值。
 - [換開池位置](https://ai-poker-wizard.app/study/approach/near/SB-CO/250/T9s/call/chip/hand) 對照同一座位拿到同一手牌的第一次回應。UTG 到 BTN 開 2bb，中間全棄，輪到下一席至小盲之一。這 21 個位置配對各有全桌 30bb、籌碼相近和盲位短碼三種分布，分別核對 ChipEV、25%、18%、16%、15.2%，合計 315 個決策。大盲另列。預設用整體頻率，選單手才載入其他開池者的範圍。非全下 3bet 包含所有保留後手的尺寸，[小盲剩 0.1bb](https://ai-poker-wizard.app/study/approach/far/SB-CO/160/KJo/raise/250/hand) 的情況另列各尺寸與接近打光的合計。
 - [5bet 跟注全下](https://ai-poker-wizard.app/study/approach/near/BTN-BB5-jam/180/ATo/call/250) 示範籌碼相近的 BTN 與 BB。大盲遇到 16bb 小 4bet 的權益，跟大盲推完、按鈕位跟注全下後的權益，分母不同。ATo 在這條 ChipEV 線沒有逐手解，開池後第一個可比決策可回到 [面對 8bb](https://ai-poker-wizard.app/study/approach/near/BTN-BB3/250/ATo/raise/chip)。
-- [翻前三家攻防](https://ai-poker-wizard.app/study/third/11564/BTN-catch/AJo/model/9648) 可在有資料的座位上依序看 SB 直跟注全下、BB 決定、BB 蓋後開池者決定。SB 小 3bet 則沿著大盲棄牌、開池者 4bet 全下，追到小盲接不接。核對退回的超額籌碼與身後仍可行動的玩家。缺少逐手策略時不推算跟注全下比例。千人賽剩 180 人也收錄對稱碼量、籌碼相近與盲位短碼三種分布。工具只配對相同行動和金額，例如[大盲面對小盲加到 6bb](https://ai-poker-wizard.app/study/third/10237/CO-BB/AJo/model/9648) 可對照 CO 開池後剩 250 與 180 人的解。若改成 UTG 開池，前一時點小盲加到 6.5bb，便不能做相同的配對。
+- [翻前三家攻防](https://ai-poker-wizard.app/study/third/11564/BTN-catch/AJo/model/9648) 先看 SB 直接全下後 BB 怎麼打，再看 BB 棄牌後，開池者會拿哪些牌跟注。若 SB 選擇 3bet 並保留後手，則固定大盲棄牌，追到開池者 4bet 全下後小盲的跟注範圍。核對退回的超額籌碼與身後仍可行動的玩家。缺少逐手策略時不推算跟注全下比例。千人賽剩 180 人也收錄對稱碼量、籌碼相近與盲位短碼三種分布。工具只配對相同行動和金額，例如[大盲面對小盲加到 6bb](https://ai-poker-wizard.app/study/third/10237/CO-BB/AJo/model/9648) 可對照 CO 開池後剩 250 與 180 人的解。若改成 UTG 開池，前一時點小盲加到 6.5bb，便不能做相同的配對。
 - [泡沫前後](https://ai-poker-wizard.app/study#icm) 固定八個位置，對照千人賽三種籌碼配置、各 11 個階段。[決賽桌](https://ai-poker-wizard.app/study#final) 包含 200 人與 1,000 人賽的雙向 bubble factor 和 risk premium。前者衡量輸掉的獎金期望與贏得的獎金期望之比，後者是相對 ChipEV 額外需要的勝率。標 ◆ 的桌別另有策略。比較基準須匹配八家籌碼，仍須核對可用尺寸及先前的入池範圍。
-- 移除英雄底牌前後的範圍用各牌型到達組數與混合策略重建。有逐手明細時直接使用原始到達權重，缺明細才用精度到 0.01 組的索引。若行動加總等於當手到達權重除以實體組數，先還原條件頻率，再乘一次權重。重建頻率在扣牌前與解庫偏差超過 5 個百分點會標記。單挑攤牌勝率用 eval7 依各起手牌組合模擬，對手範圍依剩餘組合數加權。未計其他人的蓋牌資訊或後續行動。翻前 ChipEV 最高頻行動與最高 EV 相差至少 0.05bb 時附上可能的收斂誤差備註。
+- 移除英雄底牌前後的範圍用各牌型到達組數與混合策略重建。計算前先核對每手牌的到達權重。40bb CO 開池、SB 加到 8.6bb 後，BB 的 12 種手牌超出實際組合數。這個決策只看各手牌的行動頻率和 EV，不用這批權重推算組數或阻擋效應。若行動加總等於當手到達權重除以實體組數，先還原條件頻率，再乘一次權重。重建頻率在扣牌前與解庫偏差超過 5 個百分點會標記。單挑攤牌勝率用 eval7 依各起手牌組合模擬，對手範圍依剩餘組合數加權。未計其他人的蓋牌資訊或後續行動。翻前 ChipEV 最高頻行動與最高 EV 相差至少 0.05bb 時附上可能的收斂誤差備註。
 - [翻前攻防](https://ai-poker-wizard.app/study#ranges) 與[行動樹](https://ai-poker-wizard.app/study#line) 顯示課程已取樣的分支。雙人攻防表以主要非全下尺寸及另列的全下為主。盲注戰、squeeze、第三家面對 3bet 分別展開。灰格與缺線不代表棄牌。
 - [同一手牌在不同碼量怎麼 squeeze](https://ai-poker-wizard.app/study/extra/sq/sq30-CO-BTN-BB/A7o)固定開池者、平跟者與行動者，只對照已有資料的對稱碼量 ChipEV 分支。點選碼量可查看該局的開池價、加注尺寸和 169 種手牌的頻率與 EV。
 - 翻前底色取最高頻行動。逐手明細不齊時，有圓點的牌型使用個別策略及 EV，其他牌型按最大餘數法把策略分到 20 份。ChipEV 熱圖每格取該手最佳行動 EV 減指定行動 EV，分界為 0.005、0.025、0.1、0.5、1bb。省略到達權重低於 0.5% 的牌。比較結果假設後續策略固定，未重新求解簡化策略。
-- [依位置、深度比較翻牌](https://ai-poker-wizard.app/study/flop/10/HJ/bb/families/aceDry/bet)可在同一個家族或牌面特徵下切換對手。10bb HJ 很少用非全下尺寸，讀這條線要先確認翻前哪些牌會開小。
+- [依位置、深度比較翻牌](https://ai-poker-wizard.app/study/flop/10/HJ/bb/families/aceDry/bet)可在同一個家族或牌面特徵下切換對手。10bb 時，HJ 很少用最小加注開池。先看哪些手牌會用這個尺寸，哪些會直接全下，再判斷進入翻牌的範圍。
 - [翻牌家族](https://ai-poker-wizard.app/study#families) 將所有實體翻牌分成 13 組。[翻牌報表](https://ai-poker-wizard.app/study#flops) 展開非盲位開池對 BB 的 SRP。[位置對抗](https://ai-poker-wizard.app/study#matchups) 包括 SRP、3bet 和 4bet pot，限翻後單挑。每份完整報表檢查 1,755 類翻牌，按等價花色組合還原 22,100 種。沒有額外按手牌移除或先手過牌率加權。兩個頁面有重疊資料，勿相加。缺解、回傳不全或位置與底池不符時，不推算缺格。
 - [轉牌對照](https://ai-poker-wizard.app/study/turns/c30-BTN-Ks7s2s-X-X-9c/oop/line/all) 固定四張公牌比較翻牌行動，或保留翻牌下注與跟注尺寸，只換轉牌。以各方到達範圍計算平均權益、四段權益分布、牌力和下注。可選單一牌型或實際兩張牌。沒有這條路線或尚未收到過牌後的決策時，該格留空。
 - [權益光譜](https://ai-poker-wizard.app/study#equity) 按攤牌勝率排序，依花色組合到達權重繪製。只保留到達機率至少 0.5% 的組合，個別點的勝率和權重取整到 1%，整體權益另取原解。若只有一方有這手牌的樣本，須主動切換位置。對手跟注或加注後要改用該分支的範圍，不能沿用下注前的勝率。
@@ -135,11 +135,11 @@ uv run python -m scripts.study_button_prize --symmetric --verify
 - [LJ 平跟後的擠壓](https://ai-poker-wizard.app/study/lesson/squeeze-lojack-king) 對照同一張桌上 AQs、KQs 的三種選擇。切換開池位置後，重新比較放棄平跟的代價。
 - [最後兩桌的 4bet](https://ai-poker-wizard.app/study/lesson/core-stage-ace) 追到大盲面對 16bb 願意再推、卻不願跟注全下的牌，再看 BTN 能用哪些牌跟注。
 - [誰能贏主池和邊池](https://ai-poker-wizard.app/study/lesson/cutoff-three-side) 將三人打光和 CO 棄牌分開看。用 `uv run python -m scripts.study_button_three --cutoff --verify` 離線重播四桌，每個條件 400 萬次。模擬估計分池比例，錦標賽 EV 保留原解。兩桌 PKO 各有 0.004 組 K4s、0.0124 組 87s 未列 CO 回應，兩者均排除。
-- 收錄 8,862 個決策，包括翻前 7,275 個、翻牌 957 個、轉牌 630 個。460 組翻牌對抗（243 組 SRP、155 組 3bet、62 組 4bet）和 630 個轉牌決策在頁內都有入口。缺少的牌面、翻前回應和未收錄的手牌不得當成零頻率。牌面標示的解庫覆蓋與同一行動線的單一牌面分析須分開核對。
+- 收錄 9,779 個決策，翻前 8,047 個、翻牌 1,025 個、轉牌 707 個。另有 460 組翻牌報表對抗，含 243 組 SRP、155 組 3bet、62 組 4bet。單牌面策略與整批報表分開計算。未收錄、未到達及行動頻率為零各有不同意義。
 
 ## 資料更新
 
-單挑翻牌報表先查[最新核對結果](handoffs/2026-12-27-mtt-scope.md#報表查核結果)。[早期限流紀錄](handoffs/2026-12-20-mtt-flop-reports.md)保留最初的清單，編號只適用當時的批次。一次只執行一批，每份報表完成後至少隔兩分鐘，遇到 HTTP 429 立即停。HTTP 204 不補成零頻率。單牌面的解與整批報表分開核對。
+單挑翻牌報表先看[本次核對結果](MTT_STUDY_TODO.md#資料缺口)與[原始清單](handoffs/2026-12-27-mtt-scope.md#報表查核結果)。[早期限流紀錄](handoffs/2026-12-20-mtt-flop-reports.md)保留最初的清單，編號只適用當時的批次。一次只執行一批，每份報表完成後至少隔兩分鐘，遇到 HTTP 429 立即停。HTTP 204 不補成零頻率。單牌面的解與整批報表分開核對。
 
 `src/study/` 負責計算，`scripts/study_*.py` 是離線匯出入口，`cloudflare/study/` 放課程、介面和衍生摘要。公開站只讀打包內容。不要提交 GTOW 憑證、本機快取、原始回應或使用者牌局記錄。重新抓取時限用本人的授權。以下指令由 repo 根目錄執行。
 
