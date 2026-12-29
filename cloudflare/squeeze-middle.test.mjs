@@ -101,7 +101,7 @@ test('JTs can shove after LJ opens 35bb but abandons the shove at 40bb with the 
   assert.deepEqual(figures[0],[0,0,40.5,0,0,0]);
   assert.deepEqual(figures[1],[24,21.18,17.48,25.18,21.98,18.91]);
   assert.deepEqual(figures[2],[-0.352,-0.112,-0.001,-0.676,-0.393,-0.051]);
-  assert.deepEqual(figures[3],[65.8,68.36]);
+  assert.deepEqual(figures[3],[58.78,36.46,63.37,43.53]);
   assert.deepEqual(figures[4],[0.001,0.002,0.003,0.002,0.003,0.079]);
   assert.deepEqual(figures[5],[81,4,0,100,84.2,23.5]);
   assert.deepEqual(figures[6],[.615,.681,.896,.894]);

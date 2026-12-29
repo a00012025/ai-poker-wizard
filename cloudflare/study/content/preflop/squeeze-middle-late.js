@@ -1,25 +1,28 @@
 import {gap,handEV} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
-import {percent} from '../core/defence-ranges.js';
+import {percent,versus} from '../core/defence-ranges.js';
 import {step} from './jam-small-evidence.js';
-import {tables,lesson,rows,raise,jamLead,either,premium,againstOpen,actions} from './squeeze-middle-evidence.js';
+import {tables,lesson,rows,raise,jamLead,either,premium,actions} from './squeeze-middle-evidence.js';
 
 const spots=tables([35,40],'CO','BTN');
 const lj35=spots[2],lj40=spots[5];
 const strong=['TT','JJ','QQ','KK','AA','AKs','AKo'];
-// Two outcomes for the exercise: everyone folds, or only LJ calls.
-function breakEven({id,depth}){
+// Compare one heads-up call at a time with an uncontested pot.
+function breakEven({depth}){
   const open=depth===35?2.2:2.3;
   const pot=2*open+2.5,paid=2*depth+open+2.5;
-  const cost=depth-paid*againstOpen(id,'JTs',strong)/100;
-  return [depth+'bb',percent(cost/(pot+cost))];
+  const id='mid-'+depth+'-LJ-CO-BTN-jam';
+  return ['LJ','CO'].map(seat=>{
+    const cost=depth-paid*versus(id+(seat==='CO'?'-F':''),'JTs','C').eq;
+    return [depth+'bb '+seat,percent(cost/(pot+cost))];
+  });
 }
 
 const jackTen=lesson('jack-ten','JsTs',lj35,spots,['QJs','KQs','KJs'],{
   title:'CO 平跟，BTN 拿 JTs 推 35bb，得有多常直接拿走底池？',
   intro:'全桌 35bb，LJ 開到 2.2bb，HJ 棄牌，CO 跟注。你在 BTN 拿 J♠️T♠️。手上是適合有位置看翻牌的同花連牌，原解卻有四成直接推。',
-  question:'你願意拿 35bb 去搶 6.9bb，桌上還有四個人可以跟。假設被跟注時只拿得到約三成底池，要讓他們多常一起棄牌才打平？',
-  feedback:'先把被跟注的情況簡化成只剩 LJ，算出一個能檢查直覺的數字。再加深到 40bb，看看這個數字怎麼變，並用原解比較還能不能推。',
+  question:'推 35bb 去搶 6.9bb，被 LJ 跟一次，要直接拿走幾次底池才能補回來？換成 CO 跟呢？',
+  feedback:'兩家都在翻前放了 2.2bb，跟注全下的範圍卻不一樣。先分別算出被跟注的代價，再比較 35bb 和 40bb 的差別。',
   sections:[
     step('先確定自己沒記錯平跟的位置',[
       '剛剛跟著 LJ 進來的是 CO。也就是說，HJ 已經棄牌，接下來你一推，要先等兩盲決定，再輪到 LJ 和 CO。',
@@ -40,20 +43,20 @@ const jackTen=lesson('jack-ten','JsTs',lj35,spots,['QJs','KQs','KJs'],{
     ],'BTN 拿 JTs 全下，比平跟多賺多少？',
     ()=>rows(spots,id=>jamLead(id,'JTs')),
     '這張圖是原解，所有人都還能回應。35bb 對 LJ 的細小差距可能受收斂誤差影響。'),
-    step('先把四家可能的回應縮成兩個結果',[
-      '假設只會有兩種結果，大家都棄牌，或只有 LJ 拿剛才那 40 組牌跟注。JTs 對這些牌的單挑權益估計約 29.08%，平手各分一半。35bb 時最後底池是 74.7bb，平均分到約 21.72bb，每次被跟注平均損失約 13.28bb。',
-      '直接拿走底池一次賺 6.9bb，得成功接近兩次才能補回一次被跟注的損失。四家一起棄牌的機率要達到 13.28 ÷（13.28 ＋ 6.9）≈ 65.8%，你才打得平。',
-      '40bb 時，被跟一次約虧 15.34bb，大家都棄牌只能拿 7.1bb。這個門檻上升到約 68.4%。即使對手的牌完全不變，多推 5bb 也需要更多次直接收池。'
-    ],'假設只有 LJ 拿 TT 以上或 AK 跟注，四家要多常一起棄牌，BTN 推才打得平？',
-    ()=>[lj35,lj40].map(breakEven),
-    '這是特定假設下相對於棄牌的打平門檻。要比原解的平跟更賺，門檻還要更高。圖中沒有估計四家實際會多常棄牌。','%'),
+    step('同樣被跟一次，JTs 比較希望遇到誰？',[
+      '35bb，兩盲棄牌。LJ 除了 TT 以上和 AK，還拿 99 和 AQ 跟注。JTs 對這個範圍大約有 33.7% 勝率。單挑時底池有 74.7bb，平均能分回 25.16bb。扣掉自己推的 35bb，還差 9.84bb。',
+      '直接拿走底池一次有 6.9bb。只比這兩種結果，大家都棄牌的機率要有 9.84 ÷（9.84 ＋ 6.9）≈ 58.8% 才打平。LJ 棄牌後換 CO 跟，還會看到 66、77 和 88，JTs 有兩張高牌能反超。單挑勝率增加到 41.6%，被跟一次只差 3.96bb，直接拿走一次底池就補得回來。',
+      '加深到 40bb，LJ 願意跟注的 AQo 從 12 組減到約四組。JTs 單挑 LJ 的勝率降到 32.7%，加上多推了 5bb，被跟一次約虧 12.29bb。'
+    ],'單挑不同跟注者，JTs 要多常直接拿走底池才能打平？',
+    ()=>[lj35,lj40].flatMap(breakEven),
+    '每列只比較大家都棄牌和單挑該位置的跟注範圍。輪到 CO 時 LJ 已棄牌。沒算盲位跟注、多人底池或其他人棄掉的牌，不能當成整桌實際需要的棄牌率。','%'),
     step('換成 QJs，多碰一點大牌也能推？',[
       '40bb，LJ 開、CO 跟。把手上的 T♠️ 換成 Q♠️。你擋住三組 QQ，卻把三組 TT 放回去。原先只剩一張牌比 TT 大，現在 Q 和 J 都能讓你反超 TT。',
-      '只看剛才那一批牌，QJs 的單挑權益估計約 32.0%，比 JTs 多了將近 3%。前面兩家至少一人拿到這些牌的機率也略升到約 19.5%。',
+      '把 99 和 AQ 也算進 LJ 跟注的範圍，QJs 單挑約有 33.7% 勝率，比 JTs 多了約 1%。換成 LJ 棄牌後的 CO 跟，QJs 約有 39.9%，反而比 JTs 低一點。QJs 遇到 AQ，即使中 Q，也常常還落後。',
       '這次原解讓 QJs 每次都推，比平跟多賺 0.079bb。換成另外五桌，QJs 推和平跟最多差 0.003bb。可以先記住哪一桌放棄全下會損失最多 EV。'
     ],'同樣六桌，BTN 拿 QJs 全下比平跟多賺多少？',
     ()=>rows(spots,id=>jamLead(id,'QJs')),
-    '圖中回到原解 EV。單挑指定牌組能說明換一張牌的影響，不能用來替代完整的全下 EV。'),
+    '圖中回到原解 EV，兩盲和前兩家都能跟。只看單挑勝率，還沒算到自己拿 Q 會擋掉幾組願意跟注的牌。'),
     step('一路把兩張牌都換大，全下會越來越多嗎？',[
       '看 35bb。UTG 開、CO 跟，KQs 約八成推。換 UTG+1 開，只剩 4%。換成 LJ 開，全部平跟。和剛才 JTs 只在 LJ 那桌推的方向剛好相反。',
       '但 KQs 在這三桌，直接推和平跟最多只差 0.002bb。只看哪一手推得最勤，很容易把兩個原本很接近的選項，記成非選其中一個不可。'

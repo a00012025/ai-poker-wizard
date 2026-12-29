@@ -66,3 +66,34 @@ test('35bb CO 平跟、BTN 推，兩盲的 99 僅在 LJ 開池時願意跟。小
   assert.deepEqual(['UTG','LJ'].map(open=>
     shareOf(versus('br-d35-'+open+'-CO-2-C','99','RAI'),['TT','JJ'])),[26.74,19.67]);
 });
+
+test('40bb LJ 開、CO 跟，BTN 直接推才打掉兩盲的 KQs。LJ 已跟時，CO 的 88 也得棄',()=>{
+  const {range,comparison}=passage('squeeze-thirty-five-queen','mid-40-LJ-CO-BTN-jam-open-calls');
+  assert.deepEqual(comparison.rows.map(([,v])=>v),[
+    [.745,.05,.205],[.41,.165,.425],[1,0,0],[1,0,0]
+  ]);
+  const responses=range.ids.map(id=>nodes[id]);
+  assert.deepEqual(responses.map(n=>[n.actor,n.line[0],n.pot]),[
+    ['CO','F-F-R2.3-F-C-R8.1-F-F-F',15.2],['CO','F-F-R2.3-F-C-R8.1-F-F-C',21],
+    ['CO','F-F-R2.3-F-C-RAI-F-F-F',47.1],['CO','F-F-R2.3-F-C-RAI-F-F-C',84.8]
+  ]);
+  assert.deepEqual(rangeData(range).spots.map(s=>s.hands['88'][1]),[1,1,1,0]);
+  assert.deepEqual(responses.map(n=>+(n.hands['88'].ev[1]-n.hands['88'].ev[0]).toFixed(3)),[.394,.629,.177,-7.255]);
+  assert.deepEqual(responses.slice(2).map(n=>n.hands.AQs.freq[1]),[1,0]);
+});
+
+test('40bb LJ 平跟後，UTG 先跟全下令 TT 棄牌，先跟到 8bb 則是 AQo 棄牌、AQs 和 66 繼續',()=>{
+  const jam=passage('core-squeeze-last-call','course-sq40-UTG-LJ-BTN-jam-flat');
+  assert.deepEqual(jam.chart?.rows.map(([,v])=>v),[1.079,-4.977,.585,-4.579]);
+  const raise=passage('core-squeeze-last-call','course-sq40-UTG-LJ-BTN-raise-flat');
+  assert.deepEqual(raise.comparison?.rows.map(([hand,v])=>[hand,...v.map(p=>+(p*100).toFixed(1))]),[
+    ['AQo',100,0,72,0],['AQs',100,100,100,100],['66',81.5,100,85.4,100]
+  ]);
+  for(const seat of ['BTN','HJ'])for(const move of ['jam','raise']){
+    const prefix='course-sq40-UTG-LJ-'+seat+'-'+move;
+    const [solo,three]=['-flat','-open-calls'].map(k=>nodes[prefix+k]);
+    assert.equal(three.line[0],solo.line[0].replace(/-F$/,'-C'));
+    assert.equal(three.pot,move==='jam'?84.8:20.8);
+    if(move==='jam')assert.deepEqual([three.hands.TT.freq[1],three.hands.JJ.freq[1]],[0,1]);
+  }
+});
