@@ -352,7 +352,22 @@ export const fieldSqueeze=unit('core-squeeze',[
           '差別先看開池者。JTo 從 UTG 約 6% 開池，到 LJ 已經約 89%。這些牌都被 QJs 壓制，QJs 對開池範圍的勝率從約 42% 升到 46%，對 CO 的平跟範圍卻一直在 46% 到 47% 之間。',
           '對 LJ，BTN 推比平跟多賺約 0.08bb。對 UTG+1，推比平跟少賺約 0.06bb。若 BTN 棄牌，換 SB 拿 QJs，雖然約 78% 推，也只比平跟多賺 0.004bb。有沒有位置，會改變放棄平跟的代價。'
         ],chart:figure('squeeze-cutoff-queen',5,'固定 50bb，CO 平跟率接近，但兩家合計遇到強牌的機會仍會隨開池位置改變。'),
-        range:grid('固定 50bb，每人都開到 2.3bb。找出 JTo、QTo 和 J8s。','JTo',{UTG:'c50-UTG','UTG+1':'c50-UTG+1',LJ:'c50-LJ'},1)}
+        range:grid('固定 50bb，每人都開到 2.3bb。找出 JTo、QTo 和 J8s。','JTo',{UTG:'c50-UTG','UTG+1':'c50-UTG+1',LJ:'c50-LJ'},1)},
+      {title:'KQs 對兩種 4bet 都有三成勝率，為什麼只跟一種？',
+        paragraphs:[
+          '回到 50bb，UTG 開到 2.3bb，LJ 平跟。前面討論過 BTN 的 KQs 可以平跟，也能加到 8.1bb。這次你選擇加注，兩盲棄牌，UTG 4bet，LJ 棄牌。',
+          '先看 UTG 的範圍。加到 16bb，裡面有將近五組 AA。直接推，扣掉手上的 K，還有九組 AKo，KQs 中 K 也常輸踢腳。算完兩個範圍，KQs 的單挑勝率一邊約 30%，另一邊約 29.7%。',
+          '差別在價格。面對 16bb，你只補 7.9bb 就能打 36.8bb 的底池，翻後還有位置。面對全下，卻要補 41.9bb 爭 104.8bb，需要約 40% 勝率。前者每次都跟，後者跟錯一次會少賺將近 11bb。',
+          '換你在 HJ 加到 9.2bb。UTG 加到 18.1bb，LJ 棄牌，補 8.9bb 就能打 41bb 的底池。兩桌補進去的籌碼都只占翻牌底池的兩成多。還要考慮翻後能實現多少勝率，這時 KQs 有位置，又有機會做成順子或同花，兩桌都值得跟。',
+          '最後把 KQs 換成 TT。那九組 AKo 變回十二組，TT 對每一組都略佔上風。面對 UTG 全下，HJ 的 TT 約有 39.1% 勝率，BTN 約有 40.4%，兩桌都剛好夠跟。這也是為什麼碰到 4bet，先看要補多少，再看對手的 AK 對自己是好消息還是壞消息。'
+        ],range:grid('UTG 4bet，LJ 棄牌。先看 KQs，再比較 TT 和 JJ','KQs',{
+          'HJ 對 18.1bb':'course-sq50-UTG-LJ-HJ-four','HJ 對全下':'course-sq50-UTG-LJ-HJ-four-jam',
+          'BTN 對 16bb':'course-sq50-UTG-LJ-BTN-four','BTN 對全下':'course-sq50-UTG-LJ-BTN-four-jam'
+        },2),chart:gains('UTG 4bet，跟注比棄牌多賺多少？',{
+          'HJ KQs 對 18.1':['course-sq50-UTG-LJ-HJ-four','KQs','C'],'BTN KQs 對 16':['course-sq50-UTG-LJ-BTN-four','KQs','C'],
+          'HJ KQs 對全下':['course-sq50-UTG-LJ-HJ-four-jam','KQs','C'],'BTN KQs 對全下':['course-sq50-UTG-LJ-BTN-four-jam','KQs','C'],
+          'HJ TT 對全下':['course-sq50-UTG-LJ-HJ-four-jam','TT','C'],'BTN TT 對全下':['course-sq50-UTG-LJ-BTN-four-jam','TT','C']
+        },'面對全下，HJ 補 40.8bb 需要約 38.9% 勝率，BTN 多補 1.1bb，需要約 40%。面對較小的 4bet 還要打翻後，圖中用原解的 EV 比較。',4)}
     ],
     rule:'在 BTN 拿同花大牌，先數平跟能留下多少踢腳比自己弱的牌，再看推能打掉哪些壓制自己的牌。40bb，LJ 開、CO 跟，QJs 推能打掉兩家的 KQs 和 AJs。換成你在 CO，開池者棄牌後，能跟注全下的範圍又跟他不同。'
   },

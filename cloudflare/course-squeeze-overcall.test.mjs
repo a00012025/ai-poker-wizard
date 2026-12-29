@@ -173,3 +173,17 @@ test('50bb HJ 平跟、BTN 推，只有兩盲的 AKo 在 UTG 換成 UTG+1 開池
   });
   assert.deepEqual(shares,[49.08,54.68]);
 });
+
+test('50bb LJ 棄牌後，原先 squeeze 的 HJ 和 BTN 都能用 KQs 跟較小的 4bet，跟注全下則改看 TT',()=>{
+  const {range,chart}=passage('squeeze-thirty-five-queen','course-sq50-UTG-LJ-HJ-four-jam');
+  const responses=range.ids.map(id=>nodes[id]);
+  assert.deepEqual(responses.map(n=>[n.actor,n.line[0],n.pot]),[
+    ['HJ','R2.3-F-C-R9.2-F-F-F-F-R18.1-F',32.1],['HJ','R2.3-F-C-R9.2-F-F-F-F-RAI-F',64],
+    ['BTN','R2.3-F-C-F-F-R8.1-F-F-R16-F',28.9],['BTN','R2.3-F-C-F-F-R8.1-F-F-RAI-F',62.9]
+  ]);
+  assert.deepEqual(rangeData(range).spots.map(s=>s.hands.KQs[1]),[1,0,1,0]);
+  assert.deepEqual(chart.rows.map(([,v])=>v),[1.209,.202,-9.813,-10.995,.206,.48]);
+  const twoHands=['HJ','BTN'].map(seat=>
+    ['KQs','TT'].map(h=>percent(versus('course-sq50-UTG-LJ-'+seat+'-raise-open',h,'RAI').eq)));
+  assert.deepEqual(twoHands,[[30.07,39.14],[29.74,40.4]]);
+});
