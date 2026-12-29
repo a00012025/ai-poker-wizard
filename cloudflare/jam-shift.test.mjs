@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleById} from './study/catalog.js';
+import nodes from './study/data.js';
 import {articleText} from './study/documents.js';
 import {readerData,readingPage} from './study/reader.js';
 
@@ -38,9 +39,21 @@ test('default HTML, article copy and Markdown place both original and adjusted e
 });
 
 test('a non-shove, missing table, unknown class, or repeated hand cannot silently change the estimate',()=>{
-  for(const replacement of [{id:'missing'},{id:'k17128-BB-UTG',code:'R15'},{code:'R4.5'},{code:'C'},{hero:['AK','A9o']},{hands:[]},{hands:['9Ao']},{hands:['99','99']}]){
+  for(const replacement of [{id:'missing'},{code:'R4.5'},{code:'C'},{hero:['AK','A9o']},{hands:[]},{hands:['9Ao']},{hands:['99','99']}]){
     assert.throws(()=>readerData(entry({...example,...replacement}).lesson),/jam shift/i);
   }
+});
+
+test('15bb BB 對 UTG 可重算全下範圍，但缺少未選取的手牌也不能拿概略格子代替',t=>{
+  const full={...example,id:'k17128-BB-UTG',code:'R15'};
+  const [reader]=readerData(entry(full).lesson).jamShifts;
+  assert.ok(reader.hero.every(h=>h.weight>0&&Number.isFinite(h.won)));
+  const source=nodes[full.id],id=full.id+'-incomplete';
+  const {AA,...hands}=source.hands;
+  assert.ok(AA.reach>0&&!full.hands.includes('AA'));
+  nodes[id]={...source,hands};
+  t.after(()=>{delete nodes[id]});
+  assert.throws(()=>readerData(entry({...full,id}).lesson),/jam shift .*coverage/i);
 });
 
 test('use exact reach and conditional frequencies, changing one hand leaves every other jam in place',async()=>{

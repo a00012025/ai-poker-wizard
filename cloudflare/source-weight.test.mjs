@@ -2,8 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {classes} from './study/hand-classes.js';
-import branches from './study/branches.json' with {type:'json'};
-import knockouts from './study/knockouts.json' with {type:'json'};
 import {compose,renderComposition} from './study/composition.js';
 import {decisionNote} from './study/equity-note.js';
 import {strategyRows} from './study/evidence.js';
@@ -17,12 +15,15 @@ import {rangeFigure} from './study/course/range-view.js';
 
 const id='br-d40-CO-SB-2-R8.6',spot=nodes[id];
 
-test('賞金與決賽桌的 64 個決策及 40bb 大盲都有逐手 EV，與權重是否可用分開驗證',()=>{
+test('所有翻前範圍中有到達權重的手牌，都能查到各行動的頻率、EV 與差值',()=>{
   const missing=new Map();
-  for(const tree of [branches,knockouts])for(const key of Object.keys(tree)){
-    const n=nodes[key];
+  for(const [key,n] of Object.entries(nodes)){
+    if(n.street!=='preflop')continue;
+    assert.equal(n.mass?.length,classes.length,key);
+    assert.ok(n.mass.some(Boolean),key);
     for(const [i,hand] of classes.entries()){
-      if(!n.mass[i])continue;
+      // Some explicitly verified hands fall below the grid's rounding threshold.
+      if(!n.mass[i]&&!n.hands[hand])continue;
       const rows=strategyRows(n,hand);
       if(!rows){
         missing.set(key,1+(missing.get(key)||0));
@@ -30,11 +31,16 @@ test('賞金與決賽桌的 64 個決策及 40bb 大盲都有逐手 EV，與權�
       }
       const sum=rows.reduce((p,r)=>p+r.freq,0);
       if(!(rows.length===n.actions.length&&Math.abs(sum-1)<.001&&
-        rows.every(r=>r.freq>=0&&Number.isFinite(r.ev)&&Number.isFinite(r.loss)))){
+        rows.every(r=>r.freq>=0&&r.freq<=1&&Number.isFinite(r.ev)&&Number.isFinite(r.loss)&&r.loss>=0))){
         assert.fail(key+' '+hand+' 有權重卻缺行動頻率或 EV');
       }
     }
   }
+  const cells=[...missing.values()].reduce((a,b)=>a+b,0);
+  assert.equal(missing.size,0,`${missing.size} 個決策缺 ${cells} 格，第一個為 ${missing.keys().next().value}`);
+});
+
+test('保留首批 64 個賞金與決賽桌決策，以及 40bb 大盲的原解',()=>{
   const completed=[
     id,
     "k12471-UTG","k12478-UTG","k12208-UTG","k9828-UTG","k11580-UTG","t3316-UTG","k3185-UTG","k12471-UTG+1",
@@ -47,8 +53,7 @@ test('賞金與決賽桌的 64 個決策及 40bb 大盲都有逐手 EV，與權�
     "k12471-BB-CO-jam","k9828-BB-CO-jam","t3295-BB-CO-jam","k3254-BB-BTN","k17128-BTN-BB3","k11587-BTN-BB3-jam","k3185-BTN-BB3-jam","k17128-BB-BTN4-jam"
   ];
   for(const key of completed){
-    assert.ok(nodes[key]?.mass.some(Boolean),key);
-    assert.equal(missing.has(key),false,key);
+    assert.equal(nodes[key]?.street,'preflop',key);
   }
 });
 
