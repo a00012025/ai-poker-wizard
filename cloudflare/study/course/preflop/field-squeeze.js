@@ -106,9 +106,31 @@ export const fieldSqueeze=unit('core-squeeze',[
           '面對 CO 推':'sq30-UTG-HJ-CO-push-HJ','面對 BTN 推':'sq30-UTG-HJ-BTN-push-HJ'
         },1),comparison:comparison('只剩 HJ 跟注，兩手對子的估計勝率',['手牌','CO 推','BTN 推'],
           ()=>['88','99'].map(h=>[h,['CO','BTN'].map(pos=>versus(afterJam('UTG',pos,'HJ'),h,'C').eq),'call']),
-          '扣掉自己的底牌，以 HJ 的跟注組合加權。88 在這兩桌都不推，這個比較用來理解推的代價。',{after:2})}
+          '扣掉自己的底牌，以 HJ 的跟注組合加權。88 在這兩桌都不推，這個比較用來理解推的代價。',{after:2})},
+      {title:'LJ 已經跟了，HJ 拿 99 怎麼反而要棄？',
+        paragraphs:[
+          '換你在 HJ 拿 99 平跟，BTN 推 30bb，兩盲棄牌。LJ 棄牌時，你補 27.9bb 爭 64.6bb，需要約 43.2% 勝率。LJ 跟了，最後的底池變成 92.5bb，只要約 30.2% 就能跟。',
+          '需要的勝率降低了，99 跟注卻從比棄牌多賺 2.11bb 變成少賺 2.98bb。原本只要贏 BTN，現在還得贏 LJ。LJ 只跟 99 以上、AQ 和 AK。你手上有兩張 9，LJ 的 99 只剩一組，其他願意跟的口袋對都比你大。',
+          '換成 TT，LJ 六組 99 都還在，BTN 也有約五組 99 會推。這時跟注多賺 2.09bb。再把 LJ 換成 UTG。UTG 只跟約兩組 99，AQo 全棄，BTN 也只剩約一組半的 99 會推。這次連 TT 跟注都少賺約 2bb。'
+        ],range:grid('BTN 推 30bb，輪到 HJ。比較 99 和 TT','99',{
+          'LJ 棄牌':'sq30-LJ-HJ-BTN-jam-F','LJ 跟注':'sq30-LJ-HJ-BTN-open-calls',
+          'UTG+1 跟注':'sq30-UTG+1-HJ-BTN-open-calls','UTG 跟注':'sq30-UTG-HJ-BTN-open-calls'
+        },1),chart:gains('開池者跟注全下，HJ 拿 TT 跟注比棄牌多賺多少？',{
+          'LJ 跟 CO':['sq30-LJ-HJ-CO-open-calls','TT','C'],'LJ 跟 BTN':['sq30-LJ-HJ-BTN-open-calls','TT','C'],
+          'UTG+1 跟 CO':['sq30-UTG+1-HJ-CO-open-calls','TT','C'],'UTG+1 跟 BTN':['sq30-UTG+1-HJ-BTN-open-calls','TT','C'],
+          'UTG 跟 CO':['sq30-UTG-HJ-CO-open-calls','TT','C'],'UTG 跟 BTN':['sq30-UTG-HJ-BTN-open-calls','TT','C']
+        },'假設 CO 或 BTN 推之後，一路棄牌回到開池者。換成誰推都一樣，只有 LJ 跟注時，HJ 的 TT 才適合跟。',2)},
+      {title:'換成盲位先跟，TT 還能跟到底嗎？',
+        paragraphs:[
+          'LJ 開、HJ 跟、CO 推 30bb，BTN 棄牌。小盲棄牌，大盲連 99 都跟。小盲跟了，大盲卻只跟 JJ 以上和 AKs，拿 TT 跟注會少賺 1.94bb。',
+          '改成小盲棄牌、大盲跟注，輪回 LJ。小盲只會拿約 2.4 組 99 跟，大盲卻會跟滿六組。LJ 拿 TT 有更多機會對上 99，也只要再補 27.9bb，跟注比棄牌多賺 0.25bb。',
+          '實戰拿中對，看到有人先跟，除了重算底池賠率，也要看他願意拿幾組更小的對子跟注。最後再看身後還有誰能跟。像這裡 LJ 跟了，還得等 HJ 決定，連最後有幾家攤牌都還不確定。'
+        ],range:grid('LJ 開、HJ 平跟。小盲先跟就看 BB，大盲先跟就看 LJ','TT',{
+          'CO 推，輪到 BB':'sq30-LJ-HJ-CO-small-calls','CO 推，輪到 LJ':'sq30-LJ-HJ-CO-big-calls',
+          'BTN 推，輪到 BB':'sq30-LJ-HJ-BTN-small-calls','BTN 推，輪到 LJ':'sq30-LJ-HJ-BTN-big-calls'
+        },1)}
     ],
-    rule:'一開一跟，先看身後還有誰沒行動，再數開池和平跟兩家各自留下多少大對子。30bb，LJ 開池、HJ 平跟，BTN 拿 99 推能打掉兩家的 AJs，加到 7.4bb 也一樣賺。換成 88，反而要保留平跟，因為推會比平跟少賺 0.21bb。'
+    rule:'一開一跟，先看身後還有誰沒行動，再看開池和平跟兩家各自會拿哪些小對子跟注。30bb，LJ 開、HJ 跟，BTN 拿 99 推，兩盲棄牌。LJ 棄牌時，BTN 還能向 HJ 的 88 拿價值。LJ 一跟，HJ 連 99 都會棄。'
   },
   {
     id:'squeeze-middle-tens',sources:'@squeeze-middle-tens squeeze-middle-queens',
