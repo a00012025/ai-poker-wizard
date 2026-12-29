@@ -18,6 +18,12 @@ _STRAIGHT_FLUSH = {
 # probability. Unknown discrepancies continue to fail the normal validation.
 # Audit all 990 flop runouts or 44 rivers per compatible pair, including splits.
 _REVIEWED = {
+    # 22,035 LJ/UTG+1 pairs x 990 runouts. Also verified all 318 hands
+    # with eval7. Only the action after this 1.5bb bet sums to 1.000001175.
+    ("MTTGeneral", 30.125, "F-R2.1-R6.3-F-F-F-F-F-C", "4d3h2h", "X-R1.5", ""): (
+        {"LJ": 0.600487731, "UTG+1": 0.399513444},
+        {"LJ": 0.6004877003931065, "UTG+1": 0.3995122996068934},
+    ),
     # 64,529 HJ/CO pairs x 990 runouts, also checked with eval7 including ties.
     # At 1.4bb the two source equities add up to 0.999997742.
     ("MTTGeneral", 35.125, "F-F-F-R2.2-C-F-F-F", "QhTd4h", "R1.4", ""): (

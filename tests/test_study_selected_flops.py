@@ -33,6 +33,8 @@ def base():
 @pytest.mark.parametrize(
     "key,depth,preflop,oop,ip,pot",
     [
+        ("c20-BB-SB", 20, "F-F-F-F-F-F-R3-C", "SB", "BB", 7),
+        ("c50-BB-SB", 50, "F-F-F-F-F-F-R3.5-C", "SB", "BB", 8),
         ("c50-BB-CO", 50, "F-F-F-F-R2.3-F-F-C", "BB", "CO", 6.1),
         ("c80-BB-CO", 80, "F-F-F-F-R2.3-F-F-C", "BB", "CO", 6.1),
         ("c80-BB-UTG", 80, "R2.3-F-F-F-F-F-F-C", "BB", "UTG", 6.1),

@@ -93,6 +93,12 @@ def test_unknown_solver_lines_are_unchanged_for_the_existing_strict_validator(ch
         {"HJ": 0.557689928, "CO": 0.442307814},
         {"HJ": 0.5576899051197516, "CO": 0.4423100948802492},
     ),
+    (
+        "4d3h2h",
+        {"depth": 30.125, "preflop_actions": "F-R2.1-R6.3-F-F-F-F-F-C", "flop_actions": "X-R1.5"},
+        {"LJ": 0.600487731, "UTG+1": 0.399513444},
+        {"LJ": 0.6004877003931065, "UTG+1": 0.3995122996068934},
+    ),
     # Independent eval7, 142,053 compatible LJ/BB pairs × 44 rivers.
     (
         "9h7h3dQd",
@@ -104,7 +110,7 @@ def test_unknown_solver_lines_are_unchanged_for_the_existing_strict_validator(ch
 ])
 def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, price, upstream, expected):
     raw = snapshot()
-    raw["game"].update(board=board, active_position="BB" if "BB" in upstream else "CO")
+    raw["game"].update(board=board, active_position="BB" if "BB" in upstream else list(upstream)[-1])
     params = PARAMS | {"board": board} | price
     for player, (seat, value) in zip(raw["players_info"], upstream.items(), strict=True):
         player["player"]["position"] = seat
