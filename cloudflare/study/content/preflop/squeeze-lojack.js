@@ -1,10 +1,11 @@
 import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
+import {comparison} from '../../lesson-comparison.js';
 import {gap,handEV} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
 import {percent,versus} from '../core/defence-ranges.js';
 import {holdingShares,premiumAtTable} from './joint-folds.js';
-import {round,withSqueezeStudy} from './field-squeeze-evidence.js';
+import {combinations,round,withSqueezeStudy} from './field-squeeze-evidence.js';
 
 const openers=['UTG','UTG+1'];
 const seats=['HJ','CO','BTN'];
@@ -95,9 +96,10 @@ const onButton=tables(40)[2];
 const compareQueens=f=>queens.map(h=>[h,f(h)]);
 const facing=(classes)=>compareQueens(h=>percent(holdingShares(flat(onButton),h[0]+'sQs',x=>classes.includes(x)).either));
 
+const ljFacingButton=['course-sq40-UTG-LJ-BTN-raise-flat','course-sq40-UTG-LJ-BTN-jam-flat'];
 const king=withSqueezeStudy({
   id:'squeeze-lojack-king',title:'AQs 推 40bb 比 KQs 更賺，為什麼 AQs 平跟，KQs 卻每次都推？',
-  nodeIds:focusIds(onButton,[40]),focus:'KQs',holding:'KsQs',
+  nodeIds:[...focusIds(onButton,[40]),...ljFacingButton],focus:'KQs',holding:'KsQs',
   tags:[...tags,'40bb','AQs','KQs','阻擋效應'],
   intro:'UTG 開到 2.3bb，LJ 跟注，其餘的人棄牌到 BTN。你在 BTN 拿 K♠️Q♠️，會想直接推 40bb 嗎？如果只把 K♠️ 換成 A♠️ 呢？',
   question:'如果兩手牌全下都很賺，拿有 A 的那一手推，是不是更有把握？',
@@ -139,11 +141,14 @@ const king=withSqueezeStudy({
       '如果翻牌是 Q❤️7🔷2☘️，你拿 K♠️Q♠️，對手拿 AQ 連打兩槍。有位置可以晚一點做決定，但想在這個牌面就把頂對棄掉也很難。反向隱含賠率會影響這類牌平跟的價值。'
     ],chart:chart('兩個進底池的人當中，至少一人拿 AQ 的機率',()=>facing(['AQo','AQs']),
       '這是翻牌前的機率。看到一張 Q 之後，還要重新扣掉包含那張公牌的組合。')},
-    {title:'只加到 8bb，能不能兼顧兩邊？',paragraphs:[
+    {title:'只加到 8bb，會留下多少 AQ 願意跟？',paragraphs:[
       'AQs 加到 8bb 能賺約 1.25bb，比全下好，還是輸給平跟。KQs 加到 8bb 只賺約 0.50bb，三種選項裡排最後。',
-      '加到 8bb 有時可以留下比較弱的牌，也讓對方有機會再推回來。KQs 如果棄牌，已經投了 8bb 還沒看到翻牌。如果跟注，又得面對對手願意打光的範圍。直接推至少能保證被跟注時一定看到河牌。'
+      '比較兩盲和 UTG 都棄牌後的 LJ。你拿 K♠️Q♠️，加到 8bb 會留下約 2.6 組被你壓制的 KJs，卻也留下約 6.5 組壓制你的 AQ。直接推 40bb，KJs 全部棄牌，但 AQo 也全部棄牌，AQs 只剩約 1.6 組願意跟。'
     ],chart:chart('BTN 加到 8bb 的 EV',()=>compareQueens(h=>handEV(onButton,h,'R8')),
-      '三種打法都要和同一手牌的其他選項比較。KQs 加到 8bb 比直接推少約 0.26bb。','raise','bb')},
+      '三種打法都要和同一手牌的其他選項比較。KQs 加到 8bb 比直接推少約 0.26bb。','raise','bb',0),
+      comparison:comparison('拿 K♠️Q♠️ 擠壓，LJ 還會用哪些牌跟？',['LJ','加到 8bb','全下 40bb'],
+        ()=>['AQo','AQs','KJs'].map(h=>[h,ljFacingButton.map(id=>combinations(id,'C',[h],'KQs')),'call']),
+        '兩盲和 UTG 已經棄牌。先扣除你手上的 K 和 Q，再把 LJ 平跟開池、面對擠壓選擇跟注的頻率算進去。',{unit:'組',after:1})},
     {title:'往前移到 HJ，KQs 還要推嗎？',paragraphs:[
       '同樣是 UTG 開、LJ 跟。你坐 HJ，身後還有四家。KQs 的全下和平跟只差 0.003bb，兩個都用。到了 CO 和 BTN，推才比跟穩定多出約 0.1bb。',
       'AQs 在三個位置都偏好平跟。到了 BTN，推仍然比跟少賺 0.21bb。少了 CO 和 BTN 兩個可能跟注的對手，KQs 和 AQs 各自少冒多少風險？',
@@ -177,11 +182,12 @@ const againstOne=other=>{
   return repeatAt((d,id)=>round(eq*calledPot(d,id)-d)).map(([s,v])=>[other+' '+s,v]);
 };
 
+const facingJam=['UTG','LJ'].map((_,i)=>depths.map(d=>i?'course-sq'+d+'-UTG-LJ-BTN-jam-flat':'sq-middle-'+d+'-UTG-BTN-UTG'));
 const fifty=withSqueezeStudy({
   id:'squeeze-lojack-fifty',title:'從 40bb 加深到 50bb，KQs 還需要直接推嗎？',
-  nodeIds:focusIds(later,depths),focus:'KQs',holding:'KsQs',
+  nodeIds:[...focusIds(later,depths),...facingJam.flat()],focus:'KQs',holding:'KsQs',
   tags:[...tags,'40bb','50bb','KQs','KQo','99'],
-  intro:'你在 BTN 拿 K♠️Q♠️。UTG 開到 2.3bb，LJ 跟注，中間其他人都棄牌。全桌 40bb 時你會直接推。換到另一桌，八個人現在都有 50bb，還要照推嗎？',
+  intro:'50bb，UTG+1 開到 2.3bb，LJ 平跟，HJ 和 CO 都棄牌。你在 BTN 拿 K♠️Q♠️，三種打法賺得差不多。開池者往前一位換成 UTG，KQs 卻完全不推。先看同一桌從 40bb 加深到 50bb，差在哪裡？',
   question:'開池的尺寸一樣，LJ 跟進來的錢也一樣。多出來的 10bb，什麼時候才會真的影響你能贏多少、輸多少？',
   feedback:'先把全下之後的結果分兩種。大家都棄牌，你拿回來的錢沒變。有人跟注，多出來的籌碼才有機會從一個人手上跑到另一個人手上。',
   rule:'先算大家都棄牌時能贏多少，再算有人跟注時自己要冒多少風險。開池者的位置、身後還有幾家能跟注，都會影響全下的 EV。最後再和平跟、非全下 3bet 比較。',
@@ -189,9 +195,11 @@ const fifty=withSqueezeStudy({
   resolution:'CO 沒有推。不過全下也只比平跟少約 0.007bb。移到 HJ，差距才擴大到 0.27bb。看到全下消失，還要分辨是在兩個很接近的打法裡選了別的，還是真的差了一截。',
   sections:[
     {title:'先固定 UTG 開池，把三個座位排在一起',paragraphs:[
-      'LJ 跟注後，你在 HJ 拿 KQs，40bb 還會推約三分之一。等前面的人棄到 CO 或 BTN，KQs 每次都推。',
-      '改成全桌 50bb，從 HJ 一路到 BTN，一次也不推了。你在 BTN 最有位置，身後也只剩兩個盲位，怎麼多了 10bb 就有這麼大的差別？'
-    ],chart:chart('UTG 開、LJ 跟，各位置拿 KQs 直接全下的比例',
+      '先改成 UTG 開到 2.3bb、LJ 跟注。40bb，HJ 拿 KQs 約三分之一會推。前面都棄牌，換到 CO 或 BTN 拿 KQs，每次都推。',
+      '開池者仍是 UTG，改成全桌 50bb，從 HJ 一路到 BTN，一次也不推了。圖裡第三桌是開場那手，UTG+1 開池，BTN 仍有 45.5% 全下。先固定 UTG 開池，看看多出來的 10bb 會怎麼影響決定。'
+    ],range:{label:'LJ 平跟，BTN 拿 KQs。先換碼量，再換開池位置',hand:'KQs',after:0,
+      ids:[onButton,tables(50)[2],later],labels:['40bb，UTG 開','50bb，UTG 開','50bb，UTG+1 開']},
+      chart:chart('UTG 開、LJ 跟，各位置拿 KQs 直接全下的比例',
       ()=>deeperSeats(id=>rate(id,'RAI','KQs')),
       '同一個位置上下對照。兩桌都能平跟、加注或直接全下。','jam')},
     {title:'如果所有人都棄牌，你多贏了多少？',paragraphs:[
@@ -201,16 +209,19 @@ const fifty=withSqueezeStudy({
       ()=>repeatAt((d,id)=>nodes[id].pot),'自己推出去、沒人跟的籌碼會拿回來，沒有多賺這一筆。',null,'bb')},
     {title:'只讓 UTG 跟，先算一筆帳',paragraphs:[
       '現在兩盲棄牌，UTG 跟注，LJ 棄牌。40bb 那桌，兩個人各放進 40bb，加上 LJ 留下的 2.3bb 和盲注前注，最後底池 84.8bb。你拿出 40bb，要分回 47.17% 才能打平。',
-      '到了 50bb，最後底池 104.8bb。原本那 4.8bb 占的比例變小，打平需要的勝率升到 47.71%。那 0.5% 能有多大差別？'
+      '到了 50bb，最後底池 104.8bb。原本那 4.8bb 占的比例變小，打平需要的勝率升到 47.71%。同一手牌被跟，差這一點會影響盈虧嗎？'
     ],chart:chart('假設只有 UTG 跟，BTN 從決定推的那一刻要有多少勝率才能打平？',
       ()=>repeatAt((d,id)=>percent(d/calledPot(d,id))),
       '單獨看確定被一家跟注的結果。要算推的整體 EV，還要放回大家棄牌和其他人跟注的機會。')},
     {title:'拿 99 和 AKo 各算一次',paragraphs:[
-      '先拿一手接近五五波的牌理解賠率。KQs 對 99 單挑約有 47.3% 勝率，剛好介於兩個門檻之間。假設只有 99 跟注，40bb 約打平，50bb 就會小虧。實際上，兩盲棄牌後，UTG 面對這兩種全下都會棄掉 99。',
+      'KQs 對 99 單挑約有 47.3% 勝率，介於兩個門檻之間。只被 99 跟注，推 40bb 約打平，推 50bb 就會小虧。這裡誰會拿 99 跟？兩盲棄牌，UTG 兩桌都不跟。等到 UTG 棄牌，LJ 面對 40bb 約九成跟，面對 50bb 也棄了。',
       '換成 AKo，這才是 UTG 在兩桌都會跟的牌。KQs 只剩約 29.8%。你跟對手各多放 10bb，新增的 20bb 平均只能分回約 6bb。自己出了 10bb，等於又多虧約 4bb。這才是遇到一手壓制你的牌，加深後代價會變大的原因。'
-    ],chart:chart('只對上 UTG 這一手牌，BTN 全下平均賺或虧多少？',
+    ],chart:chart('BTN 全下，只被一手牌跟注，平均賺或虧多少？',
       ()=>['99','AKo'].flatMap(againstOne),
-      '用單挑的估計勝率乘以最終底池，再扣掉自己的全下金額。99 用來說明打平門檻，並未列入 UTG 實際的跟注範圍。',null,'bb')},
+      '用單挑的估計勝率乘以最終底池，再扣掉自己的全下金額。兩種深度都沒把 99 算進 UTG 實際的跟注範圍。',null,'bb',0),
+      comparison:comparison('BTN 拿 KQs 對上各家的跟注範圍，單挑有多少勝率？',['對手','40bb','50bb'],
+        ()=>['UTG','LJ'].map((seat,i)=>[seat,facingJam[i].map(id=>versus(id,'KQs','C').eq),'call']),
+        '兩盲棄牌後，先看 UTG，再看 UTG 棄牌後的 LJ。這裡只比較各自的跟注範圍，50bb 的 BTN 實際上不推 KQs。',{after:1})},
     {title:'把所有可能的回應放回來',paragraphs:[
       '回到完整的解。50bb 在 HJ 推 KQs，反而比棄牌少約 0.23bb。換成 CO 推已經能賺一點，到 BTN 推還有約 0.39bb。',
       '同樣多了 10bb，在 HJ 推少賺約 0.76bb，在 BTN 推少賺約 0.37bb。你在 HJ，身後的 CO、BTN 和兩盲都還沒行動，任何一家都可能有大牌。只看前面兩家的範圍，會漏掉這個差別。'

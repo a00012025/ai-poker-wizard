@@ -4,6 +4,7 @@ import {articleById} from './study/catalog.js';
 import {articleText} from './study/documents.js';
 import {handClass} from './study/hand-classes.js';
 import {lessonStudy} from './study/lesson-study.js';
+import {workedHand} from './study/course/compile.js';
 import nodes from './study/data.js';
 
 function charts(key){
@@ -114,4 +115,30 @@ test('Q9s frequently reraises despite near-indifference and a better kicker stay
   assert.deepEqual(figures[4],[65.5,82,100,73,53,68]);
   assert.deepEqual(figures[5],[.054,.055,-.586,.218,.155,.108]);
   assert.deepEqual(figures[6],[-.001,-.001,-.667,.238,.236,.128]);
+});
+
+test('50bb BTN 的 QQ，UTG 跟注全下只到 JJ，放入 AQs 會高估勝率。HJ 收尾可以跟 TT',()=>{
+  const controls=lessonStudy(articleById.get('squeeze-middle-queens').lesson).controls;
+  const opener='mid-50-UTG-HJ-BTN-jam',flat=opener+'-F';
+  assert.ok(controls.nodeIds.includes(opener)&&controls.nodeIds.includes(flat));
+  const [utg,hj]=[opener,flat].map(id=>nodes[id]);
+  assert.deepEqual([utg.actor,hj.actor,hj.line[0]],['UTG','HJ',utg.line[0]+'-F']);
+  assert.deepEqual([utg.hands.JJ.freq[1],utg.hands.AQs.freq[1],utg.hands.TT.freq[1],hj.hands.TT.freq[1]],[1,0,0,1]);
+  assert.equal(hj.hands.TT.reach,3.912);
+});
+
+test('HJ 平跟後的 CO 與 BTN 先顯示正文比較的起手牌、碼量與開池者，保留開場手牌',()=>{
+  for(const [id,hero,featured,depth,jams] of [
+    ['kings','CO','AQs',35,[.315,.56827,.765,0,0,0]],
+    ['suited','BTN','QJs',40,[.23,.654,.715,0,0,.772]]
+  ]){
+    const l=workedHand(articleById.get('squeeze-middle-'+id).lesson);
+    const [grid]=lessonStudy(l).ranges;
+    assert.deepEqual([grid.hand,grid.index],[featured,0]);
+    assert.deepEqual(grid.spots.map(({id,hands})=>{
+      const n=nodes[id],first=n.line[0].split('-').findIndex(a=>a.startsWith('R'));
+      return [n.actor,n.depth,n.positions[first],hands[featured].at(-1)];
+    }),jams.map((p,i)=>[hero,i<3?depth:50,['UTG','UTG+1','LJ'][i%3],p]));
+    assert.equal(grid.spots.at(-1).id,l.nodeIds[0]);
+  }
 });

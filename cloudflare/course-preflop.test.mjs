@@ -9,7 +9,8 @@ const sections=chapters.filter(c=>['1','2'].includes(c.key)).flatMap(c=>c.units)
 const books=routeByKey.get('preflop').topics;
 const primary=sections.map(u=>u.list[0].id);
 const byId=new Map(lessons.map(l=>[l.id,l]));
-const origin=new Map(lessons.flatMap(l=>[l.id,...l.sources].map(id=>[id,l.id])));
+const originals=l=>l.additional?l.sources:[l.id,...l.sources];
+const origin=new Map(lessons.flatMap(l=>originals(l).map(id=>[id,l.id])));
 const matrix=(l)=>l.sections.flatMap(s=>s.range?.ids??[]);
 
 test('每個 Chip EV 翻前舊網址只對應一篇新課，14 個核心決策都有主課',()=>{
@@ -20,8 +21,8 @@ test('每個 Chip EV 翻前舊網址只對應一篇新課，14 個核心決策�
   const seen=new Map();
   for(const l of lessons){
     assert(primary.includes(l.unit),l.id);
-    const ids=[l.id,...l.sources];
-    for(const id of ids){
+    if(l.additional)assert(!before.has(l.id),l.id);
+    for(const id of originals(l)){
       assert(!seen.has(id),id+' appears in '+seen.get(id)+' and '+l.id);
       seen.set(id,l.id);
     }

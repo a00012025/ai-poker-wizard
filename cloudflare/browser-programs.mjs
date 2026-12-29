@@ -21,6 +21,28 @@ const entries={
 const folder=fileURLToPath(new URL('.',import.meta.url));
 const prefix='/study/code/';
 
+// Keep repeated decision names together for gzip. The directory is the
+// only entry point that needs them. The server keeps its lazy label getters.
+export function catalogueModule(links){
+  const tables=Object.entries(links).map(([id,t])=>[id,t.pressure,t.lines?.length]);
+  const lines=Object.values(links).flatMap(t=>t.lines??[]);
+  const columns=[tables,lines.map(l=>l.id),lines.map(l=>l.actor),lines.map(l=>l.label)];
+  return 'export const solutionLinks=()=>('+restoreDirectory.toString()+')('+columns.map(c=>JSON.stringify(c)).join(',')+');';
+}
+
+function restoreDirectory(tables,ids,actors,labels){
+  const links={};
+  let cursor=0;
+  for(const [id,pressure,count] of tables){
+    const lines=count===null?undefined:[];
+    for(let i=0;i<count;i++,cursor++){
+      lines.push({id:ids[cursor],actor:actors[cursor],label:labels[cursor]});
+    }
+    links[id]={pressure,lines};
+  }
+  return links;
+}
+
 export async function browserPrograms(files,links,shapes){
   const inputs={root:'study-client.js'};
   for(const name of Object.keys(entries))inputs[name]='entry:'+name;
@@ -38,7 +60,7 @@ export async function browserPrograms(files,links,shapes){
       // Use the server's own directory projection, so browsing seats never
       // has to initialise the solver catalogue or the pressure matrices.
       ctx.onLoad({filter:/\/study\/solution-links\.js$/},()=>({
-        contents:'export const solutionLinks=()=>('+JSON.stringify(links)+');',
+        contents:catalogueModule(links),
       }));
       // Only the turns entry needs this compact projection. The Worker
       // still reads just the two selected deals for its text document.

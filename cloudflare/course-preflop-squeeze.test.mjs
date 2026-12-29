@@ -247,3 +247,97 @@ test('UTG 開、HJ 平跟，面對 BTN 全下少掉的是 66 的跟注，88 換 
   const rows=part.comparison.rows.map(([,v])=>v.map(p=>+(100*p).toFixed(1)));
   assert.deepEqual(rows,[[41,37.2],[46.9,46.8]]);
 });
+
+function lastCaller(){
+  const i=fieldSqueeze.findIndex(l=>l.id==='squeeze-thirty-five-queen');
+  const guide=fieldSqueeze[i+1];
+  assert.equal(guide?.id,'core-squeeze-last-call');
+  assert.equal(guide.additional,true);
+  return guide;
+}
+
+test('UTG 開、LJ 跟，將 40bb 和 50bb 的跟注者放回兩種尺寸，不混用 HJ 和 BTN 的回應',()=>{
+  const guide=lastCaller();
+  const answers=guide.sections.find(s=>s.range?.ids.includes('course-sq40-UTG-LJ-BTN-jam-flat'));
+  assert.ok(answers?.comparison,'比較 UTG 跟注率與 UTG 棄牌後 LJ 的跟注率');
+  const rows=answers.comparison.rows.map(([h,v])=>[h,...v.map(p=>+(100*p).toFixed(1))]);
+  assert.deepEqual(rows,[['99',0,91],['TT',0,100],['AQs',0,52.5]]);
+  const mapped=new Set(guide.sections.flatMap(s=>s.range?.ids??[]));
+  for(const depth of [40,50])for(const pos of ['HJ','BTN']){
+    const ref='course-sq'+depth+'-UTG-LJ-'+pos;
+    const before='R2.3-F-C'+(pos==='BTN'?'-F-F':'')+'-';
+    const folds='-F'.repeat(pos==='BTN'?2:4);
+    const size=depth===40?'R8':pos==='HJ'?'R9.2':'R8.1';
+    for(const action of ['raise','jam']){
+      const open=(depth===50&&pos==='HJ')||action==='raise'?ref+'-'+action+'-open':'sq-middle-'+depth+'-UTG-'+pos+'-UTG';
+      const line=before+(action==='jam'?'RAI':size)+folds;
+      const flat=ref+'-'+action+'-flat';
+      assert.ok(mapped.has(open)&&mapped.has(flat),line);
+      const first=nodes[open],last=nodes[flat];
+      assert.deepEqual([first.actor,first.depth,first.line[0]],['UTG',depth,line]);
+      assert.deepEqual([last.actor,last.depth,last.line[0]],['LJ',depth,line+'-F']);
+    }
+  }
+});
+
+test('用 LJ 的 AQs 看全下範圍，40bb 推的 KQs 多寡與 50bb 的反例都要扣掉 Q',()=>{
+  const guide=lastCaller();
+  const part=guide.sections.find(s=>s.range?.ids.includes('br-d40-UTG-LJ-2-C-F-F'));
+  assert.deepEqual(part.range.ids.map(id=>{
+    const n=nodes[id];return [n.depth,n.actor,n.hands.KQs.freq.at(-1)];
+  }),[[40,'HJ',.33],[40,'BTN',1],[50,'HJ',0],[50,'BTN',0]]);
+  const rows=part.comparison.rows.map(([h,v])=>[h,...v.map(w=>+w.toFixed(3))]);
+  assert.deepEqual(rows,[['AKo',6.165,6.48],['KQs',.99,3]]);
+  const deep=guide.sections.find(s=>s.range?.ids.includes('course-sq50-UTG-LJ-HJ-jam-flat'));
+  assert.deepEqual(deep.chart.rows.map(([,v])=>v),[-5.217,.028,-14.541,-14.082]);
+});
+
+test('小盲推 50bb，大盲棄牌才輪到開池者，跟注方的 HJ 要分開看',()=>{
+  const guide=lastCaller();
+  const part=guide.sections.find(s=>s.range?.ids.includes('course-sq50-UTG-HJ-SB-jam-flat'));
+  assert.ok(part,'小盲全下的回應圖不能沿用 BTN 全下的解');
+  const replies=part.range.ids.map(id=>nodes[id]);
+  assert.deepEqual(replies.map(n=>[n.actor,n.line[0]]),[
+    ['UTG','R2.3-F-F-C-F-F-RAI-F'],['HJ','R2.3-F-F-C-F-F-RAI-F-F'],
+    ['UTG+1','F-R2.3-F-C-F-F-RAI-F'],['HJ','F-R2.3-F-C-F-F-RAI-F-F']
+  ]);
+  assert.deepEqual(replies.map(n=>n.hands.AQs.freq[1]),[0,.03,.01,1]);
+  const rows=part.comparison.rows.map(([h,v])=>[h,...v.map(p=>+(100*p).toFixed(1))]);
+  assert.deepEqual(rows,[['66',97.3,15.9],['88',30.1,10],['99',8.8,100],['TT',100,100]]);
+});
+
+test('50bb 平跟者換成 CO，要等 UTG 或 LJ 棄牌後再比較 BTN 或小盲推的兩個價格',()=>{
+  const guide=lastCaller();
+  const part=guide.sections.find(s=>s.range?.ids.includes('course-sq50-UTG-CO-SB-jam-flat'));
+  assert.ok(part,'開池者願不願意跟注不能代替 CO 的決定');
+  const after=part.range.ids.map(id=>nodes[id]);
+  const first=section('squeeze-middle-tens','sq50-UTG-CO-SB-push-UTG','TT');
+  const before=first.range.ids.map(id=>nodes[id]);
+  assert.deepEqual(after.map(n=>[n.actor,n.line[0],n.pot]),before.map(n=>['CO',n.line[0]+'-F',n.pot]));
+  assert.deepEqual(after.map(n=>[n.hands.AQo.freq[1],n.hands.AQs.freq[1]]),[
+    [0,0],[0,.82517],[.29348,1],[1,1]
+  ]);
+  assert.deepEqual(part.chart.rows.map(([,v])=>v),[-7.213,.042,2.947,2.959]);
+});
+
+test('50bb 小盲兩次都推 KQs，HJ 拿 AQs 的單挑勝率估計和跟注 EV 往相反方向變化',()=>{
+  const {range,comparison,chart}=section('core-squeeze-last-call','br-d50-UTG-HJ-2-C-F-F','KQs');
+  const blinds=range.ids.map(id=>nodes[id]);
+  assert.deepEqual(blinds.map(n=>[n.actor,n.hands.KQs.freq.at(-1)]),[['SB',1],['SB',1]]);
+  const responses=section('core-squeeze-last-call','course-sq50-UTG-HJ-SB-jam-flat','99').range.ids;
+  const hj=responses.map(k=>nodes[k]).filter(n=>n.actor==='HJ');
+  for(const [i,sb] of blinds.entries()){
+    const bb=lastCaller().nodeIds.map(k=>nodes[k]).find(n=>n.line[0]===sb.line[0]+'-RAI');
+    assert.equal(bb?.actor,'BB','單挑試算要能查到大盲面對小盲全下的棄牌範圍');
+    assert.equal(hj[i].line[0],bb.line[0]+'-F-F');
+    assert.deepEqual(Object.keys(bb.hands).filter(h=>bb.hands[h].freq[0]!==1).sort(),
+      ['AA','AKo','AKs','JJ','KK','QQ']);
+  }
+  assert.deepEqual(comparison.rows.map(([,v])=>v.map(x=>+(100*x).toFixed(1))),[[46,44.9],[3,100]]);
+  assert.deepEqual(chart.rows.map(([,v])=>v),[-.092,.253]);
+  for(const [i,n] of hj.entries()){
+    const hand=n.hands.AQs;
+    assert.equal(chart.rows[i][1],+(hand.ev[1]-hand.ev[0]).toFixed(3));
+    assert.equal(n.pot,56.6);
+  }
+});

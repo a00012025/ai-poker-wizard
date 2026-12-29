@@ -1,6 +1,7 @@
 import nodes from '../../data.js';
 import {chart} from '../../lesson-chart.js';
-import {gap,handEV} from '../../frequency.js';
+import {comparison} from '../../lesson-comparison.js';
+import {gap,handEV,pct} from '../../frequency.js';
 import {rate} from '../../third-weights.js';
 import {percent,versus} from '../core/defence-ranges.js';
 import {combinations,round,withSqueezeStudy} from './field-squeeze-evidence.js';
@@ -23,9 +24,11 @@ const jamGap=(id,h)=>gap(id,h,'RAI','C');
 const moves=(id,h,price)=>[
   ['平跟',handEV(id,h,'C')],['加到 '+price+'bb',handEV(id,h,'R'+price)]
 ];
+const replies=(open,seat)=>['sq50-'+open+'-CO-'+seat+'-push-'+open,'course-sq50-'+open+'-CO-'+seat+'-jam-flat'];
+const early=replies('UTG','BTN'),lateButton=replies('LJ','BTN'),lateBlind=replies('LJ','SB');
 const queen=withSqueezeStudy({
   id:'squeeze-cutoff-queen',title:'CO 都跟了約 13%，BTN 的 QJs 為什麼從不推變成每次都推 50bb？',
-  focus:'QJs',holding:'QsJs',tags:tag,nodeIds:[...button,...refs],
+  focus:'QJs',holding:'QsJs',tags:tag,nodeIds:[...button,...refs,...early,...lateButton],
   intro:'50bb，UTG 開到 2.3bb，CO 跟注。你在 BTN 拿 Q♠️J♠️。兩個盲位都還沒行動，現在底池有 7.1bb。',
   question:'把開池的人從 UTG 換成 LJ，CO 一樣跟到 2.3bb。你覺得 QJs 應該多平跟、多加到 8.1bb，還是直接推？',
   feedback:'原解從一次都不推，變成每次都推。要解釋這個變化，可以先檢查一個直覺。前面開池的人比較鬆，跟注的 CO 會不會也跟著變鬆？',
@@ -70,12 +73,15 @@ const queen=withSqueezeStudy({
     ],chart:chart('已知 Q♠️J♠️，前兩家至少一家有 QQ 以上或 AK 的機率',
       ()=>read(caller,(_,i)=>risk(i,'QsJs')),
       '只根據開池和平跟策略配對，排除互相撞牌的組合。未估其他人的棄牌，也還沒把兩盲算進來。',null,'%',2)},
-    {title:'全下這個選項，確實更賺',paragraphs:[
-      '要推 50bb 去爭 7.1bb，如果被跟完全不能贏，就要所有人約 87.6% 棄牌才打平。QJs 被跟還有機會補順、補同花或配到一對，所以實際不需要這麼多人棄牌。',
-      '原解裡，QJs 直接推對 UTG 約賺 0.05bb，對 LJ 約賺 0.63bb。這個結果已經包括兩個盲位的反應，也包含開池者和 CO 的跟注選擇。'
+    {title:'對 LJ 全下更賺，遇到 CO 跟注的勝率反而降低',paragraphs:[
+      'BTN 推 50bb，兩盲都棄牌。UTG 拿 AQs 全部棄牌，換成 LJ 卻每次跟。再看開池者棄牌後的 CO，拿 AQs 也從全部棄牌變成每次都跟。這些 AQs 會壓制你的 QJs。',
+      '那拿 QJs 對上願意跟注的牌，哪一桌勝率更高？開池者換成 LJ，雖然跟注範圍多了 AQs，卻也多了六組 TT，QJs 有兩張高牌能反超。對上開池者的勝率提高了，對上 CO 的勝率卻稍微降低。'
     ],chart:chart('BTN 直接推 50bb，比棄牌多賺多少？',
       ()=>read(button,id=>handEV(id,'QJs','RAI')),
-      '前一張圖只能幫忙辨認範圍強度。即使有人拿到 AK，也要另外確認他面對全下會怎麼打。','jam','bb')},
+      '對 UTG 約賺 0.05bb，對 LJ 約賺 0.63bb。這是各家都可能跟注或棄牌的完整 EV。','jam','bb',1),
+      comparison:comparison('BTN 拿 QJs 對上各家的跟注範圍，單挑有多少勝率？',['對手','UTG 開','LJ 開'],
+        ()=>['開池者','CO'].map((seat,i)=>[seat,[early[i],lateButton[i]].map(id=>versus(id,'QJs','C').eq),'call']),
+        '扣掉 Q 和 J，再看兩盲棄牌後開池者的跟注範圍，以及開池者也棄牌後 CO 的跟注範圍。實際上，對 UTG 開池，BTN 不拿 QJs 推。')},
     {title:'但平跟也更賺了',paragraphs:[
       '對 UTG，跟注和加到 8.1bb 都約賺 0.34bb。你有位置，能用 2.3bb 跟進去，保留整段平跟範圍。前面推進去雖然有賺，跟這兩個選項比還差了一截。',
       '對 LJ，跟注本身已經值約 0.55bb，比加到 8.1bb 更多。這時候要決定該不該全下，至少要先過平跟這一關。'
@@ -95,7 +101,7 @@ const middle=[button[1],blind[1]],late=[button[2],blind[2]];
 const bySeat=(ids,fn)=>ids.map((id,i)=>[i?'SB':'BTN',fn(id,i)]);
 const second=withSqueezeStudy({
   id:'squeeze-cutoff-blind',title:'BTN 從不推的 QJs，換到小盲推 78%，這個差別有多重要？',
-  focus:'QJs',holding:'QsJs',tags:[...tag,'SB','KJs','JTs'],nodeIds:[...blind,...button,...refs],
+  focus:'QJs',holding:'QsJs',tags:[...tag,'SB','KJs','JTs'],nodeIds:[...blind,...button,...refs,...lateButton,...lateBlind],
   intro:'50bb，UTG 開到 2.3bb，CO 跟注。BTN 拿 Q♠️J♠️，約一半平跟，一半加到 8.1bb。現在讓 BTN 棄牌，你在小盲拿同樣的 Q♠️J♠️，打法還一樣嗎？',
   question:'現在已經放了 0.5bb，跟注可以更便宜。換成小盲，QJs 會想跟得更多嗎？',
   feedback:'對 UTG，的確從 56% 平跟增加到約 74%。但只要開池的人往後挪一個位置，原本常常可以跟的牌，現在約有八成會推。',
@@ -147,10 +153,14 @@ const second=withSqueezeStudy({
       '這裡的差距已經大到值得特別分開記。面對 UTG+1 和 CO，即使在小盲也要保留 JTs 的平跟和非全下加注。',null,'bb')},
     {title:'最後再拿 KJs 換一個開池者',paragraphs:[
       'LJ 開池、CO 跟。BTN 拿 KJs 只有約 9% 推，換成小盲幾乎每次推。又是一次很明顯的頻率變化。',
-      '但這次是 BTN 的幾個選項接近打平，小盲全下有明顯優勢。實戰要縮小記憶量，可以先記小盲的 KJs 會推，BTN 可以混合，JTs 再分開想。'
+      '小盲推得更多，是因為 AQo 更常棄牌嗎？等到大盲棄牌，LJ 的 AQo 反而比面對 BTN 推更常跟。等到 LJ 也棄牌，CO 拿 AQo 更是每次都跟。',
+      '真正拉開差距的地方在兩個選項。從 BTN 移到小盲，KJs 推多賺約 0.12bb，平跟卻少賺 0.09bb。小盲少面對一家可能跟注全下的對手，平跟又少了翻後的位置優勢。'
     ],chart:chart('LJ 開、CO 跟，KJs 全下比平跟多賺多少？',
       ()=>bySeat(late,id=>jamGap(id,'KJs')),
-      '位置不只影響誰先行動。兩桌非全下加注也從 8.1bb 換成 9.9bb。',null,'bb')}
+      '位置不只影響誰先行動。兩桌非全下加注也從 8.1bb 換成 9.9bb。',null,'bb',0),
+      comparison:comparison('LJ 開池、CO 平跟，遇到 50bb 全下，拿 AQo 有多常跟？',['跟注方','BTN 推','SB 推'],
+        ()=>['LJ','CO'].map((seat,i)=>[seat,[lateButton[i],lateBlind[i]].map(id=>pct(id,a=>a.code==='C','AQo')/100),'call']),
+        'BTN 推的那桌，兩盲都棄牌。小盲推的那桌，大盲棄牌。CO 這一列還要等 LJ 棄牌。',{after:1})}
   ]
 });
 

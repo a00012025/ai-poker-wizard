@@ -26,6 +26,8 @@ import {isolation} from './isolation.js';
 import {buttonTwelve} from './button-twelve.js';
 import {shortResponses} from './short-responses.js';
 import {aceFourbet} from './ace-fourbet.js';
+import {earlyThree} from './early-threebet.js';
+import {coverThree} from './cover-threebet.js';
 import {bigBlindFive} from './bb-fivebet.js';
 import {reshoveEquity} from './reshove-equity.js';
 import {facingThree} from './button-vs-three.js';
@@ -45,6 +47,6 @@ export const lessons=[
   ...coverage,...coverShoves,...facingShoves,...decisions,
   ...defendOpen,...latePosition,...bigBlind,aceKingJam,...tournamentStage,
   ...blindShort,...blindTen,...blindEqual,limpDepth,...blindUnequal,...isolation,
-  ...buttonTwelve,...shortResponses,facingThree,reshoveEquity,aceFourbet,bigBlindFive,...buttonReturns,...cutoffReturns,
+  ...buttonTwelve,...shortResponses,facingThree,reshoveEquity,aceFourbet,earlyThree,coverThree,bigBlindFive,...buttonReturns,...cutoffReturns,
   ...againstSmall,...fourBet,...squeeze,...thirdPlayer,
 ];

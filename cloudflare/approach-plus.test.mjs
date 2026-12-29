@@ -52,6 +52,18 @@ test('UTG+1 can still put SB in for 0.1bb, while a full shove ends betting',()=>
   assert.ok(text.includes(late.hands['66'].ev[1].toFixed(5)));
 });
 
+test('the SB example follows the actual opener when the BB folds to 4bb and the SB when that opener puts in 10bb',()=>{
+  const l=lesson('small');
+  const response='iv-11601-UTG+1-SB-R4-F';
+  assert.ok(l.nodeIds.includes(response)&&l.nodeIds.includes(response+'-R10'));
+  assert.equal(l.focusByNode[response],'KQo');
+  assert.equal(l.focusByNode[response+'-R10'],'A9s');
+  const text=l.sections.flatMap(s=>s.paragraphs).join(' ');
+  const raw=nodes[response].hands.KQo.freq;
+  assert.ok(text.includes((raw[0]/raw.reduce((a,b)=>a+b)*100).toFixed(2)+'%'));
+  assert.doesNotMatch(text,/這份資料還沒列出/);
+});
+
 test('each replay, pressure pair and comparison begin with the same UTG+1 open, seat and example',()=>{
   assert.equal(approachPlus.length,plan.length);
   for(const [i,[key,seat,track,step,h,move,ref,depth,first]] of plan.entries()){

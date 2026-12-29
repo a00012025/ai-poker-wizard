@@ -1,4 +1,5 @@
-import {callGroups,evidence,lesson,range,replyCounts} from './comparison.js';
+import {comparison} from '../../lesson-comparison.js';
+import {callGroups,evidence,lesson,line,range,replyCounts,share,short} from './comparison.js';
 
 const unit='core-icm-threebet';
 const third='core-icm-squeeze';
@@ -84,10 +85,12 @@ const almost=lesson(third,'approach-last-tenth-aq',['@approach-last-tenth-aq'],'
 
 
 const five='fu-9572-UTG+1-BB-R5',fifteen='fu-9572-UTG+1-BB-R15';
+const direct=['fu-8026-UTG-BB-RAI',...fields.map(t=>'fu-'+t+'-UTG-BB-R15')];
+const dates=['Chip EV',...four];
 const early=lesson(unit,'bubble-utg-small',['bubble-utg-shove','bubble-utg-sixes','bubble-utg-return','bubble-middle-wheel','bubble-middle-eight'],'fu-9572-UTG-BB-R5','As5s',{
   title:'UTG 開池，BB 剩 15bb，怎麼分配平跟、推回去和跟注全下？',
   intro:'千人賽剩 250 人，UTG 45bb 開到 2bb，BB 15bb 加到 5bb。UTG 拿 A5s 幾乎每次推，A9s 每次跟，KQo 卻每次棄牌。等到只剩 152 人，連 T9s 都幾乎每次推。想把這個判斷帶到中位，先把 BB 兩個尺寸分開。',
-  evidence:['t9572-BB-UTG','s17636-BB-UTG+1','t9572-BB-UTG+1','fu-11601-UTG-BB-R5-R15'],
+  evidence:[...line(short,'UTG'),'s17636-BB-UTG+1','t9572-BB-UTG+1','fu-11601-UTG-BB-R5-R15'],
   sections:[
     {title:'55 和 77 都常推，66 怎麼反而多半平跟？',paragraphs:[
       '剩 250 人，UTG 約 17% 開池。BB 拿 55、77 各有九成以上直接全下，夾在中間的 66 卻有約 97% 平跟。66 推比棄牌多約 0.229 GTOW EV，但補 1bb 看翻牌就比棄牌多約 0.284，推反而少賺約 0.055。',
@@ -107,10 +110,20 @@ const early=lesson(unit,'bubble-utg-small',['bubble-utg-shove','bubble-utg-sixes
       comparison:replyCounts('BB 拿 AA，UTG+1 有幾組牌願意繼續？','AA',['77','JTs','QTs','A5s'],
         [['跟 5bb',five,'C'],['再加到 15bb',five,'R15'],['跟注全下',fifteen,'C']],
         '前兩欄是大盲加到 5bb，最後一欄是大盲直接推 15bb。已扣掉 AA，按 UTG+1 實際開池與回應的頻率加權。',2)},
-    {title:'推的人變寬，跟注的人卻更怕出局',explains:['bubble-utg-return'],paragraphs:[
-      '從剩 250 人走到 152 人，UTG 拿 T9s 從約 2% 開池變成每次開。到了面對 5bb 這一步，原本少數開池的 T9s 多半跟，現在幾乎全部推。反過來，BB 一開始直接推 15bb，UTG 整體跟注卻從 43% 降到 27%，ATs 也從跟變棄。',
+    {title:'BB 直接推 15bb，UTG 願意跟的牌少了一半嗎？',paragraphs:[
+      '打 Chip EV，UTG 面對全下約 50% 跟注。千人賽剩 152 人，只剩 27%。想知道原本哪些牌不能跟，先把這兩個比例換成組數。',
+      'Chip EV 的 UTG 開到 2bb 約 217 組，遇到 15bb，約有 108 組能跟。剩 152 人，UTG 45bb 能蓋住兩盲，開池增加到約 336 組，其中還有約 90 組能跟。跟注率看起來快少一半，真的少掉的只有十八組左右。很多牌是現在能開了，遇到全下還是要棄。',
+      '再看一手兩次都有開池的 ATs。BB 直接推的頻率都在 8% 左右，ATs 對這兩段範圍的估計勝率也很接近，分別是 42.1% 和 42.3%。再補 13bb 爭 31.5bb，光看籌碼需要 41.3%。Chip EV 的 ATs 每次跟注，比棄牌多約 0.43bb。',
+      '剩 152 人時，UTG 跟輸還有 30bb，出局壓力比 BB 小，卻仍要考慮輸掉這 13bb 的代價。這次 ATs 每次棄牌，跟注反而少約 0.032 獎金 EV。兩次的勝率都只扣掉自己的底牌，沒有推估其他人棄了哪些牌。接近打平時，以當下跟注和棄牌的 EV 來判斷。',
+    ],comparison:comparison('UTG 45bb 開到 2bb，BB 15bb 直接全下',['階段','UTG 開池','跟注全下'],()=>direct.map((id,i)=>{
+        const opened=1326*share(short[i]+'-UTG','minraise');
+        return [dates[i],[opened,opened*share(id,'call')]];
+      }),'按 UTG 開池頻率加權，再乘上遇到全下時的跟注率。兩欄都還沒指定大盲的底牌。',{unit:'組',columnColors:['raise','call']}),
+      range:range('BB 直接推 15bb，UTG 的 ATs、77 和 66 有多常跟注？',direct,dates,'ATs',2)},
+    {title:'換成 UTG 主動推，誰比較怕打光？',explains:['bubble-utg-return'],paragraphs:[
+      '再看 BB 只加到 5bb。從剩 250 人走到 152 人，UTG 拿 T9s 從約 2% 開池變成每次都開。原本少數開池的 T9s 面對 5bb 多半平跟，現在幾乎全部加到 15bb。BB 一開始就推，UTG 的 T9s 在這兩個階段卻都每次棄牌。差別在哪裡？',
       '把位置換到 BB，拿 ATo 加到 5bb 再遇到 UTG 推。ATo 對 UTG 的估計勝率從約 37% 增加到 48%，跟注比棄牌卻從多約 0.10 變成少約 0.31 GTOW EV。還有 10bb 可以棄牌等錢圈，這就是 UTG 可以主動推更寬的重要條件。UTG 拿 A5s 推比跟多約 0.059 GTOW EV，T9s 則多約 0.016。兩手都能靠棄牌率獲利，A5s 還能擋掉三組 AA。',
-    ],range:range('UTG 開池後，直接面對 BB 全下',fields.map(t=>'fu-'+t+'-UTG-BB-R15'),four,'ATs'),
+    ],range:range('BB 只加到 5bb，UTG 可以再加到 15bb',['fu-9572-UTG-BB-R5','fu-11588-UTG-BB-R5','fu-11601-UTG-BB-R5'],['250 人','160 人','152 人'],'T9s'),
       chart:evidence('bubble-utg-return',3,'BB 先加到 5bb 再遇到全下，ATo 跟最後 10bb 的價值',
         '跟注減棄牌，單位為 GTOW EV。剩 180 人加到 4.5bb，這裡只比較同為 5bb 的三個階段。',1)},
     {title:'推廣到 LJ，A8s 比 A9s 先改成全下',paragraphs:[
@@ -122,16 +135,31 @@ const early=lesson(unit,'bubble-utg-small',['bubble-utg-shove','bubble-utg-sixes
 });
 
 const afterHJ=['fu-9572-HJ-BB-R5-R15','fu-11601-HJ-BB-R5-R15'];
+const middle=['UTG+1','LJ','HJ'];
+const chipJam=middle.map(p=>'fu-8026-'+p+'-BB-RAI');
 const mid=lesson(unit,'bubble-middle-ace',['bubble-middle-king','@bubble-blind-return','@field-return-seven-fold'],'fu-11601-HJ-BB-R15','AsTd',{
   title:'UTG+1 到 HJ，面對 BB 推 15bb，為什麼 ATo 有一樣的勝率卻不能一樣跟？',
   intro:'千人賽剩 152 人，BB 15bb。UTG+1 有 50bb，LJ 35bb，HJ 25bb，各自開到 2bb 遇到 BB 全下。ATo 對這三段牌的估計勝率是 42.1%、42.8%、42.1%。跟注率卻是 82%、20% 和 0%。先看同樣的 13bb，輸掉之後對誰傷害最大。',
-  evidence:['t9572-BB-HJ','t11601-BB-HJ','fu-11601-UTG+1-BB-R5-R15'],
+  evidence:['t9572-BB-HJ','fu-11601-UTG+1-BB-R5-R15',...middle.map(p=>'s17636-BB-'+p)],
   sections:[
     {title:'同樣跟 13bb，輸了還剩多少？',paragraphs:[
       '三個位置最後都能爭 31.5bb，籌碼打平點約 41.3%。UTG+1 跟輸還有 35bb，LJ 剩 20bb，HJ 卻只剩 10bb，和桌上最短的 SB 一樣。這三個位置對 BB 的風險溢價分別約 1.5%、2.2% 和 3.6%。',
       '再看 BB 推的牌。扣掉開池者的 ATo，對 UTG+1，BB 用來推的 ATo 和 KQo 合計還有約十二組。對 HJ 卻幾乎沒有這兩手，22 到 44 反而從約七組增加到十六組。平均勝率很接近，對手手裡的牌和我們輸掉後的碼量卻完全不一樣。',
       '再看跟注比棄牌多賺多少。UTG+1 是 −0.00009 GTOW EV，LJ 是 +0.00005，兩手都幾乎打平。82% 和 20% 可能受收斂誤差影響，不需要硬背。值得先記的是 HJ 拿 ATo 跟注會少約 0.25，這裡棄牌的理由明確得多。',
     ],range:range('固定 BB 推 15bb，換開池者的位置和碼量',['UTG+1','LJ','HJ'].map(p=>'fu-11601-'+p+'-BB-R15'),['UTG+1 50bb','LJ 35bb','HJ 25bb'],'ATo')},
+    {title:'打 Chip EV，反而是 HJ 最想拿 ATo 跟注',paragraphs:[
+      '位置、碼量和開池尺寸都不變。打 Chip EV，UTG+1、LJ、HJ 面對 15bb 都會跟注大約一半的開池範圍。只看 ATo，UTG+1 每次棄牌，LJ 約 62% 跟注，HJ 每次都跟。跟注比棄牌分別少約 0.20bb、多不到 0.01bb、多約 1.20bb。三個位置只有 LJ 接近打平。',
+      '先看 BB 拿 A7o。遇到 UTG+1 開池，幾乎都平跟。遇到 LJ，約一半會推 15bb。遇到 HJ，幾乎每次都推。扣掉 HJ 的 ATo，還有九組 A7o 會全下。兩家都中一對 A，這些就是 T 踢腳能贏的牌。',
+    ],range:range('Chip EV，BB 推 15bb，三個開池者拿 ATo 怎麼打？',chipJam,['UTG+1 50bb','LJ 35bb','HJ 25bb'],'ATo'),
+      comparison:comparison('面對不同位置開池，BB 拿 A7o 有多常直接推？',['行動',...middle],()=>[
+        ['BB 整體全下',middle.map(p=>share('s17636-BB-'+p,'jam')),'jam'],
+        ['BB 拿 A7o 推',middle.map(p=>share('s17636-BB-'+p,'jam','A7o')),'jam'],
+        ['ATo 跟注',chipJam.map(id=>share(id,'call','ATo')),'call']],
+        '每一欄都是該位置開到 2bb，其他人棄牌到大盲。最後一列回到開池者面對 15bb 的決定。',{after:1})},
+    {title:'越接近錢圈，BB 還會推這九組牌嗎？',paragraphs:[
+      '固定 HJ 開到 2bb。剩 152 人時，BB 拿 A7o 有約 94% 直接棄牌，其餘加到 5bb，沒有一組推 15bb。把 A2o 到 A9o 一起算，扣掉 HJ 手上的 ATo，打 Chip EV 還有約十四組會推，這時已經一組都沒有。',
+      'HJ 的 ATo 對 BB 全下範圍的估計勝率從 44.2% 降到 42.1%，又要考慮跟輸只剩 10bb。兩個理由都讓跟注變差。回到實戰，比起記住後位開池就該跟得更寬，先看大盲還願不願意推那些踢腳比你小的 Ax。',
+    ],range:range('HJ 開到 2bb，BB 15bb 拿 A7o 怎麼打？',['s17636-BB-HJ','t11601-BB-HJ'],['Chip EV','剩 152 人'],'A7o')},
     {title:'BB 能不能利用這個差距？看 KTo',paragraphs:[
       '往前到剩 160 人，BB 拿 KTo 面對 UTG+1 不推，面對 LJ 約 8% 推，面對 HJ 卻約 87% 推。估計三個開池者面對這一推約有 32%、31%、30% 跟注，最高和最低只差約 2%。',
       '這手牌本來還能補 1bb 看翻牌，推多推少要把平跟價值和被跟注後的勝率一起考慮。看到 HJ 的 ATo 不能跟，不能直接假設 BB 所有高張都能放心推。實戰先找會受影響的邊界，再沿著同一排往兩邊確認。',

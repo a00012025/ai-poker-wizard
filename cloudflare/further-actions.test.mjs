@@ -126,3 +126,82 @@ test('far shoves and 4bet decisions have catalogue, previous-step, source and st
   assert.match(absent,/32o 未收錄/);
   assert.doesNotMatch(absent,/32o [\d.]+%\s+EV/);
 });
+
+test('UTG 至 HJ 開到 2bb，BB 回應後留下正確的開池範圍，碼量和獎金階段不能互換',()=>{
+  const catalogue=solutionLinks();
+  const tables=[
+    [30,[7979,9648,10237,11594,11564]],
+    [34,[8011,9765,10246,11623,11617]],
+    [15,[8026]],
+  ];
+  const openingSeats=['UTG','UTG+1','LJ','HJ'];
+  for(const [depth,ids] of tables)for(const solution of ids){
+    const line=catalogue[solution].lines.map(link=>nodes[link.id]);
+    for(const seat of openingSeats){
+      const start=line.filter(n=>n.actor==='BB'&&nodes[n.parent]?.actor===seat&&
+        n.line[0].split('-').length===7&&n.line[0].split('-').filter(c=>c!=='F').join('')==='R2');
+      assert.equal(start.length,1,solution+' '+seat);
+      const [bb]=start, opener=nodes[bb.parent];
+      assert.equal(bb.stacks.at(-1),depth);
+      const raised=bb.actions.filter(a=>a.code.startsWith('R'));
+      assert.ok(raised.some(a=>!a.jam)&&raised.some(a=>a.jam));
+      for(const raise of raised){
+        const path=bb.line[0]+'-'+raise.code;
+        const replies=line.filter(n=>n.line[0]===path);
+        // Only this comparison uses the 0.01% inclusion threshold.
+        const included=raise.freq>=.0001;
+        assert.equal(replies.length,Number(included),solution+' '+seat+' '+raise.code);
+        if(!included)continue;
+        const [response]=replies;
+        assert.equal(response.actor,seat);
+        assert.equal(nodes[response.parent],bb);
+        assert.equal(response.actions.some(a=>a.code.startsWith('R')),!raise.jam);
+        const open=opener.actions.findIndex(a=>a.code==='R2');
+        for(const [hand,initial] of Object.entries(opener.hands)){
+          const rate=initial.freq[open],returned=response.hands[hand];
+          // The underlying source rounds a 4-decimal reach and hides hands below 0.5%.
+          if(!returned)assert.ok(rate<.00521,solution+' '+seat+' '+hand);
+          else assert.ok(Math.abs(returned.reach/initial.reach-rate)<=.00021,solution+' '+seat+' '+hand);
+        }
+      }
+    }
+  }
+});
+
+test('剩 152 人，SB 10bb 加到 4bb 與推 10bb 之後都保留 BB 的決定，再輪到 UTG+1',()=>{
+  const root=nodes['od-11601-UTG+1-SB'];
+  const source=solutionLinks()[11601].lines.map(item=>nodes[item.id]);
+  function next(prior,code,seat){
+    assert.ok(prior.actions.some(a=>a.code===code&&a.freq>0));
+    const found=source.filter(n=>n.line[0]===prior.line[0]+'-'+code);
+    assert.equal(found.length,1,code);
+    const [answer]=found;
+    assert.equal(nodes[answer.parent],prior);
+    assert.equal(answer.actor,seat);
+    assert.deepEqual(answer.stacks,root.stacks);
+    return answer;
+  }
+  assert.deepEqual(root.stacks.slice(-2),[10,15]);
+  for(const size of ['R4','R10']){
+    const blind=next(root,size,'BB');
+    next(blind,'F','UTG+1');
+    next(blind,'R15','UTG+1');
+  }
+});
+
+test('同桌換開池者或 4bet 價格，BB 只拿自己加到 8bb 的牌回應',()=>{
+  const bb=solutionLinks()[11617].lines.map(item=>nodes[item.id]);
+  for(const [seat,code] of [['LJ','R28'],['HJ','R16'],['HJ','R34']]){
+    const facing=nodes['fu-11617-'+seat+'-BB-R8'];
+    const reply=bb.find(r=>r.line[0]===facing?.line[0]+'-'+code);
+    assert.ok(reply,seat+' '+code);
+    const initial=nodes[facing.parent],i=initial.actions.findIndex(a=>a.code==='R8');
+    assert.equal(nodes[reply.parent],facing);
+    assert.equal(reply.actor,'BB');
+    assert.equal(reply.actions.some(a=>a.code.startsWith('R')),code==='R16');
+    for(const [hand,entry] of Object.entries(reply.hands)){
+      assert.ok(Math.abs(entry.reach/classSize(hand)-initial.hands[hand].freq[i])<.00021,hand);
+      assert.ok(entry.ev.every(Number.isFinite));
+    }
+  }
+});
