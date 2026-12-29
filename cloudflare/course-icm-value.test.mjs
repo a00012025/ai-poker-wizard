@@ -146,6 +146,78 @@ test('SB 10bb 直接推給 UTG+1，先分開 BB 還在和 BB 棄牌後兩位對�
   assert.equal(+(value(nodes[bb].parent,'AA','R4','ev')-value(nodes[bb].parent,'AA','R10','ev')).toFixed(3),.020);
 });
 
+test('10bb 小盲的 AA 選 4bb 或全下，固定 BB 棄牌後再比較 UTG+1 的跟注成本',()=>{
+  const l=lesson('approach-lojack-small');
+  const small='iv-11601-UTG+1-SB-R4',jam='fu-11601-UTG+1-BB';
+  const s=at(l,small+'-F','fu-11601-UTG+1-back');
+  assert.ok(s);
+  const sb=nodes[jam].parent;
+  assert.equal(value(sb,'AA','R4'),.9999);
+  assert.equal(value(sb,'AA','R10'),0);
+  assert.equal(value(sb,'KK','R4'),0);
+  assert.equal(value(sb,'KK','R10'),1);
+  assert.equal(+(value(sb,'KK','R10','ev')-value(sb,'KK','R4','ev')).toFixed(5),.05265);
+  const rich=versus('fu-11601-UTG+1-back','KK','C');
+  assert.deepEqual(['55','KQo','ATo'].map(h=>rich.kept.find(x=>x.name===h).w),[6,6,12]);
+  assert.equal(percent(rich.eq),73.68);
+  for(const [bb,reply,need,final] of [[small,small+'-F',2,10],[jam,'fu-11601-UTG+1-back',8,22]]){
+    const n=nodes[reply];
+    assert.equal(n.actor,'UTG+1');
+    assert.equal(n.parent,bb);
+    assert.equal(nodes[bb].actor,'BB');
+    assert.equal(nodes[bb].parent,'od-11601-UTG+1-SB');
+    assert.ok(n.line[0].endsWith('-F'));
+    assert.equal(n.pot+need,final);
+    assert.equal(n.depth,50);
+    assert.equal(n.actions.some(a=>a.code.startsWith('R')),need===2);
+  }
+});
+
+test('同一位 UTG+1 的 KQo 面對 4bb 反而常棄，T9s 和 A2s 卻會再加注',()=>{
+  const l=lesson('approach-lojack-small');
+  const four='iv-11601-UTG+1-SB-R4-F',ten='fu-11601-UTG+1-back';
+  const s=at(l,four,ten);
+  assert.equal(s?.range.hand,'KQo');
+  const cells=Object.fromEntries(s.comparison.rows.map(([name,nums])=>[name,nums]));
+  for(const h of ['KQo','A2s','T9s']){
+    const raw=nodes[four].hands[h].freq;
+    const n=raw.reduce((u,v)=>u+v,0);
+    assert.deepEqual(cells[h],[raw[1]/n,raw[2]/n,value(ten,h,'C')]);
+  }
+  // The source rounds the three actions separately to a total of 1.0001.
+  assert.deepEqual(nodes[four].hands.KQo.freq,[.6063,.1092,.2846]);
+  assert.equal(percent(1-cells.KQo[0]-cells.KQo[1]),60.62);
+  assert.equal(value(four,'A2s','R10'),1);
+  assert.equal(value(ten,'A2s','C'),0);
+  const bb='iv-11601-UTG+1-SB-R4';
+  assert.deepEqual([bb,'fu-11601-UTG+1-BB'].map(k=>value(k,'TT','R15')),[0,1]);
+  const sb=nodes[bb].parent;
+  assert.deepEqual(['A2s','KQo'].map(h=>versus(sb,h,'R4').kept.find(a=>a.name==='AA').w).map(Math.round),[3,6]);
+  assert.deepEqual(['R4','R10'].map(code=>percent(versus(sb,'KQo',code).eq)),[28.94,39.22]);
+});
+
+test('SB 還有 6bb，A9s 要先分清楚是開池者再加注，還是 BB 冷推',()=>{
+  const l=lesson('approach-lojack-small');
+  const first='iv-11601-UTG+1-SB-R4';
+  const ids=['-F-R10','-R15-F','-R15-C'].map(s=>first+s);
+  const s=at(l,...ids);
+  assert.equal(s?.range.hand,'A9s');
+  assert.deepEqual(ids.map(k=>value(k,'A9s','C')),[1,0,0]);
+  assert.deepEqual(ids.map(k=>value(k,'AA','C')),[1,1,1]);
+  assert.deepEqual(ids.map(k=>value(k,'A9o','C')),[0,0,0]);
+  assert.deepEqual(['A9s','A9o'].map(h=>percent(versus(first+'-F',h,'R10').eq)),[46.6,43.55]);
+  assert.deepEqual(ids.map(k=>nodes[k].depth),[10,10,10]);
+  assert.deepEqual(ids.map(k=>nodes[k].pot),[16,22,35]);
+  const over=[first+'-R15','iv-11601-UTG+1-SB-R10-R15'];
+  for(const id of over)assert.ok(l.nodeIds.includes(id));
+  assert.deepEqual(over.map(k=>nodes[k].actor),['UTG+1','UTG+1']);
+  assert.deepEqual(over.map(k=>value(k,'ATo','C')),[0,0]);
+  for(const hand of ['A9o','A9s']){
+    const eq=versus(first+'-F',hand,'R10').eq;
+    assert.ok(s.paragraphs.join(' ').includes((eq*100).toFixed(1)+'%'),hand);
+  }
+});
+
 test('BTN 的 88 在剩 180 人能向 BB 的 66、77 拿價值，14.9bb 仍有再加注的可能',()=>{
   const l=lesson('approach-short-btn');
   const close='br-t9524-BTN-R14.9-F',jam='t9524-BB-BTN-jam';

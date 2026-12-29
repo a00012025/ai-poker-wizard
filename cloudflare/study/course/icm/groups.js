@@ -26,7 +26,8 @@ export const groups={
 
   'bubble-button-chip-jacks':'一方只剩十幾個大盲，怎麼回應',
   'icm-button-threebet-20':'全桌 20bb，分開看 3bet 和直接全下',
-  'core-bubble-pair-ladder':'BTN 和 CO 開池，跟注還是再加注',
+  'icm-early-threebet':'開池者和大盲，從 3bet 到 5bet',
+  'core-stage-fours':'BTN 和 CO 開池，跟注還是再加注',
   'field-return-queen-position':'小盲再加注，哪些牌能繼續',
   'approach-five-ace-ten':'面對 4bet 和最後一次全下',
 

@@ -1,4 +1,4 @@
-import {actionsTable,evidence,handsTable,lesson,line,mixed,range,short,stages} from './comparison.js';
+import {actionsTable,callGroups,evidence,handsTable,lesson,line,mixed,range,short,stages} from './comparison.js';
 
 const unit='core-icm-bb';
 const evenHJ=['ap-7979-HJ-BB-R2','i25-BB-HJ','t10237-BB-HJ','t11594-BB-HJ','i15-BB-HJ'];
@@ -31,6 +31,7 @@ const one=lesson(unit,'core-bubble-one-blind',['approach-blind-nine','bubble-def
   rule:'開池率和跟注價格相同，還要看跟完剩幾倍底池、誰能讓誰出局。先從不同花的邊緣牌減少平跟，再把原本會推的牌依被跟時的 equity 分開。不能用整體平跟的降幅直接縮減全下範圍。',
 });
 
+const six=['fu-10246-UTG-BB-R6','fu-11623-UTG-BB-R6','fu-11617-UTG-BB-R6'];
 const strong=lesson(unit,'approach-cover-queens',['approach-cover-jack-ten','approach-blind-shove','approach-boundaries-deuce'],
   't11617-BB-UTG','QsQd',{
   title:'BB 蓋住開池者，為什麼 QQ 開始只跟，JTs 也不再推？',
@@ -43,9 +44,19 @@ const strong=lesson(unit,'approach-cover-queens',['approach-cover-jack-ten','app
     {title:'QQ 多跟，邊界上的 K8o 也多跟',explains:['approach-cover-queens'],paragraphs:[
       'BB 的 QQ 從剩 180 人完全不平跟，到剩 152 人有約 76% 平跟。K8o 則從約 37% 平跟升到約 88%。同樣多跟，兩手的考量不同。',
       'QQ 跟注能留住自己領先的中對和大牌，避免一加注就讓對手的範圍更集中在最上面。K8o 則是跟注成本只有 1bb，即使打輸 22bb 還能留下 12bb。和自己一旦打輸就會出局的短碼大盲相比，比較有能力用便宜的價格看翻牌。',
-      '這兩次 BB 都能加到 6bb，整體平跟從約 44% 增到 58%。不過，剩 152 人時，QQ 和 AKo 分別有約 76% 和 70% 平跟，和加到 6bb 的 EV 卻都相差不到 0.001 GTOW EV。實戰遇到願意拿 AQ、AJ 跟注 3bet 的對手，這兩手就有多加注拿價值的理由。',
+      '這兩次 BB 都能加到 6bb。剩 180 人，拿 QQ 加注比平跟多約 0.073 獎金 EV。剩 152 人，兩個行動只差不到 0.001。想知道 QQ 加注的好處少在哪裡，要再回到 UTG，看他會用哪些牌繼續。',
     ],chart:evidence('approach-cover-queens',3,'BB 拿 QQ，對手開池裡有多少是 AA、KK、AK？',
       '先扣掉大盲手上的兩張 Q，再用各手的開池頻率加權。這張圖只看 UTG 已經開池的範圍。')},
+    {title:'UTG 的平跟率提高了，QQ 能拿價值的牌卻變少了',paragraphs:[
+      'BB 加到 6bb，UTG 補 4bb 就能看 13.5bb 的底池，後手還有 16bb。從剩 180 人到 152 人，UTG 整體平跟的頻率從 24% 升到 34%。照這樣看，QQ 似乎更有理由加注。',
+      '先挑出 88。剩 180 人時，六組都開，遇到 6bb 約 28% 平跟，留下約 1.7 組。剩 152 人，88 的平跟率提高到 68%，但一開始只開 38%。六組乘上 38%，再乘上 68%，最後只剩約 1.6 組。平跟率變成兩倍多，組數反而少了一點。',
+      '現在固定 BB 拿 QQ。扣掉這兩張 Q，UTG 原本會開到 2bb 的牌從約 168 組減到 105 組。平跟率從約 25% 增加到 32%，真正跟到 6bb 的牌卻從約 41 組減到 34 組。這裡面，88 到 JJ 少了兩組多，AA 和 KK 合計反而多了將近一組。QQ 對平跟範圍的估計勝率也從約 65% 降到 60%。',
+      'AQ 和 AJ 合計都還有六組左右會跟，但最後那桌幾乎都是 AQs、AJs。AQo 有約 99% 棄牌，AJo 每次都棄。實戰遇到把不同花 AQ、AJ 也拿來跟注 3bet 的對手，QQ 加注才更有機會向這些較弱的牌拿價值。',
+    ],range:range('UTG 開到 2bb，BB 加到 6bb。先看 88，再比較 AQo 和 AQs',six,['剩 180 人','剩 160 人','剩 152 人'],'88'),
+      comparison:callGroups('BB 拿 QQ，UTG 有幾組牌會跟到 6bb？','QQ','階段',
+        six.map((id,i)=>[['180 人','160 人','152 人'][i],id]),
+        [['88 到 JJ',['88','99','TT','JJ']],['AQ、AJ',['AQs','AQo','AJs','AJo']],['AA、KK',['AA','KK']]],
+        '扣掉 BB 的兩張 Q，按 UTG 先開池再平跟的頻率加權。最後一欄還包含其他平跟的牌，沒有計算 4bet。',1)},
     {title:'面對 CO，JTs 原本是可以直接推的',paragraphs:[
       '換成 CO 開池。剩 250 人和 180 人，BB 拿 JTs 幾乎每次都推到 24bb。到了剩 160 人和 152 人卻幾乎不推。特別比較剩 180 人和 152 人，兩次 BB 都可以加到 6bb，這次能把尺寸固定下來。',
       '扣掉 JTs，CO 開池裡的 TT 以上、AK、AQ 從約 18% 增到 24%。即使 CO 更怕出局，BB 要打掉的弱牌也可能在開池以前就已經少了。原解推比平跟從多約 0.014，變成少約 0.017 GTOW EV。看頻率像是從全推變成全跟，兩個行動的 EV 其實沒有差很多。',
@@ -62,7 +73,7 @@ const strong=lesson(unit,'approach-cover-queens',['approach-cover-jack-ten','app
     ],chart:evidence('approach-blind-shove',1,'全桌 30bb，BB 面對 CO 與 BTN 的直接全下率',
       '兩組都先看剩 180 人再看剩 160 人。這裡只列直接全下，還要回到範圍圖找較小的 3bet。')},
   ],
-  rule:'大盲有碼量優勢，先查對方已經開出來的牌還剩多少能打掉。原本的弱牌先棄掉，QQ 加注能拿到的價值、JTs 推能拿到的棄牌機會，都要重新估。對方比較怕出局，不保證你該多推。',
+  rule:'大盲能讓對手出局，先看他的開池範圍已經縮了多少。拿 QQ，想知道有幾組比較小的對子會跟到 6bb，要把開池率和平跟率乘起來。拿 JTs 想推，先確認 QTo 這種能打掉的牌還有沒有開池。',
 });
 
 const openers=['UTG','UTG+1','LJ','HJ','CO','BTN'];

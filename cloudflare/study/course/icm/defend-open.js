@@ -1,4 +1,5 @@
-import {actionsTable,evidence,handsTable,lesson,range,stages} from './comparison.js';
+import {comparison} from '../../lesson-comparison.js';
+import {actionsTable,evidence,handsTable,lesson,range,share,stages} from './comparison.js';
 
 const unit='core-icm-open';
 const even=['od-7979','od-9648','od-10237','od-11594','od-11564'];
@@ -176,9 +177,13 @@ const cutoff=lesson(unit,'approach-hijack-cutoff',['approach-patterns-jam','appr
   rule:'遇到有效籌碼差不多的兩桌，先比輸了還剩多少，再看打得掉哪些更好的牌。當位置從 CO 換到 BTN，自己從能施壓變成可能出局，中對子和 suited broadway 適不適合全下，也要重新評估。',
 });
 
+const four='iv-11601-UTG+1-SB-R4';
+const ten='fu-11601-UTG+1-BB';
+const vsFour=four+'-F',vsTen='fu-11601-UTG+1-back';
 const shallow=lesson(unit,'approach-lojack-small',['approach-plus-small','approach-hijack-small','approach-far-late-pairs','approach-far-late-jack','approach-far-late-ace'],
   'od-11588-LJ-SB','As9d',{
   title:'SB 只剩 10bb，怎麼讀懂加到 4bb、9.9bb 和直接全下？',
+  evidence:[four+'-R15','iv-11601-UTG+1-SB-R10-R15'],
   intro:'千人賽剩 160 人，SB 10bb、BB 15bb，前面是 LJ 35bb 開到 2bb。大部分人會先想推還是棄。看原解，SB 約 9% 推到 10bb。到了剩 152 人竟然變成約 10%。同樣剩 10bb，怎麼越接近錢圈還推得更多？',
   sections:[
     {title:'先把 9.9bb 放回原來的比較',paragraphs:[
@@ -188,13 +193,25 @@ const shallow=lesson(unit,'approach-lojack-small',['approach-plus-small','approa
     ],range:range('固定 SB 10bb 面對 LJ 開池，先找 A9o',['od-11588-LJ-SB','od-11601-LJ-SB'],['剩 16%','剩 15.2%'],'A9o')},
     {title:'3bet 到 4bb，為什麼反而更常看到 AA？',paragraphs:[
       '把開池者換成 UTG+1。剩 160 人時，AA 約 57% 加到 9.9bb，其餘幾乎都推 10bb。剩 152 人卻幾乎每次只加到 4bb。這次還剩 6bb，BB 或 UTG+1 再推，你得選擇要不要拿剩下的籌碼跟注。',
-      '看 4bb 的組成。AA 接近六組，A9o、A8o、A9s 各有約一組。AA 想拿價值，帶一張 A 的弱牌則能擋住 AA 和 AK。兩者選了同一個尺寸，遇到對方再加注，想做的事很可能不同。',
+      '剩 152 人，SB 整體只有約 0.96% 加到 4bb，合計約 12.7 組。AA 接近六組，A9o、A8o、A9s 各有約一組。這個尺寸裡，光 AA 就占 47%。反過來看，SB 約 10.7% 會推 10bb，裡面有全部的 KK 和 QQ，卻沒有 AA。',
+      '拿 AA 加到 4bb，比直接推多約 0.020 獎金 EV。換成 KK，卻是直接推多約 0.053。兩手牌都想拿價值，差在對手看到這兩個尺寸，會拿哪些牌繼續。',
     ],range:range('SB 對 UTG+1，AA 在兩個階段分別用哪個尺寸？',['od-11588-UTG+1-SB','od-11601-UTG+1-SB'],['剩 16%','剩 15.2%'],'AA')},
-    {title:'拿 AA 直接推 10bb，有哪些牌願意跟？',paragraphs:[
-      '先看剩 152 人時，SB 推 10bb 以後的兩位對手。BB 只有 15bb，後面還有 50bb 的 UTG+1。BB 拿 55、KQo、ATo 都棄牌，整體只有約 4.5% 會推 15bb。',
-      'BB 棄牌，換 UTG+1 決定，剛才三手卻都跟。UTG+1 只要再補 8bb，跟輸還有 40bb。就算拿走 SB 的兩張 A，這三手仍然有六組 55、十二組 KQo、六組 ATo 可以跟，只有踢腳再小一點的 A9o 才棄牌。',
-      '所以 AA 直接推也拿得到不少價值。只加到 4bb，還能讓對手用更多牌跟注或主動再加注。這一桌 AA 加到 4bb 比全下多約 0.020 獎金 EV。現有資料只列出對手面對全下的回應，沒有 4bb 後續的範圍，還無法確定哪些牌會因此多投入籌碼。',
-    ],range:range('SB 推 10bb，兩位對手的 ATo 怎麼打？',['fu-11601-UTG+1-BB','fu-11601-UTG+1-back'],['BB 15bb','BB 棄牌後的 UTG+1'],'ATo')},
+    {title:'拿 KK 推 10bb，哪些牌願意跟？',paragraphs:[
+      '先看 BB。他只有 15bb，身後還有 50bb 的 UTG+1。遇到 SB 全下，BB 拿 55、KQo、ATo 都棄牌，整體約 4.5% 會推 15bb。BB 一旦棄牌，UTG+1 拿這三手卻都跟。UTG+1 補 8bb 爭 22bb，跟輸還有 40bb。',
+      '扣掉 SB 手上的兩張 K，UTG+1 還有六組 55、六組 KQo、十二組 ATo 願意跟。KK 對他整段跟注範圍的估計勝率約 74%。現在就推，這些比較弱的牌會直接跟到 10bb。',
+    ],range:range('SB 推 10bb，兩位對手的 ATo 怎麼打？',[ten,vsTen],['BB 15bb','BB 棄牌後的 UTG+1'],'ATo')},
+    {title:'只加到 4bb，KQo 竟然更常棄牌',paragraphs:[
+      '固定 BB 棄牌，換 UTG+1 拿 KQo。剛才看到 10bb，每次都跟。現在只要再補 2bb 看 10bb 的底池，竟然有約 61% 棄牌。原因之一是 KQo 完全沒擋到 AA。KQo 對 SB 推 10bb 的範圍約有 39% 勝率，對加到 4bb 的範圍只剩約 29%。中一張 K 或 Q，還可能繼續跟注 AA。',
+      '那 SB 的 AA 想讓哪些牌多放籌碼？先看 A2s 和 A3s。遇到全下兩手都棄牌，面對 4bb 卻每次都再加到 10bb。扣掉 SB 的兩張 A，合計還有四組。再看四組 T9s，原本也全棄，遇到 4bb 卻約 19% 平跟，81% 再加到 10bb。',
+      '從 UTG+1 的角度，A2s 能把對手的 AA 從六組減到三組，遇到 A9o 或 A8o 也有機會靠再加注讓對方棄牌。小盲拿 AA 剛好能利用這一點。只加到 4bb，就有機會讓原本不願跟注全下的牌主動打光。',
+    ],range:range('BB 棄牌後，UTG+1 先看 KQo，再換 A2s 和 T9s',[vsFour,vsTen],['SB 加到 4bb','SB 推 10bb'],'KQo'),
+      comparison:comparison('UTG+1 面對 4bb 和 10bb，哪些牌願意繼續？',['手牌','跟到 4bb','再加到 10bb','跟注全下'],()=>
+        ['55','KQo','A2s','A3s','T9s'].map(h=>[h,[share(vsFour,'call',h),share(vsFour,'jam',h),share(vsTen,'call',h)]]),
+        '前兩欄是面對 4bb，最後一欄是面對 10bb。三欄都先等大盲棄牌。',{after:1,columnColors:['call','jam','call']})},
+    {title:'小盲還有 6bb，要看誰再加注',paragraphs:[
+      'BB 棄牌，UTG+1 再加到 10bb，小盲只要跟 6bb。AA 每次都跟，A9o、A8o 每次都棄。換成 A9s，多了同花潛力，對這段再加注的估計勝率從 A9o 的 43.5% 提高到 46.6%。A9o 跟注比棄牌少約 0.191 獎金 EV，A9s 卻多約 0.120。',
+      '再看 BB 沒棄牌，直接推 15bb。大盲只有約 3.2% 這樣打，連 TT 都棄牌。剛才能跟小盲全下的 ATo，現在 UTG+1 也棄牌。無論 UTG+1 棄牌或跟注，小盲一樣只需要補 6bb，A9s 卻兩次都棄。兩家都願意打光時，小盲的 AA 仍然跟注，但只能爭三家各出 10bb 加上 1bb 前注的主池。',
+    ],range:range('SB 加到 4bb，A9s 面對誰願意跟？',[vsFour+'-R10',four+'-R15-F',four+'-R15-C'],['UTG+1 再加注','BB 推，UTG+1 棄','BB 推，UTG+1 跟'],'A9s')},
     {title:'把兩個大尺寸合起來，有些例外依然存在',explains:['approach-far-late-pairs'],paragraphs:[
       '剩 160 人改成 HJ 開池。A5s 看起來只推約 41%，另外約 59% 都在 9.9bb，幾乎每次都會投入至少 9.9bb。A7s 也一樣。夾在中間的 A6s 卻有約九成棄牌。',
       '把踢腳從 6 換成 7，有時就多了一種反超對手的方式。A6s 對 66 估計只有約 34% equity，A7s 卻約 46%。因為 7 中對能贏 66，6 中對卻讓對手成 set。A5s 另外有小順子的潛力。這些是比較踢腳時值得檢查的差異，還不能靠單一口袋對解釋整段全下範圍。',
@@ -208,7 +225,7 @@ const shallow=lesson(unit,'approach-lojack-small',['approach-plus-small','approa
     ],chart:evidence('approach-far-late-ace',1,'剩 180 人，SB 10bb 面對 BTN 開池，加到 4bb 比全下多多少？',
       '正值偏向 4bb。這次比的是 4bb 和 10bb，兩種選擇留給自己和對手的空間差很多。')},
   ],
-  rule:'短碼先把只留 0.1bb 的尺寸找出來，估算有多常接近打光。3bet 到 4bb 還剩 6bb，可以另外看裡面有幾組大對子，再找出哪些邊緣牌能靠阻擋效應一起 3bet。',
+  rule:'只剩 10bb，先看加完還有多少後手。9.9bb 接近打光，4bb 卻還留著 6bb。拿 KK，先找推了也願意跟的弱牌。拿 AA，還要看對手有沒有 A2s、T9s 這類原本遇到全下會棄牌，看到你留了 6bb 卻可能主動再加注的牌。',
 });
 
 export const defendOpen=[left,jacks,deep,plus,cutoff,shallow];
