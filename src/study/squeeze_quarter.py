@@ -9,10 +9,10 @@ from math import hypot, isfinite
 from src.hands.position_constants import POSITION_ORDER
 from src.solver.strategy import _CLASS_INDICES
 from src.study import jam_replies
-from src.study.bunching import _check, _observed_reach, _strategy
+from src.study.bunching import _check, _observed_reach, _strategy, compiled
 from src.study.button_reshove import chip_reply_ranges
-from src.study.button_three import SAMPLES, final_choice
-from src.study.squeeze_overcall import Ranges, estimate
+from src.study.button_three import SAMPLES, final_choice, simulate
+from src.study.squeeze_overcall import BATCHES, Ranges, estimate, folded_blockers
 
 GAMES = {
     "CO": ("UTG+1", "HJ", 31.7),
@@ -56,6 +56,7 @@ BACKJAM_KEYS = paths("BB")[:8] + [
     EIGHT + "-C-RAI-C",
 ]
 BACKJAM_HANDS = ("77", "88", "99")
+BACKJAM_PRICE = 25 - 8.1
 KEYS = {BEHIND, *BACKJAM_KEYS}.union(*(paths(k) for k in GAMES))
 
 
@@ -231,7 +232,7 @@ def _price(table, hand, mode, price, *, margin=False):
 
 def _backjam(nodes, samples, seed):
     spot = backjam_ranges(nodes)
-    price = 25 - 8.1
+    price = BACKJAM_PRICE
     single = nodes[BACKJAM_KEYS[-1]]["pot"]
     pots = {"F": single, "C": single + price}
     table = estimate(spot, BACKJAM_HANDS, pots, samples=samples, seed=seed)
@@ -251,6 +252,85 @@ def _backjam(nodes, samples, seed):
         },
         **table,
     }
+
+
+def replay_backjam(nodes, *, samples=SAMPLES, seed=25008100):
+    """Separately sample UTG folds that remove both of BB's remaining set outs.
+
+    The hidden-card kernel estimates P(call) and P(same pair | fold). Independent
+    showdown streams keep UTG's two cards out of the deck even on a fold.
+    Margins cover sampling error only, not differences from the published EVs.
+    """
+    spot = backjam_ranges(nodes)
+    if any(spot.unknown.values()):
+        raise ValueError("Need all UTG replies, including the low-weight 77")
+    if not BATCHES <= samples < 2**31:
+        raise ValueError(f"Expected at least {BATCHES} samples and fewer than 2^31")
+    folded, called = spot.reply["F"], spot.reply["C"]
+    pot = nodes[BACKJAM_KEYS[-1]]["pot"]
+    decision = nodes[BACKJAM_KEYS[-2]]["hands"]
+    hands = {}
+    with compiled("button_cold") as deals, compiled("button_three") as boards:
+        for i, h in enumerate(("88", "99")):
+            start = seed + 8 * i  # two blocker runs and three pairs of board seeds
+            other = folded | {h: 0}
+            same = dict.fromkeys(folded, 0) | {h: folded[h]}
+            call, match = (
+                folded_blockers(
+                    h,
+                    (no, yes, spot.unknown),
+                    spot.jam,
+                    spot.folds,
+                    seed=start + j,
+                    per_batch=samples // BATCHES,
+                    exe=deals,
+                )[1]
+                for j, (no, yes) in enumerate(((folded, called), (other, same)))
+            )
+            p, q = call["callKnown"], match["callKnown"]
+            branches = {}
+            for j, (name, weights, probability, action) in enumerate(
+                (
+                    ("foldOther", other, (1 - p) * (1 - q), "F"),
+                    ("foldSamePair", same, (1 - p) * q, "F"),
+                    ("call", called, p, "C"),
+                )
+            ):
+                result = simulate(
+                    weights,
+                    spot.jam,
+                    spot.folds,
+                    hero=h,
+                    samples=samples,
+                    seed=start + 2 + 2 * j,
+                    exe=boards,
+                    response=action,
+                    main_only=True,
+                )["folded"]
+                final = pot + (BACKJAM_PRICE if action == "C" else 0)
+                branches[name] = {
+                    "probability": probability,
+                    "equity": result["main"],
+                    "netBB": final * result["main"] - BACKJAM_PRICE,
+                    "margin95BB": final * result["margin95"]["main"],
+                }
+            other_ev = branches["foldOther"]["netBB"]
+            same_ev = branches["foldSamePair"]["netBB"]
+            call_ev = branches["call"]["netBB"]
+            fold_ev = (1 - q) * other_ev + q * same_ev
+            fold, take = decision[h]["ev"]
+            hands[h] = {
+                "utg": branches,
+                "solverCallMinusFoldBB": round(take - fold, 3),
+                "estimatedCallMinusFoldBB": (1 - p) * fold_ev + p * call_ev,
+                # Delta method for two ratios and three independent showdowns.
+                "margin95BB": hypot(
+                    (call_ev - fold_ev) * call["margin95"]["callKnown"],
+                    (1 - p) * (same_ev - other_ev) * match["margin95"]["callKnown"],
+                    *(v["probability"] * v["margin95BB"] for v in branches.values()),
+                ),
+            }
+    return {"samplesPerBranch": samples, "seed": seed, "hands": hands}
 
 
 def study(nodes, *, samples=SAMPLES, seed=SEED):

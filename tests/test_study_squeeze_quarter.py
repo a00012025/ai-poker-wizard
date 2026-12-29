@@ -236,6 +236,7 @@ def test_bb_call_uses_exact_pairings_and_keeps_unobserved_replies_separate(repla
             )
             assert price["margin95"] == pytest.approx(width)
 
+
 def test_low_weight_reply_after_bb_call_is_folded_without_rounding_away_the_cards(data):
     from src.study.lesson_actions import include_rare_responses
     from src.study.squeeze_quarter import BACKJAM_KEYS, backjam_ranges
@@ -255,3 +256,50 @@ def test_low_weight_reply_after_bb_call_is_folded_without_rounding_away_the_card
     wrong["line"] = data[BACKJAM_KEYS[-2]]["line"]
     with pytest.raises(ValueError):
         include_rare_responses(data, {last: wrong})
+
+
+def test_backjam_breakdown_requires_known_utg_response_even_for_77(data):
+    from src.study.squeeze_quarter import replay_backjam
+
+    with pytest.raises(ValueError, match="UTG"):
+        replay_backjam(data, samples=32_000)
+
+
+@pytest.mark.integration
+def test_backjam_replay_separates_same_pair_from_other_folds_and_calls(
+    capsys, monkeypatch
+):
+    from scripts.study_squeeze_overcall import main
+
+    def reject_write(*args, **kwargs):
+        pytest.fail("A backjam replay must never write a lesson snapshot")
+
+    monkeypatch.setattr(Path, "write_text", reject_write)
+    main(["--backjam", "64000"])
+    replay = json.loads(capsys.readouterr().out)
+    assert replay["samplesPerBranch"] == 64_000
+    # Independent 512M weighted deals per BB hand. The probability of seeing
+    # UTG fold the remaining pair is unconditional on UTG's last action.
+    for hand, same, call, solver, estimate, conditional in (
+        ("88", 0.002681, 0.145449, 0.247, 0.2160, (0.8994, -7.8299, -3.6378)),
+        ("99", 0.017153, 0.155873, -0.077, 0.0160, (0.9216, -7.9529, -3.9117)),
+    ):
+        row = replay["hands"][hand]
+        assert row["solverCallMinusFoldBB"] == pytest.approx(solver)
+        branches = row["utg"]
+        assert branches["foldSamePair"]["probability"] == pytest.approx(
+            same, abs=0.0004
+        )
+        assert branches["call"]["probability"] == pytest.approx(call, abs=0.0015)
+        assert sum(x["probability"] for x in branches.values()) == pytest.approx(1)
+        for name, value in zip(
+            ("foldOther", "foldSamePair", "call"), conditional, strict=True
+        ):
+            part = branches[name]
+            pot = 76.5 if name == "call" else 59.6
+            assert part["netBB"] == pytest.approx(pot * part["equity"] - 16.9)
+            assert abs(part["netBB"] - value) < 3 * part["margin95BB"]
+        total = sum(x["probability"] * x["netBB"] for x in branches.values())
+        assert row["estimatedCallMinusFoldBB"] == pytest.approx(total)
+        assert 0 < row["margin95BB"] < 0.25
+        assert abs(total - estimate) < 3 * (row["margin95BB"] + 0.0031)

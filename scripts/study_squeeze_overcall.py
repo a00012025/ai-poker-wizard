@@ -1,8 +1,9 @@
-"""Replay Chip EV openers calling a 20bb or 25bb squeeze without network access.
+"""Replay 20bb or 25bb Chip EV calls after a squeeze without network access.
 
 uv run python -m scripts.study_squeeze_overcall
 uv run python -m scripts.study_squeeze_overcall --verify
 uv run python -m scripts.study_squeeze_overcall --quarter --verify
+uv run python -m scripts.study_squeeze_overcall --backjam
 """
 
 import argparse
@@ -15,16 +16,26 @@ from src.study.lesson_actions import include_rare_responses
 ROOT = Path("cloudflare/study")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true", help="Compare without writing")
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--quarter", action="store_true", help="25bb opener vs CO, SB, BB"
     )
-    args = parser.parse_args()
-    module = squeeze_quarter if args.quarter else squeeze_overcall
-    name = "squeeze-quarter" if args.quarter else "squeeze-overcall"
-    output = ROOT / "content/preflop" / f"{name}.json"
+    mode.add_argument(
+        "--backjam",
+        nargs="?",
+        type=int,
+        const=squeeze_quarter.SAMPLES,
+        metavar="SAMPLES",
+        help="Print 25bb BB 88/99 vs HJ by UTG reply without writing",
+    )
+    args = parser.parse_args(argv)
+    if args.backjam is not None and args.verify:
+        parser.error("--backjam is read-only and has no saved breakdown to verify")
+    quarter = args.quarter or args.backjam is not None
+    module = squeeze_quarter if quarter else squeeze_overcall
     nodes = {}
     for name in (
         "nodes",
@@ -41,9 +52,15 @@ def main():
             if key in nodes:
                 raise ValueError(f"Duplicate node {key}")
             nodes[key] = source[key]
-    if args.quarter:
+    if quarter:
         excerpts = (ROOT / "content/preflop/rare-responses.json").read_bytes()
         nodes = include_rare_responses(nodes, json.loads(excerpts))
+    if args.backjam is not None:
+        result = squeeze_quarter.replay_backjam(nodes, samples=args.backjam)
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return
+    name = "squeeze-quarter" if args.quarter else "squeeze-overcall"
+    output = ROOT / "content/preflop" / f"{name}.json"
     data = module.study(nodes)
     text = (
         json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
