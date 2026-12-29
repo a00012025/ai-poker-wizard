@@ -3,6 +3,7 @@
 From the repository root, with a C++20 compiler on PATH:
   uv run python -m scripts.study_bunching --verify
   uv run python -m scripts.study_bunching --checks --verify
+  uv run python -m scripts.study_bunching --last-call --verify
   uv run python -m scripts.study_bunching --button --verify
   uv run python -m scripts.study_bunching --blind --verify
   uv run python -m scripts.study_bunching --blind-thirty --verify
@@ -56,6 +57,9 @@ def main(argv=None):
     )
     parser.add_argument("--output", type=Path)
     variant = parser.add_mutually_exclusive_group()
+    variant.add_argument(
+        "--last-call", action="store_true", help="Print 50bb HJ AQs vs SB jam without updating the site"
+    )
     variant.add_argument("--early-shove", action="store_true", help="Six folds to UTG+1 at 2–9bb")
     variant.add_argument("--blind-minraise", action="store_true", help="6bb SB opens to 2bb and calls")
     variant.add_argument("--five-jam", action="store_true", help="Track the 26bb UTG+1 shove with 55")
@@ -90,6 +94,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     nodes = {}
     names = ("approach-actions", "cold-actions") if args.button else ("nodes", "duels", "branches")
+    if args.last_call:
+        names += ("lesson-actions",)
     if args.early_shove:
         names = ("depths",)
     if args.blind_minraise:
@@ -127,7 +133,12 @@ def main(argv=None):
             if key in nodes:
                 raise ValueError(f"Duplicate node ID {key} in {path}")
             nodes[key] = node
-    if args.early_shove:
+    if args.last_call:
+        from src.study.squeeze_last_call import study as last_call_study
+
+        data = last_call_study(nodes, verify=args.verify)
+        name = None
+    elif args.early_shove:
         from src.study.open_folds import opening_study
 
         data = opening_study(nodes, cross_check=args.verify)
@@ -200,7 +211,10 @@ def main(argv=None):
     else:
         data = _cutoff(nodes, args)
         name = "fold-checks.json" if args.checks else "bunching.json"
-    output = args.output or FOLDER / name
+    output = args.output or (FOLDER / name if name else None)
+    if output is None:
+        print(json.dumps(data, indent=2, allow_nan=False))
+        return
     output.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False) + "\n")
 
 
