@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {solutionsText} from './study/solutions.js';
+import {catalogueModule} from './browser-programs.mjs';
+import {solutionLinks} from './study/solution-links.js';
 import nodes from './study/data.js';
 import trees from './study/solutions.json' with {type:'json'};
 
 const doc=path=>solutionsText(('solutions'+(path?'/'+path:'')).split('/'));
 const links=text=>[...text.matchAll(/\/study\/solutions\/[^)]+?\/\d+\/(\d+)\.md\)/g)].map(m=>Number(m[1]));
 const decisions=text=>[...text.matchAll(/\/study\/spot\/([\w+.\-]+)\.md/g)].map(m=>m[1]);
+
+test('目錄壓縮後保留每桌的壓力表、座位、完整行動與原始決策順序',async()=>{
+  const links=solutionLinks();
+  const source=catalogueModule(links);
+  const browser=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+  const actual=browser.solutionLinks();
+  assert.deepEqual(Object.keys(actual),Object.keys(links));
+  for(const id of Object.keys(links))assert.deepEqual(actual[id],links[id],id);
+});
 
 test('the visible catalogue stays pageable, with no omitted or duplicated table',()=>{
   const seen=new Set();
