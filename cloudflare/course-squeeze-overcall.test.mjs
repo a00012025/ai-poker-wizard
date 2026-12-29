@@ -97,3 +97,29 @@ test('40bb LJ 平跟後，UTG 先跟全下令 TT 棄牌，先跟到 8bb 則是 A
     if(move==='jam')assert.deepEqual([three.hands.TT.freq[1],three.hands.JJ.freq[1]],[0,1]);
   }
 });
+
+test('50bb UTG 已跟，LJ 拿 AQo 對 UTG 的單挑勝率相近，跟不同尺寸的 EV 卻相差 1bb',()=>{
+  const {chart}=passage('core-squeeze-last-call','course-sq50-UTG-LJ-BTN-raise-open');
+  assert.deepEqual(chart?.rows.map(([,v])=>v),[.03,-1.028,.261,-.216,1.655,.635]);
+  const equity=['BTN','HJ'].map(seat=>{
+    const id='course-sq50-UTG-LJ-'+seat+'-raise-open';
+    assert.equal(nodes[id+'-calls'].line[0],nodes[id].line[0]+'-C');
+    return percent(versus(id,'AQo','C').eq);
+  });
+  assert.deepEqual(equity,[47.46,47.46]);
+  const raisers=[['br-d50-UTG-LJ-2-C-F-F','R8.1'],['br-d50-UTG-LJ-2-C','R9.2']];
+  assert.deepEqual(raisers.map(([id,action])=>
+    shareOf(versus(id,'AQo',action),['QQ','KK','AA','AKs','AKo'])),[32.2,37.61]);
+});
+
+test('UTG 先跟全下，LJ 在 40bb 跟 JJ，50bb 幾乎只跟 QQ',()=>{
+  const {comparison}=passage('core-squeeze-last-call','course-sq50-UTG-LJ-BTN-jam-flat');
+  assert.deepEqual(comparison?.rows.map(([h,v])=>[h,...v.map(p=>+(p*100).toFixed(1))]),[
+    ['TT',0,0,0,0],['JJ',100,100,4.5,0],['QQ',100,100,100,100]
+  ]);
+  for(const seat of ['BTN','HJ']){
+    const id='course-sq50-UTG-LJ-'+seat+'-jam-open-calls';
+    assert.equal(nodes[id].pot,104.8);
+    assert.equal(nodes[id].hands.AKo.freq[0],1);
+  }
+});

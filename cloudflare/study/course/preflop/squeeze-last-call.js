@@ -67,16 +67,23 @@ export const lastCaller={
       paragraphs:[
         'UTG 仍然開到 2.3bb，LJ 平跟。BTN 加到 8.1bb，前面都棄牌，LJ 拿 AQo 幾乎每次跟，跟注多賺約 0.47bb。換 HJ 加到 9.2bb，AQo 只剩四成跟，跟注和棄牌又差不多了。',
         '對 BTN，LJ 補 5.8bb 打 21bb 的底池。對 HJ 要補 6.9bb，跟完底池 23.2bb。兩次要補的籌碼占跟注後底池的比例，從約 27.6% 增至 29.7%。這次位置和尺寸一起變了。回想 40bb，兩家都加到 8bb，LJ 本來就更願意跟 BTN。',
-        '換回 UTG 拿 AQo，兩個尺寸都不跟。偶爾繼續，都是 4bet。實戰拿這手牌，先確認自己跟了還會不會被後面的人再加注。'
+        '換回 UTG 拿 AQo，兩個尺寸都不跟。偶爾繼續，都是 4bet。實戰拿這手牌，先確認自己跟了還會不會被後面的人再加注。',
+        'UTG 已經跟注，LJ 的 AQo 還能跟嗎？單看 UTG 跟注的範圍，AQo 兩桌的單挑勝率都約 47.5%。但對 BTN 還有約九成跟，對 HJ 卻全部棄牌。',
+        '另外兩個差別也要一起看。對 BTN 是補 5.8bb 爭 26.8bb，對 HJ 卻要補 6.9bb 爭 30.1bb。再看加注範圍，扣掉手上的 A 和 Q，AK 和 QQ 以上占 BTN 的 32%，到 HJ 則有 38%。價格變差，又更容易撞到大牌。AQs 兩桌都能跟，AQo 和 KQs 就只跟較小的那個尺寸。'
       ],range:grid('50bb，UTG 開池、LJ 平跟後，兩家各自怎麼打 AQo？','AQo',{
         'BTN 8.1，UTG':'course-sq50-UTG-LJ-BTN-raise-open','UTG 棄，LJ 對 BTN':'course-sq50-UTG-LJ-BTN-raise-flat',
         'HJ 9.2，UTG':'course-sq50-UTG-LJ-HJ-raise-open','UTG 棄，LJ 對 HJ':'course-sq50-UTG-LJ-HJ-raise-flat'
-      })},
+      }),chart:gains('UTG 已跟，LJ 再跟注比棄牌多賺多少？',{
+        'AQo 對 BTN':['course-sq50-UTG-LJ-BTN-raise-open-calls','AQo','C'],'AQo 對 HJ':['course-sq50-UTG-LJ-HJ-raise-open-calls','AQo','C'],
+        'KQs 對 BTN':['course-sq50-UTG-LJ-BTN-raise-open-calls','KQs','C'],'KQs 對 HJ':['course-sq50-UTG-LJ-HJ-raise-open-calls','KQs','C'],
+        'AQs 對 BTN':['course-sq50-UTG-LJ-BTN-raise-open-calls','AQs','C'],'AQs 對 HJ':['course-sq50-UTG-LJ-HJ-raise-open-calls','AQs','C']
+      },'BTN 加到 8.1bb，HJ 加到 9.2bb。AQo 對 BTN 跟注只多賺 0.03bb，對 HJ 跟錯一次卻會少賺超過 1bb。',3)},
     {title:'面對 BTN 推 50bb，AQs 的勝率為什麼掉這麼多？',
       paragraphs:[
-        '輪到 LJ 時，底池有 57.1bb，還要補 47.7bb。所需勝率從 40bb 的 44.5% 升到 45.5%，只差一點。但拿 AQs 跟下去，卻從幾乎打平變成少賺約 14bb。',
+        'UTG 棄牌，輪到 LJ 時，底池有 57.1bb，還要補 47.7bb。所需勝率從 40bb 的 44.5% 升到 45.5%，只差一點。但拿 AQs 跟下去，卻從幾乎打平變成少賺約 14bb。',
         '差別還是在 KQs。UTG 開、LJ 跟，50bb 的 BTN 把 KQs 分去平跟和加到 8.1bb。直接推的只剩 AKo、JJ 和 QQ。對手沒了被 AQs 壓制的同花大牌，拿 AQs 對整段全下範圍只剩約 32% 勝率。',
-        'TT 卻還是每次都跟。拿 TT，碰到 AKo 仍稍微領先。拿 AQs，碰到 AKo 常常連翻牌中 A 都還落後。這就是為什麼不宜把 TT 和 AQs 一起當作同一級的牌來防守。'
+        'TT 卻還是每次都跟。拿 TT，碰到 AKo 仍稍微領先。拿 AQs，碰到 AKo 常常連翻牌中 A 都還落後。',
+        'UTG 先跟了，別說 TT，連 JJ 都很少繼續。這時 LJ 補 47.7bb 爭 152.5bb，需要約 31.3% 勝率。UTG 跟的主要是 JJ 以上和 AK。40bb 時，拿 JJ 還能碰到 BTN 推 KQs。50bb 時，BTN 推的範圍裡，KQs 消失了，QQ 卻多了。換成自己拿 QQ，既擋掉對手的 QQ，又能壓制兩家都願意打光的 JJ。'
       ],range:grid('50bb，跟注全下時比較 AQs 和 TT','AQs',{
         'BTN 推，UTG':'sq-middle-50-UTG-BTN-UTG','UTG 棄，LJ 對 BTN':'course-sq50-UTG-LJ-BTN-jam-flat',
         'HJ 推，UTG':'course-sq50-UTG-LJ-HJ-jam-open','UTG 棄，LJ 對 HJ':'course-sq50-UTG-LJ-HJ-jam-flat'
@@ -85,7 +92,11 @@ export const lastCaller={
         '40bb 對 BTN':[vsButton[1],'AQs','C'],
         '50bb 對 HJ':['course-sq50-UTG-LJ-HJ-jam-flat','AQs','C'],
         '50bb 對 BTN':['course-sq50-UTG-LJ-BTN-jam-flat','AQs','C']
-      },'同樣是 BTN 推，碼量加深後，跟錯一次 AQs 的代價大幅增加。',1)},
+      },'同樣是 BTN 推，碼量加深後，跟錯一次 AQs 的代價大幅增加。',1),
+      comparison:comparison('UTG 也跟注全下，LJ 的口袋對跟多少？',['手牌','40bb BTN','40bb HJ','50bb BTN','50bb HJ'],
+        ()=>calls(['course-sq40-UTG-LJ-BTN-jam-open-calls','course-sq40-UTG-LJ-HJ-jam-open-calls',
+          'course-sq50-UTG-LJ-BTN-jam-open-calls','course-sq50-UTG-LJ-HJ-jam-open-calls'],['TT','JJ','QQ']),
+        '表頭是碼量和全下的位置。50bb 面對 BTN 推，JJ 跟注只少賺約 0.11bb，換成 HJ 推卻少賺約 0.84bb。',{after:3})},
     {title:'改成 HJ 平跟，99 和 66 不一定一起調整',
       paragraphs:[
         '50bb，UTG 開到 2.3bb，改成 HJ 平跟。CO 和 BTN 棄牌，小盲推，大盲棄牌。UTG 拿 99 每次棄，換到 UTG 棄牌後的 HJ，原本平跟的約 4.51 組 99 全跟。',
