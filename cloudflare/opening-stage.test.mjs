@@ -202,6 +202,13 @@ test('33 left in the 200-player bubble: QJo enters before KTo despite having the
   assert.deepEqual(v(5,'raise',prize),[-.00095,-.01317,.02791,.00388]);
   assert.deepEqual(v(6,'raise',prize),[.0002,.00002,.00566,.00023]);
   const {sections}=lessons.find(l=>l.id==='opening-stage-bubble-jack');
+  const counts=v(0).map(f=>Math.round(1326*f/100));
+  const opening=sections[0].paragraphs.join(' ');
+  for(const i of [0,3]){
+    assert.ok(opening.includes(v(0)[i]+'%')&&opening.includes(counts[i]+' 組'));
+  }
+  assert.ok(opening.includes((counts[3]-counts[0])+' 組'));
+  assert.ok(opening.includes((12*(v(1)[3]-v(1)[0])/100)+' 組'));
   const seats=['UTG','UTG+1','LJ','HJ'];
   assert.deepEqual(sections[1].range.ids,seats.map(pos=>'t3295-'+pos));
   assert.deepEqual(sections[3].range.ids,seats.map(pos=>'t3295-BB-'+pos));
