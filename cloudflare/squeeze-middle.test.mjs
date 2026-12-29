@@ -54,7 +54,7 @@ test('TT stops shoving even as the two joint ranges hold fewer overpairs against
   assert.deepEqual(figures[1],[14.73,13.1,11.21,15.83,13.75,10.44]);
   assert.deepEqual(figures[2],[0.181,0.344,0.763,-0.724,-0.438,-0.089]);
   assert.deepEqual(figures[3],[0.181,0.342,0.759,-0.002,0.008,0.007]);
-  assert.deepEqual(figures[4],[33.7,40.16,57.01]);
+  assert.deepEqual(figures[4],[35.89,56.16,41.3,58.21]);
   assert.deepEqual(figures[5],[77.5,90.5,74,37,36,69.8]);
   assert.deepEqual(figures[6],[1.707,1.708,1.707]);
 });

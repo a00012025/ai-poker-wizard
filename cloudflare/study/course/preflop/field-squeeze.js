@@ -147,15 +147,22 @@ export const fieldSqueeze=unit('core-squeeze',[
         paragraphs:[
           '先看 CO 推完，BTN 和兩盲都棄牌的情況。UTG 拿 99 每次都棄，LJ 拿 99 卻每次都跟。光是這一手，TT 就多了六組能拿價值的牌。',
           '再看開池者棄牌後的 HJ。面對 UTG 和 LJ 開池，他分別留了 4.56 組和 4.26 組 99 平跟，碰到全下都跟。反過來，HJ 的 AJs、KJs 都棄牌，原本還有兩張高牌能反超 TT 的機會也沒了。',
-          '拿 T♠️T🔷，把兩家不共用底牌的組合配在一起，兩家都棄的機會估計從 63.4% 略降到 62.6%。對 LJ 更想推，可以先從他願意拿什麼跟注來理解。'
+          '拿 T♠️T🔷，把兩家不共用底牌的組合配在一起，兩家都棄的機會估計從 63.4% 略降到 62.6%。對 LJ 更想推，可以先從他願意拿什麼跟注來理解。',
+          '換個位置，現在是你在 BTN 拿 TT，面對 CO 推 35bb。UTG 開池這桌，單挑 CO 的全下範圍約有 47.7% 勝率。跟 35bb 爭 76.9bb 只需要 45.5%，為什麼還是要棄牌？',
+          '因為 BTN 跟了，兩盲、UTG 和 HJ 都還能跟。你在 BB 拿同一手牌，前面兩家已經棄牌，自己又少補 1bb，才剛好值得跟。換 LJ 開池，CO 還多推了約兩組 99 和近七組 AQo，TT 單挑勝率提高到 52.4%，這次連 BTN 都能跟。'
         ],range:grid('CO 推 35bb，先看開池者的 99，再看他棄牌後的 HJ','99',{
           'UTG 開池':'mid-35-UTG-HJ-CO-jam','UTG 棄，HJ':'mid-35-UTG-HJ-CO-jam-F',
           'LJ 開池':'mid-35-LJ-HJ-CO-jam','LJ 棄，HJ':'mid-35-LJ-HJ-CO-jam-F'
-        }),comparison:comparison('CO 全下，開池者和 HJ 都棄牌的估計機率',['CO','UTG 開池','LJ 開池'],
+        },1),comparison:comparison('CO 全下，開池者和 HJ 都棄牌的估計機率',['CO','UTG 開池','LJ 開池'],
           ()=>[['TT','TsTd'],['KQs','KsQs']].map(([h,cards])=>[h,['UTG','LJ'].map(open=>{
             const id='mid-35-'+open+'-HJ-CO-jam';
             return jointFolds(id,id+'-F',cards);
-          }),'fold']),'只算原先入池的兩家。不含 BTN 或兩盲跟注的情形，也沒推算其他玩家棄掉哪些牌。',{after:2})},
+          }),'fold']),'只算原先入池的兩家。不含 BTN 或兩盲跟注的情形，也沒推算其他玩家棄掉哪些牌。',{after:2}),
+        chart:gains('HJ 平跟、CO 推 35bb，後面三家拿 TT 跟注比棄牌多賺多少？',{
+          'UTG 開，BTN':['mid-35-UTG-HJ-CO-jam-BTN','TT','C'],'UTG 開，SB':['mid-35-UTG-HJ-CO-jam-SB','TT','C'],
+          'UTG 開，BB':['mid-35-UTG-HJ-CO-jam-BB','TT','C'],'LJ 開，BTN':['mid-35-LJ-HJ-CO-jam-BTN','TT','C'],
+          'LJ 開，SB':['mid-35-LJ-HJ-CO-jam-SB','TT','C'],'LJ 開，BB':['mid-35-LJ-HJ-CO-jam-BB','TT','C']
+        },'每一列都假設 CO 推了以後還沒有人跟注。單挑勝率只算自己和 CO 的牌，圖裡的 EV 也包括其他人跟注的情況。',4)},
       {title:'35bb，TT 推得更多，JTs、QJs 和 KQs 呢？',
         paragraphs:[
           '固定 HJ 平跟、CO 加注。從 UTG 換成 LJ 開，KQs 的全下率從 100% 降到約 53%，QJs 也少推，JTs 兩桌都不推。為什麼跟 TT 剛好相反？',
@@ -286,11 +293,16 @@ export const fieldSqueeze=unit('core-squeeze',[
         paragraphs:[
           '35bb，UTG 或 LJ 開到 2.2bb，CO 跟，BTN 推。兩盲和開池者都棄牌，CO 補 32.8bb 就能爭 74.7bb，需要約 43.9% 勝率。',
           'CO 拿 K♠️Q♠️，BTN 推的 KJs、QJs 和 KTs，從 UTG 開池時的 3.09 組增加到 LJ 開池時的 6.38 組。不過會壓制 KQs 的 AQo 也從 3.51 組增加到 7.88 組。',
-          '把所有牌放回來，KQs 對 BTN 全下範圍的勝率估計從 41.4% 到 43.9%，第二桌剛好碰到門檻。這裡沒推算其他人棄掉哪些牌。原解第二桌約 97% 跟，卻只比棄牌多賺 0.065bb。對手少推幾組較弱的同花 K，結果就可能不同。'
+          '把所有牌放回來，KQs 對 BTN 全下範圍的勝率估計從 41.4% 到 43.9%，第二桌剛好碰到門檻。這裡沒推算其他人棄掉哪些牌。原解第二桌約 97% 跟，卻只比棄牌多賺 0.065bb。',
+          '退回兩盲還沒棄牌的時候。拿 KQs 怕的是 AQ，換成 99，遇到 AQ 還略佔上風，最怕的是更大的口袋對。扣掉手上的兩張 9，BTN 推的範圍裡，TT 和 JJ 從 UTG 開池時的 27% 降到 LJ 開池時的 20%。',
+          '對 UTG 這桌，兩盲拿 TT 都跟，99 都棄。換成 LJ 開池，BB 的 99 每次都跟，SB 雖然有六成多跟注，兩個選項卻只差 0.012bb。想記住跟注的邊界，可以先找全下範圍裡還有多少比自己大一兩級的對子。'
         ],range:grid('BTN 推 35bb，先看開池者，再看他棄牌後的 CO','KQs',{
           'UTG 開池':'mid-35-UTG-CO-BTN-jam','UTG 棄，CO':'mid-35-UTG-CO-BTN-jam-F',
           'LJ 開池':'mid-35-LJ-CO-BTN-jam','LJ 棄，CO':'mid-35-LJ-CO-BTN-jam-F'
-        },2)},
+        },2),chart:gains('CO 平跟、BTN 推 35bb，兩盲拿 99 跟注比棄牌多賺多少？',{
+          'UTG 開，SB':['mid-35-UTG-CO-BTN-jam-SB','99','C'],'UTG 開，BB':['mid-35-UTG-CO-BTN-jam-BB','99','C'],
+          'LJ 開，SB':['mid-35-LJ-CO-BTN-jam-SB','99','C'],'LJ 開，BB':['mid-35-LJ-CO-BTN-jam-BB','99','C']
+        },'輪到 BB 時，SB 已棄牌。兩盲跟了以後，開池者和 CO 都還能跟注。',4)},
       {title:'回到 BTN，沿著 QJs、JTs 往下看',explains:['field-squeeze-ato'],
         paragraphs:[
           '固定 LJ 開池、CO 平跟。35bb 的 BTN 拿 JTs 約四成推，推和平跟只差 0.001bb。到 40bb，平跟和加到 8.1bb 都賺約 0.19bb，卻不再推。50bb 推比平跟少賺約 0.36bb。',
