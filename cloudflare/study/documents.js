@@ -1,6 +1,6 @@
 import {lessonVideo} from './video-lesson.js';
 import {comparisonText} from './lesson-comparison.js';
-import {stageRangeText,stageMatrixText} from './opening-stages-study.js';
+import {stageRangeText,stageMatrixText,responseText} from './opening-stages-study.js';
 import {toolText,source,base} from './tool-documents.js';
 import {familyTurnGuideText} from './family-turn-guide.js';
 import {approachText} from './approach-text.js';
@@ -52,11 +52,12 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     ...(l.flopLead?[l.flopLead.hero+' 視角 · '+(l.holding?boardText(l.holding)+' · ':'')+historyText(l.flopLead)]:[]),
     '## '+l.question,l.feedback];
   if(l.stageRange)parts.push(stageRangeText(l));
-  for(const {title,paragraphs,chart,comparison,boardLesson,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
+  for(const {title,paragraphs,chart,comparison,replyRange,boardLesson,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
       if(comparison&&i===comparison.after)parts.push(comparisonText(comparison));
+      if(replyRange&&i===replyRange.after)parts.push(responseText(study.stageRange.reply));
       if(chart&&i===(chart.after??0)){
         const details=chart.folds?foldDetails(chart.folds):[];
         const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+displayUnit(chart.unit)+(details[k]??''));
@@ -107,6 +108,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   if(l.nodeIds){
     parts.push('## 解庫證據');
     if(study.stageRange)parts.push(stageMatrixText(study.stageRange));
+    if(study.stageRange?.reply)parts.push(stageMatrixText(study.stageRange.reply));
     parts.push('每一行連到完整決策說明。EV 僅限同節點比較。動機為教學推論。');
     for(const [i,id] of controls.nodeIds.entries()){
       const n=nodes[id];

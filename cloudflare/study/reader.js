@@ -45,12 +45,13 @@ function support(id,name){
   return `<details class="support" data-material="${id}"><summary>${icon('labs',18)}${name}${icon('down',18)}</summary><div></div></details>`;
 }
 
-function passage(l,opening){
-  return l.sections.map(({title,paragraphs,chart,comparison,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
+function passage(l,opening,stageRange){
+  return l.sections.map(({title,paragraphs,chart,comparison,replyRange,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>`+
         (chart&&j===(chart.after??0)?figure(l,chart):'')+
         (comparison&&j===comparison.after?comparisonFigure(comparison):'')+
+        (replyRange&&j===replyRange.after?stageRangeFigure(stageRange.reply):'')+
         (openingPair&&j===afterSetup(paragraphs)?openingPairFigure(openingPairData(openingPair)):'')+
         (openingOverlap&&j===afterSetup(paragraphs)?openingOverlapFigure(openingOverlapData(openingOverlap)):'')+
         (jamShift&&j===afterSetup(paragraphs)?jamShiftFigure(jamShiftData(jamShift)):'')+
@@ -136,7 +137,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
       ${!stageRange&&order?.length?'<div class="example-table">'+tableMarkup(exampleRows(order.map(id=>nodes[id]),opening,l.flopLead,l.holding),opening?.seats?opening:undefined)+'</div>':''}
       <section class="lead-in"><h2>${inlineCards(l.question)}</h2><p>${inlineCards(l.feedback)}</p></section>
       ${stageRange?stageRangeFigure(stageRange):''}
-      ${passage(l,opening)}
+      ${passage(l,opening,stageRange)}
       <section class="transfer"><h2>${inlineCards(l.transfer)}</h2><p>${inlineCards(l.resolution)}</p></section>
       <section class="takeaway"><h2>帶回牌桌</h2><p>${inlineCards(l.rule)}</p></section>
       ${lessonVideo(l.id)?.html??''}

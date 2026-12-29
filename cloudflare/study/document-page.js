@@ -30,6 +30,6 @@ ${seoHead({path,title,description,type:ogType,robots,jsonLd})}
 ${sheet?`<link id="reader-style" rel="stylesheet" href="${sheet}">`:`<style id="reader-style">${layout}${extraStyle}</style>`}
 <style id="paper">.support{display:none}[data-pending]{opacity:.6}</style>
 ${hints}
-${script?`<script type="module" src="/study.js${reader?'?reader=2':''}"></script>`:''}</head>
+${script?`<script type="module" src="/study.js${reader?'?reader=3':''}"></script>`:''}</head>
 <body><div id="app">${page}</div>${reader}</body></html>`;
 }

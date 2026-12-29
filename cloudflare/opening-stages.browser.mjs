@@ -108,15 +108,90 @@ test('SB compares limping and open jamming 22 instead of treating both as a minr
   assert.equal(parseFloat(await current(/jam|全下/i)),0);
 });
 
+// Initial hand, stage index, and BB/LJ fold, call, 3bet and jam rates for that hand.
+const replies={
+  ace:['AKo',2,[0,4.23,23.45,72.32]],
+  connectors:['A4s',1,[.09,0,99.91,0]],
+  button:['96o',3,[0,59.79,40.2,0]],
+  small:['A7o',0,[0,7.32,34.67,58]],
+};
+
+async function verifyReply(page,hero,key){
+  const reply=page.locator('.reply-range'),[hand,initial,rates]=replies[key];
+  assert.equal(await reply.count(),1,'inline defence missing in '+key);
+  assert.equal(await reply.locator('.hand-matrix [data-slot]').count(),169);
+  const phases=reply.locator('button[data-phase]');
+  const labels=key==='small'?['18%','16%']:['Chip EV','25%','18%','16%','15.2%'];
+  const count=labels.length;
+  const buttons=await phases.allInnerTexts();
+  assert.equal(buttons.length,count);
+  labels.forEach((label,i)=>assert.ok(buttons[i].replace(/\s+/g,' ').includes(label),key+' '+label));
+  assert.equal(await reply.locator('output tbody td').count(),4*count);
+  assert.equal(await phases.nth(initial).getAttribute('aria-pressed'),'true');
+  const selected=()=>reply.locator('[data-slot][aria-pressed=true]').getAttribute('data-slot');
+  assert.equal(await selected(),hand);
+  const current=reply.locator('output td.current');
+  const values=(await current.allInnerTexts()).map(parseFloat);
+  assert.equal(values.length,4);
+  rates.forEach((rate,i)=>assert.ok(Math.abs(values[i]-rate)<=.06,key+' '+hand+' '+values));
+  const legend=reply.locator('.open-legend');
+  const first=await legend.innerText();
+  assert.ok((first.match(/%/g)||[]).length>=4,'range frequencies missing from legend');
+  const grouped=await legend.locator('span').evaluateAll(items=>items.every(item=>{
+    const label=document.createRange();
+    label.selectNodeContents(item.firstChild);
+    const bounds=label.getBoundingClientRect();
+    const value=item.querySelector('b').getBoundingClientRect();
+    return value.x<=bounds.right+12;
+  }));
+  assert.ok(grouped,'a frequency must sit with its own action, away from the next label');
+  const heroState=()=>hero.evaluate(el=>[el.querySelector('[data-phase][aria-pressed=true]').dataset.phase,
+    el.querySelector('[data-slot][aria-pressed=true]').dataset.slot,el.querySelector('output').innerText]);
+  const before=await heroState();
+  await phases.last().click();
+  assert.equal(await selected(),hand);
+  assert.notEqual(await legend.innerText(),first);
+  assert.notDeepEqual((await current.allInnerTexts()).map(parseFloat),values);
+  if(key==='ace'){
+    await reply.locator('[data-slot="AA"]').click();
+    assert.deepEqual((await current.allInnerTexts()).map(parseFloat),[0,0,100,0]);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await selected(),'AKo');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.slot),'AKo');
+    assert.deepEqual((await current.allInnerTexts()).map(parseFloat),[0,82.8,17.2,0]);
+  }
+  assert.deepEqual(await heroState(),before,'changing the reply altered the opener');
+  return async width=>{
+    const layout=()=>reply.evaluate(el=>{
+      const grid=el.querySelector('.hand-matrix');
+      const clipped=[el,...el.querySelectorAll('button,output,th,td,.hand-matrix,.open-legend,.open-legend span')]
+        .filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>e.outerHTML.slice(0,80));
+      return {clipped,columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+        y:grid.getBoundingClientRect().top+scrollY,end:el.getBoundingClientRect().bottom+scrollY};
+    });
+    const start=await layout();
+    for(const index of new Set([0,initial,count-1])){
+      await phases.nth(index).click();
+      const {clipped,columns,y,end}=await layout();
+      assert.equal(columns,13);
+      assert.deepEqual(clipped,[],width+'px stage '+index+' '+clipped.join(' '));
+      assert.ok(Math.abs(y-start.y)<=1&&Math.abs(end-start.end)<=1,
+        width+'px stage '+index+' shifted the defence grid or following text');
+    }
+  };
+}
+
 for(const [key,seats] of [['ace',[]],['connectors',['UTG','UTG+1','LJ','HJ']],['button',['HJ','CO','BTN']],['small',[]]]){
   test(key+' keeps the range and following paragraph in place on phones and desktop',async t=>{
     const {page,range,phase}=await openChapter(t,key);
+    const checkReplyLayout=await verifyReply(page,range,key);
     assert.deepEqual(await range.locator('[data-rfi-seat]').evaluateAll(
       controls=>controls.map(c=>c.dataset.rfiSeat)),seats);
     const positions=()=>page.evaluate(()=>['.stage-range .hand-matrix','.passage'].map(selector=>
       document.querySelector(selector).getBoundingClientRect().top+scrollY));
     for(const width of [320,390,768,1024,1280]){
       await page.setViewportSize({width,height:844});
+      await checkReplyLayout(width);
       const before=await positions();
       for(const seat of seats.length?seats:[null]){
         if(seat)await range.locator('[data-rfi-seat="'+seat+'"]').click();

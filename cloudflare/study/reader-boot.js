@@ -103,6 +103,7 @@ async function load(target,ready,name,retrying=false){
 
 function attachLesson({lesson,rows,lead,boards,blind,pots,rivers,growth,openingPairs,openingOverlaps,jamShifts,stageRange},state){
   if(stageRange)enableStageRange(view.querySelector('.stage-range'),stageRange);
+  if(stageRange?.reply)enableStageRange(view.querySelector('.reply-range'),stageRange.reply);
   if(growth)enableGrowth(view,growth);
   if(pots)enablePots(view,pots);
   if(rivers)enableRivers(view,rivers);

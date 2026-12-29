@@ -97,9 +97,9 @@ export function openingCell(n,name){
   };
 }
 
-export function openingGrid(n,selected,change){
+export function openingGrid(n,selected,{change,cell=openingCell}={}){
   return ranks.map(name=>{
-    const c=openingCell(n,name),mark=change?.(name);
+    const c=cell(n,name),mark=change?.(name);
     const label=mark?c.label+'，比 Chip EV '+(mark==='up'?'多開':'少開'):c.label;
     const changeAttr=mark?'data-change="'+mark+'" ':'';
     return `<button type="button" data-slot="${name}" tabindex="${name===selected?0:-1}" aria-pressed="${name===selected}"

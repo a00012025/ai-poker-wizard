@@ -437,7 +437,7 @@ async function fetchPage(request,env,ctx){
       return studyResponse(studyScript([raw]),'text/javascript',200,etag,true,extra);
     }
     if(path==='/study.js'){
-      const reader=['1','2'].includes(url.searchParams.get('reader'));
+      const reader=['1','2','3'].includes(url.searchParams.get('reader'));
       const etag=reader?STUDY_READER.etag:STUDY_ETAG;
       const cached=currentScript(request,etag);
       const cc="public, max-age=3600, s-maxage=604800";
