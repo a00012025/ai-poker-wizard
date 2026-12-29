@@ -102,6 +102,7 @@ const overpair=has('AA','KK','QQ');
 const overcards=has('AKs','AKo','AQo');
 
 export const kicker=jacks.lesson('kicker','KJs','KJs',{
+  lead:{afterCheck:true},
   title:'JT7 過到 HJ，頂對想打掉哪些還有三成勝率的牌？',
   tags:['雙缺口','頂對','KJs','equity denial'],
   holding:'KsJs',

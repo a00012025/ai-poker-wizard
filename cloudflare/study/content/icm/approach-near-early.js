@@ -199,6 +199,7 @@ const button={
   approachStudy:'approach/near/BTN-UTG/152/QJs/call/160',
   pressurePreset:{track:'near',remaining:152,hero:5,villain:0},
   nodeIds:[...lastTwo(btn),utg[3],utg[4]],
+  holding:'QsJs',
   intro:'千人賽，UTG 拿 22bb 開到 2bb，一路棄牌到 32bb 的 BTN。你拿 Q♠️J♠️，後面剩小盲 36bb、大盲 34bb。兩家都比你深，不過只要能看翻牌，你一定最後行動。',
   question:'剩 160 人時，解裡這手牌九成多直接棄牌。剩 152 人，怎麼反過來有九成多平跟？',
   feedback:'這兩次連你可以加到 4.5bb 的價格都一樣。若只看攤牌勝率，剩 152 人其實還略低。要找出有用的調整，得把「手上的牌變好」和「平跟比棄牌好一點」分開。',

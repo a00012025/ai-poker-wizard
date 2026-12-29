@@ -15,6 +15,7 @@ const remove=(tag,keep)=>boards(short).map(({board,label})=>[
 const middleKing=lesson('middle-king',[[short,'ATo','KJs'],...middleDepths.map(d=>[lj(d),'ATo','KJs'])],{
   title:'從 KQ7 換成 AK7，LJ 有九組 AK 做成頂兩對，為什麼小注幾乎都不見了？',
   tags:['多高張','高牌','頂對','轉牌','踢腳'],
+  lead:{board:'KhQd7c',hero:'LJ'},holding:'KsJs',
   intro:'20bb，LJ 拿 K♠️J♠️ 開到 2bb，BTN 拿 A☘️T🔷 平跟，兩盲棄牌。底池 6.5bb，雙方各剩 18bb。翻出 K❤️Q🔷7☘️。再把 Q🔷 換成 A🔷，變成 A🔷K❤️7☘️。',
   question:'碰到 AT，同一手 KJ 當然比較喜歡第一張翻牌。可是 LJ 有完整的 AK，BTN 卻一組都沒平跟。哪張翻牌能讓 LJ 整體多下注？',
   feedback:'先算兩對以上，的確是 AK7 比較有利。接著把還沒有一對的牌算出來，就會看到小注的對象去了哪裡。',
@@ -87,6 +88,7 @@ const drawEquity=(label,keep,m=aceKing)=>boards(m).map(r=>[
 const lowerHearts=lesson('lower-hearts',[[aceKing,'98s','QJs'],[medium,'K8s','QJs']],{
   title:'AK2 變 AK8，對手的同花聽牌少了，Q❤️J❤️ 怎麼也變弱了？',
   tags:['多高張','聽花面','同花聽牌','阻擋效應'],
+  lead:{board:'AhKd2h',hero:'LJ'},holding:'QhJh',
   intro:'60bb，LJ 拿 Q❤️J❤️ 開到 2.3bb，BTN 跟，兩盲棄牌。翻牌 A❤️K🔷2❤️。除了聽紅心，還差一張 T 做成最大順。如果只把 2❤️ 換成 8❤️，這手看起來還是一樣強。',
   question:'8❤️ 發在桌上，BTN 就不可能拿 K❤️8❤️，還有好幾種同花 8 也被擋掉了。這個改變對手裡的 Q❤️J❤️ 有利嗎？',
   feedback:'要把拿 K❤️ 的聽牌和更小的紅心分開看。擋掉前者值得高興，擋掉後者卻少了一批成花時可以拿到價值的對手。還有一些沒拿紅心的 8，現在也配到了一對。',
@@ -166,6 +168,7 @@ const filtered=(label,seat,hero,keep)=>boards(threes).map(r=>[
 const smallFull=lesson('threes',[[threes,'53s','AA']],{
   title:'一樣拿 53 做成葫蘆，轉河牌還剩幾張能救？',
   tags:['低疊牌面','三條','葫蘆','四條','牌張移除'],
+  lead:{board:'5h5d3h',hero:'BTN'},holding:'5s3s',
   intro:'100bb，LJ 開到 2.3bb，BTN 拿 5♠️3♠️ 平跟，兩盲棄牌。底池 7.1bb。翻牌 5❤️5🔷3❤️，恭喜你，葫蘆。現在只把 5🔷 換成 3🔷，還是葫蘆。',
   question:'紅心都是 5 和 3，兩家都可能有葫蘆，為什麼 LJ 在 553 上幾乎都過牌，到了 533 卻會打四成多？',
   feedback:'先不要只盯著 53。兩張翻牌都能留住這手，真正大批改變的是那些只拿一張 5、另一張卻沒有配到的組合。',

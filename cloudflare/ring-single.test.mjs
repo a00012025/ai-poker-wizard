@@ -1,3 +1,4 @@
+import {replay} from './study/notation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ringSingleGroups as topics} from './study/content/flop/ring-single-groups.js';
@@ -507,7 +508,9 @@ test('the opening table shows exactly the first flop and a legal holding for tha
   for(const {flopLead:f,id,holding,matchup:m,intro,nodeIds:[call,open]} of list){
     const report=reportFor(call);
     assert.equal(f.line[0],report.line,id);
-    assert.equal(f.actor,report.oop.actor,id);
+    assert.equal(replay({...f,line:[f.line[0]]}).next,report.oop.actor,id);
+    assert.equal(replay(f).next,f.actor,id);
+    assert.equal(f.actor,f.line[1]==='X'?report.ip.actor:report.oop.actor,id);
     assert.ok([m.opener,m.defender].includes(f.hero),id);
     assert.ok(intro.includes(boardText(f.board)),id);
     if(!holding)continue;

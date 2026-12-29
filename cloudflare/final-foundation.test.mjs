@@ -5,7 +5,7 @@ import {rate} from './study/third-weights.js';
 import {available,classSize,handFrequency,handClass,ranks} from './study/hand-classes.js';
 import tables from './study/icm.json' with {type:'json'};
 import {baseline,featuredStrategy,strategyLines,strategyTables} from './study/strategy-panel.js';
-import {lessonExample} from './study/learning.js';
+import {lessonExample,lessonSequence} from './study/learning.js';
 import {finalLessons} from './study/content/core/final-lessons.js';
 
 function lesson(slug){
@@ -194,10 +194,12 @@ test('Switching sides in the replay shows cards held by that player in the examp
     ['catch','t17468-UTG','AKo'],
     ['defend','t17636-BTN','KJo'],
     ['four','t17488-BTN-BB3','QQ'],
+    ['blinds','bift-C-R7-R17.5-R30','KQs'],
+    ['blinds','bift-C-R7-R30','A2o'],
     ['blinds','bift-C-R7-R17.5','A2o'],
     ['squeeze','sqi25a-BTN-SB-BB-jam-F','KJs']
   ]){
-    const l=lesson(slug),group=l.nodeIds.map(id=>nodes[id]);
+    const l=lesson(slug),group=lessonSequence(l).map(id=>nodes[id]);
     assert.equal(lessonExample(l,group)(nodes[key]),hand,key);
   }
 });

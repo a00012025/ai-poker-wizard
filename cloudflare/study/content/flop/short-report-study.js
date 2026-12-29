@@ -16,17 +16,24 @@ export const opening=({opener,depth})=>'c'+depth+'-'+opener;
 const report=(m,depth=m.depth)=>lookup(reports,depth,m.pot,m.opener,m.defender);
 export const caller=m=>pathFor(report(m));
 
-// The report gives the full preflop line. Deal the example without adding
-// an OOP check, even when the lesson is written for the IP player. This is
-// only an illustration. It supplies no decision, range or invented action.
-export function flopLead(m,{board,hero}={}){
+// Report examples can stop at the deal or at IP's decision after a check.
+// A report supplies the preflop path, not a hand-specific flop strategy.
+export function flopLead(m,{board,hero,afterCheck=false}={}){
   const table=report(m),source=nodes[pathFor(table)];
   const side=table[m.role];
+  const seat=hero??side.actor;
   return {
     positions:source.positions,stacks:source.stacks,mode:source.mode,stage:source.stage,
-    gametype:table.gametype,depth:table.depth,line:[table.line,'',''],
-    actor:table.oop.actor,hero:hero??side.actor,board:board??side.groups[m.family].board,
+    gametype:table.gametype,depth:table.depth,line:[table.line,afterCheck?'X':'',''],
+    actor:afterCheck?table.ip.actor:table.oop.actor,hero:seat,board:board??side.groups[m.family].board,
   };
+}
+
+// The report can study IP betting after a check while the reader holds
+// OOP's cards. Keep the seat, the action and any concrete cards independent.
+export function reportExample(matchup,{lead,...body}){
+  if(!lead)return body;
+  return {...body,flopLead:flopLead(matchup,lead)};
 }
 
 export const group=(m,depth,role=m.role)=>report(m,depth)[role].groups[m.family];
@@ -128,6 +135,6 @@ export function lesson(slug,matchup,focus,{tags,extra=[],...body}){
   return {
     id:'short-report-'+slug,matchup,focus,
     tags:['Chip EV','20bb','SRP',matchup.opener,matchup.defender,...tags],
-    nodeIds:[caller(matchup),opening(matchup),...extra],...body
+    nodeIds:[caller(matchup),opening(matchup),...extra],...reportExample(matchup,body)
   };
 }

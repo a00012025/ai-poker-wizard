@@ -4,6 +4,7 @@ const vsOpen=pair(30,'BB-UTG+1','BB-LJ','BB-HJ','BB-CO');
 const openers=pair(30,'UTG+1','LJ','HJ','CO');
 
 export const queens=lesson('queens','QsQd',[...vsOpen,...openers],['BB','LJ','CO','JJ','AQs'],{
+  replayFrom:vsOpen[2],
   title:'30bb 在大盲拿 QQ，面對 2bb，哪時只跟反而更好？',
   intro:'200 人一般賽剩 33 人，這桌八家各 30bb。前面兩家棄，LJ 開到 2bb，其他人都棄到大盲。你拿 Q♠️Q🔷，可以補 1bb、加到 7.5bb，或直接推。',
   question:'換成累進賞金賽（PKO），價格和座位都不變。兩桌都加到 7.5bb，哪一次會少賺？如果開池的人改成 CO，答案有多大變化？',

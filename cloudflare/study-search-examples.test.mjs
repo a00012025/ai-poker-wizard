@@ -4,6 +4,7 @@ import {searchData} from './study/browse.js';
 import {articleById} from './study/course/library.js';
 import {matching,lessonSequence} from './study/learning.js';
 import {spotPriority,spotQuery} from './study/spot-search.js';
+import {replay} from './study/notation.js';
 
 const {lessons,nodes}=searchData();
 const index=new Map(lessons.map(l=>[l.id,l]));
@@ -40,7 +41,11 @@ test('each indexed example uses the actual preflop line and leaves the visible t
   for(const {lesson:l} of articleById.values()){
     if(!l.flopLead)continue;
     const {opener,defender,pot,depth}=l.matchup;
-    if(l.guide)assert.equal(l.matchup.role,l.flopLead.actor===l.flopLead.hero?'oop':'ip',l.id);
+    const lead=l.flopLead;
+    const oop=replay({...lead,line:[lead.line[0]]}).next;
+    assert.equal(lead.actor,replay(lead).next,l.id);
+    assert.ok([opener,defender].includes(lead.hero),l.id);
+    if(l.guide)assert.equal(l.matchup.role,oop===lead.hero?'oop':'ip',l.id);
     const query=[depth+'bb',opener,'vs',defender,pot,l.flopLead.board].join(' ');
     assert.equal(spotPriority(l.flopLead,spotQuery({query})),2,l.id);
     assert.ok(finds(l.id,query),l.id);

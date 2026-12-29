@@ -143,6 +143,7 @@ export const blinds = [
   },
   {
     id:"limp-short",title:"10bb limp，大盲加得越大，JTs 越想推嗎？",
+    replayFrom:"bc10-C-R2.5",focus:"JTs",
     intro:"8 人桌，前面六家都棄牌。小盲補到 1bb，也就是 limp。大盲除了過牌，還可以加到 2.5bb、4bb 或直接推。面對這三種加注，小盲的 JTs 要分開準備。",
     tags:["Chip EV","BvB","SB","BB","10bb","limp call","limp jam"],
     nodeIds:["c10-SB","c10-BB-limp","bc10-C-R2.5","bc10-C-R4","bc10-C-RAI","bc10-C-R2.5-RAI","bc10-C-R4-RAI"],
@@ -194,6 +195,7 @@ export const blinds = [
     id:"limp-back",title:"20bb 拿 TT，為什麼 limp 再加到 7bb，還留 13bb？",
     tags:["Chip EV","20bb","BvB","SB","BB","limp raise","limp jam"],
     nodeIds:["c20-SB","c20-BB-limp","bc20-C-R3","bc20-C-R3-R7","bc20-C-R3-R7-RAI","bc20-C-R3-RAI","bc20-C-R6"],
+    replayFrom:"bc20-C-R3",focus:"TT",
     intro:"小盲補到 1bb，大盲加到 3bb。假設小盲拿 TT 已經準備好跟注全下，直接推和加到 7bb 等對手推，有什麼差別？",
     question:"大盲加到 3bb 後，小盲的 TT 和 66 各自最常用哪個尺寸回加？",
     feedback:"limp 後遇到大盲加到 3bb，TT 回加到 7bb，66 直接推 20bb。先別把它當成拿到 TT 就該 limp。翻前第一次行動，TT 有 85% 直接開到 3bb，只有 15% limp。",
@@ -319,6 +321,7 @@ export const blinds = [
     id:"limp-deep",title:"50bb limp 再加，10bb 跟 15bb 要怎麼選？",
     tags:["Chip EV","50bb","BvB","SB","BB","limp raise"],
     nodeIds:["c50-SB","c50-BB-limp","bc50-C-R3.5","bc50-C-R3.5-R10","bc50-C-R3.5-R15","bc50-C-R3.5-R10-RAI","bc50-C-R3.5-R15-RAI"],
+    replayFrom:"bc50-C-R3.5",focus:"AA",
     intro:"50bb，小盲拿 AA 偶爾先 limp。大盲加到 3.5bb，小盲可以回加到 10bb 或 15bb。多加 5bb 能把底池造大，代價是哪些原本會跟的牌可能跑掉？",
     question:"只看 AA 已經選了 limp 的這條線，原解怎麼打？",
     feedback:"小盲拿 AA 只有 9% 先 limp。這段範圍遇到大盲加到 3.5bb，回加到 10bb 有 14.351bb，加到 15bb 剩 13.787bb。加大反而少賺 0.564bb。",

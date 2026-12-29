@@ -11,6 +11,7 @@ const wheel=dealLesson(blindAce,low,[blindNine,deepAce],{
   id:'king-check-wheel',title:'都聽一張順子，為什麼拿 43 打兩倍池，QJ 卻過？',
   tags:['Chip EV','50bb','80bb','CO','UTG','BB','SRP','翻牌雙過','卡順','超池下注'],
   turnAgainst:blindNine,
+  holding:'4s3s',
   intro:'50bb，CO 開到 2.3bb，大盲跟。翻牌 K♠️7🔷2❤️ 兩家都過，轉牌 A☘️。大盲拿 4♠️3♠️，需要 5 才有順子。改拿 Q🔷J❤️，需要 T 才有順子。',
   question:'打 12.2bb 進 6.1bb 的底池，被跟之後想中牌，聽到最大的順子當然很好。那麼比較適合用大注半詐唬的會是哪一手？',
   feedback:'半詐唬是拿目前可能落後、後面還有機會反超的牌下注。這裡大盲很少先打，偏偏常拿 43 打大。先看攤牌會發生什麼，再回來找想逼掉的牌。',

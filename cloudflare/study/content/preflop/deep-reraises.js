@@ -387,6 +387,7 @@ export const deepReraises=[
     id:'deep-opener-returns',title:'大盲加到 40bb，開池方的 AKo 還能棄牌嗎？',focus:'AKo',
     tags:['Chip EV','UTG','HJ','BB','5bet','6bet','100bb'],
     nodeIds:[hjForty,facingForty[0][1],facingHundred[1][1],facingHundred[0][1],...blindLine],
+    replayFrom:facingForty[0][1],
     intro:'100bb，自己開到 2.3bb，大盲加到 11.5bb，自己回到 24bb，大盲又加到 40bb。底池已經有 65.5bb，只差 16bb 就能看翻牌。拿著 AKo，坐在 UTG 居然有六成會棄牌。',
     question:'同樣一條行動線，為什麼換成 HJ 拿 AKo，甚至還能再推回去？',
     feedback:'上一篇從大盲的角度，看到他對 HJ 會拿 KTs 加到 40bb。現在不知道他的底牌。手上的 A 和 K 各擋住一半的 AA、KK，可以先算算這兩手大對子還占多少。',

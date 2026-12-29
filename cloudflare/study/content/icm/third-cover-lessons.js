@@ -103,6 +103,7 @@ export const thirdCoverLessons=[
   },
   {
     id:'third-cover-ace-ten',title:'泡沫期拿 ATo，為什麼對 CO 加注，對 BTN 反而平跟？',
+    replayFrom:bubble.co,
     focus:'ATo',tags:['翻前','ICM','泡沫','非對稱碼量','SB','3bet','ATo','風險溢價'],
     nodeIds:[bubble.btn,chip.btn,bubble.co,bubble.utg,'t11617-UTG','t11617-CO','t11617-BTN',
       'i15-CO','cold-11564-CO-SB','cold-11564-CO-BB','cold-11564-CO-back',

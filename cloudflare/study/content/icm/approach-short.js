@@ -173,11 +173,11 @@ function kingEquity(){
 const cutoff={
   approachStudy:'approach/far/BB-CO-jam/152/KJs/call/160',
   id:'approach-short-cutoff',title:'CO 推得更寬，大盲怎麼從跟注 KQo 改成跟注 KJs？',
-  tags:[...tags,'CO','40bb','15bb','KQo','KJs'],focus:'KJs',
+  tags:[...tags,'CO','40bb','15bb','KQo','KJs'],focus:'KJs',holding:'KsJs',
   pressurePreset:{track:'far',remaining:152,hero:7,villain:4},
   nodeIds:['t11601-BB-CO-jam','t11588-BB-CO-jam',...line('CO'),...line('BB-CO',late),'fu-11601-CO-BB-R15'],
   focusByNode:{'fu-11601-CO-BB-R15':'66'},
-  intro:'千人一般賽，八個座位依序有 45、50、35、25、40、20、10、15bb。CO 有 40bb，前面四家都棄牌了，後面三家沒人超過 20bb。這時加到 20bb，就能讓每個對手面對全下。',
+  intro:'千人一般賽剩 152 人，從 UTG 到 BB 依序有 45、50、35、25、40、20、10、15bb。前面四家都棄牌，CO 加到 20bb，BTN 和小盲棄牌。你在大盲只有 15bb，拿 K♠️J♠️。再補 14bb 就會打光，CO 多放的 5bb 會退回去。這裡 KJs 約有 56% 跟注全下，KQo 卻每次都棄牌。',
   question:'BTN 跟小盲都棄牌，輪到只剩 15bb 的大盲。剩 160 人時，KQo 每次都跟注，KJs 幾乎全部棄牌。再淘汰八個人，CO 加到 20bb 的牌多了一倍，這兩手都能跟注全下嗎？',
   feedback:'KJs 確實開始跟注全下，KQo 卻從每次都跟注變成全部棄牌。先把 CO 的籌碼放回桌上，看看他實際冒多少風險，再把兩個階段加到 20bb 的範圍攤開來比。',
   sections:[

@@ -33,6 +33,7 @@ const rfi={
     ...[8,9,10,12,14,17,20].map(d=>'c'+d+'-UTG')
   ],
   focusByNode:{'c17-BB-BTN':'Q9o','d17-BTN-BB-2jam':'Q9o'},
+  holding:'As9d',
   intro:'8 人桌，對稱碼量 30bb。第一手你在 UTG，拿到 A♠️9🔷。第二手你換到 BTN，拿到一樣的牌，前面五家都棄牌了。先固定 30bb 看兩個座位，等一下再回到同一個位置，把籌碼從 30bb 減到 20bb 和 17bb。',
   question:'同一手 A♠️9🔷，換個位置就能玩嗎？',
   feedback:'第一手要讓七家都棄牌，才能直接收下底池。到了 BTN，只剩兩個盲位能反擊。即使有人跟注，翻牌後也能等他先行動，再決定要不要下注。',
@@ -396,6 +397,7 @@ const threebet={
   tags:['翻前','Chip EV','30bb','Facing 3bet','CO','SB','4bet'],focus:'JTs',
   nodeIds:['d30-CO-SB-3','d30-CO-SB-3jam','d30-CO-SB-2','d30-CO-BTN-3','d30-CO-SB-4jam'],
   focusByNode:{'d30-CO-SB-4jam':'KJo'},
+  holding:'JsTs',
   intro:'30bb，現在換你在 CO 拿 J♠️T♠️ 開到 2.1bb。小盲再加注，其他人都棄牌。先看他加到 7.5bb，再對照他直接推 30bb。',
   question:'同樣能最後行動，為什麼兩次跟注的價值差這麼多？',
   feedback:'跟到 7.5bb，小盲翻牌過牌時，你還有機會免費看轉牌。跟到 30bb，兩人都沒後手，翻後的位置就派不上用場了。',

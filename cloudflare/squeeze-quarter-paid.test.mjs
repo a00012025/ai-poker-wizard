@@ -71,7 +71,8 @@ function pairings(caller,holding=['Js','Jd']){
 }
 
 test('the extra caller changes the risk for JJ after excluding both opponents’ shared cards',()=>{
-  const r=rows('jacks','c25-UTG+1','JsJd');
+  const r=rows('jacks','quarter-CO-BTN-paid-UTG+1','JsJd');
+  assert.ok(articleById.get('squeeze-quarter-paid-jacks').lesson.nodeIds.includes('c25-UTG+1'));
   const deals=callers.map(k=>pairings(k));
   assert.deepEqual(r[0],[deals[0].fromJam,deals[2].fromJam]);
   assert.deepEqual(r[1],deals.flatMap(({size},i)=>[[46,50,68][i],size]));

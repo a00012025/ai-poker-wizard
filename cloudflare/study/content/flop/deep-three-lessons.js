@@ -16,6 +16,7 @@ export const deepThreeLessons=[
     title:'BTN 拿 KK，T64 和 T94 哪一張更常打大？',
     tags:['單 J 或 T','超對','雙頭順','下注尺寸'],replayFrom:caller(kings,'SRP'),
     extra:[caller(kings,'4bet')],
+    lead:{board:'Th6d4c',hero:'BTN',afterCheck:true},holding:'KsKc',
     intro:'80bb，UTG+1 開到 2.3bb，BTN 拿 K♠️K☘️ 加到 8bb，兩盲棄牌，UTG+1 跟注。底池 18.5bb，後手 72bb。翻牌 T❤️6🔷4☘️，對手過牌，BTN 拿著超對，該下多大？',
     question:'把 6🔷 換成 9🔷，QJ 開始聽雙頭順，T9 卻變成兩對。這樣一來，KK 更適合下大注嗎？',
     feedback:'先看 99。原本 KK 可以向較弱的 99 拿價值，到了 T❤️9🔷4☘️，反而是 KK 落後。再看 QJ 這類多出來的聽牌，能不能補回少掉的那批一對。',
@@ -78,6 +79,7 @@ export const deepThreeLessons=[
   deepLesson('three-flush',flush,'87s',{
     title:'三張紅心，HJ 拿到 A high 同花也會完全沒機會嗎？',
     tags:['同花面','同花順','領打','超對'],extra:[open(flush)],
+    lead:{board:'6h5h4h',hero:'LJ'},holding:'8h7h',
     intro:'80bb，LJ 拿 8❤️7❤️ 開到 2.3bb，HJ 加到 8bb，後面棄牌，輪回 LJ 要補 5.7bb。先讓這手跟進去。翻牌 6❤️5❤️4❤️，已經是同花順。萬一後面的 HJ 拿著 A❤️K❤️，兩個人都拿到平常很難棄牌的牌。',
     question:'如果換成 Q❤️6❤️5❤️，兩家的底牌都保留，LJ 還想自己先打嗎？',
     feedback:'先換位想一下。HJ 拿紅心 AK 會很想向較弱的小同花拿價值。前一張翻牌撞上紅心 87，卻連靠轉河追回來的機會都沒有。同花順很少出現。要解釋 LJ 整體怎麼打，得看看換掉那張 4 以後，還有哪些更常見的牌也跟著變了。',
@@ -138,6 +140,7 @@ export const deepThreeLessons=[
   deepLesson('three-threes',threes,'AKo',{
     title:'CO 拿 AK，桌上一對 3，旁邊那張 2 換成 K 會怎樣？',
     tags:['低疊牌面','踢腳','葫蘆','阻擋'],replayFrom:caller(threes,'SRP'),
+    lead:{board:'3d3c2h',hero:'CO',afterCheck:true},holding:'AsKc',
     intro:'80bb，LJ 開到 2.3bb，HJ 棄牌，CO 拿 A♠️K☘️ 加到 8bb，後面都棄牌，LJ 跟。翻牌 3🔷3☘️2❤️，LJ 過牌。底池 18.5bb，AK 有兩張最大的踢腳。如果 CO 下注，哪些更差的牌願意跟注？',
     question:'換成 K❤️3🔷3☘️，兩張 3 還在。除了自己多中一個 K，對手少了哪一批能放心加注的牌？',
     feedback:'先看最容易漏掉的一手，口袋 22。LJ 拿 22 會跟進這個底池，CO 自己拿 22 卻不會加到 8bb。低疊牌面上的葫蘆從哪裡來，得先把翻前的兩次行動乘回去。',
@@ -199,6 +202,7 @@ export const deepThreeLessons=[
   deepLesson('three-jacks',jacks,'JJ',{
     title:'跟完 BTN 的 3bet，JJ 在 Q54 和 K54 都只有中對嗎？',
     tags:['單 K 或 Q','口袋對','高權益','持牌阻擋'],
+    lead:{board:'Qh5h4d',hero:'LJ',afterCheck:true},holding:'JsJd',
     intro:'80bb，LJ 拿 J♠️J🔷 開到 2.3bb，BTN 加到 8bb。兩盲棄牌，LJ 跟注。翻牌 Q❤️5❤️4🔷，底池 18.5bb，先過牌給 BTN。把 Q 換成 K❤️，JJ 依然小於頂對，大於一對 5。',
     question:'兩張翻牌都只出了一張比 J 大的牌。要是 BTN 都下小注，JJ 在兩個牌面上抓詐的條件一樣嗎？',
     feedback:'假設 BTN 翻前用 AK 和 AQ 加注的頻率一樣高，翻牌把 Q 換成 K，AQ 失去頂對，AK 則剛好中頂對。先回翻前看，這個假設成立嗎？',
@@ -258,6 +262,7 @@ export const deepThreeLessons=[
   deepLesson('three-run',run,'98s',{
     title:'HJ 跟完 3bet，在 765 和 876 都能先打，最大順換了誰？',
     tags:['三連','領打','最大順','同花聽牌'],extra:[caller(run,'3bet',30),caller(run,'3bet',50)],
+    lead:{board:'7h6h5d',hero:'HJ'},holding:'9s8s',
     intro:'80bb，HJ 拿 9♠️8♠️ 開到 2.3bb，CO 加到 8bb，後面都棄牌，HJ 補 5.7bb。翻牌 7❤️6❤️5🔷，底池 18.5bb，還有 72bb。HJ 拿到最大的 9 高順，翻牌要先行動。',
     question:'如果把 5🔷 換成 8🔷，變成 8🔷7❤️6❤️，98 就從最大順變成一對加雙頭順。為什麼 HJ 在兩張牌面都還有六成以上會先下注？',
     feedback:'CO 翻前有 AA、KK、QQ，HJ 拿到這三手卻都會再加注。少了最大的超對，HJ 憑什麼領打？先看兩家各有多少組同花 T9。',
@@ -318,6 +323,7 @@ export const deepThreeLessons=[
   deepLesson('three-hearts',hearts,'AQs',{
     title:'兩張紅心加一張 A，AQ 要不要怕 BTN 的同花聽牌？',
     tags:['單 A 聽花面','同花順','頂對','踢腳'],extra:[caller(hearts,'3bet',30),caller(hearts,'3bet',50)],
+    lead:{board:'Ad9h7h',hero:'HJ',afterCheck:true},holding:'AsQs',
     intro:'80bb，HJ 拿 A♠️Q♠️ 開到 2.3bb，BTN 加到 8bb，兩盲棄牌，HJ 跟注。翻牌 A🔷9❤️7❤️，底池 18.5bb。HJ 過牌後，BTN 有超過八成會下注。',
     question:'如果換成 A🔷7❤️6❤️，同樣有兩張紅心，AQ 也還是頂對，怎麼過到 BTN 反而只打五成多？',
     feedback:'先看看 HJ 的跟注範圍裡還有什麼。黑桃 76 在這兩張翻牌的牌力差多少？再把 AQ 從黑桃換成紅心，哪些原本怕看到的轉牌，現在反而希望它來？',
@@ -380,6 +386,7 @@ export const deepThreeLessons=[
     tags:['低張散面','超對','頂兩對','雙頭順'],
     extra:[caller(raisedLow,'SRP',30),caller(raisedLow,'3bet',30),caller(raisedLow,'4bet')],
     focusByNode:{[caller(raisedLow,'SRP')]:'AA',[caller(raisedLow,'SRP',30)]:'AA',[caller(raisedLow,'3bet',30)]:'AA',[caller(raisedLow,'4bet')]:'AA'},
+    lead:{board:'9h8d3c',hero:'CO',afterCheck:true},holding:'9s8s',
     intro:'80bb，CO 拿 9♠️8♠️ 開到 2.3bb，BTN 加到 8bb，兩盲棄牌，CO 跟注。底池 18.5bb，還有 72bb。翻牌 9❤️8🔷3☘️，CO 拿頂兩對過牌，BTN 有超過八成會下注。改發 8🔷5❤️3☘️，CO 只剩頂對，過到 BTN 卻只打六成多。',
     question:'只有一對時，明明更容易輸給超對，對方怎麼反而少出手？',
     feedback:'先比較同花 98 的兩種走法。坐 BTN 平跟開池，或坐 CO 開池再跟 3bet，都能在 983 翻到頂兩對。要向超對拿價值，得先看這兩個底池裡，AA 分別會在哪一邊。',

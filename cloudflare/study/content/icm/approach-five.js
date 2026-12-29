@@ -80,11 +80,12 @@ export const approachFive=[
     resolution:'平跟和加到 16bb 的 EV 都略高於蓋牌。加到 16bb 時仍能讓對手棄牌，遇到反推還能留下 16bb。兩個決定要分開算。'
   },
   {
-    id:'approach-five-folds',title:'BTN 從三成蓋到四成，真的多丟了牌嗎？',
+    id:'approach-five-folds',title:'BTN 的棄牌率從三成升到四成，棄牌的組合也變多了嗎？',
+    holding:'As9d',
     approachStudy:'approach/near/BTN-BB5-jam/180/A9o/fold/250',
     focus:'A9o',tags:['ICM','非對稱碼量','泡沫','BTN','BB','4bet','5bet','A9o','KK'],pressurePreset,
     nodeIds:[after[1],after[0],...before,...shove,chip,'t11623-BTN-BB3','t11617-BTN-BB3'],
-    intro:'千人賽裡，BTN 有 32bb，大盲有 34bb。BTN 開到 2bb，遇到大盲加到 8bb，選擇再加到 16bb。你在大盲準備把他推到全下，最想知道的，應該是他拿哪些牌加了還肯蓋。',
+    intro:'千人賽剩 180 人。你在 BTN 有 32bb，拿 A♠️9🔷 開到 2bb。大盲有 34bb，加到 8bb，你再加到 16bb。大盲推到 32bb，你還得補 16bb，這時 A9o 每次都棄牌。從大盲的角度看，BTN 還有多少牌會先加到 16bb，遇到反推才棄牌？',
     question:'剩 250 人時他會蓋約三成，剩 180 人時會蓋四成。是哪些牌開始棄牌？',
     feedback:'先找出有多少牌會用到 16bb。把這些牌分成跟注全下和棄牌兩邊，會發現連棄掉的總組數都變少了。',
     sections:[
@@ -96,7 +97,7 @@ export const approachFive=[
         '固定大盲的加注尺寸。到剩 180 人，加到 16bb 的頻率已經下降。大盲面對這個尺寸時遇到的牌，也會跟著改變。','raise','%',2)},
       {title:'現在才輪到 5bet，先看棄牌率',paragraphs:[
         '固定 BTN 已經放了 16bb，大盲再加到有效的 32bb。這時 BTN 只有跟注或棄牌。假如他用同樣多的組合加到 16bb，棄牌率從三成二變四成，棄牌組合確實應該變多。',
-        '問題是剛才第一張圖裡，他選擇 16bb 的比例已經縮了。再往前一層，BTN 開到 2bb 的範圍也可能不一樣。要知道實際是哪一批牌，得把手牌一組一組加起來。'
+        '但他加到 16bb 的頻率已經下降了。再往前一層，BTN 開到 2bb 的範圍也可能不一樣。要知道實際是哪一批牌，得把手牌一組一組加起來。'
       ],chart:chart('已加到 16bb 再被推，BTN 選擇棄牌',()=>compare(i=>percent(nodes[after[i]].actions[0].freq)),
         '這兩個數字描述 BTN 在這個決定的整體策略。指定大盲的兩張底牌以後，還會有阻擋效應。','fold')},
       {title:'棄掉的牌少了一組，跟注全下的牌卻少了將近十一組',paragraphs:[

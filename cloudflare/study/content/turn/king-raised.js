@@ -110,6 +110,7 @@ const price=dealLesson(smallNine,king,[smallAce,checkedNine,checkedAce,...coPric
   id:'king-raised-price',title:'大盲一樣棄掉一半，KJ 被跟後怎麼從 78% 掉到 43%？',
   tags:['Chip EV','50bb','80bb','SRP','CO','BB','小注','KJs'],
   turnAgainst:smallAce,replyStudy:{id:sevenPrices[0],combo:king},
+  holding:'KcJc',
   intro:'8 人桌 50bb，CO 拿 K☘️J☘️ 開到 2.3bb，只有大盲跟。翻牌 K♠️7🔷2❤️，大盲過牌，CO 打 2bb，被加到 7.55bb，CO 跟。轉牌 9☘️，底池 21.2bb，大盲過牌。',
   question:'假設打 7bb 能讓大盲棄掉一半的牌。轉牌換成 A☘️，他也棄掉一半，對這手 KJ 的意義會一樣嗎？',
   feedback:'先固定同一個尺寸，比較棄牌、跟注和加注各占多少。然後進到跟注那一欄，找出原本的中對和新出現的頂對。兩次下注的差異就藏在這裡。',

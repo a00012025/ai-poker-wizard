@@ -56,6 +56,7 @@ export const openBoundaryLessons=[
     id:'open-boundary-k72',title:'K72 彩虹面，AJ 被跟注後的勝率為什麼差了 12%？',
     tags:['Chip EV','30bb','SRP','LJ','BTN','BB','A high','中對','過牌加注'],
     ...example(king[1],'AhJh',king[0],connected),
+    holding:'AhJh',
     intro:'30bb，拿 A❤️J❤️ 開到 2.1bb，只有大盲跟。翻牌 K♠️7🔷2❤️，大盲過牌，底池 5.7bb。從 LJ 開，這手牌有 85% 打 1.15bb。換到 BTN，也有 87% 打一樣大。',
     question:'大盲跟了。從哪個位置開池，這手 A 高的攤牌勝率比較高？',
     feedback:'從 BTN 開，被跟以後還有過半的攤牌勝率。從 LJ 開，卻只剩四成。要搞清楚原因，先看看大盲會把哪些 A high 留在跟注，還有哪些已經贏 AJ 的牌跑去加注了。',

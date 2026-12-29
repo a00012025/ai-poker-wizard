@@ -1,4 +1,4 @@
-import {caller,opening} from './short-report-study.js';
+import {caller,opening,reportExample} from './short-report-study.js';
 
 export const openers=['UTG','CO','BTN'];
 export function spot(depth,opener,family,role='ip',spread){
@@ -12,6 +12,6 @@ export function lesson(slug,matchup,focus,{compare,tags,...body}){
   return {
     id:'deep-seats-'+slug,matchup,focus,
     tags:[...new Set(['Chip EV','SRP','BB',...lines.flatMap(m=>[m.opener,m.depth+'bb']),...tags])],
-    nodeIds:[...new Set(lines.flatMap(m=>[caller(m),opening(m)]))],...body
+    nodeIds:[...new Set(lines.flatMap(m=>[caller(m),opening(m)]))],...reportExample(matchup,body)
   };
 }

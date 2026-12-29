@@ -1,3 +1,4 @@
+import {reportExample} from './short-report-study.js';
 import nodes from '../../data.js';
 import {reportFor} from '../../links.js';
 import {distribution} from '../../report-outliers.js';
@@ -43,13 +44,14 @@ function share(m,include){
 
 function lesson(slug,matchup,focus,{tags,extra=[],...body}){
   return {id:'late-3bet-'+slug,matchup,focus,tags:['Chip EV','20bb','3bet',matchup.opener,matchup.defender,...tags],
-    nodeIds:[...ids(matchup),...extra],...body};
+    nodeIds:[...ids(matchup),...extra],...reportExample(matchup,body)};
 }
 
 export const lateThreebetLessons=[
   lesson('broadway',broadway,'KQo',{
     title:'HJ 拿 KQ，從最大順變頂對，CO 多打了哪一筆？',
     tags:['UTG+1','LJ','BTN','雙頭順','阻擋效應'],extra:[...coLines.slice(0,2).flatMap(ids),raiser({...broadway,defender:'BTN'})],
+    lead:{board:'JhTh9d',hero:'HJ'},holding:'KsQc',
     intro:'20bb，HJ 拿 K♠️Q☘️ 開到 2bb，CO 加到 5bb，後面三家棄牌，HJ 補 3bb。翻出 J❤️T❤️9🔷，現在是最大的順子。如果把 9🔷 換成 Q🔷，手上變頂對，還有雙頭順可以追。',
     question:'兩次都過牌給 CO，哪一次會更常面對大注？',
     feedback:'直覺上，KQ 變弱，CO 的超對能贏更多牌，應該更常下注。先看這條線會留下多少 KQ，接著把小注和大注分開，看看 CO 到底挑了哪些機會出手。',
@@ -98,6 +100,7 @@ export const lateThreebetLessons=[
   lesson('fours',fours,'44',{
     title:'20bb 拿 44，靠翻牌中三條能回本嗎？',
     tags:['BB','小對子','隱含賠率'],extra:['c20-HJ',...ids(bigBlind)],
+    holding:'4s4c',
     intro:'HJ 拿 4♠️4☘️ 開到 2bb，SB 加到 5.5bb，BB 棄牌。兩邊都只有 20bb，如果你跟進去，準備好翻牌沒看到 4 要怎麼打了嗎？',
     question:'假設對手每次都願意在你中三條的時候跟注到底剩下的錢，沒中就放棄，光靠這樣夠不夠？',
     feedback:'先看原解。SB 加到 5.5bb，44 全部跟注，跟注比棄牌多 0.217bb。這個數字看起來很舒服，但它把翻牌沒中 4 的各種打法，也一起算進去了。',
@@ -150,6 +153,7 @@ export const lateThreebetLessons=[
   lesson('wheel',bigBlind,'A2s',{
     title:'HJ 的 A2s，為什麼反而願意多跟注半個大盲？',
     tags:['SB','LJ','底池賠率','權益實現'],extra:[...ids(fours),...ids(lowCards),'c20-LJ','c20-HJ'],
+    holding:'As2s',
     intro:'20bb，HJ 拿 A♠️2♠️ 開到 2bb，只有一個盲位加注。對 SB 的 5.5bb 幾乎全部棄牌，對 BB 的 6bb 卻幾乎全部跟注。剛才拿 44，要多補 0.5bb 就更常棄牌。怎麼換成 A2s，反而更常跟？',
     question:'兩邊都是翻後有位置、又有機會中最大同花。多跟注半個大盲，換來的究竟是什麼？',
     feedback:'這兩局換了加注的人。他拿哪些牌加注，會改變 A2 碰到一張 A 時能不能放心向較弱牌拿價值，也會改變兩邊都沒中時，A high 有沒有機會贏。',
@@ -203,6 +207,7 @@ export const lateThreebetLessons=[
   lesson('jack-ten',button,'JTs',{
     title:'BB 拿 JTs 加到 6bb，BTN 推和跟，哪一邊有 AA？',
     tags:['HJ','同花連張','4bet jam'],extra:['c20-BTN',...ids(bigBlind),'d20-BTN-BB-4jam'],replayFrom:raiser(button),
+    holding:'JsTs',
     intro:'20bb，BTN 開到 2bb，SB 棄牌。BB 拿 J♠️T♠️ 加到 6bb，看起來像拿一手有機會中順、中花的牌當詐唬。假如 BTN 推回來，你打算把它棄牌嗎？',
     question:'如果 BB 可以用 JTs 跟注全下，碰到 BTN 只跟 6bb，是不是就能少擔心 AA、KK？',
     feedback:'先把兩條線分開。推回來時，BB 有明確的價格可以計算。平跟時，留下來的是另一群牌，其中有些恰好是 JTs 最不想碰到的。',

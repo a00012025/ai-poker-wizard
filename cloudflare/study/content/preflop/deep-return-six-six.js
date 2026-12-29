@@ -117,6 +117,7 @@ export const kingJack={
   id:'deep-return-king-jack',title:'BTN 同樣加到 6.6bb，為什麼 LJ 拿 KJs 只跟，CO 卻幾乎每次都推？',
   focus:'KJs',holding:'KsJs',tags:[...tags,'LJ','CO','BTN','KJs'],
   nodeIds:[...late,...raiserNodes(late),...late.map(shoveReply)],focusByNode:focus(late.map(shoveReply),'AA'),
+  replayFrom:late[2],
   intro:'全桌 35bb，你在 LJ 拿 K♠️J♠️，開到 2.2bb。HJ、CO 棄牌，BTN 加到 6.6bb，兩盲棄牌。你需要再跟 4.4bb，翻牌起由你先行動。',
   question:'BTN 對 LJ 的加注率約 6.53%，對 CO 約 6.59%。尺寸和頻率都差不多，為什麼把開池位置換成 CO，KJs 會從每次平跟變成幾乎每次推？',
   feedback:'先查 BTN 的 AA 有多少組真的加到 6.6bb。再看比 KJ 小的幾手牌，留下來打翻後或直接讓它們棄牌，對你各有什麼好處。',

@@ -4,7 +4,7 @@ const buttons=['f17572-BTN','f17578-BTN'];
 const shortSeat=['CO 剩 4bb','BB 剩 4bb'];
 
 export const fourLeft={
-  nodeIds:['f17572-BTN'],focus:'98s',holding:'9s8s',
+  nodeIds:['f17572-BTN'],focus:'98s',holding:'9h8h',
   id:'core-pko-final',unit:'core-pko-bubble',sources:['final-open-four-left','short-bounty-one-behind'],
   title:'決賽桌的 4bb 短碼換到大盲，12bb 的 BTN 怎麼調整開池？',
   intro:'千人 PKO 最後八人，平均 20bb。棄牌到 BTN，你拿 9❤️8❤️，還有 12bb，SB 有 14bb。第一桌，4bb 的 CO 剛棄牌，BB 有 16bb。第二桌，CO 有 16bb，4bb 的人坐在 BB。兩桌都有一個 4bb 的短碼，為什麼第一桌的 98s 要棄，第二桌卻幾乎每次開？',

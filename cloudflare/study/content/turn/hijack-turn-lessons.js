@@ -217,6 +217,7 @@ export const hijackTurnLessons=[
     id:'hijack-turn-flush',title:'同樣有 94% 勝率，BTN 拿 K high 同花怎麼忽然想過牌？',
     tags:['Chip EV','30bb','HJ','BTN','SRP','3bet','轉牌','同花','順子'],
     ...lesson('Kc7c',behind[1],behind[0],...leads,...low.map(checked),...lowBets,...low.map(bothCheck).map(checked),quarter),
+    holding:'Kc7c',
     intro:'30bb，HJ 開到 2.1bb，BTN 拿 K☘️7☘️。翻前平跟那桌，翻牌 7🔷6☘️5☘️，BTN 打 2.2bb 被跟。另一桌 BTN 加到 6.3bb 被跟，翻牌打 3.8bb 也被跟。兩桌轉牌都發 9☘️，HJ 再過牌。',
     question:'同樣從頂對加同花聽牌變成 K high 同花，兩桌都只剩不到 6% 的底池會分給對手。哪一桌更需要趁現在收費？',
     feedback:'平跟局幾乎每次都繼續打。3bet 局卻有約 93% 過牌。要比較這兩手牌，先把「現在就輸」跟「河牌才會被反超」分開，再算如果少打一街，最後還要打多大。',

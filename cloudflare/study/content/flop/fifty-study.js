@@ -1,5 +1,5 @@
 import nodes from '../../data.js';
-import {caller,equity,group,larger} from './short-report-study.js';
+import {caller,equity,group,larger,reportExample} from './short-report-study.js';
 
 export const line=(opener,defender,pot,family)=>({opener,defender,pot,family,depth:50,role:'oop'});
 export const raiser=m=>nodes[caller(m)].parent;
@@ -21,6 +21,6 @@ export function fifty(slug,lines,focus,{tags,...body}){
   return {
     id:'fifty-'+slug,matchup,focus,
     nodeIds:lines.flatMap(m=>[caller(m),raiser(m)]),
-    tags:['Chip EV','50bb',matchup.pot,...positions,...tags],...body
+    tags:['Chip EV','50bb',matchup.pot,...positions,...tags],...reportExample(matchup,body)
   };
 }

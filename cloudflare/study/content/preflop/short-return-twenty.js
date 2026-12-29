@@ -103,6 +103,7 @@ const quarterFront=facingJam('quarter-front','AdTd',front,['KQs','AJs','AQs','AK
 const later=[...jams(25,'UTG+1','LJ','BTN','BB'),...jams(25,'HJ','BTN')];
 const quarterBlind=facingJam('quarter-blind','AhTh',later,['A4o','AKo','KTs','JTs'],{
   title:'25bb 拿 ATs，面對兩段幾乎都是 39.4 組的全下，為什麼只跟大盲？',
+  replayFrom:later[1].reply,
   intro:'25bb，UTG 棄牌，你在 UTG+1 拿 A❤️T❤️ 開到 2.1bb。前面棄到 BTN，他推 25bb，兩盲棄牌。你看到他面對這個開池，有約 3.72% 直接全下。假如輪到大盲才有人推，全下率約 3.69%。',
   question:'你每次補 22.9bb。大盲那桌的最後底池還少 1bb，原解怎麼反而拿 ATs 跟大盲約一半、對 BTN 全部棄牌？',
   feedback:'扣掉你手上的 A 和 T，兩家都約 39.4 組推。BTN 有更多 AKo 和 AQo，大盲卻多了跟你共用一張 T 的同花牌。先數這兩類，再找一手只有大盲願意推的 A4o。',

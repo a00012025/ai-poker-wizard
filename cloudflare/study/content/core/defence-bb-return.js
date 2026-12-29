@@ -26,6 +26,7 @@ const kings={
     [blind('UTG')]:'A9o',[blind('BTN')]:'J5o',[reply('UTG')]:'A9o',
     [reply('BTN')]:'T9s',[reply('HJ')]:'T9s',[reply('CO')]:'JTs'
   },
+  holding:'KsKc',
   intro:'8 人桌對稱碼量 25bb。UTG 拿 K♠️K☘️ 開到 2.1bb，其他人棄牌，大盲加到 7.5bb。換到 BTN，同一手牌開到 2.1bb，小盲棄牌，大盲加到 6.3bb。',
   question:'兩次都可以推 25bb。假如推回去以後，大盲願意跟的比例差不多，KK 被跟注時的勝率也差不多，那為什麼要換打法？',
   feedback:'先算直接收下底池值多少錢。接著把大盲會棄掉的牌攤開，挑一手 A9o 跟一手 J5o，想一下哪一手比較捨不得讓它走。',
@@ -115,6 +116,7 @@ const six={
   nodeIds:[...late.map(p=>second(p)),...late.map(p=>second(p,'RAI')),
     'c17-BB-CO','c17-BB-BTN','c17-CO','c17-BTN'],
   focusByNode:{'c17-BB-CO':'A6o','c17-BB-BTN':'J5o'},
+  holding:'Ks6s',
   intro:'8 人桌對稱碼量 17bb。CO 拿 K♠️6♠️ 開到 2bb，大盲加到 6bb，中間都棄牌。下一次換到 BTN 拿同一手牌，也開到 2bb，小盲棄牌，大盲又加到 6bb。',
   question:'底池一樣大，跟完都在位置上，對手也都剩 11bb。兩次如果都打算跟，在哪個位置容易跟得太多？',
   feedback:'CO 這一次很接近棄牌的邊界。先用兩種價格算一次，再把大盲拿來加注的 J5o、Q3o 和 Q4o 挑出來看。',

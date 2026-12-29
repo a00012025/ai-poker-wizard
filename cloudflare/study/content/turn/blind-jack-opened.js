@@ -21,6 +21,7 @@ function breakdown(id,category,points){
 
 const queenSeat=dealLesson(second,qNine,[...route,openedCheck,lead],{
   id:'blind-jack-queen-seat',title:'拿 Q9 面對半池，為什麼在大盲棄牌，換到小盲卻跟注？',
+  replayFrom:lead,holding:qNine,
   tags:[...tag,'Q9o','極化','抓詐'],
   intro:'30bb，小盲開到 3.5bb，大盲跟注。翻牌 J❤️9🔷7☘️，小盲過牌，大盲打 2bb，小盲跟注。轉牌 A🔷，底池 12bb。先想像你在大盲拿 Q🔷9♠️，小盲主動打 6bb。',
   question:'換一個位置。你在小盲拿同一手 Q🔷9♠️，過牌後大盲打 6bb。這次會不會比較難跟？',
@@ -30,7 +31,7 @@ const queenSeat=dealLesson(second,qNine,[...route,openedCheck,lead],{
   resolution:'3❤️2❤️。剩下一張河牌，這一手已經沒有機會反超。8❤️5❤️ 遇到 6 或 T 卻還能成順，一共有八張河牌能贏你。',
   sections:[
     step('先把會影響跟注門檻的條件固定',[
-      '兩個例子都從小盲開池、大盲跟注開始。翻牌都是大盲打 2bb。到了轉牌，一次是小盲先打，另一次是小盲過牌以後大盲再打。',
+      '第一手你在大盲，面對小盲領打 6bb。第二手換你在小盲拿 Q🔷9♠️，過牌後大盲打 6bb。兩手都是小盲開池、大盲跟注，翻牌也都是大盲打 2bb、小盲跟注。',
       '兩次都要補 6bb，跟完底池都是 24bb。後手也一樣，各剩 18.5bb。要比較的是誰在下注、他會拿哪些牌下注，以及誰在河牌先行動。'
     ],'你拿 Q🔷9♠️，兩個位置分別面對多少籌碼？',()=>[
       ...facing('下注前底池',id=>price(id).final-2*price(id).due),
@@ -96,6 +97,7 @@ const withRiver=(h,initial)=>({board:nodes[lead].board,seats:['BB','SB'],hands:[
 const twoGaps=dealLesson(lead,eight,[...route],{
   id:'blind-jack-two-gaps',title:'半池要 25% 才能跟。85 只有 21% 卻能跟，Q9 有 34% 反而棄牌？',
   tags:[...tag,'85s','Q9o','隱含賠率','雙卡順'],
+  holding:'8h5h',
   intro:'小盲開到 3.5bb，你在大盲拿 8❤️5❤️ 跟注。兩家原本都是 30bb。翻牌 J❤️9🔷7☘️，小盲過牌，你打 2bb，他跟注。轉牌 A🔷，底池 12bb。這次小盲直接打 6bb。',
   question:'如果你認為面對半池，權益只有兩成的牌應該棄掉，那手上換成一對 9 呢？',
   feedback:'只拿兩手牌的權益跟 25% 比，答案剛好都跟原解相反。問題出在還有 18.5bb 留到河牌。看看 85 的勝率集中在哪幾張河牌，再想 Q9 的錢要怎麼贏到手。',

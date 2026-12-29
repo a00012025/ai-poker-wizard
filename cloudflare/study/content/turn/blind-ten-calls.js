@@ -25,12 +25,13 @@ const nineTwo=dealLesson(five,nineLow[0],[called,blank,wager,raises[1],paired,se
   id:'blind-ten-nine-two',title:'同樣聽雙頭順，92 跟注全下能多賺 6bb，93 卻會虧 5bb？',
   tags:[...tags,'92o','93o','A7o','雙頭順'],
   focusByNode:Object.fromEntries([blank,paired,raises[1],raises[2]].map(id=>[id,'KJo'])),
+  holding:'9h2d',
   intro:'30bb，小盲 limp，你在大盲拿 9❤️2🔷 加到 3.5bb，小盲跟。翻牌 T❤️8🔷7☘️，小盲打 6bb，你跟。轉牌 2♠️，小盲過牌，你打 5bb，他把剩下的 20.5bb 全推回來。',
   question:'你有底對加雙頭順。把 2🔷 換成 3🔷，一樣聽 6 和 J。一個對子，在對手的全下範圍裡到底有多少價值？',
   feedback:'拿一手 A🔷7❤️ 一起比較。三手牌裡面它的對子最大，卻不是最想跟注的那一手。先拿小盲會推的三種不同牌型，把能贏的河牌數一次。',
   sections:[
     step('這兩組不同花的 9，怎麼進來的？',[
-      '大盲面對小盲 limp 可以免費過牌。這兩組牌在原解都會混合加到 3.5bb。已經選擇加注，又被小盲跟注，翻牌遇到 6bb，兩組都會跟。',
+      '把 9❤️2🔷 換成 9❤️3🔷，轉牌一樣聽 6 和 J，卻少了底對。先確認兩手都會走到這裡。小盲 limp，大盲這兩手有時會過牌，有時加到 3.5bb。加注被跟以後，翻牌遇到 6bb，兩手都會跟。',
       '轉牌補到一對 2，大盲拿 92，小盲過牌以後，有約 78% 會打 5bb。換成 93，還有四成多會用一樣的尺寸。這裡從已經打了 5bb、又被推回來的情況開始比較。'
     ],'兩手雙頭順，從翻牌跟注打到轉牌下注',()=>[
       ...faces(nineLow,h=>rate(called,h,'C')).map(([h,v])=>[h+' 跟 6bb',v]),
@@ -83,6 +84,7 @@ const aceCall=dealLesson(two,aceJack,[called,blank,wager,raises[0],raises[1],fiv
   id:'blind-ten-ace-jack-call',title:'一對 7 要棄，A high 卻跟得了全下？',
   tags:[...tags,'AJo','A7o','卡順','阻擋效應'],
   focusByNode:{[blank]:'76s',[raises[0]]:'76s',[raises[1]]:'76s'},
+  holding:'AcJh',
   intro:'30bb 盲戰。小盲 limp，你拿 A☘️J❤️ 在大盲加到 3.5bb，小盲跟。翻牌 T❤️8🔷7☘️，小盲先打 6bb，你跟。轉牌 2♠️，小盲過牌，你在 20bb 的底池只打 2bb，小盲全下 20.5bb。',
   question:'你的牌還是 A high。假設你拿的是 A🔷7❤️，已經有一對 7。看到小盲全下，哪一手比較想跟？',
   feedback:'這兩手面對小盲的過牌，都是過牌和下注混合。先看已經打了 2bb 的情況，再把同一手牌放到打 5bb 被推回來的局面。只差 3bb，跟注門檻和對手拿來推的牌都會變。',

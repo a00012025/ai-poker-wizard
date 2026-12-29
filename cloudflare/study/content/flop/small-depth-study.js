@@ -1,5 +1,5 @@
 import nodes from '../../data.js';
-import {caller,opening,sample} from './short-report-study.js';
+import {caller,opening,sample,reportExample} from './short-report-study.js';
 
 export const small=(depth,family,role='oop',spread='matched')=>({
   depth,pot:'SRP',opener:'SB',defender:'BB',role,family,spread
@@ -18,7 +18,7 @@ export function smallLesson(slug,matchup,focus,{depths=[],extra=[],seat='SB',tag
     id:'small-depth-'+slug,matchup,focus,
     tags:['Chip EV','SRP','SB','BB',...lines.map(m=>m.depth+'bb'),...tags],
     nodeIds:[...path,...extra],
-    ...(seat==='SB'?{replayFrom:opening(matchup)}:{}),...body
+    ...(seat==='SB'?{replayFrom:opening(matchup)}:{}),...reportExample(matchup,body)
   };
 }
 

@@ -65,13 +65,13 @@ export const outOfPosition={
     ],comparison:firstBets('同樣是 BB 3bet，三張中低牌面的第一個動作',lowBoards,
       '以 BB 尚未行動時的範圍計算。尺寸欄是相對底池的下注比例，超過四成包含全下。'),
     range:grid('BB 拿 QQ、AA 或 98s，分別喜歡多大的尺寸？','QQ',lowBoards,1)},
-    {title:'拿 QQ 打 4.5bb，會希望 BTN 跟注還是全下？',paragraphs:[
-      '先看 BTN 的一對。A7o 現在領先 AK，轉牌掉 A 還能中兩對，掉 K 卻會被反超。88 除了領先兩張高牌，還有雙頭順，碰到更大的超對也有機會反超。面對 4.5bb，這兩手都有九成以上直接推，99 更是每次都推。大盲拿 QQ，這些比自己弱的牌就願意打光。',
+    {title:'拿 QQ 打 4.5bb，會希望 BTN 跟注還是全下？',explains:['postrange-draw'],paragraphs:[
+      '先看 BTN 的一對。A7o 現在領先 AK，轉牌掉 A 還能中兩對，掉 K 卻會被反超。88 除了領先兩張高牌，還有雙頭順，碰到更大的超對也有機會反超。面對 4.5bb，這兩手都有九成以上直接推，99 更是每次都推。Q8s 雖然沒中對，卻有雙頭順和兩張高牌，Q☘️8☘️ 還能聽花。四組平均也有約 81% 全下。大盲拿 QQ，這些比自己弱的牌就願意打光。',
       '反過來看，BTN 拿 55 大多跟注，拿最大順 98s 每次都跟。扣掉大盲手上的 Q❤️Q🔷，這手 QQ 對 BTN 的全下範圍有 63.5% equity，對跟注範圍反而只有 52.8%。對手只跟，轉牌照樣要考慮他有順子。',
       '再看 KQo，面對 4.5bb 就棄了約 64%。大盲拿 QQ，讓 KQ 棄牌就不用擔心轉牌發出剩下三張 K 的其中一張。換成 AA，KQ 中了 K 反而可能再跟一次。拿 98s 還各擋掉一張 9 和 8，99、88 各從六組減到三組。少了這些會主動打光的牌，更值得留住有機會在轉牌中一對的高牌。',
     ],range:grid('7🔷6☘️5☘️，BTN 面對 BB 下注 4.5bb','A7o',{'BTN 回應':vsLow},1),
     comparison:comparison('BB 打 4.5bb，哪些比 QQ 弱的牌願意打光？',['BTN','棄牌','跟注','加到 13.4bb','全下'],
-      ()=>['KQo','A7o','88','99','55','98s'].map(hand=>[hand,nodes[vsLow].hands[hand].freq]),
+      ()=>['KQo','Q8s','A7o','88','99','55','98s'].map(hand=>[hand,nodes[vsLow].hands[hand].freq]),
       '每列看 BTN 拿到這手牌時的選擇，還沒指定大盲的底牌。BB 打 1.8bb、8.95bb 或更大的尺寸，這裡沒有對應的回應資料，不能套用這張表。',
       {columnColors:['fold','call','raise','jam']})},
     {title:'哪一手選錯尺寸比較嚴重？',paragraphs:[

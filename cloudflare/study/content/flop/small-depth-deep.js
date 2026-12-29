@@ -18,6 +18,7 @@ export const smallDeepLessons=[
   smallLesson('density',high,'AQo',{
     title:'小盲的 AK 少了三分之一，怎麼還是一樣常撞到頂兩對？',
     seat:'BB',depths:[60,80],tags:['頂兩對','單缺口','limp','順子'],
+    lead:{board:'AhKdJc',hero:'BB',afterCheck:true},holding:'AsQc',
     intro:'100bb，輪到 SB 第一個入池，他開到 4bb。BB 拿 A♠️Q☘️ 跟注，底池 9bb，翻牌 A❤️K🔷J☘️。頂對 Q 踢腳，來一張 T 還能成最大順。現在小盲過牌。假如大盲想拿 AQ 收費，會怕哪些牌？',
     question:'先從最容易想到的 AK 開始。假設雙方翻前都換成 60bb，開池大小不變，小盲拿到頂兩對的機會會差多少？',
     feedback:'翻牌扣完兩張大牌，60bb 小盲有 3.705 組 AK，100bb 只剩 2.29 組。不過把對面所有可能的牌一起攤開，兩次拿到 AK 的機會都在 2.1% 左右。要看懂這個差別，得先把過牌前的範圍還原。',
@@ -71,7 +72,8 @@ export const smallDeepLessons=[
   smallLesson('jacks',jack,'TT',{
     title:'小盲在 J62 常打小注，換成 T62 就少了一半',
     seat:'BB',depths:[100],tags:['J high','T high','暗三條','卡順'],
-    intro:'60bb，SB 開到 4bb，BB 拿 T♠️T☘️ 跟注。底池 9bb，後手 56bb。翻牌 J❤️6🔷2☘️，小盲下注。現在只出了一張比手上的對子大的公共牌。要是翻牌改成 T❤️6🔷2☘️，自己中了最大的暗三條，小盲還會一樣常打嗎？',
+    lead:{board:'Jh6d2c',hero:'BB'},holding:'TsTc',
+    intro:'60bb，SB 開到 4bb，BB 拿 T♠️T☘️ 跟注。底池 9bb，後手 56bb。翻牌 J❤️6🔷2☘️，現在輪到小盲。桌上只有一張牌比手上的對子大。要是翻牌改成 T❤️6🔷2☘️，自己中了最大的暗三條，小盲還會一樣常打嗎？',
     question:'J 和 T 只差一個點數。把頂對、兩對跟暗三條分開算，會不會發現小盲在 J62 有特別多好牌？',
     feedback:'60bb 小盲在 J62、T62 上的頂對各占 13.48% 和 13.64%。再往兩對以上找，差距也小得多。試著從大盲平跟的牌裡，挑幾手看到 T 特別高興的來看。',
     sections:[
@@ -120,6 +122,7 @@ export const smallDeepLessons=[
   smallLesson('flush',flush,'98s',{
     title:'9❤️8❤️ 翻到同花順，小盲怎麼反而少打一半？',
     depths:[100],tags:['同花面','同花順','阻擋','小注'],
+    lead:{board:'7h6h2h',hero:'SB'},holding:'9h8h',
     intro:'60bb，小盲拿 9❤️8❤️ 開到 4bb，大盲跟注。底池 9bb，翻牌 7❤️6❤️2❤️。已經有同花，下一張來 5❤️ 或 T❤️，還能成同花順。假設直接把翻牌的 2❤️ 換成 T❤️，現在手上的牌幾乎沒有人能追過。',
     question:'翻到 T❤️7❤️6❤️，既然手上這麼強，小盲的整個範圍也有更多同花可以下注嗎？',
     feedback:'小盲在 762 三張紅心打 60.11%，換成 T76 只打 28.87%。手上這組牌剛好進步，其他拿著 T❤️ 開池的牌卻全都消失了。先從這手 98s 看兩個很漂亮的例外。',
@@ -175,6 +178,7 @@ export const smallDeepLessons=[
   smallLesson('check',low,'87s',{
     title:'654 上小盲過牌超過 97%，能先排除哪些牌？',
     seat:'BB',depths:[60],tags:['三連','過牌','超對','第一筆下注'],
+    lead:{board:'6h5d4c',hero:'BB',afterCheck:true},holding:'8s7s',
     intro:'100bb，小盲開到 4bb，大盲拿 8♠️7♠️ 跟注。底池 9bb，兩家都還有 96bb。翻牌 6❤️5🔷4☘️，中了最大順。小盲過牌。這張翻牌上，小盲拿超對還願意跟多大的下注？',
     question:'兩家各少四十個大盲，小盲同樣開到 4bb，大盲同樣跟注。再翻出這三張牌，看到過牌以後，兩次能得到的資訊一樣多嗎？',
     feedback:'60bb 小盲在這張翻牌約有 21.1% 自己先打。100bb 只剩 2.66%。要是每次過牌就把小盲的超對都排除掉，能不能湊出這麼多過牌？',

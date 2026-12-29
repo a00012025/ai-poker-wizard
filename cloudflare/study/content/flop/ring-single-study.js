@@ -12,9 +12,10 @@ export const spot=(depth,opener,defender,family,role='oop',spread)=>({
 });
 
 export function lesson(slug,m,flat,open,tags,{decisions,lead,...body}){
+  const afterCheck=m.role==='ip'&&lead?.hero!==reportFor(caller(m)).oop.actor;
   const focusByNode={[caller(m)]:flat,[opening(m)]:open,...decisions};
   return {
-    id:'ring-single-'+slug,matchup:m,flopLead:flopLead(m,lead),focus:flat,
+    id:'ring-single-'+slug,matchup:m,flopLead:flopLead(m,{afterCheck,...lead}),focus:flat,
     focusByNode,nodeIds:Object.keys(focusByNode),
     tags:['Chip EV','SRP',m.depth+'bb',m.opener,m.defender,...tags],...body
   };

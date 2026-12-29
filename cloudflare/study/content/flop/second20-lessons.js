@@ -1,3 +1,4 @@
+import {reportExample} from './short-report-study.js';
 import nodes from '../../data.js';
 import reports from '../../matchups.json' with {type:'json'};
 import {lookup} from '../../matchups.js';
@@ -42,7 +43,7 @@ function lesson(slug,matchup,focus,{tags,extra,...body}){
   return {
     id:'second20-'+slug,matchup,focus,
     tags:['Chip EV','20bb','3bet',second,matchup.defender,...tags],
-    nodeIds:[...both(matchup.defender,second),...extra],...body
+    nodeIds:[...both(matchup.defender,second),...extra],...reportExample(matchup,body)
   };
 }
 
@@ -51,6 +52,7 @@ export const second20Lessons=[
     title:'換 UTG+1 開得更寬，怎麼反而少了頂對加同花聽牌？',
     tags:[first,'HJ','聽花面','領打','suited broadway'],
     extra:[...both('LJ',first),...both('HJ',first),...both('HJ',second),...openers.map(opening)],
+    lead:{board:'Ad7h6h',hero:'UTG+1'},
     intro:'20bb，UTG 棄牌，UTG+1 開到 2bb，LJ 加到 5bb，其餘人棄牌，UTG+1 跟。翻牌 A🔷7❤️6❤️。換成 UTG 開到 2bb，UTG+1 棄牌，還是由 LJ 3bet 到 5bb，UTG 跟注。同一張翻牌，UTG 和 UTG+1 誰比較常領打？',
     question:'UTG+1 多開的 A，到了這個翻牌能多中幾組頂對？',
     feedback:'先挑不同花 A9 來看。UTG+1 確實比 UTG 更常開這手牌，碰到 5bb 卻一樣都棄牌。反倒是原本兩家都一定會開的 AJs 和 ATs，有不少組合在下一步分開走了。',
@@ -145,6 +147,7 @@ export const second20Lessons=[
     tags:[first,'LJ','HJ','BTN','SB','BB','三連','小對子'],
     extra:[opening(first),opening(second),...both('LJ'),caller('BTN'),caller('SB'),caller('BB'),
       ...both('HJ',first),...both('HJ',second)],
+    lead:{board:'Jh8d5c',hero:'UTG+1'},
     intro:'20bb，UTG+1 拿 55 開到 2bb，CO 加到 5bb，後面都棄牌。UTG+1 跟，翻牌 J❤️8🔷5☘️。如果中間那張改成 6🔷，UTG+1 多了一批暗三條。過牌給 CO，怎麼反而更常看到對方下注？',
     question:'想到口袋對翻出一張 5，腦中先放三組 55，會多算多少？',
     feedback:'剩下三種花色搭配沒錯。可是 55 只有約一半會開，後面那個 100% 跟注，是已經開池以後才做的決定。這個翻牌上 55 真正留下來的權重不到一組半。',
@@ -204,6 +207,7 @@ export const second20Lessons=[
   lesson('straights',straights,'JTs',{
     title:'從 987 變 876，最大順子多了，領打反而少了？',
     tags:['CO','三連','順子','兩對','領打'],extra:[...both('CO'),opening(second)],
+    lead:{board:'9h8h7d',hero:'UTG+1'},
     intro:'20bb，UTG+1 開到 2bb，BTN 加到 5bb，兩盲棄牌，UTG+1 跟。先看 9❤️8❤️7🔷，再把 9❤️ 換成 6❤️。哪邊比較適合由 UTG+1 先下注？如果同樣的加注來自 CO 呢？',
     question:'如果兩面都是 UTG+1 才有最大順子，直接選順子較多的那一面領打，會發生什麼事？',
     feedback:'剛好會選反。把幾手翻出兩對以上的牌都算進來，還是會選反。這時候很值得往下看一層，拿到一對的牌能不能一起支撐下注。',
@@ -247,6 +251,7 @@ export const second20Lessons=[
   lesson('hearts',hearts,'AA',{
     title:'SB 在兩面都有 55% 勝率，哪一面卻要過六成？',
     tags:[first,'同花面','高張阻擋','超對'],extra:both('SB',first),replayFrom:reraiser('SB'),
+    lead:{board:'Ah7h6h',hero:'SB'},
     intro:'20bb，UTG+1 開到 2bb，SB 加到 5.5bb，BB 棄牌，UTG+1 跟。底池 13bb，兩家各剩 14.5bb。現在 SB 拿 AA，喜歡翻出 A❤️7❤️6❤️ 中暗三條，還是 7❤️6❤️4❤️ 只有超對？',
     question:'如果 SB 的平均勝率在兩張翻牌只差 0.11%，下注多少會很接近嗎？',
     feedback:'7❤️6❤️4❤️ 幾乎每一手都打，A❤️7❤️6❤️ 卻有六成多過牌。要看出兩張翻牌的差別，可以先把 A❤️ 從桌上拿起來，想想有多少手牌可以把它拿回手裡。',
@@ -295,6 +300,7 @@ export const second20Lessons=[
   lesson('kings',kings,'KK',{
     title:'BB 拿 KK，擋掉一半順子，為什麼整體只打 7%？',
     tags:[first,'雙缺口','大對子','阻擋牌'],extra:both('BB',first),replayFrom:reraiser('BB'),
+    lead:{board:'AhJdTh',hero:'BB'},holding:'KsKc',
     intro:'20bb，UTG+1 開到 2bb，棄牌到 BB。BB 拿 K♠️K☘️ 加到 6bb，UTG+1 跟。現在底池 13.5bb，手上還有 14bb。翻出 A❤️J🔷T❤️，兩張 K 幫了什麼忙？',
     question:'對手要有 KQ 才有順子，那自己擋掉兩張 K，是不是就可以放心打小了？',
     feedback:'這兩張 K 的確讓對方的順子少了一半。把牌面換成 A❤️K🔷T❤️，KK 連一組順子都擋不住，BB 整體卻反而多打了將近 55%。先把一手牌的阻擋效應，跟整個範圍有什麼牌可以下注分開看。',

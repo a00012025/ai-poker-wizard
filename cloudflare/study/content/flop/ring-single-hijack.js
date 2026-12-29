@@ -60,6 +60,7 @@ export const beatsFive=lesson('beats-five',shallow,'A5s','A7s',['平跟','兩對
 
 export const queenDraw=lesson('queen-draw',medium,'KQs','A8s',['同花聽牌','過牌範圍','半詐唬'],{
   title:'兩手紅心聽花，被跟時都剩約 32%，為什麼 QJ 比 KQ 更想打？',
+  holding:'KhQh',
   intro:'50bb，UTG 開到 2.3bb，你在 HJ 平跟，其他人都棄牌。翻牌 A🔷9❤️6❤️，UTG 過牌。底池有 7.1bb。你可以拿 K❤️Q❤️，也可以拿 Q❤️J❤️。兩手都差一張紅心。你想打 5bb，試著直接贏下底池。',
   question:'如果對手只有頂對以上和紅心聽牌會跟，哪一手能從他的棄牌多賺一點？讓他把沒中對子的牌先打掉，這個好處還在嗎？',
   feedback:'先讓 UTG 拿 K♠️J☘️。你拿哪種聽花時，最希望他把這手牌丟掉？',

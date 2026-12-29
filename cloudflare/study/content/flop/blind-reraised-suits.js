@@ -17,6 +17,7 @@ export const blindSuited=reraiseLesson('blind-suited',flats[1],'J9s',{
   seat:'SB',also:[flats[0]],extra:['c35-SB','c40-SB'],tags:['多高張','雙頭順','同花順','3bet 跟注'],
   focusByNode:{'br-c35-SB-R3.5':'AKs','br-c40-SB-R3.5':'AKs'},
   title:'都是六組多的 J9，哪一桌更常同時順子聽牌和同花？',
+  lead:{board:'QhTh4d',hero:'SB'},
   intro:'35bb 或 40bb，兩次都棄牌到小盲。小盲開到 3.5bb，大盲加到 9bb，小盲跟。兩次的底池都是 19bb。假設翻牌 Q❤️T❤️4🔷。小盲拿 J9，等一張 K 或 8 就有順子。',
   question:'兩桌的小盲都可能拿 J❤️9❤️。把所有走到這一步的 J9 放在一起，哪一桌的小盲手裡更常是兩張紅心？',
   feedback:'35bb 的小盲跟到 9bb，這些 J9 裡大約十七次才有一次是兩張紅心。換成 40bb，約七次就有一次。這個差距在大盲加注之前就出現了。',

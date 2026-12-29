@@ -36,12 +36,13 @@ const sixes=scene('oop_field','sixes',ace,six,[third(ace),king,third(king)],{
   tags:['80bb','50bb','SRP','UTG','BTN','單 A 彩虹','單 K / Q','口袋對'],
   matchup:utg,replyStudy:{id:third(ace),combo:six},
   focusByNode:{[third(ace)]:'AJs',[third(king)]:'AJs'},
+  holding:'6s6d',
   intro:'80bb，UTG 拿 6♠️6🔷 開到 2.3bb，BTN 平跟，兩個盲位都棄牌。底池 7.1bb。翻牌是 A♠️7🔷2☘️，輪到你先動。假設把這張翻牌換成 K♠️7🔷2❤️，還是兩張比 6 大的牌，還是彩虹面。你比較想在哪一張下注？',
   question:'在 A72 上打三分之一底池，對手拿 KQo 棄牌，66 就不怕轉牌發 K 或 Q 了。光看能讓多少牌棄牌，夠不夠決定要在哪一張多打？',
   feedback:'先把 66 蓋住。整個 UTG 範圍在 A72 約有 57% 權益，K72 約 56%。翻開自己的牌，就會發現整體多出來的那一點優勢，很難直接拿來替 66 做決定。',
   sections:[
     {title:'先看 UTG 有多少牌想主動下注',paragraphs:[
-      '拿 UTG 的開池範圍配上 BTN 的平跟範圍，排除會撞到公共牌或彼此重複的組合，假設都發到攤牌。這樣分到的底池比例就是剛才的權益。實際上還有兩條街會下注，輪到 UTG 時，可以先看有多少手牌願意現在就打。',
+      '先看 UTG 整個開池範圍。把它和 BTN 的平跟範圍逐組配對，扣掉撞牌的組合，再按雙方拿各種牌走到翻牌的頻率加權。如果都發到攤牌，UTG 在 A72 平均分到 57.2% 的底池，在 K72 則是 55.7%。A72 的權益稍高，UTG 也會更常下注嗎？',
       'A72 上，UTG 約一半的牌下注。到 K72，變成大約四手有三手下注。固定 6♠️6🔷 再看一次，差距又拉大了。',
       '這裡把所有尺寸都算進去。接下來固定兩張牌面都有用的 2.35bb，6♠️6🔷 在 A72 約 37% 會選這個尺寸，K72 約 72%。研究工具把 66 的六種花色搭配放在同一格，點開花色才能對到這手牌。'
     ],chart:chart('UTG 先下注的頻率',()=>[
@@ -105,6 +106,7 @@ const kingQueen=scene('ip_field','king-queen',stab,kq,[answer,t87+'-X',j97,t87],
   tags:['30bb','20bb','50bb','80bb','SRP','HJ','BTN','雙缺口','單缺口','卡順'],
   matchup:{depth:30,pot:'SRP',opener:'HJ',defender:'BTN',role:'ip',family:'gap2'},
   replyStudy:{id:answer,combo:kq},focusByNode:{[answer]:'A5s'},
+  holding:'KdQd',
   intro:'30bb，HJ 開到 2.1bb，你在 BTN 平跟，兩個盲位棄牌。翻牌 J❤️9🔷7☘️，底池 6.7bb，HJ 過牌。你拿 K🔷Q🔷，兩張高牌、一個卡順，還有後門花。把 K 換成 A，變成 A🔷Q🔷，少一個卡順，多了 A 高的攤牌價值。',
   question:'這兩手牌都可以免費看轉牌。如果兩張都發完，分到的底池又差不多，該拿哪一手先打？',
   feedback:'先挑一手真的會因為下注而棄牌的牌。你打 33% 底池，對手拿 A☘️5☘️ 棄牌。這手 A5 棄牌的時候，KQ 和 AQ 到底誰比較開心？',

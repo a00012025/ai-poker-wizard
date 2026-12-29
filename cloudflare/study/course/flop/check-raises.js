@@ -65,7 +65,7 @@ const hjBet='hj3-7d6c5c-X-vs-R3p8',hjRaise=hjBet+'-vs-R16p3';
 export const reopen={
   id:'lj-reopened-aces',unit:'core-blinds-ip',sources:['@lj-reopened-aces','@raise-last-six','core-middle-deep-trap'],
   title:'過牌加注後還要打光嗎？從 973 的頂對，到連 A high 都能跟注全下的 765',
-  intro:'30bb，LJ 開到 2.1bb，BB 跟注。9❤️7❤️3🔷，大盲過牌，LJ 往 5.7bb 打 4.75bb，BB 加到 9.75bb。LJ 的 AA 有些只跟，有些再加注。拿 A❤️K❤️ 聽最大同花反而跟注，K❤️Q❤️ 卻常常推。先看大盲願意加注的牌，最後再換位置看他能跟到哪裡。',
+  intro:'30bb，LJ 開到 2.1bb，BB 跟注。9❤️7❤️3🔷，大盲過牌，LJ 往 5.7bb 打 4.75bb，BB 加到 9.75bb。LJ 拿 A❤️A🔷，每次都再加注。換成 A♠️A🔷 卻每次都跟注。拿 A❤️K❤️ 聽最大同花反而跟注，K❤️Q❤️ 卻常常推。先看大盲願意加注的牌，最後再換位置看他能跟到哪裡。',
   nodeIds:[raised,bb,push,smaller],focus:'AA',holding:'AhAd',
   sections:[
     {title:'先把大盲的不同加注尺寸分開',paragraphs:[

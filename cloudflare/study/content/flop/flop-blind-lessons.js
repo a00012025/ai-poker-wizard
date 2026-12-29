@@ -78,6 +78,7 @@ export const flopBlindLessons=[
     id:'blind-flop-ace',title:'頂對有八成權益，為什麼小盲拿 A3o 還是全過牌？',
     focusByNode:{[aceReply]:'QJo',[heartsReply]:'87s'},
     tags:['limp','隔離加注','頂對','A high','A3o'],
+    holding:'As3c',
     intro:'兩盲各有 30bb。小盲拿 A♠️3☘️ 補到 1bb，大盲加到 3.5bb，小盲跟。翻牌 A🔷6♠️2❤️，底池 8bb。這手牌如果直接發完五張，計入平手能分到約 81.7% 的底池。現在該先打 2bb，還是過牌等他下注？',
     question:'讓小盲自己開到 3.5bb，結果會一樣嗎？',
     feedback:'大盲平跟，底池同樣是 8bb，雙方也一樣剩 26.5bb。這次小盲的 A3o 幾乎都先打。要了解那筆 2bb 差在哪裡，可以先從兩人手上的 A，追到那些根本沒中對的牌。',
@@ -127,6 +128,7 @@ export const flopBlindLessons=[
   lesson('iso',spades,rainbow,'oop','As2c',{
     id:'blind-flop-spade',title:'底對多聽了最大同花，怎麼反而少打？',
     tags:['limp','隔離加注','同花面','阻擋效應','A2o'],
+    holding:'As2c',
     intro:'30bb，小盲先補盲，再跟注大盲加到 3.5bb 的隔離加注。翻牌 K♠️7♠️2♠️，底池 8bb。小盲有 A♠️2☘️，最弱的一對，卻握著最想拿到的那張黑桃。這手和 A❤️2☘️ 相比，哪一手更想打 2bb？',
     question:'如果把底對換成中對，拿 A7o 也會一樣嗎？',
     feedback:'兩種對子都是拿著紅心 A 比較常打。先看整體，小盲在這張同花面其實比在彩虹面主動得多。等看清楚哪些牌讓他有空間先打，再來選哪幾組可以留下來過牌。',
@@ -167,6 +169,7 @@ export const flopBlindLessons=[
   lesson('iso',nine,jack,'ip','TsTc',{
     id:'blind-flop-tens',title:'大盲整體少打，TT 為什麼反而要打大？',
     tags:['隔離加注','超對','位置','9 高','TT'],
+    holding:'TsTc',
     intro:'兩盲各 30bb，小盲補，大盲拿 T♠️T☘️ 加到 3.5bb，小盲跟。翻牌 9❤️7❤️3🔷，小盲過牌，底池 8bb。大盲這裡有一半以上的牌會 check back，手上這一對 T 卻幾乎每次都打到 6bb 以上。',
     question:'同一條線翻出 J🔷5❤️3❤️，TT 和 KQo 哪一手會多打？',
     feedback:'兩張翻牌都有兩張紅心。到了 J high 面，像 KQo 這樣的兩張高牌有更多機會下注，偏偏 TT 反而大多過牌。先從這手牌是怎麼走到大盲手上開始看。',
@@ -208,6 +211,7 @@ export const flopBlindLessons=[
   lesson('iso',eights,queens,'oop','9c8c',{
     id:'blind-flop-pair',title:'拿到同一手三條，勝率都是 91.7%，下注卻差了近七成',
     tags:['limp','疊牌面','三條','踢腳','98s'],
+    holding:'9c8c',
     intro:'兩盲各 30bb。小盲 9☘️8☘️ 補到 1bb，大盲加到 3.5bb，小盲跟。翻牌 J❤️8❤️8🔷，小盲八成多會打 2bb。如果翻前大盲直接過牌看翻牌，這手三條只打約一成四。兩次的攤牌勝率四捨五入後竟然都在 91.7%。',
     question:'大盲會拿 K8o 加注嗎？還有哪些 8 的踢腳比我們好？',
     feedback:'A8、K8、Q8、T8 都壓著我們，J8 更是葫蘆。數完大踢腳，還要找出另一批踢腳比較小的 87、86。知道自己的牌很強還不夠，還要知道整個範圍裡，有多少手可以陪它一起先下注。',
@@ -249,6 +253,7 @@ export const flopBlindLessons=[
   lesson('iso',ten,gap,'oop','Jc9s',{
     id:'blind-flop-straight',title:'J9 和 T8 對調，為什麼兩對打大，最大順卻過牌？',
     tags:['隔離加注','順子','兩對','缺口','J9o'],
+    holding:'Jc9s',
     intro:'30bb，小盲拿 J☘️9♠️ limp，大盲加到 3.5bb，小盲跟。翻牌 T❤️8🔷7☘️，底池 8bb。現在拿著最大順子，約九成過牌。換成 T🔷8❤️，手上只有最大的兩對，卻有將近七成直接打 6bb。',
     question:'讓 J 跟 9 掉在桌上，這兩手牌也會交換打法嗎？',
     feedback:'改發 J❤️9🔷7☘️，兩手牌的強弱剛好對調。這兩張翻牌，大盲都能有小盲沒有的暗三條。要知道小盲為什麼仍然敢打 75% 底池，得再往上數到順子。',
@@ -289,6 +294,7 @@ export const flopBlindLessons=[
   lesson('c30-SB',low,null,'oop','TsTh',{
     id:'blind-flop-jam',title:'翻牌推三倍池，為什麼有 TT 和 K8，卻不推最大順？',
     tags:['三連','超池','全下','梅花','TT'],
+    holding:'TsTh',
     intro:'30bb，小盲拿 T♠️T❤️ 開到 3.5bb，大盲跟。翻牌 7🔷6☘️5☘️，底池 8bb，還有 26.5bb。這手超對有四分之三直接推。換成 9☘️8☘️，已經是最大順，還帶著同花聽牌，這個尺寸一次都沒用。',
     question:'如果擔心大盲已經有順子，K8o 又怎麼敢推？',
     feedback:'先把兩盲可能拿到的三種順子找出來。接著每次只換一張底牌，看多拿一張梅花，究竟會把對手哪些牌拿走。',
@@ -333,6 +339,7 @@ export const flopBlindLessons=[
     id:'blind-flop-kings',title:'KKK 上拿葫蘆大多過牌，只有三條的 AQ 卻每次都打？',
     focusByNode:Object.fromEntries(kingReplies.map(id=>[id,'QJo'])),
     tags:['三條面','葫蘆','阻擋效應','隔離加注','AA'],
+    holding:'AhAd',
     intro:'30bb，小盲補，大盲拿 A❤️A🔷 加到 3.5bb，小盲跟。翻牌 K❤️K🔷K☘️，小盲過牌。現在底池 8bb，大盲有 K 帶 A 的葫蘆。只怕對手有最後一張 K♠️，卻有約 85% check back。',
     question:'如果對手拿 KQo，和拿一手小 A，哪一種牌比較怕你下注？',
     feedback:'一邊是四條，另一邊只有公共牌的三條。這兩個極端之間還剩下什麼牌，才是這手 AA 想不想下注的關鍵。把大盲底牌換成 A♠️Q☘️，可以看到另一種答案。',

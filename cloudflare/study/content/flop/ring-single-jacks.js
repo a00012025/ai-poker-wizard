@@ -12,6 +12,7 @@ const testBet=h=>lastBet(utg,'BB',red,h,4,r=>r.category>=2||hearts(r)||pair('J',
 
 export const topSet=lesson('three-sets',utg,'J9o','JJ',['暗三條','阻擋效應','價值下注'],{
   title:'J95 打 4bb，為什麼暗三條 9 比暗三條 J 容易拿到價值？',
+  holding:'JsJc',
   intro:'50bb，UTG 開到 2.3bb，大盲跟注。翻牌 J❤️9🔷5❤️，大盲過牌。底池有 6.1bb，後手 47.7bb。你有三手暗三條可以比較，J♠️J☘️、9♠️9☘️ 和 5♠️5☘️。如果打 4bb，最希望大盲拿什麼牌跟？',
   question:'拿 99 會遇到更大暗三條，拿 JJ 卻完全不用擔心。可是兩手牌有機會從頂對拿到的價值，真的差不多嗎？',
   feedback:'先固定你要打的尺寸，再把對手願意跟的牌一組組放進來。只有一張 J 能留給大盲的時候，一大批跟注會一起消失。',
@@ -57,7 +58,9 @@ const suited=['QsTs','QdTd'];
 const testDraw=h=>lastBet(second,'BB',rainbow,h,4,r=>r.category>=1);
 
 export const aceDiamond=lesson('ace-diamond',second,'KJs','QTs',['雙頭順','後門花','第二槍'],{
+  lead:{afterCheck:false},
   title:'J95 拿 QT 打 4bb，翻牌差不到 0.02bb，哪種花色更有理由打第二槍？',
+  holding:'QsTs',
   intro:'50bb，UTG+1 開到 2.3bb，大盲跟注。翻出 J❤️9🔷5☘️，底池 6.1bb。你有雙頭順，等 K 或 8。拿 Q♠️T♠️ 沒有後門花，拿 Q🔷T🔷 卻多了一個打第二槍的機會。',
   question:'想先打 4bb。若對手只要有一對就跟，兩手光靠翻牌這一注能多賺多少？如果大盲真的有一對 J，轉牌 A🔷 讓哪些下注理由變強，又讓哪些變弱？',
   feedback:'先假裝只有一注可以打。再發 A🔷，把翻牌跟注的一對 J 分開看。哪些升成兩對，哪些仍是一對，哪些多了聽花？',
@@ -101,6 +104,7 @@ const paid=h=>lastBet(hj,'BB',ten,h,4,r=>r.category>=1||hearts(r));
 
 export const doubleDraw=lesson('two-ends',hj,'66','54s',['雙頭順','卡順','同花順'],{
   title:'T63 同樣聽紅心，54 被跟時更強，87 從哪裡補回差距？',
+  holding:'5h4h',
   intro:'50bb，HJ 對大盲。你開到 2.3bb，他跟注。翻出 T🔷6❤️3❤️，大盲過牌，底池 6.1bb。試想你準備拿紅心聽牌打 4bb。拿 5❤️4❤️ 可以等 2 或 7，拿 8❤️7❤️ 卻只等一個點數成順。',
   question:'對手只要有一對就跟，你希望自己拿 54 還是 87？如果他拿兩張更大的紅心跟注，轉牌來 9❤️，還會選同一手嗎？',
   feedback:'先數你在翻牌能補順的兩端。最後把 9❤️ 放上桌，再看看自己能補同花順的兩端，哪張被對手拿走了。',

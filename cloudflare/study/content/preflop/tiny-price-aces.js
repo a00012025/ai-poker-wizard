@@ -15,6 +15,7 @@ const withAce=['AKo','AQo','AJo','ATo'];
 
 const premium=tiny('nine-aces','AcAd',all,['AKo','ATo','KJo','QJo'],{
   title:'只開到 2bb 的 AA，遇到大盲推反而比遇到 BTN 推少賺？',
+  replayFrom:blinds[0].reply,
   intro:'9bb，UTG 棄牌。你在 UTG+1 拿 A☘️A🔷，只開到 2bb。LJ 到小盲五家都棄牌，大盲推。你馬上跟。下一桌照樣打，這次 BTN 推，兩個盲位都棄牌。你覺得 AA 比較想碰到誰？',
   question:'明明兩桌都只補 7bb，大盲推的牌也比較多，怎麼 AA 跟大盲的 EV 還少了 0.723bb？',
   feedback:'對大盲，AA 分到的比例更高，能分的底池卻少了 1bb。先算為什麼會少這 1bb，再回頭看你拿到 AA 時，究竟有幾組會先開到 2bb。',

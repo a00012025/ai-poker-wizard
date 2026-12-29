@@ -200,7 +200,8 @@ export const familyLessons=Object.keys(families).map(family=>{
   const [story,other,metric,subtitle,first,second,rule,transfer,resolution]=guide[family];
   const [board,combo,title]=familyOpenings[family];
   const g=groups[family],ref=groups[other];
-  const {question,heading,depth,nodeIds,sections}=familyLines[family];
+  const spectrum='c30-BTN-'+board;
+  const {question,heading,depth,nodeIds=[spectrum+'-X'],sections}=familyLines[family];
   const a=g[metric], b=ref[metric];
   const gap=Math.abs(a-b);
   const target=metric==='small'?'打小注':'延續下注';
@@ -213,8 +214,7 @@ export const familyLessons=Object.keys(families).map(family=>{
     '30bb 時，組內最高和最低下注頻率相差不到 0.1%。要理解手牌之間的差異，下一步得看下注尺寸。':
     `回到 30bb，這 ${g.n} 類翻牌裡，${face(g.min.board)} 只打 ${g.min.bet}%，${face(g.max.board)} 則打 ${g.max.bet}%。`;
   return {
-    spectrum:'c30-BTN-'+board,
-    focus:handClass(combo),question,nodeIds,
+    spectrum,holding:combo,focus:handClass(combo),question,nodeIds,
     family,id:'family-'+family,title,tags:['Chip EV','30bb','BTN vs BB',names[family]],
     intro:`8 人桌對稱碼量 30bb，BTN 開到 2.1bb，只有 BB 跟注。翻牌 ${face(board)}，BB 過牌。你在 BTN 拿 ${face(combo)}。${story}`,
     feedback:`${diff}${metric==='small'?'小注指不超過 40% 底池，分母包含過牌和所有下注。':''}下圖比較 BB 過牌後 BTN 的整體策略。「${names[family]}」這一組包含 ${g.n} 類翻牌，按組合數加權。手牌權益則從 BB 還沒行動時算起。`,

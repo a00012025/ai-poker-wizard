@@ -1,3 +1,4 @@
+import {reportExample} from './short-report-study.js';
 import nodes from '../../data.js';
 import {reportFor} from '../../links.js';
 import {distribution} from '../../report-outliers.js';
@@ -64,5 +65,5 @@ export function deepLesson(slug,matchup,focus,{tags,extra=[],...body}){
   const {pot,opener,defender}=matchup;
   const first=caller(matchup);
   return {id:'deep-'+slug,matchup,focus,tags:['Chip EV','80bb',pot,opener,defender,...tags],
-    nodeIds:[first,nodes[first].parent,...extra],...body};
+    nodeIds:[first,nodes[first].parent,...extra],...reportExample(matchup,body)};
 }

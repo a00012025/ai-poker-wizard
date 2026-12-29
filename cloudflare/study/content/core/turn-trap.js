@@ -19,7 +19,7 @@ const trap=dealLesson(button,'KhJd',lines.slice(1),{
   id:'core-turn-raise-trap',topic:'turn_xrc',title:'一對想推，兩對怎麼反而只跟？',
   tags:['Chip EV','30bb','BTN','BB','LJ','過牌加注','兩對','慢打'],
   aim:'先算大盲過牌後還剩幾組 KJ 和 K9，再看 BTN 拿哪些牌跟注全下',
-  intro:'30bb，BTN 開到 2.1bb，大盲跟。翻牌 K♠️7🔷2❤️，你在大盲過牌。BTN 打 1.15bb，你加到 3.8bb，他跟。',
+  intro:'30bb，BTN 開到 2.1bb，大盲跟。翻牌 K♠️7🔷2❤️，你在大盲過牌。BTN 打 1.15bb，你加到 3.8bb，他跟。轉牌 9☘️，底池 13.3bb，兩家各剩 24.1bb。先看你拿 K❤️J🔷 的頂對，再把 J🔷 換成 9🔷，看看中了兩對還想不想繼續打。',
   question:'轉牌是 9☘️。底池 13.3bb，你們都剩 24.1bb。拿 K❤️J🔷，你想不想繼續打？如果把手上的 J 換成 9，現在中了兩對呢？',
   feedback:'先把這兩手牌拆開。拿 KJ，對方的 AQ 要是免費看到一張 A，就有辦法反超。換成 K9，同一張 A 反而可能幫你在河牌多拿一些價值。',
   sections:[

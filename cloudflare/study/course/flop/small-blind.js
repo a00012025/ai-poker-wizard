@@ -63,7 +63,7 @@ export const sbdeep={
   ],
   title:'小盲平跟率差不多，為什麼打深了，CO 的頂對更常被壓制？',
   intro:'CO 拿 A♠️T♠️ 開池，BTN 棄牌，SB 跟注，BB 棄牌。A❤️7🔷2☘️，小盲過牌。35bb 和 100bb，CO 都開約 37%，SB 都跟約 15%。如果只記這兩個數字，很容易把 35bb 那套常常下注的打法一路用到 100bb。先想想小盲拿 AQo 會怎麼打。',
-  ...dealReport({depth:35,pot:'SRP',opener:'CO',defender:'SB'},{hero:'CO',board:'Ah7d2c'}),
+  ...dealReport({depth:35,pot:'SRP',opener:'CO',defender:'SB'},{hero:'CO',board:'Ah7d2c',afterCheck:true}),
   nodeIds:['d40-CO-SB-2','c40-CO','c35-CO','c100-CO'],focus:'ATs',holding:'AsTs',
   sections:[
     {title:'只看 ATo、ATs 和 AQo，平跟的內容就很不一樣',paragraphs:[

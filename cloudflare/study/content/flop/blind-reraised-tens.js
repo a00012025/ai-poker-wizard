@@ -17,6 +17,7 @@ export const blindTens=reraiseLesson('blind-tens',dry,'A9o',{
   seat:'SB',also:[tables[1]],extra:pushed,tags:['單 A 彩虹','單 A 聽花面','擋牌','雙頭順'],
   focusByNode:{'br-c35-SB-R3.5':'TT','br-c40-SB-R3.5':'TT'},
   title:'A98 轉 J，AT 比頂兩對更想看到大盲拿 TT？',
+  lead:{board:'Ah9d8c',hero:'SB'},holding:'Ac9s',
   intro:'35bb，前面六家棄牌。小盲開到 3.5bb，大盲加到 9bb。假設小盲有 A☘️9♠️ 或 A☘️T♠️。跟進去，翻牌 A❤️9🔷8☘️。底池 19bb，後手 26bb。現在一手頂兩對，另一手只有頂對。',
   question:'如果轉牌發 J☘️，大盲剛好是 TT 或 JJ，拿哪一手更有利？先想大盲要等哪一張河牌，再想自己的踢腳能做什麼。',
   feedback:'對 TT，手裡的 T 可以讓對方補順的時候只能平分。對 JJ，有 T 才能追順。可是把這兩手放在一起，AT 和 A9 的權益卻都只有約一半。從小盲翻前的選擇開始看。',

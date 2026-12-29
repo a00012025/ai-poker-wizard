@@ -50,23 +50,43 @@ export function compile(draft,unit){
     ...article,nodeIds:ids.length?ids:undefined};
 }
 
-// A worked hand keeps its exact prices, calculations and source references.
-// The article owns the learning path. Examples have no quiz or next lesson.
+// A flop report may list the caller first even when the lesson is about
+// the opener. Prefer the exact board and action, then Hero's last decision
+// on the preflop line that reached the board (e.g. a call facing a 4bet).
+function reportDecision({flopLead:{hero,board,depth,line},nodeIds}){
+  let last;
+  for(const id of nodeIds){
+    const n=nodes[id];
+    if(n.depth!==depth||n.actor!==hero)continue;
+    const [pre,flop]=n.line;
+    if(n.board){
+      if(n.board===board&&pre===line[0]&&flop===line[1]&&hasSuitDecision(id))return id;
+      continue;
+    }
+    if(pre&&!line[0].startsWith(pre+'-'))continue;
+    if(!last||pre.length>nodes[last].line[0].length)last=id;
+  }
+  return last;
+}
+
+// A generated grid belongs to the replay. The first paragraph can already
+// be comparing another stack, board or player. Authored figures stay in place.
 function caseGrid(l){
   if(l.stageRange||l.openingStudy||l.sections.some(s=>s.range||s.openingGrid))return;
-  const id=l.replayFrom??l.nodeIds?.[0],node=nodes[id];
+  const id=l.flopLead?reportDecision(l):l.replayFrom??l.nodeIds?.[0];
+  const node=nodes[id];
   if(!node||node.board&&!hasSuitDecision(id))return;
-  const key=l.focusByNode?.[id]??l.focus??(l.holding&&handClass(l.holding));
+  const key=l.flopLead&&l.holding?l.holding:l.focusByNode?.[id]??l.focus??l.holding;
   const hand=key?.length===4?handClass(key):key;
   if(!hand||!node.hands[hand]?.reach)return;
-  return {label:node.actor+' 的行動範圍',ids:[id],labels:[node.actor],hand,after:0};
+  const street=l.flopLead&&!node.board?'翻前 · ':'';
+  return {label:street+node.actor+' 的行動範圍',ids:[id],labels:[node.actor],hand};
 }
 
 export function workedHand(l,id=l.id){
   const {question,feedback,transfer,resolution,furtherReading,aim,...proof}=l;
-  const range=caseGrid(l);
-  const sections=proof.sections.map((s,i)=>!i&&range&&s.paragraphs.length?{...s,range}:s);
-  return {...proof,id,mentioned:mentionedHands(l),sourceId:id!==l.id?l.id:undefined,sections,example:true};
+  return {...proof,id,mentioned:mentionedHands(l),sourceId:id!==l.id?l.id:undefined,
+    replayRange:caseGrid(l),example:true};
 }
 
 // A bluff and the response it provokes share a replay. Send the reader back

@@ -107,7 +107,7 @@ export function study(depth,opener,defender,family,hero,turn,opponents,role='ip'
   }
   function lesson(slug,title,tags,intro,question,feedback,sections,transfer,resolution,rule,{lead,...comparisons}={}){
     const l=reraiseLesson(slug,m,focus,{seat,title,...comparisons,tags:[families[family],...tags],intro,question,feedback,sections,transfer,resolution,rule});
-    return {...l,id:'ring-three-'+slug,holding:hero,flopLead:flopLead(m,lead)};
+    return {...l,id:'ring-three-'+slug,holding:hero,flopLead:flopLead(m,{afterCheck:role==='ip',...lead})};
   }
   return {matchup:m,lesson,report,low,checked,pre,blocked,holding,swap,versus,calls,river};
 }

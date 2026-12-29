@@ -28,8 +28,9 @@ export const seatedSeven=[
     id:'seated-turn-button',title:'765 轉出 9☘️，BTN 拿 A high 和頂對，怎麼剛好對調？',
     tags:['Chip EV','30bb','3bet','轉牌','HJ','BTN','ATo','A9o','半詐唬'],
     ...example(draw,behind[1],behind[0],[...first,free,paid,delay],barrel),
+    holding:draw,
     focusByNode:{[flop]:'KQo',[call]:'KQo',[free]:'KQo',[paid]:'T8s',[delay]:'KQo',[barrel]:'AJo'},
-    intro:'30bb，HJ 加到 2.1bb，BTN 加到 6.3bb，HJ 跟。翻牌 7🔷6☘️5☘️，HJ 過牌。讓 BTN 一次過牌，一次打 3.8bb 被跟。轉牌都來 9☘️，HJ 再過。現在 BTN 可以打 25% 底池，也可以免費看河牌。',
+    intro:'30bb，HJ 開到 2.1bb，BTN 拿 A🔷T☘️ 加到 6.3bb，HJ 跟。翻牌 7🔷6☘️5☘️，HJ 過牌，BTN 打 3.8bb 被跟。轉牌 9☘️，HJ 再過。BTN 拿這手 AT 有 93.4% 會再打 5.7bb。把翻牌改成雙方過牌，同樣轉 9☘️，HJ 再過，BTN 卻有 94.3% 會過牌。兩次都還有機會補成順子或同花，為什麼一次想下注，另一次想免費看河牌？',
     question:'手上有 A🔷T☘️ 和 A❤️9🔷 兩個選擇。先替兩條翻牌路線各挑一手來打。若挑的是頂對，能不能說出一手原本會被它打走、現在卻不在對方手上的牌？',
     feedback:'翻牌雙過，BTN 拿 A❤️9🔷 打 25% 底池超過八成。翻牌已打過，被選中開第二槍的卻是 A🔷T☘️。回到 HJ 手裡的一組 K high，就能看到兩手牌為什麼想要不同的結果。',
     sections:[
@@ -92,6 +93,7 @@ export const seatedSeven=[
     tags:['Chip EV','30bb','3bet','轉牌','HJ','BTN','ATs','底池賠率','權益實現'],
     ...example(dry,barrel,free,[...first,paid,...behind,delay]),
     focusByNode:{[flop+'-X']:'KQo',[behind[0]]:'KQo',[behind[1]]:'QQ'},
+    holding:'AdTd',
     intro:'8 人桌 30bb，HJ 拿 A🔷T🔷 開到 2.1bb，BTN 加到 6.3bb，HJ 跟。翻牌 7🔷6☘️5☘️ 過牌，BTN 打 3.8bb，HJ 跟。轉牌 9☘️，HJ 過牌，BTN 再打 5.7bb。',
     question:'跟注 5.7bb 後，底池是 34.1bb。你只要分到約 16.7% 就夠了，手上的 A high 還聽一張 8 成順。跟注會在哪裡出問題？',
     feedback:'HJ 拿這組 AT 每次都棄牌，跟注會少賺約 0.80bb。如果翻牌雙過，同樣的轉牌接近 25% 底池，這組 AT 卻有 97.9% 跟注。先確認兩次發到河牌時，能用哪幾張牌贏過對方最常打的牌。',
