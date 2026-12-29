@@ -23,12 +23,12 @@
 1. 固定全桌 30bb，讀 [UTG](https://ai-poker-wizard.app/study/lesson/approach-open-ace) → [中位](https://ai-poker-wizard.app/study/lesson/approach-open-connectors) → [CO、BTN](https://ai-poker-wizard.app/study/lesson/approach-open-button) → [小盲](https://ai-poker-wizard.app/study/lesson/approach-open-small)。每次先比較 Chip EV、剩 25%、18%、16% 和 15.2%，再換位置。A9o 只是一個例子，關鍵是不同花大牌、同花連張、小對子誰先離開，誰又回來。
 2. 固定位置再換深度。[20bb 的 UTG 和 BTN](https://ai-poker-wizard.app/study/lesson/icm-20-open-by-seat)可能往不同方向調整。[BB 從 20bb 變成 25bb](https://ai-poker-wizard.app/study/lesson/icm-bb-vs-button-depth)後，再看 [CO 兩次都開約 34%](https://ai-poker-wizard.app/study/lesson/icm-cutoff-rebuild)卻換掉哪些牌。最後把 [UTG 的 A9o](https://ai-poker-wizard.app/study/lesson/icm-utg-depth)放回 20、25、30、35、40、50bb 比較。
 3. 接著看[中位的同花連張](https://ai-poker-wizard.app/study/lesson/icm-mid-depth)和[50bb 兩盲反而少棄牌](https://ai-poker-wizard.app/study/lesson/icm-late-depth)。比較的是哪些牌進來、哪些牌換了打法。拿到小盲，再看[剩 160 人和 152 人時的 limp 範圍](https://ai-poker-wizard.app/study/lesson/icm-limp-depth)。
-4. 換成[大盲拿 AKo](https://ai-poker-wizard.app/study/lesson/icm-big-blind-ace-king)，看不同位置的開池者會用什麼牌繼續。換回開池方，分清楚 [BTN 遇到 3bet](https://ai-poker-wizard.app/study/lesson/icm-button-threebet-20)、[面對全下時的 77 與 AJo](https://ai-poker-wizard.app/study/lesson/icm-twenty-call-equity)和 [UTG 的 4bet](https://ai-poker-wizard.app/study/lesson/icm-ace-fourbet)。[50bb 走到 5bet](https://ai-poker-wizard.app/study/lesson/icm-bb-fivebet)時，CO 和 BTN 願意跟注的牌還剩哪些？先扣掉前面已經棄牌、平跟或直接全下的組合。
-5. 回到[泡沫期短碼](https://ai-poker-wizard.app/study#advanced/decisions-icm-short-rfi)。BB 只剩 4bb，跟注後還能留 2bb。跟注最小加注和直接面對全下，是兩個不同的決定。碼量不同時，再確認誰有機會淘汰誰。
+4. 換成[大盲拿 AKo](https://ai-poker-wizard.app/study/lesson/icm-big-blind-ace-king)，看不同位置的開池者會用什麼牌繼續。接著固定[全桌 30bb，比較 UTG 和 HJ 開池](https://ai-poker-wizard.app/study/lesson/icm-early-threebet)。BB 少用 JJ 加注，為什麼 UTG 的 QQ 和 TT 會受相反的影響？再換成[同桌的 LJ 28bb 和 HJ 38bb](https://ai-poker-wizard.app/study/lesson/icm-cover-threebet)，確認 BB 面對誰才擔心出局。換回開池方，分清楚 [BTN 遇到 3bet](https://ai-poker-wizard.app/study/lesson/icm-button-threebet-20)、[面對全下時的 77 與 AJo](https://ai-poker-wizard.app/study/lesson/icm-twenty-call-equity)和 [UTG 的 4bet](https://ai-poker-wizard.app/study/lesson/icm-ace-fourbet)。[50bb 走到 5bet](https://ai-poker-wizard.app/study/lesson/icm-bb-fivebet)時，CO 和 BTN 願意跟注的牌還剩哪些？先扣掉前面已經棄牌、平跟或直接全下的組合。
+5. 回到[泡沫期短碼](https://ai-poker-wizard.app/study#advanced/decisions-icm-short-rfi)。BB 只剩 4bb，跟注後還能留 2bb。跟注最小加注和直接面對全下，是兩個不同的決定。換成 [SB 剩 10bb](https://ai-poker-wizard.app/study/lesson/approach-lojack-small)，看 UTG+1 的 KQo 遇到 4bb 為什麼比遇到 10bb 更常棄牌。
 
 ### 同樣有人平跟，為什麼換一個座位就要重算？
 
-[25bb 做 squeeze](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-price) → [面對全下誰還沒行動](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-behind) → [第三家的冷 4b](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-ten-block) → [平跟方再度面對加注](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-twice) → [做 squeeze 的 BB 遇到全下](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-open-stays) → [已經一推一跟](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-paid-tens)。這六課按誰做決定來讀。再換成 [50bb LJ 的 ATs 和 AJs](https://ai-poker-wizard.app/study/lesson/field-squeeze-ten)，檢查哪一張牌會擋到 BTN 本來要棄的組合。
+[25bb 做 squeeze](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-price) → [面對全下誰還沒行動](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-behind) → [第三家的冷 4b](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-ten-block) → [平跟方再度面對加注](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-twice) → [做 squeeze 的 BB 遇到全下](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-open-stays) → [已經一推一跟](https://ai-poker-wizard.app/study/lesson/squeeze-quarter-paid-tens)。這六課按誰做決定來讀。再換成 [50bb LJ 的 ATs 和 AJs](https://ai-poker-wizard.app/study/lesson/field-squeeze-ten)，檢查哪一張牌會擋到 BTN 本來要棄的組合。如果你是先平跟的那一家，讀[40、50bb 面對 squeeze](https://ai-poker-wizard.app/study/lesson/core-squeeze-last-call)，比較前面還有人沒決定和自己最後行動的差別。
 
 ### 翻牌打大注，轉牌還能接著打嗎？
 
@@ -42,26 +42,26 @@
 
 ## 這次整併的範圍
 
-**依 2026 年 12 月的課程目錄，主課及專題共 522 篇。** 七章主課 39 篇，進階 483 篇。另有 5 篇歷史牌局復盤與 3,008 則可查的牌例，兩者都不計入學習路徑的閱讀量。
+**依 2026 年 12 月的課程目錄，主課及專題共 525 篇。** 七章主課 39 篇，進階 486 篇。另有 5 篇歷史牌局復盤與 3,008 則可查的牌例，兩者都不計入學習路徑的閱讀量。
 
 | 主題 | 主課 | 進階 | 主文合計 | 其中待修 | 另附牌例 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Chip EV 對稱碼量 | 7 | 132 | 139 | 0 | 678 |
+| Chip EV 對稱碼量 | 7 | 133 | 140 | 0 | 678 |
 | Chip EV 非對稱碼量 | 7 | 36 | 43 | 0 | 163 |
-| ICM | 7 | 99 | 106 | 3 | 397 |
+| ICM | 7 | 101 | 108 | 0 | 397 |
 | 決賽桌 | 3 | 31 | 34 | 0 | 239 |
 | PKO | 3 | 52 | 55 | 0 | 279 |
 | 翻牌 | 8 | 66 | 74 | 0 | 961 |
 | 轉牌 | 4 | 62 | 66 | 0 | 291 |
 | 綜合反例 | 0 | 5 | 5 | 0 | 0 |
-| **合計** | **39** | **483** | **522** | **3** | **3,008** |
+| **合計** | **39** | **486** | **525** | **0** | **3,008** |
 
-主文合計含待修的文章。每篇只按主要決策歸入一個主題，例如決賽桌談到賞金時，這裡只算在決賽桌。每則牌例都能連回對應段落。新增牌例時需明確標註適用的段落，或讓該段的範圍圖包含同一個決策。只有牌型相同，編目會報錯。
+「待修」只統計本輪已排入重寫的主文。解庫尚未提供的報表或特定手牌明細另列在[教材待辦](../MTT_STUDY_TODO.md#資料缺口)。每篇只按主要決策歸入一個主題，例如決賽桌談到賞金時，這裡只算在決賽桌。每則牌例都能連回對應段落。新增牌例時需明確標註適用的段落，或讓該段的範圍圖包含同一個決策。只有牌型相同，編目會報錯。
 
 <details>
 <summary>按決策查看 41 組進階專題，各組有幾篇？</summary>
 
-下面只算 483 篇進階文章。點數字就能打開該組。對應的主課算在上表的主課欄，每篇只計一次。
+下面只算 486 篇進階文章。點數字就能打開該組。對應的主課算在上表的主課欄，每篇只計一次。
 
 | 翻前決策 | Chip EV 對稱碼量 | Chip EV 非對稱碼量 | ICM |
 | --- | ---: | ---: | ---: |
@@ -69,8 +69,8 @@
 | 短碼開池 | [8](https://ai-poker-wizard.app/study#advanced/decisions-short-rfi) | [2](https://ai-poker-wizard.app/study#advanced/decisions-chip-short-rfi) | [16](https://ai-poker-wizard.app/study#advanced/decisions-icm-short-rfi) |
 | 面對開池 | [17](https://ai-poker-wizard.app/study#advanced/decisions-open) | [14](https://ai-poker-wizard.app/study#advanced/decisions-chip-open) | [11](https://ai-poker-wizard.app/study#advanced/decisions-icm-open) |
 | 大盲防守 | [9](https://ai-poker-wizard.app/study#advanced/decisions-bb) | [10](https://ai-poker-wizard.app/study#advanced/decisions-chip-bb) | [8](https://ai-poker-wizard.app/study#advanced/decisions-icm-bb) |
-| 面對 3bet | [44](https://ai-poker-wizard.app/study#advanced/decisions-threebet) | [1](https://ai-poker-wizard.app/study#advanced/decisions-chip-threebet) | [20](https://ai-poker-wizard.app/study#advanced/decisions-icm-threebet) |
-| 擠壓與反擊 | [31](https://ai-poker-wizard.app/study#advanced/decisions-squeeze) | [4](https://ai-poker-wizard.app/study#advanced/decisions-chip-squeeze) | [11](https://ai-poker-wizard.app/study#advanced/decisions-icm-squeeze) |
+| 面對 3bet | [44](https://ai-poker-wizard.app/study#advanced/decisions-threebet) | [1](https://ai-poker-wizard.app/study#advanced/decisions-chip-threebet) | [22](https://ai-poker-wizard.app/study#advanced/decisions-icm-threebet) |
+| 擠壓與反擊 | [32](https://ai-poker-wizard.app/study#advanced/decisions-squeeze) | [4](https://ai-poker-wizard.app/study#advanced/decisions-chip-squeeze) | [11](https://ai-poker-wizard.app/study#advanced/decisions-icm-squeeze) |
 | 盲注戰 BvB | [20](https://ai-poker-wizard.app/study#advanced/decisions-bvb-preflop) | [3](https://ai-poker-wizard.app/study#advanced/decisions-chip-bvb-preflop) | [14](https://ai-poker-wizard.app/study#advanced/decisions-icm-bvb-preflop) |
 
 | 主題 | 進階專題 | 篇數 |
@@ -98,7 +98,7 @@
 
 </details>
 
-進階按要解決的問題分組。[翻前 168 篇](https://ai-poker-wizard.app/study#advanced/preflop)、[翻牌 66 篇](https://ai-poker-wizard.app/study#advanced/flop)、[轉牌 62 篇](https://ai-poker-wizard.app/study#advanced/turn)、[ICM 99 篇](https://ai-poker-wizard.app/study#advanced/icm)、[決賽桌 31 篇](https://ai-poker-wizard.app/study#advanced/final)、[PKO 52 篇](https://ai-poker-wizard.app/study#advanced/pko)、[反例 5 篇](https://ai-poker-wizard.app/study#advanced/edges)。
+進階按要解決的問題分組。[翻前 169 篇](https://ai-poker-wizard.app/study#advanced/preflop)、[翻牌 66 篇](https://ai-poker-wizard.app/study#advanced/flop)、[轉牌 62 篇](https://ai-poker-wizard.app/study#advanced/turn)、[ICM 101 篇](https://ai-poker-wizard.app/study#advanced/icm)、[決賽桌 31 篇](https://ai-poker-wizard.app/study#advanced/final)、[PKO 52 篇](https://ai-poker-wizard.app/study#advanced/pko)、[反例 5 篇](https://ai-poker-wizard.app/study#advanced/edges)。
 
 整併前的 [3,022 個網址](https://github.com/a00012025/ai-poker-wizard/tree/3281c694b365e6442bf3eb6f2cc56123b523308b/cloudflare/study/content)都保留了閱讀入口。3,008 則牌例、4 篇先前審過的 ICM 開池專題、5 篇反例、5 篇歷史復盤合計剛好 3,022。舊連結可能直接開到新課，也可能先開單一牌例，從那裡可以回到講解它的課。這個分母只追蹤原文去向，無法代表整個 GTO Wizard 解庫的覆蓋率。
 
@@ -107,13 +107,13 @@
 - 非盲位開池用 no limp 的解。小盲保留 limp、加注和直接全下，分開比較後續回應。全下的跟注和主動全下分開計算。
 - 翻後只講單挑 Chip EV。ICM、決賽桌和 PKO 的專題分析到翻前。當解的下注尺寸、桌外籌碼分布或獎金表不同，正文標明差異，無法把所有變化歸因於剩餘人數。
 - 整批報表只支持對應位置、碼量與行動下的整體趨勢。單一牌面要查精確解。沒有回應、沒有到達該分支和頻率低到顯示 0%，三者要分開。勝率重算、發牌模擬和原解 EV 也要分開讀。
-- 12 月 23 日記錄的 330 份報表已全部查核，**不要從第 123 份重跑**。另查 28 份後，仍有 13 組對抗、26 份整批結果拿不到。[報表清單與查核方式](2026-12-27-mtt-scope.md#報表查核結果)有原始位置和碼量。以單一牌面補課時，不會把那一組整批報表標成已取得。
+- 12 月 23 日記錄的 330 份報表已全部查核，**不要從第 123 份重跑**。另查 28 份後，仍有 13 組對抗、26 份整批結果拿不到。[報表清單與查核方式](2026-12-27-mtt-scope.md#報表查核結果)有原始位置和碼量。這 13 組都有[可直接讀的單牌面解](../MTT_STUDY_TODO.md#缺整批報表時可以先讀哪些牌面)，共 19 組位置與牌面。各自的下注率只能用來解釋那張牌面。
 - [12 月 26 日的 D1～D4、P1～P20 和查重附錄](2026-12-26-mtt-unfinished-articles.md)保留最初題意。[教材待辦](../MTT_STUDY_TODO.md#原選題核對)列出每題現在要讀哪一課，另標出解庫缺口、估算誤差和延伸比較。
 
 ## 維護與驗收
 
 [編輯原則與驗收方式](../MTT_REWRITE_PLAN.md) · [發文、建置和離線重播](../MTT_STUDY.md) · [資訊架構探索](../MTT_IA_TODO.md)
 
-目前的驗證入口是 [課程編排](../../cloudflare/study/course/library.js)與[舊資料目錄](../../cloudflare/study/catalog.js)。每份舊文都有歸屬，課程使用舊網址時，原來那一手從課末另開。
+維護時先核對[課程編排](../../cloudflare/study/course/library.js)與[原牌例目錄](../../cloudflare/study/catalog.js)。每則牌例要能回到主文的特定段落。若主課沿用舊文的網址，原本的單一牌局仍能從課末另開。發布前檢查正文、Markdown 及段落連結，再用手機與桌機寬度逐頁核對範圍圖和切換位置。
 
 本頁沿用 12 月 23 日的路徑，方便既有連結指到最新交接。[1,219 篇時的原始記錄](https://github.com/a00012025/ai-poker-wizard/blob/3281c694b365e6442bf3eb6f2cc56123b523308b/docs/handoffs/2026-12-23-mtt-range-path.md)留存當時的報表、發布和暫停進度。
