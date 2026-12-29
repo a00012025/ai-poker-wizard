@@ -52,6 +52,7 @@ export const dealLessons=[
   dealLesson(checked,'AsAc',[],{
     id:'deal-total',title:'兩家的勝率，為什麼加起來有 108%？',
     tags:['Chip EV','80bb','LJ','SB','4bet','範圍勝率','阻擋效應'],
+    holding:'AsAc',
     intro:'80bb，LJ 拿 A♠️A☘️ 開到 2.3bb。小盲加到 10.3bb，LJ 再加到 22bb，小盲跟。翻牌 A🔷6♠️2❤️，小盲過牌，LJ 在 46bb 打 4.6bb，小盲跟。轉牌 9☘️，小盲又過牌。',
     question:'把雙方每手牌的勝率乘上各自在範圍裡的占比，LJ 有 55.36%，小盲有 53.01%。多出來的 8.37% 是哪裡來的？',
     feedback:'先把 LJ 的兩張 A 翻開。如果小盲的牌表裡也有 A♠️A☘️，這一格還能算進去嗎？',
@@ -93,6 +94,7 @@ export const dealLessons=[
   dealLesson(first,'7h6h',[checked,facing],{
     id:'deal-reversal',title:'9☘️ 剛發出來小盲還領先，為什麼一過牌就落後？',
     tags:['Chip EV','80bb','LJ','SB','4bet','轉牌','76s','過牌跟注'],
+    holding:'7h6h',
     intro:'80bb，LJ 開 2.3bb，小盲拿 7❤️6❤️ 加到 10.3bb，面對 LJ 的 22bb 再加注選擇跟。翻牌 A🔷6♠️2❤️，小盲過牌跟了 4.6bb。轉牌 9☘️，底池 55.2bb，兩邊各剩 53.4bb。',
     question:'小盲有一對 6，對手有很多 AK。如果把手上的牌蓋起來，讓兩邊用走到這裡的整個範圍攤牌，誰有優勢？',
     feedback:'這裡有兩個很接近五五波的時點。第一個是 9☘️ 剛發下來，第二個是小盲已經過牌。先分開看，才能知道優勢是在哪一步換手的。',
@@ -136,6 +138,7 @@ export const dealLessons=[
   dealLesson(shove,'AsQc',[nodes[shove].parent],{
     id:'deal-shove',title:'兩家只分到 98.88%，補回的勝率能讓 AQ 跟注全下嗎？',
     tags:['Chip EV','80bb','CO','BTN','4bet','轉牌','底池賠率','全下'],
+    holding:'AsQc',
     intro:'80bb，CO 開 2.3bb，BTN 拿 A♠️Q☘️ 加到 8bb，再跟了 CO 的 21bb。翻牌 7🔷6☘️5☘️，CO 在 44.5bb 打 11.1bb，BTN 跟。轉牌 9☘️，CO 把剩下的 47.9bb 全部全下。',
     question:'BTN 整個範圍的勝率，配完牌從 51.65% 上升到 52.69%。手上這一組 AQ，跟注前也能多加 1% 嗎？',
     feedback:'把兩張牌翻開，先看有哪些 CO 全下組合可以跟它同時出現。接著看這手牌自己的勝率，最後才把跟注成本放進來。',
@@ -182,6 +185,7 @@ export const dealLessons=[
   dealLesson(bet,'KdQd',[flop,flop+'-X'],{
     id:'deal-cutoff',title:'大盲只過牌 1%，為什麼查不到的牌會占四成？',
     tags:['Chip EV','30bb','BTN','BB','3bet','翻牌','收錄門檻','KQs'],
+    holding:'KdQd',
     intro:'30bb，BTN 開到 2.1bb，大盲拿 K🔷Q🔷 加到 8.2bb，BTN 跟。翻牌 A🔷6♠️2❤️，底池 17.9bb。大盲過牌，BTN 打 4.5bb。',
     question:'點開大盲的逐花色行動表，能找到 44 種底牌。直接照這 44 種牌去估，大盲還有將近 52% 的勝率。這個估計會漏掉多少牌？',
     feedback:'大盲在這張翻牌整體只過牌約 1.08%。把「過牌前有多少」和「過牌後還剩多少」分開，會發現很小的數字到了這裡已經不算小。',
@@ -224,6 +228,7 @@ export const dealLessons=[
   dealLesson(last,'9s9h',[bet,turn],{
     id:'deal-turn',title:'一樣漏掉四成，轉牌的大盲怎麼反而被低估了？',
     tags:['Chip EV','30bb','BTN','BB','3bet','轉牌','收錄門檻','99'],
+    holding:'9s9h',
     intro:'30bb，BTN 拿 9♠️9❤️ 開 2.1bb，跟了大盲的 8.2bb。翻牌 A🔷6♠️2❤️，大盲過牌，BTN 打 4.5bb，大盲跟。轉牌 9☘️，大盲再過牌。底池 26.9bb，後手 17.3bb。',
     question:'BTN 轉到三條。翻開大盲的逐花色行動表，15 種底牌裡連一手 AK 都沒有。這是個只剩空氣和少數陷阱的範圍嗎？',
     feedback:'先追一手 A♠️K♠️。它翻牌過牌時還查得到，跟完注也查得到，轉牌一過牌就從表上消失了。',
@@ -266,6 +271,7 @@ export const dealLessons=[
   dealLesson(wide,'6h6d',[wideCheck],{
     id:'deal-wide',title:'兩邊幾乎五五波，HJ 的三條 6 為什麼還過牌六成？',
     tags:['Chip EV','30bb','HJ','BTN','SRP','翻牌','範圍勝率','中暗三條'],
+    holding:'6h6d',
     intro:'30bb，HJ 拿 6❤️6🔷 開到 2.1bb，BTN 跟注，兩個盲位都棄牌。翻牌 7🔷6☘️5☘️，底池 6.7bb。HJ 拿到中間一組三條，面前有順子、同花聽牌，也有不少大牌還沒中。',
     question:'平均勝率算出來只差不到 1%。實戰有必要先分出誰領先，才能決定這手三條要不要打嗎？',
     feedback:'這裡可以省下算平均的小數點，把時間拿去數兩件事。BTN 有多少牌已經很強？如果 HJ 過牌，BTN 會拿哪些牌自己往底池放錢？',

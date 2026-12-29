@@ -98,6 +98,7 @@ const paused=dealLesson(stopped,aceFive,[short,checkedPrice,cutoffPrices[0],blin
   tags:['Chip EV','50bb','80bb','CO','BB','SRP','轉牌','過牌加注','A5s','75o','76o'],
   focusByNode:{[short]:'75o',[deep]:'75o',[checkedPrice]:'75o',[blindPrices[0]]:'75o'},
   replyStudy:{id:checkedPrice,combo:aceFive},
+  holding:'Ac5c',
   intro:'50bb，CO 拿 A☘️5☘️ 開 2.3bb，大盲跟。翻牌 A♠️7🔷2☘️，大盲過牌，CO 打 2bb。大盲加到 7.55bb，CO 跟。轉牌 4❤️，大盲過牌。底池 21.2bb。',
   question:'這裡打 7bb，會有比自己差的牌願意跟嗎？如果對面拿著一對 7，那張踢腳配 5 或 6 有多大差別？',
   feedback:'大盲拿 7☘️5♠️ 幾乎都跟，換成 7☘️6♠️ 卻約 88% 棄牌。先別急著把這兩手當成大盲整段範圍。加完翻牌又過，他走到這裡的組合很少。',

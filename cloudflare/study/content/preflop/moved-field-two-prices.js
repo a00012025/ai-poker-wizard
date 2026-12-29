@@ -91,14 +91,14 @@ export const kingStack={
   id:'moved-field-king-stack',title:'CO 推 22bb，BTN 拿 KQo 會跟，換 17bb 反而棄？',
   focus:'KQo',holding:'KsQc',tags:[...tags,'KQo','KQs','55'],
   nodeIds:[...large,...small,...cut],
-  intro:'你在 BTN 拿 K♠️Q☘️，有 26bb。前面都棄，CO 直接推 22bb。你後面的小盲 13bb、大盲 18bb。這次誰都蓋不過 CO，你只能跟或棄。',
+  intro:'你在 BTN 拿 K♠️Q☘️，有 26bb。前面都棄，CO 直接推 22bb。你蓋過 CO，但兩盲分別只有 13bb 和 18bb，都跟不滿 22bb，所以你只能跟注或棄牌。',
   question:'你若願意跟，有沒有把握換成另一桌，CO 推 17bb，你也會跟？',
   feedback:'第一桌約 56% 跟，第二桌卻幾乎每次都棄。再換兩張平均同樣是 20bb 的桌子，把 KQo 和 55 一起試過，看看什麼時候跟得少反而賺得少。',
   sections:[
     {title:'先找出自己到底要放幾個大盲',paragraphs:[
       '第二桌 CO 推 17bb，你有 23bb，兩盲 11、26bb。要跟只要 17bb，還可以推 23bb 讓大盲跟滿。KQo 只跟比棄少約 0.049bb，推也差不多。',
       '第三桌 CO 有 32bb，小盲 23bb 是身後最多的，所以 CO 加到 23bb 就能讓後面每個人面對全下。你只有 14bb，大盲 11bb。第四桌 CO 有 16bb，加到 14bb 才能讓小盲打光。你有 12bb，大盲只剩 4bb。',
-      '這兩桌你各跟 14、12bb 就打光，原解 KQo 都幾乎每次跟。第一桌跟棄只差約 0.0005bb，那個 56% 先當作兩種打法都行。'
+      '第三、四桌你各跟 14、12bb 就打光，原解 KQo 都幾乎每次跟。回到第一桌，KQo 有 55.78% 跟注，但跟注只比棄牌多約 0.0005bb，兩種打法的 EV 幾乎相同。'
     ],chart:chart('四桌依實際跟注額排序，KQo 只跟比棄牌多多少 EV？',()=>
       tableRows(id=>gap(id,'KQo','C','F')),
       '第三桌桌上看到的是 23bb，第四桌是 14bb。圖中用的是你放得進去的籌碼。','call','bb')},

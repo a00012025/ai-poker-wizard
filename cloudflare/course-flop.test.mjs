@@ -119,6 +119,7 @@ test('平跟和盲戰兩堂課從該位置留下的確切底牌開始播放',()=
 test('翻牌報表的牌局要播到翻牌，主角的底牌確實沿著翻前行動抵達',async()=>{
   const {compile}=await import('./study/course/compile.js');
   const {range}=await import('./study/content/flop/short-report-study.js');
+  const {replay}=await import('./study/notation.js');
   const {default:reports}=await import('./study/matchups.json',{with:{type:'json'}});
   for(const draft of lessons){
     const {id,holding,nodeIds,flopLead}=compile(draft);
@@ -129,9 +130,13 @@ test('翻牌報表的牌局要播到翻牌，主角的底牌確實沿著翻前�
     }
     const {line,depth,board,hero}=flopLead;
     assert.equal(board.length,6,id);
-    assert.deepEqual(line.slice(1),['',''],id);
+    const oop=replay({...flopLead,line:[line[0]]}).next;
+    assert.equal(replay(flopLead).next,flopLead.actor,id);
+    assert.deepEqual(line.slice(1),[flopLead.actor===oop?'':'X',''],id);
     const report=reports.find(m=>m.line===line[0]&&m.depth===depth);
     assert.ok(report,id);
+    assert.equal(oop,report.oop.actor,id);
+    if(line[1])assert.equal(flopLead.actor,report.ip.actor,id);
     const reverse=holding.slice(2)+holding.slice(0,2);
     assert.ok(range(report,hero,board).some(r=>[holding,reverse].includes(r.combo)),id);
     if(id==='ring-single-value-ace')assert.deepEqual([hero,depth,board,holding],['CO',35,'Ah7d2c','AsTs']);

@@ -14,12 +14,12 @@ const btnAgainstJam='t11601-BTN-BB3-jam';
 const deuces={
   topic:'icm_short_rfi',id:'core-bubble-deuces',title:'CO 40bb，22 什麼時候加到 20bb，什麼時候直接棄牌？',
   aim:'比較兩種開池尺寸能打掉哪些牌、被跟注時的勝率，以及讓弱牌平跟能多賺多少',
-  tags:[...tags,'CO','SB','40bb','10bb'],focus:'22',
+  tags:[...tags,'CO','SB','40bb','10bb'],focus:'22',holding:'2s2h',
   approachStudy:'approach/far/CO/152/22/jam/250',
   pressurePreset:{track:'far',remaining:152,hero:4,villain:5},
   nodeIds:[...co,btnCalls,sbCalls,bbCalls,bbAgainstCo,coCalls],
   focusByNode:{[coCalls]:'AJo',[btnCalls]:'88',[sbCalls]:'88',[bbCalls]:'88',[bbAgainstCo]:'A9o'},
-  intro:'8 人桌，棄牌到 CO。你有 40bb，後面 BTN 20bb、SB 10bb、BB 15bb。拿到 22，想趁著還有一對，直接讓後面三家決定要不要賭上整場比賽。這個想法在千人賽剩 250 人和剩 152 人時，會差多少？',
+  intro:'先看 Chip EV。8 人桌，棄牌到 CO，你拿 2♠️2❤️，有 40bb。後面 BTN 20bb、SB 10bb、BB 15bb。這手每次都開到 20bb，後面三家誰想跟都得打光。換成千人賽剩 250 人和剩 152 人時，22 還能這樣開嗎？',
   question:'如果三家都比自己短，為什麼不能每次拿到 22 都加到 20bb？',
   feedback:'先把開池範圍分成 2bb 跟 20bb。只算籌碼時，22、55、AJo 都常開到 20bb。剩 250 人，這三手都不這樣打了。到了 152 人，有兩手又回來了，另一手卻還是只開 2bb。',
   sections:[

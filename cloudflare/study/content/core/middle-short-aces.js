@@ -17,6 +17,7 @@ export const middleOpener=middleLesson('aces',hj,'A9s',{
   title:'14bb，HJ 在 AKK 上有近八成權益，為什麼常常 check back？',
   aim:'拿 A9s 比較兩張公共牌成對的翻牌，看 87o 和 QJo 蓋牌各自放棄多少權益',
   tags:['A9s','QJo','87o','成對','延續下注','AKK','KK6'],
+  lead:{board:'AhKdKc',hero:'HJ',afterCheck:true},holding:'As9s',
   intro:'8 人桌，大家 14bb。棄牌到 HJ，你拿 A♠️9♠️ 加到 2bb，只有大盲跟。底池 5.5bb，兩家各剩 12bb。翻牌 A❤️K🔷K☘️，大盲過牌。現在你打個小注，希望他拿什麼牌跟？拿什麼牌棄牌？',
   question:'把 A❤️ 換成 6❤️，變成 K🔷K☘️6❤️。明明從兩對變成只有公共牌那對 K，為什麼這次打一注的理由反而變多了？',
   feedback:'先從對手拿 87 開始想。他現在蓋牌，跟他免費看到下一張牌，對你的差別有多大？',

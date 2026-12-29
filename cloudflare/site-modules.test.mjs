@@ -297,7 +297,14 @@ test('an unreadable preflop or board gzip member affects only its slice, never a
 test('multipart and self-contained Workers agree on public responses and UTF-8 bytes',async t=>{
   const {open}=await install(t);
   const source=await bundleSite(parts);
-  const {default:single}=await import('data:text/javascript;base64,'+source.toString('base64'));
+  // Load the exact preview bytes once. Turning the entire textbook into a
+  // base64 module URL also keeps its encoded and decoded copies in the heap.
+  const preview='study-preview:bundle';
+  const hook=registerHooks({load(url,ctx,next){
+    return url===preview?{format:'module',source,shortCircuit:true}:next(url,ctx);
+  }});
+  t.after(()=>hook.deregister());
+  const {default:single}=await import(preview);
   for(const path of ['/','/privacy','/support','/logo.png','/favicon-48.png','/robots.txt','/sitemap.xml','/study','/study/lesson/core-rfi',
     '/study/spot/c30-BTN-Ad6s2h-XB.md','/study/equity/c30-BTN-Ad6s2h-XB/AA/80',
     '/study/topics.json','/study/search.json','/study.md','/llms.txt','/study/unknown',

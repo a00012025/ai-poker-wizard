@@ -128,6 +128,7 @@ const blindKing=lesson('blind-king','Kd5s',blindKingSpots,['BB','UTG','LJ','15bb
   feedback:'對 UTG，這手從約 93% 跟變成全棄。對 LJ 卻兩次幾乎都跟。先弄清楚你拿不到哪一份賞金，再看把 K 配上更好的踢腳會怎樣。',
   sections:[
     view('兩位開池者都比你深',[
+      '剩 24 人和剩 16 人時，各看兩手牌。一手是 45bb 的 UTG 開池，另一手是前兩家棄牌，換 35bb 的 LJ 開到 2bb。兩手都只有大盲還沒行動。',
       '四次輪到你時底池同樣有 4.5bb。平跟完底池 5.5bb，還有 13bb 能打。若現在就發到河牌，單算籌碼約要 18.18% 權益，但翻牌後是你先行。',
       '你若打光，贏了 UTG 還有 30bb，LJ 還有 20bb。沒有哪一次能拿到對手的賞金。他們兩個卻都能淘汰你。',
     ],'大盲拿 K5o，遇 2bb 平跟的比例',[blindKingSpots[0],blindKingSpots[1],blindKingSpots[2],blindKingSpots[3]],'K5o',frequency('call'),

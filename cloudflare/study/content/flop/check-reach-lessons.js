@@ -3,7 +3,7 @@ import {chart} from '../../lesson-chart.js';
 import {reportFor} from '../../links.js';
 import {riverOutcomes} from '../../runout.js';
 import {spreadRoute} from '../../report-routes.js';
-import {caller,count,range,round} from './short-report-study.js';
+import {caller,count,range,round,reportExample} from './short-report-study.js';
 import {checkdown,hearts,line,opponent,raiser} from './fifty-study.js';
 import {samples} from './check-reach-hands.js';
 
@@ -20,7 +20,7 @@ const rainbow='Th7d7c',twoTone='Th7h7d',lowPair='9h7h7d',highPair='9h9d7h';
 function lesson(slug,m,focus,{tags,...article}){
   return {
     id:'check-reach-'+slug,matchup:{...m,role:'ip'},focus,nodeIds:[caller(m),raiser(m)],
-    tags:['Chip EV','50bb',m.pot,m.opener,m.defender,...tags],...article
+    tags:['Chip EV','50bb',m.pot,m.opener,m.defender,...tags],...reportExample(m,article)
   };
 }
 
@@ -60,6 +60,7 @@ export const checkReachLessons=[
   lesson('aces',aces,'AA',{
     title:'AA 翻到四條，為什麼 AK 反而更常打 8.6bb？',
     tags:['高疊牌面','阻擋牌','四條'],
+    lead:{board:'AhAd4h',hero:'UTG'},holding:'AsAc',
     intro:'50bb，UTG 開到 2.3bb，LJ 3bet 到 6.9bb。UTG 加到 16bb，LJ 跟。翻牌 A❤️A🔷4❤️，底池 34.5bb，兩家各剩 34bb。假設坐在 UTG，拿 A♠️A☘️ 和 A♠️K♠️，都想把剩下的籌碼打光。哪一手比較急著把底池造大？',
     question:'如果 LJ 最願意跟注的牌也是一張 A，這兩手牌留給他的 A 有幾張？',
     feedback:'拿四條的時候，最後兩張 A 都在自己手上。把 A☘️ 換成 K♠️，LJ 馬上多了好幾手能跟著打三街的三條。可以直接數數看。',
@@ -115,6 +116,7 @@ export const checkReachLessons=[
   lesson('kings',kings,'AQo',{
     title:'只剩一個底池，K96 的 AQ 要把籌碼一次全下嗎？',
     tags:['單 K / Q','後門花','SPR'],
+    lead:{board:'Kd9h6h',hero:'UTG'},holding:'AsQc',
     intro:'50bb，UTG 開到 2.3bb，HJ 加到 6.9bb，UTG 4bet 到 16bb，HJ 跟。翻牌 K🔷9❤️6❤️。底池 34.5bb，剩下 34bb，手上是 A♠️Q☘️。如果這手牌想讓 88 棄牌，打 8.6bb 可能還不夠。直接全下會不會更好？',
     question:'讓 88 棄牌可以多賺多少？這筆收益夠不夠補上遇到慢打 AA 時多損失的籌碼？',
     feedback:'先把 HJ 的 AA、KK、AK 各數一次。等一下直接假設 88 全部棄牌，看看讓 88 棄牌的收益，夠不夠補上遇到 AA 時多投入的 25.4bb。',
@@ -180,6 +182,7 @@ export const checkReachLessons=[
   lesson('jacks',jacks,'QQ',{
     title:'KJJ 上的葫蘆和三條，誰想把底池造大？',
     tags:['高疊牌面','葫蘆','兩對'],
+    lead:{board:'KhJdJc',hero:'UTG+1'},holding:'KdKc',
     intro:'50bb，UTG+1 開到 2.3bb，BTN 加到 6.9bb。UTG+1 再加到 16bb，BTN 跟。翻牌 K❤️J🔷J☘️，底池 34.5bb。手上拿 K🔷K☘️，最大的葫蘆。把底牌換成 A☘️J♠️，現在只剩三條。兩手牌都期待 BTN 有好牌可以跟，哪一手會希望他剛好拿到 K？',
     question:'如果想讓對手用 Kx 跟注，他手上還能有幾組 Kx？',
     feedback:'拿 KK 的時候，牌堆裡只剩 K♠️。拿 AJ 則還有三張 K。回去看 BTN 有哪些 K 願意跟到這裡，差距就會很明顯。',
@@ -231,6 +234,7 @@ export const checkReachLessons=[
   lesson('sevens',sevens,'AA',{
     title:'T77 多一張紅心，AA 和 JJ 怎麼往兩邊走？',
     tags:['低疊牌面','超對','同花聽牌'],
+    lead:{board:'Th7d7c',hero:'SB'},
     intro:'50bb，LJ 開到 2.3bb，小盲加到 9.2bb，大盲棄牌，LJ 跟注。底池 20.4bb。先翻 T❤️7🔷7☘️，再把 7☘️ 換成 7❤️。現在有同花聽牌了，拿 AA 會不會想趁對方還在聽牌時多下注拿價值？',
     question:'如果拿 AA 會想加大尺寸拿價值，換 JJ 有沒有一樣的理由？',
     feedback:'兩個超對在這裡往不同方向調整。要看清楚 AA 怎麼變，可以先把手上的紅心 A 拿出來，數一次 LJ 有多少組兩張紅心。',
@@ -284,6 +288,7 @@ export const checkReachLessons=[
   lesson('nines',nines,'K9s',{
     title:'K9s 從頂對變三條，怎麼反而不打半池了？',
     tags:['低疊牌面','三條','頂對'],
+    lead:{board:'9h7h7d',hero:'BB'},holding:'Kc9c',
     intro:'50bb，LJ 開到 2.3bb，小盲棄牌，大盲加到 9.8bb，LJ 跟。底池 21.1bb。先把 9❤️ 和 7❤️ 放在桌上，第三張牌分別發 7🔷 和 9🔷。拿 K☘️9☘️，第一桌是頂對，第二桌變成三條。你會想在哪一桌先收 10.55bb？',
     question:'多了一張 9，自己的牌變強了。LJ 原本拿來跟注的那些 9，還剩多少？',
     feedback:'先數完大盲自己的 K9，再扣掉你手上那張 9。LJ 能拿到的幾種同花 9 少了一半。再看 77，原本一組四條，現在有三組葫蘆，都打贏你的三條。',
@@ -336,6 +341,7 @@ export const checkReachLessons=[
   lesson('tens',tens,'AA',{
     title:'TT4 換成 TT9，哪裡多出四成的半池下注？',
     tags:['高疊牌面','超對','雙頭順'],
+    lead:{board:'TdTc4h',hero:'SB'},
     intro:'50bb，HJ 開到 2.3bb，小盲加到 9.2bb，HJ 跟。翻牌先發 T🔷T☘️4❤️。小盲打半池的頻率是 36.7%。只把 4❤️ 換成 9❤️，半池就變成 80.8%。一樣兩張 T 在桌上，花色也完全沒換。拿 AA，會想在哪一桌加大尺寸拿價值？',
     question:'多一張 9，哪些原本還能輕鬆棄牌的手牌，現在會開始想跟？',
     feedback:'先從 HJ 翻前會跟的同花牌找。最直接的是多了一批對到 9 的牌。接下來還有一批沒對到 9，卻多了八張能做順子的牌。',
@@ -389,6 +395,7 @@ export const checkReachLessons=[
   lesson('draws',draws,'JTs',{
     title:'998 拿 JT 或 76 都有雙頭順，八張成順牌都能讓你贏嗎？',
     tags:['低疊牌面','雙頭順','同花順'],
+    lead:{board:'9h9d8h',hero:'BB'},
     intro:'50bb，HJ 開到 2.3bb，大盲加到 9.8bb，HJ 跟。翻牌 9❤️9🔷8❤️，底池 21.1bb。大盲拿 JT，等 7 或 Q。拿 76，等 5 或 T。兩手牌都有八張能做順，現在要挑一手打半池，會先考慮哪些事？',
     question:'翻牌 998，拿 76 在轉牌補到 T，如果對方剛好是 QJ，會發生什麼事？',
     feedback:'自己做成 T high 順，對方同時做成 Q high 順。回去看翻前，HJ 的 QJs 四組都跟到這裡。接下來可以把牌攤開，看看雙頭順的兩端到底差多少。',
@@ -450,6 +457,7 @@ export const checkReachLessons=[
   lesson('pockets',pockets,'JJ',{
     title:'KK3 上的 JJ 擋掉一半 KJ，為什麼遇到了卻連一張勝張都沒有？',
     tags:['高疊牌面','口袋對','阻擋牌'],
+    lead:{board:'KdKc3h',hero:'SB'},holding:'JsJc',
     intro:'50bb，CO 開到 2.3bb，小盲加到 9.2bb，CO 跟。翻牌 K🔷K☘️3❤️，底池 20.4bb。小盲拿 J♠️J☘️。假設能看到對方手上是 K♠️J🔷，轉牌最想要哪一張？',
     question:'牌堆裡還有 J❤️。如果真的來了，兩家各自的五張牌怎麼排？',
     feedback:'自己是三張 J 配一對 K，對方是三張 K 配一對 J。轉牌補成葫蘆還在後面。換成 9♠️9☘️，反而有七十幾種轉河牌可以贏這手 KJ。',

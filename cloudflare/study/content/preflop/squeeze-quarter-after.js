@@ -96,7 +96,7 @@ const swap={
   id:'squeeze-quarter-swap',title:'BTN 拿 TT 願意跟 25bb，怎麼看到 7.1bb 反而棄牌？',
   focus:'TT',holding:'TsTd',nodeIds:[smaller[0],paid[0],squeeze,...smaller.slice(1)],
   tags:[...tags,'TT','AQs','4bet','阻擋效應'],
-  intro:'25bb 對稱碼量。UTG+1 開到 2.1bb，HJ 跟注，CO 推 25bb。你在 BTN 拿 T♠️T🔷 每次都跟注，換成 AQs 每次都棄牌。現在只改一件事，讓 CO 加到 7.1bb。',
+  intro:'25bb 對稱碼量。UTG+1 開到 2.1bb，HJ 跟注，CO 加到 7.1bb。你在 BTN 拿 T♠️T🔷，要不要直接推？有趣的是，如果 CO 一開始就推 25bb，TT 每次都跟注，AQs 卻每次都棄牌。面對 7.1bb，這兩手牌還會這樣選嗎？',
   question:'CO 加得比較小，TT 應該還能繼續吧？如果 BTN 想全下，TT 跟 AQs 又會怎麼選？',
   feedback:'這次 BTN 拿 TT 棄牌，反而拿 AQs 推到 25bb。如果只用「CO 加到 7.1bb 的範圍比較強」來解釋，TT 棄牌說得通，那 AQs 怎麼反而能推？',
   sections:[

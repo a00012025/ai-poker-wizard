@@ -120,7 +120,7 @@ const nine={
 const slow={
   id:'bubble-button-slow',title:'只剩 12bb，AA 為什麼還會跟注 3bet？',
   tags:[...tags,'AA','KK','AKo','慢玩','權益拒絕'],pressurePreset,
-  focus:'AA',holding:'AsAd',nodeIds:[open,big,small,close,push],
+  focus:'AA',holding:'AsAd',nodeIds:[open,big,small,close,push],replayFrom:small,
   focusByNode:{[big]:'AJo',[close]:'AJo'},
   intro:'千人賽剩 152 人。你在 BTN 拿到 A♠️A🔷，手上有 12bb。棄牌到你，你開到 2bb。小盲棄牌，16bb 的大盲加到 4.5bb。翻前只剩你們兩家。',
   question:'前面已經有 8bb，直接推完就好，還是讓大盲用整段 3bet 範圍看翻牌？',

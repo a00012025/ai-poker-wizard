@@ -8,6 +8,7 @@ const lj=jams(9,'LJ','HJ','CO','BTN','SB','BB');
 const hj=jams(9,'HJ','CO','BTN','SB','BB');
 const ten=tiny('nine-ten','KsTd',lj,['22','66','KQo'],{
   title:'9bb 的 KTo，跟注率從 13% 跳到 87%，真的差很多嗎？',
+  replayFrom:lj[1].reply,
   intro:'9bb，前兩家棄牌，你在 LJ 拿 K♠️T🔷 開到 2bb。HJ 棄牌，CO 推 9bb，後面都棄牌。現在把開池以前的選擇先擱著。如果改成 CO 棄牌，換 BTN 推，你一樣要補 7bb。',
   question:'原解的 KTo 面對 CO 約 13% 跟，對 BTN 卻有 87% 跟。兩個對手推的範圍差很大嗎？',
   feedback:'兩人都推約 12%，你的跟注收益只差 0.004bb。而 LJ 開到 2bb 本身就不到千分之一。要判斷哪個錯誤值得先改，拿另一手同樣很少開到 2bb 的 22 比一次。',

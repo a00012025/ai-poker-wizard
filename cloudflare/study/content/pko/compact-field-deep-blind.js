@@ -7,6 +7,7 @@ const small=pair(100,'SB');
 const facing=pair(100,'BB-SB');
 
 export const sixNine=lesson('six-nine','9s6d',[...bb,...first],['BB','65o','K5o','HJ','CO'],{
+  replayFrom:bb[4],
   metric:'call',study:bb[5],
   title:'大盲拿 96o，對 HJ 跟九成，對開得更寬的 CO 卻只跟一半？',
   intro:'200 人一般賽剛開打，八家各 100bb。HJ 開到 2.1bb，後面棄到你在大盲拿 9♠️6🔷。換下一局，前面棄到 CO，他開到 2.2bb，BTN 和小盲都棄牌。',
@@ -50,6 +51,7 @@ export const sixNine=lesson('six-nine','9s6d',[...bb,...first],['BB','65o','K5o'
 });
 
 export const tensAce=lesson('tens-ace','TsTd',bb,['BB','99','AQo','AQs','KQo'],{
+  replayFrom:bb[2],
   study:bb[5],
   title:'大盲 100bb 拿 TT，對 LJ 和 HJ 都能加到 11.02bb，哪次更值得加？',
   intro:'200 人賽初，八家各 100bb。LJ 開到 2.1bb，後面都棄到大盲。你拿 T♠️T🔷，可以只補 1.1bb，也可以加到 11.02bb。下一手改成 HJ 開，尺寸一樣。',

@@ -348,6 +348,7 @@ const locations=['UTG 17','LJ 29','HJ 26'];
 const deep=[...common,'23bb','11bb','3bet'];
 const wheel=lesson('wheel','As3s',[...starts,...firstPush],[...deep,'A3s','A4s','AJs','A8o'],{
   title:'小盲 23bb 面對 LJ 和 HJ，A3s 和 A4s 怎麼換了位置？',
+  replayFrom:starts[1].id,
   intro:'均碼 20bb，你在小盲有 23bb，拿 A♠️3♠️，大盲 11bb。前兩家棄牌，LJ 29bb 開到 2bb，後面三家都棄牌。你大多平跟，四成加到 6bb。換成坐在他後面的 HJ 開到 2bb，卻幾乎每次直接推 23bb。',
   question:'A♠️4♠️ 多一級踢腳，也更常對 HJ 推嗎？',
   feedback:'A4s 從約 86% 推變成約 4%。先看兩手平跟和推的收益有多接近，再找另一手真的怕用錯加注尺寸的 A。',

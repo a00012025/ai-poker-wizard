@@ -28,6 +28,7 @@ export const bubbleSmall=[
     pressurePreset:{track:'far',hero:2,villain:7,remaining:160},
     replayFrom:late.small,
     nodeIds:[...all.map(t=>t.small),...all.map(t=>t.shove),late.blind,late.open,early.blind],
+    holding:'As5s',
     intro:'千人賽剩 160 人，LJ 有 35bb，拿 A♠️5♠️ 開到 2bb。其他人都棄牌到 BB。BB 剩 15bb，卻只加到 4.5bb。這裡 LJ 幾乎每次都加到 15bb。把 5 換成 9，LJ 偏好的加注尺寸就變了。',
     question:'同樣有一張 A，A9s 的踢腳更好，為什麼更少拿去推？',
     feedback:'先比較兩手牌擋掉多少 AA。接下來的差別，要從大盲另一邊那些很弱的牌找。',

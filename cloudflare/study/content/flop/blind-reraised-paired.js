@@ -17,6 +17,7 @@ export const blindBoats=reraiseLesson('blind-boats',low,'T9s',{
   seat:'SB',also:[{...low,depth:35}],tags:['高疊牌面','低疊牌面','公共牌三條','葫蘆','四條'],
   focusByNode:{'br-c35-SB-R3.5':'TT','br-c40-SB-R3.5':'TT'},
   title:'T99 和 TT9 都打七成，最強的牌各在哪一家？',
+  lead:{board:'Th9h9d',hero:'SB'},holding:'Ts9s',
   intro:'40bb，棄牌到小盲，他開到 3.5bb，大盲加到 9bb，小盲拿 T♠️9♠️ 跟。底池 19bb，兩家各剩 31bb。翻出 T❤️9❤️9🔷。這裡已經是葫蘆了，還有哪些牌贏我們？',
   question:'把最後一張 9🔷 換成 T🔷。這次大盲還有一手贏我們的牌嗎？如果不知道小盲的底牌，兩張翻牌上又各是誰比較常有四條？',
   feedback:'T99 大盲還有 T☘️T🔷 可以贏小盲。到了 TT9，小盲手裡的 T 連唯一的四條都擋掉了。要解釋小盲整體多常先打，得先暫時忘掉剛才看過的兩張底牌。',

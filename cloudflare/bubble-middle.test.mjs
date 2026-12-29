@@ -31,7 +31,10 @@ test('one fixed table has different small three-bet menus depending on who opene
       const state=approachState(parts);
       assert.ok(state,spot);
       const d=inspectApproach(state);
-      assert.deepEqual(d.points.map(p=>p.id),live.map(i=>row(i,seat,price)));
+      const expected=live.map(i=>row(i,seat,price));
+      // The added earlier table labels the same 15bb jam as RAI.
+      if(price!==4.5)expected.unshift('fu-8026-'+seat+'-BB-'+(price===5?'R5':'RAI'));
+      assert.deepEqual(d.points.map(p=>p.id),expected);
       assert.deepEqual(d.exposure,{effective:15,left,behind:[]});
       assert.equal(d.price.cost,price-2);
       assert.equal(d.price.final,price*2+1.5);
@@ -45,7 +48,7 @@ test('one fixed table has different small three-bet menus depending on who opene
       }
     }
   }
-  assert.equal(counts.size,24);
+  assert.equal(counts.size,30);
 });
 
 test('the KTo example separates showdown equity against all opens, the big blind jam rate and directional risk',()=>{

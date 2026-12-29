@@ -55,6 +55,7 @@ export const acesJam=lesson('aces-jam',first,'76s','AA',['超對','過牌加注'
 
 export const broadwayPoint=lesson('ten-point',second,'T7o','QJo',['雙頭順','卡順','高牌'],{
   title:'983 上，卡順怎麼比雙頭順更希望大盲拿 JT 過牌全下？',
+  holding:'QsJc',
   intro:'30bb，UTG+1 開到 2.1bb，大盲跟注。翻牌 9❤️8🔷3☘️，大盲過牌。你可以選 J♠️T♠️ 或 Q♠️J☘️。兩手都沒後門花。拿 JT，來 7 或 Q 就成順。拿 QJ，得等 T。',
   question:'假設你先打 2bb，大盲除了兩對以上，還會拿 76、T7 或 JT 過牌全下。你有雙頭順比較想跟，還是多一張更大的高牌比較有用？',
   feedback:'分開看對手有兩對和他只有雙頭順。對兩對，落後的你通常要補順。對雙頭順，現在就可能領先。',

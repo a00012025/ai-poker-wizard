@@ -23,6 +23,7 @@ const jackTen=dealLesson(openKing,jTen,[openBlank,king,blank,first,first+'-vs-R6
   tags:['Chip EV','30bb','SB','BB','盲戰','轉牌','JTo','全下'],
   replyStudy:{id:allKings[1],combo:jTen},
   focusByNode:{[called]:'K9o',[allKings[0]]:'K9o'},
+  holding:'JsTc',
   intro:'30bb 盲戰。你拿 J♠️T☘️ 在小盲開到 3.5bb，大盲跟注。翻牌 T❤️8🔷7☘️，你打 6bb，他跟。轉牌 K🔷，底池 20bb，兩家各剩 20.5bb。',
   question:'一對 T 從頂對變成第二對。如果轉牌換成 2♠️，手上的牌強了不少。哪一張轉牌更常讓這手 JT 直接全下？',
   feedback:'先講一個前提。翻前拿這組 JT 約有 17% 會直接開池，開池以後，翻牌有約 41% 會打 6bb。現在只看打了 6bb 又被跟注的這一條打法。',
@@ -94,6 +95,7 @@ const lastCall=matchHalf.map(id=>id+'-vs-RAI'),compareJacks=[jTen,'7h6h'];
 const afterJam=read=>compareJacks.flatMap(h=>pairOfTurns(boardText(h),lastCall,id=>read(id,h)));
 const reshove=dealLesson(king,jTen,[blank,called,...matchHalf,...lastCall],{
   id:'blind-ten-ten-reshove',title:'同樣打 10bb 被推回來，JT 的勝率怎麼從 66% 降到 28%？',
+  replayFrom:lastCall[1],holding:jTen,
   tags:['Chip EV','30bb','SB','BB','隔離加注','轉牌','JTo','跟注全下'],
   replyStudy:{id:matchHalf[1],combo:jTen},
   focusByNode:{[called]:'K9o',[matchHalf[0]]:'K9o',[matchHalf[1]]:'K9o'},

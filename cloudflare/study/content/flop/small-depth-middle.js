@@ -20,6 +20,7 @@ export const smallMiddleLessons=[
   smallLesson('wheel',wheel,'A5o',{
     title:'A32 上 A5 的權益比 AK 高，拿掉哪一手就會翻過來？',
     depths:[35],tags:['三連','小順','阻擋','踢腳'],
+    lead:{board:'Ah3d2c',hero:'SB'},holding:'As5d',
     intro:'25bb，SB 拿 A♠️5🔷 開到 3bb，BB 跟注。底池 7bb，翻牌 A❤️3🔷2☘️。手上頂對，還有四張 4 可以成順。如果現在能把 5🔷 換成 K🔷，拿頂對頂踢腳，應該很開心吧？',
     question:'大盲拿整個平跟範圍跟你一路過牌到攤牌，A5 和 AK 哪一手能多分一點底池？',
     feedback:'A♠️5🔷 可以分回 87.86%，A♠️K🔷 是 87.74%。只有 0.12%，不需要據此改變兩手牌的打法。比較有意思的是，只要把大盲的一手不同花拿掉，結果就會反過來。',
@@ -73,6 +74,7 @@ export const smallMiddleLessons=[
   smallLesson('house',house,'66',{
     title:'QQ6 拿 66，什麼情況下翻牌已經一張都追不到？',
     seat:'BB',depths:[35],tags:['高張成對','葫蘆','outs','過牌後下注'],
+    lead:{board:'QdQc6h',hero:'BB',afterCheck:true},holding:'6s6c',
     intro:'25bb，SB 開到 3bb，BB 拿 6♠️6☘️ 跟注。翻牌 Q🔷Q☘️6❤️，底池 7bb，後手 22bb。小盲過牌。中了葫蘆，最想碰到對方的哪一手牌？',
     question:'假設對方剛好有一張 Q。大盲手上兩張 6，公共牌又有一張，最後那張 6🔷 放在哪裡會差多少？',
     feedback:'對面拿 Q❤️A🔷，大盲有 77.07% 權益。對面是 Q❤️6🔷，就連平分的機會都沒有。把 6🔷 放回對方的手上，除了讓他做出更大的葫蘆，還拿走了你能補成四條的最後一張牌。',
@@ -129,6 +131,7 @@ export const smallMiddleLessons=[
   smallLesson('nines',nines,'K9o',{
     title:'982 拿 K9，多十個大盲，對手的 A9 怎麼變成快四倍？',
     seat:'BB',depths:[25],extra:['bc25-RAI','bc25-R3-RAI'],tags:['低張散面','頂對','全下','踢腳'],
+    lead:{board:'9h8d2c',hero:'BB'},holding:'Ks9c',
     intro:'35bb，小盲開到 3.5bb，大盲拿 K♠️9☘️ 跟注。翻牌 9❤️8🔷2☘️，底池 8bb。自己頂對 K 踢腳，對方要拿一對 9 贏你，只剩 A9。這時候會想先算，小盲到底有幾組 A9？',
     question:'換成 25bb，小盲開到 3bb，大盲跟，兩家後手 22bb。小盲在這張 982 上會比 35bb 更常下注，他也有更多頂對頂踢腳嗎？',
     feedback:'先把大盲的兩張牌蓋起來。25bb 小盲只剩 2.25 組 A9，35bb 卻有 8.535 組。差了六組多，最大原因是 A9o 在其中一個深度幾乎每次都直接全下。',
@@ -183,6 +186,7 @@ export const smallMiddleLessons=[
   smallLesson('kings',kings,'K8o',{
     title:'K87 上的兩對，多一個點數，對上強牌能差 25%',
     depths:[25,40],tags:['K high','兩對','組合數','後手'],
+    lead:{board:'Kh8h7d',hero:'SB'},holding:'Ks8c',
     intro:'35bb，小盲開到 3.5bb，大盲跟注，底池 8bb。翻牌 K❤️8❤️7🔷，小盲拿 K♠️8☘️，頂兩對。把 8☘️ 換成 7☘️，現在是頂對配底對。兩手遇到同花聽牌都很想收費，碰到對面願意再加注，差別有多大？',
     question:'先做一個比較極端的假設。只留下大盲的兩對和暗三條。K8 和 K7 擋掉的暗三條一樣多，對這批牌的勝率也會接近嗎？',
     feedback:'讓兩條街都發完，K♠️8☘️ 有 66.54%，K♠️7☘️ 卻只有 41.27%。先不要急著把差別都算在 8 比 7 大。看完大盲還剩幾組更強和更弱的兩對，就能解釋大半。',

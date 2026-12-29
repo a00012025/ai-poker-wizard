@@ -24,7 +24,7 @@ const marginal=['54s','65s','T5s','K2o'];
 export const switchFour=answer('switch-four','5s4s',17531,[swap,...bothCO],'BB-CO-jam','call',
 ['16bb','4bb','14bb','跟注全下','Chip EV','65s','T5s','K2o'],{
   title:'4bb 在 CO 還是大盲？兩次都補 3bb 爭 9.5bb，54s 卻只跟一次',
-  intro:'千人賽決賽桌剩八人，CO 推滿 4bb，BTN 和小盲都棄牌。你在大盲有 16bb，拿 5♠️4♠️。就算跟輸，還有 12bb。把你和 CO 的籌碼互換，這手輸了就要出局。',
+  intro:'千人賽決賽桌剩八人，CO 推滿 4bb，BTN 和小盲都棄牌。你在大盲有 16bb，拿 5♠️4♠️。就算跟輸，還有 12bb。另一桌除了你和 CO 的碼量對調，UTG 跟 HJ 也互換了碼量。這次你只剩 4bb，跟輸就出局。',
   question:'兩次都能靠 3bb 跟注爭 9.5bb。哪一次大盲可以拿 54s 跟？',
   feedback:'大盲有 16bb 時可以跟。自己只剩 4bb 時，跟注同樣只要補 3bb，卻每次都棄牌。這兩桌的風險和 CO 拿來推的牌都換了。',
   sections:[

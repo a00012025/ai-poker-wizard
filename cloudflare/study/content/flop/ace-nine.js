@@ -170,6 +170,7 @@ export const aceNine=[
   {
     id:'ace-nine-sets',title:'AA、99、66 都中暗三條，為什麼最小的那組最常下大注？',
     ...setup(lj,'6s6h','暗三條','阻擋效應'),
+    holding:'AsAc',focusByNode:{[lj]:'AA'},
     replyStudy:{id:pot(lj),combo:'6s6h'},
     intro:'80bb，LJ 開 2.3bb，BB 跟注。翻牌 A❤️9🔷6☘️，大盲過牌。底池 6.1bb，手上是 A♠️A☘️。',
     question:'現在拿著最大的牌，後面還有這麼多籌碼要打進去。從翻牌就開始收大注，應該很合理吧？',

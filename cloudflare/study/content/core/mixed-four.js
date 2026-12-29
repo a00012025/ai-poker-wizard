@@ -157,7 +157,7 @@ const five=dealLesson(facing[0],'As5s',[...lj,...lj.map(k=>k+'-X'),facing[1],bli
   aim:'固定對手與下注尺寸，比較對單一手牌和對整段下注範圍的攤牌權益',
   tags:['Chip EV','80bb','LJ','SB','4bet','底對','過牌加注','保護'],
   focusByNode:Object.fromEntries([...lj.map(id=>id+'-X'),...raised].map(id=>[id,'AKs'])),
-  intro:'80bb，LJ 先開到 2.3bb，小盲加到 10.3bb。大盲棄牌，LJ 又加到 22bb，小盲跟。兩家都有 58bb，底池 46bb。翻牌小盲過牌，LJ 打 4.6bb。',
+  intro:'80bb，LJ 開到 2.3bb，你在小盲拿 A♠️5♠️ 加到 10.3bb。大盲棄牌，LJ 再加到 22bb，你跟注。底池 46bb，兩家各剩 58bb。翻牌一次是 A🔷6♠️2❤️，你中頂對，另一次是 7🔷6☘️5☘️，你只中底對。兩次你都過牌，LJ 都打 4.6bb。',
   question:'你在小盲拿 A♠️5♠️。一次翻出 A🔷6♠️2❤️，一次翻出 7🔷6☘️5☘️。哪一次更想加到 22.8bb？',
   feedback:'先各找兩手對手真的會打的牌。只要知道對面比較常拿哪一手，就可以開始想，這兩種一對各自希望對手怎麼做。',
   sections:[

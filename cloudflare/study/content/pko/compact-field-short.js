@@ -9,6 +9,7 @@ const last=regular(20,'BB-BTN-jam','BB-CO-jam','BB-SB-jam');
 const names=['BTN 推','CO 推','小盲推'];
 
 export const thirds=lesson('thirds','3s3d',[...pkBig,...pkOpen],['BB','44','66','99'],{
+  replayFrom:pkBig[3],
   metric:'jam',study:pkBig[2],
   title:'PKO 20bb 面對 HJ 開池，大盲為什麼拿 33 全下，66 卻幾乎都跟注？',
   intro:'200 人累進賞金賽剩 33 人，這桌八家各 20bb。前面棄到 HJ，他開到 2bb，其他人棄到你在大盲拿 3♠️3🔷。你能補 1bb、加到 6bb 或推 20bb。',

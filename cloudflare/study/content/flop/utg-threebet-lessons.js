@@ -1,3 +1,4 @@
+import {reportExample} from './short-report-study.js';
 import reports from '../../matchups.json' with {type:'json'};
 import nodes from '../../data.js';
 import {lookup} from '../../matchups.js';
@@ -39,7 +40,7 @@ function lesson(slug,matchup,focus,{tags,extra=[],...body}){
   return {
     id:'utg-threebet-'+slug,matchup,focus,
     tags:['Chip EV','20bb','3bet','UTG',matchup.defender,...tags],
-    nodeIds:[caller(matchup),aggressor(matchup),...extra],...body
+    nodeIds:[caller(matchup),aggressor(matchup),...extra],...reportExample(matchup,body)
   };
 }
 
@@ -47,6 +48,7 @@ export const utgThreebetLessons=[
   lesson('nines',plus,'A9s',{
     title:'UTG 跟完 3bet，翻出一對 9 要不要領打？',
     tags:['低疊牌面','領打','葫蘆'],extra:[caller(hj),aggressor(hj)],
+    lead:{board:'Ah9h9d',hero:'UTG'},
     intro:'20bb，UTG 開到 2bb，UTG+1 加到 5bb，後面六家都棄牌，UTG 跟。翻牌 A❤️9❤️9🔷，UTG 超過一半的時候會先下注。只把 A❤️ 換成 J❤️，幾乎每次都過牌。兩次都是 UTG 拿得到比較多的 9，為什麼差這麼多？',
     question:'除了 9x，UTG 還能拿哪些牌領打，向 UTG+1 拿價值？',
     feedback:'先挑一手 A♠️5♠️。面對 KK，翻出 A 的時候領先，換成 J 的時候只能拿 A 當踢腳。換成 T♠️9♠️，兩次都能打贏 KK。只比較哪家有三條，會漏掉第一手牌的差別。',
@@ -89,6 +91,7 @@ export const utgThreebetLessons=[
   lesson('tens',lj,'88',{
     title:'LJ 兩次都有 56% 勝率，為什麼一次打小、一次分兩種尺寸？',
     tags:['雙缺口','延續下注','口袋對','兩對'],extra:['c20-UTG'],
+    lead:{board:'Td9h6h',hero:'LJ',afterCheck:true},holding:'8s8c',
     intro:'20bb，UTG 開到 2bb，LJ 3bet 到 5bb，只有 UTG 跟。翻牌 T🔷9❤️6❤️，UTG 過牌。LJ 拿 8♠️8☘️，有一對，補一張 7 還能成順。把 9❤️ 換成 8❤️，現在是暗三條。這一張牌對整個範圍有多大影響？',
     question:'如果兩次輪到 LJ 時，平均勝率都在 56% 左右，要用同一套打法嗎？',
     feedback:'只看自己多了幾組暗三條，很容易猜第二次會打更大。實際上，第二次多出來的下注幾乎全在小注，而且原本打大的那一部分也大幅減少。',
@@ -132,6 +135,7 @@ export const utgThreebetLessons=[
   lesson('hearts',hj,'KQs',{
     title:'三張紅心，K❤️ 在手上和在桌上差多少？',
     tags:['同花面','阻擋牌','暗三條','領打'],extra:[caller(lj),aggressor(lj)],
+    lead:{board:'Ah7h6h',hero:'UTG'},holding:'KhQh',
     intro:'20bb，UTG 開到 2bb，HJ 加到 5bb，後面四家都蓋牌，UTG 跟。翻出 A❤️7❤️6❤️，UTG 拿 K❤️Q❤️ 是目前最大的同花。假如把 7❤️ 改成 K❤️，HJ 加到 5bb 的牌裡，能成花的組合全被擋掉。這樣 UTG 還能繼續主動下注嗎？',
     question:'對方愈難有同花，自己就愈可以領打？',
     feedback:'在這兩個翻牌上恰好相反。先把 K❤️ 分別放到兩家的手裡，再把它發到桌上。這麼做會發現，跟著消失的除了同花，還有一整批可以拿來打小注的牌。',
@@ -177,6 +181,7 @@ export const utgThreebetLessons=[
   lesson('straight',co,'JTs',{
     title:'CO 加到 5bb，UTG 為什麼在 J98 反而先打大？',
     tags:['單缺口','順子','聽牌','罕見路線'],extra:['c20-UTG',aggressor(hj),'d20-UTG-BTN-2'],
+    lead:{board:'Jh9d8c',hero:'UTG'},holding:'JsTs',
     intro:'20bb，UTG 開到 2bb，CO 加到 5bb，BTN 和兩盲都蓋牌，UTG 跟。翻牌 J❤️9🔷8☘️，UTG 拿 J♠️T♠️。頂對加雙頭順，想先下注收費，也想留給 CO 延續下注。先從哪一邊的範圍想起？',
     question:'看到 CO 只加到 5bb，能直接套用前一個位置的 3bet 範圍嗎？',
     feedback:'這個位置差一席就多了一條很常走的路。CO 有八成以上的 AA 和 KK 只跟 2bb，反而讓原本很普通的 5bb 加注，成了要特別小心解讀的罕見分支。',
@@ -219,6 +224,7 @@ export const utgThreebetLessons=[
   lesson('nut-share',btn,'KQo',{
     title:'BTN 的 KQo 只剩 0.06 組，翻出 JT9 還要怕嗎？',
     tags:['三連','最大順子','範圍占比','罕見路線'],extra:[aggressor(plus),aggressor(co)],
+    lead:{board:'Th9d8c',hero:'UTG'},holding:'QsJs',
     intro:'20bb，UTG 開到 2bb，BTN 加到 5bb，兩盲棄牌，UTG 跟。翻牌 T❤️9🔷8☘️，UTG 拿 Q♠️J♠️ 就是最大順子。只把 8☘️ 換成 J☘️，UTG 連不同花 KQ 都能湊出最大順子，怎麼反而整段範圍都過牌？',
     question:'看到 BTN 只有零點零幾組 KQo，可以直接把它劃掉嗎？',
     feedback:'如果其他牌也只剩零點零幾組，就很難這樣做。這兩個翻牌看起來都有很多順子可打，最值得追的卻是對手拿到最大順子的機會，跟著換牌變了多少。',
@@ -260,6 +266,7 @@ export const utgThreebetLessons=[
   lesson('top-pair',sb,'AJo',{
     title:'小盲 3bet，為什麼 J43 每百次比 T43 少打四十次？',
     tags:['單 J 或 T','頂對','阻擋牌','底池賠率'],extra:[caller(btn),caller(bb)],
+    lead:{board:'Jh4d3c',hero:'SB'},holding:'AsAc',
     intro:'20bb，UTG 開到 2bb，小盲加到 5.5bb，大盲蓋牌，UTG 跟。換成小盲先行。翻牌 J❤️4🔷3☘️，手上拿 A♠️A☘️，想找一手願意跟兩次的頂對。如果換成 T❤️4🔷3☘️，對方的 AT 會跟 AJ 一樣多嗎？',
     question:'先把還沒發出來的 J 和 T 都當成三張，答案還差在哪？',
     feedback:'兩張 A 擋到一樣多的 AJ 和 AT，翻前留下的比例卻完全不同。更有意思的是，UTG 留下更多頂對的那一面，整個小盲反而比較常過牌。',
@@ -311,6 +318,7 @@ export const utgThreebetLessons=[
   lesson('ten-pair',bb,'ATo',{
     title:'大盲面對 UTG，桌上兩張 T，旁邊是 A 還是 5？',
     tags:['高疊牌面','葫蘆','花色移除','延續下注'],extra:['c20-UTG',caller(sb)],
+    lead:{board:'AhThTd',hero:'BB'},focusByNode:{[aggressor(bb)]:'AA'},
     intro:'20bb，UTG 開 2bb，其他人都棄牌到大盲。大盲加到 6bb，UTG 跟。翻牌 A❤️T❤️T🔷，大盲有 AA 的葫蘆，卻只拿整個範圍的三成下注。把 A❤️ 換成 5❤️，AA 退回一手超對，大盲反而幾乎全打。',
     question:'再看一遍翻前，哪一家有機會拿到剩下的兩張 T？',
     feedback:'UTG 的 TT 全部跟注，大盲的 TT 全部直接推。所以兩個翻牌都只有 UTG 可以有四條。真正隨著旁邊那張牌移動的，是 UTG 原本拿一張 T 跟進來的那一批牌。',

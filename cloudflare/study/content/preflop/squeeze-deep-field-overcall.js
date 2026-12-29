@@ -58,6 +58,7 @@ const beatSet=(cards,hands)=>share(pocket[0],cards+'8h7d6c',hands);
 
 export const bottomSet=fieldLesson('bottom-set','6s6d',pocket,['UTG','UTG+1','LJ','BTN','77','88','76s'],{
   title:'100bb 在 BTN 拿 66 每次跟，翻出暗三條還會落後幾次？',
+  replayFrom:pocket[2].id,
   intro:'每人 100bb。UTG 開到 2.3bb，UTG+1 平跟。你在 BTN 拿 6♠️6🔷，前面的 LJ、HJ、CO 都棄牌。你有位置，又有機會翻出暗三條。',
   question:'這樣的牌，能不能拿來加到 8.5bb，先把底池做大？如果換到 LJ，還能用相同的理由繼續嗎？',
   feedback:'在 BTN，66 有兩種能賺的打法，原解每次挑平跟。到了 LJ 卻全棄。先確認當下有沒有同樣的選項，再拿 8❤️7🔷6☘️ 檢查你原本想贏的那一筆。',

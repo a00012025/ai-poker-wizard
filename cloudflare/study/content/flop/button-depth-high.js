@@ -10,6 +10,7 @@ export const buttonDepthHigh=[
   buttonLesson('aces',aces,'86o',{
     title:'A high 彩虹面，哪兩張小牌讓 BTN 少打了四分之一？',
     depths:[40,20,30,50,80],tags:['單 A 彩虹','單 A 聽花面','雙卡順','雙頭順'],
+    lead:{board:'Ah7d5c',hero:'BB',afterCheck:true},holding:'8s6d',
     intro:'100bb，BTN 開到 2.3bb，只有大盲跟。BB 拿 8♠️6🔷，翻牌 A❤️7🔷5☘️，過牌。轉牌來 4 或 9 都能成順，就算 BTN 有一張 A，這手牌也還很有機會。',
     question:'把 7🔷 換成 9🔷，同樣一張 A，BTN 會多打多少？',
     feedback:'翻牌變成 A❤️9🔷5☘️，自己的順子只等一張 7。接下來把兩家的牌都放回去，看還有幾手牌跟 86 一樣，本來可以很舒服地繼續，現在拿到小注也得想一想。',
@@ -59,6 +60,7 @@ export const buttonDepthHigh=[
   buttonLesson('kings',kings,'97o',{
     title:'K86 的強牌更多，BTN 的小注怎麼少了一半以上？',
     depths:[25,35],tags:['單 K / Q','單 J / T','組合聽牌','尺寸'],
+    lead:{board:'Kh8d2h',hero:'BB',afterCheck:true},holding:'9s7c',
     intro:'100bb，BTN 開到 2.3bb，大盲拿 9♠️7☘️ 跟。翻出 K❤️8🔷2❤️，BB 過牌。BTN 只要在 6.1bb 的底池裡放兩個大盲左右，九高連一張牌能成的順子都沒有，要怎麼繼續？',
     question:'把 2❤️ 換成 6❤️。大盲多了聽牌，難道 BTN 就沒有跟著變強嗎？',
     feedback:'這次先從開池的人的角度想。這兩張翻牌，BTN 都有可能拿到想打三條街的牌。想知道自己現在多了多少好牌，可以先把兩對以上全部數出來。',
@@ -109,6 +111,7 @@ export const buttonDepthHigh=[
   buttonLesson('hearts',hearts,'98s',{
     title:'拿到 Q high 同花順，為什麼還怕一張紅心？',
     seat:'BTN',depths:[35],tags:['同花面','多高張','同花順','阻擋'],
+    lead:{board:'QhJhTh',hero:'BTN',afterCheck:true},holding:'9h8h',
     intro:'100bb，BTN 拿 9❤️8❤️ 開到 2.3bb，BB 跟。翻牌 Q❤️J❤️T❤️，大盲過牌。眼前的 Q high 同花順往上還有兩種，K high 同花順和皇家同花順。',
     question:'這兩手更大的牌，BB 到底有沒有？',
     feedback:'先把自己的兩張底牌蓋住，看看大盲翻前用什麼牌跟。再把紅心 9 翻開。這兩個步驟，剛好各拿掉一種會贏自己的牌。',

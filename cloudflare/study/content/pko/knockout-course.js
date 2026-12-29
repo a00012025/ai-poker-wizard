@@ -291,6 +291,7 @@ export const knockoutCourse=[
     nodeIds:[...history(wide,'BB-SB-jam'),...match(wide[152],'SB')],
     bountyStudy:{id:'k11969-BB-SB-jam',metric:'call',hand:'JTs'},
     pressurePreset:{track:'far',remaining:152,hero:7,villain:6},
+    holding:'JsTs',
     intro:'千人賽剩 152 人。棄牌到小盲，SB 把 10bb 全推進去。BB 有 15bb，拿 J♠️T♠️。大盲輸了還有 5bb，贏了則能淘汰對手。這次真的有賞金可領，要怎麼決定跟注全下到哪些牌？',
     question:'小盲推得更緊，大盲還會用更多牌跟注全下嗎？',
     feedback:'一般賽小盲約 43% 直接推，大盲拿 JTs 全部棄牌。PKO 小盲只有約 29% 推，大盲拿 JTs 卻每次都跟注全下。先固定 10bb 的價格，查一下這段範圍裡哪些高張還留著。',

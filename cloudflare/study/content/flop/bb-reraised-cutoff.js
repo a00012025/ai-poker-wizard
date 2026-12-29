@@ -21,6 +21,7 @@ export const bbCutoff=[
     seat:'BB',tags:['單 K / Q','頂對','同花聽牌','中對'],
     focusByNode:{[caller(kings)]:'Q9s'},
     title:'K95 碰到中對加同花聽牌，KQ 怎麼贏得比 AK 多？',
+    lead:{board:'Kh9d5h',hero:'BB'},holding:'KsQs',
     intro:'35bb，CO 開到 2.2bb，大盲拿 K♠️Q♠️ 加到 8.8bb，CO 跟。翻牌 K❤️9🔷5❤️，底池 19.1bb，身後 26.2bb。假設對手剛好是 Q❤️9❤️。',
     question:'給你一個機會，現在可以把 Q♠️ 換成 A♠️。反正兩手都沒有紅心，換了踢腳一定比較好嗎？',
     feedback:'碰到這一手，留著 Q 反而多了 7% 以上的權益。對手只要把 Q❤️ 換成 A❤️，答案又會反過來。先看為什麼這兩種對局在翻前都有機會發生。',
@@ -87,6 +88,7 @@ export const bbCutoff=[
   reraiseLesson('bb-fives',fives,'55',{
     seat:'CO',tags:['低疊牌面','過牌後下注','四條','葫蘆'],
     title:'A55 翻到四條，等大盲過牌再收費，能等到幾次？',
+    lead:{board:'Ah5d5c',hero:'CO'},holding:'5s5h',
     intro:'35bb，CO 拿 5♠️5❤️ 開到 2.2bb，大盲加到 8.8bb，CO 跟。翻牌 A❤️5🔷5☘️。假設你是 CO，想讓大盲拿一手 A 一路跟注到全下。',
     question:'大盲自己會先打嗎？假如他過牌，換你有機會下注，對手還有多少 A 可以跟？',
     feedback:'第一題能從報表查到大盲整體先打多少。第二題要先知道他會拿哪些 A 過牌。兩題差在哪裡，可以從這手四條到底擋掉了誰的牌開始想。',

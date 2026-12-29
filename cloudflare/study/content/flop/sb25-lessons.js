@@ -44,6 +44,7 @@ export const sb25Lessons=[
     tags:['LJ','HJ','CO','BTN','口袋對','棄牌率','跟注全下'],
     extra:[facingFour(early),...seats.slice(1).map(o=>sb(o)),...Object.values(facingJam),hijack.raise],
     focusByNode:{[hijack.raise]:'KQo'},
+    holding:'7s7c',
     intro:'8 人桌，大家都是 25bb。UTG+1 開到 2.1bb，棄牌到小盲，你拿到 7♠️7☘️。可以補 1.6bb 平跟，也能加到 7.1bb，或直接推 25bb。現在讓 UTG+1 棄牌，換他左手邊的 LJ 開，一樣 2.1bb。',
     question:'如果是因為後位比較常偷盲，所以 77 可以多推一點，LJ 面對全下應該比 UTG+1 常蓋牌吧？',
     feedback:'先讓大盲棄牌。UTG+1 面對小盲全下，棄牌率是 65.59%，LJ 卻是 64.91%。想知道 77 為什麼推得動，要看另外那三成多，兩家分別拿什麼跟。',
@@ -107,6 +108,7 @@ export const sb25Lessons=[
   lesson('offsuit',lojack,'A9o',{
     title:'A9s 全部跟注，A9o 卻拿去 3bet。小盲想打掉誰？',
     tags:['阻擋','極化','A9s','踢腳'],extra:[facingFour(lojack),facingJam.LJ],
+    holding:'As9c',
     intro:'25bb，LJ 開到 2.1bb，輪到小盲。你把 A♠️9♠️ 換成 A♠️9☘️，少了做同花的機會，3bet 到 7.1bb 的頻率卻從零升到 53.5%。同樣一張 A，兩手都擋住對手的 AK、AQ，為什麼差這麼多？',
     question:'先假設你捨不得把 A9s 拿去加注。你想替這手牌保留哪個選項？',
     feedback:'補 1.6bb 看翻牌。兩手牌加注後被跟，A9s 的權益確實比較高。問題是，當你把它從平跟範圍裡抽走，也放棄了原本就獲利的一種打法。',
@@ -170,6 +172,7 @@ export const sb25Lessons=[
   lesson('kings',kings,'AA',{
     title:'對手的葫蘆變多，連 AA 的權益都掉了，小盲反而幾乎全打？',
     tags:['高疊牌面','葫蘆','A9o','99'],also:otherDepths,
+    lead:{board:'KdKcTh',hero:'SB'},holding:'AsAc',
     intro:'小盲拿 A♠️A☘️，25bb，LJ 開到 2.1bb，小盲加到 7.1bb。大盲棄牌，LJ 跟。翻牌 K🔷K☘️T❤️。再發一次，前面兩張 K 都不動，只把 T❤️ 換成 9❤️。',
     question:'如果對手有六組 99 看翻牌，第三張來 T 或 9，你喜歡哪一張？',
     feedback:'拿 AA 的時候，當然比較喜歡 T。可是小盲在 KKT 只打約三成，在 KK9 卻打將近九成七。先看清楚 AA 為什麼比較討厭 9，再找出自己範圍裡哪些牌喜歡 9。',
@@ -228,6 +231,7 @@ export const sb25Lessons=[
   lesson('nines',cutoff,'ATs',{
     title:'想讓 CO 的 A9o 跟進來，還是現在就棄牌？',
     tags:['A8s','A9s','A9o','去極化','踢腳'],extra:[facingJam.CO,facingFour(cutoff)],
+    holding:'AsTs',
     intro:'25bb，CO 開到 2.1bb，BTN 棄牌。小盲拿 A♠️8♠️ 全部直接推，換成 A♠️9♠️ 全部跟注。再大一點，A♠️T♠️ 卻有 43.5% 平跟、56.5% 加到 6.6bb。三手牌的踢腳只差一級，怎麼剛好有三種打法？',
     question:'如果能先看一手對方的牌，再決定要給他什麼價格，你想先看哪一手？',
     feedback:'挑 A9o 試試看。它剛好比第一手大、跟第二手打平點數，又被第三手壓住。更重要的是，它面對小盲加到 6.6bb 和推 25bb，會做完全不同的選擇。',
@@ -290,6 +294,7 @@ export const sb25Lessons=[
     title:'小盲拿 QJo 全下能打掉 KJo，為什麼有時只加到 6bb？',
     tags:['KJo','QJs','去極化','底池賠率'],extra:[facingJam.BTN,facingFour(button)],
     focusByNode:{[facingJam.BTN]:'KJo',[caller(button)]:'KJo'},
+    holding:'QsJc',
     intro:'25bb，BTN 開到 2.1bb。你在小盲拿 Q♠️J☘️，想像一下，直接全下會打掉哪一手還贏你的牌？KJo 就是很好的例子。只加到 6bb，它每次都跟。換成推 25bb，這手牌每次都棄牌。',
     question:'如果 KJo 知道你會拿 QJo 推，為什麼不跟？',
     feedback:'因為對方拿 KJo 有七成多權益的，是你手上這副 QJo。真的要跟注 22.9bb 時，他得把你拿 AKo、KQo 和 AJo 的次數也算進去。先坐到 BTN 的位置算一次，等一下再回來看小盲為什麼會分三種打法。',
@@ -354,6 +359,7 @@ export const sb25Lessons=[
     title:'加深 5bb，為什麼低張面對 CO 和 BTN 得分開學？',
     tags:['低張散面','超對','TT','慢打'],also:[low[1],...thirty],
     focusByNode:Object.fromEntries(thirty.map(m=>[sb(m.opener,30),'TT'])),
+    holding:'JsJc',
     intro:'25bb，CO 開到 2.1bb，小盲拿 J♠️J☘️。有時候會加到 6.6bb，大多數時候直接全下。換成 BTN 開，小盲也能加到 6bb 或全下。只把手牌降一級換成 TT，兩桌都變成每一次全下。',
     question:'想研究小盲拿 TT 做 3bet、被跟以後碰到 9 高的翻牌，要從哪裡看起？',
     feedback:'把籌碼加到 30bb。這次小盲對兩個位置都加到 7.5bb，TT 約有一半走這條路。先把價格固定，對照兩家帶進來的牌，最後再回到 25bb，看 JJ 有沒有遇到同樣的問題。',

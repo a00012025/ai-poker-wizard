@@ -17,6 +17,7 @@ export const buttonDepthShort=[
   buttonLesson('sevens',sevens,'J9o',{
     title:'同樣開到 2bb，手裡的 9 是怎麼留下來的？',
     seat:'BTN',depths:[20,17,12],extra:shorter.map(smallBlind),tags:['短碼','低張散面','開池','頂對'],
+    lead:{board:'7h5d2c',hero:'BTN',afterCheck:true},holding:'Js9c',
     intro:'14bb，棄牌到 BTN，他拿 J♠️9☘️ 開到 2bb，SB 棄牌，BB 跟注。翻出 7❤️5🔷2☘️，大盲過牌。手裡兩張都比公共牌大，後手十二個大盲，底池 5.5bb。',
     question:'把 7❤️ 換成 9❤️，變成 9❤️5🔷2☘️。現在要跟著你一起從兩張高牌變成頂對的，還有哪幾手？',
     feedback:'先打開 BTN 的範圍圖，挑開到 2bb 的部分看。A9s、A9o 一手都沒留下。這一批頂對裡，組數最多的反而是 K9o。',
@@ -69,6 +70,7 @@ export const buttonDepthShort=[
   buttonLesson('sixes',sixes,'87o',{
     title:'17bb，543 的順子更多，為什麼 654 才是大盲最常先打的牌？',
     depths:[14,12],tags:['短碼','三連','領打','最大順'],
+    lead:{board:'6h5d4c',hero:'BB'},holding:'8s7d',
     intro:'17bb，BTN 開到 2bb。大盲拿 8♠️7🔷 平跟，翻出 6❤️5🔷4☘️，直接中最大順。現在兩邊還有 15bb，底池 5.5bb。想打光，大盲一定要自己先下注嗎？',
     question:'把 6❤️ 換成 3❤️，大盲的順子更多了，先下注的機會會增加嗎？',
     feedback:'先算大盲，再算 BTN。這兩張翻牌有一手牌差了整整十二組，而且剛好是翻前很容易猜錯的 A2。',
@@ -117,6 +119,7 @@ export const buttonDepthShort=[
   buttonLesson('broadway',broadway,'JTo',{
     title:'12bb 的 KQ2，怎麼只有大盲聽得到雙頭順？',
     depths:[14,17],tags:['短碼','多高張','雙頭順','慢打'],
+    lead:{board:'KhQh2d',hero:'BB'},holding:'JsTc',
     intro:'12bb，BTN 開到 2bb，大盲拿 J♠️T☘️ 跟。翻出 K❤️Q❤️2🔷，底池 5.5bb，兩家都剩十個大盲。現在等一張 A 或 9 就能成順。',
     question:'同樣這手 JT，發給 BTN，雙頭順會留幾組？',
     feedback:'碰到兩張大牌，常常會先想到開池的人有 AK、KQ、AQ。這次連同花的 JT 都要先查一下。短碼時，有些牌太適合直接全下，反而輪不到它打翻牌。',
@@ -170,6 +173,7 @@ export const buttonDepthShort=[
     title:'10bb 的 A84，大盲真的有三成會先打嗎？',
     seat:'BTN',depths:[12,14,17],extra:[smallBlind(10),...Object.keys(examples)],focusByNode:examples,
     tags:[...Object.keys(shallow).map(d=>d+'bb'),'短碼','單 A 彩虹','低頻開池','領打'],
+    lead:{board:'Ah8d4c',hero:'BTN'},holding:'Js9c',
     intro:'10bb，BTN 拿 J♠️9☘️ 開到 2bb，SB 棄牌，BB 補一個大盲。底池 5.5bb，翻出 A❤️8🔷4☘️。報表裡，大盲有 32.79% 先下注。只換成 A❤️9🔷4☘️，這個數字竟然掉到零。',
     question:'值得另外背一套 A high 牌面的領打嗎？',
     feedback:'先看這個底池怎麼來。10bb 的 BTN 還是有接近四成會入池，但會開到 2bb 的只剩 1.43%。這篇要看的，正是剛好走了這條路的那一小批牌。',

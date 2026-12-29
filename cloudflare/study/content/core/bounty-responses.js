@@ -19,6 +19,7 @@ export const bountyResponses=[
     nodeIds:[utg+'SB',co+'SB','p25-UTG','p25-CO',utg+'BB',co+'BB',utg+'back',co+'back',utg+'catch',co+'catch',
       'cold-9765-UTG-SB'],
     bountyStudy:{id:utg+'SB',hand:'ATo',metric:'raise'},
+    holding:'AsTc',
     intro:'千人 PKO 剩 250 人。你在小盲有 36bb，手上是 A♠️T☘️。UTG 有 22bb，開到 2bb，中間幾家都棄牌。另一次前面棄牌到 CO，他有 24bb，也開到 2bb。兩次你都能淘汰開池的人，兩個人的賞金也都折合 3.674bb。',
     question:'小盲拿 ATo 做 3bet，面對哪個位置的 4bet jam 還能跟注？',
     feedback:'先把 3bet 那一步還原。面對 UTG，原解加到 7bb，遇到 4bet jam 只要再補 15bb。面對 CO，加到 6.5bb，最後得補 17.5bb。便宜的那一次，對手帶到最後的牌反而讓 ATo 不夠跟。',
@@ -107,6 +108,7 @@ export const bountyResponses=[
       'sqi25a-BTN-SB-BB','sqi25a-BTN-SB-BB-jam-F'],
     focusByNode:{[smallPush]:'A9o'},
     bountyStudy:{id:squeeze,hand:'66',metric:'jam'},
+    holding:'6h6c',
     intro:'千人 PKO 剩 250 人。BTN 32bb 開到 2bb，SB 36bb 平跟。你在大盲有 34bb，拿到 6❤️6☘️。桌上 6bb，只要再補 1bb 就可以看翻牌，這手卻幾乎每次都直接推。',
     question:'假設換個位置，拿著 66 面對這一次全下，就有理由跟注嗎？',
     feedback:'BTN 拿 66 全部棄牌。等 BTN 棄牌，輪到小盲拿 66 卻每次都跟注。這是三次不同的發牌，接下來每次只固定一家的底牌，其他人仍然拿各自整個範圍。',
@@ -226,6 +228,7 @@ export const bountyResponses=[
     title:'小盲 limp 後加到 10bb，K5o 和 KQo 各自在等什麼？',
     aim:'從 limp、加注到最後跟注全下，追蹤每一手 K 還留下幾組，以及哪些較強的牌會先蓋',
     nodeIds:['p25-SB','p25-BB-limp',limp,back,catchJam,almost,lastCall,'bi25a-C-R3.25','bi25a-C-R3.25-R10'],
+    replayFrom:limp,holding:'Kd5s',
     focusByNode:{[lastCall]:'KQo'},
     bountyStudy:{id:limp,hand:'K5o',metric:'raise'},
     intro:'千人 PKO 還有 250 人，前面一路棄牌到小盲。你有 36bb，拿 K🔷5♠️，大盲有 34bb，兩人頭上的賞金各折合 6.123bb。你先補半個盲注，BB 加到 3.25bb。這時候 K5o 居然有將近三分之二會再加到 10bb。',
@@ -235,7 +238,7 @@ export const bountyResponses=[
       {
         title:'一開始只有約五組 K5o 先補',
         paragraphs:[
-          '小盲補到 1bb，英文叫 limp。大盲若過牌，雙方各出 1bb，加上全桌前注，翻牌底池是 3bb。若小盲一開始加到 3bb，大盲就得再補 2bb 才能跟進來。',
+          '回到小盲第一個決定。補到 1bb，大盲若過牌，雙方各出 1bb，加上全桌前注，翻牌底池是 3bb。若小盲一開始加到 3bb，大盲就得再補 2bb 才能跟進來。',
           'K5o 有十二組，約四成 limp、六成先加。換成 K4o，反而只有一成左右先補。更強的 KQo 也很少補，因為它從一開始就有約 94% 直接開到 3bb。',
           'limp 後留下哪些強牌也很重要。小盲的 AA、KK 都先開到 3bb，卻有約七成的 AJo 和將近八成的 88 先補。BB 如果看到 limp 就拿任意兩張加注，還會碰上足以再加回來的牌。'
         ],

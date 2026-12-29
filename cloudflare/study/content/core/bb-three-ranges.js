@@ -14,6 +14,7 @@ export const bbThreeRanges=[
     focusByNode:{[caller(pot)]:'ATo'},
     title:'大盲 3bet，為什麼 T33 打六成，933 幾乎全打？',
     aim:'從翻前的兩種加注尺寸，看懂翻牌上哪一家多了整排能下注的一對',
+    lead:{board:'9h3h3d',hero:'BB'},holding:'Ks9d',
     intro:'40bb，HJ 開到 2.3bb，大盲拿 K♠️9🔷 加到 9.3bb，HJ 跟。翻牌 9❤️3❤️3🔷。底池有 20.1bb，兩家還各有 30.7bb。',
     question:'如果只把 9❤️ 換成 T❤️，手上的兩對變成公共牌上的一對 3。大盲有多少手牌也會碰到同一件事？',
     feedback:'大盲從 933 換到 T33，配到最大那張公共牌的組數少了一半多。另一邊的 HJ 反而多了十組以上。要找出這批牌，先退回翻前，看看兩家是怎麼走到這裡的。',

@@ -135,6 +135,7 @@ export const fourbet = [
     intro:"80bb，CO 開到 2.3bb，BTN 3b 到 8bb，CO 4b 到 21bb，BTN 跟注。翻牌 7🔷6☘️5☘️，CO 打 11.1bb 被跟。轉牌 9☘️，底池 66.7bb。",
     tags:["轉牌","翻牌","Chip EV","4bet pot","80bb","CO","BTN","LJ","SB"],
     nodeIds:lines(wet),focus:"QQ",spectrum:co+wet+"-9c",
+    replayFrom:co+wet+"-9c",
     question:"先從 BTN 的座位算跟注全下門檻",
     feedback:"CO 推剩下的 47.9bb。BTN 要是跟注，最後的底池是 66.7bb 加上兩份 47.9bb，合計 162.5bb。補 47.9bb 去爭這個底池，至少要有約 29.5% 的攤牌權益才打平。",
     sections:[

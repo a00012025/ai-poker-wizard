@@ -11,6 +11,7 @@ export const buttonDepthLessons=[
   buttonLesson('straights',run,'87o',{
     title:'654 上的最大順，40bb 和 100bb 各有幾組？',
     depths:[40],tags:['三連','最大順','超對','領打'],
+    lead:{board:'6c5h4d',hero:'BB'},holding:'8s7d',
     intro:'100bb，BTN 開到 2.3bb，SB 棄牌，BB 拿 8♠️7🔷 跟注。底池 6.1bb，翻牌 6☘️5❤️4🔷。換你坐在 BTN 拿 AA，看到這三張牌，應該很想知道大盲到底有幾組 87。',
     question:'如果把兩家的籌碼都換成 40bb，哪一邊會多帶幾組最大順進來？',
     feedback:'可以先在翻前範圍圖裡把 87s 和 87o 分開看。兩個深度都開到 2.3bb，跟進來的價格一樣，卻有一手從全部跟注變成一次也不跟。',
@@ -60,6 +61,7 @@ export const buttonDepthLessons=[
   buttonLesson('wheel',wheel,'75o',{
     title:'A43 只有大盲有順子，為什麼幾乎都過牌？',
     depths:[40],tags:['單缺口','頂對','範圍優勢','雙頭順'],
+    lead:{board:'Ah4d3c',hero:'BB'},
     intro:'100bb，BTN 開到 2.3bb，只有 BB 跟。翻牌 A❤️4🔷3☘️。要湊成順子，手上一定要有 52。先翻一下 BTN 的範圍圖，四組 52s 都沒開，十二組 52o 也一樣。',
     question:'最強的牌只有大盲有，適合由大盲先打嗎？',
     feedback:'把 A❤️ 蓋起來，先用 6❤️4🔷3☘️ 玩一次。等一下再把 A 放回來。兩次大盲都可能拿到 5♠️2♠️，變化比較大的是他旁邊那一大群牌。',
@@ -112,6 +114,7 @@ export const buttonDepthLessons=[
   buttonLesson('gaps',gaps,'53o',{
     title:'642 和 864，都只有一種順子，哪一張大盲比較想先打？',
     depths:[40,25,35],tags:['雙缺口','領打','雙頭順','阻擋'],
+    lead:{board:'6h4d2c',hero:'BB'},holding:'5s3d',
     intro:'100bb，BTN 開到 2.3bb，BB 拿 5♠️3🔷 跟。翻出 6❤️4🔷2☘️，只有 53 能成順。把 2☘️ 改成 8☘️，變成 8☘️6❤️4🔷，這次只剩 75 能成順。',
     question:'兩張翻牌都只有一種點數組合能成順，大盲可以用同樣的打法嗎？',
     feedback:'先看看哪一家入池時手上有不同花的 53 和 75。數完以後，別急著看下注比例，先把鏡頭轉過去，發給 BTN 一手 87o。',

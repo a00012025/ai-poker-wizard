@@ -26,6 +26,7 @@ const queen={
   focusByNode:{
     [parentIds[0]]:'AJo',[parentIds[1]]:'AKo',[responseIds[0]]:'AJo',[responseIds[1]]:'AKo'
   },
+  holding:'AsQs',
   intro:'8 人桌對稱碼量 25bb，UTG 拿 A♠️Q♠️ 開到 2.1bb。第一手，小盲加到 7.1bb，大盲棄牌。第二手，大家都棄到大盲，大盲加到 7.5bb。',
   question:'如果再推回去，哪一家會拿 AJ 跟注全下？哪一家多留了一批 AK？算完以後，還有一件事更值得看。把兩種打法記反，這手牌究竟少賺多少？',
   feedback:'先把動作比例和 EV 分開看。再比較兩個盲位各用哪些牌跟注全下，從 AQs 最怕碰到和最希望碰到的兩種大 A 開始數。',
@@ -110,6 +111,7 @@ const ten={
   tags:[...tags,'權益實現','同花聽牌','頂對','超對'],focus:'ATo',
   nodeIds:[...callIds,...parentIds],
   focusByNode:{[parentIds[0]]:'A9o',[parentIds[1]]:'K4o'},
+  replayFrom:blinds[1].open,holding:'AsTc',
   intro:'25bb，UTG 拿 A♠️T☘️ 開到 2.1bb，其他人都棄牌到大盲。大盲加到 7.5bb，面前是 11.1bb。改成小盲加到 7.1bb、大盲棄牌，面前反而多了 0.1bb。',
   question:'哪一邊比較能跟？如果直接算攤牌權益，兩次 ATo 都比 KTs 高。把 A♠️T☘️ 換成 K♠️T♠️，怎麼反而兩邊都能跟了？',
   feedback:'先看哪些弱牌提高了 ATo 的平均權益，再固定對手拿 QQ，只換兩張小牌的花色。當兩手牌都翻到頂對卻還落後，哪一手更有理由跟對手的下一注？',

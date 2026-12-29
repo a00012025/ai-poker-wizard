@@ -10,6 +10,7 @@ export const buttonDepthPaired=[
   buttonLesson('nines',nines,'75o',{
     title:'932 和 963，這兩張翻牌到底有多「散」？',
     depths:[25,40],tags:['低張散面','雙卡順','組合聽牌','尺寸'],
+    lead:{board:'9d3h2h',hero:'BB',afterCheck:true},holding:'7s5d',
     intro:'35bb，BTN 開到 2.2bb，大盲拿 7♠️5🔷 跟。底池 5.9bb，翻出 9🔷3❤️2❤️，大盲過牌。假設 BTN 打 1.8bb，兩張都比 9 小，手裡也沒有紅心，應該不太想繼續。',
     question:'如果最後一張是 6❤️，同樣的 1.8bb 還打得掉這手七高嗎？',
     feedback:'換成 9🔷6❤️3❤️，一樣是九高、兩張紅心，一樣沒有人翻到順子。可是這兩張牌在報表裡，一張很常小注，一張只偶爾小注。先找找看是哪幾手原本很想棄牌的組合，現在願意跟注這筆小注。',
@@ -63,6 +64,7 @@ export const buttonDepthPaired=[
   buttonLesson('fours',fours,'54o',{
     title:'644 翻到三條，踢腳換成 A 反而少贏一點？',
     depths:[25,35,40],tags:['低疊牌面','三條','踢腳','領打'],
+    lead:{board:'6h4d4c',hero:'BB'},holding:'5s4h',
     intro:'100bb，BTN 開到 2.3bb，大盲拿 5♠️4❤️ 跟。翻出 6❤️4🔷4☘️，中了三條。先給你一個選擇，手上的 5♠️ 可以換成 A♠️。什麼情況下會想換？',
     question:'如果只想知道發到河牌平均能拿回多少底池，換成 A 一定比較好嗎？',
     feedback:'先別替對手選牌。讓他把整個開池範圍都攤開，然後再把沒拿到三條的牌全部拿走。同一張翻牌，同一手三條，這兩次問的問題其實差很遠。',
@@ -118,6 +120,7 @@ export const buttonDepthPaired=[
   buttonLesson('queens',queens,'K9o',{
     title:'明明 KQQ 有更多葫蘆，為什麼 QQ2 才幾乎整手打？',
     depths:[25,40,100],tags:['高疊牌面','三條','葫蘆','四條'],
+    lead:{board:'KhQhQd',hero:'BB'},holding:'Ks9c',
     intro:'35bb，BTN 開到 2.2bb，BB 拿 K♠️9☘️ 跟，翻出 K❤️Q❤️Q🔷。現在有 K 和 Q 兩對。假設大盲過牌，BTN 可以用哪些牌向 K9 拿價值？',
     question:'如果把 K❤️ 改成 2❤️，換成 Q❤️Q🔷2❤️，哪一邊少掉的葫蘆比較多？',
     feedback:'兩張 Q 先放著不要動，從最容易算錯的 KQ 開始。同樣六種可能的花色搭配，25bb、35bb 和 100bb，大盲用來跟的卻是三種不同的組合。',

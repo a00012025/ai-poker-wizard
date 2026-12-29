@@ -28,6 +28,7 @@ export const buttonFields=[
     ...opening(18776,5,7,'A6o','raise',['千人賽','200 人賽','對稱碼量','10bb','15bb','20bb','25bb','BB','4bet','反推'],
       [small,chip,large,'t17311-BTN',blind,direct,...depths.flatMap(x=>[x.hero,x.response])],
       {[blind]:'K6o',...Object.fromEntries(depths.map(x=>[x.response,'AKs']))}),
+    holding:'As6d',
     intro:'決賽桌剩八人，你在 BTN 拿 A♠️6🔷，前面五家都棄牌。每人 15bb 時，這手牌只算籌碼會直接推。換成 200 人賽決賽桌，約七成三開到 2bb。換成千人賽，開池的比例超過九成。',
     question:'你開到 2bb，小盲棄牌，大盲只加到 4bb。你敢把剩下的籌碼都推進去嗎？',
     feedback:'千人賽 15bb 的 A6o 約八成會推。縮短到 10bb，對方一樣加到 4bb，這次全部直接推。等到雙方都有 25bb，就算大盲會放掉更多牌，這手也不推了。先看 10bb 為什麼推得動，再看多了哪些風險。',

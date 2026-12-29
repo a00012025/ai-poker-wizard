@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
-import {lessonExample} from './study/learning.js';
+import {lessonExample,lessonSequence} from './study/learning.js';
 import {openingShifts} from './study/content/core/opening-shifts.js';
 
 function lesson(id){
@@ -20,7 +20,9 @@ test('the opening, highlighted hands and opponent actions belong to the same Chi
     const l=lesson(slug);
     assert.deepEqual(l.openingStudy,{seat:actor,depth:stack,hand});
     assert.equal(l.nodeIds[0],'c'+stack+'-'+actor);
-    const group=l.nodeIds.map(id=>nodes[id]);
+    const order=lessonSequence(l);
+    assert.deepEqual(order.toSorted(),l.nodeIds.toSorted());
+    const group=order.map(id=>nodes[id]);
     const example=lessonExample(l,group);
     for(const n of group){
       assert.equal(n.mode,'ChipEV');

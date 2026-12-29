@@ -55,6 +55,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     l.tags.map(tag=>tag==='冷 4bet'?'冷 4b':tag==='cold 4bet'?'Cold 4b':tag).join(' · '),l.intro,
     ...(l.flopLead?[l.flopLead.hero+' 視角 · '+(l.holding?boardText(l.holding)+' · ':'')+historyText(l.flopLead)]:[]),
     ...(l.question?['## '+l.question,l.feedback]:[])];
+  if(l.replayRange)parts.push(rangeText(study.ranges[0],'##'));
   if(l.stageRange)parts.push(stageRangeText(l));
   let rangeIndex=0;
   for(const {title,paragraphs,chart,range,comparison,replyRange,boardLesson,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){

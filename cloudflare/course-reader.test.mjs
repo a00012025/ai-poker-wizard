@@ -1,9 +1,85 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courseMap} from './study/course-map.js';
+import {boardText} from './study/notation.js';
+import {handClass} from './study/hand-classes.js';
 import {readingPage,readerData} from './study/reader.js';
 import {articleText,studyText} from './study/documents.js';
 import {articleById,chapters} from './study/course/library.js';
+
+test('牌例重播的是 50bb 大盲的 22，開頭的圖先看完，第一段才切到 30bb',()=>{
+  const entry=articleById.get('core-defence-squeeze-twos');
+  const l=entry.lesson;
+  const page=readingPage(l);
+  const doc=articleText(entry);
+  const state=readerData(l);
+  const [{spots:[spot],hand}]=state.ranges;
+  assert.equal(spot.actor,'BB');
+  assert.equal(spot.id,state.lesson.nodeIds[0]);
+  assert.equal(hand,'22');
+  assert.match(spot.summary,/50bb/);
+  assert.match(l.sections[0].paragraphs[0],/30bb/);
+  const table=page.indexOf('class="example-table"');
+  const grid=page.indexOf('data-decision-range');
+  assert.ok(table>=0&&table<grid&&grid<page.indexOf('id="part-1"'),'50bb 的圖應緊接開頭牌局');
+  assert.equal(page.match(/data-decision-range/g)?.length,1);
+  const first=doc.indexOf('## '+l.sections[0].title);
+  assert.ok(doc.indexOf('13×13')>doc.indexOf(l.intro)&&doc.indexOf('13×13')<first,'複製文章也要先交代 50bb 的範圍');
+});
+
+test('翻牌報表銜接翻前範圍時，鎖定同一位玩家和底牌，並且標明街次',()=>{
+  for(const [id,player,key,hand] of [
+    ['ring-single-button-aces','BTN','c80-BTN','A6s'],
+    ['ring-single-ace-probe','HJ','d80-UTG-HJ-2','AJs'],
+    ['case-ring-four-shared-flush','BB','br-c60-BB-UTG-R10.3-R20.7','KJs'],
+  ]){
+    const entry=articleById.get(id);
+    const state=readerData(entry.lesson);
+    const [grid]=state.ranges;
+    assert.equal(state.lead.hero,player,id);
+    assert.deepEqual([grid.spots[0].id,grid.hand],[key,hand],id);
+    assert.match(readingPage(entry.lesson),/<figcaption>[^<]*翻前[^<]*<\/figcaption>/,id);
+    assert.ok(articleText(entry).split('13×13')[0].split('## ').at(-1).includes('翻前'),id);
+  }
+});
+
+test('開場重播顯示正文指定的兩張底牌，對照另一手時仍保留原花色',()=>{
+  for(const [id,seat,hand] of [
+    ['hundred-squeeze-ace-king','SB','AsKd'],
+    ['case-core-stage-button','BTN','6s4s'],
+    ['cutoff-return-sevens','CO','7s7d'],
+    ['ft-prize-kings','BB','Ks5d'],
+    ['return-bounty-refund','CO','KsQs'],
+    ['seven-path-late','LJ','Ts8s'],
+    ['sb25-jack','SB','QsJc'],
+    ['core-board-density','LJ','KcTc'],
+  ]){
+    const l=articleById.get(id).lesson;
+    const data=readerData(l);
+    assert.equal(data.rows[0].actor,seat,id);
+    assert.equal(data.lesson.holding,hand,id);
+    assert.equal(data.ranges[0].hand,handClass(hand),id);
+    assert.ok(readingPage(l).includes('aria-label="'+seat+' 底牌 '+boardText(hand)+'"'),id);
+  }
+});
+
+test('多組實體花色並列時，開頭重播要發給正在做決定的那一家',()=>{
+  for(const [slug,actor,cards] of [
+    ['blind-flop-spade','SB','As2c'],['four-turn-queens','BTN','QsQh'],
+    ['ring-single-small-stab','CO','4s4c'],['ring-single-queen-draw','HJ','KhQh'],
+    ['ring-single-ten-point','UTG+1','QsJc'],['ring-single-three-sets','UTG','JsJc'],
+    ['ring-single-ace-diamond','UTG+1','QsTs'],['ring-single-two-ends','HJ','5h4h'],
+    ['ring-single-heart-nine','CO','8h9h'],['post-face-bet','BTN','Ks8s'],
+    ['middle-nines-block','BB','JhTh'],
+  ]){
+    const l=articleById.get(slug).lesson;
+    const {lesson,rows,lead,ranges}=readerData(l);
+    assert.deepEqual([lead?.hero??rows[0].actor,lesson.holding],[actor,cards],slug);
+    if(!l.example)continue;
+    const grid=ranges[0];
+    assert.deepEqual([grid.spots[0].actor,grid.hand],[actor,handClass(cards)],slug);
+  }
+});
 
 test('第一輪從一個單元直接到下一個判斷，已收編的牌例不占用主課編號',()=>{
   const units=chapters.flatMap(c=>c.units);

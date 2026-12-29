@@ -70,6 +70,7 @@ export const flopHjLessons=[
   lesson('ThTc',ace.raised,[ace,wet],{
     id:'hj-ace',title:'A high 牌面拿 TT，BTN 翻前平跟或 3bet 差在哪裡？',
     tags:['Chip EV','30bb','HJ','BTN','SRP','3bet','A high'],
+    holding:'ThTc',
     intro:'8 人桌每家 30bb，HJ 開到 2.1bb，CO 棄牌，BTN 拿到 T❤️T☘️。先把直接全下的那部分放一旁。假設這手牌平跟，或加到 6.3bb 讓 HJ 跟進，兩個盲位都棄牌。翻牌 A🔷6♠️2❤️，HJ 過牌。',
     question:'兩次都坐在有位置的一方，兩次都只有一對 T。為什麼前一次只有 4% 會下注，後一次卻幾乎每次都打？',
     feedback:'先倒回去看 HJ 最後一次有機會加注是什麼時候。哪些會贏 TT 的牌，那時候就已經打光了？',
@@ -114,6 +115,7 @@ export const flopHjLessons=[
   lesson('AsQs',spades.raised,[king,spades,broad],{
     id:'hj-spades',title:'K72 從彩虹變成三張黑桃，最大的同花反而少打？',
     tags:['Chip EV','30bb','HJ','BTN','SRP','3bet','同花面','阻擋'],
+    holding:'AsQs',
     intro:'HJ 開到 2.1bb，BTN 拿 A♠️Q♠️ 加到 6.3bb，HJ 跟。翻牌 K♠️7🔷2❤️，HJ 過牌，BTN 有約 97% 直接打 3.8bb。如果把 7 和 2 也改成黑桃，同一個尺寸只剩 1%。',
     question:'從 A high 變成當下最大的同花，還有兩條街能向較弱的牌拿價值。現在要多打、打小一點，還是乾脆先過？',
     feedback:'把「有多少牌會打」和「打的時候用多大」分開。再把對手願意出錢的牌列出來，看看自己手上這兩張黑桃剛好拿走了哪些。',
@@ -157,6 +159,7 @@ export const flopHjLessons=[
   lesson('Kh8h',jack.raised,[jack,nine],{
     id:'hj-hearts',title:'K❤️8❤️ 都有 55% 勝率，為什麼 J53 常過，973 卻常打？',
     tags:['Chip EV','30bb','HJ','BTN','SRP','3bet','同花聽牌'],
+    holding:'Kh8h',
     intro:'8 人桌 30bb，HJ 開到 2.1bb，BTN 拿 K❤️8❤️ 加到 6.3bb，盲位棄牌，HJ 跟注。翻牌 J🔷5❤️3❤️，HJ 過牌。這手牌能聽到 K high 同花，還有一張高於 J 的 K，BTN 約七成也過牌。',
     question:'換成 9❤️7❤️3🔷，K 還是一張高牌，紅心還是四張。對 HJ 的攤牌勝率只從 54.7% 變成 54.9%，怎麼變成 97% 會打？',
     feedback:'先找幾手現在贏 K high、又可能被一筆小注打走的牌。把原本有頂對的 AJ 放到第二張牌面，就能看到一個差異。',
@@ -201,6 +204,7 @@ export const flopHjLessons=[
   lesson('Jc8c',eights.raised,[queens,eights],{
     id:'hj-pair',title:'J☘️8☘️ 在 QQ6 是空氣，在 J88 是葫蘆，哪一手更需要下注？',
     tags:['Chip EV','30bb','HJ','BTN','SRP','3bet','疊牌面','葫蘆'],
+    holding:'Jc8c',
     intro:'8 人桌 30bb，HJ 開到 2.1bb，BTN 拿 J☘️8☘️。平跟、加到 6.3bb 被 HJ 跟進，這兩條路都有機會走到。先看翻牌 Q❤️Q🔷6❤️，再看 J❤️8❤️8🔷，兩次都讓 HJ 先過牌。',
     question:'Q high 面只有 24% 左右的勝率，J high 面卻有 98%。哪一張翻牌如果過牌，會錯過比較多 EV？',
     feedback:'先試著替 HJ 填幾手可以跟小注的牌。J 跟 8 在第一張翻牌都沒擋到公共牌上的點數，第二張卻把最想跟注的牌拿掉了一大截。',
@@ -289,6 +293,7 @@ export const flopHjLessons=[
   lesson('KsTs',ten.call,[ten,gap],{
     id:'hj-lead',title:'T87 上 HJ 拿最大順先過，為什麼頂對卻直接推？',
     tags:['Chip EV','30bb','HJ','BTN','3bet','領打','全下'],
+    holding:'KsTs',
     intro:'8 人桌 30bb，HJ 開到 2.1bb，BTN 加到 6.3bb，盲位棄牌，HJ 跟注。翻牌 T❤️8🔷7☘️，底池 15.1bb，後手 23.7bb。HJ 拿 J♠️9♠️ 是最大順，全部過牌。拿 K♠️T♠️ 卻有六成多直接推。',
     question:'如果理由是這張翻牌有利於跟注方，最能代表這個優勢的順子，為什麼偏偏不拿 J♠️9♠️ 推？',
     feedback:'先列出哪些牌最怕對手 check back。再把對方會拿去免費看轉牌的高牌，跟願意跟注全下的強牌分開想。',
@@ -336,6 +341,7 @@ export const flopHjLessons=[
   lesson('Kh7h',low.raised,[ten,low],{
     id:'hj-straight',title:'K❤️7❤️ 的底對和頂對都只有 58%，為什麼一手幾乎全過、一手全打？',
     tags:['Chip EV','30bb','HJ','BTN','3bet','連接面','頂對'],
+    holding:'Kh7h',
     intro:'回到 BTN。8 人桌對稱碼量 30bb，HJ 開到 2.1bb，BTN 加到 6.3bb，盲位棄牌，HJ 跟。翻牌 T❤️8🔷7☘️，HJ 過牌。BTN 拿 K❤️7❤️ 只有 2.2% 下注。換成 7🔷6☘️5☘️，這手牌卻每次都打。',
     question:'底對升級成頂對，對過牌範圍的攤牌勝率只從 57.9% 變成 58.2%。如果差別只有這麼一點，為什麼連下注尺寸都要換？',
     feedback:'把對手的同一手牌放到兩張翻牌上。原本已經贏自己的 AT，現在變成需要追的兩張高牌。再找出其他能被自己逼著跟注的牌。',

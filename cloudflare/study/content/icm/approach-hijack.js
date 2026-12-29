@@ -104,6 +104,7 @@ export const approachHijack=[
     tags:[...tags,'非對稱','BTN','32bb','K3s','A3s','3bet','阻擋效應'],
     pressurePreset:{track:'near',remaining:152,hero:5,villain:3},
     nodeIds:[...featured(button),'t11623-HJ','t11617-HJ','od-11564-HJ-BTN'],
+    holding:'Ks3s',
     intro:'千人賽剩 152 人，38bb 的 HJ 開到 2bb，CO 棄牌。你在 BTN 有 32bb，後面小盲 36bb、大盲 34bb。三個還能行動的對手全都比你深。拿到 K♠️3♠️，值得加到 6bb 嗎？',
     question:'如果覺得這手很適合拿來加注，換成 K♠️4♠️ 會不會更好？踢腳更大，也一樣擋到 KK 和 AK。',
     feedback:'先收起「大一點也可以」的直覺。原解有約 93% 拿 K3s 加到 6bb，K4s 卻不到 2%。這個反差能教我們怎麼挑牌，也很適合拿來檢查自己的解釋有沒有走得太遠。',
@@ -204,11 +205,11 @@ export const approachHijack=[
   },
   {
     id:'approach-hijack-connectors',title:'小盲拿 65s，對前位幾乎都跟，怎麼等到 BTN 開反而全部棄牌？',
-    approachStudy:'approach/equal/SB-HJ/152/65s/call/160',focus:'65s',
+    approachStudy:'approach/equal/SB-HJ/152/65s/call/160',focus:'65s',holding:'6s5s',
     tags:[...tags,'對稱碼量','30bb','SB','平跟','同花連張','65s','JTs'],
     pressurePreset:{track:'equal',remaining:152,hero:6,villain:3},
     nodeIds:[...featured(even),...defences.filter(id=>id!==even[4]),...opens,'cold-11564-CO-BTN'],
-    intro:'八家都是 30bb，千人賽剩 152 人。前面一家開 2bb，中間沒有人跟，你在小盲拿 65s。對手從 UTG 換成 BTN，開池範圍從約 18% 放寬到 49%。現在手上的同花連張，跟起來應該更舒服吧？',
+    intro:'千人賽剩 152 人，八家都是 30bb。HJ 開到 2bb，CO 和 BTN 都棄牌。你在小盲拿 6♠️5♠️，約 78% 會跟注。把開池的位置從 UTG 一路換到 BTN，對手的開池範圍從約 18% 放寬到 49%。面對更寬的範圍，65s 也會跟得更頻繁嗎？',
     question:'把 UTG、UTG+1、LJ、HJ、CO、BTN 排成一排。從哪個位置開始，你會覺得花 1.5bb 看翻牌太勉強？',
     feedback:'對 CO 開池時，跟注就少了很多。輪到 BTN 開池，更是每次都棄牌。先看 HJ 開池的那一桌，算一下要補多少籌碼、手上有多少 equity，最後能實現多少。',
     sections:[
