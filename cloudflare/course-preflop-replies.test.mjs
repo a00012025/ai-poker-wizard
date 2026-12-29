@@ -61,6 +61,20 @@ test('面對 LJ 推 40bb，兩盲的 AQo 都用自己當下的棄牌 EV 當基�
   ]);
 });
 
+test('35bb ATo 和 40bb AQo 反推後，兩張範圍圖都要回到 SB，不能拿直接推的頻率代替',async()=>{
+  const {middleReturns}=await import('./study/course/preflop/middle-returns.js');
+  const id='deep-return-ace-ten';
+  const small=selectedRange(middleReturns,id,'br-d35-CO-SB-2-R8.3-F-RAI');
+  assert.deepEqual(small.map(n=>outcome(n,'A9o')),[['SB',0,-1.138],['SB',.98446,.004]]);
+  const large=selectedRange(middleReturns,id,'br-d40-UTG-SB-2-R8.6-F-RAI');
+  assert.deepEqual(large.map(n=>outcome(n,'AJo')),[['SB',0,-4.191],['SB',0,-3.782],['SB',1,4.14]]);
+  const text=middleReturns.find(l=>l.id===id).sections.find(s=>s.range?.hand==='A9o').paragraphs.join('');
+  const {A9o,A8s,A7s}=small[1].hands;
+  const count=group=>group.reduce((s,h)=>s+.75*h.reach*h.freq[1],0).toFixed(2);
+  assert.deepEqual([count([A9o]),count([A7s,A8s])],['3.42','2.11']);
+  for(const n of ['3.42 組','2.11 組','0.004bb'])assert.ok(text.includes(n),n);
+});
+
 test('20bb 大盲冷推，UTG 先棄或先跟會改變小盲 99 的回應',async()=>{
   const {coldDecisions}=await import('./study/course/preflop/cold-decisions.js');
   const last=selectedRange(coldDecisions,'core-field-cold-shove','after20-UTG-SB-BB-F-SB');

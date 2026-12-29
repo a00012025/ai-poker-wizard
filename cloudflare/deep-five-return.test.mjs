@@ -4,6 +4,7 @@ import nodes from './study/data.js';
 import {deepFiveReturn} from './study/content/preflop/deep-five-return.js';
 import {lessonStudy} from './study/lesson-study.js';
 import {handClass} from './study/hand-classes.js';
+import {opposition} from './study/opposition.js';
 
 function charts(slug){
   const l=deepFiveReturn.find(x=>x.id==='deep-five-return-'+slug);
@@ -68,6 +69,19 @@ test('AQs and AQo meet the same legal shoves in BTN but only one can call',()=>{
   assert.deepEqual(weighted,[30.369,30.369]);
   assert.deepEqual(implied,[37.8,40.95]);
   assert.deepEqual(flat,[2.695,7.68]);
+});
+test('100bb SB 對 CO 也會推極少量 A7s，移到 BTN 後要比小同花 A 在全下範圍裡的占比',()=>{
+  const groups=['CO','BTN'].map(seat=>{
+    const reply=nodes['deep5-d100-'+seat+'-SB-RAI'];
+    return opposition(nodes[reply.parent],'AQo').find(g=>g.code==='RAI');
+  });
+  const rows=groups.map(g=>{
+    const sum=re=>g.kept.filter(k=>re.test(k.name)).reduce((s,k)=>s+k.w,0);
+    return [+sum(/^A7s$/).toFixed(3),+(100*sum(/^A[4-8]s$/)/g.weight).toFixed(1),+(100*sum(/^AK/)/g.weight).toFixed(1)];
+  });
+  assert.deepEqual(rows,[[.063,5.1,44.9],[1.323,17.2,37.8]]);
+  const text=deepFiveReturn.find(l=>l.id==='deep-five-return-suited').sections[1].paragraphs.join('');
+  for(const clue of ['A7s','0.063 組','1.323 組','5.1%','17.2%','44.9%','37.8%'])assert.ok(text.includes(clue),clue);
 });
 test('late 40bb raises have different low pair decisions than direct jams or free boards',()=>{
   const [scores,raise,whatIf,actual,jam]=charts('low');
