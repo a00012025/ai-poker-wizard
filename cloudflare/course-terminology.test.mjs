@@ -5,6 +5,7 @@ import {articleText} from './study/documents.js';
 import {lessonStudy} from './study/lesson-study.js';
 import {toolIndex} from './study/navigation.js';
 import {readingPage} from './study/reader.js';
+import {strategyText} from './study/strategy-panel.js';
 
 test('The study reader, figures and copied text use the agreed position, stack and action names',()=>{
   // Exclude URLs and serialized data. Search tags can still use their historical spellings.
@@ -15,6 +16,7 @@ test('The study reader, figures and copied text use the agreed position, stack a
   };
   const visible=html=>html.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<[^>]+>/g,' ');
   check('tools',visible(toolIndex()));
+  check('ICM 大盲面對全下的比較表',strategyText(['strategy','t12265','7','4','BB-CO-jam','AA','call']));
   for(const [id,entry] of articleById){
     const study=lessonStudy(entry.lesson);
     check(id,visible(readingPage(entry.lesson,entry,study)));

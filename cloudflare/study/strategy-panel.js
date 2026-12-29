@@ -263,7 +263,7 @@ export function strategyText(parts){
     ...(reading?[reading.delta,reading.risk,reading.note].filter(Boolean):[]),
     '## '+(final?'決賽桌籌碼分布':t.track?'固定八家籌碼看不同賽程':'同桌 ICM 與 Chip EV'),
     [header,header.map(()=>'---'),...rows].map(row=>'| '+row.join(' | ')+' |').join('\n'),
-    '加注到有效碼量上限就算全下，跟注全下仍算跟注。'+(estimated?estimate:'')+'— 表示無此行動或缺少資料。'+
+    '全下這一欄只計主動推的頻率。跟注全下仍算跟注。'+(estimated?estimate:'')+'— 表示無此行動或缺少資料。'+
       (final&&reference?'同桌 Chip EV 使用 Single Size 解，EV 只在同一解內比較。':''),
     (final?'決賽桌只列同一賽事規模、相同行動與價格的比較。保留行動者碼量、同一批籌碼換座位的配置優先，另列有解的基準桌。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
       (reading?'':referenceNote(reference,final))+sizeCaution(data,t,final),
