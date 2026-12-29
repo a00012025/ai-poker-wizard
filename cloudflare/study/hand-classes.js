@@ -3,25 +3,36 @@ export const classes=[...ranks].flatMap((a,i)=>[...ranks].map((b,j)=>i===j?a+b:i
 
 export const classSize=name=>name.length===2?6:name[2]==='s'?4:12;
 
-// Preserve the published reach. Some source strategies have excess weight
-// even when the action mix reconstructed from that weight looks correct.
+// A hand's action frequencies and EVs are reported directly. Computing
+// counts or blocker effects additionally needs a physically valid range.
+// Keep the Multi 1% rounding allowance used by PublishedDetails.replay.
+export function excessWeight(node){
+  if(node?.street!=='preflop'||!node.mass)return null;
+  const {hands,mass}=node;
+  let count=0,ratio=1,name,reach;
+  classes.forEach((key,i)=>{
+    const weight=hands?.[key]?.reach??mass[i]/100,r=weight/classSize(key);
+    if(r>1+1e-6)count++;
+    if(r>ratio){ratio=r;name=key;reach=weight;}
+  });
+  return ratio>1.01+1e-8?{count,name,reach}:null;
+}
+
+export function requireUsableWeights(node){
+  const issue=excessWeight(node);
+  if(issue)throw new RangeError('Invalid combination weight for '+node.actor+' '+issue.name);
+}
+
 export function weightNote(node,key){
-  if(!node?.mass||node.street!=='preflop')return '';
-  const weight=(name,i)=>node.hands?.[name]?.reach??node.mass[i]/100;
+  if(node?.street!=='preflop'||!node.mass)return '';
   const explain=(name,mass)=>name+' 實際只有 '+classSize(name)+' 組，原解加權後卻有 '+(+mass.toFixed(5))+' 組。';
   if(key){
-    const mass=weight(key,classes.indexOf(key));
-    return mass>classSize(key)+1e-6?explain(key,mass)+'這個數字只能用來比較權重。':'';
+    const mass=node.hands?.[key]?.reach??node.mass[classes.indexOf(key)]/100;
+    return mass>classSize(key)+1e-6?explain(key,mass):'';
   }
-  let count=0,ratio=1,example='';
-  classes.forEach((name,i)=>{
-    const mass=weight(name,i),r=mass/classSize(name);
-    if(r>1+1e-6)count++;
-    if(r>ratio){ratio=r;example=explain(name,mass);}
-  });
-  if(ratio<=1.01+1e-8)return '';
-  return '這一局有 '+count+' 種手牌的權重超過實際組數。例如 '+example+
-    '表中保留原解的行動頻率和 EV。比較範圍時，請把加權組數當作相對權重。';
+  const issue=excessWeight(node);
+  return issue?'這裡有 '+issue.count+' 種手牌的權重超過實際組數。例如 '+explain(issue.name,issue.reach)+
+    '頻率和 EV 沿用原解。這張表無法可靠地估算各行動的組合數或扣掉底牌後的勝率。':'';
 }
 
 export function available(hero,k){

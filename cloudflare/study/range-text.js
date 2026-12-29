@@ -4,7 +4,7 @@ import {matrixCells,approximate,actionLabel,frequencyText as pct} from './eviden
 import {compose,familyOf} from './composition.js';
 import {shapes,rankStory,removalText,suitChart,suitGap,suitRows} from './postcombo.js';
 
-import {ranks,handFrequency,weightNote} from './hand-classes.js';
+import {ranks,handFrequency,weightNote,excessWeight} from './hand-classes.js';
 const block=lines=>['```text',...lines,'```'].join('\n');
 const count=x=>x>0&&x<.005?'＜0.01':x.toFixed(2);
 const bar=x=>'█'.repeat(Math.round(12*x)).padEnd(12,'·');
@@ -21,6 +21,7 @@ function composition(node,key){
   const freq=handFrequency(key,node.hands[key])??approximate(node,key);
   if(!freq)return [key+' 未收錄，不能當成棄牌。'];
   const d=compose(node);
+  if(!d&&excessWeight(node))return [weightNote(node,key)].filter(Boolean);
   if(!d){
     const rates=node.actions.map((a,i)=>actionLabel(a,node)+' '+pct(freq[i]));
     return [key+(node.hands[key]?' 的行動頻率為 ':' 的估計頻率為 ')+rates.join('、')+'。','缺少到達權重，無法換算各類手牌的組數。'];

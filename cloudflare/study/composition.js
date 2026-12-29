@@ -1,7 +1,7 @@
 import {actionColor} from './action-colors.js';
 import {actionLabel,approximate,matrixCells} from './evidence.js';
 
-import {ranks,handFrequency,weightNote} from './hand-classes.js';
+import {ranks,handFrequency,weightNote,excessWeight} from './hand-classes.js';
 const labels={
   top:'QQ+',
   middle:'77–JJ',
@@ -36,7 +36,7 @@ export function familyOf([a,b,s]){
 }
 
 export function compose(n){
-  if(n.board||!n.grid||n.mass?.length!==169)return null;
+  if(n.board||!n.grid||n.mass?.length!==169||excessWeight(n))return null;
   const groups=new Map();
   const actionMass=n.actions.map(()=>0);
   let total=0;

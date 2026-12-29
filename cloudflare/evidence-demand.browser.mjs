@@ -70,6 +70,27 @@ test('opponent details stay idle until requested, then track the chosen reply an
   assert.deepEqual(errors,[]);
 });
 
+test('同一個 8.6bb 3bet，切換到 BB 時移除 CO 的扣牌試算，切回 CO 仍可用',async t=>{
+  const {page,errors}=await open(t,'spot/d40-CO-SB-2/A4s');
+  const panel=page.locator('.ev-opposition');
+  await page.locator('details:has(>.ev-opposition) > summary').click();
+  const picker=panel.locator('[data-opponent]');
+  const show=async seat=>{
+    const option=picker.getByRole('option',{name:new RegExp('8\\.6bb.*'+seat)});
+    await picker.selectOption(await option.getAttribute('value'));
+    const id='br-d40-CO-SB-2-R8.6'+(seat==='CO'?'-F':'');
+    await panel.locator('a[href="#line/'+id+'"]').waitFor();
+  };
+  await show('CO');
+  assert.ok(await panel.locator('.op-result').count());
+  await show('BB');
+  assert.match(await panel.innerText(),/ATs.*5\.74/);
+  assert.equal(await panel.locator('.op-result').count(),0);
+  await show('CO');
+  assert.ok(await panel.locator('.op-result').count());
+  assert.deepEqual(errors,[]);
+});
+
 test('a tree branch can go back to the exact hand and action, then follow a turn with its own suits',async t=>{
   const path='tree/c30-BTN-7d6c5c-X/88/0';
   const {page,errors,assets}=await open(t,path);

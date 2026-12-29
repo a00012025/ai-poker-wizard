@@ -2,7 +2,7 @@ import {rangeEVPath} from './range-links.js';
 import nodes from '../data.js';
 import {actionColor} from '../action-colors.js';
 import {actionLabel,approximate} from '../evidence.js';
-import {classes,handClass,handFrequency,ranks} from '../hand-classes.js';
+import {classes,handClass,handFrequency,ranks,weightNote} from '../hand-classes.js';
 import {historyText,precisePct,stageText,boardText} from '../notation.js';
 import {jointDeal,strategyCutoff} from '../deal-mass.js';
 import {handCoverage,rangeCoverage} from './range-portions.js';
@@ -104,7 +104,8 @@ function spotData(id,label,allInReply){
   const reply=allInReply&&checkedReply(id,allInReply);
   const n=reply?.node??nodes[id];
   const actions=n.actions.map(a=>({label:actionLabel(a,n),freq:a.freq,ink:actionColor(a,n),fold:a.code==='F'}));
-  const summary=[stageText(n),n.actor+' '+n.depth+'bb',historyText(n)].join(' · ');
+  const warning=weightNote(n);
+  const summary=[stageText(n),n.actor+' '+n.depth+'bb',historyText(n)].join(' · ')+(warning?'。'+warning:'');
   return {id,label,summary,actions,actor:n.actor,...(reply?.range??(n.board?postflop(id):preflop(n)))};
 }
 

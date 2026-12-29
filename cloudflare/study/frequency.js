@@ -1,4 +1,4 @@
-import {handFrequency} from './hand-classes.js';
+import {handFrequency,requireUsableWeights} from './hand-classes.js';
 import nodes from "./data.js";
 
 export function pct(id, include, hand) {
@@ -21,6 +21,7 @@ function handValue(id,hand,code,key) {
 export const handEV=(id,hand,code)=>handValue(id,hand,code,'ev');
 
 export function handCombos(id,hand,code) {
+  requireUsableWeights(nodes[id]);
   const weight=handValue(id,hand,code,'freq')*nodes[id].hands[hand].reach;
   return +weight.toFixed(2);
 }

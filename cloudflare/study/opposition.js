@@ -1,4 +1,4 @@
-import {available,handFrequency,classSize,weightNote} from './hand-classes.js';
+import {available,handFrequency,classSize,weightNote,excessWeight} from './hand-classes.js';
 import nodes from './data.js';
 import eq from './showdown.json' with {type:'json'};
 import {historyText} from './notation.js';
@@ -51,7 +51,7 @@ function holdingRows(n){
 }
 
 export function opposition(n,hero){
-  if(!n.mass)return [];
+  if(!n.mass||excessWeight(n))return [];
   const rows=holdingRows(n);
   const equity=eq.matrix[rows.findIndex(r=>r.name===hero)];
   if(!equity)return [];
@@ -141,10 +141,12 @@ export function renderOpposition(el,node,hero){
     const all=opposition(n,hero);
     const groups=all.filter(g=>!target.earlier||g.code===target.code);
     const warning=reconstructionWarning(n,all);
+    const context=`<small>${historyText(n)}　<a href="#line/${target.id}">回到這一手 ↗</a></small>`;
+    if(!all.length&&warning)return context+`<p class="ev-warning">${warning}</p>`;
     const lead=target.earlier?`只看 ${n.actor} 當時選擇這個行動的牌。占比的分母是 ${n.actor} 當時的整個範圍。`:
       `下圖比較 ${n.actor} 在扣除 ${node.actor} 的 ${hero} 前後，各個行動的頻率。`;
     return `
-      <small>${historyText(n)}　<a href="#line/${target.id}">回到這一手 ↗</a></small>
+      ${context}
       <p>${lead}</p>
       ${warning?`<p class="ev-warning">${warning}</p>`:''}
       <div class="op-groups">${groups.map(g=>evidence(g,hero,n)).join('')}</div>

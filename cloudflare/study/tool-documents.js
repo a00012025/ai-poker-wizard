@@ -56,9 +56,9 @@ function spot(id,key){
     let modeled=false;
     for(const target of paths(n)){
       const groups=opposition(target.n,hand);
-      if(!groups.length)continue;
-      modeled=true;
       const warning=reconstructionWarning(target.n,groups);
+      if(!groups.length&&!warning)continue;
+      if(groups.length)modeled=true;
       parts.push('## '+historyText(target.n),
         groups.map(g=>'- '+actionLabel(g,target.n)+'　移除底牌前 '+pct(g.baseShare)+'，移除後 '+pct(g.share)+'。'+hand+' 對這段攤牌勝率 '+(g.eq==null?'—':pct(g.eq))+'。較多的牌有 '+g.kept.slice(0,4).map(h=>h.name+' × '+h.w.toFixed(1)).join('、')).join('\n'),
         warning,'[查看回應]('+base+'/spot/'+target.id+'.md)');

@@ -1,4 +1,4 @@
-import {classes as cellNames,initialClass,handFrequency,weightNote} from './hand-classes.js';
+import {classes as cellNames,initialClass,handFrequency,weightNote,excessWeight} from './hand-classes.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
 import {postGrid,tendency} from './post-grid.js';
 import {jamTo,pct,frequencyText,events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
@@ -180,10 +180,11 @@ function detail(node,key,raw) {
       <span class="${loss===0?'ev-best':''}">${value(raw?ev:loss)}</span>
     </div>`).join('');
   const note=residual(node,key)+weightNote(node,key);
+  const reach=excessWeight(node)?'GTO Wizard 原解':'等效 '+(+node.hands[key].reach.toFixed(3))+' 組';
   return `<div class="ev-numbers ev-titles">
       <span>行動</span><span>${key} 頻率</span><span>${raw?'EV':'EV 差'}</span>
     </div>${cells}
-    <div class="ev-row ev-detail-note"><small>等效 ${+node.hands[key].reach.toFixed(3)} 組 · EV 單位 ${node.unit}</small>
+    <div class="ev-row ev-detail-note"><small>${reach} · EV 單位 ${node.unit}</small>
       <button data-ev-value>${raw?'看 EV 差':'看 EV 原值'} ⇄</button></div>
     <small>EV 差以這手牌在此處的最高 EV 為準。微小差距可能來自收斂或取整誤差，— 表示未收錄。</small>
     ${note?`<small class="ev-warning">${note}</small>`:''}`;
