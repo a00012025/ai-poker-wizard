@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {articleById} from './study/catalog.js';
 import nodes from './study/data.js';
 import {handClass} from './study/hand-classes.js';
+import {opposition} from './study/opposition.js';
 
 function read(slug,ids){
   const l=articleById.get('deep-return-'+slug)?.lesson;
@@ -69,7 +70,18 @@ test('the button arrives with only a fraction of aces against CO, not against LJ
   assert.deepEqual(v(0),[-0.024,-0.27,-0.467,0.075]);
   assert.deepEqual(v(1,null,' 組'),[0,0.945,3.15,1.746]);
   assert.deepEqual(v(2,null,' 組'),[5.376,5.676,6,2.136]);
-  assert.deepEqual(v(3,'call','%'),[50.68,49.77,48.55,49.55]);
+  const calls=v(3,'call','%');
+  assert.deepEqual(calls,[50.67,49.76,48.53,49.56]);
+  const text=articleById.get('deep-return-king-jack').lesson.sections[3].paragraphs.join('');
+  for(const rate of calls.slice(-2))assert.ok(text.includes(rate+'%'));
+  const shifted=['99','TT','AQo','AJo'];
+  const weights=['br-x-MTTGeneral-35.0-F-F-R2.2-F-F-R6.6-F-F-RAI','br-d35-CO-BTN-2-R6.6-F-F-RAI'].map(id=>{
+    const group=opposition(nodes[id],'KJs').find(g=>g.code==='C');
+    const subset=group.kept.filter(k=>shifted.includes(k.name)).reduce((s,k)=>s+k.w,0);
+    return [Math.round(group.weight/group.share),+group.weight.toFixed(1),+subset.toFixed(3)];
+  });
+  assert.deepEqual(weights,[[73,35.3,4.968],[73,36.2,9.972]]);
+  for(const n of [...shifted,'73 組','35.3 組','36.2 組'])assert.ok(text.includes(n),n);
   assert.deepEqual(v(4,null,'%'),[32.04,31.5,31.02,33.74]);
   assert.deepEqual(v(5),[-0.183,0.075,0.01]);
 });

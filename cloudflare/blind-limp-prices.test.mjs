@@ -15,7 +15,7 @@ test('25bb the entire shove share barely changes while A2o and KQo switch sides'
   const [all,jams,folds,equity,ev,suited,routes]=series('limp-kq');
   assert.deepEqual(all,[11.18,11.15,10.85]);
   assert.deepEqual(jams,[100,0,28.44,100]);
-  assert.deepEqual(folds,[68.26,37.69,40.75,38.36]);
+  assert.deepEqual(folds,[68.26,37.69,40.8,38.4]);
   assert.deepEqual(equity,[28.85,40.26,27.54,40.37]);
   assert.deepEqual(ev,[1.489,1.733,.464,.192]);
   assert.deepEqual(suited,[-.035,.007,-.004]);

@@ -126,13 +126,20 @@ test('AKo share is supported by detailed opening ranges for all five 100bb shove
   assert.doesNotMatch(charts(l)[4].insight,/只留有概略|缺少逐手/);
 });
 
-test('In SB the 0.5bb blind is included in each reraise, and rounded A8s weight stays in LJ shoves',()=>{
+test('SB counts its posted blind in each reraise and removes one A8s combo from LJ shoves',()=>{
   const l=read('small-aq'),[entry,price,holding,share,ev]=charts(l);
   assert.equal(l.nodeIds[0],'br-d40-LJ-SB-2-R8.6-F-RAI');
   assert.deepEqual(values(entry),[3.792,4.56,10.992,4,4,.648]);
   assert.deepEqual(values(price),[37.08,42.37,45.16,38.29,40.79,43.68,40,37.96,41.22]);
   assert.deepEqual(values(holding),[5.32,4.13,0,9,9,9,1.89,0,1.746]);
-  assert.deepEqual(values(share),[38.73,45.29,59.12]);
+  assert.deepEqual(values(share),[38.70,45.21,59.12]);
+  const jams=['br-d35-LJ-SB-2-R8.3-F','br-d40-LJ-SB-2-R8.6-F'].map(id=>{
+    const n=nodes[id],a=n.hands.A8s;
+    assert.equal(a.reach,4);
+    return +(3*a.freq[n.actions.findIndex(r=>r.code==='RAI')]).toFixed(2);
+  });
+  assert.deepEqual(jams,[1.38,.96]);
+  for(const count of jams)assert.ok(share.insight.includes(count+' 組'));
   assert.deepEqual(values(ev),[3.804,2.046,-2.079,5.814,4.419,1.243]);
   assert.deepEqual(adjust(l,'KQs',0),[35.07,38.58]);
 });
@@ -144,7 +151,8 @@ test('The big blind has a better price than SB but worse AQo value at 40bb',()=>
   assert.deepEqual(first.colors,['call','raise','jam','call','raise','jam']);
   assert.deepEqual(values(price),[38.29,40.79,37.79,37.79]);
   assert.deepEqual(values(holdings),[2.28,.03,3.45,.57,2.25,0,0,1.635]);
-  assert.deepEqual(values(hard),[38.73,56.52,45.29,57.55,59.12,77.67]);
+  assert.deepEqual(values(hard),[38.70,56.52,45.21,57.55,59.12,77.67]);
+  assert.doesNotMatch(hard.insight,/概略頻率/);
   assert.deepEqual(values(gain),[3.804,.395,2.046,0,-2.079,-5.659]);
   assert.deepEqual(values(buttons),[42.62,100,100,100]);
   assert.deepEqual(adjust(l,'AKo',.5),[39.58,42.59]);
