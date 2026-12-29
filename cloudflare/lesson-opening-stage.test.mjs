@@ -11,8 +11,9 @@ const openings={
   "core-icm-rfi": "i25a-HJ",
   "icm-big-blind": "c30-BB-UTG",
   "approach-open-ace": "i25-UTG",
-  "approach-open-connectors": "t10237-HJ",
-  "approach-open-button": "t11594-BTN",
+  "approach-open-connectors": "i25-LJ",
+  "approach-open-button": "i25-CO",
+  "approach-open-small": "t11594-SB",
   "approach-blind-nine": "t11594-BB-HJ",
   "approach-cover-jack-ten": "t10246-BB-CO",
   "approach-back-connectors": "t10237-BTN-BB3",
@@ -46,15 +47,22 @@ test('the opening question about Q9o starts on the 38bb hijack with one quarter 
 test('the initial table follows the first decision in the introduction, keeping later comparisons and evidence intact',()=>{
   for(const [id,first] of Object.entries(openings)){
     const l=library.find(l=>l.id===id);
-    const {rows,lesson:{nodeIds,examples}}=readerData(l);
+    const {rows,stageRange,lesson:{nodeIds,examples}}=readerData(l);
     assert.equal(nodeIds[0],first,id);
     assert.deepEqual([...nodeIds].sort(),[...l.nodeIds].sort(),id);
-    assert.deepEqual(rows.map(n=>[n.actor,n.line,n.stage,n.stacks]),
-      nodeIds.map(k=>[nodes[k].actor,nodes[k].line,nodes[k].stage,nodes[k].stacks]),id);
     assert.ok(nodes[first].hands[examples[0]],id);
     const html=readingPage(l,neighbors(l));
-    const option=html.match(/<select aria-label="切換牌局情境"><option value="0">([^<]*)<\/option>/)?.[1];
-    assert.equal(option,'1. '+tableChoices(rows)[0],id);
+    if(l.stageRange){
+      const {seat,index,hand}=stageRange;
+      assert.equal(l.stageRange.lines[seat][index],first,id);
+      assert.equal(hand,examples[0],id);
+      assert.ok(html.includes('data-phase="'+index+'" aria-pressed="true"'),id);
+    }else{
+      assert.deepEqual(rows.map(n=>[n.actor,n.line,n.stage,n.stacks]),
+        nodeIds.map(k=>[nodes[k].actor,nodes[k].line,nodes[k].stage,nodes[k].stacks]),id);
+      const option=html.match(/<select aria-label="切換牌局情境"><option value="0">([^<]*)<\/option>/)?.[1];
+      assert.equal(option,'1. '+tableChoices(rows)[0],id);
+    }
     const evidence=studyText('/study/lesson/'+id).split('## 解庫證據')[1];
     assert.equal(evidence.match(/\/spot\/([^/]+)\//)?.[1],first,id);
   }

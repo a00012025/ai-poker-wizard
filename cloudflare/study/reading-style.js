@@ -1,3 +1,4 @@
+import {openingStagesStyle} from './opening-stages-style.js';
 import {growthStyle} from './growth-style.js';
 import {potStyle} from './pot-style.js';
 import {riverStyle} from './river-style.js';
@@ -71,6 +72,7 @@ export const readingStyle=growthStyle+potStyle+riverStyle+boardLessonStyle+famil
   .track{height:8px}
 }
 ${openingStyle}
+${openingStagesStyle}
 ${openingPairStyle}
 ${openingOverlapStyle}
 ${jamShiftStyle}

@@ -68,7 +68,7 @@ export function listing(key){
         rows.push('## '+tracks[track]);
       }
       const ref=d.reference?'對照 '+stepName(d.ref):'此價位只收錄一期';
-      const hand=d.hand+' '+metricName(d.metric,d.current.node);
+      const hand=d.hand+' '+metricName(d.metric,d.current.node,d.points);
       rows.push(line([stageLabel(d.step),historyText(d.current.node),hand,ref].join(' · '),path));
     }
   }else if(key==='third'){

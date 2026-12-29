@@ -61,9 +61,10 @@ export function initialAssets(paths,data){
   let defaults;
   return {
     direct:path=>initial(path.split('/').slice(2)),
-    reader({lesson,opening}={},report){
+    reader({lesson,opening,stageRange}={},report){
       defaults??=Object.fromEntries(tools.map(([name])=>[name,initial([name])]));
       const panels={};
+      if(stageRange)return {defaults,panels};
       if(lesson?.approachStudy)panels.approach=initial(lesson.approachStudy.split('/'));
       if(lesson?.thirdStudy)panels.third=initial(lesson.thirdStudy.split('/'));
       if(lesson?.jamStudy)panels.jam=initial(lesson.jamStudy.split('/'));

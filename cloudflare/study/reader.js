@@ -1,4 +1,6 @@
 import {lessonVideo} from './video-lesson.js';
+import {stageRangeFigure} from './opening-stages.js';
+import {comparisonFigure} from './lesson-comparison.js';
 import {growthData} from './growth-study.js';
 import {growthFigure} from './growth-display.js';
 import {potData} from './pot-study.js';
@@ -44,10 +46,11 @@ function support(id,name){
 }
 
 function passage(l,opening){
-  return l.sections.map(({title,paragraphs,chart,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
+  return l.sections.map(({title,paragraphs,chart,comparison,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>`+
         (chart&&j===(chart.after??0)?figure(l,chart):'')+
+        (comparison&&j===comparison.after?comparisonFigure(comparison):'')+
         (openingPair&&j===afterSetup(paragraphs)?openingPairFigure(openingPairData(openingPair)):'')+
         (openingOverlap&&j===afterSetup(paragraphs)?openingOverlapFigure(openingOverlapData(openingOverlap)):'')+
         (jamShift&&j===afterSetup(paragraphs)?jamShiftFigure(jamShiftData(jamShift)):'')+
@@ -61,7 +64,7 @@ function passage(l,opening){
         (openingGrid&&j===0?openingMap(opening):'')).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
       ${l.id==='core-bvb-preflop'&&i===2?blindWalk(blindTree()):''}
-      ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖逐階段比較 '+l.focus):''}
+      ${l.approachStudy&&!l.stageRange&&i===0?support('approach','用 13×13 範圍圖逐階段比較 '+l.focus):''}
       ${l.squeezeStudy&&i===0?`<a class="back" href="/study/${l.squeezeStudy}">${icon('layers')} <span>拿 ${l.focus} 看擠壓範圍與可選碼量</span> ${icon('next',16)}</a>`:''}
       ${jamExample?support('jam',jamExample):''}
       ${growth?growthFigure(growthData(growth)):''}
@@ -120,7 +123,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
   const {number,kind}=context;
   const section=unitSection(context);
   const landmark=section?`<a class="section-back" href="/study${context.back}/${section.key}">${section.label}</a>`:'';
-  const {turn,compare,bounty,controls:{nodeIds:order}}=study;
+  const {turn,compare,bounty,stageRange,controls:{nodeIds:order}}=study;
   const opening=openingState(l,{nodes,stems});
   return `<article class="reader">
     ${sidebar(l,context)}
@@ -130,8 +133,9 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>
-      ${order?.length?'<div class="example-table">'+tableMarkup(exampleRows(order.map(id=>nodes[id]),opening,l.flopLead,l.holding),opening?.seats?opening:undefined)+'</div>':''}
+      ${!stageRange&&order?.length?'<div class="example-table">'+tableMarkup(exampleRows(order.map(id=>nodes[id]),opening,l.flopLead,l.holding),opening?.seats?opening:undefined)+'</div>':''}
       <section class="lead-in"><h2>${inlineCards(l.question)}</h2><p>${inlineCards(l.feedback)}</p></section>
+      ${stageRange?stageRangeFigure(stageRange):''}
       ${passage(l,opening)}
       <section class="transfer"><h2>${inlineCards(l.transfer)}</h2><p>${inlineCards(l.resolution)}</p></section>
       <section class="takeaway"><h2>帶回牌桌</h2><p>${inlineCards(l.rule)}</p></section>
@@ -150,7 +154,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
           foldSource(l)??'資料來自 GTO Wizard。圖表呈現指定解，策略原因是根據數據的推論。'}
       </div>
     </div>
-    ${references(l)}
+    ${stageRange?'':references(l)}
     ${onward(context)}
   </article>`;
 }
@@ -173,7 +177,7 @@ function openingData(l){
   return {nodes:samples,keys,stems};
 }
 
-export function readerData(lesson,{controls}=lessonStudy(lesson)){
+export function readerData(lesson,{controls,stageRange}=lessonStudy(lesson)){
   const growth=lesson.sections.filter(s=>s.growth).map(s=>growthData(s.growth));
   const pots=lesson.sections.filter(s=>s.potStudy).map(s=>potData(s.potStudy));
   const rivers=lesson.sections.filter(s=>s.riverStudy).map(s=>riverData(s.riverStudy));
@@ -184,7 +188,8 @@ export function readerData(lesson,{controls}=lessonStudy(lesson)){
   return {
     lesson:controls,
     lead:lesson.flopLead,
-    rows:controls.nodeIds?.map(id=>replayNode(nodes[id])),
+    rows:stageRange?undefined:controls.nodeIds?.map(id=>replayNode(nodes[id])),
+    stageRange,
     opening:openingData(lesson),
     blind:lesson.id==='core-bvb-preflop'?blindTree():undefined,
     growth:growth.length?growth:undefined,

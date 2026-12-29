@@ -200,13 +200,26 @@ test('each shipped replay omits hand EVs and carries the right opening ladder or
     const page=await (await open('/study/lesson/'+l.id)).text();
     const payload=page.match(/<script type="application\/json" id="reader-data">([^<]+)<\/script>/);
     assert.ok(payload,l.id);
-    const {rows,opening,openingPairs,lesson:{nodeIds}}=JSON.parse(payload[1]);
+    const {rows,opening,openingPairs,stageRange,preload,lesson:{nodeIds}}=JSON.parse(payload[1]);
     const [first,...rest]=nodeIds;
     assert.equal(first,l.replayFrom??l.nodeIds[0],l.id);
     const remaining=l.nodeIds.slice();
     assert.ok(remaining.includes(first),l.id);
     remaining.splice(remaining.indexOf(first),1);
     assert.deepEqual(rest,remaining,l.id);
+    if(l.stageRange){
+      assert.doesNotMatch(page,/<details\b/,l.id);
+      assert.equal(rows,undefined,l.id);
+      assert.deepEqual(preload.panels,{},l.id);
+      const {seat,index,books}=stageRange;
+      assert.equal(l.stageRange.lines[seat][index],first,l.id);
+      for(const book of Object.values(books).flat()){
+        assert.equal(book.frequencies.length,169,l.id);
+        assert.equal(book.hands,undefined,l.id);
+        assert.equal(book.ev,undefined,l.id);
+      }
+      continue;
+    }
     assert.deepEqual(rows.map(replay),nodeIds.map(id=>replay(nodes[id])),l.id);
     assert.ok(rows.every(n=>!n.hands),l.id);
     const pairs=l.sections.flatMap(s=>s.openingPair?[s.openingPair]:[]);

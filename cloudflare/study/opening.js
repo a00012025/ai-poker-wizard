@@ -97,11 +97,13 @@ export function openingCell(n,name){
   };
 }
 
-export function openingGrid(n,selected){
+export function openingGrid(n,selected,change){
   return ranks.map(name=>{
-    const c=openingCell(n,name);
+    const c=openingCell(n,name),mark=change?.(name);
+    const label=mark?c.label+'，比 Chip EV '+(mark==='up'?'多開':'少開'):c.label;
+    const changeAttr=mark?'data-change="'+mark+'" ':'';
     return `<button type="button" data-slot="${name}" tabindex="${name===selected?0:-1}" aria-pressed="${name===selected}"
-      aria-label="${c.label}" data-mix="${c.mode}" ${c.fold?'data-fold':''} style="--ink:${c.ink}">${c.body}</button>`;
+      aria-label="${label}" ${changeAttr}data-mix="${c.mode}" ${c.fold?'data-fold':''} style="--ink:${c.ink}">${c.body}</button>`;
   }).join('');
 }
 

@@ -1,4 +1,5 @@
 import {enableGrowth} from './growth-display.js';
+import {enableStageRange} from './opening-stages.js';
 import {decodeAliases} from './lesson-aliases.js';
 import {enablePots} from './pot-display.js';
 import {enableRivers} from './river-display.js';
@@ -100,7 +101,8 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,lead,boards,blind,pots,rivers,growth,openingPairs,openingOverlaps,jamShifts},state){
+function attachLesson({lesson,rows,lead,boards,blind,pots,rivers,growth,openingPairs,openingOverlaps,jamShifts,stageRange},state){
+  if(stageRange)enableStageRange(view.querySelector('.stage-range'),stageRange);
   if(growth)enableGrowth(view,growth);
   if(pots)enablePots(view,pots);
   if(rivers)enableRivers(view,rivers);

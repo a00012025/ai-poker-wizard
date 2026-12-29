@@ -75,9 +75,10 @@ export function nextLabel({kind,next,chapter,unit}){
   if(!other||other.unit===unit)return '下一課';
   return other.chapter===chapter?'下一單元 · '+other.unit.name:'下一章 · '+other.chapter.name;
 }
-for(const lesson of core){
+for(const lesson of library){
   const entry=neighbors(lesson);
-  const comparisons=followUps[lesson.id.slice(5)];
+  if(entry.kind!=='core'&&!lesson.furtherReading)continue;
+  const comparisons=entry.kind==='core'?followUps[lesson.id.slice(5)]:lesson.furtherReading;
   if(!comparisons)throw Error('Missing follow-ups for '+lesson.id);
   entry.related=comparisons.map(([id,via])=>{
     const target=articleById.get(id);

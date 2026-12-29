@@ -53,7 +53,7 @@ function config(d){
   return `<div class="phase-config">
     ${group(Object.entries(tracks),'碼量（bb）','track',d.track,d.absent)}
     ${decisions(d)}
-    ${group(d.actions.map(k=>[k,metricName(k,n)]),'追蹤頻率','metric',d.metric)}
+    ${group(d.actions.map(k=>[k,metricName(k,n,d.points)]),'追蹤頻率','metric',d.metric)}
     ${group(d.points.filter(p=>p.step!==d.step).map(p=>[p.step,abbrev(p.step)]),'比較基準','ref',d.ref)}
     </div>${d.absent.length?`<small>${d.absent.map(k=>tracks[k]).join('、')} 的這條線尚未收錄。</small>`:''}
     <div class="phase-seats" aria-label="固定八家籌碼，單位 bb">
@@ -69,7 +69,7 @@ function timeline(d){
     <span class="phase-tube ink">${point.rate==null?'':`<i style="width:${100*point.rate}%"></i>`}</span>
     <b>${formatRate(point)}</b>
   </button>`;
-  const metric=metricName(d.metric,d.current.node);
+  const metric=metricName(d.metric,d.current.node,d.points);
   const points=d.points.filter(p=>!d.primary.includes(p));
   return `<section class="phase-timeline" aria-label="各階段${metric}頻率">
     <h3>${heroName(d.current)} 的${metric}頻率</h3>
@@ -100,7 +100,7 @@ function moves(d){
   const groups=switches(d.overlap);
   if(!groups.length)return '';
   return `<section class="phase-shift"><h3>換掉了哪些牌？</h3>
-    <small>${abbrev(d.ref)} → ${abbrev(d.step)} · ${metricName(d.metric,d.current.node)}</small>
+    <small>${abbrev(d.ref)} → ${abbrev(d.step)} · ${metricName(d.metric,d.current.node,d.points)}</small>
     ${groups.map(({side,count,items},i)=>`<div>
       <strong style="color:${typeColor(i?1:-1)}">${side} ${count.toFixed(2)} 組</strong>
       ${items.map(r=>`<button data-pick="${r.hand}" aria-pressed="${d.hand===r.hand}">${r.hand} <small>${r.count.toFixed(2)}</small></button>`).join('')}
@@ -146,7 +146,7 @@ function handGrid(d){
 
 function chart(d){
   const c=d.current,r=d.reference;
-  const metric=metricName(d.metric,c.node);
+  const metric=metricName(d.metric,c.node,d.points);
   const canCompare=c.total!=null&&r?.total!=null;
   const view=canCompare?d:{...d,changes:false};
   const switcher=[false,true].map(flag=>`<button data-mode="${+flag}" aria-pressed="${flag===view.changes}"${flag&&!canCompare?' disabled':''}>${flag?'頻率變化':'行動範圍'}</button>`).join('');

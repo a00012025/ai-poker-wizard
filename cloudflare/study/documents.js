@@ -1,4 +1,6 @@
 import {lessonVideo} from './video-lesson.js';
+import {comparisonText} from './lesson-comparison.js';
+import {stageRangeText,stageMatrixText} from './opening-stages-study.js';
 import {toolText,source,base} from './tool-documents.js';
 import {familyTurnGuideText} from './family-turn-guide.js';
 import {approachText} from './approach-text.js';
@@ -49,10 +51,12 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     l.tags.join(' · '),l.intro,
     ...(l.flopLead?[l.flopLead.hero+' 視角 · '+(l.holding?boardText(l.holding)+' · ':'')+historyText(l.flopLead)]:[]),
     '## '+l.question,l.feedback];
-  for(const {title,paragraphs,chart,boardLesson,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
+  if(l.stageRange)parts.push(stageRangeText(l));
+  for(const {title,paragraphs,chart,comparison,boardLesson,growth,potStudy,riverStudy,openingPair,openingOverlap,jamShift,threeWay,buttonPrize,rangeSwap,replyPair,denial,suitMix,impact} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
+      if(comparison&&i===comparison.after)parts.push(comparisonText(comparison));
       if(chart&&i===(chart.after??0)){
         const details=chart.folds?foldDetails(chart.folds):[];
         const values=chart.rows.map(([label,x],k)=>'- '+label+'　'+Number(x.toFixed(5))+displayUnit(chart.unit)+(details[k]??''));
@@ -74,7 +78,7 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
     if(riverStudy)parts.push(riverText(riverStudy));
     if(boardLesson)parts.push(boardLessonText(boardLesson));
   }
-  parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
+  parts.push(...(l.stageRange?['## '+l.transfer]:['## 換一個條件',l.transfer]),l.resolution,'## 帶回實戰',l.rule);
   const video=lessonVideo(l.id);
   if(video)parts.push(video.text);
   if(l.id==='core-bvb-preflop')parts.push(blindText(blindTree(),base));
@@ -91,7 +95,8 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
       '### 各席位的資料',nodes[l.nodeIds[0]].positions.slice(0,-1).map(s=>'- ['+s+' 的開池頻率與尺寸]('+base+'/ladder/'+s+'/30/all.md)').join('\n'));
   }
   if(l.jamStudy)parts.push('## 跟棄分界的試算',jamText(l.jamStudy.split('/')).replace(/^#/gm,'##'));
-  if(l.approachStudy)parts.push(approachText(l.approachStudy.split('/')).replace(/^#/gm,'##'));
+  if(l.approachStudy)parts.push(l.stageRange?'[比較完整開池策略]('+base+'/'+l.approachStudy+'.md)':
+    approachText(l.approachStudy.split('/')).replace(/^#/gm,'##'));
   if(l.thirdStudy)parts.push(thirdText(l.thirdStudy.split('/')).replace(/^#/gm,'##'));
   if(bounty)parts.push('[對照同一決策在 PKO 與一般賽的頻率]('+base+'/'+bounty+'.md)');
   if(l.squeezeStudy)parts.push('[追蹤 '+l.focus+' 的擠壓策略與可比較的碼量]('+base+'/'+l.squeezeStudy+'.md)');
@@ -100,11 +105,18 @@ export function articleText(entry,study=lessonStudy(entry.lesson)){
   const note=foldSource(l);
   if(note)parts.push(note);
   if(l.nodeIds){
-    parts.push('## 解庫證據','每一行連到完整決策說明。EV 僅限同節點比較。動機為教學推論。');
+    parts.push('## 解庫證據');
+    if(study.stageRange)parts.push(stageMatrixText(study.stageRange));
+    parts.push('每一行連到完整決策說明。EV 僅限同節點比較。動機為教學推論。');
     for(const [i,id] of controls.nodeIds.entries()){
       const n=nodes[id];
       const key=controls.examples[i];
-      parts.push('- ['+source(n)+']('+base+'/spot/'+id+(key?'/'+key:'')+'.md)　'+n.actions.map((a,j)=>
+      const ref='- ['+source(n)+']('+base+'/spot/'+id+(key?'/'+key:'')+'.md)';
+      if(study.stageRange){
+        parts.push(ref);
+        continue;
+      }
+      parts.push(ref+'　'+n.actions.map((a,j)=>
         actionLabel(a,n)+' '+pct(a.freq)+(key?'（'+key+' '+pct((n.board?n.hands[key].freq:handFrequency(key,n.hands[key]))[j])+'，EV '+n.hands[key].ev[j]+' '+n.unit+'）':'')).join('、'));
     }
   }
