@@ -19,6 +19,7 @@ export const threeAceKing=[
     aim:'從兩家留下的葫蘆、三條和兩對，判斷什麼時候值得領打',
     tags:['3bet','HJ','BTN','高疊牌面','領打',...pre.map(d=>d+'bb')],
     matchup,
+    holding:'KsQc',
     intro:'40bb，HJ 拿 K♠️Q☘️ 開到 2.3bb，BTN 再加到 6.8bb。兩盲棄牌，HJ 跟注。翻牌 A❤️K❤️K🔷，底池 16.1bb，後手 33.2bb。拿到三條，又沒位置，要不要過牌讓翻前加注的人先打？',
     question:'如果把 A❤️ 換成 9❤️，對面少了 AA 和 AK 兩種葫蘆。是不是這時候更適合自己下注？',
     feedback:'先看自己過牌以後，BTN 有多少牌願意打。三條雖然領先對手大部分的牌，如果過牌能讓他主動下注，就未必需要自己先打。',

@@ -4,7 +4,7 @@ const start='hj3-Ks7d2h-X-vs-R3p8-vs-R11p3-C-9c';
 export const hijackRaised=[{
   id:'raised-turn-jack-ten',unit:'core-turn-xrc',sources:['raised-turn-aces','raised-turn-hijack'],
   title:'3bet pot 再過牌加注，K729 只剩三分之一池，雙卡順有八張就能跟嗎？',
-  focus:'JTs',holding:'JdTd',
+  replayFrom:start,focus:'JTs',holding:'JdTd',
   intro:'30bb，HJ 開到 2.1bb，BTN 加到 6.3bb，HJ 跟。翻牌 K♠️7🔷2❤️，HJ 過牌，BTN 打 3.8bb，HJ 加到 11.3bb，BTN 跟。轉 9☘️，底池 37.7bb，雙方都剩 12.4bb。拿 J🔷T🔷 先看自己繼續下注 3.75bb 會留下哪些牌，再看過牌遇到全下，怎麼補足八張 outs 還不夠的那一點勝率。',
   sections:[
     {title:'翻牌有後門同花，轉牌卻靠 Q 和 8 繼續',paragraphs:[

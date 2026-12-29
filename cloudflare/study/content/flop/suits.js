@@ -59,6 +59,7 @@ export const suits=[
   {
     id:"suit-nuts",
     title:"K72 三張黑桃，最大同花和最大同花聽牌怎麼都想打小？",
+    holding:'AsQs',
     intro:"30bb，BTN 開到 2.1bb，大盲跟注，底池 5.7bb。翻牌 K♠️7♠️2♠️，大盲過牌。你坐 BTN，先拿 A♠️Q♠️，再把 Q♠️ 換成 Q🔷。",
     tags:["翻牌","Chip EV","SRP","30bb","BTN","BB","AQs","AQo","同花"],
     spectrum:mono,focus:"AQs",nodeIds:[...headsUp([mono,dry]),mono+"-X-vs-R1p15"],
@@ -99,6 +100,7 @@ export const suits=[
   {
     id:"suit-cost",
     title:"BTN 拿 QQ，在 A62 或 765 過牌，哪一次少賺比較多？",
+    holding:'QhQd',
     intro:"30bb，BTN 拿 Q❤️Q🔷 開到 2.1bb，BB 跟注。翻牌分別是 A🔷6♠️2❤️ 和 7🔷6☘️5☘️，兩手 BB 都過牌。",
     tags:["翻牌","Chip EV","SRP","30bb","BTN","BB","QQ","EV"],
     spectrum:low,focus:"QQ",nodeIds:headsUp([ace,low]),

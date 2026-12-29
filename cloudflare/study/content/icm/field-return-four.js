@@ -12,7 +12,7 @@ export const aceSeven=reply('ace-seven','As7s',stages,['BTN','CO','24bb','AA','J
   feedback:'先看 A7s 有多少走到第二次決定，再看 CO 用哪些牌加。面對 12bb，你能遇到一些 66、77。面對 9bb，對方的 AA 和同花 A 占了很大一部分。你拿 A7s 常推，換 AA 卻通常只跟。',
   sections:[
     {title:'先訂正「我在第一桌都會跟」這句話',paragraphs:[
-      '你在 BTN 第一次遇到開池，A7s 四組裡只有約 0.27 組會加到 6bb。這是按頻率換算，不代表只拿黑桃加注。後面三次，A7s 幾乎四組全都加到 4.5bb。',
+      '你在 BTN 第一次遇到開池，A7s 四組裡只有約 0.27 組會加到 6bb。這是按頻率換算，不代表只拿黑桃加注。再看剩 180、160 和 152 人。碼量沒變，BTN 的 3bet 改成 4.5bb，CO 的 4bet 也從 12bb 降到 9bb。這三個階段，A7s 都有將近四組加到 4.5bb。',
       '所以第一桌即使你每次都跟 CO 的 4bet，能這樣看到翻牌的 A7s 仍然很少。這個差別發生在你加到多少、CO 還沒回應的時候。'
     ],chart:chart('CO 開到 2bb，BTN 拿 A7s 先加到 6bb 或 4.5bb 的加權組數',()=>across(stages,x=>reach(x,'A7s')),
       '第一列要先乘回 0.2748 組，後面才接近用四組來算。',null,count)},

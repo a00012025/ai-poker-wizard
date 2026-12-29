@@ -14,6 +14,7 @@ export const blindWheel=reraiseLesson('blind-wheel',short,'54s',{
   seat:'SB',also:[games[1]],focusByNode:{'c30-BB-SB':'94s','c50-BB-SB':'JTs'},
   tags:['同花面','同花','同花順','阻擋'],
   title:'A82 全紅心，誰有大同花？先看大盲會用哪幾手加注',
+  lead:{board:'Ah8h2h',hero:'SB'},holding:'5h4h',
   intro:'30bb，小盲開到 3.5bb，大盲加到 9bb，小盲拿 5❤️4❤️ 跟。底池 19bb，兩家各剩 21bb。翻牌 A❤️8❤️2❤️。兩張底牌都很小，先打會不會遇到更大的？',
   question:'先想一下。大盲拿到 K❤️Q❤️、J❤️T❤️、9❤️4❤️，翻前各有多常加到 9bb？',
   feedback:'前兩手都只跟注。最後那一手有約 4% 加到 9bb，偏偏 4❤️ 在我們手上。這一桌的大盲找不到一手已經成花的牌。轉牌還是有很多張不想看到。',

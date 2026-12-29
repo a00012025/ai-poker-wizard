@@ -70,6 +70,7 @@ export const threeBoundaryLessons=[
     id:'three-boundary-king',title:'K high 乾燥面，為什麼 J high 棄牌，9 high 反而能跟？',
     tags:['Chip EV','30bb','3bet','BTN','BB','HJ','後門順子','過牌加注','JJ'],
     ...evidence(kingBB,kingHJ,'JdJc'),
+    replayFrom:kingBB,holding:'9c8c',focusByNode:{[kingBB]:'98s'},
     intro:'30bb，BTN 開到 2.1bb，大盲 3bet 到 8.2bb，BTN 跟。翻牌 K♠️7🔷2❤️，底池 17.9bb，大盲打 4.5bb。BTN 拿 9☘️8☘️ 有 98% 跟注，換成 J☘️9☘️ 卻有 98% 棄牌。',
     question:'兩手都沒有後門花。J 比 8 大，轉牌中一對理論上也比較好打，怎麼會先放棄 J9？',
     feedback:'如果現在就把公共牌發完，J9 確實比較常贏，攤牌權益有 22.3%，98 只有 18.1%。差別在於轉牌沒中一對時，哪幾張牌還能讓你繼續？',

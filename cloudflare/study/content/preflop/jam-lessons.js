@@ -98,6 +98,7 @@ export const jamLessons=[
     id:'jam-seats',title:'BTN 和 SB 都防守約 27%，為什麼 CO 跟注全下的方式差這麼多？',
     ...guide(sb,'AJo',[btn],['sq30-CO-BTN-BB','sq30-CO-SB-BB','d30-CO-BTN-4jam','d30-CO-SB-4jam']),
     tags:['Chip EV','30bb','CO','BTN','SB','線性與極化'],
+    replayFrom:btn.id,focusByNode:{[btn.id]:'AJs'},
     intro:'8 人桌，每家 30bb。CO 開到 2.1bb，先看 BTN 怎麼防守，再看 BTN 棄牌時 SB 怎麼防守。兩家的防守率相差不到 1%。挑 AJs 和 A9o 看，差別就出來了。',
     question:'你拿 AJo 開池，看到哪一家推 30bb 比較想跟？',
     feedback:'坐 BTN 拿 KJs，只要看到翻牌，你就有位置。換到 SB，翻前身後還有大盲，翻後又得先行動。兩個位置都打兩成多的牌，分別有多少拿去平跟、3bet 或直接推？',
@@ -170,6 +171,7 @@ export const jamLessons=[
   {
     id:'jam-opener',title:'同樣一手 AJo，從 UTG 到 BTN 怎麼換邊？',
     ...guide(lojack,'AJo',opens,blindReactions.flatMap(l=>[l.reply,l.jam])),tags:['Chip EV','30bb','SB','位置','AJo'],
+    replayFrom:opens[0].id,
     intro:'你在 SB 拿到 AJo，前面有人開到 2.1bb。覺得推 30bb 有點大，跟注又怕被大盲擠壓。先把開池的人放在 UTG，再一個位子、一個位子往後移。',
     question:'哪一站開始，AJo 會想直接推？',
     feedback:'這手牌有兩面。你拿著 AJo 時要決定怎麼防守。你只要把座位換到開池那一家，拿到一樣的 AJo，又得決定要不要跟注小盲的全下。兩個問題用的是不同範圍，分開看一次。',
@@ -247,6 +249,7 @@ export const jamLessons=[
   {
     id:'jam-depth',title:'BTN 拿 AJo，20bb 直接推，30bb 為什麼改成平跟或加到 6.3bb？',
     ...guide(levels[1],'AJo',levels,['c30-CO']),tags:['Chip EV','CO','BTN','20bb','25bb','30bb','35bb'],
+    replayFrom:levels[0].id,
     intro:'棄牌到 CO，CO 開池，你坐 BTN 拿 AJo。20bb 這手牌直接推。現在大家都多了 10bb，你會怎麼重新分配？',
     question:'碼量變深，哪些牌會先離開全下範圍？',
     feedback:'先把可選的尺寸排出來。20bb 的 BTN 在這套解能跟或推，沒有非全下 3bet。25bb 開始可以加到 5.6bb，到了 30bb 可以加到 6.3bb。這裡同時換了碼量、開池大小和可選尺寸，把三件事一起記在心裡。',
@@ -322,6 +325,7 @@ export const jamLessons=[
   {
     id:'jam-prior',title:'14bb 的 AJo 不在跟注全下表裡，哪一步就已經打完了？',
     ...guide(shorter[2],'AJo',shorter),tags:['Chip EV','CO','BTN','12bb','14bb','17bb','20bb','開池全下'],
+    replayFrom:shorter[1].reply,focusByNode:{[shorter[1].reply]:'AJs'},
     intro:'看完 20bb 的跟注全下策略，想把牌局調到 14bb。CO 開到 2bb，BTN 推，兩盲都棄牌。想查 CO 怎麼跟注全下，AJs 有頻率，AJo 那格卻只有斜線。',
     question:'14bb 比 20bb 淺，AJo 怎麼反而不能跟了？',
     feedback:'這裡得退回開池以前。翻前跟注全下表回答的是「這手牌先開到 2bb 之後，要怎麼回應」。如果它拿到牌就把籌碼推完，後面的問題根本沒有輪到它。',
@@ -389,6 +393,7 @@ export const jamLessons=[
     id:'jam-fives',title:'44 和 66 都愛推，55 為什麼剛好空一格？',
     ...guide(sb,'55',[],['c30-CO','d30-CO-SB-3','d30-CO-SB-4jam'],jamScenario(sb,'55','omit',['44']).path),
     tags:['Chip EV','30bb','CO','SB','小對子','3bet jam'],
+    replayFrom:sb.id,
     intro:'CO 開到 2.1bb，BTN 棄牌，輪到你在 SB 拿 55。桌上每個人都有 30bb，大盲還沒行動。平跟進去，翻牌很容易三張都比 5 大，還得第一個行動。要不要乾脆現在就推？',
     question:'如果 44 常常全下，66 也全下，能不能順手把 55 畫進去？',
     feedback:'先把三手牌排在一起。越大的對子，被跟注時通常越有勝算。可是，一手牌全下以後能贏得更多，和它更應該全下，兩件事之間還差了一步。',

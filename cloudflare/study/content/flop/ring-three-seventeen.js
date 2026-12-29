@@ -17,6 +17,7 @@ const pairOrDraw=r=>pairOrBetter(r)||(r.combo[1]==='h'&&r.combo[3]==='h');
 const deeper=m=>({...m,depth:25});
 const depths=m=>[m,deeper(m)];
 const pairedReplay=(m,opponentHand)=>({
+  lead:{afterCheck:false},
   also:[deeper(m)],focusByNode:Object.fromEntries(depths(m).map(spot=>[spot.role==='ip'?nodes[caller(spot)].parent:caller(spot),opponentHand]))
 });
 

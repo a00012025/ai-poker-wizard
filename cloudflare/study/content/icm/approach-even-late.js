@@ -311,6 +311,7 @@ export const approachEvenLate=[
     pressurePreset:{track:'equal',remaining:152,hero:6,villain:4},
     nodeIds:[blindCO[4],blindCO[3],...blindCO.slice(0,3),...blindBTN,'i15-CO','i15-BTN',btnVsSix],
     focusByNode:{[btnVsSix]:'T8o'},
+    holding:'9s8s',
     intro:'千人賽剩 152 人，八家都是 30bb，你在 SB 拿 9♠️8♠️。第一桌 CO 開 2bb，BTN 棄牌。第二桌 CO 棄牌，BTN 開 2bb。兩桌都只差 1.5bb 跟注，後面也都還有大盲。',
     question:'如果對 CO 願意跟，換成開得更寬的 BTN，有什麼理由反而棄牌？',
     feedback:'面對 CO，98s 平跟 99.99%。換成 BTN，卻蓋了 97.73%。而且對 BTN 的攤牌勝率真的比較高。要找出差別，得看看對手多開的牌，碰到你最常中的那一對時，誰的踢腳比較好。',

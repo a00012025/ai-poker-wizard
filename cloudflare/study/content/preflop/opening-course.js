@@ -103,7 +103,7 @@ const firstShove={
 const rareRaise={
   id:'open-rare',title:'6 到 10bb，CO 需要另外練開到 2bb 的範圍嗎？',
   tags:['開池','Chip EV','CO','UTG','最小加注','全下'],
-  ...example('CO',10,'KJo',[...spots('CO',[5,...rare]),...['UTG','UTG+1','LJ','HJ'].map(p=>seat(10,p)),'c6-BB-CO','c10-BB-CO','c10-BB-UTG','d10-UTG-BB-2']),
+  ...example('CO',6,'KJo',[...spots('CO',[5,...rare]),...['UTG','UTG+1','LJ','HJ'].map(p=>seat(10,p)),'c6-BB-CO','c10-BB-CO','c10-BB-UTG','d10-UTG-BB-2']),
   intro:'8 人桌對稱碼量，前面四家都棄牌，你在 CO，後面還有 BTN 和兩盲。剩 5bb 時只有推和棄牌。到了 6bb，多了一個開到 2bb 的選項。要從這裡開始練兩套開池範圍嗎？',
   question:'棄牌到 CO 一萬次，有幾次只開到 2bb？',
   feedback:'把你拿到的所有手牌都算進去，包括最後決定棄牌的那些。就算在最常開到 2bb 的 7bb，一萬次裡平均也只有兩次左右。',

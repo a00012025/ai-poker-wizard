@@ -5,7 +5,7 @@ import {classes,ranks} from '../../hand-classes.js';
 import {opposition} from '../../opposition.js';
 import {rankDraws} from '../../postcombo.js';
 import {count as before,showdown} from './deep-family.js';
-import {caller,count,equity,firstBets,flow,group,opening,portion,range,round,sample,shares,sizes,topPair,versus} from './short-report-study.js';
+import {caller,count,equity,firstBets,flow,group,opening,portion,range,round,sample,shares,sizes,topPair,versus,reportExample} from './short-report-study.js';
 import {boards} from './small-depth-study.js';
 
 function spot(depth,opener,family,role='oop'){
@@ -19,7 +19,7 @@ function study(slug,matchup,focus,{compare=[],extra=[],seat='BB',tags,...body}){
     id:'short-seats-'+slug,matchup,focus,
     nodeIds:[...new Set([...path,...extra])],
     tags:[...new Set(['Chip EV','SRP','BB',...lines.flatMap(m=>[m.opener,m.depth+'bb']),...tags])],
-    ...(seat===matchup.opener?{replayFrom:opening(matchup)}:{}),...body
+    ...(seat===matchup.opener?{replayFrom:opening(matchup)}:{}),...reportExample(matchup,body)
   };
 }
 
@@ -136,6 +136,7 @@ export const shortSeats=[
     compare:buttonDefence,extra:['c12-BB-UTG','c12-UTG','c12-BB-CO','c12-CO'],
     focusByNode:Object.fromEntries(['c12-BB-UTG','c12-BB-CO',...buttonDefence.filter(m=>m.depth!==12).map(caller)].map(id=>[id,'98o'])),
     tags:['UTG','CO','權益實現','低張散面','98o','頂對'],
+    holding:'9s8s',
     intro:'12bb，BTN 開到 2bb，小盲棄牌。你在大盲拿 9♠️8♠️，跟進去看翻牌。假如發到的是 9♠️8☘️，少了同花的機會，還會想補這 1bb 嗎？',
     question:'同樣拿 98o，開池的人從 BTN 一路換到 CO、UTG，哪一桌跟注 EV 最高？',
     feedback:'UTG 開池，大盲拿 98o 全部跟注。CO 開池只跟 8%，BTN 開池就全部棄牌。換成同花的 98，三桌都跟。用 98o 找出翻前跟注的邊界，再拿三桌都看得到翻牌的 98s，看看中頂對以後最怕誰。',
@@ -189,6 +190,7 @@ export const shortSeats=[
     compare:highPairs,extra:['br-d10-UTG-BB-2-RAI'],
     focusByNode:{'br-d10-UTG-BB-2-RAI':'ATo','c10-UTG':'AA'},
     tags:['大對面','葫蘆','T9o','阻擋','AJo'],
+    lead:{board:'AhTdTc',hero:'BB'},holding:'AdJs',
     intro:'全桌 10bb，UTG 開到 2bb，其他人依序棄牌到大盲。你拿 A🔷J♠️ 補 1bb，翻出 A❤️T🔷T☘️。現在把自己的手牌換成 T♠️9☘️，同樣跟進去，翻到三條。',
     question:'假設兩手都一路過牌到攤牌，哪一手平均能分回比較多的底池？',
     feedback:'拿 AJ 大約分到 80.54%，拿 T9 是 79.56%。當然，兩家直接對上，三條領先兩對。這裡兩手牌坐在同一個位置，分別對上 UTG 開池的整段範圍。',
@@ -247,6 +249,7 @@ export const shortSeats=[
   study('queen',queen,'QTo',{
     title:'KQ2 換成 AQ2，CO 的小注怎麼從三成變成八成？',
     seat:'CO',compare:kingQueen,tags:['多高張','中對','QTo','A2o','KQo'],
+    lead:{board:'KhQh2d',hero:'CO',afterCheck:true},holding:'QsTc',
     intro:'12bb，CO 拿 Q♠️T☘️ 開到 2bb，BTN 和小盲棄牌，大盲跟。翻牌 K❤️Q❤️2🔷，大盲過牌。再發一次，把第一張牌換成 A❤️，還是大盲過牌，手上的 Q 還是中對。',
     question:'CO 在這兩張翻牌都能拿到不少強牌，哪一邊會更常打小注？',
     feedback:'A❤️Q❤️2🔷 上，CO 約 84% 打不超過 40% 底池的小注。換回 K❤️Q❤️2🔷 只剩 34%。要解釋這 50%，先把 A2o、KQo 這兩手在翻前的去向找出來。',
@@ -299,6 +302,7 @@ export const shortSeats=[
   study('run',run,'76s',{
     title:'大盲兩次都有 36 組順子，為什麼在 765 更常領打？',
     compare:[...sameRun,...lowRuns,spot(12,'UTG','run'),spot(20,'UTG','run')],tags:['領打','連張','兩對','雙頭順','76s'],
+    lead:{board:'7h6d5c',hero:'BB'},holding:'7s6s',
     intro:'14bb，UTG 開到 2bb，你在大盲拿 7♠️6♠️ 跟注。底池 5.5bb，兩家各剩 12bb。翻牌 7❤️6🔷5☘️。現在把 5☘️ 換成 8☘️，變成 8☘️7❤️6🔷。你還是兩對，對手也還有一大堆超對。',
     question:'如果把大盲的牌全攤開，哪一張翻牌比較適合主動下注？',
     feedback:'765 上大盲會先打將近六成，876 上只剩約一成六。先把 76 放回去，數一數大盲有多少牌比超對大，再看 UTG 的超對裡面，有哪些可以跟兩對打到接近五五開。',
@@ -363,6 +367,7 @@ export const shortSeats=[
     title:'大盲兩次都有四成權益，怎麼只有 K77 想先打？',
     compare:sixes,tags:['小對面','領打','價值下注','KTo','QQ'],
     focusByNode:{'c14-CO':'QQ'},
+    lead:{board:'Kh7h7d',hero:'BB'},holding:'KsTc',
     intro:'14bb，CO 開到 2bb，大盲拿 K♠️T☘️ 跟注。翻出 K❤️7❤️7🔷。現在把 K❤️ 換成 2❤️，變成 7❤️7🔷2❤️，手上的 KT 少了一對。這手牌當然變差了，整個大盲的範圍呢？',
     question:'第一張大盲有 39.99% 權益，第二張有 40.09%。如果拿到三條的機會也很接近，哪一邊比較有理由先打？',
     feedback:'大盲在 K77 有三成多會先打，772 上幾乎全過。兩邊都能拿 7，差別要從 7 下面那批牌去找。先從 CO 的 88 到 QQ 看起。',
@@ -423,6 +428,7 @@ export const shortSeats=[
     seat:'CO',compare:[...singleSuit,...monoDepths,spot(20,'CO','mono','ip'),spot(30,'CO','mono','ip')],
     focusByNode:{[caller(mono)]:'86o'},
     tags:['同花面','同花面','阻擋','超對','聽牌','86o'],
+    lead:{board:'8h7h5h',hero:'CO',afterCheck:true},holding:'KsKd',
     intro:'17bb，你在 CO 用 K♠️K🔷 開到 2bb，大盲跟注。第一張翻牌是 8❤️7❤️5❤️。第二張把 7❤️ 換成 A❤️，變成 A❤️8❤️5❤️。兩次大盲都過牌。',
     question:'第二次的 KK 已經贏不了一對 A。對大盲翻前跟進來的那些牌，怎麼還可能有更高的權益？',
     feedback:'這次確實有更多牌已經贏你。不過，剩下那些還輸你的牌，追上來的機會也變小了。先從 CO 整個範圍怎麼下注開始看，再用一手 86 把兩個效果拆開。',
@@ -489,6 +495,7 @@ export const shortSeats=[
     compare:[...doubleGaps,...pairStudy,spot(25,'BTN','gap2')],extra:openers.map(facingJam),
     tags:['口袋對','反推','暗三條','雙缺口','領打','77'],
     focusByNode:Object.fromEntries(openers.map(s=>[facingJam(s),'66'])),
+    holding:'7s7c',
     intro:'25bb，UTG 開到 2.1bb，輪到你在大盲拿 7♠️7☘️。先跟進去，等一下要看兩張能中暗三條的翻牌。現在想像同一手牌，開池的人換成 CO 或 BTN。',
     question:'假如你把剩下的 24bb 全推出去，三位對手都差不多每三次有一次跟注全下，還有什麼理由要分開打？',
     feedback:'面對 UTG，77 有 96.4% 平跟，少量加到 7.5bb。換成 CO 和 BTN 就全部直接推。分開看對手棄牌和跟注的時候你各賺多少，再把平跟那批牌帶到翻後。',

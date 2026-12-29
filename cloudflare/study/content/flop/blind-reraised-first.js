@@ -14,6 +14,7 @@ export const blindFirst=reraiseLesson('blind-first',run,'Q8o',{
   seat:'BB',tags:['三連面','單缺口','雙缺口','過牌後下注','順子'],
   focusByNode:{'br-c40-SB-R3.5-R9':'KQo'},
   title:'大盲在 JT9 更常下注，怎麼反而比較少打出第一注？',
+  lead:{board:'JcTh9d',hero:'BB'},holding:'Qs8d',
   intro:'40bb，前面棄牌到小盲，他開到 3.5bb。大盲拿 Q♠️8🔷 加到 9bb，小盲跟。底池 19bb，兩家各剩 31bb。翻牌 J☘️T❤️9🔷，大盲有順子。',
   question:'換成 T❤️9🔷8☘️。假如兩次小盲都過牌，大盲在哪一張翻牌比較常選擇下注？換個問法，如果兩張翻牌各發一百次，大盲在哪一張比較常打出第一注？',
   feedback:'第一題是 JT9，第二題是 T98。大盲每次拿到機會時想不想打，和他有幾次這樣的機會，得分開看。',

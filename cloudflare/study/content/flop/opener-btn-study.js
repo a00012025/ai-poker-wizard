@@ -1,4 +1,4 @@
-import {caller,opening,sample,count,range as arrived} from './short-report-study.js';
+import {caller,opening,sample,count,range as arrived,reportExample} from './short-report-study.js';
 import nodes from '../../data.js';
 import {pct as actionPercent} from '../../frequency.js';
 import {showdownRates} from '../../runout.js';
@@ -41,6 +41,6 @@ export function lesson(slug,examples,{tags,extraHands,...body}){
   return {
     id:'opener-btn-'+slug,matchup,focus,focusByNode,nodeIds:Object.keys(focusByNode),
     tags:[...new Set(['Chip EV','SRP','BTN',...examples.flatMap(([m])=>[m.opener,m.depth+'bb']),...tags])],
-    ...body
+    ...reportExample(matchup,body)
   };
 }

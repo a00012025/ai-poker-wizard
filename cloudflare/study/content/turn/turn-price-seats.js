@@ -144,6 +144,7 @@ export const turnPriceSeats=[
     tags:['Chip EV','30bb','3bet','轉牌','HJ','BTN','KTo','半詐唬','全下'],
     ...evidence(quarter,'KsTh',shove),
     focusByNode:{[quarter]:'ATs',[turn]:'ATs'},
+    holding:'KsTh',
     intro:'30bb，HJ 開到 2.1bb，BTN 加到 6.3bb，HJ 跟。翻牌 7🔷6☘️5☘️，HJ 過牌跟了 3.8bb。轉牌 9☘️，底池 22.7bb，兩家剩 19.9bb。HJ 過牌，輪到 BTN 的 K♠️T❤️。',
     question:'要找一手打 25% 底池的詐唬，你會拿這組 KT，還是把 T❤️ 換成有機會補同花的 T☘️？',
     feedback:'先假設對方不想只跟，直接把 19.9bb 推回來。你最捨不得放棄哪一手？這個問題會影響第一筆 5.7bb 要不要打出去。',
@@ -193,7 +194,8 @@ export const turnPriceSeats=[
     tags:['Chip EV','30bb','3bet','轉牌','HJ','BTN','K8s','delayed c-bet','詐唬'],
     ...evidence(delayed,'Kd8d',second,aceFlop,aceBet),
     focusByNode:{[delayed]:'33',[second]:'33',[aceBet]:'33'},
-    intro:'30bb，HJ 開到 2.1bb，BTN 用 K🔷8🔷 加到 6.3bb，HJ 跟。翻牌 A🔷6♠️2❤️，HJ 過牌。這手有後門方塊，BTN 約三分之二打 1.5bb，三分之一過牌。這次兩條路都走一遍。',
+    holding:'Kd8d',
+    intro:'30bb，HJ 開到 2.1bb，BTN 用 K🔷8🔷 加到 6.3bb，HJ 跟。翻牌 A🔷6♠️2❤️，HJ 過牌。這手有後門方塊，BTN 約三分之二打 1.5bb，三分之一過牌。比較翻牌下注被跟和雙方過牌這兩種情況。轉牌都是 9☘️，HJ 都過牌，K🔷8🔷 已經沒機會成花。',
     question:'兩次轉牌都發 9☘️，HJ 都過牌。假如 BTN 打 25% 底池，對手越容易棄牌，下注相對於過牌的優勢就越大嗎？',
     feedback:'先給兩次下注各找一個比較對象。要知道詐唬成功幾次，可以數對手的棄牌。要知道這個動作替自己多賺多少，得找回同一手牌原本過牌能賺的錢。',
     sections:[
@@ -286,12 +288,13 @@ export const turnPriceSeats=[
     tags:['Chip EV','80bb','4bet','轉牌','LJ','SB','JJ','KK','小注'],
     ...evidence(low,'KhKd',high,'f80-lj-sb-Ad6s2h-X','f80-lj-sb-7d6c5c-X'),
     replayFrom:low,holding:'JsJh',focusByNode:{[low]:'JJ',[high]:'JJ'},
-    intro:'80bb，LJ 開到 2.3bb，小盲加到 10.3bb，LJ 再加到 22bb，小盲跟。翻牌 7🔷6☘️5☘️ 兩家都過，轉牌 9☘️，小盲又過牌，LJ 往 46bb 打了 4.6bb。小盲拿 J♠️J❤️，牌面已經有四連張和三張梅花，這一注還能跟嗎？',
+    intro:'80bb，LJ 開到 2.3bb，小盲加到 10.3bb，LJ 再加到 22bb，小盲跟。翻牌 7🔷6☘️5☘️ 兩家都過，轉牌 9☘️，小盲又過牌，LJ 往 46bb 打了 4.6bb。LJ 只要有一張 8 就成順，兩張梅花也已經成花。小盲拿 J♠️J❤️，這一注還能跟嗎？',
     question:'翻牌如果是 A🔷6♠️2❤️，桌面很乾淨，跟注小注看看河牌應該還好。換成 7🔷6☘️5☘️，一張 8 成順、兩張梅花成花，反而敢把底池造大嗎？',
     feedback:'試著替 LJ 挑幾手翻牌願意過牌、轉牌才打的 4bet 手牌。AK 在第一桌已經有頂對，在第二桌卻可能連一對都沒有。桌面容易湊出哪些牌，還得配合兩家翻前帶進來的牌看。',
     sections:[
       {title:'看起來很便宜，能不能兩桌都跟？',paragraphs:[
-        '跟 4.6bb，跟完底池有 55.2bb。只看這次價格，攤牌有 8.3% 權益就夠了。J♠️J❤️ 在 A high 桌面對上這筆小注有 17.3%，在三張梅花那桌有 47.9%。',
+        '再把翻牌換成 A🔷6♠️2❤️，兩家一樣過牌。轉牌也發 9☘️，小盲過牌，LJ 打 4.6bb。這次沒有順子或同花，JJ 卻輸給每一手 Ax。',
+        '兩桌跟完底池都是 55.2bb。如果跟完就能攤牌，4.6 ÷ 55.2，只要 8.3% 權益就打平。J♠️J❤️ 在 A high 那桌對上 LJ 的小注有 17.3%，在三張梅花那桌有 47.9%。',
         '但跟完兩家還有 53.4bb，接近整個底池。小盲河牌得先行動，LJ 還有機會選擇哪些牌再打一次。假如河牌拿不到原本那一份，光看轉牌的底池賠率，就容易高估跟注的 EV。',
         '查兩個決定各自的 EV。A high 桌 J♠️J❤️ 約 95% 棄牌，跟注比棄牌少 0.62bb。三梅花桌卻約 99% 跟注，兩桌翻前行動完全相同，差別是從哪裡來的？',
       ],chart:chart('小盲拿 J♠️J❤️，跟 4.6bb 比棄牌多賺多少？',()=>[

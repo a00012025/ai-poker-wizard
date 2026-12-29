@@ -67,6 +67,7 @@ export const sameFlopLessons=[
   lesson('Ad8d',[jack.lj,jack.btn,small.lj,small.btn],{
     id:'same-flop-jack',title:'J high 面拿 A🔷8🔷，BTN 幾乎都過牌，LJ 怎麼全打？',
     tags:['Chip EV','30bb','SRP','LJ','BTN','BB','J high','後門花'],
+    holding:'Ad8d',
     intro:'30bb，LJ 拿 A🔷8🔷 開到 2.1bb，大盲跟。翻牌 J🔷5❤️3❤️，底池 5.7bb，大盲過牌。LJ 拿這手牌每次都打。換到 BTN 開一樣的尺寸，遇到同一張翻牌，下注卻只剩 0.7%。',
     question:'這手 A 高的攤牌勝率，從 BTN 的 52% 變成 LJ 的 52.5%。只多了 0.5%，足以讓打法完全相反嗎？',
     feedback:'把自己的牌先蓋起來。大盲看到的是一整個開池範圍，得先決定有多少牌能對付這筆下注。等看完兩邊的組成，再把 A🔷8🔷 放回去。',
@@ -108,6 +109,7 @@ export const sameFlopLessons=[
   lesson('Ad9d',[pair.btn,pair.lj,pair.called,pair.vsBtn,pair.vsLj,pair.raised],{
     id:'same-flop-pair',title:'J88 都打七成，為什麼同一手 A9 會差六成？',
     tags:['Chip EV','30bb','BTN','LJ','BB','疊牌面','阻擋效應','A9s'],
+    holding:'Ad9d',
     intro:'30bb，BTN 拿 A🔷9🔷 開到 2.1bb，大盲平跟。翻牌 J❤️8❤️8🔷，大盲過牌。底池 5.7bb，BTN 約 97% 會打 1.15bb。只把開池方換成 LJ，這手牌連同其他尺寸加起來都只打 37%。',
     question:'兩邊看起來都應該用一大把弱牌打小。怎麼判斷自己的 A high 屬於哪一批？',
     feedback:'先看整體的下注頻率，再同時追兩手牌。如果有一手少打，另一手卻多打，光看整體很容易以為什麼都沒變。',
@@ -149,6 +151,7 @@ export const sameFlopLessons=[
   lesson('6h6c',[mono.lj,dry.lj,mono.btn,dry.btn,mono.raised,dry.raised,mono.called],{
     id:'same-flop-spade',title:'K72 變成三張黑桃，哪三組 66 還想下注？',
     tags:['Chip EV','30bb','LJ','BTN','BB','同花面','66','3bet'],
+    holding:'6h6c',
     intro:'30bb，LJ 拿 6❤️6☘️ 開到 2.1bb，大盲跟。翻牌 K♠️7♠️2♠️，大盲過牌。手上只有一對 6，還沒拿到黑桃。LJ 卻有過半機會下注。',
     question:'如果把 6❤️ 換成 6♠️，牌力明顯改善。這一張黑桃對 BTN 和 LJ 的下注決定，影響會一樣大嗎？',
     feedback:'先固定點數，再把 7 和 2 改成不同花色。用彩虹面當對照，就能看出手裡原本差不多的六組 66，到了同花面從哪裡開始分開。',
@@ -190,6 +193,7 @@ export const sameFlopLessons=[
   lesson('Ac3c',[gaps.btn,gaps.lj,oneGap.btn,oneGap.lj,gaps.vsLj,oneGap.vsLj],{
     id:'same-flop-gaps',title:'J97 能有十六組順子，怎麼反而是只有四組的 LJ 打得多？',
     tags:['Chip EV','30bb','SRP','LJ','BTN','BB','順子','範圍優勢'],
+    holding:'Ac3c',
     intro:'30bb，BTN 拿 A☘️3☘️ 開到 2.1bb，只有大盲跟。翻牌 J❤️9🔷7☘️，大盲過牌。底池 5.7bb。這手 A high 還能等後門梅花，BTN 約 97% 過牌。',
     question:'這張翻牌可以用 T8 做成順子。BTN 連不同花的 T8 都開，LJ 卻只有同花的四組。為什麼 A☘️3☘️ 換到 LJ 幾乎全打？',
     feedback:'把最強的牌數完，再往下看一層。想讓一大段範圍都能下注，只靠十幾組順子，還是得看看旁邊有多少一對也願意打。',
@@ -233,6 +237,7 @@ export const sameFlopLessons=[
   lesson('AsAh',[kings.raised,queens.raised,kings.called,queens.called],{
     id:'same-flop-trips',title:'大盲 3bet 拿 AA，翻到葫蘆為什麼比兩對更常過牌？',
     tags:['Chip EV','30bb','BTN','BB','3bet','公共牌三條','高疊牌面','AA'],
+    holding:'AsAh',
     intro:'30bb，BTN 開到 2.1bb，大盲拿 A♠️A❤️ 加到 8.2bb，BTN 跟。翻牌 K❤️K🔷K☘️，底池 17.9bb，後手 21.8bb。大盲已經是 K 帶 A 的葫蘆，卻有約 82% 會先過牌。',
     question:'換成 Q❤️Q🔷6❤️，AA 只剩兩對，下注頻率卻升到 94%。一樣的兩個位置、同一棵翻前行動樹，哪一張翻牌比較需要主動下注？',
     feedback:'先把兩張翻牌上最常見的口袋對排一次。AA 兩邊都贏 TT，但讓 TT 免費看一張轉牌，付出的代價很不一樣。',
@@ -274,6 +279,7 @@ export const sameFlopLessons=[
   lesson('Ac2h',[low.vsLj,low.vsBtn,low.raised],{
     id:'same-flop-lead',title:'765 上大盲對 LJ 少領打，怎麼 A☘️2❤️ 這組反而打到九成？',
     tags:['Chip EV','30bb','BB','BTN','LJ','三連面','領打','3bet'],
+    holding:'Ac2h',
     intro:'30bb，LJ 開到 2.1bb，大盲拿 A☘️2❤️ 跟。翻牌 7🔷6☘️5☘️，底池 5.7bb。大盲第一個行動，還沒成對，也沒有一張牌就能完成的同花聽牌。這手卻有約九成會先打 1.9bb。',
     question:'如果開池的是 BTN，大盲能帶更多低牌進來，整體也比較常領打。這組 A2 應該更常打才對吧？',
     feedback:'先看大盲是用哪些順子打底，再把 A2 和一手頂對放進來。這兩手牌換了開池方，下注頻率會往完全不同的方向走。',
@@ -313,6 +319,7 @@ export const sameFlopLessons=[
   lesson('8s8c',[ace.btn,ace.lj,ace.vsBtn,ace.vsLj,rainbow.btn,rainbow.lj,rainbow.vsBtn,rainbow.vsLj,broad.btn,broad.lj],{
     id:'same-flop-size',title:'A64 拿 88，為什麼 BTN 常打 80% 底池，LJ 卻只打 20% 到 30% 底池？',
     tags:['Chip EV','30bb','BTN','LJ','BB','單 A','下注尺寸','88'],
+    holding:'8s8c',
     intro:'30bb，BTN 拿 8♠️8☘️ 開到 2.1bb，大盲跟。翻牌 A❤️6🔷4❤️，底池 5.7bb，大盲過牌。BTN 這次很常打到 4.75bb。換成 LJ 開池，這手牌最常用的兩個尺寸卻是 1.15bb 和 1.9bb。',
     question:'兩家拿 88 都幾乎沒有過牌。既然一樣想打，為什麼一個位置常常打到 80% 底池，另一個才打 20% 到 30% 底池？',
     feedback:'先看大盲翻前跟進來的牌裡，哪些已經贏過 88。接著想，下注放大以後，自己還能靠哪些更差的牌跟注或放棄勝率。',

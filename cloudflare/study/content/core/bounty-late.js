@@ -17,6 +17,7 @@ export const bountyLate=[
     nodeIds:['k11969-UTG','k11969-CO','k11969-BTN',...seats.flatMap(seat=>['SB','BB','back'].map(step=>vs(seat,step))),
       't11601-BTN','cold-11601-BTN-SB','cold-11601-BTN-back'],
     bountyStudy:{id:vs('BTN','back'),hand:'KJo',metric:'call'},
+    holding:'KsJh',
     intro:'千人 PKO 剩 152 人。先把三手牌放在同一桌，UTG 45bb、CO 40bb、BTN 20bb，各拿一次 K♠️J❤️。三次都是這個位置先開到 2bb，一路蓋到只剩 10bb 的小盲。小盲推，大盲 15bb 還沒動。',
     question:'三個人都能拿到小盲的賞金。若大盲最後棄牌，誰最有餘裕跟注？',
     feedback:'從輸掉還剩多少來看，UTG 最大方，輸了還有 35bb。實際卻只有他把 KJo 棄牌。要看懂這個順序，得先讓小盲看見是誰開到 2bb，然後才輪得到原本開池的人決定。',
@@ -100,7 +101,7 @@ export const bountyLate=[
   },
 
   {
-    slug:'final',focus:'98s',tags:['決賽桌','換座','BTN','SB','BB','12bb','4bb','7bb','Chip EV','98s','T9s','K8o'],
+    slug:'final',focus:'98s',holding:'9h8h',tags:['決賽桌','換座','BTN','SB','BB','12bb','4bb','7bb','Chip EV','98s','T9s','K8o'],
     title:'決賽桌 BTN 剩 12bb，4bb 的短碼從 CO 換到 BB，98s 還能打嗎？',
     aim:'沿用同一組籌碼與賞金，用能贏到的底池和輸後的籌碼，分開判斷入池與選尺寸',
     nodeIds:[outside,inside,'f7965-BTN','as20-BTN','f17531-BTN','f17530-BTN','f17133-BTN','f17312-BTN','f8069-BTN'],

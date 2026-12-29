@@ -14,6 +14,7 @@ const equities=m=>boards(m).map(r=>[r.label+' 權益',r.eq]);
 const hearts=lesson('hearts',[[mono,'KJo','KJo'],[high,'JTo','JTo']],{
   title:'同樣三張紅心，HJ 在 QJT 打一半，AQT 卻只打 6%？',
   tags:['同花面','雙缺口','紅心','順子','阻擋效應'],
+  lead:{board:'QhJhTh',hero:'BTN'},holding:'KcJs',
   intro:'40bb，HJ 開 2.3bb，BTN 拿 K☘️J♠️ 平跟，兩盲棄牌。底池 7.1bb。翻出 Q❤️J❤️T❤️，手上的 KJ 有一對和雙頭順。只把 J❤️ 換成 A❤️，一樣是三張紅心，你已經有一手順子。',
   question:'兩張牌面都可能有人拿同花。想知道 HJ 哪一張比較常打，先數哪一邊有比較多同花，夠嗎？',
   feedback:'先從 KJ 回頭看。面對 HJ，BTN 拿 KJo 約九成平跟。拿 AKo 卻一組都沒跟。換一張公共牌，翻前被分開的兩手牌，一次輪到 AK 做成最大順，另一次輪到 KJ。',
@@ -94,6 +95,7 @@ const aceNine=lesson('ace-nine',[ace,...aceDepths.filter(m=>m.depth!==60)].map(m
   [m,m.depth<80?'A9o':'A9s','A9o']),{
   title:'A65 換成 A96，兩家都有 A9，為什麼 HJ 從打 31% 變成打 56%？',
   tags:['單 A 彩虹','不同花','兩對','頂對'],
+  lead:{board:'Ah6d5c',hero:'HJ'},holding:'As9d',
   intro:'60bb，HJ 拿 A♠️9🔷 開到 2.3bb，BTN 平跟，SB、BB 棄牌。翻出 A❤️6🔷5☘️，頂對加一個 9。再看 A❤️9☘️6🔷，現在有頂兩對。兩張翻牌，HJ 平均能分到的底池都稍微超過一半。',
   question:'一手 A9 從頂對升級到兩對，真的會影響整個範圍嗎？BTN 也能拿 A9，會不會兩家剛好抵銷？',
   feedback:'先把同花 A9 放到旁邊。只算不同花的組合，扣掉公共牌後，HJ 還有七組，BTN 卻連一組都不到。差別在翻前就已經決定了。',
@@ -160,6 +162,7 @@ const heroShares=(m,keep,label='對全部')=>boards(m).map(r=>[
 const twoPair=lesson('two-pair',[[connected,'KQo','JTs'],[middle,'KQo','JTs'],[low,'QJo','JTo']],{
   title:'底兩對換成頂兩對，自己變強，整個範圍卻要少打？',
   tags:['三連張','兩對','順子','最大順','不同花'],
+  lead:{board:'QhJdTc',hero:'HJ'},holding:'JsTs',
   intro:'100bb，HJ 拿 J♠️T♠️ 開 2.3bb，BTN 平跟，兩盲棄牌。底池 7.1bb，翻出 Q❤️J🔷T☘️。這手已經有兩對，偏偏碰到 QJ、QT、暗三條、順子都還在後面。現在把 Q❤️ 換成 9❤️。',
   question:'J🔷T☘️9❤️ 上變成頂兩對，HJ 整體會想更常下注嗎？這手 J♠️T♠️ 又有沒有真的變強？',
   feedback:'先把這兩件事拆開來。HJ 在 JT9 得面對更多的最大順。但拿著 JT，原本壓著自己的另外兩種兩對，現在都變成自己能贏的牌。',

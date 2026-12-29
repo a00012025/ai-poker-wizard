@@ -31,7 +31,7 @@ export function lessonStudy(l){
       id,sourceId:l.sourceId,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,approachStudy,examples,
       spectrum,pressure,final:!!rotation,matchup:m,family,holding:l.holding,
     },
-    ranges:l.sections.filter(s=>s.range).map(s=>rangeData(s.range)),
+    ranges:l.replayRange?[rangeData(l.replayRange)]:l.sections.filter(s=>s.range).map(s=>rangeData(s.range)),
     stageRange:stageRangeData(l),
     turn:turnContext(l),
     compare:family||l.flopStudy?compareLesson(l):undefined,

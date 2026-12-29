@@ -25,6 +25,7 @@ const bottomTwo=dealLesson(limped,lowTwo,[...twoFlops,...eights,...afterEight,op
   id:'blind-jack-bottom-two',title:'轉牌補到最小兩對，面對四分之一池，有時加注、有時每次都跟？',
   tags:[...tag,'87o','兩對','過牌加注'],
   focusByNode:{[twoFlops[1]]:'QTo',[afterEight[0]]:'QTo',[small[0]]:'QTo'},
+  holding:'8h7s',
   intro:'30bb，你在小盲拿 8❤️7♠️，limp 後跟注大盲加到 3.5bb。翻牌 J❤️9🔷7☘️，你過牌跟了 2bb。轉牌 8♠️，底池 12bb。你又過牌，大盲打 3bb。',
   question:'再想另一桌。這次你翻前直接開到 3.5bb，大盲跟。翻牌和轉牌兩家的動作都一樣。現在你會拿這兩對加注嗎？',
   feedback:'同樣是大盲連打兩街，你可能覺得翻前主動加注的那個大盲比較強。但遇到這一注，更有用的線索是他拿 QT 的時候，會不會打 3bb。',
@@ -34,7 +35,7 @@ const bottomTwo=dealLesson(limped,lowTwo,[...twoFlops,...eights,...afterEight,op
   sections:[
     step('先固定大盲的下注，看看自己在兩桌各能贏多少',[
       '兩家各剩 24.5bb 才發轉牌。你拿 87，對手只要有一張 T 就能成順。J9、J8、98 也都比你大。你如果想加注，得靠更弱的牌願意跟注才有價值。',
-      '第一桌小盲先 limp。大盲打 3bb，你的權益接近 60%。第二桌小盲開池，還有 56% 多。這兩個數字只差不到 4%。'
+      '第一桌你在小盲先 limp，再跟注大盲的加注。面對轉牌的 3bb，你有將近 60% 權益。第二桌改成你開到 3.5bb，大盲跟注。翻牌同樣過牌跟注 2bb，轉牌也過牌面對 3bb，這次還有 56% 多。兩桌的權益差不到 4%。'
     ],'面對大盲的 3bb，8❤️7♠️ 對整個下注範圍的權益',()=>
       routes('面對 3bb',thirds,id=>pct(equity(id,lowTwo))),
       '每列的 limp 或開池，都指小盲翻前的第一個動作。'),

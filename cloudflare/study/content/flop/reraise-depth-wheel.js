@@ -21,6 +21,7 @@ export const reraiseWheel=[
     focusByNode:{[mono+'-X']:'AA',[two+'-X']:'AA',[small]:'AA',[quarter]:'AA',[otherSmall]:'AA',[otherQuarter]:'AA'},
     title:'三張紅心的 543，為什麼有一種 66 碰到 AA 還能領先？',
     tags:['Chip EV','3bet','HJ','BTN','60bb','三連','同花面','同花順','領打'],
+    holding:'6s6h',
     intro:'60bb，HJ 加到 2.3bb，BTN 加到 7.5bb，兩盲都棄牌。HJ 拿 6♠️6❤️ 跟進去，底池 17.5bb，兩家還有 52.5bb。翻牌 5❤️4❤️3❤️。手裡這張 6❤️ 有多重要？',
     question:'把 5❤️ 換成 5🔷，兩張 6 還是超對，2 和 7 來了也都能成順。現在想先下注，理由一樣嗎？',
     feedback:'先看看誰能帶著 55、44 和 33 來翻牌，再把一樣有 6 的牌分開。拿 6❤️ 能減少對手幾組同花，自己還有兩張能追到同花順。這兩個好處，少一張紅心以後都會改變。',

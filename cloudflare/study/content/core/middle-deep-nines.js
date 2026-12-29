@@ -18,6 +18,7 @@ export const middleNines=middleLesson('nines',early,'AKs',{
   tags:['低張散面','下注尺寸','雙頭順','超對','聽花'],
   title:'942 換成 982，下注變少，怎麼反而九成都打大？',
   aim:'先用相同的分母看尺寸，再找出換掉一張牌以後，大盲多了哪些牌會跟注',
+  lead:{board:'9d4h2h',hero:'UTG+1',afterCheck:true},holding:'AsKs',
   intro:'35bb，你在 UTG+1 拿 A♠️K♠️ 開到 2.2bb，只有大盲跟。翻出 9🔷4❤️2❤️，大盲過牌。兩張高牌都沒中，也沒有紅心。這次底池有 5.9bb。',
   question:'如果把 4❤️ 換成 8❤️，最高的牌和同花聽牌都沒變。打個小注，還有一樣多的手牌會為難嗎？',
   feedback:'先把 AK 放回開池範圍。看整體多常下注，再看已經決定要打的那群牌，願意下多少。這兩件事的變化方向剛好相反。',

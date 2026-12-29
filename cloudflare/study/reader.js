@@ -158,6 +158,7 @@ export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
         <p>${inlineCards(l.intro)}</p>
       </div>
       ${!stageRange&&!l.hideReplay&&order?.length?'<div class="example-table">'+tableMarkup(exampleRows(order.map(id=>nodes[id]),opening,l.flopLead,l.holding),opening?.seats?opening:undefined)+'</div>':''}
+      ${l.replayRange?rangeFigure(study.ranges[0]):''}
       ${l.question?`<section class="lead-in"><h2>${inlineCards(l.question)}</h2><p>${inlineCards(l.feedback)}</p></section>`:''}
       ${stageRange?stageRangeFigure(stageRange):''}
       ${passage(l,opening,study)}

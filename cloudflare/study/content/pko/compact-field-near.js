@@ -47,7 +47,7 @@ export const twoEarly=lesson('two-early','As9d',[...front,...facingUTG],['UTG','
 });
 
 export const threes=lesson('threes','3s3d',late,['HJ','CO','BTN','22','44','Q9o'],{
-  study:late[3],
+  study:late[3],replayFrom:late[2],
   title:'CO 拿 33 的開池率相差 51.57%，怎麼比 Q9o 少增加幾組？',
   intro:'200 人一般賽剩 33 人，八家各 30bb。前面棄到你在 CO 拿 3♠️3🔷。身後 BTN 和兩盲還沒行動。你會開到 2bb，還是再等到 BTN？',
   question:'在累進賞金賽（PKO），CO 的 33 和 Q9o 都比一般賽常開。若想算 CO 多開了幾組牌，只看兩邊的開池率相差多少就行嗎？',

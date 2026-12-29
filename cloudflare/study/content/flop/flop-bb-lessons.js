@@ -65,6 +65,7 @@ function lesson(key,combo,nodeIds,{tags,sections,...content}){
 export const flopBbLessons=[
   lesson('price','QsJd',[ace.btn,ace.lj,ace.sbOpen,...faceAce,ace.sb,wet.sbOpen,wet.sb,...pre,halfAce,wetStab],{
     focusByNode:{[wetStab]:'JTo'},
+    replayFrom:faceAce[0],holding:'QsJd',
     title:'大盲拿 Q high，為什麼對 BTN 全棄，對小盲卻幾乎都跟？',
     tags:['BTN','LJ','SB','A high','QJo','跟注成本'],
     intro:'30bb，大盲拿 Q♠️J🔷，翻前跟注。翻牌 A🔷6♠️2❤️，BTN 打 1.9bb，大盲的攤牌權益有 34.1%。改成小盲開池，翻牌他打 2bb，同一手牌的權益降到 33.8%。兩次都還沒中對。面對小盲下注，跟注得多補 0.1bb，為什麼反而更常跟？',
@@ -110,6 +111,7 @@ export const flopBbLessons=[
   }),
   lesson('flush','5s4s',[mono.btn,dry.btn,...faceKing,mono.sb,dry.sb,mono.sbOpen,dry.sbOpen,monoStab],{
     focusByNode:{[monoStab]:'AQo'},
+    replayFrom:faceKing[0],holding:'5s4s',
     title:'5♠️4♠️ 還得連補兩張時常加注，翻到同花卻常跟？',
     tags:['BTN','SB','K high','54s','過牌加注','同花'],
     intro:'BTN 開到 2.1bb，大盲拿 5♠️4♠️ 平跟。K♠️7🔷2❤️，大盲過牌，BTN 打 1.9bb。這手只有 5 高的牌，加注率竟然比跟注率還高。現在把 7 和 2 都改成黑桃，手上已經有同花，面對同一筆錢，多數時候反而只跟。',
@@ -155,6 +157,7 @@ export const flopBbLessons=[
     focusByNode:{[eightsStab]:'KTo'},
     title:'J88 上只領打不到 1%，怎麼會挑到 Q🔷7🔷？',
     tags:['BTN','LJ','SB','疊牌面','罕見領打','Q7s'],
+    holding:'Qd7d',
     intro:'30bb，BTN 開到 2.1bb，大盲拿 Q🔷7🔷 跟注。翻牌 J❤️8❤️8🔷。如果每次都先過牌，幾乎看不出哪裡有問題。打開逐花色的表，卻會看到這組 Q high 有 8.3% 先打 1.9bb。同樣一手 Q7s，兩張黑桃就一次也不打。',
     question:'要學一個這麼少出現的打法，先看哪個數字才不會花錯力氣？',
     feedback:'從兩個分母開始。只拿這一組底牌時打了幾次，和把所有底牌放在一起、這一注占了多少，回答的是不同問題。接著還有第三個數字，整組改成過牌，可能少賺多少？',
@@ -198,6 +201,7 @@ export const flopBbLessons=[
     focusByNode:{[queensStab]:'A6o'},
     title:'同一手 77 在兩張翻牌都有 66.3% 權益，半池還值得打嗎？',
     tags:['LJ','SB','BTN','77','55','葫蘆','疊牌面'],
+    holding:'7d7c',
     intro:'30bb，小盲開到 3.5bb，大盲拿 7🔷7☘️ 跟。小盲翻牌過牌。一次公共牌是 K❤️K🔷K☘️，大盲有葫蘆。另一次是 Q❤️Q🔷6❤️，大盲只有兩對。逐花色表把勝率顯示到小數一位，兩次剛好都是 66.3%。',
     question:'底池一樣是 8bb，手裡的牌也一樣。兩次都打 4bb，會不會比免費看轉牌好？',
     feedback:'先回到翻前，找出哪些桌真的能拿 77 跟進來。接著看這兩張翻牌各有哪些較差的牌可能跟注。最後再把 77 換成小兩級的 55，用另一個角度檢查。',
@@ -242,6 +246,7 @@ export const flopBbLessons=[
     focusByNode:{[nineHalf]:'ATo'},
     title:'兩手都聽紅心，為什麼 Q❤️6❤️ 每次都打，6❤️4❤️ 卻幾乎全過？',
     tags:['SB','BTN','LJ','同花聽牌','半詐唬','Q6s'],
+    holding:'Qh6h',
     intro:'30bb，小盲開到 3.5bb，大盲跟。翻牌 9❤️7❤️3🔷，小盲過牌。大盲拿 Q❤️6❤️，對留下來的範圍有 54.6% 攤牌權益。換成 6❤️4❤️，除了紅心，還有機會靠一張 5 補順，權益也有 53.2%。',
     question:'兩手的權益這麼接近，怎麼會一手全打，另一手過牌 98.1%？',
     feedback:'先確認這個分歧出現在哪一桌。接著指定轉牌來了一張紅心，看看成花後對方握著哪兩張牌會讓你最不舒服。再試一次沒中花，只中一對或一條順子的情況。',
@@ -285,6 +290,7 @@ export const flopBbLessons=[
   lesson('gaps','QhJs',[ten.sb,ten.sbOpen,gap.sb,gap.sbOpen,...early(ten),...early(gap),broad.sb,broad.sbOpen],{
     title:'從 T87 的卡順到 J97 的頂對，QJ 擋住的牌跟著換了',
     tags:['SB','BTN','LJ','QJo','順子','頂對','阻擋'],
+    holding:'QhJs',
     intro:'30bb，大盲拿 Q❤️J♠️ 平跟。T❤️8🔷7☘️，手上的 J 擋住一部分最大順，只要來 9，自己還能超過它。換成 J❤️9🔷7☘️，大盲中頂對，手上的 J 卻連一組最大順都擋不住。',
     question:'手上只有兩張高牌但擋住順子，和手上有頂對卻不擋順子，哪一種比較想先下注？',
     feedback:'先把下注人換成大盲。翻前是誰開池，決定大盲在翻牌要先行動，還是能先看到對手過牌。這個順序會改變大盲下注想達到的目的。',
@@ -338,6 +344,7 @@ export const flopBbLessons=[
   lesson('club','JcTc',[low.sb,low.btn,low.lj,low.sbOpen,vsLow,...pre],{
     title:'765 上幾乎都領打的 J☘️T☘️，等到小盲過牌怎麼只打四成？',
     tags:['SB','BTN','LJ','JTs','領打','半詐唬','回應範圍'],
+    holding:'JcTc',
     intro:'30bb，小盲開到 3.5bb，大盲拿 J☘️T☘️ 跟。翻牌 7🔷6☘️5☘️，小盲過牌。大盲可以免費追花，也可以先打 2bb。換成 BTN 開池、大盲跟，連對手會不會下注都還不知道，這手牌卻幾乎每次都搶先打出去。',
     question:'沒位置時這麼常下注，有位置怎麼反而更想 check back？',
     feedback:'這一手可以往前追到翻前，也可以往後追到小盲實際怎麼回應。沿著這兩個方向各走一次，會看到「能拿來下注」和「會有多少組走到這裡」差了很遠。',

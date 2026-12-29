@@ -21,6 +21,7 @@ export const aceProtect=dealLesson(btn,'7h7d',[six[0],...seven,low,small,half],{
   replyStudy:{id:small,combo:'7h7d'},
   focusByNode:{[low]:'K9o',[small]:'K9o',[half]:'K9o'},
   matchup:{depth:50,pot:'SRP',opener:'BTN',defender:'BB',role:'ip',family:'aceDry'},
+  holding:'7h7d',
   intro:'50bb，BTN 開 2.3bb，大盲跟。翻出 A❤️6🔷3☘️，大盲過牌。先給自己 7❤️7🔷，再換成 K❤️K🔷。如果兩手都要下注，你會想拿哪一手下得大一點？',
   question:'大盲有一手 K9o。假如對方打算棄牌，換成這兩手口袋對，哪一次你比較開心？',
   feedback:'拿 KK 遇到 K9，轉牌來一張 9 通常還是你贏。拿 77 遇到 K9，下一張不論是 K 或 9，都有機會被反超。先看哪一個價格會把它打掉。',

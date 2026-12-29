@@ -14,6 +14,7 @@ const akVersus=(label,keep)=>boards(royalFlop).map(r=>[
 const royal=lesson('royal',[[royalFlop,'AJo','AKs'],...deeper.map(m=>[m,'AQo','AKs'])],{
   title:'UTG 都有二十組順子，為什麼 KJT 幾乎全打，KQT 只打四成？',
   tags:['順子','聽花面','同花面','頂對','翻前全下'],
+  lead:{board:'KhJdTh',hero:'UTG'},holding:'AsKs',
   intro:'20bb，UTG 拿 A♠️K♠️ 開到 2bb，BTN 平跟，兩盲棄牌。底池 6.5bb，還有 18bb。翻牌 K❤️J🔷T❤️。現在把 J🔷 換成 Q🔷，變成 K❤️Q🔷T❤️。',
   question:'兩次都拿頂對頂踢腳，都有一張卡順。多大一部分的差別，在 BTN 翻前決定要不要推的時候就已經出現了？',
   feedback:'先保留 UTG 的開池範圍。把 BTN 拿 AQ 和 AJ 的行動分開看，會發現兩張翻牌雖然只換了一個點數，能遇到的最大順子卻差了十幾組。',
@@ -82,6 +83,7 @@ const againstTrips=(board,h,except)=>equity(nines,'BTN',board,h,r=>r.category>=3
 const nineKicker=lesson('nine-kicker',[[nines,'22','A9s'],[nextNines,'KK','A9s']],{
   title:'A9 翻到三條，同花有用，還是擋掉對手的葫蘆更有用？',
   tags:['疊牌面','葫蘆','阻擋效應','後門花','三條'],
+  lead:{board:'Kh9d9c',hero:'UTG'},holding:'As9s',
   intro:'35bb，UTG 拿 A♠️9♠️ 開到 2.2bb，BTN 平跟，兩盲棄牌。翻出 K❤️9🔷9☘️。換一種情況，手裡拿 A❤️9❤️。兩手現在都是三條配 A 踢腳，紅心還多了一個後門花。',
   question:'如果只想比有機會把底池造大的那一段，會更喜歡紅心還是黑桃？把 K❤️ 換成 2❤️，答案還一樣嗎？',
   feedback:'先看 K❤️ 留下了哪一張 9 能配成 K9s，再看 2❤️ 留給小對子什麼機會。這兩種葫蘆，A9 能擋的程度完全不同。',
@@ -148,6 +150,7 @@ const flushEquity=({board},keep)=>equity(single,'BTN',board,tenNine,r=>flush(r)&
 const eightHearts=lesson('eight-hearts',[[single,'Q8s','T9s'],[two,'22','99']],{
   title:'T❤️9❤️ 已經成花，8❤️ 留在公共牌上有什麼好處？',
   tags:['同花面','同花','阻擋效應','兩對','同花順'],
+  lead:{board:'AhKh8h',hero:'UTG'},holding:'Th9h',
   intro:'60bb，UTG 拿 T❤️9❤️ 開到 2.3bb，BTN 平跟，兩盲棄牌。底池 7.1bb，還有 57.7bb。翻出 A❤️K❤️8❤️。現在把 8❤️ 換成 2❤️，變成 A❤️K❤️2❤️。',
   question:'兩張最大的紅心都在桌上，自己也已經有同花。要是 BTN 願意拿同花把底池造大，會比較喜歡碰到哪一張翻牌？',
   feedback:'先算 UTG 的兩對和暗三條，再看 BTN 的同花。最後拿自己的 T❤️9❤️ 擋掉一部分，剩下的才能分成打得過和打不過的兩群。',
@@ -227,6 +230,7 @@ const missed=r=>r.category===1&&!(r.combo[1]==='h'&&r.combo[3]==='h');
 const freeCard=lesson('free-card',[[sixes,'KQo','AJs']],{
   title:'UTG 在 A66 很少下注，讓對手免費看轉牌，代價有多大？',
   tags:['疊牌面','權益否定','超對','三條','免費看牌的機會'],
+  lead:{board:'Ah6h6d',hero:'UTG'},
   intro:'100bb，UTG 開到 2.3bb，BTN 平跟，兩盲棄牌。底池 7.1bb，還有 97.7bb。先看 A❤️6❤️6🔷，再換成 9❤️6❤️6🔷。',
   question:'UTG 有全部的 AA，BTN 的 AA 卻已經在翻前再加注了。照這樣看，A66 應該很適合 UTG 主動打。那為什麼實際下注的比例只有 1.4%？',
   feedback:'先確認誰的葫蘆比較多，再把下面那一大段還沒配到對的牌翻開。用 KQ 想一想，如果雙方都過牌，哪一邊比較希望趕快看到下一張？',

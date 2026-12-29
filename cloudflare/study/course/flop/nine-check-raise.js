@@ -10,7 +10,7 @@ export const middleNines={
   id:'middle-nines-block',unit:'core-blinds-ip',sources:['@middle-nines-block'],
   title:'35bb，973 上哪些牌值得過牌加注？從 LJ 的下注尺寸推到再加注',
   intro:'LJ 開到 2.2bb，BB 跟注。9❤️7❤️3🔷，大盲過牌。底池 5.9bb，兩家各剩 32.8bb。LJ 打 4.9bb，大盲拿 J❤️T❤️ 或 8❤️6❤️，都有同花聽牌，也有機會成順。加到 10.1bb，兩手都能讓 LJ 棄掉約四成。奇怪的是，JT 每次加注，86 每次跟注。',
-  nodeIds:[lj,hj],focus:'99',holding:'9s9c',
+  nodeIds:[big,lj,hj],focus:'JTs',holding:'JhTh',
   sections:[
     {title:'先看 LJ 的大注裡，到底有多少暗三條？',paragraphs:[
       'LJ 約 38% 過牌，最常用的 4.9bb 占整個範圍三分之一。先找 JJ，再看 99。JJ 打這個尺寸的頻率接近八成，99 卻從來不打這麼大，約六成過牌。',

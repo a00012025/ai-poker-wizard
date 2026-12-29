@@ -19,6 +19,7 @@ const eights=dealLesson(srp,'8h8d',[reraised,...ace.map(k=>k+'-X'),...acesFacing
   id:'core-mixed-eights',topic,title:'兩次都在 A62 拿到 88，怎麼有一次只剩不到三成權益？',
   aim:'把 BTN 的平跟換成 3bet，輪流讓兩家拿同一手 88，比較攤牌權益的變化',
   tags:[...tags,'88','頂對','權益分布'],
+  holding:'8h8d',
   intro:'30bb，HJ 先開到 2.1bb。第一手 BTN 平跟，第二手 BTN 3bet 到 6.3bb，HJ 跟注。兩次小盲和大盲都棄牌。現在發出一樣的 A🔷6♠️2❤️，你在 HJ，手裡是 8❤️8🔷。',
   question:'BTN 從平跟改成 3bet，HJ 的 88 權益下降。那把同樣兩張 8 發給 BTN，權益也跟著掉嗎？',
   feedback:'這兩個問題可以一起算。每次換一個人拿 88，就看另一個人有哪些牌能走到這張翻牌。先把兩家的範圍放回翻前。',

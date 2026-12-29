@@ -34,6 +34,7 @@ export const reraiseThree=[
   reraiseLesson('broadway',broadway,'AA',{
     seat:'BTN',also:[deepRun],tags:['三連','超對','卡順','阻擋','KQ'],
     title:'JT9 上，KK 比 AA 多 8% 權益，都因為擋住 KQ 嗎？',
+    lead:{board:'QhJdTc',hero:'BTN',afterCheck:true},holding:'AsAc',
     intro:'40bb，HJ 開到 2.3bb，BTN 拿 A♠️A☘️ 加到 6.8bb，兩盲都棄牌，HJ 跟。底池 16.1bb，後手 33.2bb。翻牌 Q❤️J🔷T☘️ 對手過牌，BTN 幾乎全打。把 Q❤️ 換成 9❤️，一樣三連張，BTN 卻 check back 四成多。',
     question:'兩次都是超對。如果能把手上的 A♠️A☘️ 換成 K♠️K☘️，第二張翻牌換不換？',
     feedback:'先找出兩次最大的順子。第一次要 AK，第二次是 KQ。從翻前開始走，會發現 K 跟 A 原本都在 BTN 這邊，K 跟 Q 卻大多留在對面。',
@@ -89,6 +90,7 @@ export const reraiseThree=[
   reraiseLesson('tens',low,'TT',{
     seat:'BTN',also:nines,tags:['低張散面','超對','雙頭順','聽牌','下注尺寸','50bb','60bb'],
     title:'把 852 換成 982，怎麼 AA 變差，TT 卻變好？',
+    lead:{board:'8h5d2c',hero:'BTN',afterCheck:true},holding:'TsTc',
     intro:'40bb，HJ 加到 2.3bb，BTN 拿 T♠️T☘️ 再加到 6.8bb。兩個盲位棄牌，HJ 跟。翻牌 8❤️5🔷2☘️ 過到 BTN。想像一下對手可以拿什麼跟一個小注。八、口袋對，還有 76 這種雙頭順。',
     question:'把 5🔷 換成 9🔷。現在 98s 變頂兩對，又多了一手 JT 可以順子聽牌。TT 還會想看到這張 9 嗎？',
     feedback:'小心漏算 76。它兩次都在聽雙頭順，第一次等 4 或 9，第二次等 5 或 T。看看自己手上的兩張牌，在哪一次能幫上忙。',
@@ -138,6 +140,7 @@ export const reraiseThree=[
   reraiseLesson('sevens',deep,'77',{
     seat:'HJ',also:[shallow],tags:['三連','領打','超對','雙頭順','87s'],
     title:'654 上，HJ 為什麼從幾乎都過牌，變成八成多先打？',
+    lead:{board:'6h5h4d',hero:'HJ'},holding:'7s7c',
     intro:'100bb，HJ 開到 2.3bb，BTN 加到 8bb。兩盲棄牌，HJ 拿 7♠️7☘️ 補了 5.7bb。翻牌 6❤️5❤️4🔷，底池 18.5bb，兩邊還有 92bb。輪到翻前跟注的 HJ，這裡有八成多的時候會直接下注。',
     question:'是不是因為 BTN 翻前沒有拿 87s 加注，現在做不出最大的順子？',
     feedback:'回頭看 40bb 會發現很有趣的事。BTN 在那一桌才真的沒有 87s，但 HJ 先打的機會卻少得多。兩家有多少順子要算，順子下面還剩下什麼也要一起算。',
@@ -194,6 +197,7 @@ export const reraiseThree=[
   reraiseLesson('nine',wet,'AQs',{
     seat:'HJ',tags:['單 A','彩虹','聽花面','雙頭順','A9o','領打'],
     title:'A65 換成 A95，先找 BTN 那幾組不同花的 A9',
+    lead:{board:'Ah6d5h',hero:'HJ'},holding:'AsQs',
     intro:'35bb，HJ 加到 2.2bb，BTN 再加到 6.6bb。兩盲都棄牌，HJ 拿 A♠️Q♠️ 補了 4.4bb。翻牌 A❤️6🔷5❤️，底池 15.7bb，後手 28.4bb。頂對 Q 踢腳，可以開始想哪些比較小的 A 願意跟注。',
     question:'如果把 6🔷 換成 9🔷，會少掉哪一手願意跟注的牌？它現在又會希望你做什麼？',
     feedback:'先猜 A9 的話，再往前一步。BTN 有四組 A9s、十二組 A9o，這兩手哪一手會加到 6.6bb？這個決定直接影響 HJ 的頂對在怕什麼。',

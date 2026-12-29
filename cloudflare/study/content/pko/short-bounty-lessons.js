@@ -240,8 +240,8 @@ export const shortBountyLessons=[
   {
     id:'short-bounty-one-behind',title:'BTN 有 12bb，開到 11bb 留一盲，到底留給誰？',
     tags:['決賽桌','PKO','ICM','非對稱碼量','BTN','開池','全下','12bb'],focus:'A8o',
-    nodeIds:button12,bountyStudy:{id:button12[1],hand:'A8o',metric:'jam'},
-    intro:'這桌平均 10bb，前面五家棄牌到你。你在 BTN 有 12bb，手上 A8o。小盲 14bb，大盲 7bb。翻開 PKO 的解，除了開到 2bb 和全下，還能看到加到 11bb 這個尺寸。既然只留一盲，碰到別人再推回來，真的還能棄牌嗎？',
+    nodeIds:button12,replayFrom:button12[1],holding:'As8d',bountyStudy:{id:button12[1],hand:'A8o',metric:'jam'},
+    intro:'PKO 決賽桌平均 10bb，前面五家棄牌到你。你在 BTN 有 12bb，拿 A♠️8🔷。小盲 14bb，大盲 7bb。除了開到 2bb 和直接全下，還能開到 11bb。這手牌約 36% 會留 1bb，剩下的時候直接推。這 1bb 會改變誰的決定？',
     question:'假設小盲先棄牌，只剩大盲有機會跟。開到 11bb 和推滿 12bb，被跟注時會差一盲嗎？',
     feedback:'兩次都只打 7bb，沒人能跟的部分會退回。這一盲會讓局面產生差別，必須有願意跟注這第十二盲的小盲留在底池裡。',
     sections:[
@@ -382,9 +382,10 @@ export const shortBountyLessons=[
   {
     id:'short-bounty-blocker',title:'前位開得更寬，為什麼多了 JTs，反而少了 A5o？',
     tags:['決賽桌','PKO','ICM','換座','非對稱碼量','UTG+1','LJ','開池','19bb','21bb'],focus:'JTs',
-    nodeIds:[...early19,...moved19,...early21,...moved21],bountyStudy:{id:early19[1],hand:'JTs',metric:'enter'},
+    nodeIds:[...early19,...moved19,...early21,...moved21],replayFrom:early19[1],holding:'JsTs',
+    bountyStudy:{id:early19[1],hand:'JTs',metric:'enter'},
     rotation:{id:'t17259',hero:1,villain:6,metric:'rp'},
-    intro:'從兩個盲位回到前位。平均 15bb 的決賽桌，你在 UTG+1 有 19bb，第一家棄牌了，後面還有六個人。五家比你短，只有小盲 30bb 能淘汰你。這個位置到了 PKO 多開了一些牌。如果讓你挑，會先補進能擋住 AA、AK 的 A5o，還是被跟之後比較有機會做成大牌的 JTs？',
+    intro:'PKO 決賽桌平均 15bb，UTG 棄牌，你在 UTG+1 有 19bb，拿 J♠️T♠️。身後六家有五家比你短，只有小盲的 30bb 能淘汰你。這次 JTs 每次都開到 2bb。換成更能擋住 AA、AK 的 A5o，為什麼反而經常棄牌？',
     question:'一般賽已經會開六成多的 A5o。現在可以爭五個人的賞金，剩下四成是不是也該一起打？',
     feedback:'恰好相反。A5o 只留下約一成四，原本全部棄牌的四組 JTs 卻全部開到 2bb。先數這兩手各有幾組，就會發現光把 JTs 加進來，連少掉的 A5o 都補不滿。',
     sections:[

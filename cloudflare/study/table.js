@@ -75,13 +75,20 @@ function handOrBoard(board,key){
 }
 
 
-// A rotation can leave both blinds untouched. Prefer the large stack that
-// moved, and only add another seat if the first still leaves a tie.
+// For an opener, first distinguish a short stack behind Hero from one
+// that already folded. Otherwise use the biggest stack that moved.
 function stackHint(node,peers){
   const {stacks,positions}=node;
   let rest=peers.filter(n=>n.stacks.some((v,i)=>v!==stacks[i]));
   if(!rest.length)return '';
   if(stacks.every(v=>v===stacks[0]))return '全桌對稱碼量';
+  const low=Math.min(...stacks),short=stacks.indexOf(low);
+  const actor=positions.indexOf(node.actor);
+  if(short!==actor&&short===stacks.lastIndexOf(low)&&/^F(?:-F)*$/.test(node.line[0])&&
+     rest.every(n=>n.stacks[short]!==low)&&rest.some(({stacks:s})=>{
+       const i=s.indexOf(low);
+       return Math.min(...s)===low&&i===s.lastIndexOf(low)&&i!==actor&&(i>actor)!==(short>actor);
+     }))return positions[short]+' '+low+'bb';
   const highest=Math.max(...stacks);
   const blindChange=n=>n.stacks.at(-2)!==stacks.at(-2)||n.stacks.at(-1)!==stacks.at(-1);
   if(rest.every(n=>Math.max(...n.stacks)!==highest&&blindChange(n))){

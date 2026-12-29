@@ -23,6 +23,7 @@ export const fiftyBlinds=[
     title:'低張散面，大盲為什麼比小盲多打 30%？',
     tags:['低張散面','同花連張','頂對','超對'],
     focusByNode:{'d50-HJ-SB-3':'98s','d50-HJ-SB-2':'98s','c50-BB-HJ':'98s'},
+    lead:{board:'8d7h3h',hero:'BB'},holding:'AsKs',
     intro:'50bb，HJ 開到 2.3bb。第一桌小盲棄牌，大盲 3bet 到 9.8bb。第二桌換小盲加到 9.2bb，大盲棄牌。兩桌 HJ 都跟。你在盲位拿 A♠️K♠️，翻牌 8🔷7❤️3❤️。先比較 HJ 的兩個跟注範圍。面對小盲和大盲不同的 3bet 尺寸，哪些牌會改變打法？',
     question:'假如把兩個盲位的 3bet 底池一起練，哪裡最容易打反？',
     feedback:'整體來看，小盲比較常下注。換成三張都比 T 小，沒有成對、同花面或現成順子的牌面，大盲反而打得特別勤。先追一手兩家都可能拿到的 98s。',
@@ -77,6 +78,7 @@ export const fiftyBlinds=[
   fifty('tens',straight,'TT',{
     title:'翻牌 987，TT 怎麼會比 AA 多分到一點底池？',
     tags:['三連張','雙頭順','阻擋牌','超對'],
+    lead:{board:'9h8d7h',hero:'SB'},holding:'AcAs',
     intro:'50bb，LJ 開到 2.3bb，小盲加到 9.2bb，大盲棄牌，LJ 跟。翻牌 9❤️8🔷7❤️，底池 20.4bb。小盲拿 A☘️A♠️ 和 T♠️T☘️ 都是超對。假如現在開始兩家都不下注，讓你選一手看到攤牌，你比較喜歡哪一對？',
     question:'TT 會怕更大的口袋對，又多了哪些 AA 沒有的贏法？',
     feedback:'TT 對整個跟注範圍多分到 3% 左右。要看出差在哪，可以先挑一手讓兩個超對都很難受的牌，再分開算它出現幾次，遇上後有沒有機會追回來。',
@@ -132,6 +134,7 @@ export const fiftyBlinds=[
   fifty('queen',[queen[1],queen[0]],'KQo',{
     title:'開池方從 LJ 換成 HJ，大盲少打的幾乎全是小注',
     tags:['多高張','小注','卡順','後門花'],
+    lead:{board:'QhJh2d',hero:'BB'},holding:'AsKd',
     intro:'50bb，HJ 開到 2.3bb，大盲加到 9.8bb，HJ 跟。翻牌 Q❤️J❤️2🔷，底池 21.1bb，大盲拿 A♠️K🔷。如果開池的人往前移一個位置，換成 LJ，雙方翻前都用同樣的尺寸，這一手 AK 會比較喜歡哪一桌？',
     question:'看起來兩張高牌都幫到大盲，能不能先把整個範圍打小？',
     feedback:'在多高張這組牌面，從 LJ 換到 HJ，大盲的平均下注頻率從接近九成降到約八成。回頭只看 QJ2 上這一手 AK，對 HJ 能分到的底池反而比較多。',
@@ -178,6 +181,7 @@ export const fiftyBlinds=[
   fifty('jack',[jack[1],jack[0]],'KJo',{
     title:'小盲拿 KJ 中頂對，想收的 TT 和 99 還在嗎？',
     tags:['單 J 或 T','翻前全下','薄價值','下注尺寸'],
+    lead:{board:'Jd7h2h',hero:'SB'},holding:'KsJc',
     intro:'50bb，CO 開到 2.3bb，小盲拿 K♠️J☘️ 加到 9.2bb，大盲棄牌，CO 跟。翻牌 J🔷7❤️2❤️，底池 20.4bb。想像自己打半池，希望對方拿 99 或 TT 在是否跟注間猶豫。這個計畫有個地方得先改。',
     question:'哪些牌很難對這個下注做決定，卻根本走不到這一步？',
     feedback:'在這套翻前解裡，CO 拿這兩手牌遇到小盲加注就直接推 50bb。把開池位置往前移一格交給 HJ，會多出接近十組 99 和 TT 能在翻牌面對這個下注。',
@@ -226,6 +230,7 @@ export const fiftyBlinds=[
     title:'同樣在 A96 翻到兩對，小盲的 A9 從哪裡來？',
     tags:['單 A 聽花面','A9s','A9o','同花聽牌'],
     focusByNode:{'d50-CO-SB-2':'A9o'},
+    lead:{board:'Ah9h6d',hero:'SB'},holding:'As9s',
     intro:'50bb，HJ 開到 2.3bb，小盲加到 9.2bb，大盲棄牌，HJ 跟。翻牌 A❤️9❤️6🔷，小盲拿 A♠️9♠️。把開池的人換成 CO，開池和 3bet 尺寸都不變。這一次小盲仍然會拿到頂兩對，卻不會拿到手上這個花色。',
     question:'既然對手開得更寬，為什麼 A9s 反而不加了？',
     feedback:'對 HJ，小盲同花的 A9 有 58% 做 3bet。換到 CO，同花全部跟注，不同花的 A9 卻開始加了。想看這個調整有沒有讓範圍失去 A9，可以先把每手的底牌組數算進去。',

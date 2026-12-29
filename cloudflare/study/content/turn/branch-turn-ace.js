@@ -84,6 +84,7 @@ export const branchTurnAce=[
     aim:'從大盲留下來的 6 和聽牌，看懂什麼時候可以拿一整群牌小注。',
     ...scene(draw,'主動下注',pair,red,price,flop,onSix,onTwo),
     focusByNode:{[onSix]:'KQs',[onTwo]:'KQs',[flop]:'KQs'},
+    holding:'5c3c',
     intro:'8 人桌 30bb，算 Chip EV。BTN 開到 2.1bb，你在 BB 拿 5☘️3☘️ 跟注。翻牌 A❤️6🔷4❤️，你過牌，他打 3.15bb，你跟。底池 12bb，後手還有 24.75bb。轉牌 6☘️，輪到你先行動。',
     question:'你等的 2 和 7 都沒來，反而公共牌配對。這種時候主動下注，靠什麼獲利？',
     feedback:'大盲這手有 91.2% 打 2.4bb。把 6☘️ 換成能做出順子的 2❤️，連其他尺寸加起來都不到一半。先比較兩家走到這裡的範圍。',
@@ -158,12 +159,13 @@ export const branchTurnAce=[
     id:'branch-turn-ace-flush',title:'6❤️5❤️ 已經成花，為什麼還過牌？',
     aim:'固定手牌的花色，算出對方還有幾組小花、順子及一對帶同花聽牌。',
     ...scene(small,'小同花',flush,trips,red,pair,flop,price),
+    holding:'6h5h',
     intro:'30bb，BTN 拿 6❤️5❤️ 開到 2.1bb，BB 跟注。翻牌 A❤️6🔷4❤️，大盲過牌，你打 3.15bb，他跟。底池 12bb。轉牌 2❤️，終於等到第三張紅心，大盲過牌。',
     question:'攤牌權益超過九成，現在打 33% 底池，會有多少比較差的牌想跟注？',
     feedback:'6❤️5❤️ 過牌 95.5%。換成 9❤️8❤️，攤牌權益多了 2% 以上，卻有 97.5% 直接打 3.95bb。先從兩手各自打得贏哪些同花看起。',
     sections:[
       {title:'拿 6❤️5❤️ 反而少了一批能收費的牌',followCombo:small,paragraphs:[
-        '翻牌一手有中對和同花聽牌，另一手有同花聽牌和後門順。面對過牌，兩手都會打 3.15bb，分別用了 26.6% 和 32%。這次把翻牌的尺寸固定下來，轉牌也都讓大盲先過。',
+        '翻牌拿 6❤️5❤️，你有中對加同花聽牌。換成 9❤️8❤️，你也聽同花，還有後門順。這兩手打 3.15bb 的頻率分別是 26.6% 和 32%。假設大盲都跟注，轉牌 2❤️ 又過牌，兩手都成了同花，還能向哪些牌拿價值？',
         '如果 BTN 用整個範圍走到這裡，只有約 44% 權益。你拿到其中一手已經成花的牌，當然比平均好很多。不過，一個會把大多數底池讓給你的對手，還願不願意再放進 3.95bb？',
         '先想個極端的情況。假設大盲沒成花都棄牌，成花都繼續，6❤️5❤️ 打這一注能跟誰收費？',
       ],chart:chart('轉 2❤️，BB 過牌後 BTN 的權益和下注頻率',()=>[small,mid].flatMap(h=>[
@@ -211,6 +213,7 @@ export const branchTurnAce=[
     id:'branch-turn-ace-trips',title:'同一手 6❤️5❤️，轉牌成三條反而要打？',
     aim:'找出大盲過牌後的兩對，再用踢腳判斷三條該收多大。',
     ...scene(small,'三條踢腳',trips,flush,pair,red,flop,price),
+    holding:'6h5h',
     intro:'30bb，BTN 拿 6❤️5❤️ 開到 2.1bb，BB 跟。翻牌 A❤️6🔷4❤️，大盲過牌，你打 3.15bb，他跟。這次轉 6☘️，底池 12bb，大盲又過給你。',
     question:'剛才成同花都常常過，現在三條的第二張踢腳只有 5，還想打第二注嗎？',
     feedback:'現在 BTN 有 98.2% 打 3.95bb。兩次都是大盲先過牌，但他在 6☘️ 上只過了約 15%。先重新認識這批牌。',
@@ -265,6 +268,7 @@ export const branchTurnAce=[
     aim:'用一手不可能輸的牌，辨別極少發生的路線還能讀出哪些策略。',
     ...scene(wheel,'到達權重',...free,flop),
     focusByNode:{[flop]:'KJs'},
+    holding:'5h3h',
     intro:'8 人桌 30bb，BTN 開到 2.1bb，你在 BB 拿 5❤️3❤️ 跟。翻牌 A❤️6🔷4❤️，你過牌，這次 BTN 也過。底池維持在 5.7bb，轉牌 2❤️，換你先動。',
     question:'手裡是 A 到 5 的同花順。逐手表顯示過牌約值 5.03bb，連原本的底池都不到。問題出在哪裡？',
     feedback:'先把對方還可能有的底牌攤開。確認每一張河牌都贏之後，再往回查 BTN 用多少牌走到這裡。',

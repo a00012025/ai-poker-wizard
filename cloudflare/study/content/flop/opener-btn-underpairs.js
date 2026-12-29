@@ -19,6 +19,7 @@ export const openerButtonUnderpairs=dealLesson(small(ace),three,[ace,small(king)
   tags:['Chip EV','50bb','80bb','SRP','UTG','BTN','單 A 彩虹','單 K / Q','口袋對','後門順子'],
   matchup:{depth:80,pot:'SRP',opener:'UTG',defender:'BTN',role:'oop',family:'aceDry'},
   focusByNode:{[ace]:'55',[king]:'55',[short]:'55'},
+  holding:'3s3d',
   intro:'80bb，UTG 開 2.3bb，你在 BTN 拿 3♠️3🔷 跟，兩盲棄牌。翻牌 A♠️7🔷2☘️，底池 7.1bb，UTG 打 2.35bb。這手牌有時候會直接加到 12.15bb。把手上的 3 換成 6，卻幾乎都只跟。',
   question:'如果加注想讓 KQ、KJ 這些兩張高牌棄牌，33 跟 66 應該都很樂意。哪一批牌棄牌後，只有其中一手特別受益？',
   feedback:'先挑一個夾在中間的點數。假設 UTG 拿 55，面對加注願意棄牌。這手 55 對 33、66 的價值差很多。先查 UTG 真的有多少這一類牌會打 2.35bb，再檢查它們能解釋多少差距。',

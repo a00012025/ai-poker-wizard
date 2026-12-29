@@ -47,7 +47,7 @@ const high='Kh8d8c',low='8d8c4h';
 const look=(board,hero)=>holdings(eights,'BB',board,{'葫蘆':r=>r.category===6},hero)[0][1];
 
 export const kingEights=lesson('fourth-eight',eights,'84s','K8s',['三條','慢打','踢腳'],{
-  lead:{board:'Kh8d8c'},
+  lead:{board:'Kh8d8c',afterCheck:false},
   title:'K88 換成 884，大盲怎麼突然連一組葫蘆都沒有？',
   holding:'Ks8s',
   intro:'HJ 拿 K♠️8♠️ 開到 2bb，大盲補到 2bb。底池 5.5bb，後手 10bb。翻牌 K❤️8🔷8☘️，你中了葫蘆。若大盲先打，你敢把 KK 從他翻前平跟的牌裡刪掉嗎？',

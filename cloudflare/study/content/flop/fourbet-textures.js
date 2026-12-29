@@ -41,6 +41,7 @@ export const fourbetTextures=[
 
   series('queen',king,'KsQc',[q,k,qb,kb,'d80-HJ-CO-3','d80-HJ-CO-4'],['頂對','單 K 或 Q','組合數'],{
     title:'拿 KQo 都是頂對。Q87 怎麼常過，K87 卻會打到半池？',
+    holding:'KsQc',
     intro:'有效籌碼 80bb，HJ 開到 2.3bb，CO 3bet 到 8bb。其他人都棄牌，HJ 加到 21.8bb，CO 跟。現在底池 46.1bb，後手 58.2bb。拿 K♠️Q☘️ 坐在 HJ，把兩張翻牌放在一起看，Q❤️8🔷7❤️、K❤️8🔷7❤️。',
     question:'兩次都是頂對，兩次都沒紅心。從四分之一池加大到半池，你最擔心哪幾手牌跟注？',
     feedback:'兩張翻牌都有相同的聽牌。T9 都有雙頭順，等 6 或 J，兩張紅心也都在聽同花。先回到翻前最後一次跟注，算算兩家各剩幾組 AK。',

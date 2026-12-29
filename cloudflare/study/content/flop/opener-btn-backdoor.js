@@ -26,6 +26,7 @@ export const openerButtonBackdoor=dealLesson(hj,clubs,[first,stab,btn],{
   title:'QQ6 只要 14% 就能跟？為什麼 A5 有 37% 權益還是棄牌？',
   tags:['Chip EV','30bb','SRP','HJ','BTN','高疊牌面','後門花','底池賠率'],
   matchup:{depth:30,pot:'SRP',opener:'HJ',defender:'BTN',role:'oop',family:'pairHigh'},
+  holding:'Ac5c',
   intro:'30bb，HJ 拿 A☘️5☘️ 開到 2.1bb，BTN 平跟，兩個盲位都棄牌。翻出 Q❤️Q🔷6❤️，底池 6.7bb。HJ 過牌，BTN 打 1.35bb。現在花 1.35bb 可以爭取 9.4bb 的底池，只要贏 14.4% 就能跟嗎？',
   question:'對上 BTN 打這個尺寸的範圍，A☘️5☘️ 有約 37% 權益。這麼便宜的價格，怎麼會幾乎全部棄牌？',
   feedback:'先想像跟完這一注，轉牌來一張 3🔷，對手再打一次。拿 A☘️5☘️ 和 A🔷5🔷，哪一手比較有機會走到河牌？',

@@ -31,7 +31,7 @@ const turnCard={
       paragraphs:[
         'BTN 打 1.15bb 這件事其實沒透露太多，因為看到過牌後，他有八成的手牌都用這個尺寸。大盲這次加到 3.8bb，才開始把很多牌分開。',
         '例如大盲的 Q7o，約 56% 會跟注 1.15bb，另外約四成加到 3.8bb。你不需要把他想得很強才解釋得了。拿一對 7，即使領先對方的兩張高牌，讓兩張牌都免費發完也很容易輸。',
-        '遇到這次加注，BTN 還有約 62% 會跟。現在才來發轉牌。底池和後手都沒有差，卻會出現從幾乎全打到整段過牌的差別。'
+        'BTN 再補 2.65bb 就能看轉牌，約 62% 的牌會跟。跟完底池 13.3bb，兩家各剩 24.1bb。接下來只換一張轉牌，分別看 7☘️、9☘️ 和 A☘️ 讓大盲多了哪些能繼續下注的牌。'
       ],
       chart:chart('翻牌加注被跟，大盲在各張轉牌主動下注的比例',()=>byCard(id=>pct(id,bets)),
         '7☘️ 上大盲打了超過八成，9☘️ 上還有三成多，A☘️ 卻幾乎全部過牌。','raise')
@@ -92,8 +92,9 @@ const turnDepth={
   id:'core-turn-raise-depth',topic,title:'翻牌加注被跟，20bb 的 KQo 到哪裡去了？',
   aim:'從翻前的分流開始，沿著三種後手去找 KJ、K9 想把底池造大的條件',
   tags:[...shared,'20bb','30bb','50bb','BB','BTN','SRP'],focus:'K9o',spectrum:nine,
+  holding:'KhJd',focusByNode:{[depths[0]]:'KJo'},
   nodeIds:[...depths,...preflop,...depths.map(firstRaise),...depths.map(response)],
-  intro:'20bb，BTN 開 2bb，BB 跟。翻牌 K♠️7🔷2❤️，BB 過牌，BTN 打 1.1bb，BB 加到 3.65bb，BTN 跟。轉牌發 9☘️，先來替大盲挑一手能再打一注的頂對。',
+  intro:'20bb，BTN 開到 2bb，BB 拿 K❤️J🔷 跟注。翻牌 K♠️7🔷2❤️，BB 過牌，BTN 打 1.1bb，BB 加到 3.65bb，BTN 跟。轉牌 9☘️，先看大盲拿這手頂對能打多大。要是把 J 換成 Q，還走得到這裡嗎？',
   question:'拿 KQ 夠不夠好？如果有 50bb，這手牌願意打多大？',
   feedback:'先回到翻前。假設桌上真的發了一張 K 和一張 Q 給 BB，要走過哪些決定，才有機會在這個轉牌討論下注？',
   sections:[

@@ -28,6 +28,7 @@ export const middleBlind=middleLesson('kings',leading,'KQo',{
   aim:'先把直接推的手牌移走，再看大盲的 KQs 和 KQo 各自怎麼走到翻牌',
   tags:['KQo','KQs','AA','開池範圍','全下','領打','K85','Q85'],
   focusByNode:{[reply]:'A3o',[opening(leading)]:'AA'},
+  holding:'KsQd',
   intro:'8 人桌，每人 10bb。前面三家棄牌到 HJ，HJ 開到 2bb，CO、BTN 和小盲都棄牌。你在大盲拿 K♠️Q🔷。直覺上，HJ 都能玩四分之一以上的牌了，KQ 不是很適合直接推嗎？',
   question:'把對手換成 UTG+1、LJ、HJ，開池都只加到 2bb，大盲能平跟的牌會越來越多嗎？',
   feedback:'先回到 HJ 還沒行動的時候，看看那四分之一的牌裡，有幾手只開到 2bb，又有幾手直接全下。',

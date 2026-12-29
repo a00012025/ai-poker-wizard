@@ -46,8 +46,8 @@ export const bountyCourse=[
     id:'bounty-lj-width',title:'LJ 整體少開了，為什麼 98s 反而多開了兩組？',
     tags:[...tags,'LJ','28bb','開池'],focus:'98s',
     bountyStudy:{id:'p25-LJ',metric:'raise',hand:'98s'},
-    nodeIds:[...openLJ,...vsLJ,...later('LJ')],
-    intro:'千人賽剩 250 人，前兩家都蓋牌，輪到 28bb 的 LJ。後面五家依序有 38、24、32、36、34bb。這組累進賞金賽（PKO）的 LJ 比一般賽少開一些。假設已經熟悉一般賽的範圍，從最弱的牌開始刪，可以嗎？',
+    nodeIds:[...openLJ,...vsLJ,...later('LJ')],replayFrom:openLJ[1],holding:'9s8s',
+    intro:'千人 PKO 剩 250 人，前兩家都棄牌。你在 LJ 有 28bb，拿 9♠️8♠️。後面五家依序有 38、24、32、36、34bb。同樣的碼量，LJ 開到 2bb 的頻率從一般賽的 22.2% 降到 PKO 的 19.9%，98s 卻從大約四次開一次，變成四次開三次。開池範圍變窄時，哪些牌會先被拿掉？',
     question:'兩桌都開到 2bb。一般賽 K6s 每次都開，98s 大約四次開一次。換到 PKO，哪一手留下來的組合比較多？',
     feedback:'一般賽用 ICM 評估名次獎金，這桌 LJ 約開 22.2%。到了 PKO 只開 19.9%，原本少開的 98s 卻超過了 K6s。',
     sections:[
@@ -95,13 +95,13 @@ export const bountyCourse=[
     id:'bounty-lj-ten',title:'BB 的 TT 幾乎都改成 3bet，99 為什麼還是跟？',
     tags:[...tags,'BB','LJ','3bet','28bb'],focus:'TT',
     bountyStudy:{id:'p25-BB-LJ',metric:'raise',hand:'TT'},
-    nodeIds:[...vsLJ,...openLJ,...later('BB-LJ')],
-    intro:'千人賽剩 250 人。LJ 28bb 開到 2bb，其他人都蓋到有 34bb 的大盲。補 1bb 就能看翻牌，碰到一張小牌面，拿 TT 或 99 都很容易是超對。換到 PKO，兩手都有機會淘汰 LJ、領到他的賞金，還需要把它們分開打嗎？',
+    nodeIds:[...vsLJ,...openLJ,...later('BB-LJ')],replayFrom:vsLJ[1],holding:'TsTd',
+    intro:'千人 PKO 剩 250 人。LJ 有 28bb，開到 2bb，其他人棄牌到你。你在大盲有 34bb，拿 T♠️T🔷。一般賽這手約 97% 只補 1bb，到了 PKO 卻幾乎每次都加到 7.5bb。換成 99，一樣有機會淘汰 LJ，為什麼還是常常跟注？',
     question:'一般賽的 TT 約 96.6% 平跟。換成 PKO，BB 最常拿它加到 7.5bb。往下一格的 99 呢？',
     feedback:'99 兩桌都跟。更有意思的是，BB 整體加到 7.5bb 的比例只從約 7.1% 增加到 8.1%。先從這 1% 裡找出換了打法的牌。',
     sections:[
       {title:'多加注 1%，放得下幾手牌？',paragraphs:[
-        'TT 有六組，幾乎全部從跟注搬到 3bet。再看 AQs，原本幾乎都跟，現在四組裡大概有三組拿來加。只看這兩格，就已經找出約九組新加注的牌。',
+        '先看大盲的整個範圍。面對 LJ 開池，加到 7.5bb 的頻率從一般賽的 7.1% 升到 PKO 的 8.1%。光是 TT，六組幾乎都從平跟改成 3bet。再看 AQs，原本幾乎都跟，現在四組裡大約有三組會加注。兩手合計就多了約九組。',
         '把 1% 暫時當成全部 1,326 組底牌的百分之一，大約是十三組。前面有人開池、有人蓋牌，會改變 BB 拿到每一手牌的機率，所以十三組只能估個大概。別桌的籌碼和 LJ 開池範圍也變了。這十三組能說明調整的幅度，還算不出其中幾組是為了賞金才加注。',
         '先把 LJ 的 169 種手牌攤開，扣掉大盲手牌擋住的組合，按每手開到 2bb 的頻率加權。假設直接攤牌，TT 的估計勝率是 60.19%，99 是 55.70%。兩手各有兩張能中暗三條，差距從哪裡來？',
         'LJ 的 99 和 TT 都是六組全開。大盲拿 TT 加到 7.5bb，LJ 的 99 有 74.34% 平跟，約 4.46 組。剩下約 1.54 組選擇再加到 27.9bb 或全下 28bb。這一段比 TT 弱的牌全都願意繼續。大盲改拿 99，換成自己要面對六組領先的 TT。',
@@ -145,7 +145,8 @@ export const bountyCourse=[
     tags:[...tags,'BB','HJ','3bet jam','34bb'],focus:'AQo',
     bountyStudy:{id:'p25-BB-HJ',metric:'jam',hand:'AQo'},
     nodeIds:[...vsHJ,...pair('@-HJ'),...later('BB-HJ',[180,160,8]),...later('HJ',[8])],
-    intro:'千人賽剩 250 人，HJ 有 38bb，開到 2bb，其他人都棄牌到 BB。大盲拿 AQo，手上有 34bb。兩家如果打光，BB 贏了也領不到賞金，HJ 還剩 4bb。反過來，HJ 贏了就能淘汰 BB。這樣看起來，大盲平跟 1bb 不是很合理嗎？',
+    replayFrom:vsHJ[1],holding:'AsQd',
+    intro:'千人 PKO 剩 250 人，HJ 有 38bb，開到 2bb，其他人都棄牌到 BB。你在大盲有 34bb，拿 A♠️Q🔷。兩家如果打光，你贏了也領不到賞金，HJ 還剩 4bb。反過來，HJ 贏了就能淘汰你。為什麼這手牌還有約八成直接推？',
     question:'一般賽大盲約 96% 會跟。到了 PKO，如果不想把 AQo 整疊推進去，改成加到 8bb 還是只跟，哪個代價比較小？',
     feedback:'加到 8bb 的 EV 和推幾乎相同，兩個選項都比平跟好。先把「想不想加注」跟「要加到多少」分成兩個問題。',
     sections:[
@@ -193,7 +194,8 @@ export const bountyCourse=[
     tags:[...tags,'CO','BB','24bb','小對子'],focus:'55',
     bountyStudy:{id:'p25-BB-CO',metric:'jam',hand:'55'},
     nodeIds:[...vsCO,...pair('@-CO'),...later('BB-CO',[160]),...later('CO',[160])],
-    intro:'千人賽剩 250 人，CO 拿 24bb 開到 2bb，BTN 和 SB 都蓋了。大盲有 34bb，可以跟、加到 7bb，或直接推到有效 24bb。贏了有機會淘汰 CO，輸了也還有 10bb。如果多了賞金，拿小對子是不是都更應該主動推？',
+    replayFrom:vsCO[1],holding:'5s5d',
+    intro:'千人 PKO 剩 250 人，CO 有 24bb，開到 2bb，BTN 和 SB 都棄牌。你在大盲有 34bb，拿 5♠️5🔷。推到 24bb，贏了有機會淘汰 CO，輸了還有 10bb。55 確實比一般賽常推，但換成 22，全下頻率卻下降了。',
     question:'從 22 一路看到 77。哪手在一般賽大約四次推三次，到了 PKO 幾乎都改成跟注？',
     feedback:'22 約從 75% 推降到幾乎不推。55 卻從不到兩成推增加到四成多。再往上看，66 和 77 又選了不同的尺寸。',
     sections:[
@@ -239,8 +241,8 @@ export const bountyCourse=[
   {
     id:'bounty-co-call',title:'大盲推到 24bb，CO 的 44 真會跟嗎？多跟的三組半是哪一手？',
     tags:[...tags,'CO','BB','24bb','跟注全下','66'],focus:'66',holding:'6s6d',
-    nodeIds:[...coLast,...vsCO,...pair('@-CO')],
-    intro:'千人賽剩 250 人，你在 CO 有 24bb，拿 6♠️6🔷 開到 2bb。BTN 和小盲棄牌，34bb 的大盲推到有效 24bb。假設你拿到比 66 更小的對子，大盲拿 55 還有機會領先你打光嗎？',
+    nodeIds:[...coLast,...vsCO,...pair('@-CO')],replayFrom:coLast[1],
+    intro:'千人 PKO 剩 250 人，你在 CO 有 24bb，拿 6♠️6🔷 開到 2bb。BTN 和小盲棄牌，34bb 的大盲推到 24bb。66 約有 74% 會跟注全下。換成更小的口袋對，還有哪幾手願意跟？',
     question:'兩桌碼量相同，一桌一般賽，一桌 PKO。先猜兩桌最小會跟的口袋對，再猜它各跟了幾組。',
     feedback:'兩桌的 44 和 55 開過池以後都棄牌。66 都會跟，但PKO 拿它跟注的次數約是一般賽的五倍。',
     sections:[
@@ -278,8 +280,8 @@ export const bountyCourse=[
   {
     id:'bounty-sb-jack',title:'SB 拿 JTs 推到 34bb，T9s 怎麼只跟到 2bb？',
     tags:[...tags,'BTN','SB','冷跟','3bet jam'],focus:'JTs',
-    nodeIds:[...flat,...pair('@-BTN'),...squeeze,...close],
-    intro:'千人賽剩 250 人，BTN 有 32bb，開到 2bb。小盲有 36bb，身後還有 34bb 的大盲。翻開這桌 PKO 的小盲範圍，直接推只有約 1.4%。這麼窄的全下範圍裡，為什麼還會有同花連張？',
+    nodeIds:[...flat,...pair('@-BTN'),...squeeze,...close],replayFrom:flat[1],holding:'JsTs',
+    intro:'千人 PKO 剩 250 人，BTN 有 32bb，開到 2bb。你在小盲有 36bb，拿 J♠️T♠️，身後還有 34bb 的大盲。小盲整體只有約 1.4% 直接推，拿到 JTs 卻幾乎每次都推到 34bb。為什麼這麼窄的全下範圍裡會有同花連張？',
     question:'把 87s、98s、T9s、JTs 由小到大攤開，哪一手幾乎四組都推？',
     feedback:'JTs 在一般賽全部跟注，換到 PKO 約 99.6% 推。兩份解的別桌碼量也不同，先留在同一桌 PKO，看看跟 JTs 最像的牌。T9s 全部跟注，98s 和 87s 卻有一部分會加到 6.5bb。',
     sections:[
@@ -327,8 +329,8 @@ export const bountyCourse=[
   {
     id:'bounty-squeeze-ace',title:'同一手 A9s，大盲能推，小盲也能跟注全下？',
     tags:[...tags,'BTN','SB','BB','squeeze','A9s'],focus:'A9s',
-    nodeIds:[...squeeze,...pair('sq@-BTN-SB-BB-jam'),...close,...flat],
-    intro:'千人賽剩 250 人。BTN 32bb 開到 2bb，SB 36bb 平跟，BB 34bb。現在把 A9s 放到三個位置，各做一次決策。每次只指定其中一家的手牌，另外兩家都保留走到這一步可能拿到的整段範圍。',
+    nodeIds:[...squeeze,...pair('sq@-BTN-SB-BB-jam'),...close,...flat],replayFrom:squeeze[1],holding:'As9s',
+    intro:'千人 PKO 剩 250 人。BTN 有 32bb，開到 2bb，36bb 的小盲平跟。你在大盲有 34bb，拿 A♠️9♠️，幾乎每次都推。接著換到 BTN 和小盲，看看他們拿 A9s 遇到全下會怎麼打。每次只指定其中一家的手牌，另外兩家都保留走到這一步可能拿到的整段範圍。',
     question:'PKO 的 BB 拿 A9s 幾乎都推。如果改讓 BTN 或 SB 拿到 A9s，看到 BB 推 34bb，哪一家願意跟注全下？',
     feedback:'BTN 棄牌後，輪到小盲卻每次都跟注全下。先看大盲為什麼願意推，再把兩家跟注全下的條件分開算。',
     sections:[
@@ -377,8 +379,8 @@ export const bountyCourse=[
   {
     id:'bounty-blind-king',title:'BB 拿不到小盲的賞金，KQs 怎麼開始跟注 limp 後的全下？',
     tags:[...tags,'SB','BB','BvB','limp jam'],focus:'KQs',
-    nodeIds:[...blind,...pair('b@-C-R3.25'),...pair('@-BB-limp')],
-    intro:'千人賽剩 250 人，前面六家棄牌。小盲 36bb 補到 1bb，大盲 34bb 拿 KQs 加到 3.25bb，小盲回推有效 34bb。兩家打光，大盲輸了直接出局，贏了小盲還有 2bb。既然贏不到賞金，沿用一般賽的跟注範圍可以嗎？',
+    nodeIds:[...blind,...pair('b@-C-R3.25'),...pair('@-BB-limp')],replayFrom:blind[1],holding:'KsQs',
+    intro:'千人 PKO 剩 250 人，前面六家棄牌。小盲有 36bb，補到 1bb。你在大盲有 34bb，拿 K♠️Q♠️ 加到 3.25bb，小盲再推到 34bb。跟注輸了直接出局，贏了小盲還有 2bb。既然贏不到賞金，為什麼一般賽的 KQs 每次都棄，到了 PKO 卻每次都跟？',
     question:'在一般賽和 PKO，KQs 都有完整四組加到 3.25bb。遇到回推，哪一桌願意跟？',
     feedback:'一般賽四組都棄牌，PKO 四組都跟注全下。兩桌一樣要補 30.75bb、最後底池都是 69bb。要找差異，先回到小盲決定把哪些牌推進來的那一刻。',
     sections:[

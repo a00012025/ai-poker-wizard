@@ -19,6 +19,7 @@ export const blindJack=reraiseLesson('blind-jack',jack,'AJo',{
     'c20-BB-SB':'JJ','c30-BB-SB':'JJ','c50-BB-SB':'K2s'
   },
   title:'J52 兩家都有十一組頂對，哪一家更常拿到 J？',
+  lead:{board:'Jh5h2d',hero:'SB'},holding:'AcJd',
   intro:'80bb，棄牌到小盲，他開到 4bb，大盲加到 12bb，小盲跟。底池 25bb，兩家各剩 68bb。翻牌 J❤️5❤️2🔷。先蓋住自己的底牌。大盲有六組 AA、六組 KK、六組 QQ。現在翻開小盲的 A☘️J🔷，還想不想自己先打？',
   question:'先猜小盲整個範圍會有多常領打。再把 A☘️ 換成 A❤️，想一想大盲有哪些牌會突然不見，哪些牌還在，卻沒剛才那麼難打。',
   feedback:'這張翻牌小盲有 66.39% 先打。單看十八組超對，很難想到這個答案。先讓兩家都把頂對攤出來。',
@@ -83,6 +84,7 @@ export const blindMiddle=reraiseLesson('blind-middle',eighty,'KK',{
   seat:'SB',also:[fifty],tags:['4bet 跟注','低張散面','超對','同花順'],
   focusByNode:{'d50-SB-BB-4':'87s','d80-SB-BB-4':'87s'},
   title:'把 87s 這一批牌拿掉，AA 變強，KK 卻變弱？',
+  lead:{board:'9h6h4d',hero:'SB'},holding:'KhKd',
   intro:'80bb，SB 開到 4bb，BB 加到 12bb，SB 再加到 26bb，BB 跟。翻牌 9❤️6❤️4🔷，底池 53bb，後手 54bb。你在小盲拿 K❤️K🔷，看見兩張紅心，第一個想到的是大盲有沒有 8❤️7❤️。',
   question:'假如對手翻前打得再緊一點，T9s、98s、87s、76s 和 T8s 都不跟這個 4bet。大盲拿不到這幾手，你手上的 KK 是更想打光，還是更想留點錢？',
   feedback:'先不替大盲決定翻牌會跟哪些牌。光是把這五手從翻前跟注範圍裡拿掉，KK 的攤牌權益就會下降。換成 A❤️A🔷，方向卻反過來了。',

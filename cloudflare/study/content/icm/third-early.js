@@ -187,6 +187,7 @@ export const thirdEarly=[
       [9572,11601].flatMap(t=>seats.flatMap(p=>[panels[t][p],sb(t,p),bb(t,p)])),
       seats.map(p=>back(11601,p)),[9524,11588].flatMap(t=>[sb(t,'HJ'),bb(t,'HJ')]),
       'fu-11588-HJ-R9.9-BB'),
+    holding:'AsQd',
     intro:'千人賽剩 152 人。你在大盲有 15bb，前面一家開到 2bb，小盲直接推 10bb，輪到你拿 A♠️Q🔷。開池的是 UTG+1，原解八成多會推回去。往後移兩個位置才開池，遇到 HJ 卻只推一成多。',
     question:'平常越晚開池的範圍越寬，怎麼這次反而更難隔離小盲？',
     feedback:'先把兩家的碼量放回桌上。這裡的 UTG+1 有 50bb，LJ 有 35bb，HJ 剩 25bb。誰有本錢多開，和誰後面剩比較少人，這次指向不同方向。',

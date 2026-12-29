@@ -12,6 +12,7 @@ const delayedPairs=dealLesson(delay,example,[utgFlop,probe,delayedPrice],{
   id:'ace-four-pairs',title:'大盲都棄牌了一半，拿 88 打這一注和 KK 差多少？',
   tags:['Chip EV','80bb','UTG','BB','SRP','轉牌','delayed c-bet','拒絕權益','口袋對'],
   replyStudy:{id:delayedPrice,combo:example},
+  holding:'8h8d',
   intro:'80bb，UTG 開 2.3bb，大盲跟。翻牌 A♠️7🔷2☘️，兩家都過。轉牌 4❤️，大盲再過。你在 UTG 拿 8❤️8🔷，底池 6.1bb，還有 77.7bb 可以打。',
   question:'同樣想打 2bb，換成 Q❤️Q🔷 或 K❤️K🔷，你會更想打嗎？',
   feedback:'88 這組有 74% 打 2bb，QQ 剩 50%，KK 只剩 16%。先看看這一注打掉了哪些牌，再問如果讓他看河牌，本來有多少錢可能被拿走。',

@@ -72,7 +72,7 @@ const leadOrCheck=priced('lead-or-check',high[0],fourBets,{
   sections:[
     {title:'另一桌翻前的底池怎麼算？',paragraphs:[
       'LJ 這桌，你開到 2.3bb，小盲加到 10.3bb，你加到 22bb，他跟。底池 46bb，雙方各剩 58bb。翻牌 J🔷5❤️3❤️，小盲約 96% 會過牌，只有 3.39% 主動打 4.6bb。',
-      '你拿黑色 AQ，跟完就有 55.2bb 在桌上。假設兩家都不再下注，跟這筆錢只要能分到 8.33% 就打平。CO 那桌打平則要 16.64%。',
+      '你還是拿 A♠️Q☘️，對小盲領打 4.6bb 的範圍有 28.12% 權益。跟完就有 55.2bb 在桌上。假設兩家都不再下注，跟這筆錢只要能分到 8.33% 就打平。CO 那桌打平則要 16.64%。',
       '兩桌攤牌權益都比打平門檻高約 20%。看起來都可以跟，接下來才要看後面留了多少籌碼，還有幾次決定。'
     ],chart:chart('同一張 J🔷5❤️3❤️，拿黑色 AQ 面對兩種下注尺寸',()=>[coLow,ljLow].flatMap(id=>[
       [nodes[id].actor+' 攤牌',eq(id,high[0])],[nodes[id].actor+' 打平',calling(id,high[0]).needed]]),

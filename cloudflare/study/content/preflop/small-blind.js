@@ -200,6 +200,7 @@ export const smallBlind=[
   {
     ...setup('ATo','3bet call',coFirst.map(p=>key(p,'4jam'))),id:'sb-ten',
     title:'小盲拿 ATo 加到 7.5bb，遇到誰推才跟？',
+    replayFrom:key('UTG','2'),
     intro:'30bb，UTG 開 2.1bb，SB 拿 ATo 有 64% 非全下 3bet。換成 CO 開，反而只剩 53%。這兩條線最值得分開學的地方，是對方推回來以後怎麼辦。',
     question:'SB 加到 7.5bb，BB 棄牌，開池方推 30bb。哪一家推回來，SB 拿 ATo 會跟注？',
     feedback:'UTG 推，你棄牌。CO 推，你跟注。兩次都先加到 7.5bb，最後要不要再放 22.5bb，答案剛好相反。',

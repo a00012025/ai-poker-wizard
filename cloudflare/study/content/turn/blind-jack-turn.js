@@ -20,6 +20,7 @@ const straight=dealLesson(checked,nuts,[...routes,six,nine],{
   id:'blind-jack-straight',title:'J97 轉牌發 A，大盲拿頂對打 9bb，最大順卻只打 6bb？',
   tags:[...tag,'T8o','ATo','AJo','下注尺寸','最大順'],
   replyStudy:{id:six,combo:nuts},
+  holding:'Tc8h',
   intro:'30bb，棄牌到小盲，他 limp，你在大盲拿 T☘️8❤️ 加到 3.5bb，小盲跟注。翻牌 J❤️9🔷7☘️，你已經有最大順。小盲過牌，你打 2bb，他跟注。轉牌 A🔷，底池 12bb，小盲再過牌。',
   question:'現在兩家各剩 24.5bb。你想在河牌把籌碼打光，這裡會先打多少？',
   feedback:'先打一半底池的 6bb，對手跟注，河牌底池就有 24bb，剛好還有 18.5bb 可以推。先打 9bb 也做得到。奇怪的是，T☘️8❤️ 每次都打 6bb，換成只有一對 A 的 A☘️T❤️，卻有九成會打 9bb。',
@@ -79,6 +80,7 @@ const diamondQueen=dealLesson(checked,qLow[0],[...routes,nine],{
   tags:[...tag,'Q2o','Q3o','Q4o','阻擋效應','兩槍'],
   replyStudy:{id:nine,combo:qLow[0]},
   focusByNode:Object.fromEntries([flop,call,ace,nine].map(id=>[id,'Q8s'])),
+  holding:'Qd2c',
   intro:'30bb，棄牌到小盲，他 limp，你在大盲拿 Q🔷2☘️ 加到 3.5bb，他跟注。翻牌 J❤️9🔷7☘️，小盲過牌，你打 2bb，他跟注。轉牌 A🔷，底池 12bb，小盲再過牌。',
   question:'桌上兩張方塊，你手上只有一張。哪怕河牌再發一張方塊，也只能湊到四張。把 Q🔷 換成 Q❤️，會影響你要不要再打一槍嗎？',
   feedback:'拿 Q🔷2☘️，大約 44% 會打 9bb。拿 Q❤️2☘️，打同一注只剩 0.5%。這張 Q 的花色，最直接影響的是小盲還能拿什麼牌繼續。',
@@ -139,6 +141,7 @@ function fewerBluffs(){
 const queenNine=dealLesson(nine,nineKick[0],[...routes,checked],{
   id:'blind-jack-queen-nine',title:'剛才大盲想拿 Q🔷 詐唬，現在你在小盲拿 Q9，還想要這張 Q🔷 嗎？',
   tags:[...tag,'Q9o','阻擋效應','抓詐','勝率實現'],
+  holding:'Qd9s',
   intro:'30bb，棄牌到小盲，你拿 Q🔷9♠️ 補盲，大盲加到 3.5bb，你跟注。翻牌 J❤️9🔷7☘️，你過牌，大盲打 2bb，你跟注。轉牌 A🔷，你再過牌，大盲打 9bb，底池原本有 12bb。',
   question:'如果 Q🔷 會讓對手少一些同花聽牌，手上有這張牌，跟注會比較安心嗎？',
   feedback:'在小盲拿著 Q🔷9♠️，遇到這一注幾乎每次都棄。只把 Q🔷 換成 Q❤️，原解卻有一半會跟。先看這張 Q 在對面時，會被拿來做什麼。',
@@ -186,6 +189,7 @@ const aceLead=dealLesson(openAce,strongAce,[opened,stab,match,openedCheck,...rou
   id:'blind-jack-ace-lead',title:'同樣跟了 2bb，轉牌發 A，為什麼只有一桌的小盲會先打？',
   tags:['Chip EV','30bb','SB','BB','轉牌','J97','AQo','範圍優勢','堅果優勢'],
   focusByNode:Object.fromEntries([stab,openedCheck,flop,call,ace].map(id=>[id,'Q9o'])),
+  holding:'AsQd',
   intro:'30bb，棄牌到小盲，你拿 A♠️Q🔷 開到 3.5bb，大盲跟注。翻牌 J❤️9🔷7☘️，你過牌，大盲打 2bb，你跟注。轉牌 A🔷，底池 12bb。現在你有頂對，會先打嗎？',
   question:'換一桌。小盲先 limp，大盲加到 3.5bb，小盲跟注。翻牌同樣過牌跟了 2bb。這次先別指定小盲是哪兩張牌。轉牌一樣發 A🔷，他還會主動下注嗎？',
   feedback:'小盲自己開池，轉牌有四分之一左右會先下注。小盲補盲再跟注，轉牌卻整個範圍過牌。兩桌連底池都一樣，先找 A♠️Q🔷 是怎麼來到轉牌的。',
@@ -253,6 +257,7 @@ function smallerStraightReplies(){
 const queenHigh=dealLesson(afterEight[1],queenTen,[opened,stab,match,...eights,...routes.slice(0,3),afterEight[0],...quarterPot],{
   id:'blind-jack-queen-ten',title:'轉牌補到最大順，為什麼一桌過牌 99%，另一桌打 3bb 卻有 98%？',
   tags:['Chip EV','30bb','SB','BB','轉牌','J97','QTo','最大順','慢打'],
+  holding:'QdTh',
   intro:'30bb，小盲開到 3.5bb，你在大盲拿 Q🔷T❤️ 跟注。翻牌 J❤️9🔷7☘️，小盲過牌，你打 2bb，他跟注。轉牌 8♠️，底池 12bb，小盲過牌。現在你從 8 連到 Q，拿到最大順。',
   question:'假設翻前換成小盲 limp，你加到 3.5bb，他跟注。兩家再走完同一條翻牌行動。這張 8♠️ 上，你想拿最大順收多少？',
   feedback:'小盲開池那桌，大盲拿這組 QT 有約 98% 打 3bb。換成大盲自己翻前加注，卻有接近 99% 會過牌。兩桌你都能贏到九成六左右，差別得退到翻前找。',
@@ -270,7 +275,7 @@ const queenHigh=dealLesson(afterEight[1],queenTen,[opened,stab,match,...eights,.
     ],'前兩列看大盲翻前的選擇。後兩列的標籤是小盲翻前的行動。','%',['raise','call','raise','raise']),
     step('小盲轉牌過牌，大盲還剩多少最大順？',[
       '現在把其他花色都加回來，也算進小盲的選擇和牌面。小盲補盲那桌，看到他在 8♠️ 上過牌，大盲整個範圍只有約 0.43% 是 QT，小盲自己卻有約 4%。',
-      '換成小盲開池。這次兩家都有約 3% 的 QT。同樣是四連張，大盲能拿最大順下注的組合多了好幾倍。如果全部都下注，下一次他 check back，兩桌剩下的牌又會長得不一樣。'
+      '換成小盲開池。這次兩家都有約 3% 的 QT。兩桌都是一張 T 就成順，大盲拿到最大順的比例卻比剛才高了好幾倍。如果大盲每次拿 QT 都下注，過牌範圍就少了這些能贏過其他 Tx 的強牌。'
     ],'轉牌小盲已經過牌。先不看大盲的手牌，兩家各有多常拿到 QT？',
     ()=>blindShares(afterEight,k=>k.startsWith('QT')),
     '這裡還沒指定大盲是 Q🔷T❤️，兩家所有相容的底牌都算進來。'),
@@ -323,6 +328,7 @@ const kingJack=dealLesson(lowCheck,spades,[...twoPaths,openLowCheck],{
   id:'blind-jack-king-jack',title:'J97 轉一張 2，頂對多了同花聽牌，怎麼反而不打滿池了？',
   tags:[...tag,'KJs','頂對','同花聽牌','下注尺寸'],
   focusByNode:Object.fromEntries([flop,call,...deuces].map(id=>[id,'T8o'])),
+  holding:'KsJs',
   intro:'30bb，盲戰。小盲 limp，你在大盲拿 K♠️J♠️ 加到 3.5bb，小盲跟注。翻牌 J❤️9🔷7☘️，你在小盲過牌後打 2bb，他跟。轉牌 2☘️，小盲再過牌。底池 12bb，兩家各剩 24.5bb。',
   question:'你有頂對，對手的 9x、7x、順子聽牌都可能繼續。先想你要打 9bb 還是 12bb。再把手上的黑桃都換成梅花，你想打大一點嗎？',
   feedback:'K♠️J♠️ 有三成五打滿池，多了同花聽牌的 K☘️J☘️ 卻幾乎都打 9bb。先看滿池這個尺寸在哪一種盲戰裡比較常出現。',

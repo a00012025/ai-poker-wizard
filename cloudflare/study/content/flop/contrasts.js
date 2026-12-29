@@ -1,5 +1,6 @@
 import matches from "../../matchups.json" with {type:"json"};
 import samples from "../../flops-data.json" with {type:"json"};
+import {caller as reportCaller,flopLead} from "./short-report-study.js";
 import {handCombos} from "../../frequency.js";
 
 const caller = {depth:30,opener:"UTG",defender:"UTG+1",pot:"SRP",role:"oop",family:"all"};
@@ -64,9 +65,11 @@ export const contrasts=[
     resolution:"46.55% 是 UTG 尚未行動時的互補值。扣掉 UTG 會下注的部分，BTN 面對過牌範圍的平均 equity 是 49.89%。",
   },
   {
-    id:"blind-leads",matchup:blind,
+    id:"blind-leads",matchup:blind,holding:"QcJs",focus:"QJo",
+    nodeIds:[reportCaller(blind),reportCaller({...blind,defender:"BB"})],
+    flopLead:flopLead(blind,{board:"Jd9h2h",hero:"SB"}),
     title:"BTN 開池，哪個盲位在 J、T high 面更常領打？",
-    intro:"30bb，BTN 開到 2.1bb，只有 SB 或 BB 跟注。先看 J🔷9❤️2❤️ 這類單 J 或 T 高的翻牌。其餘兩張要小於 T，另排除疊牌、同花面和已經能成順的牌面。",
+    intro:"30bb，BTN 開到 2.1bb，你在 SB 拿 Q☘️J♠️ 平跟，BB 棄牌。翻牌 J🔷9❤️2❤️，你會主動下注嗎？換成 SB 棄牌、BB 跟注，大盲會多常領打？先看單 J 或 T high 的翻牌。其餘兩張要小於 T，另外排除疊牌、同花面和已經能成順的牌面。",
     tags:["Chip EV","30bb","BTN","SB","BB","donk","J high"],
     question:"這兩個位置都是翻前跟注、翻後沒位置。哪一個比較常領打？",
     feedback:"小盲打 27.51%，大盲只有 0.26%。而且這兩欄的下注幾乎都在 40% 底池以下。",
@@ -76,7 +79,7 @@ export const contrasts=[
         "另外，SB 拿 AA 有 31.5% 會只跟，BB 的 AA 則全部加注。回到這組翻牌，SB 的平均 equity 有 49.87%，BB 只有 42.94%。當然不能只靠 AA 那幾組解釋完整個差距。",
       ],chart:compare(blind,"defender",["SB","BB"],"J、T high 組，盲注先打的比例")},
       {title:"頂對先打小注，想讓哪手牌跟注？",paragraphs:[
-        "J🔷9❤️2❤️，小盲拿 Q☘️J♠️，BTN 拿 A♠️K☘️。雙方過牌，AK 就能免費追六張 A、K。小盲先打小注，AK 若跟注，就得投入籌碼看轉牌；若 AK 棄牌，QJ 就不用再躲這六張高牌。",
+        "J🔷9❤️2❤️，小盲拿 Q☘️J♠️，BTN 拿 A♠️K☘️。雙方過牌，AK 就能免費追六張 A、K。小盲先打小注，AK 若跟注，就得投入籌碼看轉牌。若 AK 棄牌，QJ 就不用再躲這六張高牌。",
         "SB 的平跟範圍還有四組 87s。8❤️7❤️ 在 J🔷9❤️2❤️ 上同花聽牌，也能等 T 補順，若打小能讓 BTN 棄牌 K high，這手 8 高就多一條贏法。8☘️7☘️ 也等 T，卻連後門花都沒有，遇到加注難繼續得多。兩手值得分開比較，不能把整組領打率當成 87s 的策略。",
         "把牌面換成 A96 彩虹，QJ 連一對都沒有，AK 卻中頂對頂踢腳。剛才領打想達成的兩件事都做不到。看整組單 A 彩虹面，小盲領打也只剩 2.21%。",
         "回到 J🔷9❤️2❤️。若你坐 BTN，還要反過來估計 SB 的過牌裡有什麼。假設他把大部分 QJ 拿去領打，過牌時卻留著 AA，拿 JT 時會少碰到好踢腳，遇到過牌加注卻照樣有超對。要不要下一街薄價值下注，和面對加注時要不要跟注，得分開決定。",

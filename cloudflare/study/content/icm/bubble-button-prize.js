@@ -19,7 +19,7 @@ const pressurePreset={id:'t11618',hero:5,villain:6,pressureMetric:'rp'};
 const risk={
   id:'bubble-button-risk',title:'拿 K5s 推回去，兩邊都能多賺 3bb，為什麼只對小盲推？',
   focus,holding,nodeIds,focusByNode,pressurePreset,tags:[...tags,'出局機率','棄牌率'],
-  intro:'你在 BTN 有 12bb，拿 K♠️5♠️ 開到 2bb。小盲有 14bb，大盲有 16bb。小盲加到 4bb、大盲棄牌，或是小盲棄牌、大盲加到 4.5bb，兩次輪回你，底池都有 8bb。',
+  intro:'千人賽剩 152 人。你在 BTN 有 12bb，拿 K♠️5♠️ 開到 2bb。小盲有 14bb，大盲有 16bb。小盲加到 4bb、大盲棄牌，或是小盲棄牌、大盲加到 4.5bb，兩次輪回你，底池都有 8bb。',
   question:'千人賽剩 152 人。假如現在有人告訴你，兩次全下和棄牌比，平均都能多賺約 3bb，你覺得還少了什麼資訊？',
   feedback:'這 3bb 有多少是靠對方直接棄牌賺到的？有多少得跟他攤牌？把這兩件事分開算，會發現兩次推回去，連你多常被淘汰都不一樣。',
   transfer:'大盲拿部分原本會棄的弱 Kx 改成跟注。假設這讓你被跟注時的平均權益提高，是不是更應該推？',

@@ -60,6 +60,7 @@ const late=[...jams(12,'HJ','CO','BTN','BB'),...jams(12,'CO','BB')];
 const jack=['AJs'];
 const aceJack=facingJam('twelve-jack','AdJd',late,['A9o','A5o','A8o'],{
   title:'HJ 拿 AJs，跟大盲分到的比例較高，怎麼跟 BTN 還多賺 0.155bb？',
+  replayFrom:late[1].reply,
   intro:'12bb，前面棄到 HJ。你拿 A🔷J🔷 開到 2bb，CO 棄牌，BTN 推 12bb，兩個盲位都棄。你補 10bb 跟注。下一次輪到你時，前面的動作都一樣，這回 BTN 和小盲棄牌，換大盲推。',
   question:'大盲會拿全部 A9o 推，還會多推一些 A4o。跟大盲會更賺嗎？',
   feedback:'跟 BTN 多賺一點，雖然對大盲能分到的比例更高。再把你換到 CO，還是大盲推，這一次你跟注反而多賺一個大盲。把這兩次變化拆開看。',

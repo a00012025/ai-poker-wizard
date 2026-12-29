@@ -8,6 +8,7 @@ const queenJack=has('QJs','QJo');
 const q=['AsQc','AcQs'];
 
 export const lastJack=js.lesson('last-jack','AJo','AQo',{
+  lead:{afterCheck:true},
   title:'JJJ 只剩黑桃 J，拿黑桃 A 怎麼沒有多擋一組四條？',
   tags:['三條面','四條','AQo','阻擋效應'],
   holding:'AsQc',

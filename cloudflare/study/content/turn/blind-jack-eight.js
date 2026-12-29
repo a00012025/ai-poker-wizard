@@ -23,6 +23,7 @@ const modes=(label,read)=>routes(label,afterEight,read);
 const heartTen=dealLesson(blind,held,[...twoFlops,...eights,opening,half],{
   id:'blind-jack-heart-ten',title:'一樣是 J 高順，AT 常打半池，T8 卻有 99% 過牌？',
   tags:[...tag,'T8o','ATo','KTo','順子','阻擋效應'],
+  holding:'Th8c',
   intro:'30bb 盲戰。小盲 limp，你在大盲拿 T❤️8☘️ 加到 3.5bb，小盲跟。翻牌 J❤️9🔷7☘️，你已經有最大順。小盲過牌，你打 2bb，他跟注。轉牌發 8♠️，小盲再過牌。',
   question:'牌面現在有 7、8、9、J，手裡只要有一張 T 就是順子。把你的 8☘️ 換成 A☘️ 或 K🔷，三手都用同樣五張牌比大小，下注也會一樣嗎？',
   feedback:'先把 T❤️ 固定。第二張底牌現在用不到，卻會影響兩件事。小盲有多少比你弱的牌願意跟？河牌發 Q，誰可以把現在平分的底池全部贏走？',
@@ -103,6 +104,7 @@ const sixLead=dealLesson(lead,leadTens[0],[...twoFlops,...afterEight,eights[1],f
   tags:[...tag,'T6s','T9o','領打','阻擋效應'],
   replyStudy:{id:facingLead,combo:leadTens[0]},
   focusByNode:{[twoFlops[1]]:'99',[afterEight[0]]:'99',[facingLead]:'99'},
+  holding:'Th6h',
   intro:'30bb 盲戰。你在小盲拿 T❤️6❤️ limp，大盲加到 3.5bb，你跟注。翻牌 J❤️9🔷7☘️，你過牌跟注 2bb，轉牌發 8♠️。底池 12bb，兩家各剩 24.5bb。',
   question:'這張 8 讓你拿到 J 高順。現在換成 T❤️9☘️，你還是 J 高順。如果想向兩對和三條拿價值，哪一手比較適合自己先打？',
   feedback:'大盲拿到 T，除非另一張是 Q，否則目前跟你一樣大。打半池想讓比較弱的牌跟注，先看剩下那些沒拿 T 的牌。',

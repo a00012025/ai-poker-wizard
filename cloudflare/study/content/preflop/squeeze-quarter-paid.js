@@ -39,11 +39,13 @@ function againstJacks(id){
   return result;
 }
 
+const pairedDecision='quarter-CO-BTN-paid-UTG+1';
 const pairedJacks={
   id:'squeeze-quarter-paid-jacks',title:'你開 JJ，後面一家推、一家跟。哪一桌最常撞上更大的對子？',
   focus:'JJ',holding:jacks,tags:[...tags,'JJ','QQ','AKo','阻擋效應'],
-  nodeIds:[open,co,calls[0],calls[1],sb,calls[2]],
+  nodeIds:[open,co,calls[0],calls[1],sb,calls[2],pairedDecision],
   focusByNode:{[co]:'QQ',[sb]:'QQ',[calls[0]]:'AQs',[calls[1]]:'AQs',[calls[2]]:'99'},
+  replayFrom:pairedDecision,
   intro:'八人桌，每人 25bb。UTG 棄牌，你在 UTG+1 拿 J♠️J🔷 開到 2.1bb。LJ 棄牌，HJ 平跟，CO 推 25bb。正要想自己遇到全下怎麼辦，BTN 也跟了，兩盲棄牌。現在有兩家等著攤牌，HJ 還沒表態。',
   question:'改成 BTN 和小盲棄牌、大盲跟注，你碰到 QQ、KK 或 AA 的機會會變大還是變小？如果連推的人也換了呢？',
   feedback:'先猜哪一家更可能拿著大對子。只盯著推牌的人，最後會把三桌之中最少撞上大對子的那一桌排到最前面。',

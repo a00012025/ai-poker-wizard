@@ -146,8 +146,8 @@ function matrixText(s){
 
 // Include the displayed grid and the same highlighted hand in each comparison.
 // For a supplemental response, point explicitly to the preceding published bet.
-export function rangeText({label,hand,spots,index,mark}){
-  const parts=['### '+label+' · 13×13'];
+export function rangeText({label,hand,spots,index,mark},heading='###'){
+  const parts=[heading+' '+label+' · 13×13'];
   if(mark)parts.push(mark.label+'（'+mark.keys.length+' 種）　'+mark.keys.join('、'));
   for(const s of spots){
     const f=s.hands[hand];

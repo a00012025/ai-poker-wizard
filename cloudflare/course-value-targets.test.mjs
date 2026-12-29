@@ -100,6 +100,38 @@ test('765 的 88 推 21.8bb，AK 跟注的結果取決於花色，固定 88 後�
   assert.ok(Math.abs(fold.share*22.4+call.share*(61.5*call.equity-21.8)-jam)<.001);
 });
 
+test('K♠️8♠️ 比較兩張翻牌，再用大盲跟注的範圍還原 765 全下的 EV',()=>{
+  const article=postflop.find(l=>l.id==='post-face-bet');
+  const first=rangeData(article.sections[0].range);
+  const parent='c30-BB3-7d6c5c-B',child=parent+'-vs-RAI';
+  assert.deepEqual(first.spots.map(s=>s.id),['c30-BB3-Ad6s2h-B',parent]);
+  assert.equal(first.hand,'K8s');
+  assert.deepEqual(first.spots.map(s=>s.combos.find(r=>r[0]==='Ks8s').slice(2)),
+    [[0,100000,0,0],[0,0,1200,98800]]);
+  const defence=rangeData(article.sections[1].range);
+  assert.equal(defence.spots[0].id,child);
+  assert.equal(suitDecision(child,'As2h').freq[0],1);
+  assert.equal(suitDecision(child,'Qh3d').freq[0],1);
+  assert.equal(suitDecision(child,'AsKh').freq[1],1);
+  const {fold,call}=replyEquity(child,'Ks8s');
+  const called=61.5*call.equity-21.8;
+  const ev=fold.share*22.4+call.share*called;
+  assert.ok(Math.abs(ev-suitDecision(parent,'Ks8s').ev.at(-1))<.001);
+  const text=article.sections.flatMap(s=>s.paragraphs).join(' ');
+  // The diagram shows all K8s, then the prose follows just K♠️8♠️.
+  const blocked=withThinReplies(thin[child],suitDecisions(child),thin[child])
+    .filter(r=>r.combo.includes('Ks'));
+  const calls=blocked.reduce((sum,r)=>sum+r.reach*r.freq[1],0);
+  assert.equal(suitDecision(child,'KsKd').freq[1],1);
+  assert.equal(suitDecision(child,'AsKs').freq[1],1);
+  for(const name of [(100*defence.spots[0].actions[0].freq).toFixed(0)+'%',
+      (100*first.spots[1].hands.K8s.at(-1)).toFixed(2)+'%',calls.toFixed(2)+' 組',
+      (100*fold.share).toFixed(1)+'%',(100*call.equity).toFixed(1)+'%',
+      called.toFixed(2)+'bb',ev.toFixed(2)+'bb',(100*17.3/61.5).toFixed(1)+'%']){
+    assert.ok(text.includes(name),name);
+  }
+});
+
 test('原牌例的 A♠️2❤️ 打 4.5bb 被推，跟注損失要用 BB 回應，不能沿用 AK 的收益',()=>{
   const id='c30-BB3-7d6c5c-B-vs-RAI',codes=nodes[id].actions.map(a=>a.code);
   const hand=suitDecision(id,'As2h');

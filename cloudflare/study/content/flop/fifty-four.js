@@ -47,6 +47,7 @@ export const fiftyFour=[
   fifty('wheel',wheel,'A5s',{
     title:'4bet 底池翻出 432，誰帶得進來 A5s？',
     tags:['三連張','小順','同花聽牌','阻擋牌'],
+    lead:{board:'4d3h2h',hero:'UTG'},
     intro:'50bb，UTG 開到 2.3bb，LJ 加到 6.9bb。輪回 UTG，再加到 16bb，LJ 跟。翻牌 4🔷3❤️2❤️，底池 34.5bb，各剩 34bb。翻前想到 A5s 很適合拿來 4bet，現在順子都發出來了，UTG 能有幾組？',
     question:'四種花色都沒被擋住，會不會還是跟注的人多很多？',
     feedback:'LJ 到翻牌還有約一組半 A5s。UTG 四組加在一起不到 0.2 組。換成 HJ 來加注，座位挪了一格，UTG 留下的 A5s 又少了一半以上。',
@@ -104,6 +105,7 @@ export const fiftyFour=[
   fifty('middle',[middle[2],middle[0],middle[1]],'TT',{
     title:'同樣在 873 拿 TT，為什麼碰到 CO 比 BTN 更難打？',
     tags:['低張散面','慢打','超對','全下'],
+    lead:{board:'8h7d3h',hero:'UTG+1'},holding:'TcTs',
     intro:'50bb，UTG+1 開到 2.3bb，BTN 加到 6.9bb。UTG+1 拿 T☘️T♠️ 加到 16bb，BTN 跟。翻出 8❤️7🔷3❤️。把 3bet 的人換成 HJ、CO 各打一遍，三桌底池都是 34.5bb，後面都剩 34bb。',
     question:'對手原本坐得越後面，這一對 T 會越舒服嗎？',
     feedback:'先讓對手拿翻前跟注的全部牌看到攤牌，TT 最喜歡碰 HJ，最怕碰 CO。整組低張散面，UTG+1 對 HJ 幾乎全打，對 CO 卻要過牌約三成。先把兩家可能有的暗三條攤開來。',
@@ -150,6 +152,7 @@ export const fiftyFour=[
     title:'AK 推完，多了一批聽牌跟注，為什麼權益上升卻少賺？',
     tags:['多高張','頂對','同花聽牌','全下 EV'],
     focusByNode:{'d50-UTG+1-BTN-3':'AKo','d50-UTG+1-CO-3':'AKo'},
+    lead:{board:'AhQd3h',hero:'UTG+1'},holding:'AsKd',
     intro:'50bb，UTG+1 開到 2.3bb，BTN 加到 6.9bb。UTG+1 再加到 16bb，BTN 跟。翻牌 A❤️Q🔷3❤️，底池 34.5bb，後面只剩 34bb。手上拿 A♠️K🔷，假設現在就推，想不想讓 BTN 拿紅心聽牌跟？',
     question:'自己對那一批聽牌有接近六成權益，還有理由希望他棄牌嗎？',
     feedback:'先看一下真實報表的下注分配。接下來的全下是另外做的試算，固定 BTN 的牌，一次只改一條跟注條件。這樣可以分開看，對方多跟進來，改變了哪些收入。',

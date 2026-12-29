@@ -14,6 +14,7 @@ const testDraw=h=>lastBet(deep,'UTG',low,h,2.3,continueFlop);
 
 export const smallBluff=lesson('small-stab',shallow,'44','55',['口袋對','卡順','詐唬'],{
   title:'943 過到 CO，拿哪一手打 2.1bb，最希望 UTG 棄牌？',
+  holding:'4s4c',
   intro:'30bb，UTG 開到 2.1bb，輪到你在 CO。你有三種常會平跟的手牌，A♠️5♠️、5♠️5☘️ 和 4♠️4☘️。兩盲和 BTN 都棄牌，底池 6.7bb。翻出 9❤️4🔷3❤️，UTG 過牌。',
   question:'A5、55 和 44 都試打 2.1bb。先看 UTG 棄掉沒中的高牌時，你多拿了多少底池。再看他跟注時，誰能賺到這筆新放進來的籌碼？',
   feedback:'先拿 AK 當對手。它面對三手牌都是 A 高，放棄的機會卻很不一樣。',
@@ -55,6 +56,7 @@ export const smallBluff=lesson('small-stab',shallow,'44','55',['口袋對','卡�
 
 export const heartNine=lesson('heart-nine',deep,'98s','QJs',['雙頭順','組合聽牌','後門花'],{
   title:'80bb 拿 98，換成紅心多了聽花，為什麼反而沒那麼想讓 AK 棄牌？',
+  holding:'8h9h',
   intro:'同樣拿 98s 打掉 UTG 的 AK，多了聽花，對手這次棄牌會更值錢嗎？80bb，你在 CO 平跟 UTG 的 2.3bb，其他人都棄牌。翻出 7🔷6❤️2❤️，UTG 過牌。底池 7.1bb，後手 77.7bb。無論拿 8❤️9❤️ 或 8♠️9♠️，都能等 5 或 T 成順。',
   question:'如果你最想打掉對方沒中的兩張大牌，拿紅心還是黑桃更划算？如果對手想跟著你一起追紅心，換成哪種花色才比較安心？',
   feedback:'先用一手 AK 算對手棄牌會放棄多少權益，再找一手更大的同花聽牌。兩張紅心對不同牌的影響差很多。',
