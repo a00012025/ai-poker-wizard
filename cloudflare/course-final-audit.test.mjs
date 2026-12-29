@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {lessons} from './study/course/final/index.js';
 import {articleById} from './study/catalog.js';
 import nodes from './study/data.js';
+import {rate} from './study/third-weights.js';
 
 const guide=id=>lessons.find(l=>l.id===id);
 const part=(id,key)=>guide(id).sections.find(s=>s.range?.ids.includes(key));
@@ -123,12 +124,22 @@ test('決賽桌比較開池、3bet 與冷 4bet 時，要標明各自的尺寸',(
 });
 
 test('15bb 的 KJ 比較按大盲先加注再回應的權重估計，不能當成全桌棄牌率',()=>{
-  const key='k17128-BB-BTN4-jam',section=part('ft-last-chip','k17128-BTN-BB3');
+  const first='k17128-BB-BTN',key='k17128-BB-BTN4-jam',section=part('ft-last-chip',key);
+  assert.deepEqual(section?.range.ids,[first,key]);
+  assert.equal(guide('ft-last-chip').sections[5],section);
+  assert.deepEqual(guide('ft-last-chip').sections[6]?.range.ids,['k17128-BTN-BB3','k17128-BTN-BB3-jam']);
+  assert.equal(rate(first,'R5','K5o'),65.38);
+  assert.equal(nodes[key].hands.K5o.reach,7.8444);
+  assert.equal(hand(key,'K5o','F'),1);
+  assert.equal(hand(key,'AKo','C'),1);
   assert.ok(nodes[key].actor==='BB'&&nodes[key].line[0].endsWith('R5-R15'));
   assert.equal(nodes[key].pot,21.5);
   assert.match(body(section),/加到 5bb[^。]{0,55}加權/);
   assert.match(body(section),/未.{0,10}棄牌/);
-  assert.match(body(section),/範圍圖/);
+  const reached=Object.values(nodes[key].hands).filter(h=>h.reach>0);
+  assert.equal(reached.length,25);
+  assert.ok(reached.every(h=>h.freq.length===2));
+  assert.doesNotMatch(body(section),/範圍圖.*估算/);
   assert.match(body(articleById.get('ft-prize-suited').lesson.sections[2]),/加權/);
 });
 

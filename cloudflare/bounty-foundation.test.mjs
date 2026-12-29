@@ -51,6 +51,7 @@ test('The big blind pays nine more, can win only the small blind bounty and cann
 });
 
 test('At equal depth a profitable reshove can be a losing call against the other sizing',()=>{
+  assert.deepEqual(values('deep',2),[55.05,59.8,64.61,69.66,83.24]);
   assert.deepEqual(values('deep',3),[.1045,.01199,-.09634,-.88685]);
   assert.deepEqual(values('wheel',2),[97.72,.15]);
   assert.deepEqual(values('wheel',4),[-.56838,.60451,-1.14388,-.0542]);
@@ -63,16 +64,32 @@ test('Changing seats changes the last caller and the maximum amount he can match
   assert.deepEqual(values('effective',3),[41.89,48.67,42.87,42.78]);
 });
 
-test('Showdown estimates distinguish the complete shove ranges from the 30bb blind’s partial hand detail',()=>{
+test('A5s 和 A9s 的攤牌試算，20bb 和 30bb 都依 169 種逐手策略加權',()=>{
   const ids=['k11587-CO','k11587-BTN','k3226-BB-BTN','k3185-BB-BTN'];
   const detail=ids.map(id=>Object.values(nodes[id].hands).filter(h=>h.freq?.length).length);
-  assert.deepEqual(detail.slice(0,3),[169,169,169]);
-  assert.ok(detail[3]<169);
+  assert.deepEqual(detail,[169,169,169,169]);
+  assert.deepEqual(values('wheel',3),[46.05,50.78,44.97,49.39]);
   const note=slug=>lesson(slug).sections[3].paragraphs.join(' ');
   assert.match(note('effective'),/169/);
   assert.doesNotMatch(note('effective'),/按範圍圖近似/);
-  assert.match(note('wheel'),/20bb[^。]*169/);
-  assert.match(note('wheel'),/30bb[^。]*近似/);
+  assert.match(note('wheel'),/20bb[^。]*30bb[^。]*169/);
+  assert.doesNotMatch(note('wheel'),/缺少明細|近似/);
+});
+
+test('30bb 舊解只有 45 種手牌明細時，缺格仍能用原本的範圍圖估計',()=>{
+  // k3185-BB-BTN in 9909157d. Keep exactly the old list of detailed hands
+  // with the original grid, mixes and reach, without mutating the live range.
+  const n=nodes['k3185-BB-BTN'];
+  const known=('22 33 44 55 66 77 88 99 TT QQ AA A4s A5s A9o ATo AQo AKo K5o K8o K6s KJo Q9o QJo '+
+    'JTs 96o 87s 76s 65o JJ KK AKs AQs AJs ATs A2s A9s KQs KJs KQo QJs T9s 98s 54s AJo KTs').split(' ');
+  const old={...n,hands:Object.fromEntries(known.map(h=>[h,n.hands[h]]))};
+  assert.equal(Object.keys(old.hands).length,45);
+  assert.equal(old.hands.J7o,undefined);
+  const projected=['A5s','A9s'].map(h=>opposition(old,h).find(a=>a.code==='RAI'));
+  assert.deepEqual(projected.map(a=>+(100*a.eq).toFixed(2)),[45.13,49.54]);
+  const weight=state=>opposition(state,'A5s').find(a=>a.code==='R7.5').kept.find(h=>h.name==='J7o').w;
+  assert.equal(+weight(old).toFixed(4),3.6);
+  assert.equal(+weight(n).toFixed(4),3.8892);
 });
 
 test('The same 27 extra offsuit eights dominate 98s but lose to K8o when both pair the eight',()=>{

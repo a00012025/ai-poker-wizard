@@ -209,11 +209,11 @@ test('losing both underpairs hurts 44 by twelve points and actually helps A5s',(
 });
 
 test('the same two small pairs account for less of the 20bb blind shove',()=>{
-  assert.deepEqual(chart('ko-equal-catch',5),[57,54.4,51.27,51.49]);
+  assert.deepEqual(chart('ko-equal-catch',5),[56.98,54.38,51.31,51.53]);
 });
 
 test('the AJ edge over A5 reverses against stronger aces after the 30bb limp',()=>{
-  assert.deepEqual(chart('ko-equal-iso',5),[40.22,71.9,31.67,25.84]);
+  assert.deepEqual(chart('ko-equal-iso',5),[40.2,71.88,31.67,25.84]);
 });
 
 test('K5o and 76s face similar calling frequencies and dissimilar showdown quality',()=>{

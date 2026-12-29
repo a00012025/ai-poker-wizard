@@ -69,7 +69,8 @@ export const blindLimp={
     ],range:{label:'SB limp，BB 的 Ax 怎麼分配？',ids:limp,labels:['一般賽 3bb','PKO 3.5bb'],hand:'A5s',after:0},
     chart:evidence('ko-equal-iso',4,'PKO，BB 加到 3.5bb 相對過牌的獎金 EV','AJo 往上到 AQo、AKo，越來越有理由把底池打大。A5s 留在過牌裡的代價很低。',1)},
     {title:'BB 加到 3.5bb，較弱的 A 還會跟嗎？',paragraphs:[
-      '看 SB 先補盲的 A8o。遇到 3.5bb 有 93.5% 平跟。假設翻牌是 A♠️7🔷2☘️，BB 拿 AJo 可以繼續向 A8o 拿價值，換成 A5s 卻是自己被壓制。同樣能讓對手跟注，這兩手的加注意願就差很多。',
+      'BB 拿 AJo 或 A5s 都會擋掉一張 A。扣掉這張 A，SB 拿 A6 到 AT 補盲的約 28.57 組裡，還有約 19.74 組會跟到 3.5bb。光看這一段，AJo 加注能留下不少被自己壓制的牌。',
+      '例如 SB 拿 A8o 補盲，面對 3.5bb 有 93.5% 平跟。翻牌 A♠️7🔷2☘️，BB 拿 AJo 可以向 A8o 拿價值，換成 A5s 卻是自己被壓制。',
       '就連口袋對，願意繼續的方式也不一樣。SB 拿 44、55、66 補盲，面對 3.5bb 都有九成八以上平跟。33 反而約 77% 直接推回來。換到 BB 拿 77，加注有機會向這幾手拿價值。拿 44 就少了很多這樣的機會。',
     ],range:{label:'PKO 的 SB 先補盲，面對 BB 加到 3.5bb',ids:['course-pko30-limp-3p5'],labels:['SB 面對 3.5bb'],hand:'A8o',after:0}},
     {title:'口袋對有沒有必要立刻打掉兩張高牌？',explains:['bubble-pairs','ko-equal-fours'],
