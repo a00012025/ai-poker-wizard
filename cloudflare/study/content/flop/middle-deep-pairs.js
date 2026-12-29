@@ -103,6 +103,7 @@ export const middleBoats=middleLesson('boats',paired,'65s',{
   tags:['疊牌面','雙頭順','葫蘆','三條','領打','outs'],
   focusByNode:{[opening(paired)]:'99'},
   title:'887，T9 和 65 對 AA 權益相同，碰到 99 怎麼差了 23%？',
+  lead:{board:'8d8c7h',hero:'BB'},
   intro:'60bb，LJ 開到 2.3bb，大盲跟。翻牌 8🔷8☘️7❤️。大盲差不多每三次就自己先打一次。把 7❤️ 換成 3❤️，兩張 8 都沒動，卻變成二十幾次才打一次。',
   question:'是因為大盲在 887 有更多 8 嗎？先想一手兩張翻牌都能拿到的 8♠️7♠️。再換成手裡沒有 8 的 6♠️5♠️，哪一手受影響比較大？',
   feedback:'一手從葫蘆變三條，另一手原本轉牌就有機會成順，現在得連著來兩張好牌。先看看兩家各有幾組牌受到影響。',
@@ -173,6 +174,7 @@ export const middleDeuces=middleLesson('deuces',deuces,'A2s',{
     ...lowPairs.map(m=>[caller(m),'A2o']),...deepPairs.flatMap(m=>[[caller(m),'AKo'],[opening(m),'99']])
   ]),
   title:'522 幾乎每一手都打，換成更有利的 A22，怎麼反而過牌了？',
+  lead:{board:'5h2d2c',hero:'UTG+1',afterCheck:true},
   intro:'60bb，UTG+1 開到 2.3bb，大盲跟。翻牌 5❤️2🔷2☘️，大盲過牌。這裡開池方拿到三條的機會連百分之一都不到，下注卻幾乎是百分之百。',
   question:'把 5❤️ 換成 A❤️，你會覺得這張翻牌更適合哪一邊？再把自己手上的牌從 A🔷K❤️ 換成 9♠️9☘️，你的答案還一樣嗎？',
   feedback:'A 來的時候，開池方有很多牌受益，可是原本想向兩張高牌拿價值的口袋對，剛好輸給了其中一大批。先找出是哪一批。',

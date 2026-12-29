@@ -263,6 +263,7 @@ const shove={
   nodeIds:[raised[0],shoved[0],raised[1],shoved[1],...prices],
   focusByNode:{[shoved[0]]:'87s',[shoved[1]]:'87s',[prices[0]]:'A7o',[prices[1]]:'96o'},
   spectrum:raised[0],replyStudy:{id:shoved[0],combo:'Kh9h'},
+  holding:'Kh9h',
   intro:'30bb，BTN 開 2.1bb，大盲跟。翻牌 A🔷6♠️2❤️，我們打 1.9bb，大盲過牌跟注。轉牌 9☘️ 又過到我們，打了 7.9bb，大盲加到 16.25bb。手上 K❤️9❤️，後面還有 18.1bb。',
   question:'我們推回去，大盲只要再跟 9.75bb。他還會捨得蓋牌嗎？',
   feedback:'跟完總池 61.5bb，他只需要拿到 9.75 ÷ 61.5，約 15.9%。如果是你，拿一手聽順會想跟嗎？先看你可以拿幾張牌來追。',

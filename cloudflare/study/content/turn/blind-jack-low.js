@@ -25,6 +25,7 @@ const bottomTwo=dealLesson(limped,lowTwo,[...twoFlops,...eights,...afterEight,op
   id:'blind-jack-bottom-two',title:'轉牌補到最小兩對，面對四分之一池，有時加注、有時每次都跟？',
   tags:[...tag,'87o','兩對','過牌加注'],
   focusByNode:{[twoFlops[1]]:'QTo',[afterEight[0]]:'QTo',[small[0]]:'QTo'},
+  holding:'8h7s',
   intro:'30bb，你在小盲拿 8❤️7♠️，limp 後跟注大盲加到 3.5bb。翻牌 J❤️9🔷7☘️，你過牌跟了 2bb。轉牌 8♠️，底池 12bb。你又過牌，大盲打 3bb。',
   question:'再想另一桌。這次你翻前直接開到 3.5bb，大盲跟。翻牌和轉牌兩家的動作都一樣。現在你會拿這兩對加注嗎？',
   feedback:'同樣是大盲連打兩街，你可能覺得翻前主動加注的那個大盲比較強。但遇到這一注，更有用的線索是他拿 QT 的時候，會不會打 3bb。',

@@ -39,6 +39,7 @@ export const aceKicker=dealLesson(early,hero,[late,...both.map(k=>nodes[k].paren
   tags:['翻牌','Chip EV','SRP','BB','LJ','BTN','80bb','跟注','KTo','K7s','KQs'],
   focusByNode:Object.fromEntries(both.map(k=>[nodes[k].parent,'K7s'])),
   matchup:{depth:80,pot:'SRP',opener:'LJ',defender:'BB',role:'oop',family:'aceDry'},
+  holding:'KsTd',
   intro:'80bb，你在大盲拿 K♠️T🔷，跟了 2.3bb 的開池。翻牌 A❤️6🔷3☘️，你過牌。對方在 6.1bb 的底池下 2bb。把開池的人從 LJ 換成 BTN，其他都一樣，你會從哪裡開始調整？',
   question:'如果對方拿 QJ，K high 還領先。那面對這次下注，我們實際上有多常領先？',
   feedback:'先把對方過牌和下大注的牌拿走，再扣掉你手上的黑桃 K 和方塊 T。留下來的牌裡，LJ 約有三成二目前輸給你，BTN 卻超過一半。',

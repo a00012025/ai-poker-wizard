@@ -16,6 +16,7 @@ const priceLesson={
   aim:'先算單挑的跟注門檻，再把還能跟注全下的人放回來，最後讓開池方自己拿 AQo',
   tags:[...tag,'25bb','30bb','3bet 全下','第三家','AQo','AQs'],
   nodeIds:[...jam(25),...jam(30),co25,reraiser(30)],
+  holding:'AsQd',
   intro:'8 人桌，每人 25bb。LJ 開到 2.1bb，HJ 棄牌，CO 直接推。BTN 低頭看見 A♠️Q🔷。兩個人已經放了錢，輪到我們第一次決定要不要入池。',
   question:'假設你知道 AQo 對 CO 大約有 48% 勝率，夠不夠跟？',
   feedback:'先假設其餘的人都蓋。算完以後，再一位一位看，這個假設在哪個位置才真的成立。',

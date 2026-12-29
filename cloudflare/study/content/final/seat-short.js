@@ -11,6 +11,7 @@ export const shortSeats=[
   {
     id:'seat-threes',title:'UTG+1 剩 7bb，兩桌都有四家能淘汰你，33 怎麼少推了四組？',
     ...opening(17464,1,3,'33','jam',['7bb','換座','短碼','A9o','HJ'],[before,beforeChip,after,afterChip]),
+    holding:'3s3h',
     intro:'千人賽最後八人，UTG 蓋牌。你剩 7bb，拿 3♠️3❤️，桌上還有 5bb 和 6bb。假設 24bb 的最大碼剛剛已經蓋牌，跟他坐在你左邊第二個位置，這手 33 會差多少？',
     question:'先數能跟注全下的對手。換座前後，多了幾家？',
     feedback:'一家都沒多，兩次都是四家。改變的是其中一人跟輸以後，原本會只剩 1bb，現在還有 17bb。先看這筆輸贏對他值多少，再來決定 33 能不能照推。',
@@ -67,6 +68,7 @@ export const shortSeats=[
   {
     id:'seat-ten',title:'HJ 有 14bb，短碼移到前面，T9s 從全部直接推變幾乎全部棄牌，A2o 卻更常推？',
     ...opening(17467,3,7,'T9s','jam',['14bb','換座','短碼','A2o','BB'],[one,oneChip,two,twoChip]),
+    holding:'Th9h',
     intro:'千人賽決賽桌，前面棄牌到 HJ。你拿 T❤️9❤️，自己有 14bb，後面依序是 2、16、4、6bb。換一次座位，同一手牌，後面變成 4、18、8、16bb，原來那家 2bb 已經在 LJ 蓋了。',
     question:'桌上最短的 2bb 這手不可能出局，應該連最小的不同花 A 也先棄牌嗎？',
     feedback:'先做個預測。把 T9s、A2o 和 22 分成會消失的牌、繼續玩的牌，再分一次哪些要直接推。這兩次分類，A2o 會給出很不同的答案。',

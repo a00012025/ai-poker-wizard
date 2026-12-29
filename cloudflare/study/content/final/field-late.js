@@ -31,6 +31,7 @@ const cutoff={
   id:'ft-depth-cutoff',title:'CO 從 15bb 到 25bb，中間少開的五十六組，後來回來了幾組？',
   ...opening(17468,4,7,'K7s','raise',['千人賽','200 人賽','BB','對稱碼量','15bb','20bb','25bb','K5s','44','66','JTo'],
     [short,...chipLadder,...otherLadder,middle,deep,big,before,after],{[big]:'A5o',[before]:'AJo',[after]:'AJo'}),
+  holding:'Kd7d',
   intro:'千人賽剩八人，每家 15bb，前面四家棄牌到 CO。拿 K🔷7🔷，大約九成會開 2bb。換成全桌 20bb，幾乎整手消失。加深到 25bb，它又回來了，這次每次都開。',
   question:'兩端的 CO 都開約 28%，中間那桌只開約 24%。可以先記 20bb，再把棄牌的那幾手加回去嗎？',
   feedback:'先拿兩手牌檢查。15bb 的 44 全部直接推，20bb 蓋，25bb 也蓋。JTo 剛好從另一邊進來，15bb、20bb 都很少開，到了 25bb 全開。這種加回去的記法會同時漏掉兩件事。',

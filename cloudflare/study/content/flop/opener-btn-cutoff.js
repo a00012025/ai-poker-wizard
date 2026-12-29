@@ -24,6 +24,7 @@ const jackTen=lesson('jack-ten',[35,30,40,100].map(d=>[
   extraHands:{[jam]:'AJo',[button60]:'JTs'},
   title:'35bb，BTN 幾乎每次都跟 JTs，怎麼平跟範圍裡的 JT 反而變少了？',
   tags:['60bb','單 J / T','同花連張','平跟','3bet 全下'],
+  holding:'JsTs',
   intro:'35bb，CO 開到 2.2bb，BTN 拿 J♠️T♠️ 平跟，兩盲棄牌。底池 6.9bb。這手再少五個大盲，面對 CO 開 2.1bb，連翻牌都不會這樣看到。因為 BTN 直接推了。',
   question:'現在 JTs 回到平跟範圍了。輪到 CO 拿 AJ，遇到一張 J 高的翻牌，可以向幾組踢腳較小的 JT 拿價值？',
   feedback:'先別急著加那四組同花牌。不同花有十二組，只要平跟比例少掉三分之一，就足以把這四組全部抵銷。',
@@ -109,6 +110,7 @@ const big=m=>boards(m).map(r=>[r.label+' 超四成',larger(r)]);
 const fiveKicker=lesson('five-kicker',[[paired,'87s','65s']],{
   title:'955 拿三條，為什麼 65 的權益會比 A5 高一點？',
   tags:['低疊牌面','踢腳','卡順','葫蘆'],
+  lead:{board:'9h5d5c',hero:'CO'},holding:'6s5s',
   intro:'40bb，CO 拿 6♠️5♠️ 開到 2.3bb，BTN 平跟，兩盲棄牌。底池 7.1bb。翻出 9❤️5🔷5☘️。手裡有一張 5 已經很滿意了，如果可以把旁邊那張 6 換成 A，會不會更好？',
   question:'先別急著比踢腳。這手最怕哪幾張轉牌？BTN 手上要拿什麼，才會讓 6 比 A 更有用？',
   feedback:'對手也有 5，當然想拿 A。可是對手拿 87，最想看到的牌就是 6。那張 6 同時會讓手上的 65 從三條變成葫蘆。',
@@ -180,6 +182,7 @@ const afterJack=['Js9s','9s8s'];
 const kingHigh=lesson('king-high',[[nines,'J9s','KQs']],{
   title:'T99 拿 KQ 等一張 J，為什麼對手有 J9 幾乎就沒救了？',
   tags:['低疊牌面','卡順','雙頭順','outs','過牌'],
+  lead:{board:'Th9d9c',hero:'CO'},holding:'KsQs',
   intro:'100bb，CO 開到 2.3bb，BTN 平跟，兩盲棄牌。翻牌 T❤️9🔷9☘️。你在 CO 拿 K♠️Q♠️，有兩張比 T 大的牌，還有四張 J 可以成順。先把這四張 J 記著。',
   question:'同樣是公共牌一對 9，換成 A❤️9🔷9☘️，CO 反而更常下注。那張 T 讓 KQ 多了順子聽牌的機會，為什麼整個範圍卻少打了？',
   feedback:'A99 上，CO 很多牌都可以打一個小注。到了 T99，小注減少得很明顯，超過 40% 底池的下注反而多了。先找出是哪一段牌少了優勢，再來看 KQ 的四張 outs。',

@@ -107,6 +107,7 @@ const tenSix=facingRaise('ten-six','AdTd',next,['AJo','A9s','A9o'],{
 
 const tenLate=facingRaise('ten-late','AhTh',late,['A9o','ATo','AJs'],{
   title:'BTN 只有 0.15% 這樣加，HJ 的 ATs 還要跟？',
+  replayFrom:late[2].reply,
   intro:'每人 25bb，前三家棄牌，你在 HJ 拿 A❤️T❤️ 開到 2.1bb。CO 棄牌，BTN 加到 6.1bb，兩個盲位也棄牌。這個尺寸你很少看見。眼前的 10.7bb，值得你再補 4bb 嗎？',
   question:'如果你一看到很少出現的再加注就想棄牌，這次會放棄多少？',
   feedback:'對 BTN，HJ 的 ATs 跟比棄牌多 1.127bb，推也多 1.087bb。這次少見的加注裡，A9o 一手就占約一成。看清楚這一成怎麼來，再決定實戰能不能照搬。',

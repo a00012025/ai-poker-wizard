@@ -68,7 +68,7 @@ test('the first hand is legal and reaches the position named in the introduction
 
 test('the opening scene uses the actual decision street and matches the two-player report when present',()=>{
   for(const [id,{lesson:l}] of articleById){
-    if(!id.startsWith('ring-'))continue;
+    if(!id.startsWith('ring-')&&!l.flopLead)continue;
     const {lead,lesson,rows}=readerData(l);
     if(!l.matchup){
       // KTT and QTT are showdown experiments. The solver decision shown
@@ -147,9 +147,13 @@ test('the opening scene uses the actual decision street and matches the two-play
     assert.ok(lead,id);
     assert.equal(lead.gametype,report.gametype,id);
     assert.equal(lead.depth,depth,id);
-    assert.deepEqual(lead.line,[report.line,'',''],id);
-    assert.equal(lead.actor,report.oop.actor,id);
+    const oop=replay({...lead,line:[lead.line[0]]}).next;
+    assert.equal(oop,report.oop.actor,id);
+    const checked=lead.actor!==oop;
+    assert.deepEqual(lead.line,[report.line,checked?'X':'',''],id);
+    assert.equal(lead.actor,checked?report.ip.actor:oop,id);
     assert.equal(replay(lead).next,lead.actor,id);
+    if(checked)assert.equal(sceneAt(lead).seats.find(s=>s.name===oop).action.code,'X',id);
     assert.ok([opener,defender].includes(lead.hero),id);
     assert.match(lead.board,/^(?:[2-9TJQKA][sdhc]){3}$/,id);
     assert.equal(new Set(lead.board.match(/../g)).size,3,id);

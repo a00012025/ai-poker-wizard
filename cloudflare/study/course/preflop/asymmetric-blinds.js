@@ -254,6 +254,7 @@ const limpSmall={
   id:'core-asym-blind-limp',sources:'moved-blind-four moved-blind-queen',
   nodeIds:['s17636-SB'],focus:'T9s',holding:'Ts9s',
   title:'盲戰從 10bb 到 34bb，先挑出要 limp 的牌，再決定怎麼反擊',
+  replayFrom:'as10-limp-iso',
   intro:'棄到小盲，你剩 10bb，大盲有 15bb。拿 T♠️9♠️ 先 limp。大盲如果加到 2.5bb，你幾乎都跟。大盲加到 4bb，你卻幾乎都直接推。面對更大的加注，小盲整體明明棄得更多，為什麼 T9s 反而更積極？',
   sections:[
     {title:'10bb 的 limp 比 17bb 少，裡面卻有更多大對子',paragraphs:[
@@ -300,6 +301,7 @@ const openedSmall={
   id:'core-asym-blind-raise',sources:'moved-blind-king',
   nodeIds:['s17657-SB'],focus:'A2o',holding:'As2d',
   title:'小盲開到 3bb，遇到大盲 3bet，A2o 怎麼會拿來 4bet？',
+  replayFrom:'fu-8011-SB-R3-R7.5',
   intro:'八人桌，棄到 SB 36bb 對 BB 34bb。你拿 A♠️2🔷，約 73% 先 limp，約 27% 開到 3bb。這次你選了 3bb。大盲加到 7.5bb，你只要跟 4.5bb 就能看翻牌，原解卻幾乎每次都加到 15bb。先看看這 7.5bb 裡除了 AA 和 AK，還有什麼牌。',
   sections:[
     {title:'有效 34bb，大盲每八次 3bet 只有約一次會直接推',paragraphs:[

@@ -76,6 +76,7 @@ export const returnBounty=[
     focus:'KQs',thirdStudy:'third/11943/CO-jam-back/KQs/model/11617',
     nodeIds:[pkCO+'jam-back',co152[0]+'jam-back',...co152.map(id=>id+'jam-BB'),
       ...sb152,'k11943-CO','t11617-CO'],
+    holding:'KsQs',
     intro:'千人賽剩 152 人，你在 CO 有 24bb，拿 K♠️Q♠️ 開到 2bb。BTN 棄牌，小盲有 36bb，推到 34bb。34bb 的大盲棄牌，現在你關門。',
     question:'畫面上底池已經有 38bb，你跟注要補 22bb。如果把 22 除以 60，算出來的門檻為什麼太低？',
     feedback:'小盲推到 34bb，是因為大盲還在後面。輪到 CO，大盲已經放棄，桌上沒有任何人能再跟到 34bb。這個差額會影響你在爭多少錢，也決定誰能拿賞金。',

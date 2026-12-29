@@ -80,11 +80,12 @@ export const approachFive=[
     resolution:'平跟和加到 16bb 的 EV 都略高於蓋牌。加到 16bb 時仍能讓對手棄牌，遇到反推還能留下 16bb。兩個決定要分開算。'
   },
   {
-    id:'approach-five-folds',title:'BTN 從三成蓋到四成，真的多丟了牌嗎？',
+    id:'approach-five-folds',title:'BTN 的棄牌率從三成升到四成，棄牌的組合也變多了嗎？',
+    holding:'As9d',
     approachStudy:'approach/near/BTN-BB5-jam/180/A9o/fold/250',
     focus:'A9o',tags:['ICM','非對稱碼量','泡沫','BTN','BB','4bet','5bet','A9o','KK'],pressurePreset,
     nodeIds:[after[1],after[0],...before,...shove,chip,'t11623-BTN-BB3','t11617-BTN-BB3'],
-    intro:'千人賽裡，BTN 有 32bb，大盲有 34bb。BTN 開到 2bb，遇到大盲加到 8bb，選擇再加到 16bb。你在大盲準備把他推到全下，最想知道的，應該是他拿哪些牌加了還肯蓋。',
+    intro:'千人賽剩 180 人。你在 BTN 有 32bb，拿 A♠️9🔷 開到 2bb。大盲有 34bb，加到 8bb，你再加到 16bb。大盲推到 32bb，你還得補 16bb，這時 A9o 每次都棄牌。從大盲的角度看，BTN 還有多少牌會先加到 16bb，遇到反推才棄牌？',
     question:'剩 250 人時他會蓋約三成，剩 180 人時會蓋四成。是哪些牌開始棄牌？',
     feedback:'先找出有多少牌會用到 16bb。把這些牌分成跟注全下和棄牌兩邊，會發現連棄掉的總組數都變少了。',
     sections:[

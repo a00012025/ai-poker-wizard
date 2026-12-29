@@ -19,6 +19,7 @@ export const deepFlatLessons=[
   deepLesson('flat-straight',straight,'86s',{
     title:'BTN 拿 86s 翻到 754，等得到 UTG+1 先下注嗎？',
     tags:['單缺口','雙頭順','超對','阻擋'],
+    lead:{board:'7d5h4h',hero:'BTN'},holding:'8s6s',
     intro:'80bb，UTG+1 開到 2.3bb，BTN 拿 8♠️6♠️ 平跟，兩盲棄牌。翻牌 7🔷5❤️4❤️，底池 7.1bb。BTN 翻到最大順，UTG+1 從一對 8 往上的口袋對都是超對。',
     question:'UTG+1 有這麼多超對，為什麼 BTN 拿到最大順，卻很少有機會加注？',
     feedback:'把 4❤️ 換成 8❤️，看看 8❤️7🔷5❤️ 有什麼不同。BTN 的最大順變成頂對加雙頭順，UTG+1 的 88 卻從超對變成暗三條。換掉這一張，BTN 還有幾組順子可以向超對收費？',
@@ -80,6 +81,7 @@ export const deepFlatLessons=[
   deepLesson('flat-broadway',broadway,'AA',{
     title:'LJ 拿 AA 中頂暗三條，AJT 和 AKT 哪張翻牌更怕順子？',
     tags:['雙缺口','最大順','暗三條','阻擋'],extra:[caller(broadway,'3bet'),caller(broadway,'4bet')],replayFrom:open(broadway),
+    lead:{board:'AhJdTc',hero:'LJ'},holding:'AcAs',
     intro:'80bb，LJ 拿 A☘️A♠️ 開到 2.3bb，HJ 跟，後面全部棄牌。翻牌 A❤️J🔷T☘️，底池 7.1bb。頂暗三條看起來很適合先下注拿價值。要是 HJ 加注，腦中第一手會浮出來的大概是 KQ。',
     question:'改發 A❤️K🔷T☘️，最大順變成 QJ。只把 J 和 K 對調，兩邊做成最大順的機會也差不多嗎？',
     feedback:'LJ 拿到 KQ 和 QJ 都會開池，各有四組同花、十二組不同花。差別出在 HJ。拿到不同花 QJ，HJ 翻前一次都不會平跟。',
@@ -141,6 +143,7 @@ export const deepFlatLessons=[
   deepLesson('flat-full',full,'77',{
     title:'77 翻到葫蘆，公共牌三張 8 和三張 A 差多少？',
     tags:['公共牌三條','葫蘆','四條','阻擋'],extra:[caller(full,'3bet')],replayFrom:open(full),
+    lead:{board:'8h8d8c',hero:'LJ'},holding:'7s7d',
     intro:'80bb，LJ 拿 7♠️7🔷 開到 2.3bb，CO 跟，其他人放掉。翻牌 8❤️8🔷8☘️，底池 7.1bb。兩張 7 都能用上，已經是葫蘆。假如再發一手，兩家動作和底牌不變，翻牌改成 A❤️A🔷A☘️ 呢？',
     question:'只看公共牌，兩桌都剩最後一張黑桃能湊出四條。CO 真有四條的機會也一樣嗎？',
     feedback:'先看那張黑桃還能配哪些牌平跟。8♠️ 想配一張 7，唯一會跟的同花組合又被 LJ 的 7♠️ 擋掉。換成 A♠️，光是 offsuit broadway 就還有好幾手能選。',
@@ -202,6 +205,7 @@ export const deepFlatLessons=[
   deepLesson('flat-eights',eights,'87s',{
     title:'BTN 拿 87s，A98 中一對，A96 有雙頭順，哪手更有機會反超 AK？',
     tags:['單 A 彩虹','攤牌價值','雙頭順','半詐唬'],extra:[caller(eights,'3bet')],
+    lead:{board:'Ah9d8c',hero:'BTN',afterCheck:true},holding:'8s7s',
     intro:'80bb，LJ 開到 2.3bb，BTN 拿 8♠️7♠️ 平跟。兩盲棄牌，底池 7.1bb。翻牌 A❤️9🔷8☘️，LJ 過牌，BTN 已經有一對 8。換成 A❤️9🔷6☘️，LJ 一樣過牌，BTN 一對都沒有，卻多了雙頭順的聽牌。',
     question:'只問現在誰能贏，當然想拿到一對。可是要是打了以後只剩一對 A 以上會跟，兩桌哪一手比較有機會反超？',
     feedback:'先讓 LJ 拿 AK，比較 BTN 兩次各有哪些轉牌能反超。再換成 LJ 拿 66。A98 上，BTN 的一對 8 領先 66。換成 A96，LJ 卻中了暗三條。BTN 多出雙頭順，補得回這個差距嗎？',
@@ -262,6 +266,7 @@ export const deepFlatLessons=[
   deepLesson('flat-queens',queens,'QQ',{
     title:'JJ2 換成 KJJ，HJ 更常下注，手裡的 QQ 呢？',
     tags:['高疊牌面','超對','葫蘆','範圍權益'],replayFrom:open(queens),extra:[caller(queens,'3bet'),caller(queens,'4bet')],
+    lead:{board:'JhJd2h',hero:'HJ'},holding:'QsQc',
     intro:'80bb，HJ 拿 Q♠️Q☘️ 開到 2.3bb，CO 平跟，後面都放掉。底池 7.1bb，翻牌 J❤️J🔷2❤️。HJ 是超對，CO 拿一張 J 就有三條。把 2 換成 K，翻牌變成 K❤️J❤️J🔷。這下 CO 只要有一張 K，也能贏 QQ。',
     question:'翻出這張 K，怎麼 HJ 反而從不到兩成先下注，變成超過一半先打？',
     feedback:'先把 QQ 放到一旁，比較兩家翻前拿到 KK 會怎麼打。KJJ 上的三組 KK 都能湊出大葫蘆，卻只有一家能把這手牌帶進這個底池。',
@@ -321,6 +326,7 @@ export const deepFlatLessons=[
   deepLesson('flat-jack-ten',jackTen,'JTs',{
     title:'BTN 的 JT 從兩對變成一對，為什麼對 KQ 還是贏三分之二？',
     tags:['多高張','兩對','雙頭順','卡順'],extra:[caller(jackTen,'3bet')],
+    lead:{board:'JhTd5c',hero:'BTN',afterCheck:true},holding:'JsTs',
     intro:'80bb，HJ 開到 2.3bb，CO 棄牌，BTN 拿 J♠️T♠️ 平跟，兩盲棄牌。翻牌 J❤️T🔷5☘️，底池 7.1bb，HJ 過牌。BTN 拿到頂兩對，很適合向 AJ 這種頂對好踢腳拿價值。',
     question:'換成 A🔷J❤️5☘️，AJ 變成頂兩對，JT 卻只剩中對。那如果 HJ 拿的是 KQ 呢？為什麼 JT 在兩張翻牌的權益只差 0.5%？',
     feedback:'公共牌少了一張 T，BTN 手裡的 T 剛好能擋掉 KQ 一張成順的牌。但 JT 也跟著少了一對，讓 KQ 多出六張只要中一對就能反超的牌。',
@@ -386,6 +392,7 @@ export const deepFlatLessons=[
     tags:['低張散面','超對','頂兩對','同花聽牌'],
     extra:[20,30,50].map(d=>caller(flatLow,'SRP',d)),
     focusByNode:{[open(flatLow)]:'AA',...Object.fromEntries([20,30,50].map(d=>[caller(flatLow,'SRP',d),'AA']))},
+    lead:{board:'8h6h3d',hero:'BTN',afterCheck:true},holding:'9s8s',
     intro:'80bb，CO 開到 2.3bb，BTN 拿 9♠️8♠️ 平跟，兩盲棄牌。底池 7.1bb，翻牌 8❤️6❤️3🔷，CO 過牌。BTN 翻到頂對，可以考慮向較弱的對子拿價值。把翻牌換成 9❤️8❤️3🔷，這次有了頂兩對，連最大的超對 AA 都是願意跟注的牌。',
     question:'先不看 BTN 的底牌，只看翻前怎麼打。CO 和 BTN 的範圍裡各有幾組 AA？換成 30bb，答案會一樣嗎？',
     feedback:'先看 BTN 拿 AA 怎麼面對 CO 開池。30bb 全部平跟，80bb 卻全部加注。同樣看到 BTN 只跟進來，換個碼量，會碰到的超對就差了好幾組。',

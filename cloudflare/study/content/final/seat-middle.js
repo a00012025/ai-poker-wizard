@@ -16,6 +16,7 @@ export const middleSeats=[
     ...opening(17530,2,7,'A6o','raise',['22bb','換座','短碼','A5o','BB'],
       [four,fourChip,sixteen,sixteenChip,shortReply,deepReply,icm4,icm16],
       {[shortReply]:'77',[deepReply]:'77',[icm4]:'77',[icm16]:'77'}),
+    holding:'Ad6c',
     intro:'千人賽最後八人，你在 LJ 有 22bb。前面兩家都棄牌了，左邊 HJ 有 24bb，最短的 4bb 坐在大盲。手上 A🔷6☘️，打算開到 2bb。現在把 4bb 換到 CO，再把剛棄牌的 50bb 換到你左邊，還開嗎？',
     question:'兩桌都只有 HJ 能淘汰你。碰到 24bb 跟碰到 50bb，最多都只輸 22bb，差在哪裡？',
     feedback:'對方跟你打光輸了，一次只剩 2bb，另一次還有 28bb。再往後看，兩桌都能淘汰的那個大盲，也從最多只拿走你 4bb，變成能拿走 16bb。',
@@ -89,6 +90,7 @@ export const middleSeats=[
   {
     id:'seat-eights',title:'最大碼從大盲換到小盲，UTG+1 開得更寬，88 卻剩不到一組？',
     ...opening(17258,1,7,'88','raise',['19bb','換座','SB','BB','A5o'],[big,bigChip,small,smallChip]),
+    holding:'8s8c',
     intro:'千人一般賽最後八人，UTG 棄牌，你在 UTG+1 有 19bb，拿 8♠️8☘️。桌上只有一個人比你深，他拿 30bb 坐大盲。換一次座位，30bb 到了小盲，你跟他對賭的風險會變嗎？',
     question:'如果對最大碼的代價完全沒變，可以直接沿用原來的開池表嗎？',
     feedback:'先試著保留一樣多的 88。這樣做會在第二桌多開五組以上。更意外的是，第二桌整體卻開得更寬。把一手不同花 A 拿出來一起數，就看得出多出來的牌在哪裡。',

@@ -134,6 +134,7 @@ const buttonPolar={
   tags:['翻前','Chip EV','CO','BTN','40bb','50bb','極化','同花 A','3bet','4bet'],focus:'A8s',
   nodeIds:[btn(50),btn(40),meetButton,fourBet,lastCall,fourBet+'jam',meetShorter],
   focusByNode:{[meetShorter]:'ATo',[meetButton]:'ATo',[fourBet]:'A5s',[lastCall]:'AJo',[fourBet+'jam']:'A5s'},
+  holding:'As8s',
   intro:'50bb，CO 開到 2.3bb，BTN 拿 A♠️8♠️ 平跟。下一圈一樣是 CO 開池，BTN 拿 A♠️8🔷，卻很常加到 6.9bb。怎麼換掉一張黑桃，手上的牌變差，反而想把底池造大？',
   question:'如果想把 A8s 也拿去加注，會從原本的哪一段範圍裡把它拿走？',
   feedback:'先把 40bb 和 50bb 的兩張牌表排在一起。兩桌的開池、3bet 大小都一樣，可以先觀察多了哪些牌。看完同花 A 的分配，再回來解釋這兩張 8。',

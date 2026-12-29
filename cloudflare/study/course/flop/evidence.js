@@ -91,6 +91,6 @@ export function withFlopReport(lesson){
 
 export function dealReport(matchup,example){
   const hand=flopLead(matchup,example);
-  const role=hand.actor===hand.hero?'oop':'ip';
+  const role=hand.line[1]==='X'||hand.actor!==hand.hero?'ip':'oop';
   return {flopLead:hand,matchup:{...matchup,role}};
 }

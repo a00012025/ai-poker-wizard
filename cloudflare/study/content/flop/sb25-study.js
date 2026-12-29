@@ -1,5 +1,5 @@
 import nodes from '../../data.js';
-import {caller} from './short-report-study.js';
+import {caller,reportExample} from './short-report-study.js';
 
 export const three=(opener,family,depth=25)=>({depth,pot:'3bet',opener,defender:'SB',role:'oop',family,spread:'matched'});
 export const flat=(opener,family,depth=25,spread='matched')=>({
@@ -16,6 +16,6 @@ export function lesson(slug,matchup,focus,{also=[],extra=[],tags,series='sb25',.
     id:series+'-'+slug,matchup,focus,replayFrom:paths[1],
     nodeIds:[...new Set([...paths,...extra])],
     tags:[...new Set(['Chip EV','SB',...lines.flatMap(m=>[m.pot,m.opener,m.depth+'bb']),...tags])],
-    ...body
+    ...reportExample(matchup,body)
   };
 }

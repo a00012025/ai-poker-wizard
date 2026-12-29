@@ -105,8 +105,9 @@ const deuces={
   id:'blind-last-deuces',title:'大盲拿 22，面對 10.5bb 棄牌，面對 18bb 反而全下？',
   tags:[...tags,'22','KTo','K5o','4bet','5bet','limp-raise'],focus:'22',holding:'2s2d',
   nodeIds:[open.reply,open.last,open.raise,'t11617-BB-SB',bubble.reply,bubble.last,bubble.raise],
+  replayFrom:bubble.reply,
   pressurePreset:{track:'near',remaining:152,hero:7,villain:6},
-  intro:'千人賽剩 152 人，小盲 36bb、大盲 34bb。剛才小盲補盲，大盲加到 3bb，小盲又加到 10.5bb。大盲拿 2♠️2🔷 每次都棄牌。現在回到大盲剛要加到 3bb 的時候。',
+  intro:'千人賽剩 152 人，小盲 36bb、大盲 34bb。小盲補盲，你在大盲拿 2♠️2🔷 加到 3bb，小盲又加到 10.5bb。這時候 22 每次都棄牌。換一條行動線，小盲一開始就開到 4bb，你加到 9bb，小盲再加到 18bb，走到這裡的 22 卻每次都推。',
   question:'如果小盲一開始就開到 4bb，大盲 3bet 到 9bb，小盲 4bet 到 18bb，這次大盲還會棄掉 22 嗎？',
   feedback:'走到這裡的 22 全部推到 34bb。對手加得更大，反而更想推。這件事有兩個容易誤會的地方，一個是哪些 22 會走到這裡，另一個是推下去還要拿多少籌碼冒險。',
   sections:[

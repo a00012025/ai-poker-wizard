@@ -63,6 +63,7 @@ export const aceBranches=[
     id:'ace-branches',title:'A63 拿 K high，怎麼被加注反而比被跟注有勝算？',
     tags:['Chip EV','80bb','SRP','LJ','BTN','BB','A high','過牌加注','K7s','KQs','AKs'],
     ...evidence(early,king,late),
+    holding:'Ks7s',
     intro:'80bb，你從 LJ 拿 K♠️7♠️ 開到 2.3bb，只有大盲跟。翻牌 A❤️6🔷3☘️。這手牌連後門花都沒有。大盲過牌，你在 6.1bb 的底池打了 2bb。',
     question:'假設雙方接下來都不再下注，這手 K high 對大盲跟注的牌比較有勝算，還是對他加注的牌？',
     feedback:'先想兩手大盲可能有的牌。拿 A🔷2🔷，跟完還能讓你的 K high 繼續詐唬。拿 5🔷4☘️，現在還輸給 K high，卻能讓不少 K high 當場棄牌。這兩手各自比較想怎麼玩？',

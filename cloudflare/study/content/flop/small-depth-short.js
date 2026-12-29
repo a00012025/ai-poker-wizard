@@ -18,6 +18,7 @@ export const smallShortLessons=[
   smallLesson('fives',fives,'99',{
     title:'17bb，兩張 5 配一張 Q 或 A，小盲的下注差了 50% 以上',
     depths:[20,14],extra:['c17-BB-limp'],tags:['三條','低張成對','開池全下','口袋對'],
+    lead:{board:'Qh5h5d',hero:'SB'},holding:'9c9s',
     intro:'17bb，棄牌到 SB，他拿 9☘️9♠️ 開到 2.5bb，BB 跟注。底池 6bb，後手 14.5bb。翻牌 Q❤️5❤️5🔷。如果把 Q❤️ 換成 A❤️，自己還是一對 9 配桌上的一對 5，兩次都只出一張高牌。',
     question:'看到 A❤️5❤️5🔷，會比較擔心對方有一張 A，還是看到 Q❤️5❤️5🔷，比較擔心對方有一張 Q？',
     feedback:'如果大盲拿 A9o 直接推回來，我們現在看不到翻牌。換成 Q9o，十七個大盲深，面對 2.5bb 他卻會全部跟注。把開池、全下和 limp 先拆開，兩張圖的差別就開始清楚了。',
@@ -66,6 +67,7 @@ export const smallShortLessons=[
   smallLesson('sevens',sevens,'74o',{
     title:'A65 換成 A96，為什麼 74 的權益掉了一半，87 卻沒差多少？',
     seat:'BB',depths:[17],tags:['A high','雙頭順','底池賠率','短碼'],
+    lead:{board:'Ah6d5c',hero:'BB'},holding:'7s4d',
     intro:'14bb，SB 開到 2bb。BB 拿 7♠️4🔷，只要再補 1bb。這手跟和棄牌的 EV 都在零附近，假設這次選擇跟。底池 5bb，後手 12bb，翻牌 A❤️6🔷5☘️，拿到雙頭順。小盲要是只打一個小注，大盲有很多理由留下來。',
     question:'大盲拿 8♠️7☘️ 跟進來，也有雙頭順。這兩手牌在 A❤️9☘️6🔷 還一樣好打嗎？',
     feedback:'把 5☘️ 換成 9☘️，87 從等 4 或 9 變成等 5 或 T，74 卻連一張能直接成順的牌都沒有了。14bb 的小盲，小注率也從不到兩成升到七成以上。這個差別要從大盲要補的 1bb 看起。',
@@ -117,6 +119,7 @@ export const smallShortLessons=[
   smallLesson('royal',royal,'QQ',{
     title:'三張都是紅心，手上有沒有 Q❤️，會差多少？',
     depths:[14,10],tags:['同花面','皇家同花順','阻擋','outs'],
+    lead:{board:'AhKhJh',hero:'SB'},
     intro:'12bb，小盲拿一對 Q 開到 2bb，大盲跟注。底池 5bb，後手還有 10bb。翻牌 A❤️K❤️J❤️，A 和 K 都比你的口袋對大，QT 已經成順，兩張紅心更是同花。這時你會想再確認一次，手裡有沒有 Q❤️？',
     question:'如果翻牌換成 A❤️K❤️7❤️，少了順子的威脅，沒拿紅心的 QQ 應該好打多了吧？',
     feedback:'對大盲整個平跟範圍，兩張翻牌上沒紅心的 QQ 都有六成五左右的權益。有紅心的 QQ 兩次都超過八成四。換掉一張公共牌，小盲的整體下注頻率卻差了 30% 以上。這三件事怎麼會同時發生？',
@@ -165,6 +168,7 @@ export const smallShortLessons=[
   smallLesson('midpair',midpair,'J4o',{
     title:'同一手 J4，怎麼中對比頂對還有更多權益？',
     extra:['bc10-R2-RAI'],tags:['中對','頂對','順子','短碼'],
+    lead:{board:'JhTd8c',hero:'SB'},holding:'Jd4c',
     intro:'10bb，SB 拿 J🔷4☘️ 開到 2bb，BB 跟。底池 5bb，後手 8bb。翻牌 J❤️T🔷8☘️，頂對，踢腳很小。現在把 8☘️ 換成 K☘️，變成 K☘️J❤️T🔷。還是那對 J，這次只要大盲有一張 K 就輸了。',
     question:'對上大盲平跟進來的全部手牌，哪一張翻牌讓 J4 比較有機會贏？',
     feedback:'頂對能分回 61.76%，換成中對卻有 64.46%。有趣的是，只要把大盲手上帶一張 8 或兩張 8 的牌全部抽掉，再發一次轉河，順序就反過來了。',

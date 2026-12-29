@@ -1,3 +1,4 @@
+import {reportExample} from './short-report-study.js';
 import reports from '../../matchups.json' with {type:'json'};
 import nodes from '../../data.js';
 import {lookup} from '../../matchups.js';
@@ -42,7 +43,7 @@ function lesson(slug,matchup,focus,{tags,nodeIds,...body}){
   return {
     id:'fourbet-position-'+slug,matchup,focus,
     tags:['Chip EV','80bb','4bet',matchup.opener,matchup.defender,...tags],
-    nodeIds:[decision(matchup),...nodeIds],...body
+    nodeIds:[decision(matchup),...nodeIds],...reportExample(matchup,body)
   };
 }
 
@@ -90,7 +91,8 @@ export const fourbetPositionLessons=[
     title:'76s 都跟 4bet，為什麼 BTN 帶到翻牌的組數約是 CO 的五倍？',
     tags:['CO','同花連張','三連','三條'],
     nodeIds:[decision(plusCo),decision(plusBtn,2),decision(plusCo,2)],
-    intro:'UTG+1 開到 2.3bb，後面一家 3bet 到 8bb，UTG+1 回到 20.9bb。有效籌碼 80bb，雙方單挑。翻出 7🔷6☘️5☘️，手上的 AA 還是超對，可是跟進來的人會不會有 76s？',
+    lead:{board:'7d6c5c',hero:'BTN'},
+    intro:'80bb，UTG+1 開到 2.3bb，BTN 加到 8bb，UTG+1 4bet 到 20.9bb，BTN 跟注。翻牌 7🔷6☘️5☘️，UTG+1 的 AA 還是超對。BTN 拿 76s 翻到兩對的機會有多大？把 BTN 換成 CO，差別又在哪裡？',
     question:'把跟注方從 CO 換到 BTN。兩個位置拿 76s 面對 20.9bb 全部跟注，翻到這手兩對的機會也一樣嗎？',
     feedback:'多數 76s 早在 2.3bb 那一輪就走了別條路。這兩手牌到了 4bet 底池，只剩原來四組裡的一小部分，而且兩個位置差非常多。',
     sections:[
@@ -176,6 +178,7 @@ export const fourbetPositionLessons=[
     title:'多高張面都打九成四，差別藏在哪個尺寸？',
     tags:['BTN','UTG+1','HJ','多高張','尺寸','SPR'],
     nodeIds:[decision(ljBtn),decision(plusCo),decision(plusBtn),decision(hjCo),decision(hjBtn)],
+    lead:{board:'QhJh2d',hero:'CO'},
     intro:'80bb，LJ 開池 2.3bb，CO 加到 8bb，LJ 回到 21bb，CO 跟注。翻出 Q❤️J❤️2🔷，底池 44.5bb，兩家各剩 59bb。現在只把 CO 換成 BTN，翻前每次加注的尺寸都不變。',
     question:'兩桌的平均勝率和下注頻率幾乎一樣，能不能連下注尺寸都用同一套？',
     feedback:'如果複盤只檢查自己有沒有延續下注，幾乎看不出問題。把下注拆成 40% 底池以內和超過 40% 底池，對 BTN 時，每一百次決策裡就多出約十二次較大的下注。',
@@ -228,6 +231,7 @@ export const fourbetPositionLessons=[
     title:'973 變成 773，跟注方多了三條，為什麼 LJ 更敢打？',
     tags:['低疊牌面','低張散面','牌張移除'],
     nodeIds:[decision(ljBtn,3),decision(plusCo),decision(plusBtn),decision(ljHj),decision(ljCo),decision(hjCo),decision(hjBtn),decision(coBtn)],
+    lead:{board:'9c7h3d',hero:'LJ'},holding:'AsAh',
     intro:'80bb，LJ 開到 2.3bb，BTN 加到 8bb，兩盲棄牌。LJ 回到 21bb，BTN 跟注。想像自己拿 A♠️A❤️，翻出 9☘️7❤️3🔷。如果把 9☘️ 換成 7☘️，BTN 原本拿一對 7 的手牌都變成三條了。',
     question:'這樣改一張牌，AA 想下注的理由多了，還是少了？',
     feedback:'先把多出來的三條留著，同時把不見的暗三條和頂對找回來。這兩邊的變化都會影響 AA 能向哪些較弱牌拿價值，也會影響 AK 沒中對時值不值得打小注。',
@@ -271,6 +275,7 @@ export const fourbetPositionLessons=[
     title:'BTN 留下更多 AK，遇到 HJ 過牌反而少打？',
     tags:['BTN','單 A 彩虹','頂對','AKs'],
     nodeIds:[decision(hjBtn),decision(hjCo,3),decision(hjBtn,3),decision(plusCo),decision(plusBtn),decision(ljHj),decision(ljCo),decision(ljBtn),decision(coBtn)],
+    holding:'AsKs',
     intro:'80bb，HJ 開到 2.3bb，CO 或 BTN 加到 8bb，其他人都棄牌。假設自己拿的是 A♠️K♠️，HJ 再加注。面對 CO，HJ 開的價是 21.8bb。換成 BTN，價格降到 20.7bb。',
     question:'如果 BTN 翻前更常用 AKs 平跟，翻牌出一張 A，等到 HJ 過牌時，整個 BTN 範圍也會更積極嗎？',
     feedback:'先分清楚兩個問題。跟到翻牌的 AK 有多少，可以從翻前兩次決定算出來。等到 HJ 過牌，這些 AK 面對什麼範圍、身邊還有哪些牌一起行動，才決定整體會有多常下注。',

@@ -86,6 +86,7 @@ export const flopFourLessons=[
   lesson('price','QhQc',king.co,[king],{
     title:'80bb 拿 QQ，4bet 底池翻出 K，打 25% 底池有什麼用？',
     tags:['SPR','K high','QQ','下注尺度'],
+    holding:'QhQc',
     intro:'CO 拿 Q❤️Q☘️ 開到 2.3bb，BTN 加到 8bb，兩個盲位都棄牌。CO 回加到 21bb，BTN 跟注。翻牌 K♠️7🔷2❤️，最不想看到的高張來了一張。現在打 11.1bb，哪些比 QQ 差的牌還會想跟注？',
     question:'如果換成 LJ 拿同一手 QQ，對上小盲的 3bet，打到同一張翻牌，能沿用剛才的下注計畫嗎？',
     feedback:'先把兩個底池算完。兩桌的翻後籌碼都很快就能打光，不過，對手帶來的 AA 跟 AK 差很多。要決定 QQ 這筆下注想達成什麼，得把翻前的最後一次跟注拆開看。',
@@ -131,6 +132,7 @@ export const flopFourLessons=[
   lesson('spade','QsQc',mono.lj,[mono,king],{
     title:'K72 三張黑桃，QQ 多拿一張 Q♠️，哪一筆下注才開始划算？',
     tags:['同花面','QQ','阻擋效應','同花聽牌'],
+    holding:'QsQc',
     intro:'LJ 拿 Q♠️Q☘️ 開到 2.3bb，遇到小盲 3bet 到 10.3bb，回加到 22bb，小盲跟。翻牌 K♠️7♠️2♠️，小盲過牌。底池 46bb，後手 58bb。這手牌除了有一對 Q，還能等第四張黑桃。',
     question:'把 Q♠️ 換成 Q❤️，只剩一對 Q。如果想讓小盲拿 JJ 或 TT 跟注，還該開一樣的價嗎？',
     feedback:'小盲有些 JJ 也能同花聽牌。假設小盲拿 J♠️J🔷，LJ 的 Q 是什麼花色，會決定下一張黑桃幫到誰。',
@@ -176,6 +178,7 @@ export const flopFourLessons=[
   lesson('pairs','KsQc',queens.lj,[queens,trips,jacks],{
     title:'QQ6 拿 KQ，換一張 K，怎麼把小盲的 KQ 全擋光了？',
     tags:['疊牌面','三條','四條','KQo','阻擋效應'],
+    holding:'KsQc',
     intro:'80bb，LJ 拿 K♠️Q☘️ 開到 2.3bb。小盲 3bet 到 10.3bb，LJ 再加到 22bb，小盲跟注。翻牌 Q❤️Q🔷6❤️，小盲過牌。兩家都有可能在翻前拿 KQ 加注。現在桌上只剩一張 Q 沒看見，小盲還有機會拿到跟你一樣的三條嗎？',
     question:'如果把 LJ 換成 CO，對手換成 BTN，桌上的牌和自己的兩張牌都一樣，答案會變嗎？',
     feedback:'先找出最後一張 Q 的花色，再回翻前查對手到底有跟哪些 KQ。這次同一張 K♠️，對兩個位置的作用剛好相反。',
@@ -223,6 +226,7 @@ export const flopFourLessons=[
     title:'A high 牌面拿到頂三條，為什麼 AK 反而比較能下大注？',
     tags:['A high','頂三條','頂對','留牌','過牌加注'],replies:[dryBtn,drySb,wetBtn,wetSb],
     focusByNode:{[wetBtn]:'76s',[wetSb]:'JJ'},
+    holding:'AsAc',
     intro:'80bb，CO 開到 2.3bb，BTN 加到 8bb，CO 回到 21bb，BTN 跟。翻牌 A🔷6♠️2❤️。CO 手上是 A♠️A☘️，底池 44.5bb，後手 59bb。手裡的牌已經好到希望有人願意打光，結果翻牌幾乎每次只打 4.45bb。',
     question:'把其中一張 A 換成 K♠️，A♠️K♠️ 只剩一對，怎麼反而有過半會打到 11.1bb？',
     feedback:'先別看自己的勝率，試著發一手希望 BTN 拿到的 A high。桌上放了一張 A，自己又扣住兩張，還發得出幾組 AQ、AJ？',
@@ -269,6 +273,7 @@ export const flopFourLessons=[
   lesson('gaps','JsTs',two.sb,[two,one],{
     title:'小盲拿 JT，兩次都是頂對加卡順，怎麼一次打小、一次推？',
     tags:['領打','單缺口','雙缺口','頂對','JTs'],
+    holding:'JsTs',
     intro:'80bb，LJ 開到 2.3bb，小盲拿 J♠️T♠️ 加到 10.3bb，LJ 回到 22bb。這手在小盲約六成三會跟。現在底池 46bb，後手 58bb，小盲要先行動。',
     question:'翻牌 T❤️8🔷7☘️，手上有一對 T，等一張 9 成順。換成 J❤️9🔷7☘️，有一對 J，等一張 8 成順。兩次都打 25% 底池可以嗎？',
     feedback:'小盲這手在兩張翻牌分別有 58.9% 和 57.4% 勝率。前者幾乎都打 11.5bb，後者卻將近六成推 58bb。先看誰還能拿到比超對更強的牌。',
@@ -315,6 +320,7 @@ export const flopFourLessons=[
     replies:[smallCo,smallSb],focusByNode:{[smallCo]:'AKo',[smallSb]:'AKo'},
     title:'同樣拿 TT 等到過牌，BTN 打八成，LJ 怎麼只打兩成？',
     tags:['超對','TT','三連','低張散面','過牌範圍'],
+    holding:'TsTd',
     intro:'80bb，CO 開到 2.3bb，BTN 拿 T♠️T🔷 加到 8bb。兩個盲位棄牌，CO 回到 21bb，BTN 跟。翻牌 9❤️7❤️3🔷，CO 過牌。TT 是最小的超對，手裡沒有紅心。現在有 44.5bb，還能再打 59bb。',
     question:'如果對手過牌後，每五次大約有一次能翻出比你大的口袋對，這手 TT 還值得下注嗎？',
     feedback:'試著把對手的 JJ 換成 AA。這兩手現在都贏你，TT 的決定卻還跟另一件事有關。剩下四次裡，有幾次能讓一手還有兩張高牌的對手為了看轉牌跟注？',
@@ -361,6 +367,7 @@ export const flopFourLessons=[
   lesson('jack','AsJc',jack.co,[jack,broad],{
     title:'J53 頂對頂踢腳，手裡有 A❤️，為什麼反而少打半池？',
     tags:['頂對','雙高張','後門花','AJo','阻擋效應'],
+    holding:'AsJc',
     intro:'CO 拿 A♠️J☘️ 開到 2.3bb，BTN 加到 8bb，CO 回加到 21bb，BTN 跟。兩家原本都有 80bb，現在底池 44.5bb，後手 59bb。翻牌 J🔷5❤️3❤️，CO 拿到頂對頂踢腳，超過七成打 22.25bb。',
     question:'手上只換成 A❤️J☘️，攤牌勝率多了約 4%，打半池卻只剩 0.1%。拿 A❤️ 到底少遇到了什麼牌？',
     feedback:'先站到 BTN 那邊，想想自己拿 A❤️Q❤️ 遇到半池，跟手上拿 A☘️Q☘️ 會不會一樣好決定。拿到 A❤️ 的 CO，正好把前一手從對手的範圍裡刪掉了。',

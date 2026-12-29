@@ -20,7 +20,7 @@ export const report={
   ],
   title:'讀翻牌報表，怎麼從一樣的下注率找出兩種策略？',
   intro:'UTG 開池，只有大盲跟注。BB 過牌後，20bb 和 30bb 的 UTG 都有約九成 c-bet，差不到 0.1%。如果只看第一欄，很容易一起記成高頻小注。挑出單 A 彩虹面，20bb 反而有七成以上打超過四成底池。我們先拆開大小注，再看同一組牌放到兩張相似的翻牌上，怎麼從幾乎全過牌變成幾乎全下注。',
-  ...dealReport({depth:20,pot:'SRP',opener:'UTG',defender:'BB'},{hero:'UTG',board:'Ad6s2h'}),
+  ...dealReport({depth:20,pot:'SRP',opener:'UTG',defender:'BB'},{hero:'UTG',board:'Ad6s2h',afterCheck:true}),
   nodeIds:['c20-BB-UTG','c30-BB-UTG','d50-UTG-BB-3','d50-BTN-BB-3'],focus:'AQo',holding:'AsQd',
   sections:[
     {title:'先固定牌面類型，分開看兩個尺寸',explains:['blind-reraised','report-sb-three'],paragraphs:[

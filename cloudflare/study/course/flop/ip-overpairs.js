@@ -96,7 +96,7 @@ export const three80={
   ],
   title:'深碼 BTN 拿 KK，從 T64 到 T94，哪些原本會跟的牌反超了？',
   intro:'80bb，UTG+1 開到 2.3bb，BTN 加到 8bb，UTG+1 跟。底池 18.5bb，後手 72bb。T❤️6🔷4☘️ 過到 BTN，約 74% 打超過四成底池。換成 T❤️9🔷4☘️，BTN 總下注更多，大注卻只剩約 26%。拿 K♠️K☘️，先替這一注挑三手原本希望對方跟的牌。',
-  ...dealReport({depth:80,pot:'3bet',opener:'UTG+1',defender:'BTN'},{hero:'BTN',board:'Th6d4c'}),
+  ...dealReport({depth:80,pot:'3bet',opener:'UTG+1',defender:'BTN'},{hero:'BTN',board:'Th6d4c',afterCheck:true}),
   nodeIds:['d80-UTG+1-BTN-2','d80-UTG+1-BTN-3'],focus:'KK',holding:'KsKc',
   sections:[
     {title:'第一批能跟大注的牌，兩張翻牌都沒換',explains:['deep-three-jacks','deep-three-threes'],paragraphs:[
@@ -155,7 +155,7 @@ export const splitTurn={
   ],
   title:'3bet 底池的公對，怎麼分清楚哪張能反超、哪張只能平分？',
   intro:'50bb，UTG 開到 2.3bb，你在 UTG+1 拿 K♠️K❤️ 加到 6.9bb，UTG 跟。翻牌 A🔷A☘️J❤️，對手過牌。假設轉牌是 T♠️，對手有 JJ，河牌來 A，你贏。把對手換成 AQ，河牌還是這張 A，這次卻是你輸。手上都會做成一樣大的葫蘆，為什麼結果相反？',
-  ...dealReport({depth:50,pot:'3bet',opener:'UTG',defender:'UTG+1'},{hero:'UTG+1',board:'AdAcJh'}),
+  ...dealReport({depth:50,pot:'3bet',opener:'UTG',defender:'UTG+1'},{hero:'UTG+1',board:'AdAcJh',afterCheck:true}),
   nodeIds:['d50-UTG-UTG+1-2','d50-UTG-UTG+1-3'],focus:'KK',holding:'KsKh',
   sections:[
     {title:'KK 對 JJ 有四張能贏，對 AQ 只剩兩張',explains:['ring-three-jacks-under'],paragraphs:[
@@ -201,7 +201,7 @@ export const flushTurn={
   ],
   title:'雙頭順遇到第三張紅心，八張 outs 哪幾張要打折？',
   intro:'80bb，UTG 開到 2.3bb，BTN 拿 K♠️T♠️ 加到 8bb，兩盲棄牌，UTG 跟。底池 18.5bb。Q🔷J❤️5❤️，對方過牌。你可以靠四張 A、四張 9 成順。把兩張黑桃換成紅心，仍然是這八張。要拿一手來打半詐唬，兩者怕的過牌加注有什麼不同？',
-  ...dealReport({depth:80,pot:'3bet',opener:'UTG',defender:'BTN'},{hero:'BTN',board:'QdJh5h'}),
+  ...dealReport({depth:80,pot:'3bet',opener:'UTG',defender:'BTN'},{hero:'BTN',board:'QdJh5h',afterCheck:true}),
   nodeIds:['d80-UTG-BTN-2','d80-UTG-BTN-3'],focus:'KTs',holding:'KsTs',
   sections:[
     {title:'先問誰會跟，才能判斷紅心 A 和 9 有沒有用',explains:['ring-three-double-nine'],paragraphs:[

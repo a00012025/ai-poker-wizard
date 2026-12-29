@@ -48,6 +48,7 @@ export const postrangeLessons=[
     id:'postrange-connect',title:'大盲拿 T8，怎麼成順才過牌，還在順子聽牌卻會先打？',
     tags:['Chip EV','30bb','BTN','BB','SRP','連張','領打','T8s'],
     spectrum:chain[2],focus:'T8s',nodeIds:[chain[2],chain[1],chain[0]],
+    holding:'Ts8s',
     intro:'30bb，BTN 開到 2.1bb，大盲拿 T♠️8♠️ 跟注。底池 5.7bb。翻牌如果是 J❤️9🔷7☘️，你已經有最大順子。換成 7🔷6☘️5☘️，你連一對都還沒有。兩次都輪到你先行動。',
     question:'一手牌有多強，跟適不適合帶頭下注，是兩個問題',
     feedback:'大盲在第一個牌面幾乎所有牌都過牌，第二個卻有三成會先下注。這三成從哪裡來？先看自己的牌，再看雙方的整個範圍。',
@@ -129,6 +130,7 @@ export const postrangeLessons=[
   },
   {
     id:'postrange-kicker',title:'大盲拿 K9o 有四成權益，連 33% 底池也跟不了？',
+    replayFrom:versusSmall[1],
     tags:['Chip EV','20bb','30bb','50bb','BTN','BB','SRP','高牌','K9o'],
     spectrum:versusSmall[2],focus:'K9o',nodeIds:[...versusSmall.slice().reverse(),...versusSmall.map(id=>id.slice(0,-1))],
     intro:'30bb，BTN 開到 2.1bb，大盲拿 K9o 跟注。翻牌 A🔷6♠️2❤️，大盲過牌，BTN 在 5.7bb 裡打 1.9bb。現在只要再放 1.9bb，就能爭取跟注後的 9.5bb。算起來有兩成權益就夠了，對嗎？',
@@ -210,6 +212,7 @@ export const postrangeLessons=[
   },
   {
     id:'postrange-draw',title:'Q8s 聽雙頭順，面對 25% 底池，什麼時候直接推？',
+    replayFrom:facingBet[0],
     tags:['Chip EV','30bb','SB','BB','BTN','SRP','3bet','全下','Q8s'],
     spectrum:facingBet[1],focus:'Q8s',nodeIds:[facingBet[1],facingBet[0],...facingBet.map(id=>id.slice(0,-2))],
     intro:'同樣 30bb，翻牌 7🔷6☘️5☘️。你有位置，拿 Q8s，對手先打 25% 底池。第一手是小盲開到 3.5bb，你在大盲跟。第二手是你在 BTN 開到 2.1bb，大盲 3bet 到 8.2bb，你跟。',

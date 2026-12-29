@@ -11,6 +11,7 @@ export const sevenLJ=[
   scene('late',late,'Ts8s',[defend],['delayed c-bet','順子'],{
     title:'LJ 有兩手順子，為什麼拿 A8 過牌、T8 才想打？',
     replyStudy:{id:defend,combo:'Ts8s'},
+    holding:'Ts8s',
     intro:'30bb，你在 LJ 開到 2.1bb，BB 跟注。7🔷6☘️5☘️ 雙方過牌，9☘️ 上 BB 再過。底池 5.7bb，考慮拿 T♠️8♠️ 或 A🔷8🔷 打 3.15bb。',
     question:'兩手都沒有梅花，碰到同花都贏不了。先想一手你希望 BB 跟的牌，再想一手他會拿來加注、你卻不太怕的聽牌。',
     feedback:'T♠️8♠️ 約六成打 3.15bb，A🔷8🔷 卻約 99% 過牌。這次把大盲可能加注的 Q☘️T❤️ 翻出來看，會發現它想打掉的牌和你想留下來的牌不一樣。',

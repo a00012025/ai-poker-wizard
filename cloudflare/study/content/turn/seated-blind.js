@@ -17,8 +17,9 @@ export const seatedBlind=[
     id:'seated-turn-ace-jack',title:'小盲拿 A❤️J❤️，等到轉牌才遇上 4.6bb，還該加注嗎？',
     tags:['Chip EV','80bb','4bet','轉牌','LJ','SB','AJs','頂對','過牌加注'],
     ...example(aj,dry[0],dry[1],[...positions(ace),delayed,second,paid(ace)+'-vs-R8p3'],half),
+    holding:aj,
     focusByNode:{[ace+'-X']:'AKs',[dry[0]+'-X']:'KK',[dry[1]+'-X']:'AKs',[half]:'KK',[paid(ace)+'-vs-R8p3']:'AKs'},
-    intro:'80bb，LJ 開到 2.3bb，小盲拿 A❤️J❤️ 加到 10.3bb，LJ 回加到 22bb，小盲跟。底池 46bb，兩家各剩 58bb。翻牌 A🔷6♠️2❤️，小盲先過。先想好遇到 4.6bb 要怎麼打，再把同一筆下注延到轉牌 9☘️。',
+    intro:'80bb，LJ 開到 2.3bb，小盲拿 A❤️J❤️ 加到 10.3bb，LJ 回加到 22bb，小盲跟。底池 46bb，兩家各剩 58bb。翻牌 A🔷6♠️2❤️，雙方過牌。轉牌 9☘️，小盲拿頂對多半自己打。假如再過一次，等到 LJ 打 4.6bb，跟翻牌就面對同一筆下注有什麼差別？',
     question:'小盲連過兩次，等到 LJ 打 4.6bb，和翻牌跟注 4.6bb 又遇到 13.8bb，哪一次比較值得用 AJ 加注？哪一次更怕撞到最大暗三條？',
     feedback:'延到轉牌才打的這筆小注，反而更常有 AA，小盲拿 AJ 卻幾乎都加注。面對 13.8bb 的第二槍，AJ 則全部平跟。只找對手最強的那幾組，很難看懂這兩個決定。',
     sections:[
@@ -80,6 +81,7 @@ export const seatedBlind=[
     tags:['Chip EV','80bb','4bet','轉牌','LJ','SB','98s','順子','過牌全下'],
     ...example(straight,wet[0],wet[1],[...positions(low),barrel],quarter),
     focusByNode:{[low+'-X']:'AA',[wet[0]+'-X']:'AA',[wet[1]+'-X']:'AKs',[quarter]:'AA'},
+    holding:'9d8d',
     intro:'80bb，LJ 開 2.3bb，小盲拿 9🔷8🔷 加到 10.3bb，再跟 LJ 的 22bb。翻牌 7🔷6☘️5☘️，小盲拿到當下最大順，先過牌。讓 LJ 一次過牌，一次打 4.6bb，小盲跟。兩次轉牌都是 9☘️。',
     question:'這張 9 讓所有拿 8 的牌都成順。小盲想現在下注拿價值，應該把哪一桌留給對手先打？想好後再挑一組超對，說說你希望它怎麼打。',
     feedback:'翻牌雙過，小盲有 84.3% 先打 11.5bb。翻牌跟注小注，轉牌卻有 96.4% 過牌。兩次拿 9🔷8🔷 對 LJ 的攤牌權益只差約 1%。可以先把那張最麻煩的河牌 8 發出來看看。',

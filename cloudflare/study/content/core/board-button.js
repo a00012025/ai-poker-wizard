@@ -16,6 +16,7 @@ function density(){
     tags:['30bb','SRP','LJ','BTN','BB','超對','單 J / T'],
     matchup:{...headsUp,opener:'LJ',family:'jack'},
     focusByNode:{[small(lj)]:'A8o',[small(btn)]:'A8o'},
+    holding:'KcTc',
     intro:'30bb，LJ 拿 K☘️T☘️ 開到 2.1bb，只有 BB 跟。翻牌 J🔷5❤️3❤️，底池 5.7bb，BB 過牌。K high，沒聽花，也沒有一張牌就能完成的順子。換成 BTN 開一樣大，這手牌看起來還是一模一樣。',
     question:'把 K☘️T☘️ 放到比較寬的開池範圍，下注能打掉的牌有什麼變化？',
     feedback:'先想一手 BB 很常拿到的牌，A🔷8♠️。現在 A high 贏 K high。能不能花 1.15bb 就讓他放棄，跟我們坐在哪裡開池有很大的關係。',

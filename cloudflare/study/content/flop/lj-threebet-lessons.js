@@ -1,3 +1,4 @@
+import {reportExample} from './short-report-study.js';
 import nodes from '../../data.js';
 import {reportFor} from '../../links.js';
 import {distribution} from '../../report-outliers.js';
@@ -46,13 +47,14 @@ function compareChecks(family){
 
 function lesson(slug,matchup,focus,{tags,extra=[],...body}){
   return {id:'lj-3bet-'+slug,matchup,focus,tags:['Chip EV','20bb','3bet',opener,matchup.defender,...tags],
-    nodeIds:[...ids(matchup),...extra],...body};
+    nodeIds:[...ids(matchup),...extra],...reportExample(matchup,body)};
 }
 
 export const ljThreebetLessons=[
   lesson('draws',draws,'KK',{
     title:'HJ 拿 KK，翻出 T95，哪些牌願意跟更大的注？',
     tags:[earlier,'雙頭順','超對','下注尺寸'],extra:[...ids(earlierAt(draws)),'c20-UTG+1','c20-LJ'],replayFrom:raiser(draws),
+    lead:{board:'Th9h5d',hero:'HJ',afterCheck:true},holding:'KsKc',
     intro:'20bb，LJ 開到 2bb，HJ 拿 K♠️K☘️ 加到 5bb，後面都棄牌，LJ 跟注。翻牌 T❤️9❤️5🔷，LJ 過牌。KK 能向一對 T 拿價值，也想讓兩張紅心跟注。還有哪些牌，讓你不太想只下小注？',
     question:'如果把 9❤️ 換成 2❤️，一樣有兩張紅心，打大的理由還剩多少？',
     feedback:'先挑兩手還沒中對的牌，Q♠️J♠️ 和 8♠️7♠️。翻成 T95，兩手都差一張就有機會成順。換成 T52，連一張就能完成的順子聽牌都沒了。更重要的是，兩手到底會不會出現在這個底池？',
@@ -103,6 +105,7 @@ export const ljThreebetLessons=[
   lesson('top',top,'KQo',{
     title:'LJ 拿 KQ，都是頂對，怎麼只有 K high 常領打？',
     tags:['HJ','兩對','頂對','阻擋效應'],extra:ids(draws),
+    lead:{board:'Kh6d5c',hero:'LJ'},holding:'KsQc',
     intro:'20bb，LJ 拿 K♠️Q☘️ 開到 2bb，CO 加到 5bb，BTN 和兩盲棄牌，LJ 跟注。翻出 K❤️6🔷5☘️，和翻出 Q❤️6🔷5☘️，手上都是頂對。如果擔心自己過牌後，對方也過牌，想先下小注拿價值，會選哪一面？',
     question:'換成 Q high，LJ 自己還多了 QQ 可以中頂暗三條，先下注的理由會更多嗎？',
     feedback:'先算 CO 用 KK 加到 5bb 以後，有多少組合能在翻牌贏過自己。兩次手上都有一張 K，可是桌面有沒有再拿走一張 K，差別非常大。',
@@ -151,6 +154,7 @@ export const ljThreebetLessons=[
   lesson('trace',trace,'A9s',{
     title:'BTN 在 KK9 全打，這條線值得學嗎？',
     tags:[earlier,'高疊牌面','低頻加注','牌面比較'],extra:ids(earlierAt(trace)),replayFrom:raiser(trace),
+    lead:{board:'KhKd9h',hero:'BTN',afterCheck:true},
     intro:'20bb，LJ 開到 2bb，BTN 加到 5bb，兩盲棄牌，LJ 跟。翻出 K❤️K🔷9❤️，LJ 過牌，報表裡 BTN 全部下注。把 9❤️ 換成 T❤️，BTN 卻只打兩成左右。同樣有一對 K，下面那張牌真的有這麼重要嗎？',
     question:'複盤時間有限，看到差了將近 80% 的兩張牌面，要先花時間研究哪一張？',
     feedback:'兩張可以先一起放旁邊。最值得查的地方，在翻牌發出來之前。回到 BTN 面對 LJ 的 2bb，看看究竟有幾手牌會加到 5bb。',
@@ -196,7 +200,8 @@ export const ljThreebetLessons=[
   lesson('kicker',kicker,'ATo',{
     title:'LJ 的 AJo 多半推了，留下來的 ATo 會碰到哪些 A？',
     tags:[earlier,'不同花 A','兩對','過牌'],extra:ids(earlierAt(kicker)),
-    intro:'20bb，LJ 開到 2bb，SB 加到 5.5bb，BB 棄牌。LJ 拿 AJo 約七成直接推，ATo 卻全部跟。假設你坐在 SB，看到 LJ 跟注，翻出 A❤️T❤️7🔷。拿 A9 這種頂對，現在想讓誰跟注？',
+    lead:{board:'AhTh7d',hero:'SB'},focusByNode:{[raiser(kicker)]:'A9o'},
+    intro:'20bb，LJ 開到 2bb，SB 加到 5.5bb，BB 棄牌。LJ 拿 AJo 約七成直接推，ATo 卻全部跟。假設你坐在 SB，看到 LJ 跟注，翻出 A❤️T❤️7🔷。拿 A9o 中了頂對，現在想讓誰跟注？',
     question:'如果比較好的 AJ 已經走了很多，A9 應該比較好打了吧？',
     feedback:'還得看留下來的 AT 變成什麼。這裡連不同花的 AT 都能中頂兩對。換到 K❤️T❤️7🔷，AT 雖然只剩中對，A9 卻也連頂對都沒有了。',
     sections:[
@@ -246,6 +251,7 @@ export const ljThreebetLessons=[
   lesson('nines',nines,'98s',{
     title:'BB 加得比較大，LJ 的 98s 怎麼反而跟得更多？',
     tags:[earlier,'SB','單 A 彩虹','單 A 聽花面','兩對'],extra:[...ids(kicker),...ids(earlierAt(nines)),'c20-LJ','c20-UTG+1'],
+    lead:{board:'Ah9d8c',hero:'LJ'},holding:'9s8s',
     intro:'20bb，LJ 開到 2bb，其他人都棄牌，BB 加到 6bb。LJ 拿 9♠️8♠️ 補了 4bb，翻牌 A❤️9🔷8☘️。這時兩對要怎麼拿價值，得先看一件事：BB 拿到翻前主動權，會不會自己下注？',
     question:'如果把 9🔷 換成 5🔷，同樣是 A high 彩虹，BB 先打的頻率差多少？',
     feedback:'從一半左右變成幾乎全打。有趣的是，LJ 在這裡留下的 98s，比碰到 SB 加得比較便宜的時候還多。這手牌值不值得跟，跟它真的能出現在翻牌上幾次，得分兩步看。',

@@ -92,8 +92,9 @@ const turnDepth={
   id:'core-turn-raise-depth',topic,title:'翻牌加注被跟，20bb 的 KQo 到哪裡去了？',
   aim:'從翻前的分流開始，沿著三種後手去找 KJ、K9 想把底池造大的條件',
   tags:[...shared,'20bb','30bb','50bb','BB','BTN','SRP'],focus:'K9o',spectrum:nine,
+  holding:'KhJd',focusByNode:{[depths[0]]:'KJo'},
   nodeIds:[...depths,...preflop,...depths.map(firstRaise),...depths.map(response)],
-  intro:'20bb，BTN 開 2bb，BB 跟。翻牌 K♠️7🔷2❤️，BB 過牌，BTN 打 1.1bb，BB 加到 3.65bb，BTN 跟。轉牌發 9☘️，先來替大盲挑一手能再打一注的頂對。',
+  intro:'20bb，BTN 開到 2bb，BB 拿 K❤️J🔷 跟注。翻牌 K♠️7🔷2❤️，BB 過牌，BTN 打 1.1bb，BB 加到 3.65bb，BTN 跟。轉牌 9☘️，先看大盲拿這手頂對能打多大。要是把 J 換成 Q，還走得到這裡嗎？',
   question:'拿 KQ 夠不夠好？如果有 50bb，這手牌願意打多大？',
   feedback:'先回到翻前。假設桌上真的發了一張 K 和一張 Q 給 BB，要走過哪些決定，才有機會在這個轉牌討論下注？',
   sections:[

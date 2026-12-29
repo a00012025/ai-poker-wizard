@@ -57,7 +57,7 @@ const choose=(board,hero,top)=>equity(btn,'BB',board,hero,r=>
 );
 
 export const bottomTwo=lesson('pair-sevens',btn,'QJo','Q7s',['多高張','兩對','阻擋效應'],{
-  lead:{board:'QdJh7h'},
+  lead:{board:'QdJh7h',afterCheck:false},
   title:'翻到兩對，你的 Q7 哪一次更怕大盲加注？',
   holding:'Qs7s',
   intro:'25bb，BTN 拿 Q♠️7♠️ 開到 2.1bb。大盲跟注，底池 5.7bb。翻牌 Q🔷J❤️7❤️，你用頂張和底張做成兩對。換成 A❤️Q🔷7❤️，兩對還在，卻已經是最小的兩對。',

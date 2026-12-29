@@ -11,6 +11,7 @@ export const bunchingLesson={
   id:'jam-bunching',title:'六家都棄牌了，為什麼 AJo 對大盲反而更適合跟注全下？',
   focus:'AJo',tags:['Chip EV','30bb','CO','盲位','bunching effect','數值實驗'],
   nodeIds:[...new Set([snapshot.spots.BB.decision,...cards,...snapshot.early])],
+  holding:'AcJd',
   intro:'CO 拿 A☘️J🔷 開到 2.1bb，BB 推 30bb。假設現在有人把大盲的牌翻開，是 88。你已經知道四張底牌，直覺會從剩下 48 張裡隨機發五張，算一算有幾次能贏。',
   question:'同樣對上 88，前面六家是閉著眼睛棄牌，還是看過牌才棄牌，會有差嗎？',
   feedback:'假如有一家拿到 A 一定會玩，沒有 A 才棄牌。看到他棄牌，你就知道他手上那兩張裡一定沒有 A。剩下的牌堆少了兩張牌，能讓你配對的 A 卻一張都沒少。真實牌局中這個線索比較弱，而且對手能拿到什麼牌也會跟著變。',

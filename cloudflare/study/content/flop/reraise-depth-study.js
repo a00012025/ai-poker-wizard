@@ -1,5 +1,5 @@
 import nodes from '../../data.js';
-import {caller} from './short-report-study.js';
+import {caller,reportExample} from './short-report-study.js';
 
 // Their last two actions identify both ranges. With a three-bet, the
 // opener closes the action. With a four-bet, the button does.
@@ -11,6 +11,6 @@ export function reraiseLesson(slug,matchup,focus,{seat,also=[],extra=[],tags,...
   return {
     id:'reraise-depth-'+slug,matchup,focus,nodeIds:path,
     tags:['Chip EV',matchup.pot,matchup.opener,matchup.defender,...depths,...tags],
-    ...(seat===nodes[call].actor?{}:{replayFrom:parent}),...body
+    ...(seat===nodes[call].actor?{}:{replayFrom:parent}),...reportExample(matchup,body)
   };
 }

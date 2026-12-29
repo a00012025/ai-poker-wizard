@@ -37,6 +37,7 @@ export const reraiseFour=[
   reraiseLesson('royal',jack,'AKs',{
     seat:'CO',tags:['雙缺口','皇家同花順','AJo','卡順','下注尺寸','50bb','80bb','100bb'],
     title:'4bet 底池的 JT7，哪一手 A high 可以跟頂對拚？',
+    lead:{board:'Jh9h7d',hero:'CO'},holding:'AhKh',
     intro:'60bb，CO 開到 2.3bb，BTN 加到 7.5bb。兩盲棄牌，CO 拿 A❤️K❤️ 再加到 17bb，BTN 跟。底池 36.5bb，後手 43bb。翻牌 J❤️9❤️7🔷，如果對手拿的是 AJo，轉牌出一張 A，誰比較開心？',
     question:'把 9❤️ 換成 T❤️。現在出 A 仍然幫對手做成兩對，可是兩手牌願意在翻牌就打光的理由，還一樣嗎？',
     feedback:'先把對手的 AJo 放在桌上。你有同花聽牌，還有幾張 K 能反超。到了第二張翻牌，還有一個點數能直接成順。把重複算到的那張紅心扣掉，看看剩幾張。',
@@ -95,6 +96,7 @@ export const reraiseFour=[
   reraiseLesson('kicker',high,'KQo',{
     seat:'BTN',also:[middle],tags:['50bb','60bb','單 K','單 Q','頂對','踢腳','暗三條'],
     title:'BTN 跟完 4bet，KQ 在 K42 和 Q42 上怕的牌有幾組？',
+    lead:{board:'Kh4d2c',hero:'BTN',afterCheck:true},holding:'KsQc',
     intro:'100bb，CO 開到 2.3bb，BTN 拿 K♠️Q☘️ 加到 8bb。兩盲都棄牌，CO 再加到 21bb，BTN 補了 13bb。底池 44.5bb，兩家還有 79bb。翻牌 K❤️4🔷2☘️，CO 過牌。',
     question:'把 K❤️ 換成 Q❤️，你會更想下注嗎？兩次都是頂對，都只輸給一種更大的踢腳。',
     feedback:'先把會壓住你的那一手寫下來。K high 牌面要避開 AK，Q high 面要避開 AQ。各有四組同花、十二組不同花。不過從翻前一路走到這裡，兩手已經差了好幾組。',
@@ -157,6 +159,7 @@ export const reraiseFour=[
   reraiseLesson('red',red[1],'AKs',{
     seat:'CO',also:[red[0]],tags:['同花面','同花順','卡順','阻擋','87s'],
     title:'三張紅心連在一起，AK 在哪裡還敢打大？',
+    lead:{board:'QhJhTh',hero:'CO'},holding:'AhKh',
     intro:'100bb，CO 開到 2.3bb，BTN 加到 8bb，兩盲棄牌。CO 拿 A❤️K❤️ 再加到 21bb，BTN 跟。翻牌 Q❤️J❤️T❤️，底池 44.5bb，後手 79bb。這種時候最需要煩惱的，應該是怎麼向對手多拿一些價值。',
     question:'把 Q❤️ 換成 9❤️。手上還有最大的同花，如果把自己的牌翻給對手看，他有沒有可能反而很希望你下注？',
     feedback:'先別急著找 K❤️Q❤️。K❤️ 在自己手上。沿著牌面從 J 一路往下數，留意那手不一定會在翻前加注，碰到 4bet 卻很樂意跟進來的小連張。',

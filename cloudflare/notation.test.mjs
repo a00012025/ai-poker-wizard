@@ -61,6 +61,15 @@ test('table menus distinguish otherwise identical positions when a raise size, s
   }
 });
 
+test('PKO 決賽桌 12bb 的 BTN 比較同一組碼量，選單指出 4bb 已棄牌還是在盲位',async()=>{
+  const {tableChoices}=await import('./study/table.js');
+  const rows=['f17572-BTN','f17578-BTN'].map(k=>nodes[k]);
+  const labels=tableChoices(rows);
+  assert.match(labels[0],/CO 4bb/);
+  assert.match(labels[1],/BB 4bb/);
+  assert.deepEqual(tableChoices([...rows].reverse()).reverse(),labels);
+});
+
 test('rotations identify the large stack that moved even when both blinds and the action match',async()=>{
   const {tableChoices}=await import('./study/table.js');
   const rotations=['t1053','t1377','t1560'];

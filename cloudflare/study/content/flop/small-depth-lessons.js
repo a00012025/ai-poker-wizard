@@ -17,6 +17,7 @@ export const smallDepthLessons=[
   smallLesson('pairs',pairs,'22',{
     title:'BvB 的大盲跟了，還有 AA 和 22 嗎？',
     seat:'BB',depths:[30,50],extra:[bb35,'c35-SB','d30-SB-BB-3jam'],tags:['35bb','高張成對','埋伏','葫蘆'],
+    lead:{board:'AdAcJh',hero:'BB',afterCheck:true},holding:'2s2c',
     intro:'40bb，棄牌到 SB，他開到 3.5bb。你在 BB 拿 2♠️2☘️ 跟注，底池 8bb。翻牌 A🔷A☘️J❤️，小盲過牌。要是把 J❤️ 換成 2❤️，拿到底葫蘆，當然會很想打。問題是，大盲整個範圍會多打多少？',
     question:'先不看翻牌。同樣面對 3.5bb，籌碼從 30bb 加到 40bb，BB 還會拿哪幾對只跟不加？',
     feedback:'兩個深度，BB 的總跟注率都在 53% 到 54% 之間。攤開兩端的口袋對來看，AA 和 22 幾乎交換了位置。',
@@ -63,6 +64,7 @@ export const smallDepthLessons=[
   smallLesson('broadway',run,'AKo',{
     title:'QJT 和 KQJ，大盲的順子都快三十組，差在哪？',
     depths:[30,50],extra:['br-c40-SB-R3.5-R9','br-c40-SB-R3.5-RAI'],tags:['三連','最大順','阻擋','大注'],
+    lead:{board:'QhJdTc',hero:'SB'},holding:'AsKh',
     intro:'40bb，SB 拿 A♠️K❤️ 開到 3.5bb，BB 跟注。翻牌 Q❤️J🔷T☘️，手上是最大順。把 T☘️ 往上挪成 K☘️，變成 K☘️Q❤️J🔷，現在剩頂對加卡順。兩次都輪到小盲先打，底池 8bb。',
     question:'這兩張翻牌，小盲打超過 40% 底池的頻率差了快 22%。是因為大盲在 KQJ 更容易有順子嗎？',
     feedback:'把大盲的順子全部加起來，QJT 有 29.54 組，KQJ 反而少了 0.22 組。比較容易漏掉的是，兩次大盲能拿到的順子最大差到哪裡。',
@@ -114,6 +116,7 @@ export const smallDepthLessons=[
   smallLesson('hearts',hearts,'AKo',{
     title:'A94 和 A98，權益只差 0.03%，小盲怎麼少打兩成多？',
     depths:[30,50],tags:['A high','同花聽牌','雙頭順','阻擋'],
+    lead:{board:'Ad9h4h',hero:'SB'},holding:'AsKh',
     intro:'40bb 的BvB，小盲開到 3.5bb，大盲跟注，底池 8bb。拿 A♠️K❤️ 翻到 A🔷9❤️4❤️，頂對頂踢腳。現在把 4❤️ 換成 8❤️，變成 A🔷9❤️8❤️。如果打 33% 底池，哪幾手原本很難跟的牌，會想繼續看轉牌？',
     question:'先猜猜看，這張 8❤️ 會讓小盲整個開池範圍的權益掉多少？',
     feedback:'小盲在 A94 有 54.55%，A98 還多了 0.03%。可是延續下注卻從 79.64% 掉到 56.24%。這中間差的 23%，值得把同一批手牌一手一手放回去看。',

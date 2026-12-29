@@ -16,6 +16,7 @@ export const aceCaller={
   aim:'把小注跟大注分開看，再回到翻前數大盲平跟的 AQo 和 AJo',
   tags:['翻牌','Chip EV','SRP','LJ','BTN','BB','50bb','80bb','單 A 彩虹','延續下注'],
   nodeIds:[...pair,...depths.slice(0,2)].map(caller),
+  holding:'AsJd',
   intro:'80bb，你在大盲拿到 A♠️J🔷。前面的人開到 2.3bb，其他人都棄牌了。開池的是 LJ，你很常會跟。換成 BTN 開，同一手牌反而比較常 3bet。這個翻前的選擇，和對方在 A high 牌面能不能一直下小注，有什麼關係？',
   question:'假如兩次都只跟，翻牌都是 A❤️6🔷3☘️。你知道自己有頂對，開池的人要怎麼估計你有多少 A？',
   feedback:'先站到開池方的位置。他看不到你的牌，只知道你剛才有機會 3bet，最後選了跟注。',
