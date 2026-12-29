@@ -17,7 +17,7 @@ export const bubbleJack=opening('bubble-jack','QsJd',field,['泡沫','20bb','200
   sections:[
     {title:'從 UTG 到 HJ，多開的 58 組是哪些牌？',paragraphs:[
       'UTG 開池，後面七家都還沒行動。換成 HJ，只剩 CO、BTN 和兩盲。每個人都有 20bb，誰跟你打光都可能讓你出局，差別在於還有幾家有機會拿到強牌。',
-      '這四個位置都沒有 open jam，只要比較最小加注和棄牌。UTG 約開 16%，HJ 約開 20.4%。用 1,326 組起手牌估算，兩個位置相差約 58 組。光是 QJo，就占了其中 12 組。'
+      '這四個位置都沒有 open jam，只要比較最小加注和棄牌。UTG 開池約 16%，HJ 約 20.4%。把 4.4 個百分點的差距換算成組合數，1,326 組底牌乘以 4.4%，就是 HJ 多開的約 58 組。光是 QJo 就占了其中 12 組。'
     ],chart:chart('前面都棄牌，輪到各位置時開到 2bb 的頻率',()=>across(field,x=>frequency(x)),
       '每往後一個位置，開池範圍都多了一些牌。同一類牌也可能分好幾個位置才加進來。','raise')},
     {title:'同樣是不同花大牌，先看 QJo',paragraphs:[

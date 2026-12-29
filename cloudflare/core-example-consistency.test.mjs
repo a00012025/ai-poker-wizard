@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
 import {core} from './study/content/core/index.js';
-import {riverOutcomes} from './study/runout.js';
+import {riverOutcomes,showdownRates} from './study/runout.js';
 import {suitDecision} from './study/suit-decisions.js';
 
 const lesson=id=>core.find(l=>l.id==='core-'+id);
@@ -177,13 +177,36 @@ test('BB holds K8o when weighing a call against the 14bb SB shove',()=>{
   assert.doesNotMatch(example,/遇到 K8o/);
 });
 
-test('86s calls the limp 3bet at 50bb but is absent after the 60bb isolation to 6bb',()=>{
+test('86s and 87s call both limp 3bets, but only the fraction that first raised to 6bb gets to decide',()=>{
   const l=lesson('bvb-limp-ace-king');
-  const r=nodes['bc50-C-R6-R14'];
-  assert.equal(r.hands['86s'].freq[r.actions.findIndex(a=>a.code==='C')],1);
-  assert.equal(nodes['br-c60-SB-C-R6-R15'].hands['86s'],undefined);
-  const example=l.sections.flatMap(s=>s.paragraphs).find(p=>p.includes('86s'));
-  assert.match(example,/50bb[^。]*86s/);
+  const fifty=nodes['bc50-C-R6-R14'];
+  const jam=nodes['bc50-C-R6-RAI'];
+  const first=nodes['br-c60-SB-C'];
+  const sixty=nodes['br-c60-SB-C-R6-R15'];
+  const paragraphs=l.sections.flatMap(s=>s.paragraphs);
+  assert.ok(paragraphs.some(p=>/50bb[^。]*86s/.test(p)));
+  assert.ok(paragraphs.some(p=>/50bb[^。]*直接推[^。]*86s[^。]*棄牌/.test(p)));
+  for(const [hand,raise] of [['86s',.08],['87s',.07]]){
+    assert.equal(jam.hands[hand].freq[jam.actions.findIndex(a=>a.code==='F')],1);
+    assert.equal(first.hands[hand].freq[first.actions.findIndex(a=>a.code==='R6')],raise);
+    assert.equal(sixty.hands[hand].reach,4*raise);
+    for(const n of [fifty,sixty]){
+      assert.equal(n.actor,'BB');
+      assert.equal(n.hands[hand].freq[n.actions.findIndex(a=>a.code==='C')],1);
+    }
+    assert.ok(paragraphs.some(p=>p.includes('60bb')&&p.includes(hand)&&
+      p.includes(sixty.hands[hand].reach+' 組')&&p.includes('15bb')),hand);
+  }
+});
+
+test('changing the suit of the king only compares AK against the same middle pair on the same flop',()=>{
+  const text=lesson('bvb-limp-ace-king').sections.flatMap(s=>s.paragraphs)
+    .find(p=>p.includes('Q♠️8❤️4♠️')&&p.includes('8🔷6🔷'));
+  assert.ok(text);
+  for(const [hand,shown] of [['AsKd','A♠️K🔷'],['AsKs','A♠️K♠️']]){
+    const [equity]=showdownRates('Qs8h4s',hand,['8d6d']);
+    assert.ok(text.split('。').some(s=>s.includes(shown)&&s.includes((100*equity).toFixed(2)+'%')),shown);
+  }
 });
 
 test('after a 2bb LJ open and SB flat, both BB stacks have room to shove',()=>{
