@@ -44,3 +44,21 @@ test('a jump in SB shove frequency can be a tie, while JTs loses more than QJs a
   assert.deepEqual(s[6],[-.058,-.832,.004,-.645]);
   assert.deepEqual(s[7],[-.001,.204]);
 });
+
+test('拿 QJs 推，CO 原本平跟的 AQs 改成全跟，對 CO 跟注範圍的勝率反而下降',()=>{
+  const l=articleById.get('squeeze-cutoff-queen').lesson;
+  const table=l.sections[6].comparison;
+  assert.ok(table);
+  assert.deepEqual(table.rows.map(([h,v])=>[h,...v.map(n=>+(n*100).toFixed(1))]),[
+    ['開池者',29.3,31.8],['CO',43.6,42.4]
+  ]);
+});
+
+test('LJ 開、CO 跟，不能把小盲 KJs 推較多解讀成 CO 的 AQo 更常棄牌',()=>{
+  const l=articleById.get('squeeze-cutoff-blind').lesson;
+  const table=l.sections[7].comparison;
+  assert.ok(table);
+  assert.deepEqual(table.rows.map(([h,v])=>[h,...v.map(n=>+(n*100).toFixed(1))]),[
+    ['LJ',2.4,22.6],['CO',29.3,100]
+  ]);
+});

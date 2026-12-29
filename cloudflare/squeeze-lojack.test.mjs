@@ -115,3 +115,21 @@ test('a ten blind increase changes the exposure to a single caller, not the rewa
   assert.deepEqual(r[7],[21.5,33,45.5]);
   assert.deepEqual(r[8],[.683,-.596]);
 });
+
+test('40bb KQs 只用 UTG 棄牌後 LJ 願意跟注的組合比較 8bb 和全下',()=>{
+  const l=articleById.get('squeeze-lojack-king').lesson;
+  const table=l.sections[6].comparison;
+  assert.equal(table?.unit,'組');
+  assert.deepEqual(table.rows.map(([h,v])=>[h,...v.map(n=>+n.toFixed(3))]),[
+    ['AQo',3.474,0],['AQs',3,1.575],['KJs',2.598,0]
+  ]);
+});
+
+test('KQs 對 UTG 的跟注範圍在兩種深度勝率相同，對 LJ 則不同。別把 99 當 UTG 的跟注',()=>{
+  const l=articleById.get('squeeze-lojack-fifty').lesson;
+  const table=l.sections[3].comparison;
+  assert.ok(table);
+  assert.deepEqual(table.rows.map(([h,v])=>[h,...v.map(n=>+(n*100).toFixed(1))]),[
+    ['UTG',29.4,29.4],['LJ',41,41.5]
+  ]);
+});

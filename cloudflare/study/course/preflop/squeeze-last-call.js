@@ -1,0 +1,100 @@
+import {pct} from '../../frequency.js';
+import {comparison} from '../../lesson-comparison.js';
+import {versus} from '../../content/core/defence-ranges.js';
+import {grid,gains} from './evidence.js';
+
+const vsButton=['sq-middle-40-UTG-BTN-UTG','course-sq40-UTG-LJ-BTN-jam-flat'];
+const squeezers=['br-d40-UTG-LJ-2-C','br-d40-UTG-LJ-2-C-F-F'];
+const hjAfterFold=['mid-50-UTG-HJ-BTN-jam-F','course-sq50-UTG-HJ-SB-jam-flat'];
+
+function calls(ids,hands){
+  return hands.map(h=>[h,ids.map(id=>pct(id,a=>a.code==='C',h)/100),'call']);
+}
+
+export const lastCaller={
+  id:'core-squeeze-last-call',additional:true,sources:'',
+  focus:'TT',holding:'TsTd',nodeIds:[vsButton[1]],
+  tags:['翻前','Chip EV','squeeze','對稱碼量','40bb','50bb','UTG','LJ','HJ','CO','BTN','SB','TT','99','AQs'],
+  title:'40、50bb，平跟後遇到 squeeze，最後一家能多跟哪些牌？',
+  intro:'40bb，UTG 開到 2.3bb，你在 LJ 拿 TT 平跟。BTN 推，兩盲和 UTG 都棄牌。剩下 37.7bb，這裡每次都跟。換個位置，改成你在 UTG 拿 TT 開池，LJ 平跟。BTN 推，兩盲棄牌。一樣要補 37.7bb，這裡卻每次都棄。',
+  sections:[
+    {title:'UTG 棄牌後，LJ 跟注就能單挑',
+      paragraphs:[
+        '先比較兩個範圍。兩盲棄牌，UTG 跟注全下約 16%，只有 JJ 以上和 AK。等到 UTG 棄牌，LJ 跟注約 26%，連 99 和 AQs 都有跟。兩家原本入池的牌不同，所以還要挑同一手牌來比較。',
+        'LJ 補 37.7bb，爭取 84.8bb 的底池，需要約 44.5% 勝率。UTG 在做決定時，還不知道 LJ 會不會跟。LJ 原本平跟的牌裡，還有約 2.1 組 QQ 和 0.66 組 KK。UTG 拿 TT 跟注，得把後面還可能遇到更大對子的風險一起算進去。',
+        '回到 TT，UTG 跟注比棄牌少賺 0.409bb，LJ 跟注卻多賺 1.079bb。這兩個數字分別是兩家做決定時的 EV 差。圖裡 LJ 的跟注範圍只適用於 UTG 已經棄牌的情況。'
+      ],range:grid('40bb，UTG 開、LJ 跟。先看 BTN 推，再換成 HJ 推','TT',{
+        'BTN 推，UTG':vsButton[0],'UTG 棄，LJ 對 BTN':vsButton[1],
+        'HJ 推，UTG':'sq-middle-40-UTG-HJ-UTG','UTG 棄，LJ 對 HJ':'course-sq40-UTG-LJ-HJ-jam-flat'
+      }),comparison:comparison('BTN 推 40bb，兩個位置拿同一手牌有多常跟？',['手牌','UTG','UTG 棄，LJ'],
+        ()=>calls(vsButton,['99','TT','AQs']),'每一格只看這手牌已經走到這裡之後，有多少比例跟注全下。',{after:1})},
+    {title:'改成 HJ 推，先看 AQs 被誰壓制、又能壓制誰',
+      paragraphs:[
+        '固定 UTG 已經棄牌。LJ 拿 AQs，面對 BTN 推，跟注比棄牌多賺 0.028bb。換成 HJ 推，跟注卻少賺 5.217bb。底池一樣大，差別出在兩家各拿什麼牌全下。',
+        '拿 A♠️Q♠️，對上 AKo 只有約 30% 勝率，對 KQs 卻有約 71%。HJ 和 BTN 推的 AKo 都有六組多，但四組 KQs 被你擋掉一組之後，HJ 只推其中約一組，BTN 剩下三組全推。',
+        '把 JJ、QQ 等其他牌也算進來，AQs 對 HJ 的全下範圍約有 38.6% 勝率，對 BTN 約 44.3%，才接近能跟的門檻。這裡只依對手全下的組合加權，沒推算其他人棄掉了哪些牌，所以和原解會有些落差。',
+        '再看 99。對 HJ 只有約 2% 跟，對 BTN 卻約 91% 跟。但這兩桌跟注和棄牌的 EV 差都不超過 0.03bb。99 對 AKo 和 KQs 都領先，人家多推 KQs，對 99 的幫助遠不及對 AQs 大。'
+      ],range:grid('40bb，UTG 開、LJ 跟。哪一家拿 KQs 推得更多？','KQs',{HJ:squeezers[0],BTN:squeezers[1]}),
+      comparison:comparison('LJ 拿 A♠️Q♠️，兩家各剩多少組全下？',['手牌','HJ','BTN'],
+        ()=>['AKo','KQs'].map(h=>[h,squeezers.map(id=>versus(id,'AQs','RAI').kept.find(x=>x.name===h).w),'jam']),
+        '扣掉一張 A 和一張 Q，再乘上對手這手牌的全下頻率。表裡只列出一手領先 AQs、一手落後 AQs 的牌。',{unit:'組',after:1})},
+    {title:'BTN 只加到 8bb，LJ 連 AQo 都能跟',
+      paragraphs:[
+        '還是 40bb，改成 BTN 加到 8bb。兩盲棄牌後，UTG 拿 AQo 每次都棄，拿 AQs 卻約 57% 跟，另外 43% 直接推。換到 UTG 棄牌後的 LJ，這兩手都每次跟。',
+        'LJ 再補 5.7bb，翻牌底池就有 20.8bb，而且不會再被加注。翻後要在沒位置的情況下打剩下 32bb，能實現多少勝率仍然重要。把 BTN 換成 HJ，一樣加到 8bb，AQo 就只剩約七成跟，跟注比棄牌多賺 0.007bb。',
+        '從 BTN 拿 KQs 的角度再看一次。加到 8bb，UTG 棄牌後，LJ 的 AQo 每次都跟。直接推 40bb，這些壓制自己的 AQo 就全部棄牌。但 LJ 的 AQs 還有一半會跟，同樣有 AQ 兩張高牌，差在能不能多靠同花贏下一些底池。'
+      ],range:grid('40bb，HJ 或 BTN 加到 8bb。先看 UTG 的決定，再看 UTG 棄牌後的 LJ','AQo',{
+        'BTN 加注，UTG':'course-sq40-UTG-LJ-BTN-raise-open','UTG 棄，LJ 對 BTN':'course-sq40-UTG-LJ-BTN-raise-flat',
+        'HJ 加注，UTG':'course-sq40-UTG-LJ-HJ-raise-open','UTG 棄，LJ 對 HJ':'course-sq40-UTG-LJ-HJ-raise-flat'
+      })},
+    {title:'50bb，面對 8.1bb 和 9.2bb，AQo 有多常跟？',
+      paragraphs:[
+        'UTG 仍然開到 2.3bb，LJ 平跟。BTN 加到 8.1bb，前面都棄牌，LJ 拿 AQo 幾乎每次跟，跟注多賺約 0.47bb。換 HJ 加到 9.2bb，AQo 只剩四成跟，跟注和棄牌又差不多了。',
+        '對 BTN，LJ 補 5.8bb 打 21bb 的底池。對 HJ 要補 6.9bb，跟完底池 23.2bb。兩次要補的籌碼占跟注後底池的比例，從約 27.6% 增至 29.7%。這次位置和尺寸一起變了。回想 40bb，兩家都加到 8bb，LJ 本來就更願意跟 BTN。',
+        '換回 UTG 拿 AQo，兩個尺寸都不跟。偶爾繼續，都是 4bet。實戰拿這手牌，先確認自己跟了還會不會被後面的人再加注。'
+      ],range:grid('50bb，UTG 開池、LJ 平跟後，兩家各自怎麼打 AQo？','AQo',{
+        'BTN 8.1，UTG':'course-sq50-UTG-LJ-BTN-raise-open','UTG 棄，LJ 對 BTN':'course-sq50-UTG-LJ-BTN-raise-flat',
+        'HJ 9.2，UTG':'course-sq50-UTG-LJ-HJ-raise-open','UTG 棄，LJ 對 HJ':'course-sq50-UTG-LJ-HJ-raise-flat'
+      })},
+    {title:'面對 BTN 推 50bb，AQs 的勝率為什麼掉這麼多？',
+      paragraphs:[
+        '輪到 LJ 時，底池有 57.1bb，還要補 47.7bb。所需勝率從 40bb 的 44.5% 升到 45.5%，只差一點。但拿 AQs 跟下去，卻從幾乎打平變成少賺約 14bb。',
+        '差別還是在 KQs。UTG 開、LJ 跟，50bb 的 BTN 把 KQs 分去平跟和加到 8.1bb。直接推的只剩 AKo、JJ 和 QQ。對手沒了被 AQs 壓制的同花大牌，拿 AQs 對整段全下範圍只剩約 32% 勝率。',
+        'TT 卻還是每次都跟。拿 TT，碰到 AKo 仍稍微領先。拿 AQs，碰到 AKo 常常連翻牌中 A 都還落後。這就是為什麼不宜把 TT 和 AQs 一起當作同一級的牌來防守。'
+      ],range:grid('50bb，跟注全下時比較 AQs 和 TT','AQs',{
+        'BTN 推，UTG':'sq-middle-50-UTG-BTN-UTG','UTG 棄，LJ 對 BTN':'course-sq50-UTG-LJ-BTN-jam-flat',
+        'HJ 推，UTG':'course-sq50-UTG-LJ-HJ-jam-open','UTG 棄，LJ 對 HJ':'course-sq50-UTG-LJ-HJ-jam-flat'
+      }),chart:gains('UTG 棄牌後，LJ 的 AQs 跟注全下比棄牌多賺多少？',{
+        '40bb 對 HJ':['course-sq40-UTG-LJ-HJ-jam-flat','AQs','C'],
+        '40bb 對 BTN':[vsButton[1],'AQs','C'],
+        '50bb 對 HJ':['course-sq50-UTG-LJ-HJ-jam-flat','AQs','C'],
+        '50bb 對 BTN':['course-sq50-UTG-LJ-BTN-jam-flat','AQs','C']
+      },'同樣是 BTN 推，碼量加深後，跟錯一次 AQs 的代價大幅增加。',1)},
+    {title:'改成 HJ 平跟，99 和 66 不一定一起調整',
+      paragraphs:[
+        '50bb，UTG 開到 2.3bb，改成 HJ 平跟。CO 和 BTN 棄牌，小盲推，大盲棄牌。UTG 拿 99 每次棄，換到 UTG 棄牌後的 HJ，原本平跟的約 4.51 組 99 全跟。',
+        '把小盲推換成 BTN 推，兩盲和 UTG 都棄牌。HJ 的 99 只剩約 9% 跟，66 卻從約 16% 跟變成幾乎每次跟。66 這兩次跟注和棄牌只差約 0.04 到 0.06bb。實戰比較值得記的是 TT 兩邊都跟、99 跟小盲推多賺約 0.31bb。',
+        '再把開池者換成 UTG+1，仍由小盲推。等大盲和 UTG+1 都棄牌，HJ 拿 99 還是每次都跟，AQs 卻從約 3% 跟變成每次都跟。換個開池位置，連小盲願意全下的牌也跟著變了。'
+      ],range:grid('HJ 平跟、小盲推 50bb、大盲棄牌。分開查 99 和 AQs','99',{
+        'UTG 開池':'course-sq50-UTG-HJ-SB-jam-open','UTG 棄，HJ':hjAfterFold[1],
+        'UTG+1 開池':'course-sq50-UTG+1-HJ-SB-jam-open','UTG+1 棄，HJ':'course-sq50-UTG+1-HJ-SB-jam-flat'
+      }),comparison:comparison('UTG 已經棄牌，HJ 的對子有多常跟注 50bb 全下？',['手牌','BTN 推','小盲推'],
+        ()=>calls(hjAfterFold,['66','88','99','TT']),
+        '固定 UTG 開到 2.3bb、HJ 平跟。66 的頻率差距很大，兩邊選錯行動的損失卻都不大。',{after:1})},
+    {title:'最後換 CO 平跟，拿 AQs 能不能跟到 50bb？',
+      paragraphs:[
+        '先固定 BTN 推、兩盲和開池者都棄牌。UTG 開池，CO 拿 AQs 跟注會少賺約 7.2bb。換成 LJ 開池，CO 拿同一手牌跟注卻多賺約 2.95bb。兩次所需勝率相同，推的人也相同。',
+        '拿 A♠️Q♠️，對 UTG 開池，BTN 願意推的 KQs 不到一組，QJs 完全不推。對 LJ 開，這兩手都剩三組，而且每一組都推。AQs 多了能壓制的牌，對整段全下範圍的估計勝率就從約 39% 升到 48%。',
+        '那固定 LJ 開，換成小盲推呢？CO 的 AQs 一樣全跟，連 AQo 都每次跟。但 AQo 跟注只比棄牌多賺 0.05bb。對手如果很少把 KQs、QJs 拿去推，先重新評估這手不同花的 AQ。'
+      ],range:grid('開池者已棄牌，CO 要拿哪些牌跟注 50bb 全下？','AQs',{
+        'UTG 開，對 BTN':'course-sq50-UTG-CO-BTN-jam-flat','UTG 開，對 SB':'course-sq50-UTG-CO-SB-jam-flat',
+        'LJ 開，對 BTN':'course-sq50-LJ-CO-BTN-jam-flat','LJ 開，對 SB':'course-sq50-LJ-CO-SB-jam-flat'
+      }),chart:gains('CO 拿 AQs，跟注全下比棄牌多賺多少？',{
+        'UTG 開，BTN 推':['course-sq50-UTG-CO-BTN-jam-flat','AQs','C'],
+        'UTG 開，SB 推':['course-sq50-UTG-CO-SB-jam-flat','AQs','C'],
+        'LJ 開，BTN 推':['course-sq50-LJ-CO-BTN-jam-flat','AQs','C'],
+        'LJ 開，SB 推':['course-sq50-LJ-CO-SB-jam-flat','AQs','C']
+      },'小盲推的時候，BTN 已經棄牌。比較同一個全下位置，開池者換成 LJ，CO 都更常拿 AQs 跟。',1)}
+  ],
+  rule:'平跟後再遇到全下，先確認跟了能不能單挑。拿中對，先看對方推的大對子占多少。拿 AQs，再看有多少 KQs、QJs 願意推，能不能抵銷碰到 AK 的損失。同樣 50bb，先前誰開、誰跟，都會改變你願意跟注的範圍。'
+};

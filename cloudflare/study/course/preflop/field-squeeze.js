@@ -1,4 +1,5 @@
 import {blindSqueeze} from './blind-squeeze.js';
+import {lastCaller} from './squeeze-last-call.js';
 import {comparison} from '../../lesson-comparison.js';
 import {pct} from '../../frequency.js';
 import {jointFolds} from '../../content/preflop/joint-folds.js';
@@ -116,15 +117,15 @@ export const fieldSqueeze=unit('core-squeeze',[
     sections:[
       {title:'先在 35bb 比較開池位置',
         paragraphs:[
-          '每個位置都開到 2.2bb，HJ 平跟。CO 拿 TT，UTG 開池時約 45% 直接推，UTG+1 開約 59%，LJ 開約 99.5%。',
-          '扣掉自己的兩張 T，前兩家至少一家拿 JJ 以上的估計機率從 14.7% 降到 13.1%、11.2%。較少遇到壓制自己的大對子，TT 被跟注時就比較有機會領先。',
-          '不過面對 LJ 開池，TT 推比平跟多賺 0.763bb，加到 7.6bb 也多賺 0.759bb。最需要避免的是只平跟。加注到哪裡，對這手收益的影響小得多。'
+          '35bb，開到 2.2bb，HJ 平跟。從 UTG、UTG+1 到 LJ 開池，CO 的 TT 大約有 45%、59%、99.5% 會推。',
+          '先扣掉自己的兩張 T。前面至少一家拿 JJ 以上的機會從約 14.7% 降到 11.2%。但碰到大對子的機會降低，能解釋為什麼要推到 35bb 嗎？',
+          '對 LJ 開池，推比平跟多賺 0.763bb，加到 7.6bb 也多賺 0.759bb。這裡最值得避免的錯誤是只平跟。兩種加注尺寸其實賺得差不多。'
         ],range:grid('固定 35bb 和 HJ 平跟，CO 的中對如何加注？','TT',{UTG:'br-d35-UTG-HJ-2-C','UTG+1':'br-d35-UTG+1-HJ-2-C',LJ:'br-d35-LJ-HJ-2-C'})},
       {title:'TT 推得更多，對手卻沒有更常棄牌',
         paragraphs:[
-          '先假設 CO 推完，BTN 和兩盲都棄牌，輪到開池者回應。UTG 拿 99 每次都棄，LJ 拿 99 卻每次都跟。這六組比 TT 小的對子，讓 CO 拿 TT 推的時候多了一批可以拿價值的對象。',
-          '如果開池者棄牌，才輪到 HJ。UTG 開池時，HJ 願意拿 4.56 組 99 跟到底。換成 LJ 開池，HJ 只剩 4.26 組，但仍然全部跟。兩桌的 AJs、KJs 面對全下都會棄牌。拿 TT 推，既能向小一級的對子拿價值，也能讓兩張高牌放棄反超的機會。',
-          '固定 T♠️T🔷，把兩家不共用底牌的組合配在一起，算開池者和 HJ 都棄牌的機會。從 UTG 換成 LJ，估計從 63.4% 略降到 62.6%。這點差距很小，足以提醒我們，TT 更常推，不能解讀成對手更常棄。'
+          '先看 CO 推完，BTN 和兩盲都棄牌的情況。UTG 拿 99 每次都棄，LJ 拿 99 卻每次都跟。光是這一手，TT 就多了六組能拿價值的牌。',
+          '再看開池者棄牌後的 HJ。面對 UTG 和 LJ 開池，他分別留了 4.56 組和 4.26 組 99 平跟，碰到全下都跟。反過來，HJ 的 AJs、KJs 都棄牌，原本還有兩張高牌能反超 TT 的機會也沒了。',
+          '拿 T♠️T🔷，把兩家不共用底牌的組合配在一起，兩家都棄的機會估計從 63.4% 略降到 62.6%。對 LJ 更想推，可以先從他願意拿什麼跟注來理解。'
         ],range:grid('CO 推 35bb，先看開池者的 99，再看他棄牌後的 HJ','99',{
           'UTG 開池':'mid-35-UTG-HJ-CO-jam','UTG 棄，HJ':'mid-35-UTG-HJ-CO-jam-F',
           'LJ 開池':'mid-35-LJ-HJ-CO-jam','LJ 棄，HJ':'mid-35-LJ-HJ-CO-jam-F'
@@ -135,10 +136,9 @@ export const fieldSqueeze=unit('core-squeeze',[
           }),'fold']),'只算原先入池的兩家。不含 BTN 或兩盲跟注的情形，也沒推算其他玩家棄掉哪些牌。',{after:2})},
       {title:'35bb，TT 推得更多，JTs、QJs 和 KQs 呢？',
         paragraphs:[
-          '仍然是 HJ 平跟、CO 做決定。從 UTG 開池換成 LJ 開池，TT 推得更多，KQs 卻從每次都推降到約 53%。換 QJs，全下也從約 69% 降到 59%。JTs 在兩桌都不推。',
-          '換成 LJ 開池後，HJ 多跟了哪些牌？拿 KJ 和 QJ 來看，TT 翻前雖然領先，卻得躲兩張高牌。KQs 遇到 KJ 就很不一樣。如果翻牌有一張 K，兩家都中頂對，KQs 還能靠踢腳優勢向 KJ 拿價值。對 LJ 開池，KQs 推和平跟剛好都賺 0.630bb，TT 推卻比平跟多賺 0.763bb。',
-          '如果改成 CO 平跟、BTN 做決定，面對 LJ 開池，TT 每次都推，KQs 每次都跟，JTs 反而四成會推。KQs 平跟只比推多賺 0.002bb，JTs 也只差 0.001bb。實戰把兩手都拿去平跟，損失很小。反而要記得，剛才 CO 對 LJ 開池拿 TT，只平跟會少賺約 0.76bb。',
-          '比較這兩組時，平跟方和自己都移了一個位置。想單看開池位置的影響，就在同一組裡比較 UTG 和 LJ。'
+          '固定 HJ 平跟、CO 加注。從 UTG 換成 LJ 開，KQs 的全下率從 100% 降到約 53%，QJs 也少推，JTs 兩桌都不推。為什麼跟 TT 剛好相反？',
+          '面對 LJ 開池，HJ 多平跟一些 KJ。你拿 TT，KJ 有兩張高牌能超過你。換成 KQs，兩家都中 K，對手卻很可能拿較弱的踢腳跟注。KQs 推和平跟剛好都賺 0.630bb，放棄平跟的代價比拿 TT 高得多。',
+          '再把兩個位置一起往後移。LJ 開、CO 跟，BTN 的 TT 每次推，KQs 每次跟，JTs 卻約四成推。這兩手同花牌選擇全下或平跟，EV 都差不到 0.002bb，實戰可以一起平跟。'
         ],range:grid('同一組裡只換開池者，依序看 TT、JTs、QJs 和 KQs','KQs',{
           'UTG 開 HJ 跟 · CO':'br-d35-UTG-HJ-2-C','LJ 開 HJ 跟 · CO':'br-d35-LJ-HJ-2-C',
           'UTG 開 CO 跟 · BTN':'br-d35-UTG-CO-2-C','LJ 開 CO 跟 · BTN':'br-d35-LJ-CO-2-C'
@@ -149,33 +149,30 @@ export const fieldSqueeze=unit('core-squeeze',[
         },'CO 前面是 HJ 平跟，BTN 前面則是 CO 平跟。JTs 從推會明顯少賺，逐漸接近推跟打平。',2)},
       {title:'到 50bb，前兩家拿 JJ 以上的機會沒有同步增加',
         paragraphs:[
-          'LJ 開到 2.3bb，HJ 平跟。前兩家至少一家有 JJ 以上的機會約 10.4%，比 35bb 那桌還低約 1%。只看 JJ，反而會以為大對子變多了。HJ 拿 JJ 平跟的比例從 20% 升到 28%，原本偶爾會平跟的 KK 和 AA 卻都改成每次 3bet。',
-          '眼前的底池從 6.9bb 增加到 7.1bb，自己要推的籌碼卻多了 15bb。TT 這時推比平跟少賺約 0.09bb，換成加到 8.1bb 比平跟只多賺 0.007bb。對 UTG 和 UTG+1，全下甚至比平跟少賺約 0.72bb 和 0.44bb。',
-          '多推 15bb，被跟注時要爭的底池也跟著變大。但願意跟 35bb 的牌，未必願意跟 50bb。只統計前面有多少 JJ 以上，還不能判斷哪些較弱的牌願意跟到最後。'
+          '50bb，LJ 開到 2.3bb，HJ 跟。HJ 平跟 JJ 的比例從 35bb 時的 20% 增加到 28%，KK 和 AA 卻都改成每次 3bet。CO 拿 TT，前兩家至少一家拿 JJ 以上的機會反而降到約 10.4%。',
+          '碰到大對子的機會少了一點，直接推卻比平跟少賺約 0.09bb。因為底池只從 6.9bb 增加到 7.1bb，推卻要多冒 15bb 的風險。原本願意跟 35bb 的 99，現在也得重新考慮。'
         ],chart:figure('squeeze-middle-tens',2,'正數是 CO 直接推比平跟多賺的 bb。三種開池位置都在 50bb 轉為負數。',1),
         range:grid('LJ 開池，先比較 HJ 的 JJ，再往上看 KK 和 AA。','JJ',{'35bb':'d35-LJ-HJ-2','50bb':'d50-LJ-HJ-2'})},
       {title:'50bb 的 TT 不推，還能加到 8.1bb 嗎？',
         paragraphs:[
-          '看 50bb 這三張圖。TT 加到 8.1bb 和平跟的 EV 差都不到 0.01bb。平跟只要放 2.3bb。改成加到 8.1bb，多花 5.8bb，能向身後還沒行動的 BTN 和兩盲施壓。',
-          '如果 BTN 棄牌、前面兩家跟注，你能在較大的底池裡有位置打翻後。如果有人推回來，手上還有 41.9bb 可以重新評估。換成 LJ 開、HJ 跟，CO 拿 AKs，推比平跟多賺 0.441bb。再加入第三個選項，加到 8.1bb 賺 4.802bb，比全下還多 0.415bb。只比較平跟和推，反而會錯過最賺的行動。'
+          'UTG、UTG+1 或 LJ 開池，HJ 平跟。CO 拿 TT 加到 8.1bb 和平跟的 EV 都只差不到 0.01bb。對 UTG 也能加注，直接推卻比平跟少賺約 0.72bb。',
+          '只比較平跟和推，有時連最好的打法都會漏掉。LJ 開池這桌，CO 拿 AKs 推比平跟多賺 0.441bb。改成加到 8.1bb，比推又多賺 0.415bb。'
         ],range:grid('固定 50bb 和 HJ 平跟，比較 8.1bb 與平跟','TT',{UTG:'br-d50-UTG-HJ-2-C','UTG+1':'br-d50-UTG+1-HJ-2-C',LJ:'br-d50-LJ-HJ-2-C'})},
       {title:'再拿大兩級的 QQ 看例外',explains:['squeeze-middle-queens'],
         paragraphs:[
-          '改成 CO 棄牌，BTN 拿 QQ。UTG 開、HJ 跟，40bb 時推比非全下加注少賺約 0.14bb，50bb 反而打平，還有約四分之一直接推。',
-          '若開池者是 UTG+1，50bb 的 QQ 就不直接推。非全下加注多賺約 0.24bb。原先 TT 擔心的 AJ、KJ，對 QQ 就只剩一張高牌。如果這些弱牌願意跟 8.1bb，QQ 比 TT 更願意讓它們看翻牌。再回到 UTG 開、HJ 跟，改拿 KK。推 50bb 賺 12.436bb，加到 8.1bb 卻賺 13.498bb。QQ 兩種加注打平，KK 推卻少賺超過 1bb。',
-          'QQ 推能向誰拿價值？先看 UTG 開池那桌，兩盲都棄牌。UTG 拿 TT 跟 50bb，比棄牌少賺 0.73bb。等到 UTG 棄牌，HJ 平跟進來的 3.91 組 TT 卻都會跟，跟注多賺 0.82bb。兩人都要再補 47.7bb，但 HJ 補完就確定單挑。',
-          '同一張 HJ 的表還有個例外。66 約 97% 跟，99 卻只跟約 9%。看看 BTN 推了哪些牌，只有 JJ、QQ、AKo 和 KQs。66 和 99 都落後 JJ、QQ，也都領先 AKo 和 KQs。從 66 換到 99，沒有多贏過任何一個對子。',
-          '兩手跟注相對棄牌約為 +0.043bb 和 −0.079bb。不能光憑頻率就把 66 當成更好的跟注牌。這種低頻全下，細微的 EV 差還可能受到收斂誤差影響。換成 UTG+1 開，HJ 拿 66 全棄、99 全跟，原本的順序就倒過來了。'
+          '還是 HJ 跟，這次 CO 棄牌，輪到 BTN。UTG 開池，QQ 推和加到 8.1bb 都賺 8.41bb。換 UTG+1 開，QQ 推能賺 8.92bb，反而不推了。因為加到 8.1bb 可以賺到 9.16bb。',
+          '先看推 50bb 誰願意跟。兩盲棄牌後，UTG 拿 TT 跟注會少賺約 0.73bb，每次都棄。等到 UTG 棄牌，HJ 平跟進來的 3.91 組 TT 卻都跟到底。兩家都補 47.7bb，HJ 跟了就確定單挑。',
+          '扣掉兩張 Q，單看 QQ 對 UTG 的跟注範圍約有 47% 勝率，對 HJ 卻有約 73%。除了 TT，HJ 還有一些更小的對子願意跟，這些都是 QQ 推能拿到的價值。',
+          '回到 UTG 開池那桌，BTN 拿 KK 就不同了。推還有 12.44bb，加到 8.1bb 卻有 13.50bb。越不怕對手看翻牌，越應該留意直接推可能少拿多少價值。'
         ],range:grid('BTN 推 50bb，開池者和最後的 HJ 怎麼跟？','TT',{
           'UTG 開池':'mid-50-UTG-HJ-BTN-jam','UTG 棄，HJ':'mid-50-UTG-HJ-BTN-jam-F',
           'UTG+1 開池':'mid-50-UTG+1-HJ-BTN-jam','UTG+1 棄，HJ':'mid-50-UTG+1-HJ-BTN-jam-F'
         },2),chart:figure('squeeze-middle-queens',1,'BTN 拿 QQ，這次用非全下加注作為基準。UTG 那一桌加深後，推的相對收益反而提高。')},
       {title:'同樣是 HJ 平跟，換成小盲的 QQ 和 KQs 怎麼分？',
         paragraphs:[
-          '固定 50bb。UTG 開池、HJ 平跟，QQ 在 BTN 推和加到 8.1bb 同樣賺。讓 BTN 棄牌，改坐 SB 拿 QQ，直接推卻比加到 9.8bb 少賺 0.335bb。把開池者換成 UTG+1，兩個位置的 QQ 都偏好加注後留籌碼，直接推分別少賺 0.242bb 和 0.264bb。',
-          '同一張表點 KQs。SB 不論面對 UTG 或 UTG+1 開池都直接推。以 UTG 開池為例，平跟能賺 0.623bb，加到 9.8bb 能賺 0.707bb，推卻有 0.886bb。這裡的 KQs 少了一個願意平跟的理由，跟進去之後翻後每一街都得先行動。',
-          'KQs 擋掉了誰的大牌？UTG 原本有六組 KK、六組 QQ，現在各剩三組，AK 從 16 組減到 12 組。HJ 卻根本不會拿 KK 平跟。扣掉小盲的 K 和 Q，HJ 平跟的 QQ 從約 2.59 組減到 1.30 組，AKo 從 6.96 組減到 5.22 組。不能把前位開池的組數再套用一次。',
-          '再看 AJ。假如對手願意跟到 9.8bb，卻會面對全下棄牌，QQ 可以向 AJ 拿價值。KQs 卻還落後 A 高，更希望直接打掉 AJ。這個判斷要分開看兩家面對兩種尺寸時實際會怎麼回應。'
+          'UTG 開、HJ 跟，輪到小盲。QQ 推比加到 9.8bb 少賺約 0.34bb。換成 KQs，這裡卻每次都推。小盲平跟，翻後沒有位置，KQs 平跟約賺 0.62bb，加到 9.8bb 約賺 0.71bb，推有 0.89bb。',
+          '拿 KQs 擋掉多少大牌，要把兩家分開算。UTG 的六組 KK、六組 QQ 各剩三組。HJ 根本不拿 KK 平跟，原本留在平跟的 QQ 從約 2.59 組減到 1.30 組，AKo 從 6.96 組減到 5.22 組。',
+          'KQs 遇到 AJo，翻前還落後 A 高。換成 QQ，對手只剩一張高牌。比較兩個尺寸時，先分清楚自己拿的是哪一手，再判斷對手棄掉 AJo 對你有多少好處。'
         ],range:grid('50bb，HJ 平跟。從 QQ 切到 KQs，看 BTN 和 SB 的選擇','QQ',{
           'BTN 對 UTG':'br-d50-UTG-HJ-2-C-F','BTN 對 UTG+1':'br-d50-UTG+1-HJ-2-C-F',
           'SB 對 UTG':'br-d50-UTG-HJ-2-C-F-F','SB 對 UTG+1':'br-d50-UTG+1-HJ-2-C-F-F'
@@ -185,9 +182,8 @@ export const fieldSqueeze=unit('core-squeeze',[
         },'負數表示推比非全下加注少賺。BTN 面對 UTG 開池時，兩種加注最接近。',1)},
       {title:'平跟的人變成 CO，KQs 在小盲也會想跟嗎？',
         paragraphs:[
-          '50bb，CO 都是跟到 2.3bb。UTG 開池，SB 拿 KQs 每次直接推，推比平跟多賺 0.172bb。換成 LJ 開池，SB 雖然還是約八成推，這次平跟賺 0.965bb，推賺 0.964bb，兩者幾乎一樣。',
-          '往前坐到 BTN，面對同一組 LJ 和 CO，KQs 反而每次全下。平跟能賺 1.032bb，比在 SB 好，但全下增加到 1.069bb，增加得更多。拿 QQ 則四桌都選擇加注後留籌碼。在 BTN 對 LJ，QQ 選 8.1bb 比推還多賺 0.793bb。',
-          '拿到 QQ，先比兩種加注。拿到 KQs，先算放棄平跟的代價。最後換到開池者的位置，看看兩個人推一樣的 50bb，對手願意跟注的牌差在哪裡。'
+          '50bb，換成 CO 跟到 2.3bb。UTG 開池，SB 拿 KQs 推比平跟多賺約 0.17bb。換 LJ 開，SB 還是約八成推，平跟和推卻只差 0.001bb。',
+          '同樣對 LJ 和 CO，從小盲換到 BTN，KQs 平跟的收益提高了，卻每次都推。因為推的收益增加得更多，最後比平跟多賺 0.037bb。換成 QQ，這四桌都選加注後留籌碼，光是 BTN 對 LJ，加到 8.1bb 就比推多賺約 0.79bb。'
         ],range:grid('50bb，改成 CO 跟。比較 KQs 和 QQ 的平跟與加注','KQs',{
           'BTN 對 UTG':'br-d50-UTG-CO-2-C','BTN 對 LJ':'br-d50-LJ-CO-2-C',
           'SB 對 UTG':'br-d50-UTG-CO-2-C-F','SB 對 LJ':'br-d50-LJ-CO-2-C-F'
@@ -197,10 +193,10 @@ export const fieldSqueeze=unit('core-squeeze',[
         },'KQs 的平跟有時已經很賺。直接推的比例很高，未必表示平跟會損失很多。',1)},
       {title:'都推 50bb，為什麼 UTG 的 TT 願意跟小盲？',
         paragraphs:[
-          'UTG 開到 2.3bb，CO 平跟。等到 BTN 全下、兩盲棄牌，UTG 拿 TT 每次都棄，跟注少賺約 0.30bb。換成 BTN 棄牌、小盲推、大盲棄，UTG 卻約 84% 跟。兩次都要補 47.7bb，後面也都還有 CO。',
-          '小盲推的時候，底池反而少了 0.5bb，因為他的盲注已經包含在 50bb 裡。差別出在推的範圍。BTN 只推 JJ、AKo、KQs，JJ 占了將近 27%。小盲也會推 JJ，甚至比 BTN 多推一組以上，但他推 KQs、AQs 的組數增加得更多，JJ 的占比反而降到約 24%。',
-          '只算 TT 對這兩個全下範圍的勝率，約從 46.1% 升到 46.7%。實際上 CO 還能跟注，大盲棄掉的底牌也會影響結果。回到原解，跟小盲只比棄牌多賺 0.021bb。對手少推幾組同花大牌，TT 就可能又不適合跟了。',
-          '再把 UTG 換成 LJ。現在不管誰推，輪到 LJ 拿 TT 都跟。邊界換成了 99，面對 BTN 每次棄，面對小盲約八成跟。先確認誰開、誰推，再看對方有多少全下是你領先的兩張高牌。'
+          'UTG 開、CO 跟。BTN 推，兩盲棄牌，UTG 拿 TT 每次都棄。改成 BTN 棄牌、小盲推、大盲棄牌，UTG 卻約 84% 會跟。兩次都要補 47.7bb，小盲推的底池還少了 0.5bb。',
+          '把 TT 對上這兩個範圍。BTN 只推 JJ、AKo、KQs，JJ 占了將近 27%。小盲推的 JJ 更多，KQs 和 AQs 增加得更快，JJ 的占比反而只剩約 24%。',
+          '只看單挑，TT 的勝率從約 46.1% 提高到 46.7%。但 CO 還能跟，原解的 TT 跟小盲只比棄牌多賺 0.021bb。對手少推幾組同花大牌，這點優勢很容易消失。',
+          '再把 UTG 換成 LJ。這次 TT 面對誰推都跟，分界變成 99。LJ 拿 99 面對 BTN 全棄，面對小盲約八成跟。'
         ],range:grid('CO 跟了 2.3bb。輪回開池者，先看 TT 再點 99','TT',{
           'UTG 對 BTN':'sq50-UTG-CO-BTN-push-UTG','UTG 對 SB':'sq50-UTG-CO-SB-push-UTG',
           'LJ 對 BTN':'sq50-LJ-CO-BTN-push-LJ','LJ 對 SB':'sq50-LJ-CO-SB-push-LJ'
@@ -211,7 +207,7 @@ export const fieldSqueeze=unit('core-squeeze',[
               return pct(id,a=>a.code==='C','TT')/100;
             }),'call']),'每格都假設沒有人先跟注全下。換成 LJ 開池，兩盲拿 TT 就都願意跟。',{after:2})}
     ],
-    rule:'看到全下變少，先分辨哪些牌回到平跟，哪些牌仍然想加注。再看對手願意跟到多少。50bb 拿 QQ 加到 8.1bb，還能讓一些面對全下會棄牌的弱牌跟進來。'
+    rule:'拿 TT，先找出會用 99 跟注全下的人。35bb，LJ 願意跟，CO 的 TT 加注比平跟多賺約 0.76bb。拿 QQ，還要比較留後手能多拿多少價值。50bb，UTG+1 開、HJ 跟，BTN 的 QQ 加到 8.1bb 比直接推多賺約 0.24bb。'
   },
   {
     id:'squeeze-thirty-five-queen',sources:'squeeze-thirty-five-ace @squeeze-lojack-ace @squeeze-middle-jack-ten @squeeze-cutoff-queen squeeze-thirty-broadway field-squeeze-queens field-squeeze-ato squeeze-middle-jack squeeze-middle-suited',
@@ -220,25 +216,22 @@ export const fieldSqueeze=unit('core-squeeze',[
     sections:[
       {title:'推的 EV 沒變，平跟的收益先變了',explains:['squeeze-thirty-five-ace'],
         paragraphs:[
-          'UTG 開到 2.2bb，HJ 平跟。BTN 的 KQs 推 35bb 賺 0.724bb，平跟賺 0.624bb。換成 LJ 開池，推賺 0.725bb，平跟卻增加到 0.761bb。',
-          '把自己的 KQ 扣掉，HJ 平跟的 KJ、QJ 從約 5 組增加到約 7.3 組。KQs 在有位置時碰到這些牌，雙方都中 K 或 Q，能向較弱的踢腳多拿價值。',
-          'KJs 則沒有同樣的好處。面對 KJ 常會平分，遇到 KQ 還要擔心踢腳。兩手推的頻率往不同方向調整，不能只用同花 K 這個分類記憶。',
-          '35bb，UTG 開、UTG+1 跟。拿 AQo 從 LJ 移到 BTN，身後還沒行動的人從五家減到兩家，平跟更常用。即使在 BTN 推有正 EV，也得扣掉原本能靠平跟或擠到 7.6bb 賺到的籌碼。'
+          'UTG 開 2.2bb，HJ 平跟，BTN 拿 KQs 推約賺 0.72bb，平跟只有 0.62bb。換成 LJ 開，推仍然約賺 0.72bb，平跟卻提高到 0.76bb。',
+          '扣掉自己的 KQ，HJ 平跟的 KJ 和 QJ 從約 5 組增加到 7.3 組。翻牌兩家都中 K 或 Q，KQs 能利用位置向較弱的踢腳拿價值。換成 KJs，對上 KJ 常會平分，碰到 KQ 還落後。',
+          'AQo 也能這樣比較。35bb，UTG 開、UTG+1 跟。自己從 LJ 移到 BTN，身後從五家減到兩家。推有正 EV，還要看原本能靠平跟或加到 7.6bb 賺多少。'
         ],range:grid('35bb，固定 HJ 平跟，BTN 的 KQs 和 KJs','KQs',{UTG:'x-MTTGeneral-35.0-R2.2-F-F-C-F','UTG+1':'br-d35-UTG+1-HJ-2-C-F',LJ:'br-d35-LJ-HJ-2-C-F'})},
       {title:'同樣有位置，怎麼 AQs 在 BTN 更少平跟？',explains:['squeeze-lojack-ace','field-squeeze-queens'],
         paragraphs:[
-          '換成 UTG 開、LJ 跟，依序比較 HJ、CO 和 BTN。拿 AQs 平跟的收益一路從 1.13bb 增加到約 1.34bb，平跟頻率卻從九成降到不到 1%。',
-          '因為加到 7.6bb 的收益從約 1.13bb 增加到 1.42bb，推也從 0.99bb 增加到約 1.41bb。把前兩人和還沒行動的人一起算，估計至少一家拿 QQ 以上或 AK 的機會從約 22% 降到 20%。',
-          '平跟變好，並不妨礙加注變得更好。拿到手牌後往後移一個位置，要比較的是兩種行動誰增加得更多。',
-          '再看另一組 40bb 的牌局。HJ 平跟到 2.3bb，輪到 CO。若是 UTG 開，AQs 平跟賺 1.294bb，推只有 1.075bb。換 UTG+1 開，平跟升到 1.467bb，全下也追到約 1.48bb。全下跟著增加到三成多，卻只比跟注多賺約 0.01bb。'
+          '35bb，改成 UTG 開、LJ 平跟。拿 AQs 從 HJ 移到 BTN，平跟從約 1.13bb 提高到 1.34bb，平跟率卻從九成降到不到 1%。',
+          '因為加到 7.6bb 從約 1.13bb 升到 1.42bb，推也從 0.99bb 升到 1.41bb。到了 BTN，平跟雖然比在 HJ 賺，卻輸給兩種加注。',
+          '再換成 40bb，HJ 跟，CO 拿 AQs。對 UTG 開池，CO 推比平跟少賺約 0.22bb。對 UTG+1，推反過來贏約 0.01bb。頻率變了，第二桌打錯的代價卻很小。'
         ],chart:figure('squeeze-lojack-ace',2,'對照 AQs 的平跟收益。到了 BTN，加到 7.6bb 和推都比平跟多賺約 0.07bb。')},
       {title:'LJ 平跟，從 HJ 移到 BTN，KQs 少面對哪兩家？',explains:['squeeze-lojack-king','squeeze-lojack-fifty'],
         paragraphs:[
-          '先固定 UTG 開到 2.3bb、LJ 平跟。40bb 的 HJ 拿 KQs，平跟能賺 0.532bb，推能賺 0.529bb。讓 HJ、CO 都棄牌，換 BTN 拿同一手。平跟提高到 0.650bb，推卻提高到 0.757bb。這回全下才有明顯優勢。',
-          'HJ 推完，CO、BTN 和兩盲都能跟。BTN 推完，前兩個位置已經棄牌。反過來想，如果只是平跟，BTN 已經確定有位置，HJ 還可能被 CO 或 BTN 加注。把兩種打法分開算，平跟多賺 0.118bb，全下多賺 0.228bb。',
-          '同一桌的 BTN 拿 AQs，推能賺 1.107bb，比 KQs 推還賺，卻每次都平跟。為什麼？AQs 平跟本來就能賺 1.321bb。扣掉自己的 A，LJ 平跟的 AJs、AJo、ATs 加起來還有 7.32 組。平跟讓這些牌一起看翻牌，兩人都中頂對時，你有機會向較弱的踢腳拿價值。換成 KQs，就算中 K 或 Q，還得擔心 AK、AQ。',
-          '到了 50bb，UTG 和 LJ 仍然各放 2.3bb。HJ 和 BTN 拿 KQs 都不再推。HJ 推比跟少賺 0.823bb，BTN 少賺 0.259bb。全下要多冒 10bb 的風險，對手棄牌時能直接拿到的仍然只有 7.1bb。不過 BTN 還可以加到 8.1bb，賺 0.646bb，跟平跟的 0.648bb 幾乎相同。',
-          '不能把這句話延伸成 50bb 的 KQs 一律不推。只把開池者換成 UTG+1，LJ 仍然跟。BTN 拿 KQs 約 46% 推，平跟、加到 8.1bb、推卻都賺約 0.68bb。拿 JTs 就不同，平跟能賺 0.294bb，推要虧 0.942bb。實戰優先區分這兩手。'
+          '40bb，UTG 開到 2.3bb，LJ 平跟。HJ 拿 KQs 推和平跟都賺約 0.53bb。HJ、CO 棄牌，換 BTN 拿 KQs，平跟提高到 0.65bb，推卻提高到 0.76bb。',
+          '坐在 BTN，平跟一定有位置。拿去推，身後也從四家可能跟注的對手減到兩家。哪個好處比較大？平跟比在 HJ 多賺 0.12bb，全下多賺約 0.23bb。',
+          '同一桌，BTN 拿 AQs 推能賺約 1.11bb，怎麼每次都平跟？先扣自己手上的 A，LJ 還有 7.32 組 AJs、AJo、ATs 平跟。這些牌跟你一起中 A，可以讓你多拿價值。AQs 光是平跟就能賺 1.32bb。',
+          '加深到 50bb，前面仍然只有 7.1bb，HJ 和 BTN 都不再推 KQs。到 BTN，加到 8.1bb 和平跟同樣約賺 0.65bb。只把開池者換成 UTG+1，推、加到 8.1bb 和平跟又都賺約 0.68bb。'
         ],range:grid('UTG 開、LJ 跟，固定 KQs 交叉比較位置和碼量','KQs',{
           '40bb HJ':'br-d40-UTG-LJ-2-C','40bb BTN':'br-d40-UTG-LJ-2-C-F-F',
           '50bb HJ':'br-d50-UTG-LJ-2-C','50bb BTN':'br-d50-UTG-LJ-2-C-F-F'
@@ -248,11 +241,10 @@ export const fieldSqueeze=unit('core-squeeze',[
         },'40bb 兩個位置都能加到 8bb。50bb 的 HJ 可以加到 9.2bb，BTN 則是 8.1bb。',1)},
       {title:'開池者的跟注率都在 16% 左右，KQs 被跟注時的勝率卻不同',
         paragraphs:[
-          '40bb，UTG 開池、LJ 平跟。HJ 推或 BTN 推，一路棄牌回到 UTG，他都只拿 JJ 以上和 AK 跟。從 HJ 移到 BTN，少了身後兩個可能跟注的人，卻沒有多打掉 UTG 的牌。',
-          '只把開池者換成 UTG+1。面對 BTN 推，他還會跟六組 TT 和少部分 AQs。跟注率卻只從 15.8% 升到 16.0%，因為開池的牌也從約 253 組增加到 289 組。',
-          '拿 K♠️Q♠️ 再算一次。UTG 的跟注剩 30 組，UTG+1 多出的六組 TT 卻完全沒被擋到。KQs 對 AK，中一對 K 還是輸踢腳，對 TT 卻有兩張高牌。只看單挑開池者的跟注範圍，估計勝率從 29.4% 增加到 32.2%。',
-          '加深到 50bb，UTG 開池、LJ 平跟。面對 BTN 全下，兩盲拿 AKo 都棄，UTG 卻每次都跟。同樣一手牌，兩盲要補 49.5bb 或 49bb，還得等開池者回應。UTG 只要補 47.7bb，身後也只剩 LJ。',
-          '甚至連兩盲的 AKo 都能打掉，BTN 拿 KQs 怎麼還是不推？UTG 的跟注範圍完全沒變。如果只跟他的 AKo 單挑，你多投入 10bb，平均只能從多出的 20bb 拿回約 6bb。'
+          '40bb，UTG 開、LJ 跟。不論 HJ 或 BTN 推，一路棄牌回到 UTG，他都只跟 JJ 以上和 AK。移到 BTN 的好處是身後少了兩家，沒多打掉 UTG 的牌。',
+          '換 UTG+1 開池，面對 BTN 推，還會跟六組 TT 和少部分 AQs。因為開池範圍也從約 253 組增至 289 組，跟注率只從 15.8% 升到 16.0%。',
+          'K♠️Q♠️ 擋住部分 AK、KK、QQ，卻沒擋到 TT。對 AK 中 K 還落後，對 TT 卻有兩張高牌。只看 KQs 單挑開池者願意跟的範圍，勝率從約 29% 提高到 32%。',
+          '50bb，UTG 開、LJ 跟。BTN 推，兩盲拿 AKo 都棄，UTG 卻每次跟。他只要補 47.7bb，後面也只剩 LJ。看兩盲願意棄牌，還不能推論開池者也會跟著棄。'
         ],range:grid('LJ 平跟、BTN 全下，兩盲都棄牌。追蹤開池者的 TT','TT',{
           '40bb UTG':'sq-middle-40-UTG-BTN-UTG','40bb UTG+1':'sq-middle-40-UTG+1-BTN-UTG+1',
           '50bb UTG':'sq-middle-50-UTG-BTN-UTG','50bb UTG+1':'sq-middle-50-UTG+1-BTN-UTG+1'
@@ -264,29 +256,25 @@ export const fieldSqueeze=unit('core-squeeze',[
             }),'call']),'每一欄都假設全下後，行動到自己之前沒人跟注。輪回開池者時，後面還有 LJ。',{after:2})},
       {title:'固定 HJ 平跟，QJs 什麼時候值得推 50bb？',explains:['squeeze-thirty-broadway'],
         paragraphs:[
-          '回到 BTN，現在改看 50bb。UTG 開到 2.3bb，HJ 平跟，CO 棄牌。拿 QJs 平跟能賺約 0.28bb，加到 8.1bb 也差不多，直接推卻比棄牌少賺約 0.05bb。',
-          '換成 LJ 開池，QJs 推約 77%，但推只比跟多賺 0.003bb。期待對手棄牌的同時，還要把自己放棄的平跟 EV 算進去。能跟著進去看翻牌，又有位置，跟注本來就能賺約 0.43bb。',
-          '再往下看 J9s。面對 LJ 和 HJ，平跟與棄牌只差 0.001bb，推卻要虧 1.18bb。同樣擋到 JJ，J9s 遇到較大的 Jx 會輸踢腳，還少了一張能贏過 TT 的 Q。',
-          '把碼量減到 30bb，UTG+1 開池、LJ 跟，HJ 拿 KJs 約 87% 平跟，QJs 卻願意直接推。翻牌 J♠️6🔷2☘️，KJs 可以向 LJ 的 QJs、JTs 拿價值，換成 QJs 就少了一種踢腳比自己弱的 Jx。'
+          '50bb，HJ 平跟、CO 棄牌。UTG 開池時，BTN 拿 QJs 平跟約賺 0.28bb，直接推會虧。換成 LJ 開，QJs 約 77% 推，卻只比平跟多賺 0.003bb。',
+          '這時更值得記的是別把 J9s 也拿去推。J9s 一樣擋到 JJ，遇到 TT 卻只剩一張高牌，碰到較大的 Jx 也容易輸踢腳。平跟和棄牌幾乎打平，推要虧 1.18bb。',
+          '30bb，UTG+1 開、LJ 跟，HJ 的 KJs 約 87% 平跟，QJs 卻願意推。翻牌 J♠️6🔷2☘️，KJs 可以向 LJ 的 QJs、JTs 拿價值，換成 QJs 又少了一種踢腳比自己弱的 Jx。'
         ],range:grid('50bb，HJ 跟、CO 棄，BTN 的 QJs 和 J9s 怎麼打？','QJs',{'UTG 開':'br-d50-UTG-HJ-2-C-F','UTG+1 開':'br-d50-UTG+1-HJ-2-C-F','LJ 開':'sq50-LJ-HJ-BTN'},1)},
       {title:'35bb，換成 CO 平跟 KQs，面對 BTN 推要跟嗎？',
         paragraphs:[
-          '先把開池位置從 UTG 換成 LJ，兩桌都開到 2.2bb。CO 跟，BTN 推，兩盲和開池者都棄牌。CO 再補 32.8bb，就能打 74.7bb 的底池，約需 43.9% 勝率。',
-          '拿 K♠️Q♠️，先數 BTN 會推多少被你壓制的 KJs、QJs 和 KTs。扣掉自己手上的兩張牌，UTG 開池時合計只有 3.09 組，換成 LJ 就有 6.38 組。可是會壓制你的 AQo 也從 3.51 組增加到 7.88 組。',
-          '把其餘的牌一起算進去，單看 KQs 對 BTN 全下範圍的勝率，兩桌估計是 41.4% 和 43.9%。這個算法沒考慮其他人棄掉哪些牌，卻可以看出 KQs 在第二桌已經很接近跟注門檻。',
-          '對照原解。UTG 開池時，CO 跟注比棄牌少賺 1.685bb。換成 LJ 開池，CO 約 97% 跟，卻只多賺 0.065bb。若對手很少拿 KJs、KTs 擠壓全下，這麼小的優勢很容易消失。'
+          '35bb，UTG 或 LJ 開到 2.2bb，CO 跟，BTN 推。兩盲和開池者都棄牌，CO 補 32.8bb 就能爭 74.7bb，需要約 43.9% 勝率。',
+          'CO 拿 K♠️Q♠️，BTN 推的 KJs、QJs 和 KTs，從 UTG 開池時的 3.09 組增加到 LJ 開池時的 6.38 組。不過會壓制 KQs 的 AQo 也從 3.51 組增加到 7.88 組。',
+          '把所有牌放回來，KQs 對 BTN 全下範圍的勝率估計從 41.4% 到 43.9%，第二桌剛好碰到門檻。這裡沒推算其他人棄掉哪些牌。原解第二桌約 97% 跟，卻只比棄牌多賺 0.065bb。對手少推幾組較弱的同花 K，結果就可能不同。'
         ],range:grid('BTN 推 35bb，先看開池者，再看他棄牌後的 CO','KQs',{
           'UTG 開池':'mid-35-UTG-CO-BTN-jam','UTG 棄，CO':'mid-35-UTG-CO-BTN-jam-F',
           'LJ 開池':'mid-35-LJ-CO-BTN-jam','LJ 棄，CO':'mid-35-LJ-CO-BTN-jam-F'
         },2)},
       {title:'回到 BTN，沿著 QJs、JTs 往下看',explains:['field-squeeze-ato'],
         paragraphs:[
-          'LJ 開到 2.2bb、CO 跟，BTN 拿 JTs，35bb 約四成推。推比平跟少賺 0.001bb，兩種幾乎一樣。40bb 改開到 2.3bb，JTs 就不再推。平跟賺 0.192bb，加到 8.1bb 也有 0.188bb。50bb 推只賺約 0.01bb，平跟卻賺約 0.37bb。',
-          'QJs 不一樣。40bb 推比跟多賺 0.079bb，但加到 8.1bb 比跟少賺 0.173bb。這一手全下才比平跟更賺。換成 KQs，推和平跟都賺 0.891bb，加到 8.1bb 卻只賺 0.669bb。',
-          '兩個尺寸給 CO 的賠率差多少？假設兩盲和 LJ 都棄牌，BTN 加到 8.1bb，CO 補 5.8bb 就能打 21bb 的底池，翻後還有 31.9bb。換成 BTN 直接推，CO 得補 37.7bb，跟注後底池 84.8bb，需要約 44.5% 勝率。前一種雖然只要補進底池的約 28%，但還得看翻後能實現多少 equity。',
-          '固定 40bb，按 LJ 開池、CO 平跟的組合加權，排除和自己以及彼此共用的牌。拿 J♠️T♠️，前面至少一家有 QQ 以上或 AK 的機會約 15.3%。拿 Q♠️J♠️，減到 13.9%。拿 K♠️Q♠️，只剩 10.7%。KQs 擋掉最多強牌，卻只有約 24% 全下。別忘了 KQs 平跟本來就比 QJs 多賺 0.439bb。這裡數的是前兩家已經入池的牌，還不能當成他們跟注全下的範圍。',
-          '再看 35bb 的 Q9s。BTN 約 93% 加到 7.6bb，但只比平跟多賺 0.001bb。QTs 雖然更強，平跟卻已經能賺 0.218bb，比加到 7.6bb 多賺 0.063bb，於是每次平跟。',
-          '40bb，HJ 開、CO 跟，BTN 拿 ATo 有 51% 加到 7.3bb，AJo 則是 55.5%。兩手加注看起來差不多，但 CO 還有 57.5% 的 ATo 先平跟。兩邊一起中 A，AJo 能多向一批 ATo 拿價值。'
+          '固定 LJ 開池、CO 平跟。35bb 的 BTN 拿 JTs 約四成推，推和平跟只差 0.001bb。到 40bb，平跟和加到 8.1bb 都賺約 0.19bb，卻不再推。50bb 推比平跟少賺約 0.36bb。',
+          '回到 40bb。QJs 推比平跟多賺約 0.08bb，加到 8.1bb 卻少賺約 0.17bb。換成 KQs，推和平跟又都賺約 0.89bb。',
+          '同樣拿兩張同花大牌，前兩家至少一家有 QQ 以上或 AK 的機率，拿 JTs 約 15%，QJs 約 14%，KQs 只剩約 11%。KQs 擋得最多，卻只有約 24% 推。原因之一是 KQs 平跟本來就比 QJs 多賺約 0.44bb。',
+          '換成 HJ 開、CO 跟，BTN 拿 ATo 和 AJo 都約一半加到 7.3bb。CO 留在平跟範圍裡的 ATo，兩家一起中 A，你得拿 AJo 才能靠踢腳優勢拿價值。'
         ],range:grid('LJ 開池、CO 平跟，BTN 的 JTs 和 QJs','QJs',{'35bb':'br-d35-LJ-CO-2-C','40bb':'br-d40-LJ-CO-2-C','50bb':'br-d50-LJ-CO-2-C'}),
         chart:gains('40bb，BTN 選擇加到 8.1bb 或全下，比平跟多賺多少？',{
           'JTs 加到 8.1':['br-d40-LJ-CO-2-C','JTs','R8.1','C'],'JTs 全下':['br-d40-LJ-CO-2-C','JTs','RAI','C'],
@@ -295,9 +283,9 @@ export const fieldSqueeze=unit('core-squeeze',[
         },'固定 LJ 開到 2.3bb、CO 平跟。JTs 兩種加注都沒贏過平跟，QJs 則只有直接推更賺。',1)},
       {title:'40bb，QJs 加到 8.1bb 留下哪些牌？',
         paragraphs:[
-          '先假設兩盲都棄牌。BTN 加到 8.1bb，LJ 拿 KQs 每次都繼續，約 38% 還會推回來。如果 LJ 棄牌，CO 拿 KQs 每次都跟。再點 AJs，兩個位置也都不會棄牌。換成 BTN 推 40bb，這兩手在兩個位置卻都棄牌。',
-          'QJs 遇到 KQs、AJs，中 Q 或 J 都可能輸踢腳。加到 8.1bb 留下這些牌，還得考慮反向隱含賠率。直接推能打掉它們。不過也有推不掉的牌。LJ 拿 88 會棄，輪到 CO 的 4.14 組 88 卻全部跟。',
-          '用兩家實際的棄牌範圍再看一次。BTN 拿 KQs 推，比拿 QJs 推還容易讓兩家都棄牌。KQs 卻更少推，因為平跟本來就能賺約 0.89bb，QJs 只有約 0.45bb。'
+          '兩盲都棄牌。BTN 加到 8.1bb，LJ 拿 KQs 從不棄，約 38% 直接推回來。LJ 棄牌後，CO 拿 KQs 每次都跟。他補 5.8bb 就能打 21bb 的底池。換成 BTN 全下，CO 要再補 37.7bb。',
+          '換成全下後，兩家各自面對決定都會棄 KQs 和 AJs。這正是 QJs 想打掉的牌。一起看翻牌，中 Q 可能輸給 KQs，中 J 可能輸給 AJs。但 88 不同，LJ 拿 88 每次都棄，輪到 CO 的 4.14 組 88 卻全部跟。',
+          '拿 KQs 推更容易讓兩家都棄牌，卻不一定要推。因為平跟就已經比 QJs 更賺。'
         ],range:grid('LJ 開到 2.3bb，CO 跟。兩家面對哪個尺寸才會棄掉 KQs？','KQs',{
           'LJ 對 8.1bb':'mid-40-LJ-CO-BTN-raise','LJ 對全下':'mid-40-LJ-CO-BTN-jam',
           'CO 對 8.1bb':'mid-40-LJ-CO-BTN-raise-F','CO 對全下':'mid-40-LJ-CO-BTN-jam-F'
@@ -308,14 +296,14 @@ export const fieldSqueeze=unit('core-squeeze',[
           })]),'依開池、平跟和各自的棄牌頻率加權，排除自己和對手共用的牌，沒有推算先前棄牌者拿走哪些牌。',{after:1,columnColors:['raise','jam']})},
       {title:'同樣約 13% 平跟，還有哪些差別？',explains:['squeeze-cutoff-queen','squeeze-cutoff-blind'],
         paragraphs:[
-          '固定 50bb 和 CO 平跟。UTG、UTG+1、LJ 依序開池，CO 的平跟率都約 12% 到 13%。BTN 拿 QJs，前兩桌都不推，最後一桌卻每次推。',
-          '扣掉 Q♠️J♠️，前兩家至少一家有 QQ 以上或 AK 的機會約從 19% 降到 13%。QJs 對 CO 平跟範圍的 equity 仍然在 46% 到 47%，對開池方卻從約 42% 升到 46%。看 JTo 就能理解其中一個原因。UTG 只有約 6% 開池，UTG+1 約 36%，到 LJ 已經約 89%。後位多開了不少被 QJs 壓制的牌。',
-          '所以只查 CO 跟得多不多，還看不出差異。UTG 開池時 QJs 推只賺約 0.05bb，平跟還有 0.34bb。換成 UTG+1，推能賺 0.31bb，平跟和加到 8.1bb 都賺約 0.37bb。再換成 LJ，推才有約 0.63bb，超過平跟的 0.55bb。',
-          '回到 UTG+1 開、CO 平跟那一桌。BTN 不推 QJs，假如 BTN 棄牌，輪到 SB 拿 QJs 卻約 78% 會推。頻率差很大，SB 推能賺 0.418bb，平跟也有 0.414bb。值得注意的是位置改變之後，全下追上了平跟。兩種打法只差 0.004bb，實戰不需要刻意湊到八成全下。'
+          '50bb，UTG、UTG+1 或 LJ 開，CO 平跟率都約 12% 到 13%。BTN 拿 QJs，前兩桌都不推，最後一桌每次推。',
+          '差別先看開池者。JTo 從 UTG 約 6% 開池，到 LJ 已經約 89%。這些牌都被 QJs 壓制，QJs 對開池範圍的勝率從約 42% 升到 46%，對 CO 的平跟範圍卻一直在 46% 到 47% 之間。',
+          '對 LJ，BTN 推比平跟多賺約 0.08bb。對 UTG+1，推比平跟少賺約 0.06bb。若 BTN 棄牌，換 SB 拿 QJs，雖然約 78% 推，也只比平跟多賺 0.004bb。有沒有位置，會改變放棄平跟的代價。'
         ],chart:figure('squeeze-cutoff-queen',5,'固定 50bb，CO 平跟率接近，但兩家合計遇到強牌的機會仍會隨開池位置改變。'),
         range:grid('固定 50bb，每人都開到 2.3bb。找出 JTo、QTo 和 J8s。','JTo',{UTG:'c50-UTG','UTG+1':'c50-UTG+1',LJ:'c50-LJ'},1)}
     ],
-    rule:'想保留位置，先找平跟範圍內被你壓制的牌。想改推，則看前兩家一起留下多少強牌、後面還有多少人。最後比較同一手牌平跟和推的 EV，suited broadway 的相對強弱會隨兩家範圍改變。'
+    rule:'在 BTN 拿同花大牌，先數平跟能留下多少踢腳比自己弱的牌，再看推能打掉哪些壓制自己的牌。40bb，LJ 開、CO 跟，QJs 推能打掉兩家的 KQs 和 AJs。換成你在 CO，開池者棄牌後，能跟注全下的範圍又跟他不同。'
   },
+  lastCaller,
   ...blindSqueeze
 ]);
