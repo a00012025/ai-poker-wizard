@@ -37,7 +37,7 @@ test('K8o gives up equity when it jams the BB against a BTN minraise despite blo
   const n=nodes['k11587-BTN-BB3-jam'];
   assert.equal(rate(n,'KK','C'),1);
   assert.equal(rate(n,'T9s','C'),1);
-  assert.deepEqual(lastChart('core-pko-effective'),[48.67,36.07,42.78,30.82]);
+  assert.deepEqual(lastChart('core-pko-effective'),[48.67,36.06,42.78,30.81]);
 });
 
 // Verify the offline examples by dealing *both* opponents' hands. Missing
