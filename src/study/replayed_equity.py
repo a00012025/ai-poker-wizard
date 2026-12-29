@@ -8,6 +8,7 @@ from src.study.deals import _verify_total
 _LEAD_50 = ("MTTGeneral", 50.125, "F-F-F-F-F-R2.3-F-C", "7d6c5c9c", "X-R3.35-C", "R2.55")
 _LEAD_20 = ("MTTMRonlyGeneral", 20.125, "F-F-F-F-F-R2-F-C", "7d6c5c9c", "X-R1.8-C", "R4.55")
 _SHOVE_50 = ("MTTGeneral", 50.125, "F-F-F-F-F-R2.3-F-R9.8-C", "7d6c5c9c", "R5.3-C", "RAI")
+_RAISE_80 = ("MTTGeneral", 80.125, "F-F-F-F-R2.3-F-F-C", "As7d2c4h", "X-R2-R7.55-C", "R26.5-RAI")
 # The same nine-high straight flush has a different reported equity and
 # reach for each depth and line. No row is interchangeable with another.
 _STRAIGHT_FLUSH = {
@@ -98,6 +99,12 @@ _REVIEWED = {
         {"BB": 0.566357872, "BTN": 0.433641223},
         {"BB": 0.5663579138932665, "BTN": 0.43364208610673294},
     ),
+    # The source Ad7s equity misses the 161.5bb all-in payoff by
+    # 0.00007333bb. All 807 hands verified with eval7, 149,009 pairs × 44 rivers.
+    _RAISE_80: (
+        {"CO": 0.502597441, "BB": 0.497402437},
+        {"CO": 0.5025974834357582, "BB": 0.497402516564242},
+    ),
 }
 _FIELDS = ("gametype", "depth", "preflop_actions", "board", "flop_actions", "turn_actions")
 
@@ -127,6 +134,10 @@ def replay_reviewed(raw, params, calculate):
     expected = {("BTN", "8c7c"): locked} if locked else {}
     if invalid != expected:
         raise ValueError("Invalid provider equity before replay")
+    if key == _RAISE_80:
+        index, reach = hands["BB"].get("Ad7s", (None, None))
+        if reach != 0.0854025483872 or players[pos.index("BB")]["hand_eqs"][index] != 0.928675771:
+            return raw
 
     result = calculate({
         "board": board,
@@ -151,6 +162,10 @@ def replay_reviewed(raw, params, calculate):
                 raise ValueError("Invalid replay equity")
             if (seat, hand) in invalid and value != 1:
                 raise ValueError("Expected the reviewed straight flush to win every river")
+            if key == _RAISE_80 and seat == "BB" and hand == "Ad7s" and not isclose(
+                value, 0.9286760675167377, abs_tol=1e-12, rel_tol=0
+            ):
+                raise ValueError("The reviewed Ad7s all-in equity no longer reproduces")
             cells[i] = value
             row.append([hand, reach, value])
         rows.append(row)

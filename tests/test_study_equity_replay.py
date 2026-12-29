@@ -329,6 +329,72 @@ def test_turn_bet_replays_only_the_exact_reviewed_straight_flush(
     assert replay_reviewed(raw, params, pytest.fail) is raw
 
 
+def test_80bb_turn_all_in_replays_only_the_reviewed_ad7s_source_and_price():
+    params = dict(
+        gametype="MTTGeneral", depth=80.125, board="As7d2c4h",
+        preflop_actions="F-F-F-F-R2.3-F-F-C", flop_actions="X-R2-R7.55-C",
+        turn_actions="R26.5-RAI",
+    )
+    reported = {"CO": 0.502597441, "BB": 0.497402437}
+    raw = snapshot()
+    raw["game"].update(board=params["board"], active_position="BB", pot="117.850")
+    bb, co = raw["players_info"]
+    co.update(player={"position": "CO"}, total_eq=reported["CO"])
+    co["hand_eqs"][combo_index_for_hand("KsQc")] = 0.5025974560230566
+    bb.update(total_eq=reported["BB"], range=[0.0]*1326, hand_eqs=[None]*1326)
+    locked = combo_index_for_hand("Ad7s")
+    bb["range"][locked], bb["hand_eqs"][locked] = 0.0854025483872, 0.928675771
+    # Compress the other 436 BB hands into five equal weights, retaining the
+    # original 1.961425% joint share of Ad7s. No card overlaps KsQc.
+    for hand in ("2h2d", "2s2d", "3d2d", "4d2d", "5d2d"):
+        i = combo_index_for_hand(hand)
+        bb["range"][i], bb["hand_eqs"][i] = 0.8537408413957073, 0.4887740899894408
+    fold, call = 0.000009149999996793667, 106.33121949999999
+    raw["action_solutions"] = [
+        {"action": {"code": name}, "evs": [0.0]*locked + [ev] + [0.0]*(1325-locked)}
+        for name, ev in (("F", fold), ("C", call))
+    ]
+    original = deepcopy(raw)
+    assert abs(161.5 * bb["hand_eqs"][locked] - 43.65 - (call - fold)) > 0.00006
+
+    # Independent eval7 enumeration of 149,009 compatible pairs × 44 rivers.
+    exact = {"CO": 0.5025974834357582, "BB": 0.497402516564242}
+
+    def counted(query):
+        hands = {h: 0.48877416975981164 for h, _ in query["players"]["BB"]}
+        hands["Ad7s"] = 0.9286760675167377
+        return {
+            "CO": {"equity": exact["CO"], "hands": {"KsQc": exact["CO"]}},
+            "BB": {"equity": exact["BB"], "hands": hands},
+        }
+
+    checked = replay_reviewed(raw, params, counted)
+    result = checked["players_info"][0]
+    assert abs(161.5 * result["hand_eqs"][locked] - 43.65 - (call - fold)) < 0.00006
+    assert result["range"] == bb["range"]
+    assert checked["reportedEquity"] == reported
+    assert checked["action_solutions"] == original["action_solutions"]
+    assert raw == original
+
+    def stale_hand(query):
+        response = counted(query)
+        response["BB"]["hands"]["Ad7s"] = bb["hand_eqs"][locked]
+        return response
+
+    with pytest.raises(ValueError, match="Ad7s"):
+        replay_reviewed(raw, params, stale_hand)
+    for change in ({"turn_actions": "R17.6-RAI"}, {"flop_actions": "X-R2-R7.5-C"}, {"depth": 50.125}):
+        assert replay_reviewed(raw, params | change, pytest.fail) is raw
+    for field in ("range", "hand_eqs"):
+        changed = deepcopy(raw)
+        changed["players_info"][0][field][locked] += 1e-12
+        assert replay_reviewed(changed, params, pytest.fail) is changed
+    for i in (0, 1):
+        changed = deepcopy(raw)
+        changed["players_info"][i]["total_eq"] += 1e-12
+        assert replay_reviewed(changed, params, pytest.fail) is changed
+
+
 def test_a_changed_solver_snapshot_must_be_independently_reviewed_again():
     raw = snapshot()
     raw["players_info"][0]["total_eq"] = 0.53352278

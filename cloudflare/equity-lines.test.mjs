@@ -1,3 +1,4 @@
+import {exampleId} from './study/course/library.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import data from './study/equity.json' with {type:'json'};
@@ -42,8 +43,8 @@ test('limped, isolated and open-raised pots stay separate despite identical acti
   const blinds=choices.matches.filter(m=>m.label.includes('SB')&&m.label.includes('BB'));
   const lines=blinds.map(({id})=>[data[id].depth,data[id].line[0].split('-').slice(6).join('-')]);
   assert.deepEqual(lines.toSorted(),[
-    [30,'C-X'],[30,'C-R3.5-C'],[30,'R3.5-C'],
-    [35,'R3.5-R9-R15-C'],[40,'R3.5-R9-R17-C'],
+    [20,'R3-C'],[30,'C-X'],[30,'C-R3.5-C'],[30,'R3.5-C'],
+    [35,'R3.5-R9-R15-C'],[40,'R3.5-R9-R17-C'],[50,'R3.5-C'],
   ].sort());
   for(const {id,label} of blinds)assert.ok(label.startsWith(data[id].depth+'bb '),label);
   assert.ok(choices.cards.every(b=>b.id.startsWith('limp-')));
@@ -105,7 +106,10 @@ test('Markdown uses the same stable player and shows the before and after number
 test('a lead and a check at the same decision are alternatives, never sequential actions',()=>{
   const root='c30-BB3-7d6c5c';
   const lead=equityTrail(root+'-B','QQ',0);
-  assert.deepEqual(lead.steps.map(s=>s.id),[root,root+'-B']);
+  const jam=root+'-B-vs-RAI';
+  assert.deepEqual(lead.steps.map(s=>s.id),[root,root+'-B',jam]);
+  assert.deepEqual(lead.steps.map(s=>data[s.id].line[1]),['','R4.5','R4.5-RAI']);
+  assert.deepEqual(equityTrail(jam,'QQ',0).steps,lead.steps);
   assert.deepEqual(lead.branches.map(s=>s.id),[root+'-X']);
   const checked=equityTrail(root+'-XB','QQ',0);
   assert.deepEqual(checked.steps.map(s=>s.id),[root,root+'-X',root+'-XB']);
@@ -113,6 +117,7 @@ test('a lead and a check at the same decision are alternatives, never sequential
   assert.deepEqual(equityTrail(root,'QQ',0).steps,checked.steps);
   const doc=studyText('/study/equity/'+root+'-B/QQ/80');
   assert.ok(doc.includes('/'+root+'-X/QQ/80.md'));
+  assert.ok(doc.includes('/'+jam+'/QQ/80.md'));
   assert.ok(!doc.includes('/'+root+'-XB/QQ/80.md'));
 });
 
@@ -171,7 +176,7 @@ test('a board with only a first action cannot provide evidence about the next ra
 
 test('a lesson opens the same decision maker in its chart and the copied matrix',()=>{
   for(const [id,expected] of [['equity-draw','BB'],['equity-middle','BTN'],['equity-four','CO'],['core-three-oop','BB'],['turn-club','SB'],['family-king','BTN']]){
-    const doc=studyText('/study/lesson/'+id);
+    const doc=studyText('/study/lesson/'+exampleId(id));
     assert.ok(doc?.includes(expected+' 矩陣 · 勝率門檻'),id);
   }
 });
@@ -185,7 +190,7 @@ test('each worked example lets a reader follow its exact suits beside the releva
     const at=page.indexOf('data-material="equity"');
     assert.ok(at>page.indexOf('class="passage"')&&at<page.indexOf('class="transfer"'),id);
     assert.equal(at,page.lastIndexOf('data-material="equity"'));
-    assert.ok(studyText('/study/lesson/'+lesson.id).includes('/curve/'+side+'/'+combo+')'),id);
+    assert.ok(studyText('/study/lesson/'+exampleId(lesson.id)).includes('/curve/'+side+'/'+combo+')'),id);
   }
 });
 
