@@ -25,6 +25,8 @@ Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/RE
 4. `cloudflare/jobs.json` 以 UTC 設定排程，對應台北時間每日 05:00 匯入、23:55 同步訓練、週日 21:00 發布週報。用 Telegram getWebhookInfo 檢查網址及待處理數。確認未配對請求回 401，再以自己的已配對裝置驗收訓練、收藏及同步。
 5. **授權限制**。依賴 GTOW 的 Worker 查詢需本人尚未到期的授權。Bot 會在需要時自動換發。若換發失敗，可透過 Extension 同步，或私訊 `/settoken <refresh_token>` 重新綁定。排程遇到授權到期可能無法完成，重新同步後先檢查該次狀態。有效期間遇到 401 不得提早換發。
 
+PR 的 `Deployment tests` 工作流程並行執行 Python 回歸與 Cloudflare 測試。學堂變更會加跑專項測試，也可手動觸發完整工作流程。確認 CI 通過且版本相符後再部署，部署機不重跑測試。若 Hyperdrive 臨時檢查網址回 404，腳本會等候 Cloudflare 路由生效，最多重試約兩分鐘。只有交易隔離與回滾檢查通過才會繼續套用 migration。
+
 ## 本機 GTOW 授權診斷
 
 執行 `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python scripts/refresh_owner_access.py --verify`。腳本只使用 `OWNER_CHAT_ID`，有效授權直接沿用。到期後由既有憑證管理程式在每人交易鎖內換發、寫回並回讀比對。加入 `--verify` 會額外查詢一頁最多一手的 Analyze 清單，只顯示驗證結果。失敗時回傳非零狀態，請重新同步。勿把任何憑證放在命令列或日誌。

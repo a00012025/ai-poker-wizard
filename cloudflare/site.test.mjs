@@ -1,8 +1,9 @@
+import {isAscii} from "node:buffer";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
-import {bundleSite} from "./bundle-site.mjs";
+import {testSite} from "./site-preview.mjs";
 import {articleById,core} from './study/course/library.js';
 const library=Array.from(articleById.values(),entry=>entry.lesson);
 import {matching} from './study/learning.js';
@@ -14,13 +15,12 @@ import {classes,classSize} from './study/hand-classes.js';
 import nodes from './study/data.js';
 import {replay} from './study/notation.js';
 
-const bundle=await bundleSite();
-const {default: site} = await import("data:text/javascript;base64," + bundle.toString("base64"));
+const {site,bytes}=await testSite();
 
 const open = (path, method = "GET") => site.fetch(new Request("https://ai-poker-wizard.app" + path, { method }));
 
-test('the single Worker module keeps the embedded snapshots in one-byte source text',()=>{
-  assert.equal(bundle.some(b=>b>127),false);
+test('the single Worker module keeps the embedded snapshots in one-byte source text',async()=>{
+  assert.ok(isAscii(await bytes()));
 });
 
 test('the study script streams in bounded chunks instead of retaining a second full download',async()=>{

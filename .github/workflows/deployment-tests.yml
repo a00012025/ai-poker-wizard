@@ -1,0 +1,57 @@
+name: Deployment tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deployment-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v6
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.109.1
+      - name: Install Tesseract for hand title recognition
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+      - run: npm ci --prefix cloudflare
+      - run: |
+          docker pull postgres:12
+          docker pull pgvector/pgvector:0.8.0-pg17
+      - run: >-
+          uv run --no-project --python 3.12 --with-requirements requirements-dev.txt
+          python scripts/regression_test.py tests/regression tests/test_hyperdrive.py
+          tests/test_deploy_site.py tests/test_deploy_worker.py
+
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix cloudflare
+      - run: npm test --prefix cloudflare
+      - name: Test study changes (always on manual runs)
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^ HEAD -- \
+            cloudflare/study/ 'cloudflare/study*.js' 'cloudflare/study*.mjs' \
+            cloudflare/bundle-site.mjs cloudflare/browser-programs.mjs 'cloudflare/site*.js' \
+            'cloudflare/site*.mjs'; then
+            npm run test:study --prefix cloudflare
+          fi

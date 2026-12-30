@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deploymentChunks} from './bundle-site.mjs';
+import {bundleSite,deploymentChunks} from './bundle-site.mjs';
 
 test('部署能逐頁輸出大型教材，重組 JSON 後保留字元、檔名和二進位資料',()=>{
   const a='開池\n"同花" ♠️'.repeat(1024),b='BB 全下 \\\n❤️'.repeat(1024);
@@ -12,4 +12,9 @@ test('部署能逐頁輸出大型教材，重組 JSON 後保留字元、檔名�
   assert.ok(Math.max(...chunks.map(s=>s.length))<json.length*.8);
   assert.ok(Buffer.isBuffer(parts['study-boards.bin']));
   assert.deepEqual(JSON.parse([...deploymentChunks({...parts,assets:{}})].join('')).assets,{});
+});
+
+test('preview rejects module names outside the build directory',async()=>{
+  const modules={assets:{},'site.js':'export default {}',['../'+crypto.randomUUID()+'.js']:'export default {}'};
+  await assert.rejects(bundleSite(modules),/Unexpected preview module path/);
 });

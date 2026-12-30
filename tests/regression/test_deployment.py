@@ -64,7 +64,7 @@ def test_deploy_updates_workers_and_legacy_clients_without_local_services(deploy
     assert code == 0
     assert not any(c.startswith("docker") or "x" * 32 in c for c in calls)
     assert "npm ci --prefix cloudflare" in calls
-    assert "npm test --prefix cloudflare" in calls
+    assert not any(c.startswith(("npm test", "npm run test:")) for c in calls)
     assert [c for c in calls if c.startswith("python scripts")] == [
         "python scripts/deploy_worker.py --preflight",
         "python scripts/deploy_worker.py --check-database",
@@ -78,14 +78,14 @@ def test_deploy_updates_workers_and_legacy_clients_without_local_services(deploy
 
 
 @pytest.mark.parametrize("failure", [
-    "scripts/deploy_worker.py --preflight", "test --prefix cloudflare",
+    "scripts/deploy_worker.py --preflight", "ci --prefix cloudflare",
     "scripts/deploy_worker.py --check-database", "db push", "secrets", "functions",
     "-fsS", "scripts/deploy_worker.py",
 ])
 def test_partial_deploy_never_reports_success(deploy, failure):
     code, calls = deploy(fail=failure)
     assert code
-    if failure in ("scripts/deploy_worker.py --preflight", "test --prefix cloudflare",
+    if failure in ("scripts/deploy_worker.py --preflight", "ci --prefix cloudflare",
                    "scripts/deploy_worker.py --check-database"):
         assert "supabase db push" not in calls
     if failure != "scripts/deploy_worker.py":

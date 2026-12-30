@@ -1,5 +1,6 @@
 """Publish the Cloudflare edge without exposing deployment tokens to app containers."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import hmac
@@ -127,7 +128,8 @@ def verify(base, headers, jobs):
         ("GET", mcp + "/.well-known/oauth-protected-resource/mcp", 200, {}),
         ("POST", mcp + "/mcp", 401, {}),
     ]
-    for method, url, expected, options in checks:
+
+    def check(method, url, expected, options):
         label = "Cloudflare schedules" if url.startswith(base) else url
         for attempt in range(5):
             try:
@@ -150,10 +152,12 @@ def verify(base, headers, jobs):
                                        "and matching response") from None
                 time.sleep(3)
             else:
-                print("Verified", label, expected)
-                break
+                return label, expected
 
-
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = [pool.submit(check, *spec) for spec in checks]
+        for result in results:
+            print("Verified", *result.result())
 
 
 def main():
