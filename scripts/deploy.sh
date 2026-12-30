@@ -15,6 +15,10 @@ new_head=$(git rev-parse HEAD)
 if [[ ! -d cloudflare/node_modules || cloudflare/package-lock.json -nt cloudflare/node_modules/.package-lock.json ]]; then
   npm ci --prefix cloudflare
 fi
+# Publish the same site modules exercised by this run. Never reuse another rollout.
+APW_SITE_BUILD_DIR=$(mktemp -d)
+export APW_SITE_BUILD_DIR
+trap 'rm -r -- "$APW_SITE_BUILD_DIR"' EXIT
 npm test --prefix cloudflare
 
 # Run the full study/textbook suite only when explicitly requested or when study/bundle files changed.
