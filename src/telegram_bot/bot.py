@@ -174,7 +174,7 @@ class PokerWizardBot:
         self, update, label, status_msg, refresh_token, t0, user_text, user_id,
         *, image_bytes=None, mime_type=None,
     ):
-        """Send the early solver card and commit chat history only after delivery."""
+        """Send the solver card and commit chat history only after delivery."""
         from src.gtow.token import TokenExpiredError
 
         chat_id = update.effective_chat.id

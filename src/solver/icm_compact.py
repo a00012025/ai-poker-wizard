@@ -75,3 +75,20 @@ def format_icm_compact_context(
     if len(known) < len(positions):
         lines.append("⚠ 原始各位置籌碼不完整，以上為最接近的 solver 配置")
     return lines
+
+
+def telegram_card(summary: str) -> str:
+    """Fit the solver decisions on one card, retaining warnings and EV errors."""
+    lines = []
+    for line in summary.splitlines():
+        if not line or line.startswith("Solver 籌碼："):
+            continue
+        if line.startswith("─── "):
+            lines.append(line.strip("─ ").removeprefix("Preflop — "))
+        elif line.startswith("GTO: ") and lines:
+            lines[-1] += " · " + line.removeprefix("GTO: ")
+        elif line.startswith("→ Hero ") and line.endswith(" ✅"):
+            continue
+        else:
+            lines.append(line)
+    return "\n".join(lines)

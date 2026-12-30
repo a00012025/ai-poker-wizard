@@ -35,6 +35,7 @@ jobs:
           uv run --no-project --python 3.12 --with-requirements requirements-dev.txt
           python scripts/regression_test.py tests/regression tests/test_hyperdrive.py
           tests/test_deploy_site.py tests/test_deploy_worker.py
+      - run: uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python scripts/run_chat_contracts.py
 
   cloudflare:
     runs-on: ubuntu-latest
