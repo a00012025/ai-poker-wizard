@@ -445,3 +445,23 @@ def test_hyperdrive_check_runs_without_republishing_services(rollout, tmp_path, 
     worker.main()
     assert verified == ["db-binding"]
     assert not rollout[0]
+
+
+def test_site_check_can_progress_while_api_is_waiting_and_failure_blocks_webhook(rollout, monkeypatch):
+    from threading import Barrier
+
+    calls, responses = rollout
+    responses["/health"] = (503, {})
+    rendezvous = Barrier(2)
+    send = httpx.Client.send
+
+    def check(client, request, **kwargs):
+        path = request.url.path
+        if path in ("/study", "/health") and path not in calls:
+            rendezvous.wait(timeout=5)
+        return send(client, request, **kwargs)
+
+    monkeypatch.setattr(httpx.Client, "send", check)
+    with pytest.raises(RuntimeError, match="Verification failed.*health"):
+        worker.main()
+    assert "/botfake/setWebhook" not in calls
