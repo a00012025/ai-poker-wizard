@@ -219,8 +219,11 @@ class PokerSession:
         )
 
     async def _send_gto_summary(self, chat_id, hand_id, context, callback, started_at):
-        """A failed early card must not interrupt the coaching reply."""
+        """A failed summary card must not interrupt the coaching reply."""
         summary = context.get("text_compact", context["text"])
+        if context.get("is_icm") and not context.get("no_hero_hand"):
+            from src.solver.icm_compact import telegram_card
+            summary = telegram_card(summary)
         if hand_id:
             summary = f"📋 `{hand_id}`\n\n{summary}"
         try:
@@ -380,7 +383,7 @@ class PokerSession:
         self, chat_id, hand, user_text, *, user_id, refresh_token, status, send_gto_callback,
         usage_acc, started_at, image_bytes=None,
     ) -> str:
-        """Persist a parsed hand, then publish only validated solver and coaching results."""
+        """Finish narration before recording and publishing a new hand."""
         image = image_bytes is not None
         hand = hand_parsing.new_review_hand(hand, user_text, auto=not image)
         try:
@@ -390,15 +393,6 @@ class PokerSession:
         source = "image" if image else "text"
         user_input = user_text or ("[screenshot]" if image else "")
         possible_ft = hand.pop("possible_ft", False) if image else False
-        hand_id = None
-        if self.db:
-            try:
-                hand_id = await self.db.save_hand_returning_id(
-                    chat_id, hand, source_type=source, user_input=user_input[:2000],
-                )
-            except Exception as exc:
-                self._logger.warning("[chat=%s] Failed to save %s hand: %s", chat_id, source, exc)
-
         if image:
             depth = hand.get("effective_bb")
             stack = f"({depth:.0f}bb)" if depth else ""
@@ -416,54 +410,68 @@ class PokerSession:
             )
         except UnsupportedSolutionSize as exc:
             return str(exc)
-        if hand_id:
-            context["hand_id"] = self.last_hand_ids[chat_id] = hand_id
-        prefix = f"📋 `{hand_id}`\n\n" if hand_id else ""
-        result = self._hard_validation_stop_message(context)
-        try:
-            if result:
-                self.hand_contexts.pop(chat_id, None)
-                reply = prefix + result
-            else:
-                await self.extract_deviations(chat_id, hand_id, hand, context)
-                range_only = not image and context.get("no_hero_hand")
-                if send_gto_callback and not range_only:
-                    await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, started_at)
-                if range_only and context.get("is_icm") and not hand.get("streets"):
-                    # Keep the user's seat order and exact stack approximation visible.
-                    result = icm_range.format_icm_range_coach_response(context, context["text"])
-                    context["followup_questions"] = icm_range.build_icm_range_followups(context)
-                else:
-                    if not image:
-                        await status("分析回覆中...")
-                    result = await self.coach_parsed_hand(
-                        chat_id, context,
-                        hand_description=describe_hand(hand) if image else user_text,
-                        user_text=(user_text.strip() or "請分析這手牌") if image else user_text,
-                        source_instruction="用戶上傳了撲克截圖，請使用已解析的穩定手牌資料。" if image else "",
-                        user_id=user_id, usage_acc=usage_acc,
+        stop = self._hard_validation_stop_message(context)
+        range_only = not image and context.get("no_hero_hand")
+
+        async def record(answer):
+            hand_id = None
+            if self.db:
+                try:
+                    hand_id = await self.db.save_hand_returning_id(
+                        chat_id, hand, source_type=source, user_input=user_input[:2000],
                     )
-                reply = prefix + result
-                if possible_ft and hand.get("tournament_type") != "icm":
-                    reply += ("\n\n💡 這看起來可能是決賽桌場景。"
-                              "如果是的話，回覆「決賽桌分析」即可切換到 ICM 模式重新分析。")
-                if warning := (context.get("validation") or {}).get("user_warning"):
-                    reply += f"\n\n{warning}"
-        finally:
-            # A fast coach could previously UPDATE before the snapshot INSERT.
-            # Keep the solver evidence even when narration fails.
+                except Exception as exc:
+                    self._logger.warning("[chat=%s] Failed to save %s hand: %s", chat_id, source, exc)
+            if not stop:
+                await self.extract_deviations(chat_id, hand_id, hand, context)
             if hand_id:
+                context["hand_id"] = self.last_hand_ids[chat_id] = hand_id
                 await self._record(
                     self.db.save_snapshot, hand_id=hand_id, chat_id=chat_id,
                     source_type=source, user_input=user_input[:2000] or None,
                     image_data=image_bytes, parsed_json=hand,
                     gto_text=context.get("text", ""), gto_compact=context.get("text_compact"),
-                    coaching_text=result.removeprefix(prefix) if result else result,
+                    coaching_text=answer,
                 )
+            return hand_id
 
+        # A terminated Worker is redelivered. Do not create an H number or
+        # publish a solver card until the coach can be delivered with it.
+        if stop:
+            self.hand_contexts.pop(chat_id, None)
+            result = stop
+        elif range_only and context.get("is_icm") and not hand.get("streets"):
+            result = icm_range.format_icm_range_coach_response(context, context["text"])
+            context["followup_questions"] = icm_range.build_icm_range_followups(context)
+        else:
+            if not image:
+                await status("分析回覆中...")
+            try:
+                result = await self.coach_parsed_hand(
+                    chat_id, context,
+                    hand_description=describe_hand(hand) if image else user_text,
+                    user_text=(user_text.strip() or "請分析這手牌") if image else user_text,
+                    source_instruction="用戶上傳了撲克截圖，請使用已解析的穩定手牌資料。" if image else "",
+                    user_id=user_id, usage_acc=usage_acc,
+                )
+            except Exception:
+                # Keep solver evidence for handled narration failures.
+                await record(None)
+                raise
+
+        hand_id = await record(result)
         await self._save_usage(
             chat_id, "image_analysis" if image else "hand_analysis", "openai", usage_acc, started_at,
         )
+        if send_gto_callback and not stop and not range_only:
+            await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, started_at)
+        reply = f"📋 `{hand_id}`\n\n{result}" if hand_id else result
+        if not stop:
+            if possible_ft and hand.get("tournament_type") != "icm":
+                reply += ("\n\n💡 這看起來可能是決賽桌場景。"
+                          "如果是的話，回覆「決賽桌分析」即可切換到 ICM 模式重新分析。")
+            if warning := (context.get("validation") or {}).get("user_warning"):
+                reply += f"\n\n{warning}"
         return reply
 
     async def _parse_hand_from_image(

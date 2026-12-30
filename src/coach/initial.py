@@ -1,6 +1,7 @@
 """Coach a solved hand with optional MCP queries."""
 
 import json
+import re
 from functools import partial
 
 from src.coach import context as coach_context, video
@@ -12,17 +13,38 @@ from src.coach.mcp_menu import CoachMenu
 from src.post_session.eligibility import FINISH_HAND, in_play
 
 
+def _solved_icm_note(context, question):
+    """A plain preflop note needs no second catalogue search in the Worker."""
+    from src.live.shorthand import parse_simple_preflop_block
+
+    hand = context.get("original_hand") or context.get("hand") or {}
+    spots = context.get("hero_spots") or []
+    solutions = context.get("solutions") or []
+    if (not context.get("is_icm") or not spots or hand.get("streets")
+            or len(solutions) != len(spots) or not all(solutions)):
+        return False
+    # The shorthand parser tolerates trailing annotations. Keep explicit
+    # questions, research and personal lookups on the tool-enabled path.
+    if re.search(r"[?？\u4e00-\u9fff]|\b(?:compare|pressure|premium|risk|factor|range|ev|why|what|how|"
+                 r"show|find|check|chart|lookup|search|history|ledger|stats)\b", question, re.I):
+        return False
+    note = parse_simple_preflop_block(question)
+    return bool(note and note["hero_hand"] == hand.get("hero_hand")
+                and note["preflop_actions"] == hand.get("preflop_actions"))
+
+
 async def _generate_answer(
     session, prompt: str, system: str, usage_acc: dict | None = None,
     *, user_id: int | None, hand_context: dict, question: str = "", chat_id: int | None = None,
+    use_tools: bool = True,
 ) -> str:
     """Let the coach choose solver and requested personal evidence for this hand."""
     from src.coach.session_tools import coach_mcp, execute_coach_tool, initial_record_tools
 
     mcp = coach_mcp(session, chat_id=chat_id)
-    tools = await mcp.coach_tools(user_id) if user_id and mcp else []
+    tools = await mcp.coach_tools(user_id) if use_tools and user_id and mcp else []
     records = []
-    if hand_context.get("hand") and not hand_context.get("no_hero_hand"):
+    if use_tools and hand_context.get("hand") and not hand_context.get("no_hero_hand"):
         records = initial_record_tools(session, chat_id, user_id, question)
     menu = CoachMenu(tools, question, session=records)
     request = {"input": prompt}
@@ -109,9 +131,13 @@ async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user
     if mode == "example":
         narrator_system += video.GUIDANCE
         coaching_prompt += video.lesson_evidence(lesson, user_text, comparison=True)
+    cached = played and not lesson and _solved_icm_note(context, user_text)
+    if cached:
+        narrator_system += "\n本手決策已查齊。依現有解說明實戰與近似尺寸，未查證的風險溢價或其他解樹不要推測。"
+        coaching_prompt += "\n" + (context.get("text_compact") or "")
     raw = await _generate_answer(
         session, coaching_prompt, narrator_system, usage_acc,
-        user_id=user_id, hand_context=context, question=user_text, chat_id=chat_id,
+        user_id=user_id, hand_context=context, question=user_text, chat_id=chat_id, use_tools=not cached,
     )
     answer, questions = extract_followups(display_exact_cards(_normalize_terms(raw)))
     answer, reference = await video.finish_reply(
