@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from src.coach.worker_openai import Responses
 from src.gtow.api import API_BASE, scoped_provider
 from src.gtow.worker import SolverResponse
+from src.provider_errors import LLMAPIUnavailableError
+from src.telegram_bot.markup import BadRequest, TelegramRateLimitError
 from src.worker_timings import measured, span
 
 _HANDS = API_BASE + "/v4/hand-history/hands/"
@@ -49,6 +51,29 @@ def _upload(method, body):
     return {"Content-Type": "multipart/form-data; boundary=" + boundary}, b"".join(parts)
 
 
+async def _retry_delay(result, telegram, attempt):
+    try:
+        data = json.loads(await result.text())
+    except ValueError:
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    error = data.get("error")
+    if not telegram and isinstance(error, dict) and "insufficient_quota" in (
+        error.get("code"), error.get("type")
+    ):
+        raise LLMAPIUnavailableError("OpenAI quota exhausted")
+
+    headers = getattr(result, "headers", {})
+    delay = headers.get("retry-after") or headers.get("Retry-After")
+    params = data.get("parameters")
+    if telegram and isinstance(params, dict):
+        delay = params.get("retry_after", delay)
+    try:
+        return max(2**attempt, float(delay)) if delay is not None else 2**attempt
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
 class Services:
     def __init__(self, fetch, env):
         self.fetch = fetch
@@ -60,9 +85,21 @@ class Services:
             headers = {**headers, "Content-Type": "application/json"}
             body = json.dumps(body, allow_nan=False) if body is not None else None
         options = {} if body is None else {"body": body}
-        result = await self.fetch(url, headers=headers, method=method, redirect="manual", **options)
-        if result.status == 400 and url.startswith("https://api.telegram.org/bot"):
-            from src.telegram_bot.markup import BadRequest
+        telegram = url.startswith("https://api.telegram.org/bot")
+        # Keep Telegram retries inside its 20-second timeout, including network I/O.
+        remaining = 15 if telegram else 60
+        for attempt in range(3):
+            result = await self.fetch(url, headers=headers, method=method, redirect="manual", **options)
+            if result.status != 429:
+                break
+            delay = await _retry_delay(result, telegram, attempt)
+            if attempt == 2 or delay is None or delay > remaining:
+                if telegram:
+                    raise TelegramRateLimitError("Telegram 傳送頻率受限，請稍後再試。")
+                raise LLMAPIUnavailableError("OpenAI rate limited")
+            remaining -= delay
+            await asyncio.sleep(delay)
+        if result.status == 400 and telegram:
             try:
                 reason = json.loads(await result.text())["description"].lower()
             except (ValueError, KeyError, TypeError, AttributeError):
