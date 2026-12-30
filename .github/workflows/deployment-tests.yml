@@ -23,6 +23,10 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.109.1
+      - name: Install Tesseract for hand title recognition
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
       - run: npm ci --prefix cloudflare
       - run: |
           docker pull postgres:12
