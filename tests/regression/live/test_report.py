@@ -297,3 +297,19 @@ def test_hand_2_ato_snapped_river_is_review_only_and_preserves_other_errors(othe
     river = next(line for line in html.splitlines() if "river" in line)
     assert all(part in river for part in ("≈", "BET 3bb", "6bb", "Check", "100%", "估算", "0.43bb", "不計分"))
     assert json.dumps(result) == original
+
+
+def test_saved_preflop_line_recovers_played_four_bet():
+    result = _mk_result(1)
+    entry = result["hands"][0]
+    entry["hand_row"]["parsed_json"] = {
+        "hero_position": "UTG+1", "players_at_table": 8,
+        "preflop_actions": "F-R2-F-F-F-R6.5-F-F-R14-AI45-F",
+    }
+    entry["decisions"] = [
+        _decision("preflop", "R2", "RAISE 2bb", "R2", None, 0, 1),
+        _decision("preflop", "R12", "RAISE 12bb", "F", "Fold", .5, 1, idx=1),
+    ]
+    report = render_session_page(result)[0]
+    assert "RAISE 2bb → RAISE 14bb" in report
+    assert "RAISE 12bb" not in report

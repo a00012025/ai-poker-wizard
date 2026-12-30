@@ -225,7 +225,8 @@ def test_second_decision_after_intervening_fold_or_fourbet(
     }, emit_ungraded=True)[1]
 
     assert prefix in calls
-    assert second["spot"] == "facing 3bet/4bet" and second["hero_action"] == action
+    assert second["spot"] == ("facing 4bet" if hu_prefix else "facing 3bet")
+    assert second["hero_action"] == action
     if hu_prefix:
         assert hu_prefix in calls and second["approximation"] == "cold_callers_folded_hu"
     else:

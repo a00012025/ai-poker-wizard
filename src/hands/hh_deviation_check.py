@@ -68,9 +68,12 @@ def _cold_caller_reduced_prefix(prefix_parts: list[str], num_players: int,
     return _normalized_prefix(collapsed, gametype, depth, stacks)
 
 
-def _normalized_prefix(parts, gametype, depth, stacks=""):
+def _normalized_prefix(parts, gametype, depth, stacks="", resolved=None):
     normalized = []
-    for code in parts:
+    for i, code in enumerate(parts):
+        if resolved and i in resolved:
+            normalized.append(resolved[i])
+            continue
         normalized.append(_normalize_preflop_action(
             code, gametype, depth, "-".join(normalized), stacks,
         ))
@@ -308,8 +311,12 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     pf_depth = icm.get("depth") or depth
     stacks = icm.get("stacks") or tree.stacks
 
+    # Reuse sizes from the opened solutions throughout the same tree.
+    resolved = {}
+
     def preflop_decision(raw, native, padded, *, continuation=False):
-        prefix = _normalized_prefix(native if icm else padded, mode, pf_depth, stacks)
+        line = native if icm else padded
+        prefix = _normalized_prefix(line, mode, pf_depth, stacks, resolved)
         params = dict(gametype=mode, depth=pf_depth, stacks=stacks, preflop_actions=prefix)
         taken = _normalize_preflop_action(raw, mode, pf_depth, prefix, stacks)
         solution = _solution(params)
@@ -341,24 +348,26 @@ def check_hand(hand: dict, icm_params: dict | None = None,
             taken = _match_allin_from_solution(raw, taken, solution)
             if raw.startswith("R") and raw != "R":
                 taken = _match_raise_from_solution(taken, solution, raw[1:])
-        spot = "facing 3bet/4bet" if continuation else "open/first action"
+        spot = "open/first action"
+        if continuation:
+            raises = sum(token.startswith(("R", "AI")) for token in native)
+            spot = f"facing {raises + 1}bet"
         record(solution, taken, params, "preflop", spot, approximation)
-        # Only reuse actions on the same tree when replaying the postflop path.
-        return taken if solution and not icm else None
+        if solution and params["gametype"] == mode and not approximation:
+            resolved[len(line)] = taken
 
-    hero_pf_action = preflop_decision(parts[hero_idx], parts[:hero_idx], pf_parts_8[:hero_idx_8])
-    hero_cont_solution_code = None
-    continuation_idx = next(
-        (i for i, actor, _ in continuation_turns(parts, num_players, skip_shoves=True)
-         if actor == hero_idx and i < len(parts)), None,
-    )
-    if continuation_idx is not None:
-        intervening = parts[hero_idx + 1:continuation_idx]
-        if parts[continuation_idx] and any(code.startswith(("R", "AI")) for code in intervening):
-            hero_cont_solution_code = preflop_decision(
-                parts[continuation_idx], parts[:continuation_idx],
-                pf_parts_8[:8] + parts[num_players:continuation_idx], continuation=True,
+    preflop_decision(parts[hero_idx], parts[:hero_idx], pf_parts_8[:hero_idx_8])
+    previous = hero_idx
+    for index, actor, _ in continuation_turns(parts, num_players, skip_shoves=True):
+        if actor != hero_idx or index == len(parts):
+            continue
+        intervening = parts[previous + 1:index]
+        if parts[index] and any(code.startswith(("R", "AI")) for code in intervening):
+            preflop_decision(
+                parts[index], parts[:index], pf_parts_8[:8] + parts[num_players:index],
+                continuation=True,
             )
+        previous = index
 
     # ── Postflop streets ──
     if not streets:
@@ -368,11 +377,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     all_norm = []
     for i, code in enumerate(pf_parts_8):
         so_far = "-".join(all_norm)
-        if i == hero_idx_8 and hero_pf_action:
-            all_norm.append(hero_pf_action)
-            continue
-        if hero_cont_solution_code and i == 8 + continuation_idx - num_players:
-            all_norm.append(hero_cont_solution_code)
+        if not icm and i in resolved:
+            all_norm.append(resolved[i])
             continue
         if i >= 8 and code == "C":
             try:

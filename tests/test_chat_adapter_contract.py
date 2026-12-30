@@ -605,3 +605,25 @@ def test_using_a_followup_only_removes_actions_and_keeps_the_reference():
     _, click = _followup(AsyncMock(return_value="回答"), remove=remove, markup=markup)
     asyncio.run(click())
     assert remove.await_args.kwargs["reply_markup"] == {"inline_keyboard": [[button]]}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("explicit", [False, True])
+def test_single_hand_requires_inline_live_command_even_after_live_prompt(chat, explicit):
+    bot, update, _ = chat
+    update.effective_user.id = 42
+    update.message.thread = None
+    bot._live_pending.add(42)
+    bot.session_manager.send_message = AsyncMock(return_value="answer")
+    hand = ("icm near bubble hero +1 has 37bb btn has 45bb. "
+            "hero +1 r2 AQo btn r6.5 hero r14 btn all in hero fold")
+    update.message.text = ("/live " if explicit else "") + hand
+    if explicit:
+        asyncio.run(bot.command_handlers()["live"](update, SimpleNamespace()))
+        assert bot.live_job["blocks"] == [hand]
+        bot.session_manager.send_message.assert_not_awaited()
+    else:
+        asyncio.run(bot.handle_message(update, SimpleNamespace()))
+        assert not getattr(bot, "live_job", None)
+        assert bot.session_manager.send_message.await_args.args == (42, hand)
+    assert 42 not in bot._live_pending
