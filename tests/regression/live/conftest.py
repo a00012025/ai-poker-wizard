@@ -15,6 +15,7 @@ def live_bot(monkeypatch):
 
     bot = object.__new__(PokerWizardBot)
     bot.log = logging.getLogger(__name__)
+    bot._live_pending = set()
     bot.db = SimpleNamespace(pool=SimpleNamespace(acquire=Mock(side_effect=lambda: nullcontext(object()))))
     bot._user_label = lambda _: "owner"
     bot._get_user_refresh_token = AsyncMock(return_value="scoped")

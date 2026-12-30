@@ -33,6 +33,10 @@ def _preflop_omitted_response_prefix(pf_parts, num_players, hero_idx):
     return None
 
 
+def _continuation_label(raises):
+    return f"Facing {len(raises) + 1}-bet" if len(raises) >= 2 else "Continuation"
+
+
 def preflop_continuations(
     pf_parts, num_players, hero_idx, solver_hero_pos, display_hero_pos, gametype, depth, solver_stacks,
 ):
@@ -49,9 +53,7 @@ def preflop_continuations(
         if actor == hero_idx:
             prefix = pf_parts[:index]
             raises = [i for i, token in enumerate(prefix) if token.startswith(("R", "AI"))]
-            label = "Continuation"
-            if len(raises) >= 2:
-                label = "Facing 4-bet" if len(raises) >= 3 else "Facing 3-bet"
+            label = _continuation_label(raises)
 
             # Keep the real line first. Retry without cold callers only if unavailable.
             fallback = None
@@ -74,7 +76,7 @@ def preflop_continuations(
     prefix = _preflop_omitted_response_prefix(pf_parts, num_players, hero_idx)
     raises = [i for i, token in enumerate(pf_parts) if token.startswith(("R", "AI"))]
     if prefix and raises and raises[-1] > hero_idx:
-        label = "Facing 4-bet" if len(raises) >= 3 else "Facing 3-bet"
+        label = _continuation_label(raises)
         if is_all_in(pf_parts[raises[-1]]):
             label = "Facing all-in"
         spots.append({

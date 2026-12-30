@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 from src.hands.parsing import new_review_hand
 from src.hands.description import describe_hand
+from src.live.shorthand import split_batch
 
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 from src.post_session.eligibility import FINISH_HAND, in_play
@@ -52,7 +53,7 @@ class PokerWizardBot:
         self.db = db
         self.log = logging.getLogger("worker.telegram")
         self.admin_chat_id = None
-        # chats whose NEXT text message is a /live hand batch
+        # Chats awaiting a multi-hand batch after a bare /live command.
         self._live_pending: set[int] = set()
         # chats whose NEXT text message replaces one hand in a live session:
         # chat_id -> (owner_user_id, session_id, hand_idx)
@@ -141,12 +142,13 @@ class PokerWizardBot:
             )
             return
 
-        # /live capture mode: this message is the live-hand batch
         if chat_id in self._live_pending and chat_id == user_id:
-            await self._touch_user(update)
             self._live_pending.discard(chat_id)
-            await self._process_live_batch(update, user_text)
-            return
+            blocks = split_batch(user_text)
+            if len(blocks) > 1:
+                await self._touch_user(update)
+                await self._process_live_batch(update, user_text, blocks)
+                return
 
         async with _alongside_reply(self._record_message(update, "text")):
             # Check if user is referencing a hand from uploaded HH

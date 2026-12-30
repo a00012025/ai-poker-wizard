@@ -73,7 +73,7 @@ uv run --no-project --python 3.12 --with-requirements requirements-dev.txt pytho
 - `spans` 和 `python_spans` 每筆依序是步驟名、相對該 Worker 入口的起始毫秒數、耗時毫秒數。並行和巢狀區間不可直接加總。比較 `dispatch` 或 `chat` 與 Python `total` 的差距，並分開看資料庫、Telegram、GTOW、OpenAI。最多留 64 個入口步驟和 40 個 Python 步驟。
 - 只記固定類別和時間。勿開自動 HTTP 追蹤，Telegram 網址含憑證。勿將訊息原文、按鈕參數、手牌、使用者身分或供應商例外加入記錄。
 
-私訊的 `/live` 提示、場次列表、固定選單、排程查詢與切換、課表瀏覽及練習佇列由 TypeScript 處理。直接回覆時，去重、讀取或修改資料及完成紀錄合併為一次 SQL 往返。`/live` 只設定 `telegram_sessions.live_pending`，下一則手牌成功交給評分流程後才消耗此旗標。`/clear` 需讀取並清除壓縮的對話，保留待匯入或重傳的狀態。佇列重試會等 Bot API 傳送成功，再寫入待匯入旗標或排程設定。
+私訊的 `/live` 提示、場次列表、固定選單、排程查詢與切換、課表瀏覽及練習佇列由 TypeScript 處理。直接回覆時，去重、讀取或修改資料及完成紀錄合併為一次 SQL 往返。`/live` 只設定 `telegram_sessions.live_pending`，下一則一般文字成功處理後消耗此旗標。只有多手批次會進入線下評分，單手走教練模式。單手入帳需將 `/live` 和手牌放在同一則訊息。`/clear` 需讀取並清除壓縮的對話，保留待匯入或重傳的狀態。佇列重試會等 Bot API 傳送成功，再寫入待匯入旗標或排程設定。
 
 新增導覽選單時，將指令、按鈕和佇列重試放在 `cloudflare/telegram.ts` 與 `telegram_menus.ts`。部署會以 `getMe` 確認 Bot 名稱，公開入口和私有 Worker 共用 `BOT_USERNAME`。改名後需重新部署。只有需要 Python 的更新才建立該次專用的處理器。跨訊息的手牌、等待狀態和聊天室互斥均依賴資料庫。
 

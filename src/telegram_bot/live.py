@@ -5,6 +5,7 @@ from functools import partial
 
 from src.gtow.api import run_with_user_token
 from src.hands.description import describe_hand
+from src.live.shorthand import split_batch
 from src.post_session.eligibility import FINISH_HAND, in_play
 
 from .commands import SYNC_PROMPT
@@ -26,19 +27,18 @@ async def live_command(bot, update, context):
     bot.log.info(f"[{bot._user_label(update)}] /live")
     parts = (update.message.text or "").split(None, 1)
     if len(parts) == 2:
-        await bot._process_live_batch(update, parts[1])
+        bot._live_pending.discard(update.effective_chat.id)
+        await bot._process_live_batch(update, parts[1], split_batch(parts[1]))
 
 
-async def _process_live_batch(bot, update, text: str):
+async def _process_live_batch(bot, update, text: str, blocks: list[str]):
     """Stage a durable job for the Worker to grade after webhook admission."""
     from datetime import datetime, timezone
 
     from src.live.flow import hand_id_for
-    from src.live.shorthand import split_batch
 
     if in_play(text):
         return await update.message.reply_text(FINISH_HAND)
-    blocks = split_batch(text)
     n = len(blocks)
     if n == 0:
         await update.message.reply_text(

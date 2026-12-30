@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from src.gtow.solution_url import has_assumed_open
 from src.ledger.action_bias import LOSSY_MIN_BB
+from src.live.decisions import _recorded_size
 from src.live.shorthand import _fmt_bb
 from src.solver.strategy import normalize_hand_name
 
@@ -30,7 +31,7 @@ def severity(ev_loss) -> str:
 
 def _display_taken_label(dev: dict, spot: dict) -> str | None:
     """Show the actual amount even when the solver used a nearby size bucket."""
-    return _replace_display_bb(dev.get("hero_action_label"), spot.get("hero_size"))
+    return _replace_display_bb(dev.get("hero_action_label"), _recorded_size(spot))
 
 
 def _replace_display_bb(label: str | None, requested) -> str | None:
@@ -58,9 +59,9 @@ def _persisted_actual_sizes(hand: dict) -> dict[tuple[str, int], float]:
     try:
         from src.ledger.spot_taxonomy import walk_spots_from_parsed
         return {
-            (spot["street"], int(spot["decision_idx"])): float(spot["hero_size"])
+            (spot["street"], int(spot["decision_idx"])): size
             for spot in walk_spots_from_parsed(hand)
-            if spot.get("hero_size") is not None
+            if (size := _recorded_size(spot)) is not None
         }
     except Exception:
         log.debug("failed to recover persisted live action sizes", exc_info=True)
@@ -235,11 +236,6 @@ def _page(hands: list, page: int, per_page: int) -> tuple[int, int, list]:
     return page, pages, hands[page * per_page:(page + 1) * per_page]
 
 
-def _played_action(decision: dict) -> str | None:
-    code = decision.get("taken")
-    return decision.get("taken_label") or {"F": "Fold", "C": "Call", "X": "Check"}.get(code, code)
-
-
 def _ungraded_line(first: dict) -> str:
     reason = first.get("ungraded_reason")
     if reason in {"no_ev", "off_tree_action"}:
@@ -285,14 +281,26 @@ def _report_lines(h: dict) -> list[str]:
         lines.append(
             "　ℹ️ 翻後簡化："
             f"{escape(h['multiway_projection'].get('label') or '?')}")
+    actual_sizes = None
+
+    def played_action(decision):
+        nonlocal actual_sizes
+        code = decision.get("taken")
+        label = decision.get("taken_label")
+        if not label:
+            return {"F": "Fold", "C": "Call", "X": "Check"}.get(code, code)
+        if actual_sizes is None:
+            actual_sizes = _persisted_actual_sizes(parsed)
+        key = (decision["street"], int(decision.get("idx") or 0))
+        return _replace_display_bb(label, actual_sizes.get(key))
+
     preflop_decisions = [d for d in h["decisions"] if d["street"] == "preflop"]
     if len(preflop_decisions) > 1:
         # Show the played line even when a later node cannot be graded.
         # A deviation-only report otherwise looks like Call replaced Fold.
-        actions = [_played_action(d) or "?" for d in preflop_decisions]
+        actions = [played_action(d) or "?" for d in preflop_decisions]
         lines.append(f"　preflop 實際動作：{escape(' → '.join(actions))}")
     offrange = [d for d in h["decisions"] if d.get("ungraded_reason") == "offrange"]
-    actual_sizes = None
     for d in h["decisions"]:
         if d["ev_loss"] is None or d["discarded"]:
             continue
@@ -306,12 +314,7 @@ def _report_lines(h: dict) -> list[str]:
             if d.get("depth_escalated")
             else "（保留一位 caller 近似）" if d.get("one_caller_approx") else ""
         )
-        if actual_sizes is None:
-            actual_sizes = _persisted_actual_sizes(parsed)
-        taken_label = _replace_display_bb(
-            d.get("taken_label"),
-            actual_sizes.get((d.get("street"), int(d.get("idx") or 0))))
-        taken = escape(taken_label or d["taken"] or "?")
+        taken = escape(played_action(d) or "?")
         if d["severity"] == "≈":
             size = f"，solver 用 {d['solver_size']}bb" if d.get("solver_size") else ""
             lines.append(
@@ -333,7 +336,7 @@ def _report_lines(h: dict) -> list[str]:
         lines.append(f"　❓ {first['street']} 起未評分：偏離 GTO 建議後，"
                  f"你的牌已在該線範圍外")
         for decision in offrange:
-            if taken := _played_action(decision):
+            if taken := played_action(decision):
                 lines.append(f"　實際 {decision['street']} 動作 #{int(decision.get('idx') or 0) + 1}："
                          f"{escape(str(taken))}（未評分）")
         if any(d.get("depth_escalation_failed") for d in offrange):
@@ -382,7 +385,7 @@ def render_session_page(result: dict, page: int = 0,
 
     if result.get("queue"):
         L.append(f"📥 已加入練習佇列 {len(result['queue'])} 條行動線（/queue 查看）")
-    L.append("⚠️ chipEV 近似（現場賽段未知）；limp 節點不評分。要更正某手：點該手的 🔁 重傳。")
+    L.append("⚠️ 未指定賽段時以 chipEV 近似。limp 節點不評分。要更正某手：點該手的 🔁 重傳。")
     return "\n".join(L), page > 0, page < pages - 1
 
 

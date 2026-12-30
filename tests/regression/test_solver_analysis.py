@@ -380,3 +380,13 @@ def test_opponent_node_cannot_grade_hero(monkeypatch):
                           street("Js6h5s", ("BB", "X"), ("CO", "X")), hero_hand="AcJh"))
     assert result["hero_spots"][-1]["street"] == "flop"
     assert result["solutions"][-1] is None
+
+
+def test_open_four_bet_fold_faces_five_bet():
+    from src.solver.preflop import preflop_continuations
+
+    spots, _ = preflop_continuations(
+        "F-R2-F-F-F-R6.5-F-F-R14-AI45-F".split("-"), 8, 1,
+        "UTG+1", "UTG+1", "MTTGeneral", 37, None,
+    )
+    assert "Facing 5-bet" in spots[-1]["header"]

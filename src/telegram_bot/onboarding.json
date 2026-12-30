@@ -1,6 +1,6 @@
 {
   "training": "本輪課表、訓練計畫與歷輪統計",
-  "live": "貼上現場手牌（下一則訊息）。每手以「Eff <有效籌碼>」開頭，一則訊息可貼多手；街與街換行，例如：\n\nEff 25bb co raise hero bb call As2s\nAhQhJh x b1.2 c\n2h x b1.5 f",
+  "live": "單手入帳請在同一則訊息加上 /live，否則會進入單手教練模式。多手可直接貼在下一則訊息，每手以 Eff 開頭，街與街換行。\n\n單手入帳範例\n/live Eff 25bb co raise hero bb call As2s\nAhQhJh x b1.2 c\n2h x b1.5 f",
   "clear": "🔄 對話紀錄已清除，開始新的對話！",
   "drill_usage": "請傳 /drill 加 GTOW shared-hand 連結或 hand ID。",
   "guide": "先連結自己的 GTO Wizard（GTOW）帳號\n\n① 使用電腦版 Chrome 116 以上，前往 Chrome 線上應用程式商店安裝 AI Poker Wizard。\nhttps://chromewebstore.google.com/detail/ai-poker-wizard/aacckacipmcdnfnoejembkeneabeaeof\n\n② 在這裡傳 /pair，5 分鐘內把 12 碼貼到 Chrome 工具列的 AI Poker Wizard，按「配對並自動同步」。\n\n③ 登入自己的 GTOW，打開「帳號與同步」確認最後同步時間。已配對但授權過期，請在 GTOW 分頁重新同步。\n\n首次同步會開啟每日匯入、訓練同步與週報。可用 /schedule off 關閉。",

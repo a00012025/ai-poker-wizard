@@ -327,3 +327,57 @@ def test_compact_hero_stack_precedes_later_opponent_amount():
     parsed = parse_block(_HAND_14.replace("has 30bb", "30bb"))
     assert parsed["effective_bb"] == 30
     assert parsed["player_stacks"][4:] == [30, None, None, 10]
+
+
+@pytest.mark.integration
+def test_bubble_four_bet_fold_grades_shove_and_reports_played_size(monkeypatch):
+    raw = ("icm near bubble hero +1 has 37bb btn has 45bb. "
+           "hero +1 r2 AQo btn r6.5 hero r14 btn all in hero fold")
+    mode = "MTTGeneral_ICM8m1000PTBUBBLE152PT"
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [{
+        "name": mode, "players": 8,
+        "info": {"tournament_phase": "BUBBLELATE", "tournament_players": 1000, "players_remaining": 152},
+        "game_modes": [{"depth": "30.125", "info": {"avg_stack": 30},
+                        "stacks": [f"{v}.125" for v in (30, 37, 30, 30, 30, 45, 30, 30)]}],
+    }])
+    prefix = "F-R2-F-F-F-R6-F-F"
+    final = prefix + "-R12-RAI"
+
+    def raise_action(size):
+        return {"code": f"R{size}", "betsize": size, "allin": False, "display_name": "RAISE"}
+
+    def next_actions(preflop_actions, **kw):
+        menu = {
+            "F": raise_action(2), "F-R2-F-F-F": raise_action(6), prefix: raise_action(13),
+            prefix + "-R12": {"code": "RAI", "betsize": 45, "allin": True},
+        }
+        return {"next_actions": {"available_actions": [{"action": menu[preflop_actions]}]}}
+
+    def solution(preflop_actions, gametype, **kw):
+        if gametype != mode:
+            return None
+        action = {"F": raise_action(2), prefix: raise_action(12), final: {"code": "F"}}[preflop_actions]
+        return {
+            "players_info": [{"player": {"position": "UTG+1"}, "range": [1.] * 169}],
+            "action_solutions": [
+                {"action": action, "strategy": [1.] * 169, "evs": [1.] * 169},
+                {"action": {"code": "C"}, "strategy": [0.] * 169, "evs": [0.] * 169},
+            ],
+        }
+
+    monkeypatch.setattr(checker, "get_next_actions", next_actions)
+    monkeypatch.setattr(checker, "get_spot_solution", solution)
+    monkeypatch.setattr("src.gtow.solution_url.build_last_hero_hand_url", lambda *_: None)
+    batch = live_flow.process_batch(raw)
+    entry, = batch["hands"]
+    parsed = json.loads(entry["hand_row"]["parsed_json"])
+    assert (parsed["players_at_table"], parsed["hero_position"], parsed["hero_hand"]) == (8, "UTG+1", "AQo")
+    assert parsed["player_stacks"] == [None, 37, None, None, None, 45, None, None]
+    assert parsed["preflop_actions"] == "F-R2-F-F-F-R6.5-F-F-R14-AI45-F"
+    rows = entry["dec_rows"]
+    assert [row["solver_action"] for row in rows] == ["R2", "R12", "F"]
+    assert rows[-1]["solver_params"]["preflop_actions"] == final
+    assert batch["totals"]["graded"] == 3
+    report = render_session_page(batch)[0]
+    assert "RAISE 2bb → RAISE 14bb → Fold" in report
+    assert "現場賽段未知" not in report
