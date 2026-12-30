@@ -7,8 +7,9 @@ import {census} from './study/coverage.js';
 import {build} from "esbuild";
 import {browserPrograms} from "./browser-programs.mjs";
 import {createHash} from "node:crypto";
-import {readFile} from "node:fs/promises";
-import {basename} from "node:path";
+import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {basename,join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {gzipSync} from "node:zlib";
 import {pipeline} from 'node:stream/promises';
@@ -165,8 +166,8 @@ export async function bundleSiteModules() {
   };
 }
 
-// Offline previews and browser tests load a single data: URL. Bundle the same
-// public modules in memory, including their dynamic imports.
+// Offline previews and browser tests load one self-contained module. Bundle
+// the same public modules, including their dynamic imports.
 export async function bundleSite(prebuilt){
   const {assets,...modules}=prebuilt??await bundleSiteModules();
   const bounds={},members=[];
@@ -186,17 +187,23 @@ export async function bundleSite(prebuilt){
       return range?new Response(gunzipSync(files.subarray(...range))):new Response(null,{status:404});
     }};
     export default {fetch:request=>worker.fetch(request,{STUDY_PUBLIC})};`;
-  const result=await build({
-    entryPoints:['./preview.js'],bundle:true,format:'esm',target:'es2022',write:false,minify:true,charset:'utf8',
-    external:['node:zlib'],
-    plugins:[{name:'offline-site',setup(ctx){
-      ctx.onResolve({filter:/^\.\//},({path})=>({path:path.slice(2),namespace:'site'}));
-      ctx.onLoad({filter:/.*/,namespace:'site'},({path})=>({
-        contents:modules[path],loader:path.endsWith('.bin')?'binary':path.endsWith('.txt')?'text':'js',
-      }));
-    }}],
-  });
-  return Buffer.from(ascii(result.outputFiles[0].text));
+  // Sending the binary textbook over esbuild's JS plugin pipe takes minutes.
+  // Let the same bundler read the inputs and write its output directly.
+  const dir=await mkdtemp(join(tmpdir(),'apw-preview-'));
+  try {
+    for(const [name,body] of Object.entries(modules)){
+      if(name!==basename(name))throw Error('Unexpected preview module path');
+      await writeFile(join(dir,name),body);
+    }
+    await build({
+      absWorkingDir:dir,entryPoints:['./preview.js'],outfile:'worker.mjs',
+      bundle:true,format:'esm',target:'es2022',minify:true,charset:'utf8',
+      external:['node:zlib'],loader:{'.bin':'binary','.txt':'text'},
+    });
+    return Buffer.from(ascii(await readFile(join(dir,'worker.mjs'),'utf8')));
+  }finally{
+    await rm(dir,{recursive:true,force:true});
+  }
 }
 
 // The local deployment pipe accepts one JSON object. A course can exceed

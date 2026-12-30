@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bundleSite} from './bundle-site.mjs';
+import {testSite} from "./site-preview.mjs";
 import {articleById,core,routeByKey} from './study/course/library.js';
 const library=Array.from(articleById.values(),e=>e.lesson);
 const guides=library.filter(l=>l.guide);
 
-const bundle = await bundleSite();
-const {default: site} = await import('data:text/javascript;base64,' + bundle.toString('base64'));
+const {site}=await testSite();
 const ORIGIN = 'https://ai-poker-wizard.app';
 
 const req = (url, method = 'GET', headers = {}) =>
