@@ -7,38 +7,11 @@ if (( $# )); then
 fi
 
 cd /home/harry/ai-poker-wizard
-prev_head=$(git rev-parse HEAD)
 git pull --ff-only
-new_head=$(git rev-parse HEAD)
 
-# Test before loading production credentials.
+# PR CI runs the offline suites. Install the bundler before loading credentials.
 if [[ ! -d cloudflare/node_modules || cloudflare/package-lock.json -nt cloudflare/node_modules/.package-lock.json ]]; then
   npm ci --prefix cloudflare
-fi
-# Publish the same site modules exercised by this run. Never reuse another rollout.
-APW_SITE_BUILD_DIR=$(mktemp -d)
-export APW_SITE_BUILD_DIR
-trap 'rm -r -- "$APW_SITE_BUILD_DIR"' EXIT
-npm test --prefix cloudflare
-
-# Run the full study/textbook suite only when explicitly requested or when study/bundle files changed.
-run_study="${FULL_TEST:-0}"
-if [[ "$run_study" != "1" && "$prev_head" != "$new_head" ]]; then
-  if ! git diff --quiet "$prev_head" "$new_head" -- \
-    'cloudflare/study/' \
-    'cloudflare/study*.js' \
-    'cloudflare/study*.mjs' \
-    'cloudflare/bundle-site.mjs' \
-    'cloudflare/site.js' \
-    'cloudflare/site-styles.js' \
-    'cloudflare/site-modules.test.mjs'; then
-    run_study=1
-  fi
-fi
-if [[ "$run_study" == "1" ]]; then
-  npm run test:study --prefix cloudflare
-else
-  echo "Skipping study test suite (no study/site bundle changes; set FULL_TEST=1 to force)"
 fi
 
 uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python -m dotenv run -- bash -ec '

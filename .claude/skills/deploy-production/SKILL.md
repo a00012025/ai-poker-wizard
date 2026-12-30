@@ -13,16 +13,15 @@ without printing secrets. Use the same runbook for bindings, maintenance and rol
 ```bash
 git status -sb
 git log -1 --oneline
-uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python scripts/regression_test.py
 ```
 
-Resolve failures, then run the complete deployment.
+Check the merged PR with `gh pr checks <number>` and confirm the tested changes match main. Regression and Cloudflare tests run in the Deployment tests workflow before merge. For a direct main change or a missing result, dispatch that workflow on main and verify the run. Do not repeat these suites on the deployment host. Then deploy.
 
 ```bash
 bash scripts/deploy.sh
 ```
 
-The script fast-forwards main, installs and tests the Cloudflare bundle, and
+The script fast-forwards main, installs Cloudflare dependencies, and
 runs preflight and Hyperdrive checks before `supabase db push`. Add migrations
 via `supabase migration new`.
 Check both the [legacy sync function](../../../docs/GTOW_TOKEN_SYNC_DEPLOY.md)

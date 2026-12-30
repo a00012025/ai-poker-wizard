@@ -25,13 +25,6 @@ def deploy(tmp_path):
 if [[ ${0##*/} == uv ]]; then while [[ $1 != python ]]; do shift || exit 1; done; exec "$@"; fi
 if [[ $1 == -m ]]; then exec "$PYTHON" "$@"; fi
 echo "${0##*/} $*" >> calls
-if [[ "$1" == test && -n "$APW_SITE_BUILD_DIR" ]]; then
-    echo "$APW_SITE_BUILD_DIR" > build-path
-    echo tested > "$APW_SITE_BUILD_DIR/site"
-fi
-if [[ "$*" == scripts/deploy_worker.py && -n "$APW_SITE_BUILD_DIR" ]]; then
-    cp "$APW_SITE_BUILD_DIR/site" published || exit 1
-fi
 if [[ $1 == secrets && $2 == set ]]; then
     grep -Fq "GTOW_SYNC_PEPPER=$GTOW_SYNC_PEPPER" "${!#}" || exit 1
 fi
@@ -71,7 +64,7 @@ def test_deploy_updates_workers_and_legacy_clients_without_local_services(deploy
     assert code == 0
     assert not any(c.startswith("docker") or "x" * 32 in c for c in calls)
     assert "npm ci --prefix cloudflare" in calls
-    assert "npm test --prefix cloudflare" in calls
+    assert not any(c.startswith(("npm test", "npm run test:")) for c in calls)
     assert [c for c in calls if c.startswith("python scripts")] == [
         "python scripts/deploy_worker.py --preflight",
         "python scripts/deploy_worker.py --check-database",
@@ -85,28 +78,15 @@ def test_deploy_updates_workers_and_legacy_clients_without_local_services(deploy
 
 
 @pytest.mark.parametrize("failure", [
-    "scripts/deploy_worker.py --preflight", "test --prefix cloudflare",
+    "scripts/deploy_worker.py --preflight", "ci --prefix cloudflare",
     "scripts/deploy_worker.py --check-database", "db push", "secrets", "functions",
     "-fsS", "scripts/deploy_worker.py",
 ])
 def test_partial_deploy_never_reports_success(deploy, failure):
     code, calls = deploy(fail=failure)
     assert code
-    if failure in ("scripts/deploy_worker.py --preflight", "test --prefix cloudflare",
+    if failure in ("scripts/deploy_worker.py --preflight", "ci --prefix cloudflare",
                    "scripts/deploy_worker.py --check-database"):
         assert "supabase db push" not in calls
     if failure != "scripts/deploy_worker.py":
         assert "python scripts/deploy_worker.py" not in calls
-
-
-@pytest.mark.parametrize("fail", ["", "test --prefix cloudflare", "db push"])
-def test_site_build_is_private_to_one_rollout_and_removed_on_exit(deploy, tmp_path, fail):
-    status, _ = deploy(fail=fail)
-    assert bool(status) == bool(fail)
-    build = Path((tmp_path / "build-path").read_text().strip())
-    assert not build.exists()
-    published = tmp_path / "published"
-    if fail:
-        assert not published.exists()
-    else:
-        assert published.read_text().strip() == "tested"
