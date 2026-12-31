@@ -1,5 +1,7 @@
 """Telegram Bot API payloads and errors."""
 
+MAX_ALBUM_SIZE = 10
+
 
 class TelegramRateLimitError(RuntimeError):
     pass

@@ -9,15 +9,16 @@ from src.coach.worker_openai import Responses
 from src.gtow.api import API_BASE, scoped_provider
 from src.gtow.worker import SolverResponse
 from src.provider_errors import LLMAPIUnavailableError
-from src.telegram_bot.markup import BadRequest, TelegramRateLimitError
+from src.telegram_bot.markup import MAX_ALBUM_SIZE, BadRequest, TelegramRateLimitError
 from src.worker_timings import measured, span
 
 _HANDS = API_BASE + "/v4/hand-history/hands/"
 _DETAIL = re.compile(re.escape(_HANDS) + r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}/")
 _TELEGRAM = {"getFile", "sendChatAction", "answerCallbackQuery", "editMessageReplyMarkup",
              "sendMessage", "editMessageText", "deleteMessage"}
-_UPLOADS = {"sendDocument": ("document", "report.html", "text/html"),
-            "sendPhoto": ("photo", "range.png", "image/png")}
+_SINGLE_UPLOADS = {"sendDocument": ("document", "report.html", "text/html"),
+                   "sendPhoto": ("photo", "range.png", "image/png")}
+_UPLOADS = {*_SINGLE_UPLOADS, "sendMediaGroup"}
 
 
 class _AnalyzeResponse(SolverResponse):
@@ -29,21 +30,36 @@ class _AnalyzeResponse(SolverResponse):
 
 
 def _upload(method, body):
-    field, default, mime = _UPLOADS[method]
-    filename, data = body.get("filename", default), body.get(field)
-    if not isinstance(data, bytes) or not re.fullmatch(r"[\w.-]{1,128}", filename):
-        raise ValueError("Invalid Telegram attachment")
+    if method == "sendMediaGroup":
+        photos = body["photos"]
+        if not 2 <= len(photos) <= MAX_ALBUM_SIZE:
+            raise ValueError("Invalid Telegram album size")
+        media = []
+        body = {"chat_id": body["chat_id"], "media": media}
+        files = {}
+        for index, (png, caption) in enumerate(photos):
+            field = f"photo{index}"
+            media.append({"type": "photo", "media": f"attach://{field}", "caption": caption})
+            body[field] = png
+            files[field] = (f"{field}.png", "image/png")
+    else:
+        field, default, mime = _SINGLE_UPLOADS[method]
+        files = {field: (body.get("filename", default), mime)}
+    for field, (filename, _) in files.items():
+        if not isinstance(body.get(field), bytes) or not re.fullmatch(r"[\w.-]{1,128}", filename):
+            raise ValueError("Invalid Telegram attachment")
     boundary = "apw-" + secrets.token_hex(16)
     parts = []
     for name, value in body.items():
         if name == "filename" or value is None:
             continue
-        if not re.fullmatch(r"[a-z_]+", name):
+        if not re.fullmatch(r"[a-z_][a-z_0-9]*", name):
             raise ValueError("Invalid Telegram field")
         header = f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"'
-        if name == field:
+        if name in files:
+            filename, mime = files[name]
             header += f'; filename="{filename}"\r\nContent-Type: {mime}'
-            payload = data
+            payload = value
         else:
             payload = (value if isinstance(value, str) else json.dumps(value, allow_nan=False)).encode()
         parts.extend([header.encode(), b"\r\n\r\n", payload, b"\r\n"])

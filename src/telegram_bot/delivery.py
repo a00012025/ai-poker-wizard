@@ -4,7 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 import re
 
-from src.telegram_bot.markup import TelegramRateLimitError
+from src.telegram_bot.markup import MAX_ALBUM_SIZE, TelegramRateLimitError
 
 
 # Telegram message limit
@@ -45,12 +45,12 @@ async def _initial_range_charts(ctx, chat, requested):
 
     hero_pos = hand.get("hero_position", "")
     sent_count = ctx.get("_range_imgs_sent_count", 0)
+    photos = []
     for index, (spot, sol) in enumerate(solved[sent_count:], sent_count + 1):
         solver_pos = spot.get("solver_hero_pos", hero_pos)
         location = spot.get("params") or {}
         if (requested and requested["position"] == solver_pos
                 and _same_chart_node(location, params)):
-            ctx["_range_imgs_sent_count"] = index
             continue
         label = spot.get("street", "").capitalize()
         if preflop_only and spot.get("header"):
@@ -60,8 +60,16 @@ async def _initial_range_charts(ctx, chat, requested):
             title += f" | {cards_to_emoji(board)}"
         img = generate_range_grid(sol, solver_pos, title=title)
         if img:
-            await chat.send_photo(photo=img, caption=f"📊 {title}")
-        ctx["_range_imgs_sent_count"] = index
+            photos.append((img, f"📊 {title}"))
+        if len(photos) == MAX_ALBUM_SIZE:
+            await chat.send_album(photos)
+            ctx["_range_imgs_sent_count"] = index
+            photos = []
+    if len(photos) == 1:
+        await chat.send_photo(photo=photos[0][0], caption=photos[0][1])
+    elif photos:
+        await chat.send_album(photos)
+    ctx["_range_imgs_sent_count"] = len(solved)
     ctx["_range_img_sent"] = True
 
 
