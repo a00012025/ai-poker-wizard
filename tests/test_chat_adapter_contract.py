@@ -147,16 +147,25 @@ def test_range_images_retry_only_missing_charts(monkeypatch, flow):
             raise RuntimeError("telegram unavailable")
         sent.append((photo, caption))
 
+    async def send_album(photos):
+        nonlocal fail_once
+        assert photos == expected
+        if fail_once:
+            fail_once = False
+            raise RuntimeError("telegram unavailable")
+        sent.extend(photos)
+
     def render(solution, position, *, title):
         assert position == context["hand"]["hero_position"]
         return solution
 
     monkeypatch.setattr(range_image, "generate_range_grid", render)
     bot = _bot(SimpleNamespace(hand_contexts={42: context}, pending_images=pending))
-    update = SimpleNamespace(effective_chat=SimpleNamespace(id=42, send_photo=send_photo))
+    chat = SimpleNamespace(id=42, send_photo=send_photo, send_album=send_album)
+    update = SimpleNamespace(effective_chat=chat)
     for attempt in range(3):
         asyncio.run(bot._send_pending_range_images(update, 42, "test"))
-        assert sent == (expected if attempt else expected[:-1])
+        assert sent == (expected if attempt else expected[:-1] if flow == "range" else [])
     assert 42 not in pending
 
 

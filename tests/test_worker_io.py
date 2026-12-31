@@ -186,3 +186,34 @@ def test_telegram_long_wait_does_not_resend_as_plain_text():
     with pytest.raises(RuntimeError, match="Telegram"):
         asyncio.run(_send_reply(send, "answer", logging.getLogger(), "test"))
     assert len(calls) == 1
+
+
+@pytest.mark.chat_contract
+@pytest.mark.integration
+def test_h4072_range_album_preserves_chart_order_and_captions(monkeypatch):
+    from src.solver import range_image
+    from src.telegram_bot.delivery import _initial_range_charts
+    from src.telegram_bot.transport import Chat, Telegram
+
+    service, calls = fixture(200, {"ok": True, "result": []})
+    chat = Chat(Telegram(service.tg), {"id": 42})
+    labels = ["Preflop", "Facing 3-bet", "Facing 5-bet"]
+    images = [b"open", b"\xffthree", b"\x00jam"]
+    ctx = {
+        "hand": {"hero_position": "UTG+1", "hero_hand": "AQo"}, "is_icm": True,
+        "hero_spots": [{"street": "preflop", "header": name} for name in labels],
+        "solutions": images,
+    }
+    monkeypatch.setattr(range_image, "generate_range_grid", lambda data, *a, **kw: data)
+    asyncio.run(_initial_range_charts(ctx, chat, None))
+    ((url, opts),) = calls
+    assert url.endswith("/sendMediaGroup")
+    head = ("Content-Type: " + opts["headers"]["Content-Type"] + "\r\n\r\n").encode()
+    mime = BytesParser(policy=default).parsebytes(head + opts["body"])
+    parts = {item.get_param("name", header="content-disposition"): item.get_payload(decode=True)
+             for item in mime.iter_parts()}
+    assert parts["chat_id"] == b"42"
+    media = json.loads(parts["media"])
+    assert [entry["caption"] for entry in media] == [f"📊 UTG+1 {name}" for name in labels]
+    assert all(entry["type"] == "photo" and entry["media"].startswith("attach://") for entry in media)
+    assert [parts[entry["media"][9:]] for entry in media] == images
