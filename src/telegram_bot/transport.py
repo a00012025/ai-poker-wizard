@@ -32,6 +32,9 @@ class Chat:
     async def send_photo(self, photo, **options):
         return await self.api.call("sendPhoto", chat_id=self.id, photo=photo, **options)
 
+    async def send_album(self, photos):
+        return await self.api.call("sendMediaGroup", chat_id=self.id, photos=photos)
+
 
 class File:
     def __init__(self, api, raw):

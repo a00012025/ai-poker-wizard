@@ -636,3 +636,21 @@ def test_single_hand_requires_inline_live_command_even_after_live_prompt(chat, e
         assert not getattr(bot, "live_job", None)
         assert bot.session_manager.send_message.await_args.args == (42, hand)
     assert 42 not in bot._live_pending
+
+
+@pytest.mark.integration
+def test_range_retry_skips_an_already_delivered_full_album(monkeypatch):
+    from src.solver import range_image
+    from src.telegram_bot.delivery import _initial_range_charts
+
+    images = [bytes([i]) for i in range(11)]
+    ctx = {"hand": {"hero_position": "CO"}, "hero_spots": [{"street": "preflop"}] * 11,
+           "solutions": images}
+    monkeypatch.setattr(range_image, "generate_range_grid", lambda data, *a, **kw: data)
+    chat = SimpleNamespace(send_album=AsyncMock(), send_photo=AsyncMock(side_effect=[TimeoutError, None]))
+    with pytest.raises(TimeoutError):
+        asyncio.run(_initial_range_charts(ctx, chat, None))
+    asyncio.run(_initial_range_charts(ctx, chat, None))
+    chat.send_album.assert_awaited_once()
+    assert [png for png, _ in chat.send_album.await_args.args[0]] == images[:10]
+    assert [call.kwargs["photo"] for call in chat.send_photo.await_args_list] == images[10:] * 2
