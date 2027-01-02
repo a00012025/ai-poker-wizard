@@ -243,3 +243,22 @@ def test_explicit_format_in_title_and_model_can_override_wrong_publisher_categor
         result, lambda _: [[1.0] + [0.0] * 511], lambda *_: Labels("study", [model], ["theory"])
     )
     assert row[5] == [native] and row[7] == [model] and row[8] == "title"
+
+
+def test_account_failure_stops_queued_classifications():
+    from src.strategy.index import Change, Collection, prepare
+    from src.strategy.provider import ProviderUnavailable
+    from src.strategy.sources import Article
+
+    calls = []
+
+    def unavailable(article, topics):
+        calls.append(article.url)
+        raise ProviderUnavailable()
+
+    urls = {str(i) for i in range(167)}
+    changes = [Change(url, "v1", Article(url, "Continuation bets", "")) for url in urls]
+    with pytest.raises(ProviderUnavailable):
+        prepare(Collection(urls, changes), None, unavailable)
+    # In-flight workers can fail together, but no further batch should start.
+    assert 1 <= len(calls) <= 8

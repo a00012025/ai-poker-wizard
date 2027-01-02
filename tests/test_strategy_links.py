@@ -114,3 +114,27 @@ def test_failed_search_does_not_count_as_an_up_to_date_catalog(monkeypatch):
     source = Sources(_Archive(BLOG, [["original"], [BLOG + "gto-poker"]]), interval=0)
     with pytest.raises(ValueError):
         source.discover("pokercode")
+
+
+@pytest.mark.parametrize("failure", [503, requests.Timeout()])
+def test_temporary_archive_outage_still_discovers_older_links(monkeypatch, failure):
+    _search(monkeypatch, BLOG, [BLOG + "recent"])
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+
+    class RecoveringArchive(_Archive):
+        unavailable = True
+
+        def get(self, url, **kwargs):
+            response = super().get(url, **kwargs)
+            if self.unavailable and urlsplit(url).path == "/cdx/search/cdx":
+                self.unavailable = False
+                if isinstance(failure, Exception):
+                    raise failure
+                response.status_code = failure
+            return response
+
+    archive = RecoveringArchive(BLOG, [["original"], [BLOG + "older"]])
+    assert set(Sources(archive, interval=0).discover("pokercode")) == {
+        BLOG + "older",
+        BLOG + "recent",
+    }

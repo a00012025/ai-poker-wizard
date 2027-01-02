@@ -1,7 +1,6 @@
 """Shared embedding contract for the offline index and the two MCP transports."""
 
 import math
-import os
 
 ENDPOINT = "https://api.openai.com/v1/embeddings"
 DIMENSIONS = 512
@@ -24,19 +23,18 @@ def vectors(response, count):
     return result
 
 
-def embed_texts(texts: list[str]) -> list[list[float]]:
-    import requests
+def embed_texts(texts: list[str], *, retries=0) -> list[list[float]]:
+    from src.strategy.provider import post
 
     result = []
     for start in range(0, len(texts), 64):
         batch = texts[start : start + 64]
-        response = requests.post(
+        response = post(
+            "embedding",
             ENDPOINT,
-            headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
             json=payload(batch),
             timeout=(3, 6 if len(texts) == 1 else 45),
-            allow_redirects=False,
+            retries=retries,
         )
-        response.raise_for_status()
         result.extend(vectors(response.json(), len(batch)))
     return result

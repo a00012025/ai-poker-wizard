@@ -233,3 +233,58 @@ def test_only_ambiguous_short_url_labels_get_a_primer_review(
         assert attempts[1]["reasoning"]["effort"] == "high"
     else:
         assert len(attempts) == 1
+
+
+@pytest.mark.parametrize("operation", ["classification", "search", "embedding"])
+def test_sync_respects_provider_retry_delay(monkeypatch, operation):
+    import requests
+    from src.strategy.classifier import classify
+    from src.strategy.links import _recent
+    from src.strategy.embeddings import embed_texts
+
+    waits = []
+    limited = requests.Response()
+    limited.status_code = 429
+    limited.headers["Retry-After"] = "17"
+    limited._content = b'{"error":{"code":"rate_limit_exceeded"}}'
+    ready = requests.Response()
+    ready.status_code = 200
+    data = output(tags=["c-bet"])
+    data["output"].append(
+        {
+            "type": "web_search_call",
+            "status": "completed",
+            "action": {"sources": [{"type": "url", "url": "link"}]},
+        }
+    )
+    data["data"] = [{"index": 0, "embedding": [1.0] + [0.0] * 511}]
+    ready._content = json.dumps(data).encode()
+    responses = iter([limited, ready])
+    monkeypatch.setattr(requests, "post", lambda *a, **kw: next(responses))
+    monkeypatch.setenv("OPENAI_API_KEY", "offline")
+    monkeypatch.setattr("time.sleep", waits.append)
+    if operation == "classification":
+        assert classify(Article("url", "Continuation bets", ""), []).tags == ["c-bet"]
+    elif operation == "search":
+        assert _recent("https://www.pokercode.com/blog/") == ["link"]
+    else:
+        assert embed_texts(["ICM"], retries=2)[0][0] == 1
+    assert sum(waits) >= 17
+
+
+def test_quota_failure_is_reported_without_replaying_or_logging_secrets(monkeypatch, caplog):
+    import requests
+    from src.strategy.classifier import classify
+
+    error = requests.Response()
+    error.status_code = 429
+    error._content = b'{"error":{"code":"insufficient_quota","message":"private"}}'
+    attempts = []
+    monkeypatch.setattr(requests, "post", lambda *a, **kw: attempts.append(1) or error)
+    monkeypatch.setenv("OPENAI_API_KEY", "private")
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    with pytest.raises(requests.HTTPError):
+        classify(Article("url", "Continuation bets", ""), [])
+    assert len(attempts) == 1
+    assert "429" in caplog.text and "insufficient_quota" in caplog.text
+    assert "private" not in caplog.text

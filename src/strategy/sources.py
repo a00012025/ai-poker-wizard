@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -107,6 +108,10 @@ class Sources:
     def _request(self, origin: str, url: str) -> requests.Response:
         self._last_request[origin] = time.monotonic()
         response = self._session.get(url, timeout=(10, 60), headers=_HEADERS, allow_redirects=False)
+        if response.status_code >= 400 and not (
+            url == origin + "/robots.txt" and response.status_code in (404, 410)
+        ):
+            logging.warning("Source %s HTTP %s", origin, response.status_code)
         if response.status_code in {403, 429}:
             self._blocked.add(origin)
             raise PermissionError(f"HTTP {response.status_code}, stopping crawl of {origin}")

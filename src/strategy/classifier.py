@@ -4,12 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-import os
 import re
-import time
 
-import requests
-
+from src.strategy.provider import post
 from src.strategy.sources import Article
 from src.strategy.topics import mentioned_tags
 from src.strategy.taxonomy import DEPTHS, STUDY_TAGS
@@ -148,49 +145,35 @@ def parse(response: dict) -> Labels:
 def classify(article: Article, topics: list[str]) -> Labels:
     params = payload(article, topics)
     for attempt in range(3):
+        response = post(
+            "classification", "https://api.openai.com/v1/responses", json=params, timeout=(5, 45)
+        )
         try:
-            response = requests.post(
-                "https://api.openai.com/v1/responses",
-                headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
-                json=params,
-                timeout=(5, 45),
-                allow_redirects=False,
-            )
-            response.raise_for_status()
-            try:
-                labels = parse(response.json())
-                if (
-                    attempt == 0
-                    and labels.category == "other"
-                    and article.title_from_url
-                    and len(article.title.split()) <= 4
-                ):
-                    params = payload(article, topics, review_primer=True)
-                    continue
-                if labels.category == "study" and not confirmed_tags(article, topics, labels.tags):
-                    raise ValueError("No grounded study tags")
-                return labels
-            except ValueError:
-                if attempt == 2 or params["max_output_tokens"] == 4096:
-                    raise
-                params = {
-                    **params,
-                    "instructions": params["instructions"]
-                    + (
-                        " Review the classification. For study select a supported concept or fundamentals. "
-                        "Never use excluded with study. Use mystery-bounty only when stated explicitly."
-                    ),
-                    "max_output_tokens": 4096,
-                }
+            labels = parse(response.json())
+            if (
+                attempt == 0
+                and labels.category == "other"
+                and article.title_from_url
+                and len(article.title.split()) <= 4
+            ):
+                params = payload(article, topics, review_primer=True)
                 continue
-        except requests.HTTPError as exc:
-            if exc.response.status_code not in (408, 429, 500, 502, 503, 504):
+            if labels.category == "study" and not confirmed_tags(article, topics, labels.tags):
+                raise ValueError("No grounded study tags")
+            return labels
+        except ValueError:
+            if attempt == 2 or params["max_output_tokens"] == 4096:
                 raise
-        except (requests.Timeout, requests.ConnectionError):
-            pass
-        if attempt < 2:
-            time.sleep(2**attempt)
-    raise RuntimeError("Classification service unavailable")
+            params = {
+                **params,
+                "instructions": params["instructions"]
+                + (
+                    " Review the classification. For study select a supported concept or fundamentals. "
+                    "Never use excluded with study. Use mystery-bounty only when stated explicitly."
+                ),
+                "max_output_tokens": 4096,
+            }
+            continue
 
 
 # High-impact filters require textual evidence. A bare number could be a bet,

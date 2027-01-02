@@ -207,13 +207,14 @@ def test_article_moved_to_the_help_center_is_out_of_scope_without_following():
 
 
 @pytest.mark.parametrize("status", [403, 429])
-def test_access_denial_or_throttling_interrupts_the_site(status):
+def test_access_denial_or_throttling_interrupts_the_site(status, caplog):
     url = GTO + "/too-fast/"
     pages = ghost_pages(url, (status, {}, ""))
     source = Sources(PublicPages(pages), interval=0)
     source.discover("gtowizard")
     with pytest.raises(PermissionError):
         source.fetch(url)
+    assert GTO in caplog.text and str(status) in caplog.text
     del pages[url]
     with pytest.raises(PermissionError):
         source.fetch(url)
