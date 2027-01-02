@@ -10,6 +10,13 @@ def _pages(*, include_resources: bool) -> dict:
     if include_resources:
         from src.post_session.study_tools import RESOURCE_WORKFLOWS
         workflows.update(RESOURCE_WORKFLOWS)
+        workflows["online_review"] = [
+            {"tool": "list_online_sessions", "input": "Start with recent synced sessions. Use only after play."},
+            {"tool": "list_online_hands", "input": "Choose session_id. Pass next_cursor unchanged until null. After a sync, refresh session IDs."},
+            {"tool": "get_online_hand", "input": "Copy hand_id. For missing_detail retry with fetch_missing=true. Review actions and ask what the player was thinking before grading."},
+            {"tool": "analyze_online_hand", "input": "Reuse hand_id for Single Size ChipEV. A missing detail may be fetched with the player’s access.",
+             "read": "Check coverage per decision and show stack and sizing differences. Compare spot_leaf across hands. Never count missing, approximate or excluded losses in statistics."},
+        ]
     overview = {
         "status": "ok",
         "usage": "Use the tool directly or pass one workflow name for its steps. "

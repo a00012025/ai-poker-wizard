@@ -433,6 +433,19 @@ def test_published_node_tools_are_discoverable():
     assert set(TOOLS) <= {item["name"] for item in published["tools"]}
 
 
+def test_telegram_worker_bundle_excludes_private_online_history(rollout, tmp_path):
+    from scripts.deploy_nodes import services
+
+    catalog = {"tools": [{"name": name} for name in (
+        "query_hand_decision", "get_coaching_guide", "list_online_sessions", "list_online_hands",
+        "get_online_hand", "analyze_online_hand",
+    )]}
+    bundles = dict(services(tmp_path, tmp_path, "key", "db", "binding", "42", catalog, "bot"))
+    module = {}
+    exec(bundles["apw-hands"]["_tools.py"][1], module)
+    assert {t["name"] for t in module["TOOLS"]} == {"query_hand_decision", "get_coaching_guide"}
+
+
 def test_hyperdrive_check_runs_without_republishing_services(rollout, tmp_path, monkeypatch):
     from scripts import hyperdrive
     verified = []

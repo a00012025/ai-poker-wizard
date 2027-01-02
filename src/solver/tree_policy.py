@@ -154,6 +154,17 @@ def match_single_stacks(hand: dict) -> SolverTree | None:
     probe = ("C" in line and any(t.startswith("AI") for t in line)
              and all(t in ("F", "C") or t.startswith("AI") for t in line))
     normalized = "-".join("RAI" if t.startswith("AI") else t for t in line)
+    # In a completed two-player line, match the two relevant stacks.
+    # A first-orbit Hero fold must not let later action select the opponent.
+    orbit = prefix[:n]
+    if hero < len(orbit) and orbit[hero] == "F":
+        orbit = orbit[:hero]
+    opponents = [i for i, token in enumerate(orbit) if i != hero and token != "F"]
+    pair = None
+    if (len(opponents) == 1 and len(prefix) >= n and values[hero]
+            and values[opponents[0]] and values[hero] != values[opponents[0]]):
+        pair = (hero, opponents[0])
+        stacks = [v if i - offset in pair else None for i, v in enumerate(stacks)]
     rejected = set()
     for _ in range(4):
         try:
@@ -178,6 +189,8 @@ def match_single_stacks(hand: dict) -> SolverTree | None:
             for i, v in enumerate(values) if v and v > 0 and i + offset >= 0
         )
         note = f"⚠ Single Size 不等籌碼近似（實際→解）{changes}。未提供的座位採用解庫配置，僅供策略參考。"
+        if pair:
+            note += f"依 {seats[hero]} 與 {seats[pair[1]]} 配對，其他座位的籌碼排序可能不同。"
         if rejected:
             note += "已略過無解或 ZERO_RANGE 的較近配置。"
         return SolverTree(SINGLE_SIZE_GAMETYPE, float(depth), provider_stacks, note)

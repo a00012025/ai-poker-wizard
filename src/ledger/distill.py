@@ -8,6 +8,7 @@ from __future__ import annotations
 
 
 from src.hands.position_constants import POSITION_ORDERS
+from src.gtow.reconstruct import starting_stacks
 from src.ledger.game_points import (
     STREET_ORDER, _norm_code, best_action, decode_gtow_depth, depth_band, selected_action, street_of,
 )
@@ -325,6 +326,28 @@ def distill_hand_from_list(list_row: dict) -> tuple[dict, list[dict]]:
     return distill_hand_row(list_row), decisions
 
 
+def _compressed_open(gps, hero, depth):
+    """Check the live stacks at the open before the short shove is known."""
+    pre = [g for g in gps if street_of(g) == "preflop"]
+    actions = [g.get("real_game_action") or {} for g in pre]
+    opener = next((i for i, a in enumerate(actions) if a.get("code") != "F"), None)
+    if opener is None or actions[opener].get("position") != hero:
+        return False
+    code = actions[opener].get("code") or ""
+    if not code.startswith("R") or code == "RAI":
+        return False
+    response = next((a for a in actions[opener + 1:] if a.get("code") != "F"), {})
+    if response.get("code") != "RAI":
+        return False
+    stacks = starting_stacks(pre[0].get("real_game") or {})
+    folded = {a.get("position") for a in actions[:opener]}
+    jam = stacks.get(response.get("position"))
+    return (jam is not None and abs(jam - depth) <= DEPTH_GAP_BB
+            and stacks.get(hero, 0) > depth + DEPTH_GAP_BB
+            and any(s > depth + DEPTH_GAP_BB for p, s in stacks.items()
+                    if p != hero and p not in folded))
+
+
 def distill_hand(list_row: dict, detail: dict) -> tuple[dict, list[dict]]:
     ga = detail.get("game_analysis") or {}
     gps = ga.get("game_points") or []
@@ -372,6 +395,11 @@ def distill_hand(list_row: dict, detail: dict) -> tuple[dict, list[dict]]:
             gametype = gp.get("gametype") or ""
             if "ICM" not in gametype.upper():
                 flags.append(CHIPEV_FLAG)
+                if (street == "preflop" and idx == 0 and solver_depth
+                        and played_depth > solver_depth + DEPTH_GAP_BB
+                        and _compressed_open(gps, hero_pos, solver_depth)):
+                    flags.append("short_shove_open_depth")
+                    excluded = True
             rb, sb_ = rga.get("betsize"), sga.get("betsize")
             try:
                 rbf, sbf = float(rb or 0), float(sb_ or 0)

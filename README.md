@@ -42,12 +42,14 @@
 
 ### 在 ChatGPT 或 Claude 設定賽後複盤 MCP
 
-MCP（Model Context Protocol）讓聊天助手用唯讀工具搜尋教材與查詢賽後策略。個人帳本和訓練計畫請在 Telegram 查看。名稱填 `AI Poker Wizard`，伺服器網址填 `https://mcp.ai-poker-wizard.app/mcp`。兩者都選 **OAuth**，使用平台的用戶端身分文件（CIMD）自動設定，不需填 Client ID 或 Client Secret。
+MCP（Model Context Protocol）讓聊天助手用唯讀工具搜尋教材、查詢賽後策略，以及讀取本人已同步的線上場次、底牌和行動。只授權信任的客戶端。名稱填 `AI Poker Wizard`，伺服器網址填 `https://mcp.ai-poker-wizard.app/mcp`。兩者都選 **OAuth**，使用平台的用戶端身分文件（CIMD）自動設定，不需填 Client ID 或 Client Secret。
 
 - **[ChatGPT](https://developers.openai.com/plugins/deploy/connect-chatgpt)** 開啟 Plugins → ＋ → Add custom MCP server，輸入名稱與網址，選 OAuth，若有註冊方式選 CIMD。閱讀風險提示後按 Create as a plugin，確認工具並安裝。新對話中輸入 `@` 選取 AI Poker Wizard。
 - **[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)** 開啟 Connectors → ＋ Add → Add custom connector，輸入名稱與網址，選 OAuth → Claude’s OAuth client (CIMD)，新增後按 Connect。在對話的 ＋ → Connectors 啟用。
 
 依畫面提示用自己的 Telegram 登入並授權。若沒有新增選項，請確認帳號方案與工作區權限。可先問「請用 AI Poker Wizard 搜尋翻牌圈持續下注的策略文章」測試連線。搜尋文章不需 GTOW，查詢解庫則需先依上方步驟同步自己的 GTOW 授權。
+
+同步手牌後可問「列出我最近三場線上牌局，讓我挑一場，再逐頁看手牌」。選好一手並說明當時思路後，可請 AI 依實際籌碼重算 ChipEV。[分頁、單手詳情與重評限制](docs/POST_SESSION_MCP.md#線上場次與單手復盤)
 
 ### 個人排程與授權
 

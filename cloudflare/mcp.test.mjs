@@ -392,3 +392,35 @@ test('authenticated video search reaches the private index without solver access
   assert.deepEqual(hands,[{path:'mcp/search_strategy_videos',uid:42,body,access:''}]);
   assert.equal(origin.length,0);
 });
+
+test('online history uses the verified member and requires access for provider reads',async t=>{
+  const reads={list_online_sessions:{},list_online_hands:{session_id:4},get_online_hand:{hand_id:'abc'}};
+  const grade={name:'analyze_online_hand',arguments:{hand_id:'abc'}};
+  const tools=[...Object.keys(reads),grade.name].map(name=>({name}));
+  let expiry='2020-01-01';
+  const lookups=[];
+  function database(req) {
+    const url=new URL(req.url);
+    lookups.push(url.searchParams.get('user_id'));
+    return Response.json([url.searchParams.has('gto_refresh_token')?{user_id:53}:
+      {user_id:53,gto_access_token:'fixture',gto_client_id:'member',gto_access_token_exp:expiry}]);
+  }
+  const {env,rpc,hands}=await fixture(t,database,{...baseCatalog,tools},'53');
+  env.SUPABASE_URL='https://db.example.org';
+  env.SUPABASE_SERVICE_ROLE_KEY='test-key';
+  for(const [name,body] of Object.entries(reads)) {
+    assert.equal((await rpc('tools/call',{name,arguments:body})).isError,false);
+    assert.deepEqual(hands.at(-1),{uid:53,path:'mcp/'+name,body,access:''});
+  }
+  assert.deepEqual(lookups,[]);
+  assert.equal((await rpc('tools/call',grade)).isError,true);
+  assert.equal(hands.length,3);
+  expiry='2099-01-01';
+  assert.equal((await rpc('tools/call',grade)).isError,false);
+  assert.deepEqual(hands.at(-1),{uid:53,path:'mcp/'+grade.name,body:grade.arguments,
+    access:{token:'fixture',client:'member',expiry:Date.parse(expiry)}});
+  const recover={name:'get_online_hand',arguments:{hand_id:'abc',fetch_missing:true}};
+  assert.equal((await rpc('tools/call',recover)).isError,false);
+  assert.equal(hands.at(-1).access.token,'fixture');
+  assert.ok(lookups.every(filter=>filter==='eq.53'));
+});

@@ -26,6 +26,7 @@ def _replay(prefix):
 def test_fidelity_reconstructs_exact_real_action_stream_and_suits():
     hand = _replay("eef0b07b")
     assert hand["hero_hand"] == "Qh8c"
+    assert hand["player_stacks"] == [33.928, 5.8, 38.992, 16.542, 36.333, 34.692, 37.17]
     assert round(hand["effective_bb"], 3) == 34.692, (
         "effective depth comes from real hero/villain stacks, not list-row hero depth"
     )
@@ -331,3 +332,19 @@ def test_fidelity_resume_and_report_exclude_noncomparable_from_denominator(tmp_p
     assert "local zero-frequency continuations skipped: 1" in report
     assert "archived/current semantic tree drifts skipped: 1" in report
     assert "exact comparable matches: 1/1" in report
+
+
+def test_seven_max_first_seat_is_consistent_through_hero_fold():
+    seats = ["UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
+    points = [_point("PREFLOP", "UTG+1", "R2", 2),
+              *(_point("PREFLOP", p, "F") for p in seats[1:-1]),
+              _point("PREFLOP", "BB", "C"), _point("FLOP", "BB", "R3", 3),
+              _point("FLOP", "UTG+1", "F")]
+    points[0]["real_game"]["players"] = [
+        {"position": p, "stack": 16 + i} for i, p in enumerate(seats)]
+    detail = {"players_dealt": 7, "boards": ["Kc6c2d"], "game_analysis": {"game_points": points}}
+    hand = reconstruct_analyze_hand({"position": "UTG+1"}, detail)
+    assert hand["hero_position"] == "UTG"
+    assert hand["hero_starting_stack"] == hand["player_stacks"][0] == 16
+    assert hand["streets"][0]["actions"][-1]["position"] == "UTG"
+    assert points[-1]["real_game_action"]["position"] == "UTG+1"
