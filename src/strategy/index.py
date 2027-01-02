@@ -6,6 +6,8 @@ import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
+from functools import partial
+from threading import Event
 from typing import NamedTuple
 
 from psycopg2.extras import execute_values
@@ -13,6 +15,7 @@ from requests import RequestException
 
 from src.strategy.classifier import CLASSIFIER, Labels, classify, confirmed_tags
 from src.strategy.embeddings import embed_texts
+from src.strategy.provider import ProviderUnavailable
 from src.strategy.sources import Article, Sources
 from src.strategy.topics import derived_tags, mentioned_tags
 
@@ -236,7 +239,11 @@ def review_passage(article: Article, topics: list[str]) -> str:
 def prepare(result: Collection, embed, classifier) -> list[tuple]:
     """Classify changed entries independently. A failure must not become an exclusion."""
 
+    unavailable = Event()
+
     def process(change: Change):
+        if unavailable.is_set():
+            return None
         article = change.article
         if not article:
             return index_row(change, [], [], "unknown", None)
@@ -248,6 +255,9 @@ def prepare(result: Collection, embed, classifier) -> list[tuple]:
             if labels.category != "study" and (passage := review_passage(article, topics)):
                 brief = replace(brief, body=passage)
                 labels = classifier(brief, topics)
+        except ProviderUnavailable:
+            unavailable.set()
+            raise
         except (RequestException, RuntimeError, ValueError) as exc:
             logging.warning("Unable to classify %s (%s)", change.origin, type(exc).__name__)
             return None
@@ -292,7 +302,13 @@ def publish(db, site: str, result: Collection, rows: list[tuple]):
 
 
 def refresh(
-    connect, source: Sources, site: str, *, rebuild=False, embed=embed_texts, classifier=classify
+    connect,
+    source: Sources,
+    site: str,
+    *,
+    rebuild=False,
+    embed=partial(embed_texts, retries=2),
+    classifier=classify,
 ) -> Collection:
     # Do not hold a database connection during the network crawl.
     with connect() as db, db:

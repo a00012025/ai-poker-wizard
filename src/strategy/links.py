@@ -6,13 +6,14 @@ Neither list is exhaustive, so an omitted link is not evidence of deletion.
 """
 
 import logging
-import os
 import re
+import time
 from datetime import date
 from urllib.parse import urlencode, urlsplit
 
 import requests
 
+from src.strategy.provider import post
 from src.strategy.sources import Article, Sources
 
 _ARCHIVE = "https://web.archive.org"
@@ -34,7 +35,20 @@ def _archive(source: Sources, prefix: str) -> list[str]:
             "from": 2024,
         }
     )
-    rows = source._get(_ARCHIVE, f"{_ARCHIVE}/cdx/search/cdx?{query}").json()
+    url = f"{_ARCHIVE}/cdx/search/cdx?{query}"
+    try:
+        response = source._get(_ARCHIVE, url)
+    except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as exc:
+        if isinstance(exc, requests.HTTPError) and (
+            exc.response is None
+            or exc.response.status_code not in {408, 500, 502, 503, 504}
+            or "Retry-After" in exc.response.headers
+        ):
+            raise
+        logging.warning("CDX lookup for %s failed (%s), retrying once", prefix, type(exc).__name__)
+        time.sleep(2)
+        response = source._get(_ARCHIVE, url)
+    rows = response.json()
     if not rows or rows[0] != ["original"]:
         raise ValueError("Unexpected CDX index")
     return [url for (url,) in rows[1:]]
@@ -42,9 +56,9 @@ def _archive(source: Sources, prefix: str) -> list[str]:
 
 def _recent(prefix: str) -> list[str]:
     domain_path = prefix.removeprefix("https://")
-    response = requests.post(
+    response = post(
+        "search",
         "https://api.openai.com/v1/responses",
-        headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
         json={
             "model": "gpt-6-luna",
             "store": False,
@@ -69,9 +83,7 @@ def _recent(prefix: str) -> list[str]:
             "include": ["web_search_call.action.sources"],
         },
         timeout=(5, 60),
-        allow_redirects=False,
     )
-    response.raise_for_status()
     # Model-generated prose is never a source of URL evidence.
     for item in response.json()["output"]:
         if item["type"] == "web_search_call" and item["status"] == "completed":

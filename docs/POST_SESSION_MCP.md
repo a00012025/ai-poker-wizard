@@ -89,6 +89,8 @@ Supabase 的 `strategy_articles` 只存書目、最多 420 字元摘錄、原站
 
 在設有 `.env`（`SUPABASE_CONN`、`OPENAI_API_KEY`）與 `uv` 的主機以使用者層級 systemd 排程（須開 linger），每週一台北時間 04:15 執行並遵守 robots／403／429 停止規則；每站獨立交易，只重算變動文章，篇數異常下降逾一成即中止該站。
 
+同步失敗時，systemd 每隔 12 小時重試，四天內最多啟動五次（含首次）。已成功提交的版本會略過。OpenAI 請求遇到暫時性錯誤最多重試兩次，限額耗盡或授權失敗會停止該站待處理的分類。用 `journalctl --user -u apw-strategy.service --since "7 days ago"` 查各站結果、請求階段及 HTTP 狀態碼。
+
 ```bash
 cd ~/ai-poker-wizard
 install -Dm644 scripts/systemd/apw-strategy.{service,timer} -t ~/.config/systemd/user/
