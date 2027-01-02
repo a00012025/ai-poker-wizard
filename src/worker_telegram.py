@@ -9,6 +9,7 @@ from src.ledger import archive
 from src.gtow.api import current_identity, has_scoped_transport, request_scope
 from src.poker_session import PokerSession
 from src.telegram_bot.bot import PokerWizardBot
+from src.telegram_bot.receipts import tracked
 from src.telegram_bot.transport import Telegram, parse_update
 from src.telegram_webhook import dispatch_update
 
@@ -96,7 +97,8 @@ async def run(pool, env, services, update, *, provider=None):
         return False
     if has_scoped_transport() and current_identity()[2] != parsed.effective_user.id:
         raise ValueError("Wrong Telegram user scope")
-    db = ScopedDatabase(pool)
+    db = ScopedDatabase(pool, telegram_update_id=parsed.update_id)
+    api.tg = tracked(services.tg, db, parsed.effective_user.id)
     db.provider = provider
     db.scopes = ExitStack()
     db.admin_id = int(env.ADMIN_CHAT_ID)

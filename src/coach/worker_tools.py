@@ -5,12 +5,20 @@ from src.post_session.hand_tools import local_tool
 
 
 class Coach:
-    def __init__(self,uid,client,tools):
+    def __init__(self,uid,client,tools, *, telegram_provider=None):
         self.uid,self.client,self.tools=uid,client,tools
+        self.telegram_provider = telegram_provider
 
     async def coach_tools(self,user_id):
         if user_id!=self.uid:
             return []
+        # Apply only when narration asks for optional tools. Include calls
+        # already spent solving the hand and leave room for delivery and SQL.
+        provider = self.telegram_provider
+        if provider is not None:
+            provider.request_limit = 24 if provider.request_limit is None else min(24, provider.request_limit)
+            if provider.requests >= provider.request_limit:
+                return []
         return [dict(type="function",name=t["name"],description=t["description"],
                      parameters=t["inputSchema"],strict=False) for t in self.tools]
 

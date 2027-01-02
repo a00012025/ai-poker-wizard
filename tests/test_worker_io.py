@@ -217,3 +217,38 @@ def test_h4072_range_album_preserves_chart_order_and_captions(monkeypatch):
     assert [entry["caption"] for entry in media] == [f"📊 UTG+1 {name}" for name in labels]
     assert all(entry["type"] == "photo" and entry["media"].startswith("attach://") for entry in media)
     assert [parts[entry["media"][9:]] for entry in media] == images
+
+
+@pytest.mark.integration
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("size", [1, 2])
+def test_retry_skips_already_acknowledged_chart_uploads(size):
+    import logging
+    from unittest.mock import AsyncMock
+    from src.database import Database
+    from src.telegram_bot.receipts import tracked
+    from src.telegram_bot.delivery import _send_range_charts
+    from src.telegram_bot.transport import Chat, Telegram
+    from src.solver import range_image
+    from unittest.mock import patch
+
+    sent, receipts = [], []
+
+    async def tg(method, body):
+        sent.append(method)
+        result = [{"message_id": i + 1} for i in range(size)]
+        return result if size > 1 else result[0]
+
+    async def record(sql, uid, update, slot, message_id):
+        receipts.append({"slot": slot, "message_id": message_id})
+
+    pool = SimpleNamespace(fetch=AsyncMock(return_value=receipts), execute=record)
+    with patch.object(range_image, "generate_range_grid", return_value=b"chart"):
+        for _ in range(2):
+            chat = Chat(Telegram(tracked(tg, Database(pool, telegram_update_id=11), 42)), {"id": 42})
+            ctx = dict(hand={"hero_position": "HJ"}, hero_spots=[{"street": "preflop"}] * size,
+                       solutions=[{"game": {}}] * size)
+            session = SimpleNamespace(hand_contexts={42: ctx}, pending_images={})
+            asyncio.run(_send_range_charts(session, chat, logging.getLogger(), "test"))
+            assert ctx["_range_img_sent"]
+    assert sent == ["sendMediaGroup" if size > 1 else "sendPhoto"]

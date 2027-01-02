@@ -82,3 +82,42 @@ def test_cancelled_narration_does_not_publish_an_orphan_summary_or_save_a_duplic
     assert "H4069" in card and "33bb" in card and "Fold 100%" in card
     assert len(card.splitlines()) <= 8
     assert "面對全下應棄牌" in coach
+
+
+@pytest.mark.parametrize("caption", ["", "比較另一種下注尺寸"])
+def test_h4081_photo_uses_played_decisions_without_research_unless_requested(offline_session, caption):
+    session = offline_session
+    session.coach_mcp = SimpleNamespace(coach_tools=AsyncMock(return_value=[
+        {"name": "search_solver_solutions"},
+    ]))
+    session._openai_response = AsyncMock(return_value=SimpleNamespace(output_text="翻牌分析。"))
+    hand = dict(hero_hand="Ah5h", hero_position="HJ", effective_bb=16, players_at_table=8,
+                preflop_actions="F-F-F-R2.0-R4.5-F-F-F-C",
+                streets=[{"board": "3s3d5s", "actions": [{"position": "HJ", "action": "X"}]}])
+    session._parse_hand_from_image = AsyncMock(return_value=hand)
+    node = _preflop_node("HJ", "A5s", 2.5, [("R2", .8, 1, 0, 1)])
+    session.analyze_parsed_hand = AsyncMock(return_value=dict(
+        hand=hand, hero_spots=[dict(street="preflop", taken_code="R2", solver_hero_pos="HJ",
+                                    params=dict(gametype="MTTGeneral", preflop_actions="F-F-F"))],
+        solutions=[node], text="solver evidence",
+    ))
+    asyncio.run(session.send_image_message(1, b"image", user_text=caption, user_id=1, refresh_token="test"))
+    payload = session._openai_response.await_args.kwargs
+    assert "preflop#1" in payload["input"]
+    assert bool(payload.get("tools")) == bool(caption)
+
+
+def test_stalled_telegram_analysis_stops_before_worker_cancellation(offline_session, monkeypatch):
+    from src import poker_session
+    monkeypatch.setattr(poker_session, "TELEGRAM_ANALYSIS_SECONDS", 0)
+    session = offline_session
+    session.db = AsyncMock(telegram_update_id=12345)
+
+    async def stalled(*args, **kwargs):
+        await asyncio.sleep(0)
+        pytest.fail("OCR continued after the delivery deadline")
+
+    session._parse_hand_from_image = AsyncMock(side_effect=stalled)
+    with pytest.raises(RuntimeError, match="分析超時"):
+        asyncio.run(session.send_image_message(1, b"image", user_id=1, refresh_token="test"))
+    session.db.save_hand_returning_id.assert_not_awaited()

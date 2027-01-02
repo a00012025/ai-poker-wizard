@@ -9,6 +9,7 @@ from .markup import inline_keyboard
 from src.coach.followups import extract_followups, suggested_questions
 from src.solver.tree_policy import supports_single_size
 from src.strategy.videos import is_video_reference
+from .receipts import send_once
 from .delivery import _alongside_reply, _ResilientStatus, _send_reply
 
 
@@ -134,8 +135,8 @@ async def handle_followup_button(
             if button.get("url") and is_video_reference(button["url"])
         ]
         async with _alongside_reply(query.edit_message_reply_markup(reply_markup=inline_keyboard(sources))):
-            await send(f"💬 {question}")
-        raw_status = await send("⏳ 查詢中...")
+            await send_once("echo", send, f"💬 {question}")
+        raw_status = await send_once("status", send, "⏳ 查詢中...")
         status_msg = _ResilientStatus(raw_status, log=bot.log, label=label)
 
         async def _on_status(msg: str):

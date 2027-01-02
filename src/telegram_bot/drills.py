@@ -1,4 +1,6 @@
 from __future__ import annotations
+
+from .receipts import send_once
 from .commands import ONBOARDING, SYNC_PROMPT
 from src.gtow.api import provider_call
 
@@ -228,7 +230,8 @@ async def handle_drills_button(bot, update, context):
                 if not acquired:
                     await context.bot.send_message(chat_id, f"{label} drills 正在建立中，完成後會通知你。")
                     return
-                await context.bot.send_message(chat_id, "正在取得各位置與深度的 solver 範圍並建立 drills，可能需要幾分鐘。")
+                await send_once("status", context.bot.send_message, chat_id,
+                                "正在取得各位置與深度的 solver 範圍並建立 drills，可能需要幾分鐘。")
                 result = await run_with_user_token(
                     user_id, refresh_token, provision_drills, label,
                     solution_loader=get_spot_solution, next_actions_loader=get_next_actions,

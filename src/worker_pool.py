@@ -6,7 +6,7 @@ from decimal import Decimal
 import json
 from uuid import UUID
 from src.member_scope import validate_user_id
-from src.worker_timings import measured, span
+from src.worker_timings import span
 
 
 def _param(value):
@@ -96,13 +96,15 @@ class Pool(Queries):
 
     @asynccontextmanager
     async def acquire(self):
-        session = await measured("db_open", self.binding.openMember(self.key, self.uid))
+        with span("db_open"):
+            session = await self.binding.openMember(self.key, self.uid)
         commit = False
         try:
             yield Connection(session)
             commit = True
         finally:
-            await measured("db_finish", session.finish(commit))
+            with span("db_finish"):
+                await session.finish(commit)
 
     async def _query(self,sql,params):
         encoded = json.dumps(_param(params), allow_nan=False)

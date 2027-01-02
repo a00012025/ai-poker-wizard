@@ -13,7 +13,7 @@ const buttons=new Set([
 const dailyActions=new Set(['map','stats','plan','preview','pick','today','set','cycle','build']);
 const edgeSteps=new Set(['queue','dispatch','account','claim','finish','send','edit','alert','ack','chat','render']);
 const pythonSteps=new Set(['db_open','db_query','db_finish','tg_send','tg_edit','tg_ack','tg_other',
-  'openai','gtow','claim','handler','complete','total']);
+  'openai','gtow','claim','handler','complete','subrequest_limit','total']);
 const statuses=new Set(['inline','sent','queued','failed','retry','ok']);
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 

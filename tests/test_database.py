@@ -23,6 +23,7 @@ def test_concurrent_uploads_keep_matching_hand_ids_on_separate_pools():
     for pool, (uid, cards) in zip(pools, uploads):
         conn = pool.acquire.return_value.__aenter__.return_value
         conn.executemany.assert_awaited_once()
-        [(chat_id, hand_id, raw, source)] = conn.executemany.await_args.args[1]
+        [(chat_id, hand_id, raw, source, update_id, index)] = conn.executemany.await_args.args[1]
         assert (chat_id, hand_id, source) == (uid, "TM5600279272", "file")
         assert json.loads(raw)["hero_hand"] == cards
+        assert update_id is None and index == 0

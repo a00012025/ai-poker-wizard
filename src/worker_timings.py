@@ -32,19 +32,29 @@ def span(name):
     start = (monotonic_ns() - origin) // 1_000_000
     try:
         yield
+    except Exception as exc:
+        # The runtime can throw before it returns an awaitable. Never copy
+        # exception text, URLs or credentials into the trace.
+        if ("too many subrequests" in str(exc).lower()
+                and not any(item[0] == "subrequest_limit" for item in spans)):
+            _append(spans, "subrequest_limit", start, 0)
+        raise
     finally:
         end = (monotonic_ns() - origin) // 1_000_000
-        # Reserve the last slot for total. Keep the first of each kind even
-        # when many SQL or solver calls precede the first visible reply.
-        if len(spans) == 39 and not any(item[0] == name for item in spans):
-            seen = set()
-            for index, (kind, _, _) in enumerate(spans):
-                if kind in seen:
-                    del spans[index]
-                    break
-                seen.add(kind)
-        if len(spans) < 39:
-            spans.append([name, start, end - start])
+        _append(spans, name, start, end - start)
+
+
+def _append(spans, name, start, duration):
+    # Keep first occurrences and the latest operations, including cleanup.
+    # The final slot belongs to the total duration.
+    if len(spans) == 39:
+        seen = set()
+        for index, (kind, _, _) in enumerate(spans):
+            if kind in seen:
+                del spans[index]
+                break
+            seen.add(kind)
+    spans.append([name, start, duration])
 
 
 async def measured(name, awaitable):

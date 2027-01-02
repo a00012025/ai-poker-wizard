@@ -520,6 +520,7 @@ def test_ft_switch_without_a_token_keeps_the_played_hand():
     from src.poker_session import PokerSession
 
     session = object.__new__(PokerSession)
+    session.db = None
     session._logger = logging.getLogger(__name__)
     hand = {"hero_hand": "AhKh", "hero_position": "BTN", "tournament_type": "chip_ev"}
     session.hand_contexts = {10: {"hand": hand.copy()}}

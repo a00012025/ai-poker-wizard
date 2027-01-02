@@ -9,7 +9,9 @@ from src.live.shorthand import split_batch
 from src.post_session.eligibility import FINISH_HAND, in_play
 
 from .commands import SYNC_PROMPT
+from .receipts import send_once
 from .delivery import _ResilientStatus, _alongside_reply, _send_reply
+from .markup import BadRequest
 from .queue import handle_queue_button
 from .sessions import enqueue_review, load_online_hand, send_review
 
@@ -66,7 +68,7 @@ async def _apply_live_resend(
 
     from src.live.parser import worker_responses
 
-    msg = await update.message.reply_text("🔁 重新解析並覆蓋中…")
+    msg = await send_once("status", update.message.reply_text, "🔁 重新解析並覆蓋中…")
     session_hint = await load_session(bot.db.pool, session_id)
     if not session_hint:
         await msg.edit_text("這個線下 session 已過期，請重跑 /live。")
@@ -111,12 +113,21 @@ async def _apply_live_resend(
                 message_id=session["message_id"],
                 **options,
             )
-            await update.message.reply_text(f"✅ Hand {hand_idx + 1} 已更新。")
+        except Exception as exc:
+            updated = isinstance(exc, BadRequest) and "message is not modified" in str(exc).lower()
+            if not updated:
+                bot.log.warning("live resend edit_message_text failed", exc_info=True)
+        else:
+            updated = True
+        if updated:
+            # A failed confirmation cannot undo a successful report edit.
+            try:
+                await send_once("confirmation", update.message.reply_text, f"✅ Hand {hand_idx + 1} 已更新。")
+            except Exception:
+                bot.log.warning("live resend confirmation failed")
             return
-        except Exception:
-            bot.log.warning("live resend edit_message_text failed", exc_info=True)
 
-    sent = await update.message.reply_text(html, **options)
+    sent = await send_once("report", update.message.reply_text, html, **options)
     await set_session_message(bot.db.pool, session_id, sent.message_id)
 
 
@@ -205,7 +216,7 @@ async def handle_live_button(
             return
         hand_id, hand_json = loaded
         source = "online"
-        await send(f"💬 教練分析：`{hand_id}`", parse_mode="Markdown")
+        await send_once("echo", send, f"💬 教練分析：`{hand_id}`", parse_mode="Markdown")
     else:
         await query.answer()
         hand_id = data[4:]  # lvd:<hand_id>
@@ -216,7 +227,7 @@ async def handle_live_button(
             await send("找不到這手的原始記錄。")
             return
         source = "live"
-        await send(f"💬 深入分析：\n{raw_text}")
+        await send_once("echo", send, f"💬 深入分析：\n{raw_text}")
 
     await _coach_detail(bot, update, send, hand_id, hand_json, source)
 
@@ -225,7 +236,7 @@ async def _coach_detail(bot, update, send, hand_id, hand_json, source):
     chat_id, user_id = update.effective_chat.id, update.effective_user.id
     label = f"{source}-detail-{chat_id}"
     bot.log.info("[%s] deep dive %s", label, hand_id)
-    raw_status = await send("🔍 分析中...")
+    raw_status = await send_once("status", send, "🔍 分析中...")
     status_msg = _ResilientStatus(raw_status, log=bot.log, label=label)
 
     async def _on_status(m: str):

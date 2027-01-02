@@ -97,16 +97,18 @@ async def _generate_answer(
 
 async def coach_hand(
     session, chat_id: int, context: dict, *, hand_description: str,
-    user_text: str, source_instruction: str, user_id=None, usage_acc=None,
+    user_text: str, source_instruction: str, user_id=None, usage_acc=None, default_review=False,
 ) -> str:
     prompt = "\n".join(filter(None, (
         source_instruction, hand_description if hand_description != user_text else "",
         f"用戶要求：{user_text}", FOLLOWUP_REQUEST,
     )))
-    return await narrate(session, chat_id, prompt, context, user_text, user_id=user_id, usage_acc=usage_acc)
+    return await narrate(session, chat_id, prompt, context, user_text, user_id=user_id,
+                         usage_acc=usage_acc, default_review=default_review)
 
 
-async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user_id=None, usage_acc=None):
+async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user_id=None,
+                  usage_acc=None, default_review=False):
     from src.coach.session_tools import study_response
 
     if in_play(user_text):
@@ -131,7 +133,11 @@ async def narrate(session, chat_id, coaching_prompt, context, user_text, *, user
     if mode == "example":
         narrator_system += video.GUIDANCE
         coaching_prompt += video.lesson_evidence(lesson, user_text, comparison=True)
-    cached = played and not lesson and _solved_icm_note(context, user_text)
+    # A bare screenshot asks for the played line. A second tool search can
+    # consume the requests needed to save and deliver a multi-street result.
+    solutions = context.get("solutions") or []
+    solved_photo = default_review and len(solutions) == len(nodes) and all(solutions)
+    cached = played and not lesson and (solved_photo or _solved_icm_note(context, user_text))
     if cached:
         narrator_system += "\n本手決策已查齊。依現有解說明實戰與近似尺寸，未查證的風險溢價或其他解樹不要推測。"
         coaching_prompt += "\n" + (context.get("text_compact") or "")
