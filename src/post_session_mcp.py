@@ -174,6 +174,19 @@ def _owner() -> str:
     return token.subject
 
 
+async def _read_online(owner, query, *args):
+    from src.member_scope import bind_member
+
+    conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0,
+                                 timeout=10, command_timeout=15)
+    try:
+        async with conn.transaction(readonly=True):
+            await bind_member(conn, int(owner))
+            return await query(conn, *args)
+    finally:
+        await conn.close()
+
+
 async def _article_embedding(query: str) -> list[float] | None:
     try:
         with anyio.fail_after(10):
@@ -367,6 +380,11 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
                 average_stack_bb=average_stack_bb))
 
     if include_resources:
+        from src.post_session.online import OnlineTools, ONLINE_TOOLS
+        history = OnlineTools(_read_online, owner, hand_service)
+        for name in ONLINE_TOOLS:
+            server.tool(annotations=read_only, structured_output=True)(getattr(history, name))
+
         server.tool(annotations=read_only, structured_output=True)(search_strategy_articles)
         server.tool(annotations=read_only, structured_output=True)(search_strategy_videos)
 

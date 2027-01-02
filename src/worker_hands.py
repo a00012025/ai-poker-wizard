@@ -70,14 +70,27 @@ async def _dispatch(event, fetch, env, solver_fetch=None):
                 if path == "jobs/live":
                     return await measured("handler", run(event, env, services, provider))
                 return await run(event,env,services,provider)
-            if path.startswith("mcp/") and path[4:] not in ("validate_hand","evaluate_hand","resolve_icm_spot"):
-                from src.worker_nodes import dispatch as nodes
-                return await nodes(event,fetch,env)
+            if path.startswith("mcp/"):
+                from src.post_session.online import ONLINE_TOOLS, call_online
+
+                name = path[4:]
+                if name not in ONLINE_TOOLS and name not in ("validate_hand","evaluate_hand","resolve_icm_spot"):
+                    from src.worker_nodes import dispatch as nodes
+                    return await nodes(event,fetch,env)
+                with request_scope(uid, provider.solve):
+                    if name in ONLINE_TOOLS:
+                        from src.post_session.hand_analysis import HandAnalysisService
+                        recover = name == "get_online_hand" and body.get("fetch_missing") is True
+                        if (name == "analyze_online_hand" or recover) and not await provider.ensure_access():
+                            raise ToolHint("Sync your GTO Wizard access before requesting provider data.")
+                        pool = Pool(env.SQL, env.APW_DB_KEY, uid)
+                        result = await call_online(pool, name, body, str(uid), HandAnalysisService())
+                    else:
+                        from src.post_session.hand_tools import local_tool
+                        result = local_tool(name, body)
+                    return 200, {"result": result}
             with request_scope(uid, provider.solve):
-                if path.startswith("mcp/"):
-                    from src.post_session.hand_tools import local_tool
-                    response["result"] = local_tool(path[4:], body)
-                elif path == "telegram/chat":
+                if path == "telegram/chat":
                     from src.telegram_bot.worker_chat import chat
                     from functools import partial
                     from src.gtow.worker_binding import renew_access

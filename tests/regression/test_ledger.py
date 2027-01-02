@@ -228,3 +228,22 @@ def test_depth_band_boundaries():
     assert depth_band(24.99) == "15_25"
     assert depth_band(25.0) == "25_40"
     assert depth_band(40.0) == "40plus"
+
+
+@pytest.mark.parametrize("behind,excluded", [(17.72, True), (10, False)])
+def test_74c0debb_short_shove_cannot_set_open_depth_when_deeper_stack_behind(behind, excluded):
+    row = _list_only_row(hand_id="74c0debb", player_position="CO", total_players=4,
+                         preflop_game_depth=15.72)
+    players = [{"position": p, "stack": s} for p, s in
+               zip(("CO", "BTN", "SB", "BB"), (15.72, 11.014, 9, behind))]
+    points = []
+    for pos, code in [("CO", "R2"), ("BTN", "RAI"), ("SB", "F"), ("BB", "F"), ("CO", "C")]:
+        actions = [{"selected": True, "action": {"code": code}, "ev_loss": .104,
+                    "correctness": "BLUNDER"}] if pos == "CO" else []
+        points.append({"real_game": {"players": players, "current_street": {"type": "PREFLOP"}},
+                       "real_game_action": {"position": pos, "code": code},
+                       "has_solution": True, "depth": "10.125", "gametype": "MTTGeneral",
+                       "analysis_solved": {"available_actions": actions}})
+    _, (opening, reply) = distill_hand(row, {"game_analysis": {"game_points": points}})
+    assert opening["ev_loss_bb"] == .104 and opening["excluded"] is excluded
+    assert not reply["excluded"]

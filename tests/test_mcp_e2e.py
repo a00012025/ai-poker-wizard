@@ -61,6 +61,7 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
         "search_solver_solutions", "query_icm_pressure", "query_range_breakdown",
         "compare_action_ev", "compare_solver_spots",
         "search_strategy_articles", "search_strategy_videos",
+        "list_online_sessions", "list_online_hands", "get_online_hand", "analyze_online_hand",
     }
     assert all("GTOW" not in str(t) and "GTO Wizard" not in str(t) for t in tools)
     assert all("thought_process" not in t["inputSchema"]["properties"] for t in tools)
@@ -549,3 +550,36 @@ def test_client_can_resolve_a_concept_from_the_guide_despite_a_vague_query(serve
     assert "Close decisions" in hit["application"]
     assert hit["reference_url"].endswith("&t=418s")
     fetch.assert_not_called()
+
+
+def test_history_reads_use_authenticated_subject_and_reject_oversized_pages(server, monkeypatch):
+    from contextlib import asynccontextmanager
+    from datetime import datetime, timezone
+
+    rpc, solver = server
+    member_ids = []
+
+    class Connection:
+        @asynccontextmanager
+        async def transaction(self, *, readonly):
+            assert readonly
+            yield
+
+        async def execute(self, sql, uid):
+            member_ids.append(uid)
+
+        async def fetch(self, sql, *params):
+            assert member_ids == ["42"]
+            stamp = datetime(2027, 1, 2, tzinfo=timezone.utc)
+            return [dict(page_id=i, session_id=i, started_at=stamp, ended_at=stamp) for i in (3, 2)]
+
+        close = AsyncMock()
+
+    monkeypatch.setenv("SUPABASE_CONN", "test")
+    monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=Connection()))
+    result = rpc("tools/call", name="list_online_sessions", arguments={"limit": 1})
+    page = result["structuredContent"]
+    assert [s["session_id"] for s in page["sessions"]] == [3] and page["next_cursor"]
+    invalid = rpc("tools/call", name="list_online_hands", arguments={"limit": 51, "session_id": 3})
+    assert invalid["isError"] and member_ids == ["42"]
+    solver.assert_not_called()

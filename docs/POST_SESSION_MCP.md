@@ -10,7 +10,7 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 
 ## 錯誤判讀與工具入口
 
-正式 HTTP 與本機 FastMCP 提供以下 21 個工具。Telegram 教練可用其中 19 個，影片配對由教練程式在本機執行。登入、探索與讀取資源在工具呼叫前處理。
+正式 HTTP 與本機 FastMCP 提供以下 25 個工具。Telegram 教練可用其中 19 個，影片配對由教練程式在本機執行。登入、探索與讀取資源在工具呼叫前處理。
 
 - **連線與授權**　正式入口的 HTTP 401 請重新連接 MCP 並用 Telegram 登入。若已能呼叫工具，卻收到 GTO Wizard 同步提示，請確認本人已登入、Extension 已配對並完成同步。指定解樹的 `access_denied` 還需核對訂閱涵蓋範圍。
 - **協定**　呼叫 `initialize` 取得支援版本，使用 `tools/list` 的工具名稱與輸入規格、`resources/list` 的 URI。正式入口只接受 POST，`Content-Type` 與 `Accept` 應含 `application/json`，JSON 本文上限 32 KiB。
@@ -34,9 +34,28 @@ Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.
 | `compare_action_ev`、`compare_solver_spots` | 使用可用行動代碼。逐列核對結果與單手狀態，缺資料時不推論 EV 差。 |
 | `query_range_breakdown`、`query_aggregate_report` | 核對街道、分組與可用篩選值。先查未篩選結果，再逐步限縮。 |
 
+### 線上場次與單手復盤
+
+完成對局並同步手牌後，使用 `get_coaching_guide(workflow="online_review")`。連線的 AI 客戶端可透過既有 `review:read` 授權讀取本人線上場次、底牌及行動。資料庫依登入的 Telegram 身分隔離，不接受指定其他會員。訓練計畫和線下紀錄不在此流程。
+
+| 工具 | 用法 |
+|---|---|
+| `list_online_sessions` | 最近結束的場次優先。預設 5 場，上限 20 場。相鄰手牌相隔超過 60 分鐘分場，跨桌可在同一場。 |
+| `list_online_hands` | 傳入 `session_id`，依時間由新到舊列出底牌、位置、牌面與詳情狀態。預設 15 手，上限 50 手。 |
+| `get_online_hand` | 傳入 `hand_id`，查看各席起始籌碼與逐街行動。若 `reason=missing_detail`，列表的尺寸可能經過取整，可用 `fetch_missing=true` 從本人帳號補查。 |
+| `analyze_online_hand` | 先問玩家當時的思路，再傳入同一 `hand_id`，必要時補查原始資料，逐決策重算多席 MTT 的 ChipEV。 |
+
+兩種列表都將 `next_cursor` 原樣填入下一次的 `cursor`，直到回傳 null。手牌翻頁須沿用同一場次。同步重建場次後，重新列出場次以取得新的 ID。時間含時區。一般瀏覽無須 GTOW，補查及重評需本人有效 access。工具不回寫資料庫。
+
+重評用 Single Size。翻前只有一名明確對手且雙方籌碼不同時，以兩人的起始籌碼配對，保留誰能覆蓋誰，沿同一解樹分別評估開池和後續回應。其餘座位仍顯示實際與近似籌碼，會影響策略。多人底池保留全桌配對。七人桌原始 `UTG+1` 在解析結果中按座次轉為 `UTG`。九人桌無法安全映射至八人解樹、籌碼不全或無解時，不推定損失。
+
+核對 `solver_coverage` 的實際與求解行動、`solver_frequencies`（比例）、`approximation_flags` 和 `approximation_note`。逐街的 `decision_index` 從 0 起算。沿用手牌評分器的混合策略規則，有 EV 且採用頻率至少 1% 的行動記為零可改善損失。按 `spot_category` 和 `spot_leaf` 找同類情境。近似值只放在 `approximate_ev_loss_bb`，不可將近似、排除或缺值納入統計。
+
+匯入新詳情時，若開池的 ChipEV 解深度與後續全下者相差至多 3 BB，而 Hero 和當時尚未棄牌的另一位玩家都比解深超過 3 BB，該開池保留原值並標記 `short_shove_open_depth`，排除於統計。後續跟注、棄牌仍單獨判斷。既有歷史紀錄不會自動重寫。
+
 ### 控制每回合的資料量
 
-公開端的 `tools/list` 保留所有 21 個工具及型別約束，客戶端可將註冊表留在模型外。優先提供工具名稱和用途，在選定流程後才載入對應參數。支援結構化輸出的客戶端只送 `structuredContent` 給模型，保留 `content` 供相容或顯示用。另有圖片、圖表等非重複內容時按需求提供。若客戶端每輪送出整份工具清單，仍會付出這部分 token。
+公開端的 `tools/list` 保留所有 25 個工具及型別約束，客戶端可將註冊表留在模型外。優先提供工具名稱和用途，在選定流程後才載入對應參數。支援結構化輸出的客戶端只送 `structuredContent` 給模型，保留 `content` 供相容或顯示用。另有圖片、圖表等非重複內容時按需求提供。若客戶端每輪送出整份工具清單，仍會付出這部分 token。
 
 第一方教練先取出本次身分能用的工具，再從中選出指南、常用查詢和問題指定的操作。查看一頁指南會開放該流程的工具，僅限本次問答。私人紀錄和已儲存手牌另依使用者身分與本輪需求處理。若只問一般概念，不把舊手牌的範圍表送入教材選擇。下輪可依最近對話找回相關求解流程，不能因此取用其他人的資料。
 

@@ -76,6 +76,8 @@ def database(edge, binding, key, rows):
 
 def services(edge, root, key, db_key, db_id, owner, catalog, username):
     import os
+    from src.post_session.guide import guide_schema
+    from src.post_session.online import ONLINE_TOOLS
     from src.solver.mode_catalog import split_catalog
     from src.strategy.video_library import build_snapshot
     index, rows = split_catalog(root / ".game_modes_cache.json")
@@ -101,5 +103,10 @@ def services(edge, root, key, db_key, db_id, owner, catalog, username):
     hands[name]=(name,f"INDEX={index!r}\nfrom src.solver.worker_catalog import ROWS\n","text/x-python")
     ranges[name]=(name,f"INDEX={index!r}\nROWS={rows!r}\n","text/x-python")
     hands["_handler.py"]=("_handler.py", "from src.worker_hands import dispatch\nimport src.worker_nodes, src.worker_telegram, src.ledger.worker_ingest, src.ledger.worker_weekly\n", "text/x-python")
-    hands["_tools.py"]=("_tools.py",f"TOOLS={catalog['tools']!r}\n","text/x-python")
+    # Telegram uses its own private record tools and the non-public guide.
+    coach_tools = [
+        {**tool, "inputSchema": guide_schema()} if tool["name"] == "get_coaching_guide" else tool
+        for tool in catalog["tools"] if tool["name"] not in ONLINE_TOOLS
+    ]
+    hands["_tools.py"]=("_tools.py",f"TOOLS={coach_tools!r}\n","text/x-python")
     return [("apw-db",db),("apw-ranges",ranges),("apw-hands",hands)]

@@ -29,7 +29,10 @@ type Catalog={
 type Id=number|string;
 const limit=32768;
 const toolUnavailable='Tool unavailable. Retry later and do not infer a result.';
-const localTools=new Set(['evaluate_hand','validate_hand','resolve_icm_spot','search_strategy_videos']);
+const localTools=new Set([
+  'evaluate_hand','validate_hand','resolve_icm_spot','search_strategy_videos',
+  'list_online_sessions','list_online_hands','get_online_hand',
+]);
 const headers={'Cache-Control':'no-store'};
 
 function object(value:unknown):value is Record<string,unknown> {
@@ -226,14 +229,17 @@ async function runTool(id:Id,name:string,args:Record<string,unknown>,uid:number,
   let service=env.HANDS;
   let url='https://hands.internal/run';
   let access:Awaited<ReturnType<typeof current>>|''='';
-  if (!localTools.has(name)) {
-    if (!env.NODES || !catalog.nodeTools?.includes(name)) return failure(id,-32603,toolUnavailable,503);
+  const recover=name==='get_online_hand' && args.fetch_missing===true;
+  if (!localTools.has(name) || recover) {
+    if (name!=='analyze_online_hand' && !recover) {
+      if (!env.NODES || !catalog.nodeTools?.includes(name)) return failure(id,-32603,toolUnavailable,503);
+      service=env.NODES;
+      url='https://nodes.internal/run';
+    }
     if (name!=='normalize_preflop_node' && name!=='parse_hand_text') {
       access=await solverAccess(env,uid);
       if (!access) return toolOutput('無法取得有效的 GTO Wizard 授權。請登入本人的 GTO Wizard，確認 Chrome Extension 已配對並完成同步後再試。');
     }
-    service=env.NODES;
-    url='https://nodes.internal/run';
   }
   const response=await service.fetch(url,privateRequest(env,uid,name,args,access));
   const data=await response.json() as {result?:object,error?:string,code?:string};

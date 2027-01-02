@@ -94,7 +94,7 @@ def _float(value: Any) -> float | None:
         return None
 
 
-def reconstruct_analyze_hand(hand_row: dict, detail: dict) -> dict:
+def reconstruct_analyze_hand(hand_row: dict, detail: dict, *, keep_preflop=False) -> dict:
     """Rebuild the exact parsed-hand shape from GTOW's real action stream."""
     hero_pos = hand_row.get("position") or hand_row.get("player_position") or ""
     depth = hand_row.get("preflop_depth_bb", hand_row.get("preflop_game_depth", 0))
@@ -135,8 +135,8 @@ def reconstruct_analyze_hand(hand_row: dict, detail: dict) -> dict:
                 hand["effective_bb"] = gp_depth
             break
     _restore_analyze_allins(hand, detail)
+    _truncate_after_hero_fold(hand, detail, hero_pos, keep_preflop)
     _attach_real_stacks_and_effective(hand, detail, hero_pos, players)
-    _truncate_after_hero_fold(hand, detail, hero_pos)
     return hand
 
 
@@ -172,6 +172,15 @@ def _restore_analyze_allins(hand: dict, detail: dict) -> None:
                 action["size"] = float(real_actions[i].get("betsize") or action.get("size") or 0)
 
 
+def starting_stacks(real_game: dict) -> dict[str, float]:
+    """Physical bb before blinds and antes, keyed by Analyzer seat."""
+    return {
+        p["position"]: float(p["stack"])
+        for p in real_game.get("players") or []
+        if p.get("position") and _float(p.get("stack")) is not None
+    }
+
+
 def _attach_real_stacks_and_effective(hand: dict, detail: dict,
                                       hero_pos: str, players_at_table: int) -> None:
     """Rebuild HH-parser-equivalent effective depth from GTOW real seats.
@@ -182,23 +191,15 @@ def _attach_real_stacks_and_effective(hand: dict, detail: dict,
     flop; preflop-only folds use players still live when hero acted.
     """
     gps = ((detail.get("game_analysis") or {}).get("game_points")) or []
-    first_players = next(
-        ((gp.get("real_game") or {}).get("players") for gp in gps
-         if (gp.get("real_game") or {}).get("players")),
-        [],
-    )
-    stacks = {
-        p.get("position"): float(p.get("stack") or 0)
-        for p in first_players if p.get("position") and _float(p.get("stack")) is not None
-    }
-    hero_stack = stacks.get(hero_pos)
-    if not hero_stack:
-        return
     first_real_game = next(
         ((gp.get("real_game") or {}) for gp in gps
          if (gp.get("real_game") or {}).get("players")),
         {},
     )
+    stacks = starting_stacks(first_real_game)
+    hero_stack = stacks.get(hero_pos)
+    if not hero_stack:
+        return
     pot_before = _float(first_real_game.get("pot"))
     posted = sum(
         float(p.get("chips_on_table") or 0)
@@ -209,6 +210,17 @@ def _attach_real_stacks_and_effective(hand: dict, detail: dict,
         if 0 <= ante <= 0.5:
             hand["ante_per_player"] = round(ante, 6)
     order = POSITION_ORDERS.get(players_at_table)
+    # Analyzer can retain the 8-max labels after removing UTG (eef0b07b).
+    # Match folds and effective stacks in physical seats, but put every
+    # parsed action and Hero in the same order used by the 7-max solver.
+    if players_at_table == 7 and set(stacks) == set(POSITION_ORDERS[8][1:]):
+        order = POSITION_ORDERS[8][1:]
+        if hero_pos == "UTG+1":
+            hand["hero_position"] = "UTG"
+        for street in hand.get("streets") or []:
+            for action in street.get("actions") or []:
+                if action["position"] == "UTG+1":
+                    action["position"] = "UTG"
     if order and all(pos in stacks for pos in order):
         hand["player_stacks"] = [stacks[pos] for pos in order]
     hand["hero_starting_stack"] = hero_stack
@@ -247,7 +259,7 @@ def _attach_real_stacks_and_effective(hand: dict, detail: dict,
         hand["effective_bb"] = min(hero_stack, min(opponent_stacks))
 
 
-def _truncate_after_hero_fold(hand: dict, detail: dict, hero_pos: str) -> None:
+def _truncate_after_hero_fold(hand: dict, detail: dict, hero_pos: str, keep_preflop: bool) -> None:
     """Stop replay once hero folds; later table action is not hero analysis input."""
     gps = ((detail.get("game_analysis") or {}).get("game_points")) or []
     fold_street = None
@@ -268,7 +280,8 @@ def _truncate_after_hero_fold(hand: dict, detail: dict, hero_pos: str) -> None:
     if fold_street is None:
         return
     if fold_street == "preflop":
-        hand["preflop_actions"] = "-".join(preflop_before_fold)
+        if not keep_preflop:
+            hand["preflop_actions"] = "-".join(preflop_before_fold)
         hand["streets"] = []
         return
     fold_idx = STREETS.index(fold_street) - 1

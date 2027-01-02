@@ -158,3 +158,29 @@ def test_worker_distinguishes_provider_failures_without_forwarding_details(monke
     ))
     assert status == 503 and body.get("code") == code
     assert "private-provider-details" not in str(body)
+
+
+@pytest.mark.integration
+def test_online_review_worker_reads_only_as_the_verified_member():
+    from src.worker_hands import dispatch as hands
+
+    members = []
+
+    async def query(key, uid, sql, args):
+        members.append(uid)
+        return json.dumps({"fields": [], "rows": []})
+
+    async def offline(*args, **kwargs):
+        pytest.fail("history browsing must not call a provider")
+
+    env = SimpleNamespace(SQL=SimpleNamespace(memberQuery=query), APW_DB_KEY="fixture")
+    event = {"path": "mcp/list_online_sessions", "uid": 53, "access": "", "body": {}}
+    status, body = asyncio.run(hands(event, offline, env))
+    assert status == 200 and body["result"]["sessions"] == []
+    assert set(members) == {53}
+
+    members.clear()
+    event.update(path="mcp/analyze_online_hand", body={"hand_id": "abc"})
+    status, body = asyncio.run(hands(event, offline, env))
+    assert status == 400 and "error" in body
+    assert not members
