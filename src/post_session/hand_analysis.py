@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 from functools import partial
 from typing import Any, Callable
 
+from src.solver.ev_units import solution_units
 from src.solver.tree_policy import CHIPEV_TREES, UnsupportedSolutionSize, select_hand_size
 
 from src.live.flow import process_batch
@@ -246,12 +247,28 @@ class HandAnalysisService(DecisionReader, HandTools):
             nodes.append(node)
         coverage = _solver_coverage(entry.get("dec_rows") or [], parsed_hand,
                                     entry.get("depth_escalation"), self.evaluator)
+        icm_losses = {}
+        for raw, node, item in zip(entry.get("dec_rows") or [], nodes, coverage):
+            params = node.get("solver_params") or {}
+            tree = params.get("gametype") or node.get("gametype") or ""
+            if not tree.startswith("MTTGeneral_ICM"):
+                continue
+            units = solution_units(tree, raw.get("pot_bb"), raw.get("tournament_evs_converter"),
+                                   stacks=params.get("stacks"))
+            loss = {**units.metadata, **units.fields(item["ev_loss_bb"], "ev_loss", gap=True)}
+            icm_losses[(item["street"], item["decision_index"])] = loss
+            node.update(loss, ev_loss_bb=None)
+            item.update(loss, ev_loss_bb=None)
+            approx = item.pop("approximate_ev_loss_bb")
+            item.update(units.fields(approx, "approximate_ev_loss", gap=True))
         coverage_by_key = {(item["street"], item["decision_index"]): item
                            for item in coverage}
         decisions = []
         for decision in entry.get("decisions") or []:
             displayed = dict(decision)
-            covered = coverage_by_key.get((displayed.get("street"), displayed.get("idx")))
+            key = (displayed.get("street"), displayed.get("idx"))
+            covered = coverage_by_key.get(key)
+            displayed.update(icm_losses.get(key, {}))
             if covered and covered["status"] != "solved":
                 displayed["ev_loss"] = None
                 displayed["solver_avatar_only"] = covered["status"] == "approximate"

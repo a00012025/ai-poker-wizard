@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.post_session.aggregate_report import FlopFilters, Group, report_view, valid_selection
 from src.post_session.solution_search import SolutionSearch, find_mode, mode_spot, search_solver_solutions
 from src.post_session.pressure import icm_pressure
+from src.solver.ev_units import ev_units
+from src.solver.strategy import _player_info
 from src.solver.decision import _format_solution, _hand_outside_solver_range
 from src.solver.tree_policy import (
     CHIPEV_TREES, SINGLE_SIZE_GAMETYPE, UnsupportedSolutionSize, resolve_mtt_tree,
@@ -325,6 +327,8 @@ class LiveGTOW:
         if (spot.mode_id or spot.solution_size == "single") and data.get("warning") == "ZERO_RANGE":
             return {"status": "no_solution", "reason": "ZERO_RANGE", "spot": resolved_spot,
                     "resolved_depth_bb": resolved_depth_bb}
+        if endpoint == "spot-solution":
+            data = dict(data, gametype=params["gametype"], stacks=params.get("stacks"))
         return {"status": "ok", "data": data, "spot": resolved_spot,
                 "resolved_depth_bb": resolved_depth_bb,
                 "depth_approximation": abs(resolved_depth_bb - spot.effective_bb) > 1e-8}
@@ -407,6 +411,8 @@ class LiveGTOW:
         position = data["game"]["active_position"]
         street = data["game"].get("current_street", {}).get("type", "")
         title = f"{position} {result['resolved_depth_bb']:g}bb {street}"
+        units = ev_units(data)
+        total = _player_info(data, position).get("total_ev")
         png = generate_range_grid(data, position, title=title)
         return {
             "status": "ok", "spot": result["spot"], "position": position, "street": street,
@@ -415,5 +421,6 @@ class LiveGTOW:
             "note": ("Postflop cells aggregate suit-specific combos; query_spot_solution "
                      "with an exact four-card hand for combo-level strategy."
                      if street.lower() != "preflop" else "Preflop 169-hand-class range."),
+            "range_ev": {**units.metadata, "ev": total, **units.fields(total)},
             "png": png,
         }

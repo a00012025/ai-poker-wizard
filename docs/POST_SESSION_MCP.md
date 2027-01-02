@@ -110,6 +110,19 @@ uv run --no-project --python 3.12 --with-requirements requirements-strategy.txt 
 - **原生桌型、ICM／PKO 與節點比較**：HU 與 3–9 人桌先用 `search_solver_solutions`，原樣傳遞含 `mode_id` 的 `spot` 並按原生 `positions` 走節點，不補八人桌；搭配 `query_icm_pressure`、`compare_action_ev`、`query_range_breakdown` 與 `compare_solver_spots` 做局部與跨樹研究，實戰判定沿用原始評分。
 - **跨牌面研究**：`query_aggregate_report` 沿用同一解樹與行動線（翻牌省略 `board`，轉牌固定翻牌與翻牌行動並可查單手組合）；`filters` 先於 `group` 生效，排序、選列與分頁不改變總計，整體範圍數據不可推斷單手 EV 損失。
 
+### ICM 解的 EV 單位
+
+`query_spot_solution` 和已打決策的 `range_ev` 是行動者的範圍 EV。指定手牌時，讀取 `hand_ev` 和依行動代碼分組的 `hand_action_evs`。`compare_action_ev` 的行動、`delta_ev` 和 `simplification_cost` 也使用相同後綴。`compare_solver_spots` 請逐列讀取單位。ICM 實戰損失改讀 `ev_loss_*`，MCP 的 `ev_loss_bb` 留空，近似節點只在 coverage 提供 `approximate_ev_loss_*`。
+
+| 欄位 | 意義 |
+| --- | --- |
+| `ev`、`ev_unit` | 原值與單位。現有翻前 ICM 預解用 `table_equity_pct`，附 GTOW 換算器時用 `cste`，ChipEV 用 `bb`。 |
+| `ev_table_equity_pct` | [全桌獎金權益](https://blog.gtowizard.com/understanding-which-mistakes-cost-you-the-most-money/)的變化，單位為百分點，棄牌基準為零。 |
+| `ev_cste` | [Chip-Scaled Tournament Equity](https://blog.gtowizard.com/the-limitations-of-nash-equilibrium-in-icm-spots/)，將獎金 EV 除以剩餘獎金，再乘全場籌碼總量（以 bb 計）。 |
+| `ev_pot_pct` | 100 × CSTE ÷ 當前底池 `pot_bb`。保留正負號，允許超過 100%。 |
+
+`cste_source=provider` 採用供應商的 CSTE，換算差值時消去截距。`final_table` 用全桌起始籌碼（含前注）乘全桌權益百分點再除以 100。多桌缺乏全桌獎金權益占比時，`estimated_table_chip_share` 以全桌籌碼占比替代，**CSTE 與 Pot % 均須標為估算**，尤其泡沫期或籌碼分布不均可能有偏差。缺少分母時保留空值。估值只用於研究，不寫入 Ledger。
+
 ### 單手選擇下注尺寸
 
 新手牌預設 Multi；非單挑 MTT ChipEV 明示多名不同籌碼時可自動改用 Single，回覆須說明 `solution_size` 與 `stack_context.approximation_note`。明確指定時在手牌工具頂層或節點工具的 `spot` 傳入 `"solution_size": "single" | "multi"`；接續查詢原樣保留 `parsed_hand`、`solver_spot`（含 `solver_depth` 與 `stacks`），切換模式須重跑原手牌或從翻前重建。

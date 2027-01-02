@@ -1,5 +1,6 @@
 """Convert GTO Wizard API JSON into natural language summaries."""
 
+from src.solver.ev_units import ev_units
 from src.hands.card_display import cards_to_emoji
 
 from src.solver.strategy import (
@@ -144,16 +145,18 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
     combos_avail = hand_data["total_combos_available"]
     combos_in_range = hand_data["total_combos"]
     freq_in_range = hand_data["total_frequency"]
-    ev = hand_data.get("hand_ev", 0)
+    units = ev_units(spot_solution, position)
+    ev = hand_data.get("hand_ev")
     eq = hand_data.get("hand_eq", 0)
 
+    ev_text = units.display(ev) if ev is not None else "N/A"
     lines = [
         f"【{position} {hand_name}】",
         f"  Range 頻率: {freq_in_range*100:.1f}%（{combos_in_range:.1f}/{combos_avail:.0f} combos）",
         (
-            f"  EV: {ev:.2f}bb"
+            f"  EV: {ev_text}"
             if len(player_info.get("range") or []) == 169
-            else f"  EV: {ev:.2f}bb | Equity: {eq*100:.1f}%"
+            else f"  EV: {ev_text} | Equity: {eq*100:.1f}%"
         ),
     ]
     if preflop_class_lookup:
@@ -174,7 +177,7 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
             action_label = _action_label(action_code, spot_solution)
             ev_str = ""
             if action_evs and action_code in action_evs:
-                ev_str = f" EV {action_evs[action_code]:.2f}bb"
+                ev_str = f" EV {units.display(action_evs[action_code])}"
             lines.append(f"    {action_label}: {freq*100:.1f}%（{combos:.1f} combos）{ev_str}")
 
     # Combo-level breakdown: always show when specific combo queried or when suits differ significantly
