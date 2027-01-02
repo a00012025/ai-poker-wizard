@@ -93,3 +93,58 @@ def test_float_roundoff_in_pure_strategy_is_not_incomplete():
     result = compare_action_ev(solution, "R3", hand="AA")
     assert result["status"] == "ok"
     assert result["actions"]["X"]["frequency"] == 1
+
+
+@pytest.mark.parametrize("tree,method", [
+    ("MTTGeneral_ICM3m1000PTFT", "final_table"),
+    ("MTTGeneral_ICM3m1000PTT2", "estimated_table_chip_share"),
+])
+@pytest.mark.integration
+def test_icm_study_preserves_teq_and_scales_signed_ev_and_loss(tree, method):
+    from src.post_session.live_gtow import LiveGTOW, SpotQuery
+
+    solution = _solution("", [("AA", 1, 1, .93901, .54036)])
+    solution["game"].update(pot="1.875", players=[{"stack": str(s)} for s in (40.125, 120.125, 20.125)])
+    source = LiveGTOW(lambda *_: solution)
+    spot = SpotQuery(gametype=tree, stacks="40.125-120.125-20.125", solver_depth=40.125)
+    result = source.study("42", spot, compare_action_ev, action="R3", hand="AA")
+    assert result["ev_unit"] == "table_equity_pct"
+    assert result["cste_source"] == method
+    for row in [result, result["rows"][0]]:
+        assert row["actions"]["X"]["ev_table_equity_pct"] == .93901
+        assert row["actions"]["X"]["ev_cste"] == pytest.approx(.93901 * 1.80375)
+        assert row["delta_ev_cste"] == pytest.approx(-.39865 * 1.80375)
+        assert row["simplification_cost_pot_pct"] == pytest.approx(.39865 * 180.375 / 1.875)
+
+
+def test_native_cste_affine_conversion_cancels_intercept_for_gaps():
+    solution = _solution("", [("AA", 1, 1, 2, 0)])
+    solution["game"]["pot"] = "4"
+    solution["players_info"][1]["tournament_evs_converter"] = {
+        "table_equity": {"slope": .003, "intercept": .01}}
+    result = compare_action_ev(solution, "R3")
+    assert result["ev_unit"] == "cste"
+    assert result["actions"]["X"]["ev_table_equity_pct"] == pytest.approx(1.6)
+    assert result["delta_ev_table_equity_pct"] == pytest.approx(-.6)
+    assert result["actions"]["R3"]["ev_pot_pct"] == 0
+
+
+@pytest.mark.integration
+def test_icm_query_returns_range_and_per_action_values_including_fold():
+    from src.post_session.live_gtow import LiveGTOW, SpotQuery
+
+    data = _solution("", [("K9s", 1, 1, 0, -.0287)])
+    data["game"].update(current_street={"type": "preflop"}, pot="2.5", bet_display_name="RAISE")
+    for line, code in zip(data["action_solutions"], ["F", "RAI"]):
+        line.update(action={"code": code}, total_frequency=1 if code == "F" else 0, total_combos=4)
+    data["players_info"][1].update(total_ev=.05, simple_hand_counters={"K9s": {
+        "hand_ev": 0, "total_combos_available": 4, "total_combos": 4, "total_frequency": 1,
+        "actions_total_frequencies": {"F": 1, "RAI": 0},
+    }})
+    spot = SpotQuery(gametype="MTTGeneral_ICM8m1000PTT2", solver_depth=17.125,
+                     stacks="17.125-8.125-29.125-26.125-32.125-14.125-23.125-11.125")
+    result = LiveGTOW(lambda *_: data).strategy("42", spot, "K9s", include_ranges=False)
+    assert result["range_ev"]["ev_table_equity_pct"] == .05
+    assert result["hand_action_evs"]["RAI"]["ev_pot_pct"] == pytest.approx(-.0287 * 161 / 2.5)
+    assert result["hand_action_evs"]["F"]["ev_cste"] == result["hand_ev"]["ev_cste"] == 0
+    assert "Table Equity" in result["hand_strategy"] and "0.00bb" not in result["hand_strategy"]

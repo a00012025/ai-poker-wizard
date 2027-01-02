@@ -14,7 +14,7 @@ from src.gtow.api import (
 from src.hands.preflop import continuation_turns
 from src.solver.preflop import preflop_code
 from src.solver.strategy import (
-    IN_MIX_FREQ_FLOOR, _best_in_mix, _get_hand_ev, action_values,
+    IN_MIX_FREQ_FLOOR, _best_in_mix, _get_hand_ev, _player_info, action_values,
     combo_index_for_hand, normalize_hand_name,
 )
 from src.hands.card_display import cards_to_emoji
@@ -293,6 +293,9 @@ def check_hand(hand: dict, icm_params: dict | None = None,
             "hero_ev": _get_hand_ev(solution, hero_hand, hero_pos, preflop, hero_combo_idx),
             "solver_params": params,
         }
+        if preflop and (params.get("gametype") or "").startswith("MTTGeneral_ICM"):
+            entry["pot_bb"] = (solution.get("game") or {}).get("pot")
+            entry["tournament_evs_converter"] = _player_info(solution, hero_pos).get("tournament_evs_converter")
         if approximation:
             entry["approximation"] = approximation
         if loss is not None:

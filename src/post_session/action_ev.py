@@ -2,6 +2,7 @@
 
 from math import isfinite
 
+from src.solver.ev_units import ev_units
 from src.solver.strategy import (
     HAND_TO_169, HANDS_169, _CLASS_INDICES, _COMBO_INDEX, _get_board_cards, _player_info,
     combo_index_for_hand, normalize_hand_name,
@@ -105,11 +106,19 @@ def compare_action_ev(solution: dict, action: str, compare_to: str = "best",
         for code in codes
     }
     rows.sort(key=lambda row: abs(row["delta_ev"]), reverse=True)
-    return {
+    units = ev_units(solution)
+    result = {
         "status": "ok", "position": position, "action": action, "compare_to": compare_to,
         "granularity": "class" if size == 169 else "combo",
-        "ev_unit": "solver_native", "best_basis": "raw_max", "actions": averages,
+        **units.metadata, "best_basis": "raw_max", "actions": averages,
         "delta_ev": mean(lambda row: row["delta_ev"]),
         "simplification_cost": mean(lambda row: row["simplification_cost"]),
         "weighted_combos": total, "row_count": len(rows), "rows": rows[:limit],
     }
+    if units.source:
+        for row in [result, *result["rows"]]:
+            for values in row["actions"].values():
+                values.update(units.fields(values["ev"]))
+            for key in ("delta_ev", "simplification_cost"):
+                row.update(units.fields(row[key], key, gap=True))
+    return result

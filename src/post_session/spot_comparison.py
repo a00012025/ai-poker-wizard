@@ -5,6 +5,7 @@ import re
 from src.coach.ranges import category_shares
 from src.post_session.action_ev import compare_action_ev
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
+from src.solver.ev_units import ev_units
 from src.solver.decision import _solver_actions
 from src.post_session.node_navigation import advance_node
 
@@ -54,10 +55,13 @@ def _snapshot(solution: dict, hand: str | None) -> dict:
     players = [{"position": p["player"]["position"], "hand_categories": category_shares(p),
                 **{k: p.get(f"total_{k}") for k in ("eq", "ev", "eqr", "combos")}}
                for p in solution.get("players_info", [])]
+    for player in players:
+        units = ev_units(solution, player["position"])
+        player.update(units.fields(player["ev"]))
     stacks = [float(p["current_stack"]) for p in game.get("players", [])
               if not p.get("is_folded") and p.get("current_stack") is not None]
     pot = float(game.get("pot") or 0)
-    row = {"status": "ok", "position": game["active_position"], "board": game["board"],
+    row = {**ev_units(solution).metadata, "status": "ok", "position": game["active_position"], "board": game["board"],
            "pot_bb": pot, "actions": actions, "players": players,
            "remaining_spr": min(stacks) / pot if len(stacks) == 2 and pot else None}
     if hand:
@@ -88,9 +92,10 @@ def compare_spots(source: LiveGTOW, owner: str, spots: list[SpotQuery], hand: st
             result = {"status": "provider_error"}
         rows.append(result)
     solved = [row for row in rows if row["status"] == "ok"]
+    units = {row["ev_unit"] for row in solved}
     return {
         "status": "ok" if len(solved) == len(rows) else "partial" if solved else "unavailable",
         "rows": rows,
         "same_actor": len(solved) > 1 and len({r["position"] for r in solved}) == 1,
-        "ev_unit": "solver_native",
+        "ev_unit": next(iter(units)) if len(units) == 1 else "mixed",
     }

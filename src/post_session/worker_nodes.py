@@ -50,6 +50,8 @@ class NodeTools:
         """Look up one action mix or text range. Copy solver_spot unchanged.
         For unopened chip EV use spot={"first_in_position":"BTN","effective_bb":20}.
         Pass hand for one combo with suit comparisons. Omit hand or use include_ranges=true for all classes.
+        For ICM read range_ev, hand_ev and hand_action_evs. Label CSTE and Pot % as estimates
+        when cste_source is estimated_table_chip_share. Table Equity changes are percentage points.
         Retain coverage and size proxies. Offrange has no combo verdict."""
         result = self.source.strategy(self.owner(), spot, hand, include_ranges=hand is None or include_ranges)
         if self.log:
@@ -124,7 +126,8 @@ class NodeTools:
         Use best only when requested. Supply a class or exact combo, or omit hand for the range.
         delta_ev = action minus reference. simplification_cost is reach-weighted raw best minus
         action before limiting rows. Raw best includes noisy zero-frequency actions.
-        EV uses solver-native units. Fixed-strategy research only. Never grade a played hand from this."""
+        Read ev_unit. ICM includes Table Equity percentage points, CSTE and CSTE/Pot %.
+        When cste_source is estimated_table_chip_share, label CSTE and Pot % as estimates. Fixed-strategy research only. Never grade a played hand from this."""
         result = self.source.study(
             self.owner(), spot, action_ev.compare_action_ev, action=action,
             compare_to=compare_to, hand=hand, limit=limit)

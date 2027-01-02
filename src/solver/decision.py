@@ -3,6 +3,9 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Callable, Literal
 
+from src.solver.ev_units import ev_units
+from src.solver.strategy import (_combo_idx_in_player_range, _get_hand_ev, _player_info, action_values,
+                                 combo_index_for_hand, normalize_hand_name)
 from src.solver.tree_policy import CHIPEV_TREES, SINGLE_SIZE_GAMETYPE
 
 
@@ -59,8 +62,6 @@ RangeView = Literal["text", "numbers", "both"] | None
 
 def _action_ranges(solution: dict, position: str) -> dict[str, list[dict]]:
     """Use the same class frequencies and weighted combo counts for played and arbitrary nodes."""
-    from src.solver.strategy import _player_info
-
     player = _player_info(solution, position)
     rows: dict[str, list[dict]] = {}
     for hand, counters in player.get("simple_hand_counters", {}).items():
@@ -79,24 +80,34 @@ def _action_ranges(solution: dict, position: str) -> dict[str, list[dict]]:
 def _format_solution(solution: dict, position: str, hand: str | None, *, ranges: RangeView) -> dict:
     from src.solver.gto_formatter import format_action_summary, format_hand_detail, format_range_by_action
 
-    answer = {"summary": format_action_summary(solution),
+    units = ev_units(solution, position)
+    answer = {**units.metadata, "summary": format_action_summary(solution),
               "actions": _solver_actions(solution)}
+    if units.source:
+        total = _player_info(solution, position).get("total_ev")
+        answer["range_ev"] = {"ev": total, **units.fields(total)}
     if ranges in ("text", "both"):
         answer["range"] = format_range_by_action(solution, position)
     if ranges in ("numbers", "both"):
         answer["action_ranges"] = _action_ranges(solution, position)
     if hand:
+        if units.source:
+            name = normalize_hand_name(hand)
+            preflop = not solution["game"].get("board")
+            idx = combo_index_for_hand(hand) if len(hand) == 4 and not preflop else None
+            value = _get_hand_ev(solution, name, position, preflop, idx)
+            actions = action_values(solution, name, position, "evs", preflop=preflop, combo_idx=idx) or {}
+            answer["hand_ev"] = {"ev": value, **units.fields(value)}
+            answer["hand_action_evs"] = {
+                code: {"ev": ev, **units.fields(ev)} for code, ev in actions.items()
+            }
         answer["hand_strategy"] = format_hand_detail(solution, hand, position)
     return answer
 
 
 def _hand_outside_solver_range(solution: dict, position: str, hand: str) -> bool:
     """Check exact combo occupancy before presenting a node as hand evidence."""
-    from src.solver.strategy import (combo_index_for_hand, normalize_hand_name,
-                               _combo_idx_in_player_range)
-
-    player = next((item for item in solution.get("players_info", [])
-                   if item.get("player", {}).get("position") == position), None)
+    player = _player_info(solution, position)
     if not player:
         return False
     range_weights = player.get("range") or []
@@ -161,6 +172,8 @@ class DecisionReader:
         offrange = bool(hand and position and _hand_outside_solver_range(
             solution, position, hand))
         try:
+            if self.solution_formatter is None:
+                solution = dict(solution, gametype=params.get("gametype"), stacks=params.get("stacks"))
             format_node = self.solution_formatter or partial(_format_solution, ranges=ranges)
             answer.update(format_node(solution, position, None if offrange else hand))
         except Exception as exc:

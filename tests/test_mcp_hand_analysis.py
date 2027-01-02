@@ -69,12 +69,20 @@ def test_icm_stack_mapping_distinguishes_both_chip_ev_fallbacks(tree, fallback):
         "hand_row": {"parsed_json": {"tournament_type": "icm", "player_stacks": stacks}},
     }
     if not fallback:
+        entry["dec_rows"][0].update(solver_params={"gametype": tree, "stacks": "50-45-30"}, pot_bb=2.5)
         entry["icm_resolution"] = {"gametype": tree, "solver_stacks": stacks,
                                    "approximation_note": "nearest"}
     service = _offline(text_analyzer=Mock(return_value={"hands": [entry]}))
     answer = service.analyze_text("42", "FT 20bb BTN A7o")
     assert answer["grading_status"] == "complete" and answer["decisions"][0]["ev_loss"] == .17
     assert answer["icm_fallback_to_chipev"] == fallback
+    if not fallback:
+        for projection in ("decision_nodes", "solver_coverage", "decisions"):
+            item = answer[projection][0]
+            assert item["ev_loss_table_equity_pct"] == .17
+            assert item.get("ev_loss_bb") is None
+            assert item["ev_loss_cste"] == pytest.approx(.2125)
+            assert item["ev_loss_pot_pct"] == pytest.approx(8.5)
     assert answer["solver_context"] == ("chip_ev" if fallback else "icm")
     if fallback:
         assert "chip EV" in answer["solver_context_warning"]
