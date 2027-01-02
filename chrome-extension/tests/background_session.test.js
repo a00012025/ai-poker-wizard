@@ -336,3 +336,37 @@ test("the retired copy command cannot read credentials from a GTOW tab", async (
   assert.equal(counts.executeScript, 0);
   assert.equal(counts.sendMessage, 0);
 });
+
+for (const [status, error, enqueue] of [
+  [409, "STALE_ACCESS_TOKEN", true],
+  [409, "STALE_REFRESH_TOKEN", false],
+  [401, "DEVICE_UNAUTHORIZED", false],
+  [500, "STALE_ACCESS_TOKEN", false],
+]) {
+  test(`ingest after ${status} ${error} enqueues ${enqueue ? "once" : "nothing"}`, async () => {
+    const requests = [];
+    const { listener, stored } = loadBackground({
+      storage: { deviceSecret: "paired", lastSyncAt: "previous", lastSessionFingerprint: "previous" },
+      sessionBundle: { refreshToken: "eyJrefresh", accessToken: "eyJaccess", accessExp: 1900000000 },
+      tabUrl: "https://app.gtowizard.com/",
+      fetchImpl: async (url, options) => {
+        if (url.endsWith("/token")) return Response.json({ error }, { status });
+        requests.push([new URL(url).pathname, options.headers.Authorization, options.body]);
+        return Response.json({ request_id: "req-2" });
+      },
+    });
+
+    const response = await dispatch(listener, { type: "INGEST_TRIGGER" });
+    assert.equal(response.ok, enqueue);
+    assert.deepEqual(requests, enqueue ? [["/ingest", "Device paired", "{}"]] : []);
+    if (enqueue) {
+      assert.equal(response.result.request_id, "req-2");
+      assert.equal(stored.lastStatus, "server_session");
+      assert.equal(stored.lastError, null);
+      assert.equal(stored.lastSyncAt, "previous");
+      assert.equal(stored.lastSessionFingerprint, "previous");
+    } else {
+      assert.equal(response.error, error);
+    }
+  });
+}
