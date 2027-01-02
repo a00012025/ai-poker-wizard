@@ -41,6 +41,9 @@ class SQL:
         finally:
             await self.finish(commit)
 
+    async def many(self, sql, encoded):
+        await self.conn.executemany(sql, json.loads(encoded))
+
     async def query(self, sql, args):
         def decode(value):
             return base64.b64decode(value["$bytes"]) if "$bytes" in value else value
@@ -375,5 +378,82 @@ def test_failed_savepoint_keeps_member_scope_and_cancelled_turn_rolls_back(fresh
         assert not conn.is_in_transaction()
         assert not await conn.fetchval("SELECT EXISTS(SELECT FROM users WHERE user_id IN (17,18))")
         assert await Pool(binding, "fixture", 18).fetchval("SELECT public.apw_user_id()") == 18
+
+    fresh_postgres(scenario)
+
+
+@pytest.mark.integration
+@pytest.mark.chat_contract
+def test_photo_redelivery_resumes_the_same_progress_after_interruption(fresh_postgres):
+    import asyncio
+    from types import SimpleNamespace
+    from src.gtow.api import request_scope
+
+    async def scenario(conn):
+        await migrate(conn)
+        # The test binding has one connection for chat logging and receipts.
+        lock = asyncio.Lock()
+
+        class SerialSQL(SQL):
+            async def memberQuery(self, *args):
+                async with lock:
+                    return await super().memberQuery(*args)
+
+        pool = Pool(SerialSQL(conn), "fixture", 42)
+        service = Service()
+        update = event("photo", number=12345)
+        update["message"].pop("text")
+        update["message"].pop("entities")
+        update["message"]["photo"] = [{"file_id": "fixture"}]
+
+        async def tg(method, body):
+            if method == "download":
+                raise asyncio.CancelledError
+            return await service.tg(method, body)
+
+        provider = SimpleNamespace(ensure_access=available)
+        with request_scope(42, lambda *a: None):
+            for _ in range(2):
+                with pytest.raises(asyncio.CancelledError):
+                    await run(pool, env, SimpleNamespace(tg=tg, client=service.client),
+                              update, provider=provider)
+        assert len([m for m, _ in service.calls if m == "sendMessage"]) == 1
+        assert await pool.fetchval("SELECT count(*) FROM message_logs") == 1
+
+    async def available():
+        return True
+
+    fresh_postgres(scenario)
+
+
+@pytest.mark.integration
+@pytest.mark.chat_contract
+def test_replayed_summary_and_answer_keep_message_ids_and_refresh_buttons(fresh_postgres):
+    import logging
+    from src.database import Database
+    from src.telegram_bot.receipts import tracked
+    from src.telegram_bot.delivery import _send_reply
+    from src.telegram_bot.transport import Telegram
+    from functools import partial
+
+    async def scenario(conn):
+        await migrate(conn)
+        pool = Pool(SQL(conn), "fixture", 42)
+        calls = []
+
+        async def send(method, body):
+            calls.append((method, body))
+            return {"message_id": len(calls)}
+
+        for version in ("old", "new"):
+            api = Telegram(tracked(send, Database(pool, telegram_update_id=12345), 42))
+            reply = partial(api.send_message, 42)
+            await _send_reply(reply, "H4081", logging.getLogger(), "test", role="summary")
+            await _send_reply(reply, "answer", logging.getLogger(), "test",
+                              {"inline_keyboard": [[{"text": "追問", "callback_data": version}]]})
+        assert len([m for m, _ in calls if m == "sendMessage"]) == 2
+        edits = [b for m, b in calls if m == "editMessageText"]
+        assert edits[-1]["message_id"] == 2
+        assert edits[-1]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "new"
 
     fresh_postgres(scenario)

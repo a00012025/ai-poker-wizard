@@ -4,7 +4,8 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 import re
 
-from src.telegram_bot.markup import MAX_ALBUM_SIZE, TelegramRateLimitError
+from src.telegram_bot.markup import MAX_ALBUM_SIZE, BadRequest
+from .receipts import send_once
 
 
 # Telegram message limit
@@ -62,13 +63,13 @@ async def _initial_range_charts(ctx, chat, requested):
         if img:
             photos.append((img, f"📊 {title}"))
         if len(photos) == MAX_ALBUM_SIZE:
-            await chat.send_album(photos)
+            await send_once(f"ranges:{index}", chat.send_album, photos)
             ctx["_range_imgs_sent_count"] = index
             photos = []
     if len(photos) == 1:
-        await chat.send_photo(photo=photos[0][0], caption=photos[0][1])
+        await send_once(f"ranges:{index}", chat.send_photo, photo=photos[0][0], caption=photos[0][1])
     elif photos:
-        await chat.send_album(photos)
+        await send_once(f"ranges:{index}", chat.send_album, photos)
     ctx["_range_imgs_sent_count"] = len(solved)
     ctx["_range_img_sent"] = True
 
@@ -92,7 +93,7 @@ async def _send_range_charts(session, chat, log, label, *, requested_only=False)
             await _initial_range_charts(ctx, chat, requested)
         if pending := session.pending_images.get(chat.id):
             png, caption = pending[-1]
-            await chat.send_photo(photo=png, caption=caption)
+            await send_once("requested_chart", chat.send_photo, photo=png, caption=caption)
             session.pending_images.pop(chat.id, None)
     except Exception as exc:
         log.warning("[%s] Range image failed (%s)", label, type(exc).__name__)
@@ -237,18 +238,10 @@ class _ResilientStatus:
 
 
 async def _send_status(message, text: str):
-    """Send a status message with retry on timeout."""
-    for attempt in range(3):
-        try:
-            return await message.reply_text(text)
-        except Exception:
-            if attempt < 2:
-                await asyncio.sleep(2)
-    # Last resort — try once more, let exception propagate if it fails
-    return await message.reply_text(text)
+    return await send_once("status", message.reply_text, text)
 
 
-async def _send_reply(send, text, log, label, reply_markup=None):
+async def _send_reply(send, text, log, label, reply_markup=None, *, role="answer"):
     """Keep actions on the final nonempty chunk even after Markdown fallback."""
     if "\n\n原片 · " in text:
         from src.strategy.videos import is_video_reference
@@ -263,21 +256,12 @@ async def _send_reply(send, text, log, label, reply_markup=None):
     chunks = [c for c in _split_message(_format_for_telegram(text)) if c.strip()]
     for index, chunk in enumerate(chunks):
         options["reply_markup"] = reply_markup if index == len(chunks) - 1 else None
+        slot = f"{role}:{index}"
         try:
-            await send(chunk, parse_mode="Markdown", **options)
-        except TelegramRateLimitError:
-            raise
-        except Exception:
-            log.warning("[%s] Markdown send failed, retrying plain text", label)
-            plain = _strip_markdown(chunk)
-            for attempt in range(3):
-                try:
-                    await send(plain, **options)
-                    break
-                except TimeoutError:
-                    if attempt == 2:
-                        raise
-                    await asyncio.sleep(2 * (attempt + 1))
+            await send_once(slot, send, chunk, parse_mode="Markdown", **options)
+        except BadRequest:
+            log.warning("[%s] Markdown rejected, retrying plain text", label)
+            await send_once(slot, send, _strip_markdown(chunk), **options)
 
 
 def _strip_markdown(text: str) -> str:

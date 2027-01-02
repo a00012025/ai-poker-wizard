@@ -9,6 +9,7 @@ from src.gtow import api as gto_api
 from src.live import flow as live_flow
 from src.live.flow import overwrite_hand, resend_entry_can_replace
 from src.live.report import render_session_page
+from src.telegram_bot.markup import BadRequest
 from src.training import queue_sources
 
 from .examples import _mk_hand, _mk_result, _resend_dec_row
@@ -163,7 +164,7 @@ def test_ungraded_resend_can_replace_only_an_ungraded_session_hand():
     assert resend_entry_can_replace({"ok": True, "dec_rows": [_resend_dec_row(ev=None)]}, corrected)
 
 
-@pytest.mark.parametrize("outcome", ["ungraded", "failed", "message_gone"])
+@pytest.mark.parametrize("outcome", ["ungraded", "failed", "message_gone", "unchanged", "ack_timeout"])
 @pytest.mark.integration
 def test_live_resend(live_bot, monkeypatch, outcome):
     bot, update, status = live_bot
@@ -176,7 +177,7 @@ def test_live_resend(live_bot, monkeypatch, outcome):
         entry["decisions"] = [{"street": "preflop", "idx": 0, "leaf": "l", "ev_loss": None,
                                "severity": "❓", "ungraded_reason": "offrange",
                                "discarded": False, "limp_origin": False}]
-    elif outcome == "message_gone":
+    elif outcome != "failed":
         entry["dec_rows"] = [_resend_dec_row()]
 
     bot.session_manager = SimpleNamespace(_openai_coach_client=object())
@@ -196,7 +197,10 @@ def test_live_resend(live_bot, monkeypatch, outcome):
     monkeypatch.setattr(live_flow, "load_session", AsyncMock(return_value=session))
     monkeypatch.setattr(live_flow, "process_resend_block", process)
     monkeypatch.setattr(live_flow, "overwrite_hand", AsyncMock(side_effect=overwrite))
-    edit = AsyncMock(side_effect=RuntimeError("gone") if outcome == "message_gone" else None)
+    if outcome == "ack_timeout":
+        update.message.reply_text.side_effect = [status, TimeoutError(), SimpleNamespace(message_id=103)]
+    error = {"message_gone": RuntimeError("gone"), "unchanged": BadRequest("Message is not modified")}
+    edit = AsyncMock(side_effect=error.get(outcome))
     context = SimpleNamespace(bot=SimpleNamespace(edit_message_text=edit))
     with gto_api.request_scope(update.effective_user.id, Mock()):
         asyncio.run(bot._apply_live_resend(update, context, 42, 1, "corrected block"))
@@ -218,6 +222,8 @@ def test_live_resend(live_bot, monkeypatch, outcome):
         live_flow.set_session_message.assert_awaited_once_with(ANY, 42, 102)
         assert reply == render_session_page(result, 0)[0]
     else:
+        live_flow.set_session_message.assert_not_awaited()
+        assert update.message.reply_text.await_count == 2
         assert "Hand 2 已更新" in reply
 
 

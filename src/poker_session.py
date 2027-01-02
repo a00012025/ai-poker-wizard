@@ -32,6 +32,8 @@ class _RequestIdFilter(logging.Filter):
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _LOG_DIR = _PROJECT_ROOT / "logs"
 _FOLLOWUP_TIMEOUT_SECONDS = 180
+# Reserve time for Telegram and lease completion before the 240s Worker limit.
+TELEGRAM_ANALYSIS_SECONDS = 150
 
 from src.coach.prompts import PARSE_PROMPT
 from src.hands.card_display import cards_to_emoji
@@ -238,11 +240,16 @@ class PokerSession:
     async def _request(self, chat_id, error_type):
         request_id_var.set(uuid.uuid4().hex[:8])
         started, usage = time.time(), {}
+        telegram = type(getattr(self.db, "telegram_update_id", None)) is int
+        deadline = asyncio.timeout(TELEGRAM_ANALYSIS_SECONDS if telegram else None)
         try:
-            yield started, usage
+            async with deadline:
+                yield started, usage
         except Exception as exc:
             self._logger.exception("[chat=%s] Request failed", chat_id)
             await self._save_usage(chat_id, error_type, "openai", usage, started)
+            if deadline.expired():
+                raise RuntimeError("分析超時，請稍後再試。") from exc
             if isinstance(exc, asyncio.TimeoutError):
                 raise RuntimeError("OpenAI API 回應超時，請稍後再試。") from exc
             raise
@@ -311,7 +318,9 @@ class PokerSession:
 
             if not followup and not switch_ft:
                 await status("解析手牌中...")
-                hand = await self._parse_hand(chat_id, user_text, usage_acc=usage_acc)
+                hand = getattr(self.db, "replayed_hand", None)
+                if not isinstance(hand, dict):
+                    hand = await self._parse_hand(chat_id, user_text, usage_acc=usage_acc)
                 if hand:
                     hand = await self._reparse_if_rules_invalid(chat_id, user_text, hand, usage_acc)
                     return await self._analyze_and_reply(
@@ -360,14 +369,12 @@ class PokerSession:
                     pass
 
         async with self._request(chat_id, "image_analysis") as (t0, usage_acc):
-            await _update_status("🔍 正在辨識截圖中的手牌...")
-            hand_json = await self._parse_hand_from_image(
-                chat_id,
-                image_bytes,
-                mime_type,
-                user_text=user_text,
-                usage_acc=usage_acc,
-            )
+            hand_json = getattr(self.db, "replayed_hand", None)
+            if not isinstance(hand_json, dict):
+                await _update_status("🔍 正在辨識截圖中的手牌...")
+                hand_json = await self._parse_hand_from_image(
+                    chat_id, image_bytes, mime_type, user_text=user_text, usage_acc=usage_acc,
+                )
             if hand_json:
                 return await self._analyze_and_reply(
                     chat_id, hand_json, user_text, image_bytes=image_bytes,
@@ -444,12 +451,12 @@ class PokerSession:
             result = icm_range.format_icm_range_coach_response(context, context["text"])
             context["followup_questions"] = icm_range.build_icm_range_followups(context)
         else:
-            if not image:
-                await status("分析回覆中...")
+            await status("分析回覆中...")
             try:
                 result = await self.coach_parsed_hand(
                     chat_id, context,
                     hand_description=describe_hand(hand) if image else user_text,
+                    default_review=image and not user_text.strip(),
                     user_text=(user_text.strip() or "請分析這手牌") if image else user_text,
                     source_instruction="用戶上傳了撲克截圖，請使用已解析的穩定手牌資料。" if image else "",
                     user_id=user_id, usage_acc=usage_acc,

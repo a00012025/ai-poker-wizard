@@ -32,6 +32,12 @@ async def replay():
             from contextlib import nullcontext
             return nullcontext(self)
 
+        async def fetch(self, sql, *args):
+            assert "telegram_receipts" in sql and args == (42, 123)
+            if replay_hand:
+                return [dict(slot="status", message_id=1, hand_data=replay_hand)]
+            return []
+
         async def fetchrow(self, sql, *args):
             if "analysis_snapshots" in sql and (snapshot := dict(database).get("analysis_snapshots")):
                 assert args == (self.uid,)
@@ -84,9 +90,10 @@ async def replay():
 
     async def turn(content, state=None):
         with request_scope(42, solve):
-            return await chat(42, {"message": {**msg, **content}, "state": state},
+            return await chat(42, {"update_id": 123, "message": {**msg, **content}, "state": state},
                               SimpleNamespace(responses=Responses(post)), tg, pool=Pool())
 
+    replay_hand = None
     for message, source in [({"text": "25bb HJ open 2bb CO AsQs 3bet 5bb all fold"}, "text"),
                             ({"photo": [{"file_id": "small"}, {"file_id": "large"}]}, "image")]:
         calls.clear()
@@ -101,11 +108,17 @@ async def replay():
         assert "hdm:H3515" in json.dumps(messages)
         assert "這手牌已完成" in messages[-1]["text"]
         rows = dict(database)
+        assert rows["message_logs"]["telegram_update_id"] == 123
         assert rows["deviations"]["hand_history_id"] == 3515
         assert rows["analysis_snapshots"]["source_type"] == source
         if source == "image":
             assert rows["analysis_snapshots"]["image_data"] == b"jpeg"
         assert rows["token_usage"]["api_calls"] == (3 if source == "image" else 2)
+        replay_hand = rows["analysis_snapshots"]["parsed_json"]
+        calls.clear()
+        await turn(message)
+        assert len(calls) == 1 and "preflop#1" in calls[0]["input"], "retry parsed the same hand again"
+        replay_hand = None
         calls.clear()
         after = (await turn({"text": "為什麼？"}, state))["state"]
         assert len(calls) == 1 and "為什麼" in calls[0]["input"]

@@ -186,7 +186,7 @@ class PokerWizardBot:
             nonlocal gto_sent
             await _send_reply(
                 update.message.reply_text, text, self.log, label,
-                reply_markup=self._build_gto_link_markup(chat_id),
+                reply_markup=self._build_gto_link_markup(chat_id), role="summary",
             )
             gto_sent = True
             await status_msg.delete()
@@ -196,16 +196,15 @@ class PokerWizardBot:
 
         common = dict(user_id=user_id, refresh_token=refresh_token, send_gto_callback=send_gto_summary)
         try:
-            async with _TypingLoop(update.message.chat):
-                if image:
-                    response = await self.session_manager.send_image_message(
-                        chat_id=chat_id, image_bytes=image_bytes, mime_type=mime_type,
-                        user_text=user_text, status_callback=status_msg.edit_text, **common,
-                    )
-                else:
-                    response = await self.session_manager.send_message(
-                        chat_id, user_text, on_status=on_status, **common,
-                    )
+            if image:
+                response = await self.session_manager.send_image_message(
+                    chat_id=chat_id, image_bytes=image_bytes, mime_type=mime_type,
+                    user_text=user_text, status_callback=status_msg.edit_text, **common,
+                )
+            else:
+                response = await self.session_manager.send_message(
+                    chat_id, user_text, on_status=on_status, **common,
+                )
             self.log.info("[%s] Response OK (%.1fs)", label, time.time() - t0)
             if not response or not response.strip():
                 self.session_manager.restore_history(chat_id, checkpoint)

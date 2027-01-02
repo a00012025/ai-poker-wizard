@@ -14,7 +14,7 @@ from src.gtow.api import run_with_user_token
 from .delivery import _alongside_reply, _ResilientStatus, _send_reply, _send_status, _tg_retry
 
 # Upload analysis timeout (seconds)
-ANALYSIS_TIMEOUT = 1800
+ANALYSIS_TIMEOUT = 180
 
 _IMAGE_DOC_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif")
 

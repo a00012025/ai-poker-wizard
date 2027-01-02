@@ -156,7 +156,7 @@ export async function processChat(message:Message,id:number,user:Sender,env:Chat
     }
     if (access.expiry<=Date.now()) return false;
     const result=await analyze(db,lease,HANDS,APW_HAND_KEY,
-      {uid,path:'telegram/chat',body:{message,state},access},env.trace);
+      {uid,path:'telegram/chat',body:{update_id:id,message,state},access},env.trace);
     if (result.fallback===true) return false;
     if (result.state!==null && !result.state) throw new Error('Missing chat state');
     return {state:result.state};

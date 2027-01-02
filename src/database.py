@@ -16,8 +16,35 @@ def _read_hand(raw) -> dict:
 
 
 class Database:
-    def __init__(self, pool):
+    def __init__(self, pool, *, telegram_update_id: int | None = None):
         self.pool = pool
+        self.telegram_update_id = telegram_update_id
+        self.replayed_hand = None
+
+    async def telegram_receipts(self, chat_id):
+        # A retry must use the same parse as the stored H number. Load it
+        # with the status receipt, without a second query on normal turns.
+        rows = await self.pool.fetch(
+            """SELECT r.slot, r.message_id, h.hand_data
+               FROM telegram_receipts r
+               LEFT JOIN hand_histories h ON r.slot='status' AND h.chat_id=r.chat_id
+                   AND h.telegram_update_id=r.update_id AND h.telegram_hand_index=0
+                   AND h.source_type IN ('text','image')
+               WHERE r.chat_id=$1 AND r.update_id=$2""", chat_id, self.telegram_update_id)
+        for row in rows:
+            if row.get("hand_data"):
+                self.replayed_hand = _read_hand(row["hand_data"])
+        return {row["slot"]: row["message_id"] for row in rows}
+
+    async def save_telegram_receipt(self, chat_id, slot, message_id):
+        await self.pool.execute(
+            """WITH expired AS (
+                   DELETE FROM telegram_receipts WHERE chat_id=$1
+                   AND sent_at < now() - interval '7 days'
+               )
+               INSERT INTO telegram_receipts (chat_id, update_id, slot, message_id)
+               VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING""",
+            chat_id, self.telegram_update_id, slot, message_id)
 
     async def save_hands(
         self, chat_id: int, hands: list[dict], source_type: str = "file"
@@ -28,12 +55,15 @@ class Database:
         async with self.pool.acquire() as conn:
             await conn.executemany(
                 """
-                INSERT INTO hand_histories (chat_id, hand_id, hand_data, source_type)
-                VALUES ($1, $2, $3, $4)
+                INSERT INTO hand_histories
+                    (chat_id, hand_id, hand_data, source_type, telegram_update_id, telegram_hand_index)
+                VALUES ($1, $2, $3, $4, $5, $6)
+                ON CONFLICT (chat_id, telegram_update_id, telegram_hand_index)
+                    WHERE telegram_update_id IS NOT NULL DO NOTHING
                 """,
                 [
-                    (chat_id, h.get("hand_id", ""), json.dumps(h), source_type)
-                    for h in hands
+                    (chat_id, h.get("hand_id", ""), json.dumps(h), source_type, self.telegram_update_id, index)
+                    for index, h in enumerate(hands)
                 ],
             )
         logger.info(f"Saved {len(hands)} hands for chat {chat_id}")
@@ -45,12 +75,17 @@ class Database:
         source_type: str = "text",
         user_input: str | None = None,
     ) -> str:
-        """Insert a single hand and return generated hand_id (H{serial_id})."""
+        """Return the original H number even if a Telegram delivery is retried."""
         hand_id = await self.pool.fetchval(
             """WITH generated AS (SELECT nextval(pg_get_serial_sequence('hand_histories', 'id')) AS id)
-               INSERT INTO hand_histories (id, chat_id, hand_id, hand_data, source_type, user_input)
-               SELECT id, $1, 'H' || id, $2, $3, $4 FROM generated RETURNING hand_id""",
-            chat_id, json.dumps(hand_data), source_type, user_input,
+               INSERT INTO hand_histories
+                   (id, chat_id, hand_id, hand_data, source_type, user_input, telegram_update_id)
+               SELECT id, $1, 'H' || id, $2, $3, $4, $5 FROM generated
+               ON CONFLICT (chat_id, telegram_update_id, telegram_hand_index)
+                   WHERE telegram_update_id IS NOT NULL
+               DO UPDATE SET telegram_update_id = EXCLUDED.telegram_update_id
+               RETURNING hand_id""",
+            chat_id, json.dumps(hand_data), source_type, user_input, self.telegram_update_id,
         )
         logger.info(f"Saved hand {hand_id} for chat {chat_id} (source={source_type})")
         return hand_id
@@ -127,9 +162,11 @@ class Database:
     async def log_message(self, chat_id: int, message_type: str = "text"):
         """Log an incoming message for analytics."""
         await self.pool.execute(
-            "INSERT INTO message_logs (chat_id, message_type) VALUES ($1, $2)",
+            """INSERT INTO message_logs (chat_id, message_type, telegram_update_id) VALUES ($1, $2, $3)
+               ON CONFLICT (chat_id, telegram_update_id) WHERE telegram_update_id IS NOT NULL DO NOTHING""",
             chat_id,
             message_type,
+            self.telegram_update_id,
         )
 
     async def log_token_usage(

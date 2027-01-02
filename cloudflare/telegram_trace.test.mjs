@@ -72,7 +72,7 @@ test('only static routes and allowed timing fields reach the log',async t=>{
 test('live jobs contain isolated Python offsets and no payload or invalid span fields',t=>{
   const records=capture(t);
   const trace=new TelegramTrace({kind:'live',uid:987654321,index:9},'queue');
-  const spans=[['db_open',0,12],['gtow',12,128],['total',0,140]];
+  const spans=[['db_open',0,12],['gtow',12,128],['subrequest_limit',140,0],['total',0,140]];
   trace.python([...spans,['db_query',1,987654321],['account',0,2],['tg_send',1,'secret'],
                 ['total',4,5,'secret'],['openai',0,NaN]]);
   trace.finish('ok');

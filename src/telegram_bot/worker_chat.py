@@ -9,6 +9,7 @@ from src.strategy.learning_goal import standalone_topic
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 from src.telegram_bot import hand_buttons, state
 from src.telegram_bot.delivery import _alongside_reply, _send_range_charts, _send_reply
+from src.telegram_bot.receipts import send_once, tracked
 from src.telegram_bot.transport import Chat, Telegram
 from src.telegram_bot.worker_store import ChatStore
 
@@ -40,14 +41,14 @@ class _Replies:
                     await self.tg("deleteMessage", body)
                     self.status_id = None
             elif text and not self.sent_summary:
-                self.status_id = (await self.send(text))["message_id"]
+                self.status_id = (await send_once("status", self.send, text))["message_id"]
         except Exception:
             # An expired status card should not interrupt delivery.
             pass
 
     async def summary(self, text):
         markup = hand_buttons._build_gto_link_markup(self, self.uid)
-        await _send_reply(self.send, text, self.log, "summary", markup)
+        await _send_reply(self.send, text, self.log, "summary", markup, role="summary")
         self.sent_summary = True
         await self.status()
 
@@ -83,13 +84,14 @@ async def chat(uid, body, client, tg, *, pool, coach=None):
 
     if pool is None:
         return {"fallback": True}
-    store = ChatStore(uid, pool=pool)
+    store = ChatStore(uid, pool=pool, telegram_update_id=body.get("update_id"))
     session = PokerSession(db=store, client=client, coach_mcp=coach)
     packed = base64.b64decode(body["state"]) if body.get("state") else None
     live, resend = state.decode(session, uid, packed)
     if live or resend or session.pending_images:
         return {"fallback": True}
 
+    tg = tracked(tg, store, uid)
     replies = _Replies(target, session, tg)
     if in_play(msg.get("caption") if photo else text):
         await replies.send(FINISH_HAND)

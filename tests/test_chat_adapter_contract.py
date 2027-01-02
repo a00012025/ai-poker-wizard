@@ -30,14 +30,13 @@ def _bot(session_manager):
     return bot
 
 
-def test_reply_timeout_propagates_after_retries(monkeypatch):
+def test_ambiguous_reply_timeout_never_reposts_as_plain_text():
     from src.telegram_bot.delivery import _send_reply
 
     send = AsyncMock(side_effect=TimeoutError("telegram unavailable"))
-    monkeypatch.setattr(asyncio, "sleep", AsyncMock())
     with pytest.raises(TimeoutError):
         asyncio.run(_send_reply(send, "answer", logging.getLogger("test"), "test"))
-    assert send.await_count == 4
+    assert send.await_count == 1
 
 
 def _followup(send, deliver=None, remove=None, markup=None):

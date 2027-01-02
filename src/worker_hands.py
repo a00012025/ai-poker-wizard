@@ -40,7 +40,8 @@ async def _dispatch(event, fetch, env, solver_fetch=None):
     if path == "telegram/update" or (path.startswith(("telegram/", "study/")) and event.get("access")):
         from src.coach.worker_tools import Coach
         from _tools import TOOLS
-        services.coach=Coach(uid,services.client,TOOLS)
+        services.coach = Coach(uid, services.client, TOOLS,
+                               telegram_provider=provider if path.startswith("telegram/") else None)
 
     async def record(**usage):
         response["usage"] = usage

@@ -45,7 +45,7 @@ for (const fields of [{text:'CO 15bb'},{photo:[{file_id:'id'}],caption:'CO'}]) {
     const update=message(fields);
     assert.equal(await handleTelegram(update,env),true);
     assert.deepEqual(lookups,["neq."]);
-    assert.deepEqual(hands[0].body,{message:update.message,state:'b2xk'});
+    assert.deepEqual(hands[0].body,{update_id:update.update_id,message:update.message,state:'b2xk'});
     assert.equal(hands[0].uid,user.id);
     assert.equal(hands[0].access.token,'sample');
     assert.equal(hands[0].path,'telegram/chat');

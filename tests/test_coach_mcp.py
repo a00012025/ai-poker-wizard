@@ -303,3 +303,20 @@ def test_private_chart_is_hidden_in_group_even_for_authorized_sender(monkeypatch
     asyncio.run(session._chat(-99, "請畫出範圍圖", user_id=42))
     tools = {t["name"] for t in create.await_args.kwargs["tools"]}
     assert "query_range_chart" not in tools
+
+
+@pytest.mark.chat_contract
+def test_worker_reserves_io_for_delivery_after_a_long_solver_search():
+    from src.coach.worker_tools import Coach
+    from src.gtow.worker import Provider
+
+    provider = Provider(None, None)
+    tools = [dict(name="search_solver_solutions", description="", inputSchema={})]
+    coach = Coach(42, None, tools, telegram_provider=provider)
+    for _ in range(23):
+        provider.count_request()
+    assert asyncio.run(coach.coach_tools(42))
+    provider.count_request()
+    assert not asyncio.run(coach.coach_tools(42))
+    with pytest.raises(RuntimeError, match="budget"):
+        provider.count_request()
