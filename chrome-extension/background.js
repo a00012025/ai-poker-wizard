@@ -105,6 +105,11 @@ async function syncSession(session, force = false) {
       });
       return result;
     } catch (error) {
+      if (error.status === 409 && error.message === "STALE_ACCESS_TOKEN") {
+        // The server kept its session. Do not record the rejected bundle as synced.
+        await setStatus({ lastStatus: "server_session", lastError: null });
+        return { status: "server_session" };
+      }
       if (error.status === 401) {
         await chrome.storage.local.remove(["deviceId", "deviceSecret", "telegramLabel"]);
       }

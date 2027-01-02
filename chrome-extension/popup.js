@@ -1,4 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
+const serverSessionText = "已保留伺服器上的 GTOW 登入憑證，可繼續同步手牌。";
 
 function send(type, payload = {}) {
   return new Promise((resolve, reject) => {
@@ -23,6 +24,7 @@ function errorText(code) {
     PAIRING_INVALID_OR_EXPIRED: "配對碼錯誤或已過期，請回 Telegram 重新輸入 /pair。",
     DEVICE_UNAUTHORIZED: "裝置配對已失效，請重新配對。",
     REFRESH_TOKEN_REJECTED: "GTOW 拒絕這組 token，請重新登入後再同步。",
+    STALE_ACCESS_TOKEN: "GTOW 登入憑證版本衝突，請再試一次同步手牌。",
     STALE_REFRESH_TOKEN: "這組 token 比伺服器版本舊；請重新整理 GTOW 後再同步。",
     SYNC_RATE_LIMITED: "同步太頻繁，請幾秒後再試。",
     INGEST_ENQUEUE_FAILED: "無法排入同步佇列，請稍後重試。",
@@ -52,6 +54,7 @@ async function render() {
   $("#status-title").textContent = paired ? "已連結自動同步" : "尚未配對 Telegram";
   $("#status-detail").textContent = paired
     ? remoteError ? `暫時無法確認遠端狀態：${errorText(remoteError)}`
+      : state.lastStatus === "server_session" ? serverSessionText
       : state.lastStatus === "error" ? errorText(state.lastError) : "登入 GTOW 後會自動同步 token。"
     : state.tokenDetected ? "已偵測 GTOW 登入，完成配對即可同步。" : "取得 /pair 配對碼後只需設定一次。";
   $("#telegram-label").textContent = state.telegramLabel || "Telegram user";
@@ -71,7 +74,7 @@ $("#pair-button").addEventListener("click", async () => {
   setBusy(button, true); message("配對中…");
   try {
     await send("PAIR_DEVICE", { code, deviceName: `Chrome · ${navigator.platform || "Desktop"}` });
-    message("配對成功；若 GTOW 已登入，token 也已同步。");
+    message("配對成功。");
     await render();
   } catch (error) { message(errorText(error.message), true); }
   finally { setBusy(button, false); }
@@ -98,7 +101,11 @@ $("#ingest-button").addEventListener("click", async () => {
 
 $("#sync-button").addEventListener("click", async () => {
   const button = $("#sync-button"); setBusy(button, true); message("同步中…");
-  try { await send("SYNC_ACTIVE_TAB"); message("同步完成。"); await render(); }
+  try {
+    const result = await send("SYNC_ACTIVE_TAB");
+    message(result.status === "server_session" ? serverSessionText : "同步完成。");
+    await render();
+  }
   catch (error) { message(errorText(error.message), true); }
   finally { setBusy(button, false); }
 });
